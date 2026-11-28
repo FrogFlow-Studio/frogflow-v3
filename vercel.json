@@ -7,6 +7,8 @@
   "regions": ["icn1"],
   "git": {
     "deploymentEnabled": {
+      "**": false,
+      "master": true,
       "claude/**": false,
       "v4": false
     }

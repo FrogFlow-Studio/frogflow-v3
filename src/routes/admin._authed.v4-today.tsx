@@ -14,6 +14,7 @@ import { intlLocale } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
 import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
+import { sellerOrderLine } from "@/v4/screens/order-line";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import type { CaseCard, Light } from "@/v4/screens/screens";
 import type { DeskOrder } from "@/app/admin/v4-today.server";
@@ -34,13 +35,6 @@ const TONE: Record<Light, "danger" | "warn" | "ok"> = {
   green: "ok",
 };
 const DOT: Record<Light, string> = { red: "🔴", yellow: "🟡", green: "🟢" };
-
-const MONEY_KEY = {
-  unpaid: "moneyUnpaid",
-  partial: "moneyPartial",
-  paid: "moneySettled",
-  overpaid: "moneyOverpaid",
-} as const satisfies Record<DeskOrder["moneyState"], PanelKey>;
 
 const METHOD_KEY: Record<string, PanelKey> = {
   transfer: "methodTransfer",
@@ -267,7 +261,7 @@ function OrderRow({ order }: { order: DeskOrder }) {
     if (!r.ok) setNote(r.code);
     await router.invalidate();
   });
-  const line = moneyLine(order, t);
+  const line = sellerOrderLine(order, shop.locale);
   if (!order.nextStep || !canEdit(shop.role)) {
     return <li>{line}</li>;
   }
@@ -324,19 +318,6 @@ function ReplyBox({ caseId }: { caseId: string }) {
       {note ? <span className="text-sm text-muted">{note}</span> : null}
     </form>
   );
-}
-
-function moneyLine(order: DeskOrder, t: (k: PanelKey) => string): string {
-  const paid = `${(order.paidMinor / 100).toFixed(2)} ${order.currency}`;
-  const due = `${(order.dueMinor / 100).toFixed(2)} ${order.currency}`;
-  const over = `${((order.paidMinor - order.totalMinor) / 100).toFixed(2)} ${order.currency}`;
-  const state = t(MONEY_KEY[order.moneyState]);
-  if (order.moneyState === "overpaid")
-    return `№${order.no} · ${state}: ${t("moneyPaid")} ${paid}, ${t("moneyOver")} ${over}`;
-  if (order.moneyState === "paid") return `№${order.no} · ${state}: ${t("moneyPaid")} ${paid}`;
-  if (order.moneyState === "partial")
-    return `№${order.no} · ${state}: ${t("moneyPaid")} ${paid}, ${t("moneyDue")} ${due}`;
-  return `№${order.no} · ${state}: ${t("moneyDue")} ${due}`;
 }
 
 function minorOf(raw: string): number | null {
