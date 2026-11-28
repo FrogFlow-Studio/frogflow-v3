@@ -217,7 +217,12 @@ export const PANEL_TEXTS = {
   },
   deskSend: { ru: "Отправить", kk: "Жіберу", en: "Send", uz: "Yuborish" },
   moneyUnpaid: { ru: "Не оплачен", kk: "Төленбеген", en: "Unpaid", uz: "To'lanmagan" },
-  moneyPartial: { ru: "Частично", kk: "Ішінара", en: "Partly paid", uz: "Qisman" },
+  moneyPartial: {
+    ru: "Задаток",
+    kk: "Алдын ала төлем",
+    en: "Deposit",
+    uz: "Oldindan to'lov",
+  },
   moneySettled: { ru: "Оплачен", kk: "Төленген", en: "Paid in full", uz: "To'liq to'langan" },
   moneyOverpaid: { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" },
   moneyPaid: { ru: "оплачено", kk: "төленді", en: "paid", uz: "to'landi" },

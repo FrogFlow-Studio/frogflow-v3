@@ -167,6 +167,7 @@ export function orderCard(input: {
   state: "unpaid" | "partial" | "paid" | "overpaid";
   paidMinor: number;
   dueMinor: number;
+  totalMinor?: number;
   currency: string;
   others?: { currency: string; amountMinor: number }[];
   step?: string | null;
@@ -178,6 +179,13 @@ export function orderCard(input: {
     `${moneyWord(input.state, l)}: ${money(input.paidMinor, input.currency)}`,
     `${money(input.dueMinor, input.currency)}`,
   ];
+  if (
+    input.state === "overpaid" &&
+    input.totalMinor != null &&
+    input.paidMinor > input.totalMinor
+  ) {
+    lines.push(money(input.paidMinor - input.totalMinor, input.currency));
+  }
   for (const o of input.others ?? []) {
     if (o.currency !== input.currency) lines.push(money(o.amountMinor, o.currency));
   }

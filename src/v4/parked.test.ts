@@ -24,7 +24,11 @@ describe("отложенное до отдельного да", () => {
   it("расписание Vercel без крона v4, ветка v4 не собирается, флаг не записывается", () => {
     const vercel = readFileSync("vercel.json", "utf8");
     expect(vercel).not.toContain("/api/v4/cron");
-    expect(vercel).toContain('"v4": false');
+    const git = JSON.parse(vercel).git.deploymentEnabled as Record<string, boolean>;
+    expect(git["**"]).toBe(false);
+    expect(git.master).toBe(true);
+    expect(git.v4).toBe(false);
+    expect(vercel).toContain('"/api/cron/broadcast"');
     expect(servedByWritable("v4")).toBe(false);
     expect(servedByWritable("v2")).toBe(true);
     const bots = readFileSync("src/routes/api/operator/bots.ts", "utf8");

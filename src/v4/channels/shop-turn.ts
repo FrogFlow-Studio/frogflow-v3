@@ -223,6 +223,7 @@ async function orderFace(
       state: money.state,
       paidMinor: money.paidMinor,
       dueMinor: money.dueMinor,
+      totalMinor: money.totalMinor,
       currency: money.currency,
       ...(others.length ? { others } : {}),
       ...(step ? { step } : {}),
