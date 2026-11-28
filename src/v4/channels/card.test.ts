@@ -25,8 +25,17 @@ describe("карточка в чате", () => {
     });
     expect(card.photoUrl).toBe("https://cdn.test/p.jpg");
     expect(card.text).toContain("1700.00 KZT");
-    expect(card.buttons.map((b) => b.label)).toEqual(["Открыть", "Купить", "Назад"]);
-    expect(card.buttons[1]?.data).toBe("offer:ABCDEFGH");
+    expect(card.buttons.map((b) => b.label)).toEqual(["Купить", "Назад", "Открыть"]);
+    expect(card.buttons[0]?.data).toBe("offer:ABCDEFGH");
+    expect(card.buttons[2]?.webAppUrl).toContain("/p/");
+    const chatOnly = productCard({
+      title: "Палитра",
+      totalMinor: 170000,
+      currency: "KZT",
+      offerId: "ABCDEFGH",
+    });
+    expect(chatOnly.photoUrl).toBeUndefined();
+    expect(chatOnly.buttons.map((b) => b.label)).toEqual(["Купить", "Назад"]);
   });
 
   it("листание каталога правит то же сообщение", () => {
@@ -103,8 +112,53 @@ describe("карточка в чате", () => {
 
   it("голос и реакция заказ не создают, урок — карточка с кнопкой", () => {
     expect(voiceCard("kk").buttons).toEqual([]);
+    expect(voiceCard("kk").text).toContain("мекенжай");
+    expect(voiceCard().text).toContain("адрес");
     expect(voiceCard().text).not.toMatch(/offer:/);
     expect(reactionOrder()).toBeNull();
     expect(lessonCard({ title: "Урок 1", lessonId: "L1" }).buttons[0]?.data).toBe("lesson:L1");
+  });
+
+  it("подписи карточки на ru, kk, en, uz", () => {
+    const words = {
+      ru: ["Купить", "Назад", "Открыть", "Не оплачено", "Задаток", "Оплачено", "Переплата"],
+      kk: ["Сатып алу", "Артқа", "Ашу", "Төленбеген", "Алдын ала төлем", "Төленді", "Артық төлем"],
+      en: ["Buy", "Back", "Open", "Unpaid", "Deposit", "Paid", "Overpaid"],
+      uz: [
+        "Sotib olish",
+        "Orqaga",
+        "Ochish",
+        "To'lanmagan",
+        "Oldindan to'lov",
+        "To'landi",
+        "Ortiqcha to'lov",
+      ],
+    } as const;
+    for (const lang of ["ru", "kk", "en", "uz"] as const) {
+      const product = productCard({
+        title: "Палитра",
+        totalMinor: 100,
+        currency: "KZT",
+        offerId: "ABCDEFGH",
+        lang,
+        productId: "11111111-1111-4111-8111-111111111111",
+        shopBase: "https://shop.test/s/palette",
+      });
+      expect(product.buttons.map((b) => b.label)).toEqual(words[lang].slice(0, 3));
+      const order = orderCard({
+        no: 1,
+        state: "unpaid",
+        paidMinor: 0,
+        dueMinor: 100,
+        currency: "KZT",
+        lang,
+      });
+      expect(order.text).toContain(words[lang][3]);
+      expect(order.buttons.map((b) => b.data)).toEqual(["cart", "back", "human"]);
+      expect(moneyWord("partial", lang)).toBe(words[lang][4]);
+      expect(moneyWord("paid", lang)).toBe(words[lang][5]);
+      expect(moneyWord("overpaid", lang)).toBe(words[lang][6]);
+      expect(voiceCard(lang).text.length).toBeGreaterThan(10);
+    }
   });
 });

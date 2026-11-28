@@ -56,5 +56,6 @@ describe("оформление кнопками", () => {
   it("в исходнике нет режимов awaiting_", () => {
     const src = readFileSync("src/v4/channels/checkout-card.ts", "utf8");
     expect(src).not.toMatch(/awaiting_/);
+    expect(src).not.toMatch(/step === "phone"|напишите номер/);
   });
 });

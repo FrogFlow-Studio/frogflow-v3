@@ -4,6 +4,7 @@
  * становится. Голос и реакция заказ не создают.
  */
 
+import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
@@ -132,6 +133,19 @@ async function catalog(
   );
 }
 
+async function photoUrl(
+  db: V4Db,
+  botId: string,
+  productId: string,
+  appUrl?: string,
+): Promise<string | undefined> {
+  if (!appUrl) return undefined;
+  const row = await db.call("product_photo", { p_bot_id: botId, p_product_id: productId });
+  const path = row[0]?.product_photo;
+  if (typeof path !== "string" || path === "") return undefined;
+  return `${appUrl.replace(/\/$/, "")}${imagePath(botId, path)}`;
+}
+
 async function openProduct(
   db: V4Db,
   input: {
@@ -139,6 +153,7 @@ async function openProduct(
     channel: CardChannel;
     chatId: string;
     shopBase?: string;
+    appUrl?: string;
     memory: ShopMemory;
     productId: string;
   },
@@ -151,10 +166,12 @@ async function openProduct(
     mode: "live",
   });
   if (!made.ok) return catalog(db, input.botId, input.channel, input.memory);
+  const lang = input.memory.draft.lang ?? "ru";
   input.memory.offerId = made.offer.offerId;
   input.memory.orderId = null;
   input.memory.draft = emptyDraft();
   const item = made.offer.items[0];
+  const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
   return show(
     input.channel,
     input.memory,
@@ -163,7 +180,9 @@ async function openProduct(
       totalMinor: made.offer.totalMinor,
       currency: made.offer.currency,
       offerId: made.offer.offerId,
+      lang,
       productId: input.productId,
+      ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
     }),
   );
@@ -275,6 +294,7 @@ export async function shopTurn(
     memory: ShopMemory;
     tap: ShopTap;
     shopBase?: string;
+    appUrl?: string;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
@@ -310,6 +330,7 @@ export async function shopTurn(
     return orderFace(db, input.botId, input.channel, memory);
   }
   if (input.tap.kind === "text") {
+    if (memory.handoff) return quiet(memory);
     const view = checkoutView(memory.draft, input.shop);
     if (view.needText) {
       const next = typeCheckout(memory.draft, input.tap.text, input.shop);
@@ -325,7 +346,14 @@ export async function shopTurn(
     return catalog(db, input.botId, input.channel, memory);
   }
   if (data.startsWith("open:")) {
-    return openProduct(db, { ...input, productId: data.slice(5) });
+    return openProduct(db, {
+      ...input,
+      productId: data.slice(5),
+      ...(input.appUrl ? { appUrl: input.appUrl } : {}),
+    });
+  }
+  if (data === "cart" || (data === "back" && memory.orderId)) {
+    return catalog(db, input.botId, input.channel, memory);
   }
   if (data === "back" && !draftStarted(memory.draft)) {
     memory.offerId = memory.orderId ? memory.offerId : null;

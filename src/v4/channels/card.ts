@@ -35,11 +35,12 @@ const NEXT: L = { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyin
 const PREV: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
 const HUMAN: L = { ru: "Человек", kk: "Адам", en: "Person", uz: "Odam" };
 const VOICE: L = {
-  ru: "Голос заказ не оформляет. Нажмите кнопку на карточке.",
-  kk: "Дауыс тапсырыс жасамайды. Карточкадағы батырманы басыңыз.",
-  en: "A voice note does not place an order. Press a button on the card.",
-  uz: "Ovozli xabar buyurtma qilmaydi. Kartadagi tugmani bosing.",
+  ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
+  kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",
+  en: "A voice note does not place an order. Press a button or write the address.",
+  uz: "Ovozli xabar buyurtma qilmaydi. Tugmani bosing yoki manzil yozing.",
 };
+const CART: L = { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" };
 
 const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
 const DEPOSIT: L = { ru: "Задаток", kk: "Алдын ала төлем", en: "Deposit", uz: "Oldindan to'lov" };
@@ -132,9 +133,9 @@ export function productCard(input: {
     text: `${input.title}\n${money(input.totalMinor, input.currency)}`,
     ...(input.photoUrl ? { photoUrl: input.photoUrl } : {}),
     buttons: [
-      ...(open ? [open] : []),
       { label: BUY[l], data: `offer:${input.offerId}` },
       { label: BACK[l], data: "back" },
+      ...(open ? [open] : []),
     ],
   };
 }
@@ -182,7 +183,15 @@ export function orderCard(input: {
   }
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);
-  return { screen: "order", text: lines.join("\n"), buttons: [{ label: HUMAN[l], data: "human" }] };
+  return {
+    screen: "order",
+    text: lines.join("\n"),
+    buttons: [
+      { label: CART[l], data: "cart" },
+      { label: BACK[l], data: "back" },
+      { label: HUMAN[l], data: "human" },
+    ],
+  };
 }
 
 export function lessonCard(input: { title: string; lessonId: string; lang?: string }): ShopCard {
