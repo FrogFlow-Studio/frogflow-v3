@@ -335,10 +335,33 @@ describe("главное меню консультанта без товаров
       expect(texts, l).toContain(m.myTicketsBtn);
     }
   });
-  it("продаёт с Mini App — магазин и заказы в окне, каталог и корзина не повторяются", async () => {
+  it("магазин v3 с Mini App получает прежнее меню", async () => {
     const { mainMenu } = await import("./screens");
     const { COPY } = await import("./copy");
-    const buttons = mainMenu(consultant, "uz", "https://a.test").keyboard.flat();
+    const shop = {
+      id: "bot-1",
+      vertical: "digital",
+      settings: { served_by: "v2" },
+      modules: { shop: true, telegram_mini_app: true, legal_docs: true },
+    } as unknown as Tenant;
+    const m = COPY.ru;
+    const buttons = mainMenu(shop, "ru", "https://a.test").keyboard.flat();
+    const texts = buttons.map((b) => b.text);
+    expect(buttons[0]).toMatchObject({
+      text: m.shopAppBtn,
+      web_app: { url: "https://a.test/s/bot-1" },
+    });
+    expect(texts).toEqual(expect.arrayContaining([m.catalog, m.search, m.cart, m.myOrders]));
+    expect(buttons.find((b) => b.text === m.myOrders)?.web_app).toBeUndefined();
+  });
+  it("магазин v4 с Mini App — полка и заказы в окне, каталог и корзина не повторяются", async () => {
+    const { mainMenu } = await import("./screens");
+    const { COPY } = await import("./copy");
+    const v4 = {
+      ...consultant,
+      settings: { served_by: "v4" },
+    } as unknown as Tenant;
+    const buttons = mainMenu(v4, "uz", "https://a.test").keyboard.flat();
     const m = COPY.uz;
     expect(buttons[0]).toMatchObject({
       text: "🛍 Do‘kon",
