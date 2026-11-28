@@ -1,0 +1,201 @@
+/**
+ * Пуск воронки шлёт ту же карточку, что ход покупателя. Отметка «ушло»
+ * ставится до отправки, ключ короткий. Комментарий этот путь не забирает:
+ * ответ под постом и Direct остаются как были. Холста нет.
+ */
+
+import { openCase } from "../core/cases/cases";
+import type { V4Db } from "../core/db";
+import { listProducts, touchBuyer } from "../core/platform";
+import { createOffer } from "../seller/offers";
+import { catalogCard, deliverPlan, productCard, type CardChannel, type Delivery } from "./card";
+import { claimFunnelSend, listFunnels, stepAction, type Funnel, type TriggerKind } from "./funnel";
+
+export type FunnelStart = {
+  /** false — это не пуск воронки (комментарий остаётся прежним путём). */
+  taken: boolean;
+  /** Повтор: карточка уже заявлялась, вторую не шлём. */
+  repeat: boolean;
+  delivery: Delivery | null;
+  offerId: string | null;
+};
+
+const KEY: Record<Exclude<TriggerKind, "comment">, string> = {
+  start: "s",
+  keyword: "k",
+  button: "b",
+  story: "y",
+  broadcast: "c",
+};
+
+function word(value: string): string {
+  return value.trim().toLocaleLowerCase();
+}
+
+function match(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | null {
+  if (kind === "comment") return null;
+  if (kind === "start") return funnels.find((f) => f.triggerKind === "start") ?? null;
+  if (kind === "keyword") {
+    const w = word(value);
+    return funnels.find((f) => f.triggerKind === "keyword" && word(f.triggerValue) === w) ?? null;
+  }
+  if (kind === "button")
+    return funnels.find((f) => f.triggerKind === "button" && f.triggerValue === value) ?? null;
+  if (kind === "story")
+    return (
+      funnels.find(
+        (f) => f.triggerKind === "story" && (f.triggerValue === value || f.triggerValue === ""),
+      ) ?? null
+    );
+  return (
+    funnels.find(
+      (f) => f.triggerKind === "broadcast" && (f.triggerValue === value || f.triggerValue === ""),
+    ) ?? null
+  );
+}
+
+/** Ключ короче текста шага: буква пуска, начало номера воронки, чат. */
+export function funnelClaimKey(
+  kind: Exclude<TriggerKind, "comment">,
+  funnelId: string,
+  chatId: string,
+) {
+  return `${KEY[kind]}:${funnelId.slice(0, 8)}:${chatId.slice(0, 32)}`;
+}
+
+async function shopCard(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    lang: string;
+    messageId: string | null;
+    productId: string;
+  },
+): Promise<{ delivery: Delivery; offerId: string | null } | null> {
+  if (!input.productId) {
+    const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+    return {
+      offerId: null,
+      delivery: deliverPlan(
+        input.channel,
+        catalogCard({
+          items: products.map((p) => ({ id: p.id, title: p.title })),
+          page: 0,
+          lang: input.lang,
+        }),
+        input.messageId,
+      ),
+    };
+  }
+  const buyerId = await touchBuyer(db, {
+    botId: input.botId,
+    channel: input.channel,
+    externalId: input.chatId,
+    language: input.lang,
+  });
+  const made = await createOffer(db, {
+    botId: input.botId,
+    buyerId,
+    productIds: [input.productId],
+    mode: "live",
+  });
+  if (!made.ok) return null;
+  const item = made.offer.items[0];
+  return {
+    offerId: made.offer.offerId,
+    delivery: deliverPlan(
+      input.channel,
+      productCard({
+        title: item?.title ?? "",
+        totalMinor: made.offer.totalMinor,
+        currency: made.offer.currency,
+        offerId: made.offer.offerId,
+        productId: input.productId,
+        lang: input.lang,
+      }),
+      input.messageId,
+    ),
+  };
+}
+
+/**
+ * Пуск. Комментарий не берём: его ведёт прежний путь (ответ под постом и Direct).
+ * За краем 24 часов у Instagram и WhatsApp карточка не уходит и строка отправки не пишется.
+ */
+export async function startFunnel(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    triggerKind: TriggerKind;
+    triggerValue?: string;
+    windowOpen: boolean;
+    lang?: string;
+    messageId?: string | null;
+  },
+): Promise<FunnelStart> {
+  const none: FunnelStart = { taken: false, repeat: false, delivery: null, offerId: null };
+  if (input.triggerKind === "comment") return none;
+  const value = input.triggerValue ?? "";
+  const funnels = await listFunnels(db, input.botId);
+  const funnel = match(funnels, input.triggerKind, value);
+  const lang = input.lang ?? "ru";
+  const messageId = input.messageId ?? null;
+  if (!funnel) {
+    if (input.triggerKind !== "start") return none;
+    const card = await shopCard(db, {
+      botId: input.botId,
+      channel: input.channel,
+      chatId: input.chatId,
+      lang,
+      messageId,
+      productId: "",
+    });
+    return { taken: true, repeat: false, delivery: card?.delivery ?? null, offerId: null };
+  }
+  const closed =
+    (input.channel === "instagram" || input.channel === "whatsapp") && !input.windowOpen;
+  const action = stepAction({
+    steps: funnel.steps,
+    index: 0,
+    startedAt: new Date(),
+    now: new Date(),
+    channel: input.channel,
+    windowOpen: !closed,
+  });
+  if (action.type === "window") {
+    await openCase(db, {
+      botId: input.botId,
+      kind: "seller_request",
+      dedupeKey: `win:${funnel.id.slice(0, 8)}:${input.chatId.slice(0, 32)}`,
+      by: "funnel",
+      detail: { reason: "window_closed", channel: input.channel },
+    });
+    return { taken: true, repeat: false, delivery: null, offerId: null };
+  }
+  const productId =
+    action.type === "card" && typeof action.step.payload.productId === "string"
+      ? action.step.payload.productId
+      : input.triggerKind === "story"
+        ? value
+        : "";
+  const claimed = await claimFunnelSend(db, {
+    botId: input.botId,
+    funnelId: funnel.id,
+    externalRef: funnelClaimKey(input.triggerKind, funnel.id, input.chatId),
+  });
+  if (!claimed) return { taken: true, repeat: true, delivery: null, offerId: null };
+  const card = await shopCard(db, {
+    botId: input.botId,
+    channel: input.channel,
+    chatId: input.chatId,
+    lang,
+    messageId,
+    productId,
+  });
+  if (!card) return { taken: true, repeat: false, delivery: null, offerId: null };
+  return { taken: true, repeat: false, delivery: card.delivery, offerId: card.offerId };
+}

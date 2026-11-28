@@ -21,6 +21,7 @@ import {
   type Delivery,
   type ShopCard,
 } from "./card";
+import { startFunnel, type FunnelStart } from "./funnel-start";
 import {
   checkoutView,
   emptyDraft,
@@ -47,6 +48,7 @@ export type ShopTap =
   | { kind: "voice" }
   | { kind: "reaction" }
   | { kind: "photo"; bytes: Uint8Array }
+  | { kind: "story"; productId: string }
   | { kind: "refresh" };
 
 export type ShopTurnResult = {
@@ -77,6 +79,16 @@ function draftStarted(draft: CheckoutDraft): boolean {
     draft.zone ||
     draft.address,
   );
+}
+
+function fromLaunch(memory: ShopMemory, run: FunnelStart): ShopTurnResult | null {
+  if (!run.taken) return null;
+  if (run.delivery) {
+    if (run.offerId) memory.offerId = run.offerId;
+    return { memory, delivery: run.delivery, silent: false };
+  }
+  if (run.repeat) return quiet(memory);
+  return null;
 }
 
 function quiet(memory: ShopMemory): ShopTurnResult {
@@ -295,6 +307,7 @@ export async function shopTurn(
     tap: ShopTap;
     shopBase?: string;
     appUrl?: string;
+    windowOpen?: boolean;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
@@ -309,7 +322,29 @@ export async function shopTurn(
   if (input.tap.kind === "refresh") return orderFace(db, input.botId, input.channel, memory);
   if (input.tap.kind === "start") {
     await buyerOf(db, input);
-    return catalog(db, input.botId, input.channel, memory);
+    const run = await startFunnel(db, {
+      botId: input.botId,
+      channel: input.channel,
+      chatId: input.chatId,
+      triggerKind: "start",
+      windowOpen: input.windowOpen ?? input.channel === "telegram",
+      lang: memory.draft.lang ?? "ru",
+      messageId: memory.messageId,
+    });
+    return fromLaunch(memory, run) ?? catalog(db, input.botId, input.channel, memory);
+  }
+  if (input.tap.kind === "story") {
+    const run = await startFunnel(db, {
+      botId: input.botId,
+      channel: input.channel,
+      chatId: input.chatId,
+      triggerKind: "story",
+      triggerValue: input.tap.productId,
+      windowOpen: input.windowOpen ?? input.channel === "telegram",
+      lang: memory.draft.lang ?? "ru",
+      messageId: memory.messageId,
+    });
+    return fromLaunch(memory, run) ?? quiet(memory);
   }
   if (input.tap.kind === "photo") {
     if (!memory.orderId || input.tap.bytes.byteLength === 0) return quiet(memory);
@@ -338,7 +373,17 @@ export async function shopTurn(
       if (next.done && memory.offerId) return place(db, input);
       return show(input.channel, memory, next.card);
     }
-    return quiet(memory);
+    const run = await startFunnel(db, {
+      botId: input.botId,
+      channel: input.channel,
+      chatId: input.chatId,
+      triggerKind: "keyword",
+      triggerValue: input.tap.text,
+      windowOpen: input.windowOpen ?? input.channel === "telegram",
+      lang: memory.draft.lang ?? "ru",
+      messageId: memory.messageId,
+    });
+    return fromLaunch(memory, run) ?? quiet(memory);
   }
   const data = input.tap.data;
   if (data.startsWith("nav:")) {
@@ -371,6 +416,18 @@ export async function shopTurn(
     if (!ready.done) return show(input.channel, memory, ready.card);
     return place(db, input);
   }
+  const run = await startFunnel(db, {
+    botId: input.botId,
+    channel: input.channel,
+    chatId: input.chatId,
+    triggerKind: "button",
+    triggerValue: data,
+    windowOpen: input.windowOpen ?? input.channel === "telegram",
+    lang: memory.draft.lang ?? "ru",
+    messageId: memory.messageId,
+  });
+  const hit = fromLaunch(memory, run);
+  if (hit) return hit;
   const view = pressCheckout(memory.draft, data, input.shop);
   memory.draft = view.draft;
   if (view.done && memory.offerId) return place(db, input);
