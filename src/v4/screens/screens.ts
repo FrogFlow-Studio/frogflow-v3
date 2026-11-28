@@ -296,7 +296,10 @@ function card(r: Row, lang: SellerLang): CaseCard {
   const kind = r.kind as CaseKind;
   const def = CASE_CARDS[kind];
   if (!def) throw serverFailure(`v4 screens: неизвестный вид дела ${String(r.kind)}`);
+  const detail = r.detail as Row | undefined;
+  const note = detail && typeof detail.line === "string" ? detail.line : null;
   const parts = [
+    note,
     r.order_no != null ? `${ORDER[lang]} №${Number(r.order_no)}` : null,
     typeof r.buyer_name === "string" && r.buyer_name ? r.buyer_name : null,
   ].filter((x): x is string => x !== null);

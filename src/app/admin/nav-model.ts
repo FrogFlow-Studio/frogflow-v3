@@ -140,7 +140,21 @@ export function buildAdminNav(shop: NavShop): AdminNav {
     };
   }
 
-  if (shop.platform === "v4" && sells && shop.role !== "accountant" && !consultantWorkspace(shop)) {
+  if (shop.platform === "v4" && shop.role === "accountant") {
+    const items = compact<NavItem>([
+      orders,
+      m.dashboard && { to: "/admin/analytics", label: "nav.analytics" },
+      { to: "/admin/billing", label: "billing.nav" },
+    ]);
+    return {
+      overview: orders,
+      groups: [{ id: "sales", label: "nav.groupSales", items }],
+      primary: items.slice(0, 4),
+      pinned: ["/admin/orders"],
+    };
+  }
+
+  if (shop.platform === "v4" && sells && !consultantWorkspace(shop)) {
     return v4AdminNav(shop, orders);
   }
 
@@ -444,8 +458,6 @@ function v4AdminNav(shop: NavShop, orders: NavItem): AdminNav {
     label: "nav.chat",
     badge: (shop.chatUnread ?? 0) > 0 ? { value: shop.chatUnread!, tone: "accent" } : undefined,
   };
-  const school = shop.vertical === "courses" || Boolean(m.courses);
-  const physical = PHYSICAL.has(shop.vertical) || Boolean(m.warehouse);
   const items = compact<NavItem>([
     orders,
     catalog,
@@ -460,10 +472,19 @@ function v4AdminNav(shop: NavShop, orders: NavItem): AdminNav {
       label: "nav.funnels",
       hash: "funnels",
     },
-    school && { to: "/admin/students", label: "nav.students" },
-    physical && { to: "/admin/warehouse", label: "warehouse.nav" },
+    (m.coupons || m.gift_certificates || m.referral) && {
+      to: "/admin/discounts",
+      label: "nav.discounts",
+    },
+    Boolean(m.courses) && { to: "/admin/students", label: "nav.students" },
+    Boolean(m.warehouse) && { to: "/admin/warehouse", label: "warehouse.nav" },
     { to: m.instagram ? "/admin/instagram" : "/admin/share", label: "nav.channels" },
-    { to: "/admin/settings", label: "nav.settings" },
+    { to: "/admin/settings", label: "nav.settings", hash: "team" },
+    { to: "/admin/bot-texts", label: "botTexts.nav" },
+    { to: "/admin/modules", label: "nav.modules" },
+    { to: "/admin/billing", label: "billing.nav" },
+    { to: "/admin/log", label: "audit.nav" },
+    { to: "/admin/help/start", label: "help.nav" },
   ]);
   const fourth = m.manager_chat ? chat : buyers;
   return {
