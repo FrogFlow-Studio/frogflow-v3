@@ -42,6 +42,10 @@ export const V4_REFUSALS = [
   "product_not_found",
   "invoice_not_found",
   "reply_closed",
+  "mixed_cart",
+  "date_early",
+  "quiz_paused",
+  "not_seller",
 ] as const;
 export type V4Refusal = (typeof V4_REFUSALS)[number];
 
