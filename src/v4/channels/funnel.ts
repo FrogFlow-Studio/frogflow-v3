@@ -6,7 +6,7 @@
 
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
-import type { CardChannel } from "./card";
+import { CARD_LANGS, type CardChannel, type CardLang } from "./card";
 
 export const TRIGGER_KINDS = [
   "start",
@@ -166,4 +166,46 @@ export function stepAction(input: {
     return stepAction({ ...input, index: input.index + 1 });
   }
   return { type: "card", step };
+}
+
+const STEP_LABEL: Record<StepKind, Record<CardLang, string>> = {
+  card: { ru: "Карточка", kk: "Карточка", en: "Card", uz: "Karta" },
+  wait: { ru: "Пауза", kk: "Кідіріс", en: "Pause", uz: "Pauza" },
+  branch: { ru: "Ветка", kk: "Тармақ", en: "Branch", uz: "Tarmoq" },
+  case: { ru: "Дело", kk: "Іс", en: "Case", uz: "Ish" },
+};
+
+const EMPTY: Record<CardLang, string> = {
+  ru: "Воронок нет",
+  kk: "Воронка жоқ",
+  en: "No funnels",
+  uz: "Voronkalar yo'q",
+};
+
+function screenLang(lang: string): CardLang {
+  return (CARD_LANGS as readonly string[]).includes(lang) ? (lang as CardLang) : "ru";
+}
+
+/** Подпись шага на экране рассылок. */
+export function funnelStepLabel(kind: StepKind, lang: string): string {
+  return STEP_LABEL[kind][screenLang(lang)];
+}
+
+/** Пустой список говорит, что воронок нет. */
+export function funnelEmpty(lang: string): string {
+  return EMPTY[screenLang(lang)];
+}
+
+/** Один список: имя и шаги. Повтор строки сюда не попадает. */
+export function funnelScreen(
+  funnels: Funnel[],
+  lang: string,
+): { empty: string } | { lines: { id: string; text: string }[] } {
+  if (funnels.length === 0) return { empty: funnelEmpty(lang) };
+  return {
+    lines: funnels.map((f) => ({
+      id: f.id,
+      text: `${f.name} · ${f.steps.map((s) => funnelStepLabel(s.kind, lang)).join(" → ")}`,
+    })),
+  };
 }

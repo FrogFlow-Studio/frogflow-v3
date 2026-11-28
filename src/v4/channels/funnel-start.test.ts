@@ -1,0 +1,267 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FALLBACK_MIN_AGE_MS } from "@/core/instagram/comment-rules";
+import { pgliteV4, v4Db } from "../test/pg";
+import { emptyMemory, shopTurn } from "./shop-turn";
+import type { CheckoutShop } from "./checkout-card";
+import { funnelClaimKey, startFunnel } from "./funnel-start";
+import { funnelEmpty, funnelScreen, funnelStepLabel, saveFunnel } from "./funnel";
+
+/**
+ * Пуски воронки. Откуда: план недели, вторник. Та же карточка, что в
+ * понедельник. Комментарий и две ступени Direct этот путь не подменяет.
+ */
+
+const A = "dddddddd-0000-4000-8000-000000000041";
+const shop: CheckoutShop = {
+  physical: false,
+  flowers: false,
+  countries: [
+    { id: "KZ", label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" } },
+  ],
+  payMethods: [{ id: "kaspi", label: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" } }],
+  zones: [],
+  dates: [],
+  minDate: "2026-12-01",
+};
+
+let pg: PGlite;
+let productId = "";
+const db = () => pgliteV4(pg);
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [A]);
+  productId = (
+    await pg.query<{ id: string }>(
+      "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Палитра', 'file', 5000) returning id",
+      [A],
+    )
+  ).rows[0]!.id;
+}, 60_000);
+afterAll(async () => pg.close());
+
+const sends = () =>
+  pg.query<{ n: number }>("select count(*)::int n from v4.funnel_sends where bot_id = $1", [A]);
+
+describe("пуски воронки", () => {
+  it("/start без воронки — карточка каталога, не абзац", async () => {
+    const opened = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "1",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "start" },
+    });
+    const text = opened.delivery?.op === "send" ? opened.delivery.card.text : "";
+    expect(opened.delivery?.op === "send" && opened.delivery.card.screen).toBe("catalog");
+    expect(text.startsWith("1/")).toBe(true);
+    expect(text).not.toMatch(/добро пожаловать/i);
+  });
+
+  it("два пуска одной воронки — одна отправка, слово и кнопка шлют ту же карточку", async () => {
+    const saved = await saveFunnel(db(), {
+      botId: A,
+      name: "Старт",
+      triggerKind: "start",
+      steps: [{ kind: "card", payload: { productId } }],
+    });
+    const again = await saveFunnel(db(), {
+      botId: A,
+      name: "Старт",
+      triggerKind: "start",
+      funnelId: saved.id,
+      rev: saved.rev,
+      steps: [
+        { kind: "card", payload: { productId } },
+        { kind: "wait", payload: { hours: 1 } },
+      ],
+    });
+    expect(again.saved).toBe(true);
+    expect(again.steps).toBe(2);
+    const first = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "77",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "start" },
+    });
+    const card = first.delivery?.op === "send" ? first.delivery.card : null;
+    expect(card?.screen).toBe("product");
+    expect(card?.text).toContain("Палитра");
+    expect(card?.text).toContain("50.00 KZT");
+    expect(card?.buttons.map((b) => b.label)).toEqual(["Купить", "Назад"]);
+    const second = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "77",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "start" },
+    });
+    expect(second.delivery).toBeNull();
+    expect(second.silent).toBe(true);
+    expect((await sends()).rows[0]!.n).toBe(1);
+    const key = funnelClaimKey("start", saved.id, "77");
+    expect(key.length).toBeLessThan(48);
+    expect(key).not.toContain("Палитра");
+
+    await saveFunnel(db(), {
+      botId: A,
+      name: "Слово",
+      triggerKind: "keyword",
+      triggerValue: "хочу",
+      steps: [{ kind: "card", payload: { productId, text: "Длинный абзац про скидку" } }],
+    });
+    const word = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "88",
+      shop,
+      memory: { ...emptyMemory(), messageId: "m1" },
+      tap: { kind: "text", text: "Хочу" },
+    });
+    const wordCard = word.delivery?.op === "edit" ? word.delivery.card : null;
+    expect(wordCard?.text).toContain("Палитра");
+    expect(wordCard?.text).not.toContain("абзац");
+
+    await saveFunnel(db(), {
+      botId: A,
+      name: "Кнопка",
+      triggerKind: "button",
+      triggerValue: "btn:palette",
+      steps: [{ kind: "card", payload: { productId } }],
+    });
+    const button = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "89",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: "btn:palette" },
+    });
+    expect(button.delivery?.op === "send" && button.delivery.card.text).toContain("Палитра");
+
+    const story = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "90",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "story", productId },
+    });
+    expect(story.delivery).toBeNull();
+    await saveFunnel(db(), {
+      botId: A,
+      name: "Сторис",
+      triggerKind: "story",
+      triggerValue: productId,
+      steps: [{ kind: "card", payload: { productId } }],
+    });
+    const storyCard = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "90",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "story", productId },
+    });
+    expect(storyCard.delivery?.op === "send" && storyCard.delivery.card.text).toContain("Палитра");
+
+    await saveFunnel(db(), {
+      botId: A,
+      name: "Рассылка",
+      triggerKind: "broadcast",
+      triggerValue: "camp",
+      steps: [{ kind: "card", payload: { productId, text: "Отдельный текст рассылки" } }],
+    });
+    const cast = await startFunnel(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "91",
+      triggerKind: "broadcast",
+      triggerValue: "camp",
+      windowOpen: true,
+    });
+    expect(cast.delivery?.op === "send" && cast.delivery.card.text).toContain("Палитра");
+    expect(cast.delivery?.op === "send" && cast.delivery.card.text).not.toContain("Отдельный");
+    const castAgain = await startFunnel(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "91",
+      triggerKind: "broadcast",
+      triggerValue: "camp",
+      windowOpen: true,
+    });
+    expect(castAgain.repeat).toBe(true);
+    expect(castAgain.delivery).toBeNull();
+  });
+
+  it("комментарий воронка не забирает, резерв Direct по-прежнему минута", async () => {
+    const comment = await startFunnel(db(), {
+      botId: A,
+      channel: "instagram",
+      chatId: "c1",
+      triggerKind: "comment",
+      triggerValue: "хочу",
+      windowOpen: true,
+    });
+    expect(comment).toEqual({ taken: false, repeat: false, delivery: null, offerId: null });
+    expect(FALLBACK_MIN_AGE_MS).toBe(60_000);
+  });
+
+  it("за краем 24 часов Instagram и WhatsApp: дело есть, строки отправки нет", async () => {
+    await saveFunnel(db(), {
+      botId: A,
+      name: "Окно",
+      triggerKind: "keyword",
+      triggerValue: "окно",
+      steps: [{ kind: "card", payload: { productId } }],
+    });
+    const before = await sends();
+    for (const channel of ["instagram", "whatsapp"] as const) {
+      const run = await startFunnel(db(), {
+        botId: A,
+        channel,
+        chatId: `late-${channel}`,
+        triggerKind: "keyword",
+        triggerValue: "окно",
+        windowOpen: false,
+      });
+      expect(run.delivery).toBeNull();
+      expect(run.repeat).toBe(false);
+      const again = await startFunnel(db(), {
+        botId: A,
+        channel,
+        chatId: `late-${channel}`,
+        triggerKind: "keyword",
+        triggerValue: "окно",
+        windowOpen: false,
+      });
+      expect(again.delivery).toBeNull();
+    }
+    expect((await sends()).rows[0]!.n).toBe(before.rows[0]!.n);
+    const cases = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.cases where bot_id = $1 and kind = 'seller_request'",
+      [A],
+    );
+    expect(cases.rows[0]!.n).toBe(2);
+  });
+
+  it("пустой список и подписи шагов на четырёх языках", () => {
+    expect(funnelEmpty("ru")).toBe("Воронок нет");
+    expect(funnelEmpty("kk")).toBe("Воронка жоқ");
+    expect(funnelEmpty("en")).toBe("No funnels");
+    expect(funnelEmpty("uz")).toBe("Voronkalar yo'q");
+    expect(funnelScreen([], "en")).toEqual({ empty: "No funnels" });
+    const labels = ["ru", "kk", "en", "uz"].map((lang) =>
+      ["card", "wait", "branch", "case"].map((kind) => funnelStepLabel(kind as "card", lang)),
+    );
+    expect(labels[0]).toEqual(["Карточка", "Пауза", "Ветка", "Дело"]);
+    expect(labels[1]).toEqual(["Карточка", "Кідіріс", "Тармақ", "Іс"]);
+    expect(labels[2]).toEqual(["Card", "Pause", "Branch", "Case"]);
+    expect(labels[3]).toEqual(["Karta", "Pauza", "Tarmoq", "Ish"]);
+  });
+});

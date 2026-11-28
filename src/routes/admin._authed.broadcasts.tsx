@@ -19,6 +19,7 @@ import {
   BirthdayCard,
 } from "@/app/admin/broadcasts/auto-cards";
 import { History } from "@/app/admin/broadcasts/history";
+import { funnelEmpty, funnelStepLabel, type StepKind } from "@/v4/channels/funnel";
 
 /** Рассылки продавца: страница; части формы, история и автосообщения — в app/admin/broadcasts/. */
 
@@ -129,7 +130,11 @@ function BroadcastsPage() {
           )}
           <div id="funnels">
             {shop.platform === "v4" && (
-              <V4FunnelList title={t("nav.funnels")} hint={t("nav.funnelsHint")} />
+              <V4FunnelList
+                title={t("nav.funnels")}
+                hint={t("nav.funnelsHint")}
+                lang={shop.locale}
+              />
             )}
             {shop.modules.funnel && <FunnelCard />}
           </div>
@@ -147,21 +152,24 @@ function BroadcastsPage() {
   );
 }
 
-function V4FunnelList({ title, hint }: { title: string; hint: string }) {
+function V4FunnelList({ title, hint, lang }: { title: string; hint: string; lang: string }) {
   const [list, setList] = useState<Awaited<ReturnType<typeof v4FunnelsFn>> | null>(null);
   useEffect(() => {
     void v4FunnelsFn().then(setList);
   }, []);
+  const ready = list?.state === "ready" ? list.funnels : null;
   return (
     <Card title={title}>
       <p className="text-sm text-muted">{hint}</p>
-      {list?.state === "ready" &&
-        list.funnels.map((f) => (
-          <p key={f.id} className="mt-2 text-sm">
-            {f.name} · {f.trigger}
-            {f.steps.length > 0 ? ` · ${f.steps.join(" → ")}` : ""}
-          </p>
-        ))}
+      {ready && ready.length === 0 && <p className="mt-2 text-sm">{funnelEmpty(lang)}</p>}
+      {ready?.map((f) => (
+        <p key={f.id} className="mt-2 text-sm">
+          {f.name} · {f.trigger}
+          {f.steps.length > 0
+            ? ` · ${f.steps.map((s) => funnelStepLabel(s as StepKind, lang)).join(" → ")}`
+            : ""}
+        </p>
+      ))}
     </Card>
   );
 }
