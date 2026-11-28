@@ -240,9 +240,9 @@ function StoreFrame() {
           </div>
         </div>
       </footer>
-      {wa && <TabBar slug={shop.slug} vertical={shop.vertical} />}
+      {wa && <TabBar slug={shop.slug} vertical={shop.vertical} v4Shop={shop.v4Shop} />}
       <TelegramBackButton wa={wa} slug={shop.slug} />
-      <TelegramMainButton wa={wa} />
+      {shop.v4Shop && <TelegramMainButton wa={wa} />}
       {!wa && <MobileCartBar slug={shop.slug} />}
     </div>
   );
@@ -256,7 +256,7 @@ const TAB_ICON: Record<MiniAppTab, string> = {
 };
 
 /** Нижние вкладки Mini App (только внутри Telegram), как в v1. */
-function TabBar({ slug, vertical }: { slug: string; vertical: string }) {
+function TabBar({ slug, vertical, v4Shop }: { slug: string; vertical: string; v4Shop: boolean }) {
   const { t } = useStorefrontLocale();
   const cart = useCart();
   const location = useRouterState({ select: (s) => s.location });
@@ -266,7 +266,7 @@ function TabBar({ slug, vertical }: { slug: string; vertical: string }) {
   return (
     <nav
       className={`fixed inset-x-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${
-        main ? "bottom-14" : "bottom-0"
+        v4Shop && main ? "bottom-14" : "bottom-0"
       }`}
     >
       <ul className="mx-auto flex max-w-md">

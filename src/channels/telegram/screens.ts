@@ -68,7 +68,10 @@ export function mainMenu(tenant: Tenant, locale: Locale, appUrl: string, sells =
   if (tenant.modules.courses && !school)
     keyboard.splice(keyboard.length - 2, 0, [{ text: m.myCourses }]);
   if (sells && tenant.modules.telegram_mini_app && tenant.modules.shop) {
-    return shopAppMenu(tenant, locale, appUrl, keyboard);
+    // Короткое меню окна — только у магазина на v4. Клиент v3 (served_by = v2)
+    // по-прежнему получает кнопку витрины сверху и каталог, поиск, корзину внизу.
+    if (tenant.settings.served_by === "v4") return shopAppMenu(tenant, locale, appUrl, keyboard);
+    keyboard.unshift([{ text: m.shopAppBtn, web_app: { url: storefrontBase(tenant, appUrl) } }]);
   }
   return { keyboard, resize_keyboard: true };
 }

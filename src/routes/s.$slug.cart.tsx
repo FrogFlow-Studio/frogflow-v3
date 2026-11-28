@@ -71,9 +71,13 @@ function CartPage() {
     setDone(t("cart.openingTelegram"));
     window.location.href = url;
   });
-  useTelegramMainAction(Boolean(wa) && cart.lines.length > 0, t("cart.checkout"), () => {
-    void checkout.run().catch(() => {});
-  });
+  useTelegramMainAction(
+    lane === "v4" && Boolean(wa) && cart.lines.length > 0,
+    t("cart.checkout"),
+    () => {
+      void checkout.run().catch(() => {});
+    },
+  );
   if (cart.lines.length === 0 && !done) {
     return (
       <Empty>

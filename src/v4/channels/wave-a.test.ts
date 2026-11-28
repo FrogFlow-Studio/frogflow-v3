@@ -241,7 +241,7 @@ describe("один товар из трёх каналов", () => {
     expect(n.rows[0]!.n).toBe(4);
   });
 
-  it("WhatsApp вне 24 часов закрыт для маркетинга, внутри окна открыт", async () => {
+  it("WhatsApp и Instagram вне 24 часов закрыты, внутри окна открыты", async () => {
     const then = new Date("2026-11-01T00:00:00Z");
     await adaptDirect(svc(), {
       botId: A,
@@ -252,33 +252,56 @@ describe("один товар из трёх каналов", () => {
       model: parkedAgentModel,
       country: "KZ",
     });
+    await adaptDirect(svc(), {
+      botId: A,
+      channel: "instagram",
+      claimId: "ig:hi",
+      externalId: "ig-9",
+      text: "привет",
+      model: parkedAgentModel,
+      country: "KZ",
+    });
     await pg.query(
       `update v4.buyer_channels set last_inbound_at = $2
-        where bot_id = $1 and channel = 'whatsapp' and external_id = 'wa-9'`,
+        where bot_id = $1 and external_id in ('wa-9', 'ig-9')`,
       [A, then.toISOString()],
     );
+    const later = new Date("2026-11-02T01:00:00Z");
+    const inside = new Date("2026-11-01T01:00:00Z");
     expect(
-      await marketingOpen(svc(), {
-        botId: A,
-        channel: "whatsapp",
-        externalId: "wa-9",
-        now: new Date("2026-11-02T01:00:00Z"),
-      }),
+      await marketingOpen(svc(), { botId: A, channel: "whatsapp", externalId: "wa-9", now: later }),
     ).toBe(false);
     expect(
       await marketingOpen(svc(), {
         botId: A,
         channel: "whatsapp",
         externalId: "wa-9",
-        now: new Date("2026-11-01T01:00:00Z"),
+        now: inside,
       }),
     ).toBe(true);
+    // Покупатель без единой записи не открывает окно: вторую отправку не выдумываем.
     expect(
       await marketingOpen(svc(), {
         botId: A,
         channel: "instagram",
         externalId: "ig-never",
-        now: new Date("2026-11-02T01:00:00Z"),
+        now: later,
+      }),
+    ).toBe(false);
+    expect(
+      await marketingOpen(svc(), {
+        botId: A,
+        channel: "instagram",
+        externalId: "ig-9",
+        now: later,
+      }),
+    ).toBe(false);
+    expect(
+      await marketingOpen(svc(), {
+        botId: A,
+        channel: "instagram",
+        externalId: "ig-9",
+        now: inside,
       }),
     ).toBe(true);
   });

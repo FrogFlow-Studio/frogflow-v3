@@ -243,7 +243,9 @@ function ProductPage() {
       .catch((e: unknown) => setMsg(e instanceof Error ? e.message : t("error.orderUnavailable")));
   };
   useTelegramMainAction(
-    Boolean(wa) && (Boolean(heldOpen) || Boolean(siteCart && (p.inStock || p.preorder))),
+    shop.v4Shop &&
+      Boolean(wa) &&
+      (Boolean(heldOpen) || Boolean(siteCart && (p.inStock || p.preorder))),
     heldOpen ? t("product.buyNow") : t("product.addToCart"),
     heldOpen ? buyHeld : add,
   );
