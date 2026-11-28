@@ -1,6 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { v4AttentionFn } from "@/app/operator/v4-attention.functions";
 import { Badge, Card, Empty, PageTitle } from "@/app/ui";
+import {
+  caseButtons,
+  channelLine,
+  deliveryLine,
+  healthLinks,
+  preflightLine,
+  silenceLine,
+  unbookedLine,
+  walletLine,
+} from "@/v4/screens/operator-desk";
 import type { Light } from "@/v4/screens/screens";
 
 /**
@@ -34,29 +44,60 @@ function V4AttentionPage() {
       </>
     );
   const name = (id: string) => view.names[id] ?? id.slice(0, 8);
+  const buttons = caseButtons();
+  const lines = [
+    ...view.desk.unbooked.map((c) => unbookedLine(c.orderNo ?? null)),
+    ...view.desk.silence.map(() => silenceLine()),
+    ...view.desk.walletEmpty.map(() => walletLine()),
+    ...view.desk.channel.map(() => channelLine()),
+    ...view.desk.preflight.map((s) => preflightLine(s.blockers ?? [])),
+    ...view.desk.delivery.map((c) => deliveryLine(c.orderNo ?? null)),
+  ];
   return (
     <>
       <PageTitle
         title="Внимание (v4)"
         subtitle="Дела, поднятые оператору, и светофор магазинов новой версии"
       />
-      <Card title="Дела оператора">
-        {view.screen.cases.length === 0 ? (
-          <Empty>Дел нет.</Empty>
+      <Card title="Сигналы">
+        {lines.length === 0 ? (
+          <Empty>Сигналов нет.</Empty>
         ) : (
           <ul className="space-y-2 text-sm">
-            {view.screen.cases.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-2">
-                <span>{DOT[c.light]}</span>
-                <b>{name(c.botId)}</b>
-                <span>{c.title}</span>
-                {c.orderNo != null ? <span className="text-muted">№{c.orderNo}</span> : null}
-                <span className="text-muted">с {fmt(c.openedAt)}</span>
+            {lines.map((line, i) => (
+              <li key={`${line}-${i}`} className="flex flex-wrap items-center gap-2">
+                <span>{line}</span>
+                <span className="text-muted">{buttons.openShop}</span>
+                <span className="text-muted">{buttons.close}</span>
               </li>
             ))}
           </ul>
         )}
+        {healthLinks(view.desk.channel.length > 0).map((to) => (
+          <div key={to} className="mt-2 text-sm">
+            <Link to={to}>{to === "/operator/health" ? "Здоровье платформы" : "Кроны"}</Link>
+          </div>
+        ))}
       </Card>
+      <div className="mt-4">
+        <Card title="Дела оператора">
+          {view.screen.cases.length === 0 ? (
+            <Empty>Дел нет.</Empty>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {view.screen.cases.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-2">
+                  <span>{DOT[c.light]}</span>
+                  <b>{name(c.botId)}</b>
+                  <span>{c.title}</span>
+                  {c.orderNo != null ? <span className="text-muted">№{c.orderNo}</span> : null}
+                  <span className="text-muted">с {fmt(c.openedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
       <div className="mt-4">
         <Card title="Магазины">
           {view.screen.shops.length === 0 ? (
