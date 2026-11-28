@@ -52,7 +52,9 @@ test("рабочие области оператора: все экраны, ш�
       ),
       route,
     ).toBe(true);
-    await page.waitForLoadState("networkidle");
+    // Тишина в сети нужна только для снимка. 28.11 в полном прогоне один запрос на «Обзоре»
+    // висел до конца теста (240 с), хотя экран уже был проверен: ждём не дольше 15 с.
+    await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
     await page.screenshot({
       path: `output/playwright/operator-pages/${info.project.name}-${route.replaceAll("/", "-") || "overview"}.png`,
       fullPage: true,
