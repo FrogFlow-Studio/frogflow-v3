@@ -15,6 +15,7 @@ import { Badge, Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
 import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
+import { catalogShelf, moneyBoardText } from "@/v4/screens/seller-day";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import type { CaseCard, Light } from "@/v4/screens/screens";
 import type { DeskOrder } from "@/app/admin/v4-today.server";
@@ -98,12 +99,15 @@ function V4TodayPage() {
               ) : (
                 <ul className="space-y-1 text-sm">
                   {view.products.map((p) => (
-                    <li key={p.id} className="flex justify-between gap-3">
-                      <span className="truncate">{p.title}</span>
-                      <span className="tabular-nums text-muted">
-                        {(p.priceMinor / 100).toFixed(2)}
-                        {p.trackStock ? ` · ${p.onHand}` : ""}
-                      </span>
+                    <li key={p.id} className="whitespace-pre-line">
+                      {catalogShelf({
+                        title: p.title,
+                        priceMinor: p.priceMinor,
+                        currency: view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT",
+                        lang: shop.locale,
+                        photo: view.photos[p.id] === true,
+                      })}
+                      {p.trackStock ? ` · ${p.onHand}` : ""}
                     </li>
                   ))}
                 </ul>
@@ -113,20 +117,20 @@ function V4TodayPage() {
               ) : null}
             </Card>
             <Card title={t("deskSales")}>
-              {view.sales.length === 0 ? (
-                <Empty>{t("empty")}</Empty>
-              ) : (
-                <ul className="space-y-1 text-sm">
-                  {view.sales.map((s) => (
-                    <li key={`${s.day}:${s.currency}`} className="flex justify-between gap-3">
-                      <span>{s.day}</span>
-                      <span className="tabular-nums">
-                        {(s.amountMinor / 100).toFixed(2)} {s.currency}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <p className="whitespace-pre-line text-sm">
+                {moneyBoardText({
+                  sales: view.sales,
+                  methods: view.methods.map((m) => ({ kind: m.kind, currency: m.currency })),
+                  overMinor: view.orders
+                    .filter((o) => o.moneyState === "overpaid")
+                    .reduce((s, o) => s + (o.paidMinor - o.totalMinor), 0),
+                  dueMinor: view.orders
+                    .filter((o) => o.moneyState === "partial" || o.moneyState === "unpaid")
+                    .reduce((s, o) => s + o.dueMinor, 0),
+                  currency: view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT",
+                  lang: shop.locale,
+                })}
+              </p>
             </Card>
           </div>
           {canEdit(shop.role) ? (

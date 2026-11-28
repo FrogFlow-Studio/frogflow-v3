@@ -45,6 +45,7 @@ export type V4TodayView =
       methods: PaymentMethodRow[];
       lessons: LessonRow[];
       sales: SalesDay[];
+      photos: Record<string, boolean>;
     };
 
 const MONEY = ["unpaid", "partial", "paid", "overpaid"] as const;
@@ -88,6 +89,16 @@ export async function loadV4Today(
       ),
     })),
   );
+  const photos: Record<string, boolean> = {};
+  await Promise.all(
+    desk.products.map(async (product) => {
+      const row = await db.call("product_photo", {
+        p_bot_id: ctx.tenant.id,
+        p_product_id: product.id,
+      });
+      photos[product.id] = Boolean(row[0]?.product_photo);
+    }),
+  );
   return {
     state: "ready",
     screen: desk.day,
@@ -96,6 +107,7 @@ export async function loadV4Today(
     methods: desk.methods,
     lessons: desk.lessons,
     sales: desk.sales,
+    photos,
   };
 }
 
