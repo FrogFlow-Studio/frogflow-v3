@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+import * as F from "./fixtures.ts";
+import { watch } from "./helpers.ts";
+
+/**
+ * Первый сквозной прогон экрана v4: продавец открывает «Сегодня (v4)», видит чек на
+ * проверке, нажимает «Деньги пришли» — дело уходит с экрана, заказ оплачен. Схема v4 —
+ * настоящий Postgres в памяти (PGlite) с миграциями, RLS под ключом арендатора.
+ */
+test("«Сегодня (v4)»: чек с экрана — заказ оплачен", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-today");
+  const accept = page.getByRole("button", { name: "Деньги пришли", exact: true });
+  await expect(accept).toBeVisible();
+  await expect(page.getByText(F.V4T_PRODUCT_TITLE).first()).toBeVisible();
+  const orders = page.getByRole("listitem").filter({ hasText: "№1" });
+  await expect(orders.first()).toBeVisible();
+  await expect(orders.first()).toContainText("№1 · Не оплачен");
+
+  page.once("dialog", (d) => void d.accept());
+  await accept.click();
+  await expect(accept).toHaveCount(0);
+
+  // После перезагрузки: дело закрыто в базе, заказ оплачен — строка заказа изменилась.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Деньги пришли", exact: true })).toHaveCount(0);
+  await expect(orders.first()).toContainText("№1 · Оплачен: оплачено 12000.00 KZT");
+  expect(errors).toEqual([]);
+});

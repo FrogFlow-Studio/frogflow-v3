@@ -114,11 +114,10 @@ describe("магазин в чате из настроек магазина", ()
     await chat.tap({ kind: "start" });
     await chat.press(`open:${ids.course}`);
     await chat.press("lang:ru");
-    const country = chat.last();
-    expect(country.data).toContain("country:KG");
-    expect(country.data).not.toContain("country:KZ");
-    expect(country.labels.join(" ")).not.toContain("Казахстан");
-    await chat.press("country:KG");
+    // Страна одна (Кыргызстан) — шаг страны пропущен, Казахстана нигде нет.
+    const pay = chat.last();
+    expect(pay.data).not.toContain("country:KZ");
+    expect(pay.labels.join(" ")).not.toContain("Казахстан");
     expect(chat.last().data.filter((d) => d.startsWith("pay:"))).toEqual(["pay:transfer"]);
     await chat.press("pay:transfer");
     const order = chat.last();

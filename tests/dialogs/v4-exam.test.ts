@@ -1,0 +1,565 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { writeFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { saveProduct } from "@/v4/core/platform";
+import { pgliteV4, v4Db } from "@/v4/test/pg";
+import { runShopHook, type ShopEvent } from "@/v4/channels/shop-hook";
+import type { CheckoutShop } from "@/v4/channels/checkout-card";
+import type { ShopTap } from "@/v4/channels/shop-turn";
+import type { CardChannel } from "@/v4/channels/card";
+import { SCENARIOS } from "./scenarios";
+
+/**
+ * Экзамен (план недели, ср 02.12): золотые диалоги v3 против хода v4 без модели.
+ * Где v3 продавал, выдавал или передавал продавцу, v4 обязан сделать то же.
+ *
+ * Тексты v3 и v4 разные, поэтому сценарий v3 не прогоняется дословно: каждый
+ * отнесён к проверке намерения («одна карточка», «продавцу дело», «заказ один»)
+ * на настоящем пути v4 — runShopHook, база PGlite под ролью арендатора, подставной
+ * отправитель. Итог — таблица reports/v4-audit/v4-exam-v3-dialogs-2026-12-02.md
+ * (пересобирается: V4_EXAM_OUT=путь npx vitest run tests/dialogs/v4-exam.test.ts).
+ *
+ * Тест не падает от того, что v4 чего-то не умеет: он падает, если сдано меньше,
+ * чем записано в PASSED_FLOOR (откат), или если сценарий v3 остался без разряда.
+ */
+
+const BOT = "e0e0e0e0-0000-4000-8000-000000000042";
+let pg: PGlite;
+const db = () => pgliteV4(pg, { botId: BOT });
+let palitra = "";
+let notebook = "";
+
+const shopOne: CheckoutShop = {
+  physical: false,
+  flowers: false,
+  countries: [
+    { id: "KZ", label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" } },
+  ],
+  payMethods: [{ id: "transfer", label: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" } }],
+  zones: [],
+  dates: [],
+  minDate: "2026-12-01",
+};
+const shopTwo: CheckoutShop = {
+  ...shopOne,
+  countries: [
+    ...shopOne.countries,
+    { id: "RU", label: { ru: "Россия", kk: "Ресей", en: "Russia", uz: "Rossiya" } },
+  ],
+};
+
+/** Оплата картой через шлюз (Robokassa): ссылка, а не реквизиты. */
+const shopCard: CheckoutShop = {
+  ...shopOne,
+  payMethods: [
+    { id: "robokassa", label: { ru: "Картой", kk: "Картамен", en: "Card", uz: "Karta" } },
+  ],
+};
+
+type Sent = { chatId: string; text: string; buttons: string[] };
+
+/** Комната v4: один покупатель, настоящий ход магазина, подставной отправитель. */
+function room(channel: CardChannel, chatId: string, shop: CheckoutShop = shopOne) {
+  const sent: Sent[] = [];
+  let n = 0;
+  const event = (tap: ShopTap, eventId?: string): ShopEvent => ({
+    eventId: eventId ?? `${chatId}:${++n}`,
+    channel,
+    chatId,
+    tap,
+  });
+  const say = async (tap: ShopTap, eventId?: string) => {
+    const before = sent.length;
+    await runShopHook(db(), {
+      botId: BOT,
+      event: event(tap, eventId),
+      shop,
+      appUrl: "https://app.test",
+      payLink: async () => "https://pay.test/link",
+      send: async (m) => {
+        sent.push({ chatId, text: m.text, buttons: m.buttons.map((b) => b.url || b.data || "") });
+        return { outcome: "sent", messageId: String(sent.length) };
+      },
+    });
+    return sent.slice(before);
+  };
+  return { sent, say, event };
+}
+
+async function count(sql: string): Promise<number> {
+  const r = await pg.query<{ n: number }>(sql, [BOT]);
+  return Number(r.rows[0]?.n ?? 0);
+}
+const cases = (kind?: string) =>
+  count(
+    `select count(*)::int n from v4.cases where bot_id = $1${kind ? ` and kind = '${kind}'` : ""}`,
+  );
+const orders = () => count("select count(*)::int n from v4.orders where bot_id = $1");
+
+/** Купить «Палитру» до карточки оплаты; номер заказа в памяти покупателя. */
+async function buy(r: ReturnType<typeof room>) {
+  await r.say({ kind: "start" });
+  await r.say({ kind: "button", data: `v4buy:${palitra}` });
+  const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+  if (offer) await r.say({ kind: "button", data: offer });
+  for (let i = 0; i < 4; i++) {
+    const last = r.sent.at(-1)!;
+    const next = last.buttons.find((b) => /^(lang|country|pay):/.test(b));
+    if (!next) break;
+    await r.say({ kind: "button", data: next });
+  }
+  return r.sent.at(-1)!;
+}
+
+let chat = 5000;
+const nextChat = () => String(++chat);
+
+type Probe = { title: string; run: () => Promise<boolean>; note: string };
+
+/**
+ * Проверки намерения. note — что именно требует v3 и чем ответил v4.
+ * Возвращают true, если v4 сделал то же, что v3 по сути.
+ */
+const PROBES: Record<string, Probe> = {
+  start: {
+    title: "/start открывает каталог одной карточкой",
+    note: "v4: одна карточка с товаром",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      const out = await r.say({ kind: "start" });
+      return out.length === 1 && /Палитра|Тетрадь/.test(out[0]!.text);
+    },
+  },
+  "start-telegram": {
+    title: "/start в Telegram открывает каталог",
+    note: "v4: одна карточка с товаром",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      const out = await r.say({ kind: "start" });
+      return out.length === 1 && /Палитра|Тетрадь/.test(out[0]!.text);
+    },
+  },
+  "call-human": {
+    title: "«позови человека» словами: ответ покупателю и дело продавцу",
+    note: "v4 без модели на свободный текст молчит; продавцу передаёт только кнопка «Человек»",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      const before = await cases("handoff");
+      const out = await r.say({ kind: "text", text: "позовите человека пожалуйста" });
+      return out.length === 1 && (await cases("handoff")) === before + 1;
+    },
+  },
+  "call-human-long": {
+    title: "«человек» внутри длинного вопроса — не вызов продавца",
+    note: "v4 на текст молчит и дела не открывает",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      const before = await cases("handoff");
+      await r.say({ kind: "text", text: "сколько человек может пройти этот курс вместе со мной?" });
+      return (await cases("handoff")) === before;
+    },
+  },
+  reorder: {
+    title: "«как в прошлый раз» — повтор оплаченного заказа",
+    note: "в v4 повтора заказа словами нет: на текст без модели тишина",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      const out = await r.say({ kind: "text", text: "как в прошлый раз" });
+      return out.length === 1;
+    },
+  },
+  phone: {
+    title: "номер телефона не превращается в коды товаров",
+    note: "v4: телефон вне шага оформления не создаёт заказ (v3 ещё записывал телефон — в v4 телефон берётся на шаге оформления)",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      const before = await orders();
+      await r.say({ kind: "text", text: "+7 701 123 45 67" });
+      await r.say({ kind: "text", text: "+7 701 123 45 67" });
+      return (await orders()) === before;
+    },
+  },
+  "voice-telegram": {
+    title: "голосовое в Telegram: один понятный ответ",
+    note: "v4: карточка «пишите текстом»",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      await r.say({ kind: "start" });
+      return (await r.say({ kind: "voice" })).length === 1;
+    },
+  },
+  "voice-direct": {
+    title: "голосовое в Instagram/WhatsApp: один ответ «пишите текстом»",
+    note: "v4: вложение audio из Zernio — голосовое, ответ один",
+    run: async () => {
+      const { zernioShopEvent } = await import("@/v4/channels/shop-hook");
+      const ev = zernioShopEvent({
+        id: `v-${chat}`,
+        message: {
+          platform: "instagram",
+          text: "",
+          sender: { id: String(chat) },
+          attachments: [{ type: "audio", url: "https://cdn.test/v.ogg" }],
+        },
+      });
+      if (ev?.tap.kind !== "voice") return false;
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      return (await r.say({ kind: "voice" })).length === 1;
+    },
+  },
+  "voice-three": {
+    title: "три голосовых подряд — один ответ",
+    note: "v4 отвечает на каждое голосовое",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      await r.say({ kind: "start" });
+      let n = 0;
+      for (let i = 0; i < 3; i++) n += (await r.say({ kind: "voice" })).length;
+      return n === 1;
+    },
+  },
+  "voice-stranger": {
+    title: "голосовое тому, с кем бот не говорил, — тишина",
+    note: "v4 отвечает и незнакомцу",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      return (await r.say({ kind: "voice" })).length === 0;
+    },
+  },
+  "photo-no-order": {
+    title: "фото вне оплаты — продавцу уведомление",
+    note: "v4 фото без заказа молча пропускает, дела нет",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      const before = await cases();
+      await r.say({ kind: "photo", bytes: new Uint8Array([1, 2, 3]) });
+      return (await cases()) > before;
+    },
+  },
+  "express-buy": {
+    title: "«Купить» из сообщения правила — сразу оформление одним сообщением",
+    note: "v4: v4buy:<товар> открывает товар и оформление",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      const out = await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      return out.length === 1 && out[0]!.text.includes("Палитра");
+    },
+  },
+  "repeat-buy": {
+    title: "«Купить» по уже оформленному нажато четыре раза одновременно — заказ один",
+    note: "v4: память покупателя под условием версии, заказ по оферте один",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await buy(r);
+      const before = await orders();
+      await Promise.all(
+        [1, 2, 3, 4].map(() => r.say({ kind: "button", data: `v4buy:${palitra}` })),
+      );
+      return (await orders()) === before;
+    },
+  },
+  "duplicate-update": {
+    title: "повторная доставка того же события — один ответ",
+    note: "v4: claimInbound по номеру события",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      const a = await r.say({ kind: "start" }, "dup-1");
+      const b = await r.say({ kind: "start" }, "dup-1");
+      return a.length === 1 && b.length === 0;
+    },
+  },
+  search: {
+    title: "слово вне шага — найденные товары",
+    note: "в v4 поиска словами нет: текст ждёт модель или ключ воронки",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      await r.say({ kind: "start" });
+      const out = await r.say({ kind: "text", text: "тетрадь" });
+      return out.length === 1 && out[0]!.text.includes("Тетрадь");
+    },
+  },
+  "catalog-word": {
+    title: "слово «каталог» открывает каталог",
+    note: "v4 на «каталог» без воронки молчит",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      await r.say({ kind: "start" });
+      const out = await r.say({ kind: "text", text: "каталог" });
+      return out.length === 1;
+    },
+  },
+  "stranger-question": {
+    title: "новый человек с вопросом к продавцу — бот не вмешивается",
+    note: "v4: на текст незнакомца без воронки тишина",
+    run: async () => {
+      const r = room("whatsapp", nextChat());
+      return (
+        (await r.say({ kind: "text", text: "Здравствуйте, вы завтра работаете?" })).length === 0
+      );
+    },
+  },
+  "awaiting-proof-silent": {
+    title: "ждём чек, покупатель спрашивает — бот молчит",
+    note: "v4: вопрос во время оплаты без модели — тишина, карточка не сбивается",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await buy(r);
+      return (await r.say({ kind: "text", text: "а сколько ждать?" })).length === 0;
+    },
+  },
+  "awaiting-proof-to-seller": {
+    title: "Telegram: ждём чек, вопрос уходит продавцу",
+    note: "v4 вопрос продавцу не передаёт (дела нет)",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      await buy(r);
+      const before = await cases();
+      await r.say({ kind: "text", text: "а можно оплатить завтра?" });
+      return (await cases()) > before;
+    },
+  },
+  "sole-country": {
+    title: "страна оплаты одна — бот её не спрашивает",
+    note: "v4: шаг страны пропускается при одной стране",
+    run: async () => {
+      const r = room("telegram", nextChat());
+      await buy(r);
+      return !r.sent.some((s) => s.buttons.some((b) => b.startsWith("country:")));
+    },
+  },
+  "two-countries": {
+    title: "стран оплаты две — бот спрашивает какая",
+    note: "v4: кнопки стран",
+    run: async () => {
+      const r = room("telegram", nextChat(), shopTwo);
+      await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+      if (offer) await r.say({ kind: "button", data: offer });
+      for (let i = 0; i < 2; i++) {
+        const lang = r.sent.at(-1)!.buttons.find((b) => b.startsWith("lang:"));
+        if (lang) await r.say({ kind: "button", data: lang });
+      }
+      return r.sent.some((s) => s.buttons.some((b) => b.startsWith("country:")));
+    },
+  },
+  "pay-link": {
+    title: "оплата картой: ссылка на оплату приходит покупателю",
+    note: "v4: кнопка «Оплатить» со ссылкой шлюза (pay_links)",
+    run: async () => {
+      const r = room("instagram", nextChat(), shopCard);
+      await buy(r);
+      const out = await r.say({ kind: "button", data: "paynow" });
+      return out.length === 1 && out[0]!.buttons.some((b) => b.startsWith("https://pay.test"));
+    },
+  },
+  "handoff-buttons": {
+    title: "после передачи менеджеру кнопки по-прежнему работают",
+    note: "v4: нажатие кнопки снимает передачу",
+    run: async () => {
+      const r = room("whatsapp", nextChat());
+      await buy(r);
+      await r.say({ kind: "button", data: "human" });
+      const out = await r.say({ kind: "button", data: "cart" });
+      return out.length === 1;
+    },
+  },
+  "paid-report": {
+    title: "«Оплатила» — бот просит чек",
+    note: "v4 на текст «оплатила» без модели молчит; чек просит кнопка «Я оплатил»",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await buy(r);
+      return (await r.say({ kind: "text", text: "Оплатила на каспи" })).length === 1;
+    },
+  },
+};
+
+/** Разряд сценария v3: проверка v4, «нет функции» с доказательством или «не применимо». */
+type Verdict = { probe: keyof typeof PROBES } | { missing: string } | { na: string };
+
+const NEEDS_MODEL =
+  "нужна модель (консультант, разбор чека, страны, почты ИИ): модели в v4 пока нет";
+
+function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
+  const id = s.id;
+  const ai =
+    s.consultant !== undefined ||
+    s.consultantOrder ||
+    s.pricelist ||
+    s.receiptAi ||
+    s.postpay ||
+    s.countryAi ||
+    s.triage ||
+    s.consultantRounds;
+  if (ai) return { na: NEEDS_MODEL };
+  const p = id.replace(/-(tg|ig|wa)-(ru|kk|uz|en)$/, "");
+  if (p === "start") return { probe: s.channel === "telegram" ? "start-telegram" : "start" };
+  if (p === "call-human") return { probe: "call-human" };
+  if (p === "call-human-long-question") return { probe: "call-human-long" };
+  if (p.startsWith("reorder")) return { probe: "reorder" };
+  if (p.startsWith("track"))
+    return {
+      missing:
+        "трек-номера в v4 нет: продавец не может прислать номер отправки, покупатель его не получает (grep track в src/v4 — только остатки склада)",
+    };
+  if (p === "reason") return { na: "причины ответов в «Чате» — экран v3; в v4 журнал хода свой" };
+  if (/^(phone|phone-plus-spaces|phone-twice)$/.test(p)) return { probe: "phone" };
+  if (p === "voice") return { probe: s.channel === "telegram" ? "voice-telegram" : "voice-direct" };
+  if (p === "voice-three") return { probe: "voice-three" };
+  if (p === "voice-stranger") return { probe: "voice-stranger" };
+  if (p === "photo-no-order") return { probe: "photo-no-order" };
+  if (/^two-step-buy-express($|-prodamus|-off)|^two-step-buy-long-description$/.test(p))
+    return { probe: "express-buy" };
+  if (p === "repeat-buy-concurrent") return { probe: "repeat-buy" };
+  if (p === "duplicate-update") return { probe: "duplicate-update" };
+  if (/^search/.test(p)) return { probe: "search" };
+  if (p === "catalog-word" || p === "how-to-buy-shows-catalog") return { probe: "catalog-word" };
+  if (/^tag-keyword/.test(p))
+    return {
+      missing: "метки «#кпп» по ключевым словам товара в v4 нет (только ключ воронки целиком)",
+    };
+  if (/^codes$|^cancel-keeps-cart$|^cart-header$|^list-words-hint/.test(p))
+    return {
+      missing: "корзины из нескольких товаров по номерам в v4 нет: один товар — одна оферта",
+    };
+  if (/^stranger-question$|^language-then-question$/.test(p)) return { probe: "stranger-question" };
+  if (/^awaiting-proof-(question-silent|other-product-question-silent)$/.test(p))
+    return { probe: "awaiting-proof-silent" };
+  if (p === "awaiting-proof-question-to-seller") return { probe: "awaiting-proof-to-seller" };
+  if (
+    /^(awaiting-proof-paid-report-asks-receipt|paid-kaspi-no-menu-buttons|paid-report-not-text-receipt)$/.test(
+      p,
+    )
+  )
+    return { probe: "paid-report" };
+  if (p === "sole-country" || p === "checkout-single-country") return { probe: "sole-country" };
+  if (p === "two-countries") return { probe: "two-countries" };
+  if (
+    /prodamus|kaspi-link|robokassa|rubles-get-card-link|russian-region|checkout-kaspi-card-buttons/.test(
+      p,
+    )
+  )
+    return { probe: "pay-link" };
+  if (/^handoff-(pay|my-orders)-button/.test(p)) return { probe: "handoff-buttons" };
+  if (/email|receipt-as-text|proof-eta|receipt-how-to|receipt-asks/.test(p))
+    return {
+      na: "почта покупателя и чек текстом — правила v3; в v4 выдача в кабинет по ссылке, чек — фото по кнопке «Я оплатил» (решения v4)",
+    };
+  if (/^seller-typed/.test(p))
+    return {
+      missing:
+        "v4 не видит ответ продавца руками в Instagram/WhatsApp (исходящее Zernio) и не замолкает",
+    };
+  if (
+    /^(dm-|plus-|code-word|foreign-buyer|express-buy-|express-pay-|pay-amount-rub|all-prices|unpaid-number|choose-pay|pay-trouble|checkout-again|checkout-email|checkout-no-phone|locale-in-words|pay-card-remembered|country-words)/.test(
+      p,
+    )
+  )
+    return {
+      missing:
+        "правило v3 на свободный текст или особый случай оплаты: в v4 без модели не повторено (см. описание сценария)",
+    };
+  return { missing: "не разобран" };
+}
+
+/** Сдано на 29.11 после правок экзамена. Меньше — откат. */
+const PASSED_FLOOR = 69;
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [BOT]);
+  await pg.query(
+    `insert into v4.payment_methods (bot_id, kind, country, currency, details)
+     values ($1, 'transfer', 'KZ', 'KZT', 'Kaspi Gold 4400 0000 1111 2222'),
+            ($1, 'robokassa', 'KZ', 'KZT', '')`,
+    [BOT],
+  );
+  const a = await saveProduct(pgliteV4(pg), {
+    botId: BOT,
+    title: "Палитра",
+    kind: "file",
+    priceMinor: 170_000,
+    description: "",
+  });
+  const b = await saveProduct(pgliteV4(pg), {
+    botId: BOT,
+    title: "Тетрадь КПП",
+    kind: "file",
+    priceMinor: 90_000,
+    description: "",
+  });
+  if (!a.ok || !b.ok) throw new Error("товар");
+  palitra = a.value;
+  notebook = b.value;
+}, 60_000);
+afterAll(async () => pg?.close());
+
+describe("экзамен: золотые диалоги v3 через ход v4", () => {
+  it("каждый сценарий v3 разобран, сдано не меньше записанного", async () => {
+    const probeResult: Record<string, boolean> = {};
+    for (const [key, probe] of Object.entries(PROBES)) {
+      try {
+        probeResult[key] = await probe.run();
+      } catch (e) {
+        console.log("PROBE-ERR", key, e instanceof Error ? e.message : e);
+        probeResult[key] = false;
+      }
+    }
+    const rows = SCENARIOS.map((s) => {
+      const v = verdictOf(s);
+      if ("probe" in v)
+        return {
+          id: s.id,
+          title: s.title,
+          result: probeResult[v.probe] ? "сдал" : "не сдал",
+          why: `${PROBES[v.probe]!.title}. ${PROBES[v.probe]!.note}`,
+          probe: v.probe,
+        };
+      if ("missing" in v) return { id: s.id, title: s.title, result: "не сдал", why: v.missing };
+      return { id: s.id, title: s.title, result: "не применимо", why: v.na };
+    });
+    const out = process.env.V4_EXAM_OUT;
+    if (out) writeFileSync(out, JSON.stringify({ probes: probeResult, rows }, null, 1));
+    expect(rows.filter((r) => r.why === "не разобран").map((r) => r.id)).toEqual([]);
+    expect(rows.filter((r) => r.result === "сдал").length).toBeGreaterThanOrEqual(PASSED_FLOOR);
+    void notebook;
+  }, 120_000);
+});
+
+describe("экзамен: чек и голосовое из Instagram доходят (найдено на экзамене)", () => {
+  it("фото из Direct вложением ложится чеком к заказу, качается после отметки", async () => {
+    const { zernioShopEvent } = await import("@/v4/channels/shop-hook");
+    const r = room("instagram", nextChat());
+    await buy(r);
+    await r.say({ kind: "button", data: "receipt" });
+    const ev = zernioShopEvent({
+      id: `ph-${chat}`,
+      message: {
+        platform: "instagram",
+        text: "",
+        sender: { id: String(chat) },
+        attachments: [{ type: "image", url: "https://cdn.test/receipt.jpg" }],
+      },
+    });
+    expect(ev?.tap.kind).toBe("photo");
+    let loads = 0;
+    const hook = (id: string) =>
+      runShopHook(db(), {
+        botId: BOT,
+        event: { ...ev!, eventId: id },
+        shop: shopOne,
+        loadPhoto: async () => (loads++, new Uint8Array([9, 8, 7, chat % 255])),
+        send: async () => ({ outcome: "sent", messageId: "x" }),
+      });
+    await hook(`ph-${chat}`);
+    await hook(`ph-${chat}`);
+    expect(loads).toBe(1);
+    expect(await cases("receipt_review")).toBeGreaterThanOrEqual(1);
+  });
+});

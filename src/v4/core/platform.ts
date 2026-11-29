@@ -301,6 +301,34 @@ export function noteVipCount(
   );
 }
 
+export type VipSummary = {
+  chatId: string;
+  /** Людей в группе по последнему подсчёту (с админами и ботами); null — ещё не считали. */
+  members: number | null;
+  countedAt: string | null;
+  active: number;
+};
+
+/** Сводка VIP-группы для панели (#230 из v3); null — у магазина нет VIP-группы. */
+export async function vipSummary(db: V4Db, botId: string): Promise<VipSummary | null> {
+  const raw = (await db.call("vip_summary", { p_bot_id: botId }))[0]?.vip_summary as
+    | {
+        chat_id?: string;
+        member_count?: number | null;
+        counted_at?: string | null;
+        active?: number;
+      }
+    | null
+    | undefined;
+  if (!raw?.chat_id) return null;
+  return {
+    chatId: String(raw.chat_id),
+    members: raw.member_count == null ? null : Number(raw.member_count),
+    countedAt: raw.counted_at ?? null,
+    active: Number(raw.active ?? 0),
+  };
+}
+
 export async function vipActiveAccess(db: V4Db, botId: string, now?: Date): Promise<number> {
   const args: Record<string, unknown> = { p_bot_id: botId };
   if (now) args.p_now = now.toISOString();
