@@ -1,0 +1,90 @@
+import type { CardLang } from "./card";
+
+/**
+ * Слова покупателя, на которые магазин v4 отвечает и без модели. Экзамен 02.12:
+ * золотые диалоги v3 «позови человека», «каталог», «оплатила», поиск по названию —
+ * в v4 свободный текст ждал модель, а её нет: покупатель получал тишину.
+ * Списки слов — из v3 (channels/zernio/human-call.ts, Б9), без его зависимостей.
+ */
+
+const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const WHO_RU = "(?:человека|человек|оператора|оператор|менеджера|менеджер|продавца|продавец)";
+const HUMAN: RegExp[] = [
+  new RegExp(
+    `^(?:(?:позови|позовите|позвать|вызови|вызовите|хочу|нужен|нужна|можно|дайте|соедините|соедини)\\s+)*(?:(?:живого|живой|настоящего|реального)\\s+)?${WHO_RU}(?:\\s+пожалуйста)?$`,
+  ),
+  new RegExp(
+    `^(?:хочу\\s+|можно\\s+)?(?:поговорить|связаться|соедините|соедини)\\s+(?:с|к)\\s+(?:живым\\s+)?(?:человеком|оператором|менеджером|продавцом)(?:\\s+пожалуйста)?$`,
+  ),
+  /^(?:тірі\s+)?(?:адам|сатушы|менеджер|оператор)(?:ды|ны|ді|ні)?(?:\s+(?:шақыр|шақырыңыз|шақыру|керек))?$/,
+  /^(?:(?:call|get|i want|i need|need|talk to|speak to|speak with|connect me to|connect me with)\s+)*(?:(?:a|the|real|live)\s+)*(?:human|person|operator|manager|seller|agent)(?:\s+please)?$/,
+  /^(?:jonli\s+)?(?:odam|inson|sotuvchi|menejer|operator)(?:ni|ga)?(?:\s+(?:chaqiring|chaqir|kerak))?$/,
+];
+
+/** Весь текст — просьба позвать человека. Слово внутри длинного вопроса не считается. */
+export function isHumanCallWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 60 && HUMAN.some((re) => re.test(t));
+}
+
+const CATALOG = new Set([
+  "каталог",
+  "каталог товаров",
+  "меню",
+  "товары",
+  "katalog",
+  "catalog",
+  "catalogue",
+  "menu",
+  "tovarlar",
+  "тауарлар",
+]);
+
+/** «каталог», «меню» — открыть каталог, а не искать товар с этим словом. */
+export function isCatalogWord(text: string): boolean {
+  return CATALOG.has(norm(text));
+}
+
+const PAID =
+  /(?:^|\s)(?:оплатил[аи]?|оплачено|перевел[аи]?|перевёл|скинул[аи]?|отправил[аи]? деньги|төледім|төлед[іi]к|аудардым|to[ʻ'‘`]?ladim|o[ʻ'‘`]?tkazdim|i paid|paid|sent the money)(?:\s|$)/;
+
+/** «Оплатила на каспи» — рассказ об оплате: попросить чек, а не молчать. */
+export function isPaidReport(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 120 && PAID.test(t);
+}
+
+/** Слова для поиска товара: короткая реплика без шага оформления. */
+export function searchWords(text: string): string[] | null {
+  const t = norm(text);
+  const words = t.split(" ").filter((w) => w.length >= 3);
+  if (words.length === 0 || t.split(" ").length > 3) return null;
+  return words;
+}
+
+/** Есть ли в названии товара каждое слово (без учёта регистра и знаков). */
+export function titleMatches(title: string, words: readonly string[]): boolean {
+  const t = norm(title);
+  return words.every((w) => t.includes(w));
+}
+
+export const HUMAN_REPLY: Record<CardLang, string> = {
+  ru: "🙋 Позвал продавца — он ответит вам здесь.",
+  kk: "🙋 Сатушыны шақырдым — ол сізге осы жерде жауап береді.",
+  en: "🙋 I've called the seller — they will reply to you here.",
+  uz: "🙋 Sotuvchini chaqirdim — u shu yerda javob beradi.",
+};
+
+export const PHOTO_TO_SELLER: Record<CardLang, string> = {
+  ru: "Передал ваше фото продавцу. Если нужен каталог — напишите «каталог».",
+  kk: "Фотоңызды сатушыға жібердім. Каталог керек болса — «каталог» деп жазыңыз.",
+  en: "I passed your photo to the seller. For the catalog, write “catalog”.",
+  uz: "Rasmingizni sotuvchiga uzatdim. Katalog kerak bo‘lsa — «katalog» deb yozing.",
+};

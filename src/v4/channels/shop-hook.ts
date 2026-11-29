@@ -211,6 +211,23 @@ export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEve
   return { eventId, channel: "telegram", chatId: chat, tap: { kind: "text", text } };
 }
 
+type ZernioAttachment = { url?: string; type?: string; mimeType?: string };
+
+/** Вложение Zernio: голосовое или картинка (возможный чек). Ссылка — для загрузки после отметки. */
+export function zernioAttachment(
+  list: ZernioAttachment[] | null | undefined,
+): { kind: "voice" } | { kind: "photo"; url: string } | null {
+  const items = list ?? [];
+  const type = (a: ZernioAttachment) => a.type?.trim().toLowerCase() ?? "";
+  const mime = (a: ZernioAttachment) => a.mimeType?.trim().toLowerCase() ?? "";
+  if (items.some((a) => ["audio", "voice"].includes(type(a)) || mime(a).startsWith("audio/")))
+    return { kind: "voice" };
+  const image = items.find(
+    (a) => a.url && (["image", "photo", "file"].includes(type(a)) || mime(a).startsWith("image/")),
+  );
+  return image?.url ? { kind: "photo", url: image.url } : null;
+}
+
 export function zernioShopEvent(payload: {
   id?: string;
   event?: string;
@@ -219,6 +236,7 @@ export function zernioShopEvent(payload: {
     text?: string | null;
     sender?: { id?: string };
     metadata?: { postbackPayload?: string; buttonPayload?: string; storyProductId?: string };
+    attachments?: ZernioAttachment[] | null;
   };
 }): ShopEvent | null {
   if (payload.event === "comment.received") return null;
@@ -235,6 +253,12 @@ export function zernioShopEvent(payload: {
   const text = payload.message?.text?.trim() ?? "";
   if (text === "/start" || text.startsWith("/start "))
     return { eventId, channel, chatId, tap: { kind: "start" } };
+  // Голосовое и фото в Direct/WhatsApp приходят вложением без текста: раньше они
+  // становились «реакцией» и тонули — чек из Instagram не доходил до заказа (экзамен 02.12).
+  const att = zernioAttachment(payload.message?.attachments);
+  if (att?.kind === "voice") return { eventId, channel, chatId, tap: { kind: "voice" } };
+  if (att?.kind === "photo")
+    return { eventId, channel, chatId, tap: { kind: "photo", bytes: new Uint8Array() } };
   if (!text) return { eventId, channel, chatId, tap: { kind: "reaction" } };
   return { eventId, channel, chatId, tap: { kind: "text", text } };
 }
@@ -253,6 +277,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     buyerId: typeof row.buyerId === "string" ? row.buyerId : null,
     handoff: row.handoff === true,
     ...(row.askReceipt === true ? { askReceipt: true } : {}),
+    ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
   };
 }
 

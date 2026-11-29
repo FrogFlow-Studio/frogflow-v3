@@ -20,6 +20,7 @@ import {
   sellerCommand,
   telegramShopEvent,
   v4ShopFacts,
+  zernioAttachment,
   zernioShopEvent,
   type CardPost,
 } from "./shop-hook";
@@ -186,6 +187,18 @@ function chatOf(update: unknown): string | null {
   return id == null ? null : String(id);
 }
 
+/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
+async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return undefined;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    return buf.byteLength > 0 && buf.byteLength <= 10 * 1024 * 1024 ? buf : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: Tenant) {
   const body = payload as Parameters<typeof zernioIntent>[0] & {
     message?: { conversationId?: string; text?: string };
@@ -206,6 +219,11 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
       const ctx = tenantContext(tenant);
       const conversationId = body.message?.conversationId;
       const accountId = body.account?.accountId || body.account?.id;
+      const att = zernioAttachment(
+        (body.message as { attachments?: Parameters<typeof zernioAttachment>[0] } | undefined)
+          ?.attachments,
+      );
+      const photoUrl = att?.kind === "photo" ? att.url : null;
       await runShopHook(db(botId), {
         botId,
         event: shopEvent,
@@ -213,6 +231,7 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         appUrl: ctx.appUrl,
         payLink: await v4PayLinker(ctx),
         conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
+        ...(photoUrl ? { loadPhoto: () => fetchPhoto(photoUrl) } : {}),
         ...(shopEvent.channel === "instagram" && accountId
           ? { direct: zernioInstagram(accountId) }
           : {}),

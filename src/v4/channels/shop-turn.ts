@@ -18,11 +18,21 @@ import {
   productCard,
   voiceCard,
   type CardChannel,
+  type CardLang,
   type Delivery,
   type OrderPay,
   type ShopCard,
 } from "./card";
 import { startFunnel, type FunnelStart } from "./funnel-start";
+import {
+  HUMAN_REPLY,
+  PHOTO_TO_SELLER,
+  isCatalogWord,
+  isHumanCallWord,
+  isPaidReport,
+  searchWords,
+  titleMatches,
+} from "./words";
 import {
   checkoutView,
   emptyDraft,
@@ -42,7 +52,12 @@ export type ShopMemory = {
   handoff: boolean;
   /** Покупатель нажал «Я оплатил»: карточка просит фото чека. */
   askReceipt?: boolean;
+  /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
+  nonTextAt?: number;
 };
+
+/** Один ответ на «не текст» (голосовое, фото вне оплаты) не чаще, чем раз в это время (как v3, Б6). */
+export const NON_TEXT_WINDOW_MS = 10 * 60_000;
 
 /**
  * Ссылка шлюза на оплату остатка заказа. null — выдать не получилось
@@ -417,6 +432,37 @@ async function rememberHuman(db: V4Db, botId: string, memory: ShopMemory): Promi
   });
 }
 
+function langKey(memory: ShopMemory): CardLang {
+  const l = memory.draft.lang;
+  return l === "kk" || l === "en" || l === "uz" ? l : "ru";
+}
+
+/** Короткая реплика — поиск по названию: один товар открывается, несколько — списком. */
+async function search(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  const words = searchWords(text);
+  if (!words) return null;
+  const hits = (await listProducts(db, input.botId)).filter(
+    (p) => p.status === "active" && titleMatches(p.title, words),
+  );
+  if (hits.length === 0) return null;
+  if (hits.length === 1) return openProduct(db, { ...input, productId: hits[0]!.id });
+  memory.page = 0;
+  return show(
+    input.channel,
+    memory,
+    catalogCard({
+      items: hits.map((p) => ({ id: p.id, title: p.title })),
+      page: 0,
+      lang: memory.draft.lang ?? "ru",
+    }),
+  );
+}
+
 export async function shopTurn(
   db: V4Db,
   input: {
@@ -432,11 +478,18 @@ export async function shopTurn(
     payLink?: PayLinker;
     /** Номер события. Повтор того же номера карточку воронки второй раз не шлёт. */
     eventId?: string;
+    /** Часы для окна «не текст» (тесты). */
+    now?: number;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
   if (input.tap.kind === "reaction") return quiet(memory);
   if (input.tap.kind === "voice") {
+    // Тому, с кем бот не говорил, — тишина (пишет продавцу лично); три голосовых подряд — один ответ.
+    const now = input.now ?? Date.now();
+    if (!memory.messageId) return quiet(memory);
+    if (memory.nonTextAt && now - memory.nonTextAt < NON_TEXT_WINDOW_MS) return quiet(memory);
+    memory.nonTextAt = now;
     return {
       memory,
       delivery: deliverPlan(input.channel, voiceCard(memory.draft.lang ?? "ru"), null),
@@ -480,7 +533,31 @@ export async function shopTurn(
     return fromLaunch(memory, run) ?? quiet(memory);
   }
   if (input.tap.kind === "photo") {
-    if (!memory.orderId || input.tap.bytes.byteLength === 0) return quiet(memory);
+    if (!memory.orderId) {
+      // Фото вне оплаты: продавцу дело (одно на покупателя), покупателю «передал продавцу».
+      const now = input.now ?? Date.now();
+      const buyerId = await buyerOf(db, input);
+      await openCase(db, {
+        botId: input.botId,
+        kind: "seller_request",
+        dedupeKey: `photo:${buyerId}`,
+        by: input.channel,
+        buyerId,
+        detail: { reason: "photo_no_order", channel: input.channel },
+      });
+      if (memory.nonTextAt && now - memory.nonTextAt < NON_TEXT_WINDOW_MS) return quiet(memory);
+      memory.nonTextAt = now;
+      return {
+        memory,
+        delivery: deliverPlan(
+          input.channel,
+          { screen: "catalog", text: PHOTO_TO_SELLER[langKey(memory)], buttons: [] },
+          null,
+        ),
+        silent: false,
+      };
+    }
+    if (input.tap.bytes.byteLength === 0) return quiet(memory);
     const fingerprint = sha256Hex(input.tap.bytes);
     const seen = await db.call("receipt_seen", {
       p_bot_id: input.botId,
@@ -507,19 +584,53 @@ export async function shopTurn(
       if (next.done && memory.offerId) return place(db, input);
       return show(input.channel, memory, next.card);
     }
+    const text = input.tap.text;
+    if (isHumanCallWord(text)) {
+      await buyerOf(db, input);
+      await rememberHuman(db, input.botId, memory);
+      return show(input.channel, memory, {
+        screen: "catalog",
+        text: HUMAN_REPLY[langKey(memory)],
+        buttons: [],
+      });
+    }
+    if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
+    if (memory.orderId && isPaidReport(text)) {
+      memory.askReceipt = true;
+      return orderFace(db, input.botId, input.channel, memory);
+    }
     const lang = await spokenLang(db, input);
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
       triggerKind: "keyword",
-      triggerValue: input.tap.text,
+      triggerValue: text,
       windowOpen: inboundOpen(input),
       lang,
       messageId: memory.messageId,
       eventId: input.eventId ?? input.chatId,
     });
-    return fromLaunch(memory, run) ?? quiet(memory);
+    const hit = fromLaunch(memory, run);
+    if (hit) return hit;
+    const found = await search(db, input, memory, text);
+    if (found) return found;
+    // Telegram: продавец не видит переписку бота. Вопрос без ответа — ему дело,
+    // ответ — «reply:<дело> текст» из чата уведомлений. В Instagram и WhatsApp
+    // продавец видит Direct сам, там дела не заводим (как v3).
+    if (input.channel === "telegram" && memory.messageId) {
+      const buyerId = await buyerOf(db, input);
+      await openCase(db, {
+        botId: input.botId,
+        kind: "seller_request",
+        dedupeKey: `text:${buyerId}`,
+        by: input.channel,
+        buyerId,
+        ...(memory.orderId ? { orderId: memory.orderId } : {}),
+        detail: { reason: "buyer_text", channel: input.channel, text: text.slice(0, 500) },
+      });
+    }
+    return quiet(memory);
   }
   const data = input.tap.data;
   if (data !== "human") memory.handoff = false;

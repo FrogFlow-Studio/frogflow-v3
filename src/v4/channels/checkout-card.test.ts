@@ -17,14 +17,32 @@ const shop = (over: Partial<CheckoutShop> = {}): CheckoutShop => ({
 
 describe("оформление кнопками", () => {
   it("цифровой товар: язык, страна, оплата — и больше печатать не нужно", () => {
-    let view = pressCheckout(emptyDraft(), "lang:en", shop());
+    const two = shop({
+      countries: [
+        {
+          id: "KZ",
+          label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" },
+        },
+        { id: "RU", label: { ru: "Россия", kk: "Ресей", en: "Russia", uz: "Rossiya" } },
+      ],
+    });
+    let view = pressCheckout(emptyDraft(), "lang:en", two);
     expect(view.card.text).toBe("Country");
-    view = pressCheckout(view.draft, "country:KZ", shop());
+    view = pressCheckout(view.draft, "country:KZ", two);
     view = pressCheckout(view.draft, "pay:kaspi", shop());
     expect(view.done).toBe(true);
     expect(view.needText).toBe(false);
     const ignored = typeCheckout(view.draft, "улица 1", shop());
     expect(ignored.draft.address).toBeNull();
+  });
+
+  it("страна оплаты одна — шаг страны пропускается, «Назад» с оплаты ведёт к языку", () => {
+    let view = pressCheckout(emptyDraft(), "lang:ru", shop());
+    expect(view.card.text).toBe("Оплата");
+    expect(view.draft.country).toBe("KZ");
+    view = pressCheckout(view.draft, "back", shop());
+    expect(view.draft.lang).toBeNull();
+    expect(view.card.buttons.some((b) => b.data.startsWith("lang:"))).toBe(true);
   });
 
   it("доставка: дата не раньше срока, адрес — одно сообщение, цветы держат свои поля", () => {

@@ -622,15 +622,8 @@ describe("диалог v4: магазин на кнопках", () => {
       memory: step.memory,
       tap: { kind: "button", data: "lang:ru" },
     });
-    expect(step.delivery?.op === "edit" && step.delivery.card.text).toBe("Страна");
-    step = await shopTurn(db(), {
-      botId: A,
-      channel: "telegram",
-      chatId: "hand",
-      shop,
-      memory: step.memory,
-      tap: { kind: "button", data: "country:KZ" },
-    });
+    // Страна одна — сразу оплата.
+    expect(step.delivery?.op === "edit" && step.delivery.card.text).toBe("Оплата");
     expect(
       step.delivery?.op === "edit" &&
         step.delivery.card.buttons.some((b) => b.data === "pay:kaspi"),
@@ -662,11 +655,12 @@ describe("диалог v4: магазин на кнопках", () => {
   });
 
   it("карточка оформления говорит на языке кнопки", async () => {
+    // Страна одна — шаг страны пропускается, следующий шаг «Оплата» на языке кнопки.
     const country: Record<string, string> = {
-      ru: "Страна",
-      kk: "Ел",
-      en: "Country",
-      uz: "Mamlakat",
+      ru: "Оплата",
+      kk: "Төлем",
+      en: "Payment",
+      uz: "To'lov",
     };
     for (const lang of ["ru", "kk", "en", "uz"]) {
       let step = await shopTurn(db(), {

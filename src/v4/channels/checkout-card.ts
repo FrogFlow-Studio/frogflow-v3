@@ -47,7 +47,12 @@ function paysFor(shop: CheckoutShop, country: string | null): Choice[] {
 }
 
 /** Один вид получения — шаг «получение» не спрашиваем, ставим его сами. */
-function settle(draft: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
+function settle(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
+  // Страна оплаты одна — не спрашиваем её (золотой диалог v3 sole-country-tg-ru, экзамен 02.12).
+  const draft =
+    given.lang && !given.country && shop.countries.length === 1
+      ? { ...given, country: shop.countries[0]!.id }
+      : given;
   if (!shop.physical || !draft.payMethod || draft.fulfillment) return draft;
   const only = handoverOf(shop);
   return only.length === 1 ? { ...draft, fulfillment: only[0]! } : draft;
@@ -292,8 +297,11 @@ function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
   const next = { ...draft };
   const single = handoverOf(shop).length === 1;
   if (step === "country") next.lang = null;
-  else if (step === "pay") next.country = null;
-  else if (step === "get" || (step === "done" && !shop.physical)) next.payMethod = null;
+  else if (step === "pay") {
+    next.country = null;
+    // Страну выбрал не покупатель, а единственный вариант: «Назад» ведёт к языку.
+    if (shop.countries.length === 1) next.lang = null;
+  } else if (step === "get" || (step === "done" && !shop.physical)) next.payMethod = null;
   else if (step === "urgent") {
     next.fulfillment = null;
     if (single) next.payMethod = null;
