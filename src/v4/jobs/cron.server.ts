@@ -74,17 +74,28 @@ export async function runV4Cron(
       if (Number(d) !== 0) walletDrift++;
     }
     let reminded = 0;
+    let waitlist = 0;
     for (const botId of deps.botIds) {
       const n = (await deps.db.call("remind_physical", { p_bot_id: botId }))[0]?.remind_physical;
       if (n === undefined) throw serverFailure("v4.remind_physical: пустой ответ");
       reminded += Number(n);
+      const w = (await deps.db.call("ping_waitlist", { p_bot_id: botId }))[0]?.ping_waitlist;
+      if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
+      waitlist += Number(w);
     }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds,
       new Date(deps.now ? deps.now() : Date.now()),
     );
-    return { shops: deps.botIds.length, ...r, walletDrift, reminded, funnelWaits: waits.sent };
+    return {
+      shops: deps.botIds.length,
+      ...r,
+      walletDrift,
+      reminded,
+      waitlist,
+      funnelWaits: waits.sent,
+    };
   }
 
   const shops = new Map((await deps.shops()).map((s) => [s.botId, s]));
