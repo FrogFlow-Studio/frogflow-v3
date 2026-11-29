@@ -3,6 +3,7 @@ import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
 import { readValueReport } from "@/v4/core/depth";
 import { shopPreflight } from "@/v4/core/platform";
+import { loadOperatorDesk, type OperatorDesk } from "@/v4/screens/operator-desk";
 import { attention, type AttentionScreen } from "@/v4/screens/screens";
 
 /**
@@ -26,6 +27,7 @@ export type V4AttentionView =
       screen: AttentionScreen;
       names: Record<string, string>;
       checks: Record<string, ShopCheck>;
+      desk: OperatorDesk;
     };
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
@@ -57,5 +59,5 @@ export async function loadV4Attention(
       ordersPaid: value.ordersPaid,
     };
   }
-  return { state: "ready", screen, names: byId, checks };
+  return { state: "ready", screen, names: byId, checks, desk: await loadOperatorDesk(db) };
 }
