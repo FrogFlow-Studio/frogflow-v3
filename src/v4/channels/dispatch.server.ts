@@ -95,8 +95,10 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     const photoId = (update as { message?: { photo?: { file_id?: string }[] } }).message?.photo?.at(
       -1,
     )?.file_id;
-    let photo: Uint8Array | undefined;
-    if (photoId && api) photo = (await downloadTelegramFile(api, photoId))?.bytes;
+    // Фото качается только после отметки апдейта (runShopHook → claimInbound):
+    // повтор того же апдейта Telegram файл второй раз не тянет.
+    const loadPhoto =
+      photoId && api ? async () => (await downloadTelegramFile(api, photoId))?.bytes : undefined;
     // Продавец пишет боту из своего чата уведомлений: он не покупатель — ни каталога,
     // ни заказа, ни эха его текста. «reply:<дело> текст» уходит покупателю, иначе подсказка.
     const from = chatOf(update);
@@ -112,7 +114,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       if (send) await sendOnce(send, { chatId: from, text: answer, buttons: [] });
       return { kind: "silent" as const, reason: "seller" };
     }
-    const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0], photo);
+    const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0]);
     if (event && chatOf(update) && !sellerCommand(event.chatId, event.tap, new Set(chats))) {
       const shopBase =
         tenant.modules.telegram_mini_app && tenant.modules.shop
@@ -125,6 +127,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         ...(shopBase ? { shopBase } : {}),
         appUrl: ctx.appUrl,
         payLink: await v4PayLinker(ctx),
+        ...(loadPhoto ? { loadPhoto } : {}),
         ...(api
           ? {
               send: (message: CardPost) =>
