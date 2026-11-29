@@ -127,6 +127,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "tick",
   "today",
   "transfer_from_v3",
+  "vip_summary",
 ]);
 
 /** PostgREST: нужна схема v4 в Supabase → Settings → API → Exposed schemas. */

@@ -24,7 +24,7 @@ import { runJobs } from "./runner";
  * Магазинов v4 нет — крон ничего не делает и в базу не ходит.
  */
 
-export const V4_CRON_JOBS = ["tick", "jobs", "notify-now", "notify-digest"] as const;
+export const V4_CRON_JOBS = ["tick", "jobs", "notify-now", "notify-digest", "vip-count"] as const;
 export type V4CronJob = (typeof V4_CRON_JOBS)[number];
 export const isV4CronJob = (j: string): j is V4CronJob =>
   (V4_CRON_JOBS as readonly string[]).includes(j);
@@ -138,6 +138,25 @@ export async function runV4Cron(
   }
 
   const shops = new Map((await deps.shops()).map((s) => [s.botId, s]));
+  if (job === "vip-count") {
+    // Раз в сутки: людей в VIP-группе по Telegram (#230). Сбой Telegram — прошлое значение.
+    const { refreshVipCount } = await import("../channels/vip");
+    const { vipSummary } = await import("../core/platform");
+    let counted = 0;
+    let missed = 0;
+    for (const shop of await deps.shops()) {
+      if (!shop.telegram) continue;
+      const vip = await vipSummary(deps.db, shop.botId);
+      if (!vip) continue;
+      const n = await refreshVipCount(deps.db, shop.telegram, {
+        botId: shop.botId,
+        chatId: vip.chatId,
+      });
+      if (n == null) missed++;
+      else counted++;
+    }
+    return { shops: deps.botIds.length, counted, missed };
+  }
   if (job === "jobs") {
     const handler = (botId: string | null) => {
       const shop = botId ? shops.get(botId) : undefined;

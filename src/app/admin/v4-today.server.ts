@@ -20,6 +20,8 @@ import {
   type ListedProduct,
   type PaymentMethodRow,
   type SalesDay,
+  vipSummary,
+  type VipSummary,
 } from "@/v4/core/platform";
 import { caseAction, shopReady, type ActionOutcome, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
@@ -63,6 +65,8 @@ export type V4TodayView =
       balances: { currency: string; dueMinor: number; overMinor: number }[];
       /** Полный адрес магазина для ссылок на товар (свой домен или общий). */
       shopUrl?: string;
+      /** VIP-группа: людей в ней и действующих подписок; null — группы нет. */
+      vip: VipSummary | null;
     };
 
 const MONEY = ["unpaid", "partial", "paid", "overpaid"] as const;
@@ -172,6 +176,7 @@ export async function loadV4Today(
     sales: desk.sales,
     photos,
     balances: [...byCurrency.values()],
+    vip: await vipSummary(db, ctx.tenant.id),
     ...(ctx.tenant.settings?.slug && ctx.appUrl
       ? { shopUrl: storefrontBase(ctx.tenant, ctx.appUrl) }
       : {}),

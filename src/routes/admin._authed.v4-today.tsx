@@ -132,6 +132,17 @@ function V4TodayPage() {
                 })}
               </p>
             </Card>
+            {view.vip ? (
+              <Card title={t("deskVip")}>
+                <p className="text-sm">
+                  {t("vipMembers").replace(
+                    "{n}",
+                    view.vip.members == null ? "—" : String(view.vip.members),
+                  )}
+                </p>
+                <p className="text-sm">{t("vipActive").replace("{n}", String(view.vip.active))}</p>
+              </Card>
+            ) : null}
           </div>
           {canEdit(shop.role) ? (
             <div className="mt-4">
