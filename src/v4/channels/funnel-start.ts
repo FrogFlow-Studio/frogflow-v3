@@ -10,7 +10,14 @@ import type { V4Db } from "../core/db";
 import { listProducts, touchBuyer } from "../core/platform";
 import { createOffer } from "../seller/offers";
 import { catalogCard, deliverPlan, productCard, type CardChannel, type Delivery } from "./card";
-import { claimFunnelSend, listFunnels, stepAction, type Funnel, type TriggerKind } from "./funnel";
+import {
+  claimFunnelSend,
+  listFunnels,
+  stepAction,
+  waitAfterCard,
+  type Funnel,
+  type TriggerKind,
+} from "./funnel";
 
 export type FunnelStart = {
   /** false — это не пуск воронки (комментарий остаётся прежним путём). */
@@ -200,5 +207,52 @@ export async function startFunnel(
     externalRef: funnelClaimKey(input.triggerKind, funnel.id, input.eventId ?? input.chatId),
   });
   if (!claimed) return { taken: true, repeat: true, delivery: null, offerId: null };
+  const eventId = input.eventId ?? input.chatId;
+  const wait = waitAfterCard(funnel);
+  if (wait) {
+    await db.call("enqueue_job", {
+      p_kind: "funnel_wait",
+      p_dedupe_key: `w:${funnel.id}:${eventId}`,
+      p_bot_id: input.botId,
+      p_payload: {
+        funnelId: funnel.id,
+        chatId: input.chatId,
+        channel: input.channel,
+        lang,
+        productId: wait.productId,
+        eventId,
+      },
+      p_run_at: new Date(Date.now() + wait.hours * 3_600_000).toISOString(),
+    });
+  }
   return { taken: true, repeat: false, delivery: card.delivery, offerId: card.offerId };
+}
+
+/** Карточка после паузы. Нет карточки — отметки нет. */
+export async function resumeWait(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    lang: string;
+    productId: string;
+    funnelId: string;
+    eventId: string;
+  },
+): Promise<boolean> {
+  const card = await shopCard(db, {
+    botId: input.botId,
+    channel: input.channel,
+    chatId: input.chatId,
+    lang: input.lang,
+    messageId: null,
+    productId: input.productId,
+  });
+  if (!card) return false;
+  return claimFunnelSend(db, {
+    botId: input.botId,
+    funnelId: input.funnelId,
+    externalRef: `w:${input.funnelId}:${input.eventId}`,
+  });
 }

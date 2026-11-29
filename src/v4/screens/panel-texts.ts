@@ -282,6 +282,18 @@ export const PANEL_TEXTS = {
     uz: "Robokassa to'lov",
   },
   methodNowpayments: { ru: "Крипто", kk: "Криптотөлем", en: "Crypto", uz: "Kripto to'lov" },
+  noteLine: {
+    ru: "Заметка",
+    kk: "Жазба",
+    en: "Note",
+    uz: "Eslatma",
+  },
+  noteSave: {
+    ru: "Записать дело",
+    kk: "Істі жазу",
+    en: "Save the case",
+    uz: "Ishni yozish",
+  },
   stale: {
     ru: "Пока вы редактировали, настройки сохранил кто-то другой. Обновите страницу и внесите правку снова.",
     kk: "Сіз өңдеп жатқанда баптауларды басқа біреу сақтады. Бетті жаңартып, түзетуді қайта енгізіңіз.",

@@ -132,6 +132,17 @@ export const v4SaveMethodFn = createServerFn({ method: "POST" })
     return saveV4Method(ctx, data);
   });
 
+/** Одна строка дела с панели. Повтор той же строки второе дело не открывает. */
+export const v4NoteFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ line: z.string().trim().min(1).max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager");
+    const by = await guards.adminActor();
+    const { noteV4Case } = await import("./v4-today.server");
+    return noteV4Case(ctx, { line: data.line, by: `panel:${by}` });
+  });
+
 export const v4ReplyFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ caseId: z.string().uuid(), text: z.string().trim().min(1).max(4000) }).parse(d),

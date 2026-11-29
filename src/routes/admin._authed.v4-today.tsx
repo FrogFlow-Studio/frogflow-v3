@@ -4,6 +4,7 @@ import {
   v4AddLessonFn,
   v4AdvanceFn,
   v4CaseActionFn,
+  v4NoteFn,
   v4ReplyFn,
   v4SaveMethodFn,
   v4SaveProductFn,
@@ -16,6 +17,7 @@ import { canEdit } from "@/core/auth/roles";
 import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
 import { catalogShelf, moneyBoardText } from "@/v4/screens/seller-day";
+import { stockLine } from "@/v4/screens/school-stock";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import type { CaseCard, Light } from "@/v4/screens/screens";
 import type { DeskOrder } from "@/app/admin/v4-today.server";
@@ -81,6 +83,7 @@ function V4TodayPage() {
               view.screen.cards.map((c) => <CaseRow key={c.id} card={c} />)
             )}
           </div>
+          <NoteLine />
           <Card title={t("deskOrders")}>
             {view.orders.length === 0 ? (
               <Empty>{t("empty")}</Empty>
@@ -109,7 +112,7 @@ function V4TodayPage() {
                         productId: p.id,
                         ...(shop.slug ? { shopBase: `/s/${shop.slug}` } : {}),
                       })}
-                      {p.trackStock ? ` · ${p.onHand}` : ""}
+                      {p.trackStock ? `\n${stockLine(p.onHand, shop.locale)}` : ""}
                     </li>
                   ))}
                 </ul>
@@ -248,6 +251,45 @@ function CaseRow({ card }: { card: CaseCard }) {
       {note ? <div className="mt-2 text-sm text-muted">{note}</div> : null}
       <ErrorBox error={act.error} />
     </div>
+  );
+}
+
+function NoteLine() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const [line, setLine] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const r = await v4NoteFn({ data: { line } });
+    if (!r.ok) setNote(r.code);
+    else {
+      setLine("");
+      setNote(t("saved"));
+    }
+    await router.invalidate();
+  });
+  if (!canEdit(shop.role)) return null;
+  return (
+    <form
+      className="mb-4 flex flex-wrap gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (line.trim()) void act.run().catch(() => {});
+      }}
+    >
+      <input
+        value={line}
+        maxLength={500}
+        placeholder={t("noteLine")}
+        onChange={(e) => setLine(e.target.value)}
+        className="min-w-0 flex-1 rounded border px-2 py-1 text-sm"
+      />
+      <button type="submit" className="btn-secondary" disabled={act.busy || !line.trim()}>
+        {t("noteSave")}
+      </button>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+    </form>
   );
 }
 

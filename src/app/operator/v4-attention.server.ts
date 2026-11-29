@@ -3,7 +3,12 @@ import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
 import { readValueReport } from "@/v4/core/depth";
 import { shopPreflight } from "@/v4/core/platform";
-import { loadOperatorDesk, operatorPress, type OperatorDesk } from "@/v4/screens/operator-desk";
+import {
+  loadOperatorDesk,
+  operatorPress,
+  splitQueue,
+  type OperatorDesk,
+} from "@/v4/screens/operator-desk";
 import { attention, type AttentionScreen } from "@/v4/screens/screens";
 
 /**
@@ -60,6 +65,22 @@ export async function loadV4Attention(
     };
   }
   return { state: "ready", screen, names: byId, checks, desk: await loadOperatorDesk(db) };
+}
+
+const QUEUE_QUIET = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
+
+/** Два списка открытых дел. Лиды и заявки на модуль отдельно, остальное — застрявшее. */
+export async function loadV4Queue(
+  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+): Promise<{ state: "not_connected" } | { state: "ready"; leads: string[]; stuck: string[] }> {
+  try {
+    const rows = await db.call("open_case_kinds", {});
+    const split = splitQueue(rows.map((r) => String(r.kind ?? "")));
+    return { state: "ready", leads: split.leads, stuck: split.stuck };
+  } catch (e) {
+    if (e instanceof Error && QUEUE_QUIET.test(e.message)) return { state: "not_connected" };
+    throw e;
+  }
 }
 
 /** Закрыть дело. «Оплачено» не пишется. */

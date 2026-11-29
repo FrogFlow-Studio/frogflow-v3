@@ -1,5 +1,7 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { listFunnels } from "@/v4/channels/funnel";
+import { startFunnel } from "@/v4/channels/funnel-start";
+import type { V4Db } from "@/v4/core/db";
 import { v4DbOf } from "./v4-today.server";
 
 /**
@@ -34,4 +36,29 @@ export async function loadV4Funnels(
     if (e instanceof Error && SCHEMA.test(e.message)) return { state: "not_connected" };
     throw e;
   }
+}
+
+/**
+ * Пуск рассылки. Номер запуска — ключ: тот же номер вторую карточку не шлёт.
+ * Новый номер шлёт снова.
+ */
+export async function runV4Broadcast(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { funnelId: string; runId: string; chatId: string; lang: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<{ ok: true; sent: boolean; repeat: boolean } | { ok: false; code: "not_found" }> {
+  const funnels = await listFunnels(db, ctx.tenant.id);
+  const funnel = funnels.find((f) => f.id === input.funnelId && f.triggerKind === "broadcast");
+  if (!funnel) return { ok: false, code: "not_found" };
+  const run = await startFunnel(db, {
+    botId: ctx.tenant.id,
+    channel: "telegram",
+    chatId: input.chatId,
+    triggerKind: "broadcast",
+    triggerValue: funnel.triggerValue,
+    windowOpen: true,
+    lang: input.lang,
+    eventId: input.runId,
+  });
+  return { ok: true, sent: run.delivery != null, repeat: run.repeat };
 }

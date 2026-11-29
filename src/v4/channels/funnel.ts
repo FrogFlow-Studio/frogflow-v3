@@ -168,6 +168,20 @@ export function stepAction(input: {
   return { type: "card", step };
 }
 
+/** Карточка, затем пауза, затем ещё карточка. Иначе крону нечего слать. */
+export function waitAfterCard(funnel: Funnel): { hours: number; productId: string } | null {
+  const cardAt = funnel.steps.findIndex((s) => s.kind === "card");
+  if (cardAt < 0) return null;
+  const wait = funnel.steps[cardAt + 1];
+  const next = funnel.steps[cardAt + 2];
+  if (!wait || wait.kind !== "wait" || !next || next.kind !== "card") return null;
+  const productId = typeof next.payload.productId === "string" ? next.payload.productId : "";
+  if (!productId) return null;
+  const hours = Number(wait.payload.hours ?? 0);
+  if (!Number.isFinite(hours) || hours < 0) return null;
+  return { hours, productId };
+}
+
 const STEP_LABEL: Record<StepKind, Record<CardLang, string>> = {
   card: { ru: "Карточка", kk: "Карточка", en: "Card", uz: "Karta" },
   wait: { ru: "Пауза", kk: "Кідіріс", en: "Pause", uz: "Pauza" },
@@ -182,6 +196,13 @@ const EMPTY: Record<CardLang, string> = {
   uz: "Voronkalar yo'q",
 };
 
+const RUN: Record<CardLang, { run: string; chat: string; sent: string; again: string }> = {
+  ru: { run: "Пуск", chat: "Чат", sent: "Ушло", again: "Уже уходило" },
+  kk: { run: "Жіберу", chat: "Чат нөмірі", sent: "Кетті", again: "Бұрын кеткен" },
+  en: { run: "Send", chat: "Chat", sent: "Sent", again: "Already sent" },
+  uz: { run: "Yuborish", chat: "Chat raqami", sent: "Ketdi", again: "Allaqachon ketgan" },
+};
+
 function screenLang(lang: string): CardLang {
   return (CARD_LANGS as readonly string[]).includes(lang) ? (lang as CardLang) : "ru";
 }
@@ -194,6 +215,16 @@ export function funnelStepLabel(kind: StepKind, lang: string): string {
 /** Пустой список говорит, что воронок нет. */
 export function funnelEmpty(lang: string): string {
   return EMPTY[screenLang(lang)];
+}
+
+/** Кнопка пуска рассылки. Тот же номер запуска вторую карточку не шлёт. */
+export function funnelRunText(lang: string): {
+  run: string;
+  chat: string;
+  sent: string;
+  again: string;
+} {
+  return RUN[screenLang(lang)];
 }
 
 /** Один список: имя и шаги. Повтор строки сюда не попадает. */
