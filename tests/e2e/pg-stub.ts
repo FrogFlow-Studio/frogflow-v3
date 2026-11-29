@@ -979,8 +979,11 @@ function anthropic(db: StubDb, body: Buffer, res: ServerResponse) {
  * Сервер подставной Supabase + Telegram на одном порту. `/__e2e/*` — для
  * теста: состояние таблиц, сообщения бота, запись строк.
  */
-export function startPgStub(port: number, db: StubDb) {
+export async function startPgStub(port: number, db: StubDb) {
   const base = `http://127.0.0.1:${port}`;
+  // Схема v4 поднимается до первого запроса: 45+ миграций в PGlite под нагрузкой прогона
+  // идут дольше тайм-аута ожидания в тесте, и первый экран v4 не успевал открыться.
+  if (db.v4.bots.size > 0) await (db.v4.pg ??= v4Pg(db));
   const server = createServer((req, res) => {
     void (async () => {
       const url = new URL(req.url ?? "/", base);
