@@ -4,6 +4,7 @@ import { saveV4SellerSettingsFn, v4SellerSettingsFn } from "@/app/admin/v4-selle
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
+import { channelDesk } from "@/v4/screens/seller-day";
 import { READINESS_HINTS, type Readiness } from "@/v4/seller/readiness";
 import type { SellerSettings } from "@/v4/seller/settings";
 
@@ -45,6 +46,13 @@ function V4SellerPage() {
         <Empty>{t("noShop")}</Empty>
       ) : (
         <>
+          {shop.slug ? (
+            <Card title={t("sellerTitle")}>
+              <p className="whitespace-pre-line text-sm">
+                {channelDesk(`/s/${shop.slug}`, shop.locale)}
+              </p>
+            </Card>
+          ) : null}
           {view.readiness ? <ReadinessCard readiness={view.readiness} /> : null}
           <SellerForm settings={view.settings} />
         </>

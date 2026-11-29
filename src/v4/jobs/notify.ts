@@ -1,6 +1,7 @@
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
 import { claimNotifications, finishNotification } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
+import { backInStockCard, remindCard } from "../screens/school-stock";
 import { CASE_CARDS, type SellerLang } from "../screens/screens";
 
 /**
@@ -75,6 +76,15 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   const [what, kind] = n.kind.split(":") as [string, CaseKind | undefined];
   const orderNo =
     n.params.order_no != null ? ` · ${T.order[lang]} №${String(n.params.order_no)}` : "";
+  if (n.kind === "fulfill_remind") {
+    const on = typeof n.params.on === "string" ? n.params.on.slice(0, 10) : "";
+    return remindCard({ on, orderId: n.orderId ?? "", lang }).text;
+  }
+  if (n.kind === "waitlist_back") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    return backInStockCard({ title, productId, lang }).text;
+  }
   if (what === "handoff_returned") return T.returned[lang];
   if (what === "club_renew_reminder") {
     const ends = typeof n.params.ends_at === "string" ? new Date(n.params.ends_at) : null;
