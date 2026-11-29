@@ -32,9 +32,12 @@ test("«Заказы (v4)»: список, фильтр, поиск по ном�
   const no = page.getByRole("textbox", { name: "Номер заказа", exact: true });
   await no.fill("2");
   await no.press("Enter");
+  await expect(page).toHaveURL(/no=2/);
   await expect(page.getByText("Найдено: 0", { exact: true })).toBeVisible();
   await no.fill("1");
+  await expect(no).toHaveValue("1");
   await no.press("Enter");
+  await expect(page).toHaveURL(/no=1/);
   await expect(page.getByText("Найдено: 1", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
