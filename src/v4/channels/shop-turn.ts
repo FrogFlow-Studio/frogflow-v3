@@ -10,6 +10,7 @@ import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
+import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
 import { trackingOf } from "../core/tracking";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import {
@@ -56,6 +57,8 @@ export type ShopMemory = {
   handoff: boolean;
   /** Покупатель нажал «Я оплатил»: карточка просит фото чека. */
   askReceipt?: boolean;
+  /** Покупатель нажал «Промокод»: следующий текст — код (047). */
+  askPromo?: boolean;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
   nonTextAt?: number;
 };
@@ -280,6 +283,7 @@ async function orderFace(
   channel: CardChannel,
   memory: ShopMemory,
   link?: string | null,
+  refused?: PromoRefusal,
 ): Promise<ShopTurnResult> {
   if (!memory.orderId) return catalog(db, botId, channel, memory);
   const money = await orderMoney(db, botId, memory.orderId);
@@ -292,6 +296,8 @@ async function orderFace(
   const pay = await orderPay(db, botId, memory.orderId, memory, link);
   const track = await db.call("order_tracking", { p_bot_id: botId, p_order_id: memory.orderId });
   const tracking = trackingOf(track[0]?.order_tracking);
+  const promo = await orderPromo(db, botId, memory.orderId);
+  if (!promo.can) memory.askPromo = false;
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -312,6 +318,11 @@ async function orderFace(
       cancellable: can[0]?.buyer_can_cancel === true,
       cancelled: status[0]?.order_status === "cancelled",
       pay,
+      promo: {
+        ...promo,
+        ...(memory.askPromo ? { ask: true } : {}),
+        ...(refused ? { refused } : {}),
+      },
     }),
   );
 }
@@ -368,6 +379,7 @@ async function place(
   if (pressed.kind === "refused") return catalog(db, input.botId, input.channel, input.memory);
   input.memory.orderId = pressed.orderId;
   input.memory.askReceipt = false;
+  input.memory.askPromo = false;
   const draft = input.memory.draft;
   if (draft.payMethod)
     await db.call("set_pay_kind", {
@@ -424,6 +436,29 @@ async function payLinkFor(
   } catch {
     return null;
   }
+}
+
+/**
+ * Текст при открытом заказе — может быть промокодом (047). После «Промокод» любой
+ * код-образный текст применяется, отказ показывается. Без нажатия (Direct, где
+ * кнопки «Промокод» может не быть) — применяется только существующий код, иначе
+ * текст идёт обычным путём (поиск, вопрос продавцу).
+ */
+async function typedPromo(
+  db: V4Db,
+  botId: string,
+  memory: ShopMemory,
+  text: string,
+  channel: CardChannel,
+): Promise<ShopTurnResult | null> {
+  const asked = memory.askPromo === true;
+  memory.askPromo = false;
+  if (!memory.orderId || !normalizePromoCode(text)) return null;
+  if (!asked && !(await orderPromo(db, botId, memory.orderId)).can) return null;
+  const r = await applyPromo(db, { botId, orderId: memory.orderId, code: text, by: channel });
+  if (r.ok) return orderFace(db, botId, channel, memory);
+  if (!asked && r.reason === "not_found") return null;
+  return orderFace(db, botId, channel, memory, undefined, r.reason);
 }
 
 async function rememberHuman(db: V4Db, botId: string, memory: ShopMemory): Promise<void> {
@@ -653,6 +688,10 @@ export async function shopTurn(
       });
     }
     if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
+    if (memory.orderId) {
+      const promo = await typedPromo(db, input.botId, memory, text, input.channel);
+      if (promo) return promo;
+    }
     if (memory.orderId && isPaidReport(text)) {
       memory.askReceipt = true;
       return orderFace(db, input.botId, input.channel, memory);
@@ -736,6 +775,11 @@ export async function shopTurn(
         p_order_no: money.no,
       });
     }
+    return orderFace(db, input.botId, input.channel, memory);
+  }
+  if (data === "promo" && memory.orderId) {
+    memory.askPromo = true;
+    memory.askReceipt = false;
     return orderFace(db, input.botId, input.channel, memory);
   }
   if (data === "receipt" && memory.orderId) {

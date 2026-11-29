@@ -140,6 +140,13 @@ function V4OrdersPage() {
         </Card>
       )}
       {view.state === "ready" && canEdit(shop.role) ? <ExportBox /> : null}
+      {view.state === "ready" && shop.modules.coupons ? (
+        <div className="mt-4">
+          <Link to="/admin/v4-promos" className="btn-secondary">
+            {t("promosLink")}
+          </Link>
+        </div>
+      ) : null}
     </>
   );
 }
