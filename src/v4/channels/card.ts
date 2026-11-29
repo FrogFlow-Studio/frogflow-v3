@@ -4,6 +4,8 @@
  * там уходит новое, и кнопок не больше трёх. Голос и реакция заказ не создают.
  */
 
+import { trackingLines, type Tracking } from "../core/tracking";
+
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
 export type CardLang = (typeof CARD_LANGS)[number];
 
@@ -33,6 +35,13 @@ type L = Record<CardLang, string>;
 const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
 const BACK: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
 const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
+const TOTAL: L = { ru: "Итого", kk: "Барлығы", en: "Total", uz: "Jami" };
+const MANY: L = {
+  ru: "Несколько товаров — напишите номера через запятую: 1, 3",
+  kk: "Бірнеше тауар — нөмірлерін үтір арқылы жазыңыз: 1, 3",
+  en: "Several items — write their numbers separated by commas: 1, 3",
+  uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
+};
 const NEXT: L = { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" };
 const PREV: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
 const HUMAN: L = { ru: "Человек", kk: "Адам", en: "Person", uz: "Odam" };
@@ -213,6 +222,8 @@ export function catalogCard(input: {
   items: CatalogItem[];
   page: number;
   lang?: string;
+  /** Подсказка «напишите номера»: номера совпадают с каталогом магазина; у выдачи поиска — нет. */
+  many?: boolean;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const page = Math.max(0, input.page);
@@ -222,10 +233,38 @@ export function catalogCard(input: {
   if (item) buttons.push({ label: item.title, data: `open:${item.id}` });
   if (page + 1 < input.items.length) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
   const title = item ? item.title : "—";
+  const lines = [`${page + 1}/${Math.max(input.items.length, 1)}`, title];
+  // Номер в каталоге — тот, что покупатель пишет для корзины («1, 3»).
+  if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
+  return { screen: "catalog", text: lines.join("\n"), buttons };
+}
+
+/** Строка «что покупаем»: товар(ы) и сумма — над первым шагом оформления. */
+export function offerHeadLine(titles: string[], totalMinor: number, currency: string): string {
+  return `${titles.join(", ")} — ${money(totalMinor, currency)}`;
+}
+
+/** Корзина из нескольких товаров одним предложением: строки, итог, «Купить». */
+export function cartCard(input: {
+  items: { title: string; amountMinor: number }[];
+  totalMinor: number;
+  currency: string;
+  offerId: string;
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
   return {
-    screen: "catalog",
-    text: `${page + 1}/${Math.max(input.items.length, 1)}\n${title}`,
-    buttons,
+    screen: "product",
+    text: [
+      ...input.items.map(
+        (i, n) => `${n + 1}. ${i.title} — ${money(i.amountMinor, input.currency)}`,
+      ),
+      `${TOTAL[l]}: ${money(input.totalMinor, input.currency)}`,
+    ].join("\n"),
+    buttons: [
+      { label: BUY[l], data: `offer:${input.offerId}` },
+      { label: BACK[l], data: "back" },
+    ],
   };
 }
 
@@ -248,6 +287,8 @@ export function orderCard(input: {
   currency: string;
   others?: { currency: string; amountMinor: number }[];
   step?: string | null;
+  /** Последний трек-номер посылки (044). */
+  tracking?: Tracking | null;
   lang?: string;
   /** Открыт, денег нет, чек не ждёт проверки: покупатель может отменить сам. */
   cancellable?: boolean;
@@ -275,6 +316,7 @@ export function orderCard(input: {
   }
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);
+  if (input.tracking) lines.push(...trackingLines(l, input.tracking));
   const payButtons: CardButton[] = [];
   const pay = input.pay;
   if (pay?.kind && !input.cancelled && input.dueMinor > 0) {

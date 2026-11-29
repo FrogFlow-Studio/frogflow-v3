@@ -44,6 +44,18 @@ export const v4AdvanceFn = createServerFn({ method: "POST" })
     return advanceV4Order(ctx, { orderId: data.orderId, by });
   });
 
+export const v4TrackFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ orderId: z.string().uuid(), text: z.string().trim().min(1).max(300) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager");
+    const by = await guards.adminActor();
+    const { setV4Tracking } = await import("./v4-today.server");
+    return setV4Tracking(ctx, { ...data, by });
+  });
+
 const productKind = z.enum(["file", "club"]);
 const payKind = z.enum([
   "transfer",

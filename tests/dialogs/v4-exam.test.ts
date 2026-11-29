@@ -244,11 +244,21 @@ const PROBES: Record<string, Probe> = {
   },
   "express-buy": {
     title: "«Купить» из сообщения правила — сразу оформление одним сообщением",
-    note: "v4: v4buy:<товар> открывает товар и оформление",
+    note: "v4: v4buy:<товар> — одно сообщение: товар, сумма и первый шаг оформления",
     run: async () => {
       const r = room("instagram", nextChat());
       const out = await r.say({ kind: "button", data: `v4buy:${palitra}` });
       return out.length === 1 && out[0]!.text.includes("Палитра");
+    },
+  },
+  "cart-numbers": {
+    title: "номера товаров «1, 2» — одна корзина с итогом",
+    note: "v4: номера каталога — одно предложение со всеми товарами и итогом, один заказ",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "text", text: "каталог" });
+      const out = await r.say({ kind: "text", text: "1, 2" });
+      return out.length === 1 && /\n2\. /.test(out[0]!.text) && out[0]!.text.includes("Итого");
     },
   },
   "repeat-buy": {
@@ -424,9 +434,11 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
     return {
       missing: "метки «#кпп» по ключевым словам товара в v4 нет (только ключ воронки целиком)",
     };
-  if (/^codes$|^cancel-keeps-cart$|^cart-header$|^list-words-hint/.test(p))
+  if (p === "codes") return { probe: "cart-numbers" };
+  if (/^cancel-keeps-cart$|^cart-header$|^list-words-hint/.test(p))
     return {
-      missing: "корзины из нескольких товаров по номерам в v4 нет: один товар — одна оферта",
+      missing:
+        "корзина v4 — одно предложение по двум и более номерам «1, 3»: один номер, копить товары по одному и подсказок списком нет",
     };
   if (/^stranger-question$|^language-then-question$/.test(p)) return { probe: "stranger-question" };
   if (/^awaiting-proof-(question-silent|other-product-question-silent)$/.test(p))
@@ -469,7 +481,7 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
 }
 
 /** Сдано на 29.11 после правок экзамена. Меньше — откат. */
-const PASSED_FLOOR = 69;
+const PASSED_FLOOR = 76;
 
 beforeAll(async () => {
   pg = await v4Db();

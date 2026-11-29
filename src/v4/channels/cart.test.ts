@@ -1,0 +1,110 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { saveProduct } from "../core/platform";
+import { pgliteV4, v4Db } from "../test/pg";
+import type { CheckoutShop } from "./checkout-card";
+import { runShopHook } from "./shop-hook";
+import { pickNumbers } from "./words";
+
+/**
+ * Корзина из нескольких товаров (опись 03.12, 7 золотых диалогов v3: «1, 2»).
+ * Покупатель пишет номера товаров из каталога — одно предложение со всеми
+ * товарами и итогом, «Купить» создаёт один заказ на все товары.
+ */
+const A = "abababab-0000-4000-8000-00000000ca01";
+const shop: CheckoutShop = {
+  physical: false,
+  flowers: false,
+  countries: [
+    { id: "KZ", label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" } },
+  ],
+  payMethods: [
+    { id: "transfer", label: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" } },
+  ],
+  zones: [],
+  dates: [],
+  minDate: "2026-12-10",
+};
+
+let pg: PGlite;
+const db = () => pgliteV4(pg, { botId: A });
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [A]);
+  for (const [title, priceMinor] of [
+    ["Гайд по уходу", 300_000],
+    ["Чек-лист", 100_000],
+    ["Мини-курс", 500_000],
+  ] as const) {
+    const saved = await saveProduct(db(), { botId: A, title, kind: "file", priceMinor });
+    if (!saved.ok) throw new Error(saved.code);
+  }
+}, 60_000);
+afterAll(async () => pg.close());
+
+function poster() {
+  const calls: { text: string; buttons: { label: string; data: string }[] }[] = [];
+  const send = async (m: { text: string; buttons: { label: string; data: string }[] }) => {
+    calls.push({ text: m.text, buttons: m.buttons });
+    return { outcome: "sent" as const, messageId: `m${calls.length}` };
+  };
+  return { calls, send };
+}
+
+describe("номера товаров", () => {
+  it("«1, 3», «1 и 2», «2+3» — да; один номер, ноль, больше каталога, слова — нет", () => {
+    expect(pickNumbers("1, 3", 3)).toEqual([1, 3]);
+    expect(pickNumbers("1 и 2", 3)).toEqual([1, 2]);
+    expect(pickNumbers("2+3", 3)).toEqual([2, 3]);
+    expect(pickNumbers("3, 3, 1", 3)).toEqual([3, 1]);
+    expect(pickNumbers("2", 3)).toBeNull();
+    expect(pickNumbers("0, 1", 3)).toBeNull();
+    expect(pickNumbers("1, 4", 3)).toBeNull();
+    expect(pickNumbers("хочу 1 и 2", 3)).toBeNull();
+  });
+});
+
+describe("корзина в чате", () => {
+  it("каталог подсказывает номера; «1, 3» — одна карточка с двумя товарами, «Купить» — один заказ", async () => {
+    const box = poster();
+    const tap = (eventId: string, t: Parameters<typeof runShopHook>[1]["event"]["tap"]) =>
+      runShopHook(db(), {
+        botId: A,
+        shop,
+        send: box.send,
+        event: { eventId, channel: "telegram", chatId: "tg-cart", windowOpen: true, tap: t },
+      });
+
+    await tap("c-1", { kind: "text", text: "каталог" });
+    expect(box.calls.at(-1)?.text).toContain("напишите номера через запятую: 1, 3");
+
+    await tap("c-2", { kind: "text", text: "1, 3" });
+    const card = box.calls.at(-1)!;
+    expect(card.text).toBe(
+      "1. Гайд по уходу — 3000.00 KZT\n2. Мини-курс — 5000.00 KZT\nИтого: 8000.00 KZT",
+    );
+    const buy = card.buttons.find((b) => b.label === "Купить");
+    expect(buy?.data).toMatch(/^offer:/);
+
+    // Оформление как у одного товара: язык, способ оплаты — до карточки заказа.
+    await tap("c-3", { kind: "button", data: buy!.data });
+    for (let i = 0; i < 5 && !/^№\d/.test(box.calls.at(-1)!.text); i++) {
+      const next = box.calls.at(-1)!.buttons.find((b) => b.data !== "back");
+      if (!next) break;
+      await tap(`c-step-${i}`, { kind: "button", data: next.data });
+    }
+    expect(box.calls.at(-1)?.text).toMatch(/^№\d/);
+    const orders = await pg.query<{ n: number; total: string }>(
+      `select count(distinct o.id)::int as n, max(o.total_minor)::text as total
+         from v4.orders o where o.bot_id = $1`,
+      [A],
+    );
+    expect(orders.rows[0]).toEqual({ n: 1, total: "800000" });
+    const items = await pg.query<{ n: number }>(
+      "select count(*)::int as n from v4.order_items i join v4.orders o on o.id = i.order_id where o.bot_id = $1",
+      [A],
+    );
+    expect(items.rows[0]).toEqual({ n: 2 });
+  });
+});

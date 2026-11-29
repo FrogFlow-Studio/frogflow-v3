@@ -455,6 +455,61 @@ export async function listOrders(db: V4Db, botId: string): Promise<ListedOrder[]
   }));
 }
 
+export const ORDER_FILTERS = ["all", "unpaid", "ship", "done", "closed"] as const;
+export type OrderFilter = (typeof ORDER_FILTERS)[number];
+export type OrderCursor = { at: string; id: string };
+export type PagedOrder = ListedOrder & {
+  createdAt: string;
+  step: string | null;
+  /** Есть товар со складом: шаги выдачи и трек-номер. */
+  physical: boolean;
+  buyerName: string | null;
+  items: string[];
+  tracking: string | null;
+};
+export type OrdersPage = { total: number; rows: PagedOrder[]; next: OrderCursor | null };
+
+/** Экран «Заказы»: все заказы постранично (045), курсор (created_at, id), без обрезки. */
+export async function ordersPage(
+  db: V4Db,
+  botId: string,
+  q: { filter?: OrderFilter; no?: number | null; after?: OrderCursor | null; limit?: number } = {},
+): Promise<OrdersPage> {
+  const rows = await db.call("orders_page", {
+    p_bot_id: botId,
+    p_filter: q.filter ?? "all",
+    p_no: q.no ?? null,
+    p_after_at: q.after?.at ?? null,
+    p_after_id: q.after?.id ?? null,
+    p_limit: q.limit ?? 30,
+  });
+  const raw = (rows[0]?.orders_page ?? {}) as {
+    total?: number | string;
+    rows?: Record<string, unknown>[];
+    next?: { at: string; id: string } | null;
+  };
+  return {
+    total: num(raw.total ?? 0),
+    next: raw.next ? { at: String(raw.next.at), id: String(raw.next.id) } : null,
+    rows: (raw.rows ?? []).map((r) => ({
+      orderId: String(r.order_id),
+      no: num(r.no),
+      status: String(r.status),
+      currency: String(r.currency),
+      totalMinor: num(r.total_minor),
+      paidMinor: num(r.paid_minor),
+      dueMinor: num(r.due_minor),
+      moneyState: String(r.money_state),
+      createdAt: String(r.created_at),
+      step: typeof r.step === "string" ? r.step : null,
+      physical: r.physical === true,
+      buyerName: typeof r.buyer_name === "string" ? r.buyer_name : null,
+      items: Array.isArray(r.items) ? r.items.map(String) : [],
+      tracking: typeof r.tracking === "string" ? r.tracking : null,
+    })),
+  };
+}
+
 export type ListedProduct = {
   id: string;
   title: string;

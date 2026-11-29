@@ -239,7 +239,8 @@ describe("проверка недели", () => {
       memory,
       tap: { kind: "button", data: offer },
     });
-    expect(textOf(step)).toBe("Язык");
+    // Одно сообщение: товар и сумма над первым шагом оформления.
+    expect(textOf(step)).toMatch(/^.+ — \d+\.\d{2} [A-Z]{3}\n\nЯзык$/);
     for (const data of ["lang:ru", "country:KZ", "pay:kaspi"]) {
       step = await shopTurn(db(), {
         botId: A,

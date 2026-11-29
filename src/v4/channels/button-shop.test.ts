@@ -173,7 +173,7 @@ describe("кнопки, книга и воронка", () => {
     await asA().call("set_fulfillment", {
       p_bot_id: A,
       p_order_id: orderId,
-      p_on: "2026-11-29",
+      p_on: "2099-01-15",
       p_zone: "center",
       p_address: "Абая 1",
       p_flower: { urgency: "later", slot: "evening", note: "открытка маме" },

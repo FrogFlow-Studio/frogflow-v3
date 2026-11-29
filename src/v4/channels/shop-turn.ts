@@ -10,9 +10,12 @@ import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
-import { createOffer, pressBuy } from "../seller/offers";
+import { trackingOf } from "../core/tracking";
+import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import {
+  cartCard,
   catalogCard,
+  offerHeadLine,
   deliverPlan,
   orderCard,
   productCard,
@@ -30,6 +33,7 @@ import {
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  pickNumbers,
   searchWords,
   titleMatches,
 } from "./words";
@@ -286,6 +290,8 @@ async function orderFace(
   const can = await db.call("buyer_can_cancel", { p_bot_id: botId, p_order_id: memory.orderId });
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: memory.orderId });
   const pay = await orderPay(db, botId, memory.orderId, memory, link);
+  const track = await db.call("order_tracking", { p_bot_id: botId, p_order_id: memory.orderId });
+  const tracking = trackingOf(track[0]?.order_tracking);
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -301,6 +307,7 @@ async function orderFace(
       currency: money.currency,
       ...(others.length ? { others } : {}),
       ...(step ? { step } : {}),
+      ...(tracking ? { tracking } : {}),
       lang: memory.draft.lang ?? "ru",
       cancellable: can[0]?.buyer_can_cancel === true,
       cancelled: status[0]?.order_status === "cancelled",
@@ -459,6 +466,57 @@ async function search(
       items: hits.map((p) => ({ id: p.id, title: p.title })),
       page: 0,
       lang: memory.draft.lang ?? "ru",
+      many: false,
+    }),
+  );
+}
+
+/** Товары и сумма открытого предложения; закрытое, просроченное или чужое — null. */
+async function offerHead(
+  db: V4Db,
+  input: { botId: string; channel: CardChannel; chatId: string; memory: ShopMemory },
+  memory: ShopMemory,
+): Promise<string | null> {
+  if (!memory.offerId) return null;
+  const buyerId = memory.buyerId ?? (await buyerOf(db, input));
+  const peek = await peekOffer(db, { botId: input.botId, buyerId, offerId: memory.offerId });
+  if (!peek.ok || peek.state !== "open") return null;
+  const titles = new Map((await listProducts(db, input.botId)).map((p) => [p.id, p.title]));
+  const names = peek.productIds.map((id) => titles.get(id)).filter((t): t is string => !!t);
+  return names.length ? offerHeadLine(names, peek.totalMinor, peek.currency) : null;
+}
+
+/** «1, 3» — корзина из товаров каталога с этими номерами одним предложением. */
+async function cart(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  if (!/\d/.test(text)) return null;
+  const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  const picked = pickNumbers(text, products.length);
+  if (!picked) return null;
+  const buyerId = await buyerOf(db, input);
+  const made = await createOffer(db, {
+    botId: input.botId,
+    buyerId,
+    productIds: picked.map((n) => products[n - 1]!.id),
+    mode: "live",
+  });
+  if (!made.ok) return catalog(db, input.botId, input.channel, memory);
+  memory.offerId = made.offer.offerId;
+  memory.orderId = null;
+  memory.draft = { ...emptyDraft(), lang: memory.draft.lang };
+  return show(
+    input.channel,
+    memory,
+    cartCard({
+      items: made.offer.items,
+      totalMinor: made.offer.totalMinor,
+      currency: made.offer.currency,
+      offerId: made.offer.offerId,
+      lang: memory.draft.lang ?? "ru",
     }),
   );
 }
@@ -613,6 +671,8 @@ export async function shopTurn(
     });
     const hit = fromLaunch(memory, run);
     if (hit) return hit;
+    const basket = await cart(db, input, memory, text);
+    if (basket) return basket;
     const found = await search(db, input, memory, text);
     if (found) return found;
     // Telegram: продавец не видит переписку бота. Вопрос без ответа — ему дело,
@@ -646,7 +706,9 @@ export async function shopTurn(
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
     });
     if (!memory.offerId) return opened;
-    return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+    const view = checkoutView(memory.draft, input.shop).card;
+    const head = await offerHead(db, input, memory);
+    return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
   }
   if (data.startsWith("open:")) {
     return openProduct(db, {
@@ -698,8 +760,11 @@ export async function shopTurn(
   if (data.startsWith("offer:")) {
     memory.offerId = data.slice(6).toUpperCase();
     const ready = checkoutView(memory.draft, input.shop);
-    if (!ready.done) return show(input.channel, memory, ready.card);
-    return place(db, input);
+    if (ready.done) return place(db, input);
+    // Одно сообщение: что покупаем и первый шаг оформления (как в v3, экзамен 02.12).
+    const head = await offerHead(db, input, memory);
+    const card = head ? { ...ready.card, text: `${head}\n\n${ready.card.text}` } : ready.card;
+    return show(input.channel, memory, card);
   }
   if (data.startsWith("f:")) {
     const lang = await spokenLang(db, input);

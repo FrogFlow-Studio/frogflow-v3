@@ -1,6 +1,7 @@
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
 import { claimNotifications, finishNotification } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
+import { trackingMessage, trackingOf } from "../core/tracking";
 import { backInStockCard, remindCard } from "../screens/school-stock";
 import { CASE_CARDS, type SellerLang } from "../screens/screens";
 
@@ -107,6 +108,10 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
     return text ? `${T.sellerSays[lang]}: ${text}` : null;
+  }
+  if (n.kind === "tracking") {
+    const t = trackingOf(n.params);
+    return t ? trackingMessage(lang, String(n.params.order_no ?? ""), t) : null;
   }
   if (n.kind === "receipt_decided") {
     const no = n.params.order_no != null ? String(n.params.order_no) : "";

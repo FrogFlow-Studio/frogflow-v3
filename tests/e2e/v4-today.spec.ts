@@ -7,7 +7,7 @@ import { watch } from "./helpers.ts";
  * проверке, нажимает «Деньги пришли» — дело уходит с экрана, заказ оплачен. Схема v4 —
  * настоящий Postgres в памяти (PGlite) с миграциями, RLS под ключом арендатора.
  */
-test("«Сегодня (v4)»: чек с экрана — заказ оплачен", async ({ page }, info) => {
+test("«Сегодня (v4)»: чек с экрана — заказ оплачен, трек-номер", async ({ page }, info) => {
   const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
   test.skip(i < 0, "свой магазин только у проектов desktop и phone");
   const errors = await watch(page);
@@ -33,5 +33,13 @@ test("«Сегодня (v4)»: чек с экрана — заказ оплач�
   await page.reload();
   await expect(page.getByRole("button", { name: "Деньги пришли", exact: true })).toHaveCount(0);
   await expect(orders.first()).toContainText("№1 · Оплачен: оплачено 12000.00 KZT");
+
+  // Трек-номер: покупателю уходит уведомление, в листе заказа виден номер.
+  const track = orders.first().getByRole("textbox", { name: "Трек-номер или ссылка", exact: true });
+  await track.fill("rr 123456789 kz");
+  await orders.first().getByRole("button", { name: "Отправить покупателю", exact: true }).click();
+  await expect(orders.first().getByRole("status")).toHaveText("Трек-номер отправлен покупателю");
+  await page.reload();
+  await expect(orders.first()).toContainText("трек-номер: RR123456789KZ");
   expect(errors).toEqual([]);
 });

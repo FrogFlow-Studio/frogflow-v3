@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
   v4AddLessonFn,
@@ -12,6 +12,7 @@ import {
   v4StocktakeFn,
   v4TodayFn,
 } from "@/app/admin/v4-today.functions";
+import { V4TrackForm } from "@/app/admin/v4-track-form";
 import { intlLocale } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
@@ -95,6 +96,13 @@ function V4TodayPage() {
                 ))}
               </ul>
             )}
+            <Link
+              to="/admin/v4-orders"
+              search={{ filter: "all" }}
+              className="btn-secondary mt-3 w-fit"
+            >
+              {t("ordersAll")}
+            </Link>
           </Card>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <Card title={t("deskCatalog")}>
@@ -316,21 +324,28 @@ function OrderRow({ order }: { order: DeskOrder }) {
     await router.invalidate();
   });
   const line = order.sheet || sellerOrderLine(order, shop.locale);
-  if (!order.nextStep || !canEdit(shop.role)) {
+  if (!canEdit(shop.role)) {
     return <li className="whitespace-pre-line">{line}</li>;
   }
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2">
-      <span className="whitespace-pre-line">{line}</span>
-      <button
-        type="button"
-        className="btn-secondary"
-        disabled={act.busy}
-        onClick={() => void act.run().catch(() => {})}
-      >
-        {t("deskStep")}: {t(STEP_KEY[order.nextStep])}
-      </button>
-      {note ? <span className="text-muted">{note}</span> : null}
+    <li className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="whitespace-pre-line">{line}</span>
+        {order.nextStep ? (
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={act.busy}
+            onClick={() => void act.run().catch(() => {})}
+          >
+            {t("deskStep")}: {t(STEP_KEY[order.nextStep])}
+          </button>
+        ) : null}
+        {note ? <span className="text-muted">{note}</span> : null}
+      </div>
+      {order.status === "cancelled" || order.status === "expired" ? null : (
+        <V4TrackForm orderId={order.orderId} lang={shop.locale} />
+      )}
     </li>
   );
 }
