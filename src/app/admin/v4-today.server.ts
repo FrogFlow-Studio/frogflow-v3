@@ -1,3 +1,4 @@
+import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import {
   attempt,
@@ -60,6 +61,8 @@ export type V4TodayView =
       sales: SalesDay[];
       photos: Record<string, boolean>;
       balances: { currency: string; dueMinor: number; overMinor: number }[];
+      /** Полный адрес магазина для ссылок на товар (свой домен или общий). */
+      shopUrl?: string;
     };
 
 const MONEY = ["unpaid", "partial", "paid", "overpaid"] as const;
@@ -100,7 +103,7 @@ export function v4DbOf(ctx: Pick<TenantContext, "db">): V4Db {
 }
 
 export async function loadV4Today(
-  ctx: Pick<TenantContext, "db" | "tenant">,
+  ctx: Pick<TenantContext, "db" | "tenant"> & { appUrl?: string },
   lang: SellerLang,
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4TodayView> {
@@ -169,6 +172,9 @@ export async function loadV4Today(
     sales: desk.sales,
     photos,
     balances: [...byCurrency.values()],
+    ...(ctx.tenant.settings?.slug && ctx.appUrl
+      ? { shopUrl: storefrontBase(ctx.tenant, ctx.appUrl) }
+      : {}),
   };
 }
 

@@ -26,7 +26,8 @@ export const v4HomeworkFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
     const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    // В учёте домашки видно, что сдал продавец за ученика, а не сам ученик.
+    const by = await sellerBy();
     const { submitV4Homework } = await import("./v4-school.server");
     return submitV4Homework(ctx, { ...data, by });
   });

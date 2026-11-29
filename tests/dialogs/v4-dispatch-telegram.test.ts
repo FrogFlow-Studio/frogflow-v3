@@ -18,6 +18,7 @@ const SELLER = "700441";
 const BUYER = "900441";
 type Call = { method: string; chat: string; text: string; data: string[] };
 const calls: Call[] = [];
+let downloads = 0;
 
 vi.mock("@/config/env", () => ({ env: () => ({ TELEGRAM_API_BASE: undefined }) }));
 vi.mock("@/core/db/client.server", () => ({
@@ -57,10 +58,13 @@ vi.mock("@/channels/telegram/update/payments", async (orig) => {
   const real = await orig<typeof import("@/channels/telegram/update/payments")>();
   return {
     ...real,
-    downloadTelegramFile: async () => ({
-      bytes: new Uint8Array([3, 1, 4, 1, 5]),
-      mime: "image/jpeg",
-    }),
+    downloadTelegramFile: async () => (
+      downloads++,
+      {
+        bytes: new Uint8Array([3, 1, 4, 1, 5]),
+        mime: "image/jpeg",
+      }
+    ),
   };
 });
 vi.mock("@/core/notify/recipients", () => ({ adminRecipients: async () => [SELLER] }));
@@ -161,7 +165,11 @@ describe("диалог v4 через вебхук Telegram", () => {
     expect(calls.length).toBe(before + 1);
     expect(last().text).toContain("Чектің фотосын");
 
-    await dispatchV4Telegram(BOT, photo(BUYER), tenant);
+    // Фото качается после отметки апдейта: повтор того же апдейта файл не тянет.
+    const shot = photo(BUYER);
+    await dispatchV4Telegram(BOT, shot, tenant);
+    await dispatchV4Telegram(BOT, shot, tenant);
+    expect(downloads).toBe(1);
     expect(last().text).toContain("Чек сатушыда тексерілуде");
 
     // Продавец пишет боту — подсказка, а не каталог.

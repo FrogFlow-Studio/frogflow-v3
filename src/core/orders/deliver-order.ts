@@ -293,7 +293,12 @@ export async function deliverOrder(
     const langs = itemAvailableLanguages(item, multi);
     const delivered = parseDeliveredLanguages(item.delivered_language);
     let result: "sent" | "failed" | "pending" = "failed";
-    const sendLangs = async (list: Locale[]) => {
+    const sendLangs = async (wanted: Locale[]) => {
+      // Повтор после обрыва или сбоя: язык, что уже ушёл, второй раз не шлём
+      // (заказ AATeach №3309, 24.11: повтор отправил бы покупателю 6 позиций заново).
+      const list = wanted.filter((l) => !delivered.has(l));
+      // В истории у такой позиции уже есть «отправлено» с прошлой попытки.
+      if (list.length === 0 && delivered.size > 0) return "sent" as const;
       let ok = true;
       let current = item.delivered_language;
       // Ссылка на курс — один раз на позицию, с первым выданным языком.

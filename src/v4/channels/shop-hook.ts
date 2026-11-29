@@ -5,6 +5,7 @@
  */
 
 import type { Tenant } from "@/core/tenant/types";
+import { openCase } from "../core/cases/cases";
 import { claimInbound } from "../core/depth";
 import type { V4Db } from "../core/db";
 import { payLane } from "../core/served-by";
@@ -339,9 +340,11 @@ export async function runShopHook(
     payLink?: PayLinker;
     /** Instagram: вторая ступень после комментария (карточка с кнопкой после ответа «+»). */
     direct?: InstagramChannel;
+    /** Фото покупателя (чек): качается только после отметки события, повтор не качает. */
+    loadPhoto?: () => Promise<Uint8Array | undefined>;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
-  const { event } = input;
+  let { event } = input;
   const claimed = await claimInbound(db, {
     botId: input.botId,
     channel: `card:${event.channel}`,
@@ -349,6 +352,11 @@ export async function runShopHook(
   });
   if (!claimed) return { sent: false, duplicate: true, lost: false, memory: emptyMemory() };
   try {
+    if (event.tap.kind === "photo" && event.tap.bytes.length === 0 && input.loadPhoto)
+      event = {
+        ...event,
+        tap: { kind: "photo", bytes: (await input.loadPhoto()) ?? new Uint8Array() },
+      };
     // Строка канала до памяти: первое слово в Instagram или WhatsApp приходит без /start,
     // и без строки память (страница, номер сообщения) не сохранилась бы. Заодно окно 24 часа.
     const buyerId = await touchBuyer(db, {
@@ -422,6 +430,25 @@ export async function runShopHook(
     const card = !turn.silent && turn.delivery ? turn.delivery : null;
     // «missing» после touch_buyer быть не должно; если строки всё же нет, память не легла —
     // карточку не шлём, как и проигравшая запись.
+    // Ответ есть, а отправить некуда (у Zernio нет conversationId или аккаунта):
+    // раньше ход молча писал память. Теперь продавцу дело — написать покупателю самому.
+    if (saved.state === "saved" && card && !input.send) {
+      const opened = await openCase(db, {
+        botId: input.botId,
+        kind: "seller_request",
+        dedupeKey: `noaddr:${buyerId}`,
+        by: "shop",
+        buyerId,
+        detail: {
+          reason: "no_address",
+          channel: event.channel,
+          text: card.card.text.slice(0, 500),
+        },
+      });
+      // Повторять ход из-за дела нельзя (память уже записана): только в журнал.
+      if (!opened.ok)
+        console.error(`[v4:shop] дело «некуда ответить» не открылось: ${opened.code}`);
+    }
     if (saved.state !== "saved" || !card || !input.send)
       return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };
     const posted = await postCard(card, event.chatId, input.send);

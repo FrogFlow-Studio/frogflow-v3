@@ -46,10 +46,10 @@ function V4SellerPage() {
         <Empty>{t("noShop")}</Empty>
       ) : (
         <>
-          {shop.slug ? (
+          {view.shopUrl ? (
             <Card title={t("sellerTitle")}>
               <p className="whitespace-pre-line text-sm">
-                {channelDesk(`/s/${shop.slug}`, shop.locale)}
+                {channelDesk(view.shopUrl, shop.locale)}
               </p>
             </Card>
           ) : null}
