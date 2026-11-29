@@ -144,7 +144,9 @@ describe("диалог v4: магазин на кнопках", () => {
       tap: { kind: "button", data: offer },
     });
     expect(step.delivery?.op === "edit" && step.delivery.card.screen).toBe("checkout");
-    expect(step.delivery?.op === "edit" && step.delivery.card.text).toBe("Язык");
+    expect(step.delivery?.op === "edit" && step.delivery.card.text).toMatch(
+      /^.+ — \d+\.\d{2} [A-Z]{3}\n\nЯзык$/,
+    );
     expect(step.delivery?.op === "edit" && step.delivery.card.text).not.toMatch(/телефон/i);
     for (const data of ["lang:ru", "country:KZ", "pay:kaspi"]) {
       step = await shopTurn(db(), {

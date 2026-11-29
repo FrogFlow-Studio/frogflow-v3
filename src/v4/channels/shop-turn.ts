@@ -11,10 +11,11 @@ import type { V4Db } from "../core/db";
 import { orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { trackingOf } from "../core/tracking";
-import { createOffer, pressBuy } from "../seller/offers";
+import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import {
   cartCard,
   catalogCard,
+  offerHeadLine,
   deliverPlan,
   orderCard,
   productCard,
@@ -470,6 +471,21 @@ async function search(
   );
 }
 
+/** Товары и сумма открытого предложения; закрытое, просроченное или чужое — null. */
+async function offerHead(
+  db: V4Db,
+  input: { botId: string; channel: CardChannel; chatId: string; memory: ShopMemory },
+  memory: ShopMemory,
+): Promise<string | null> {
+  if (!memory.offerId) return null;
+  const buyerId = memory.buyerId ?? (await buyerOf(db, input));
+  const peek = await peekOffer(db, { botId: input.botId, buyerId, offerId: memory.offerId });
+  if (!peek.ok || peek.state !== "open") return null;
+  const titles = new Map((await listProducts(db, input.botId)).map((p) => [p.id, p.title]));
+  const names = peek.productIds.map((id) => titles.get(id)).filter((t): t is string => !!t);
+  return names.length ? offerHeadLine(names, peek.totalMinor, peek.currency) : null;
+}
+
 /** «1, 3» — корзина из товаров каталога с этими номерами одним предложением. */
 async function cart(
   db: V4Db,
@@ -690,7 +706,9 @@ export async function shopTurn(
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
     });
     if (!memory.offerId) return opened;
-    return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+    const view = checkoutView(memory.draft, input.shop).card;
+    const head = await offerHead(db, input, memory);
+    return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
   }
   if (data.startsWith("open:")) {
     return openProduct(db, {
@@ -742,8 +760,11 @@ export async function shopTurn(
   if (data.startsWith("offer:")) {
     memory.offerId = data.slice(6).toUpperCase();
     const ready = checkoutView(memory.draft, input.shop);
-    if (!ready.done) return show(input.channel, memory, ready.card);
-    return place(db, input);
+    if (ready.done) return place(db, input);
+    // Одно сообщение: что покупаем и первый шаг оформления (как в v3, экзамен 02.12).
+    const head = await offerHead(db, input, memory);
+    const card = head ? { ...ready.card, text: `${head}\n\n${ready.card.text}` } : ready.card;
+    return show(input.channel, memory, card);
   }
   if (data.startsWith("f:")) {
     const lang = await spokenLang(db, input);

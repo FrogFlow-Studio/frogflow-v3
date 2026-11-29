@@ -239,6 +239,11 @@ export function catalogCard(input: {
   return { screen: "catalog", text: lines.join("\n"), buttons };
 }
 
+/** Строка «что покупаем»: товар(ы) и сумма — над первым шагом оформления. */
+export function offerHeadLine(titles: string[], totalMinor: number, currency: string): string {
+  return `${titles.join(", ")} — ${money(totalMinor, currency)}`;
+}
+
 /** Корзина из нескольких товаров одним предложением: строки, итог, «Купить». */
 export function cartCard(input: {
   items: { title: string; amountMinor: number }[];
