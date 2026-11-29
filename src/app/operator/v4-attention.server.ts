@@ -3,7 +3,7 @@ import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
 import { readValueReport } from "@/v4/core/depth";
 import { shopPreflight } from "@/v4/core/platform";
-import { loadOperatorDesk, type OperatorDesk } from "@/v4/screens/operator-desk";
+import { loadOperatorDesk, operatorPress, type OperatorDesk } from "@/v4/screens/operator-desk";
 import { attention, type AttentionScreen } from "@/v4/screens/screens";
 
 /**
@@ -60,4 +60,18 @@ export async function loadV4Attention(
     };
   }
   return { state: "ready", screen, names: byId, checks, desk: await loadOperatorDesk(db) };
+}
+
+/** Закрыть дело. «Оплачено» не пишется. */
+export async function closeV4Attention(
+  input: { botId: string; caseId: string; by: string },
+  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+): Promise<{ ok: boolean }> {
+  const closed = await operatorPress(db, {
+    action: "close",
+    botId: input.botId,
+    caseId: input.caseId,
+    by: input.by,
+  });
+  return { ok: closed.ok };
 }

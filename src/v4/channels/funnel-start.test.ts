@@ -101,11 +101,24 @@ describe("пуски воронки", () => {
       memory: emptyMemory(),
       tap: { kind: "start" },
     });
-    expect(second.delivery).toBeNull();
-    expect(second.silent).toBe(true);
+    expect(second.silent).toBe(false);
+    const secondCard = second.delivery?.op === "send" ? second.delivery.card : null;
+    expect(secondCard?.screen).toBe("catalog");
     expect((await sends()).rows[0]!.n).toBe(1);
-    const key = funnelClaimKey("start", saved.id, "77");
-    expect(key.length).toBeLessThan(48);
+    const later = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "77",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "start" },
+      eventId: "week-later",
+    });
+    expect(later.delivery?.op === "send" && later.delivery.card.text).toContain("Палитра");
+    expect((await sends()).rows[0]!.n).toBe(2);
+    const key = funnelClaimKey("start", saved.id, "week-later");
+    expect(key).toContain(saved.id);
+    expect(key).toContain("week-later");
     expect(key).not.toContain("Палитра");
 
     await saveFunnel(db(), {
@@ -131,7 +144,7 @@ describe("пуски воронки", () => {
       botId: A,
       name: "Кнопка",
       triggerKind: "button",
-      triggerValue: "btn:palette",
+      triggerValue: "f:btn:palette",
       steps: [{ kind: "card", payload: { productId } }],
     });
     const button = await shopTurn(db(), {
@@ -140,7 +153,7 @@ describe("пуски воронки", () => {
       chatId: "89",
       shop,
       memory: emptyMemory(),
-      tap: { kind: "button", data: "btn:palette" },
+      tap: { kind: "button", data: "f:btn:palette" },
     });
     expect(button.delivery?.op === "send" && button.delivery.card.text).toContain("Палитра");
 
@@ -197,6 +210,17 @@ describe("пуски воронки", () => {
     });
     expect(castAgain.repeat).toBe(true);
     expect(castAgain.delivery).toBeNull();
+    const castNew = await startFunnel(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "91",
+      triggerKind: "broadcast",
+      triggerValue: "camp",
+      windowOpen: true,
+      eventId: "run-2",
+    });
+    expect(castNew.repeat).toBe(false);
+    expect(castNew.delivery?.op === "send" && castNew.delivery.card.text).toContain("Палитра");
   });
 
   it("комментарий воронка не забирает, резерв Direct по-прежнему минута", async () => {
@@ -248,6 +272,51 @@ describe("пуски воронки", () => {
       [A],
     );
     expect(cases.rows[0]!.n).toBe(2);
+  });
+
+  it("после человека текст молчит, следующий /start снова показывает каталог", async () => {
+    const asked = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "human-1",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: "human" },
+    });
+    expect(asked.memory.handoff).toBe(true);
+    const text = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "human-1",
+      shop,
+      memory: asked.memory,
+      tap: { kind: "text", text: "алло" },
+    });
+    expect(text.silent).toBe(true);
+    expect(text.delivery).toBeNull();
+    const again = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "human-1",
+      shop,
+      memory: text.memory,
+      tap: { kind: "start" },
+    });
+    expect(again.memory.handoff).toBe(false);
+    expect(again.silent).toBe(false);
+  });
+
+  it("окно Direct по умолчанию открыто, явное false по-прежнему закрывает", async () => {
+    const open = await shopTurn(db(), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-open",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "text", text: "хочу" },
+    });
+    expect(open.silent).toBe(false);
+    expect(open.delivery?.op === "send" && open.delivery.card.text).toContain("Палитра");
   });
 
   it("пустой список и подписи шагов на четырёх языках", () => {

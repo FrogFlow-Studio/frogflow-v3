@@ -14,14 +14,16 @@ import { deliveryText } from "@/v4/jobs/deliver";
 import { createOffer, pressBuy } from "@/v4/seller/offers";
 import { TEXTS } from "@/v4/seller/texts";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
+import { orderCard } from "@/v4/channels/card";
 import { loadOperatorDesk, operatorPress, unbookedLine } from "@/v4/screens/operator-desk";
 import { PANEL_TEXTS } from "@/v4/screens/panel-texts";
+import { catalogShelf, channelDesk } from "@/v4/screens/seller-day";
 import { accessClosedCard, lessonOpen, stockLine } from "@/v4/screens/school-stock";
 
 /**
- * Воскресенье: нового продукта нет. Каждая проверка видит строку в базе
- * и текст, который читает покупатель или оператор. Живую базу этот файл
- * не пишет. 028–030 здесь только список того, что они проверяют.
+ * Итог недели. Проверки видят строку в базе и текст, который читает
+ * покупатель или оператор. Живую базу этот файл не пишет.
+ * Подключённое и заготовка названы отдельно: длина списка зелёным не считается.
  */
 
 const A = "a4a4a4a4-0000-4000-8000-000000000061";
@@ -38,23 +40,20 @@ const shop: CheckoutShop = {
   minDate: "2026-12-01",
 };
 
-/** Четырнадцать проверок недели. Красными остаются только выключенные шаги. */
-export const WEEK_GREEN = [
-  "golden",
-  "double-buy",
-  "funnel-once",
-  "late-payment",
-  "menu",
-  "lesson",
-  "stock",
-  "attention",
-  "langs",
-  "roles",
-  "migrations-028-030",
-  "summary",
-  "no-cutover",
-  "model-off",
-] as const;
+/** Что уже отвечает в тестах и что остаётся заготовкой. */
+export const WEEK_REPORT = {
+  connected: [
+    "карточка заказа с подписями остатка и переплаты",
+    "ключ воронки с номером события",
+    "чек хранит байты",
+    "стол оператора читает сигналы",
+  ],
+  scaffold: [
+    "заготовка: ход покупателя и пуск воронки вебхуки не вызывают",
+    "заготовка: день продавца, школа и склад без экрана и крона",
+    "заготовка: книга оператора и карточка клиента без отдельных экранов",
+  ],
+} as const;
 
 /** После недели всё ещё за отдельным «да». */
 export const WEEK_HELD = [
@@ -89,6 +88,36 @@ export const MIGRATION_CHECKS = [
     name: "030",
     sees: "order_step",
     means: "шаг выдачи на карточке и повтор того же чека не пишет вторую строку",
+  },
+  {
+    file: "migrations/v4/031-product-photo.sql",
+    name: "031",
+    sees: "product_photo",
+    means: "первое фото товара",
+  },
+  {
+    file: "migrations/v4/032-seller-day.sql",
+    name: "032",
+    sees: "order_sheet",
+    means: "лист заказа и карточка покупателя",
+  },
+  {
+    file: "migrations/v4/033-school-stock.sql",
+    name: "033",
+    sees: "submit_homework",
+    means: "уроки, склад и лист ожидания",
+  },
+  {
+    file: "migrations/v4/034-operator-desk.sql",
+    name: "034",
+    sees: "operator_desk",
+    means: "стол оператора читает сигналы",
+  },
+  {
+    file: "migrations/v4/035-compass.sql",
+    name: "035",
+    sees: "money_by_currency",
+    means: "физический товар, чек с байтами, деньги по валютам",
   },
 ] as const;
 
@@ -276,6 +305,7 @@ describe("проверка недели", () => {
       triggerKind: "keyword",
       triggerValue: "линейка",
       windowOpen: true,
+      eventId: "funnel-week",
     });
     const second = await startFunnel(db(), {
       botId: A,
@@ -284,6 +314,7 @@ describe("проверка недели", () => {
       triggerKind: "keyword",
       triggerValue: "линейка",
       windowOpen: true,
+      eventId: "funnel-week",
     });
     const card = first.delivery?.op === "send" ? first.delivery.card : null;
     expect(card?.text).toContain("Линейка");
@@ -295,6 +326,22 @@ describe("проверка недели", () => {
       [A, saved.id],
     );
     expect(sends.rows[0]!.n).toBe(1);
+    const third = await startFunnel(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "funnel-week",
+      triggerKind: "keyword",
+      triggerValue: "линейка",
+      windowOpen: true,
+      eventId: "funnel-week-2",
+    });
+    expect(third.repeat).toBe(false);
+    expect(third.delivery?.op === "send" && third.delivery.card.text).toContain("Линейка");
+    const again = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.funnel_sends where bot_id = $1 and funnel_id = $2",
+      [A, saved.id],
+    );
+    expect(again.rows[0]!.n).toBe(2);
   });
 
   it("поздний платёж по отменённому заказу: дело есть, выдачи нет", async () => {
@@ -515,6 +562,34 @@ describe("проверка недели", () => {
     };
     walk(TEXTS, "buyer");
     walk(PANEL_TEXTS, "seller");
+    for (const lang of langs) {
+      const card = orderCard({
+        no: 1,
+        state: "partial",
+        paidMinor: 100,
+        dueMinor: 50,
+        currency: "KZT",
+        lang,
+      });
+      expect(card.text.length, lang).toBeGreaterThan(8);
+      const shelf = catalogShelf({
+        title: "Полка",
+        priceMinor: 100,
+        currency: "KZT",
+        lang,
+        photo: false,
+        productId: "11111111-1111-4111-8111-111111111111",
+        shopBase: "https://shop.test/s/palette",
+      });
+      expect(shelf, lang).toContain(
+        lang === "ru" ? "Открыть" : lang === "kk" ? "Ашу" : lang === "en" ? "Open" : "Ochish",
+      );
+      const posts = channelDesk("https://shop.test/s/palette", lang);
+      expect(posts, lang).toContain(
+        lang === "ru" ? "посты" : lang === "kk" ? "жазбалар" : lang === "en" ? "posts" : "postlar",
+      );
+      expect(stockLine(1, lang).length, lang).toBeGreaterThan(3);
+    }
   });
 
   it("новые серверные функции админки начинают с роли", () => {
@@ -532,9 +607,14 @@ describe("проверка недели", () => {
         expect(body, `${file}:${name}`).toMatch(/requireAdmin(?:Role)?\(/);
       }
     }
+    const operator = readFileSync("src/app/operator/v4-attention.functions.ts", "utf8");
+    expect(operator).toMatch(/requireOperator\(\)/);
+    const security = readFileSync("docs/SECURITY-PUBLIC.md", "utf8");
+    for (const name of ["shopOrderFn", "shopPayLaneFn", "storeOfferPeekFn"])
+      expect(security, name).toContain(name);
   });
 
-  it("028, 029 и 030: что проверяют, на живую базу тест не пишет", async () => {
+  it("028–035: что проверяют, на живую базу тест не пишет", async () => {
     for (const row of MIGRATION_CHECKS) {
       const sql = readFileSync(row.file, "utf8");
       expect(sql, row.name).toContain("-- Проверка");
@@ -555,9 +635,12 @@ describe("проверка недели", () => {
     expect(MIGRATION_CHECKS.map((r) => r.means).join(" ")).toContain("не создавая заказ");
   });
 
-  it("итог: четырнадцать проверок зелёные, выключенное остаётся выключенным", () => {
-    expect(WEEK_GREEN).toHaveLength(14);
-    expect(new Set(WEEK_GREEN).size).toBe(14);
+  it("итог называет подключённое и заготовку, выключенное остаётся выключенным", () => {
+    expect(WEEK_REPORT.connected.length).toBeGreaterThan(0);
+    expect(WEEK_REPORT.scaffold.join(" ")).toContain("заготовка");
+    const telegram = readFileSync("src/routes/api/telegram.$botId.ts", "utf8");
+    expect(telegram).not.toContain("shopTurn");
+    expect(telegram).not.toContain("startFunnel");
     for (const id of ["live_exam", "shadow", "seller_assistant"] as const) {
       expect(gateOpen(id, {})).toBe(false);
     }

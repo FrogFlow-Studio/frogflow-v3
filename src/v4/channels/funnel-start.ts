@@ -1,7 +1,8 @@
 /**
- * Пуск воронки шлёт ту же карточку, что ход покупателя. Отметка «ушло»
- * ставится до отправки, ключ короткий. Комментарий этот путь не забирает:
- * ответ под постом и Direct остаются как были. Холста нет.
+ * Пуск воронки шлёт ту же карточку, что ход покупателя. Карточка собирается
+ * раньше отметки «ушло»: если карточки нет, повтор того же события ещё может
+ * её отправить. Ключ — полный номер воронки и номер события. Тот же номер
+ * события второй карточки не шлёт. Комментарий этот путь не забирает.
  */
 
 import { openCase } from "../core/cases/cases";
@@ -54,13 +55,13 @@ function match(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | nu
   );
 }
 
-/** Ключ короче текста шага: буква пуска, начало номера воронки, чат. */
+/** Буква пуска, полный номер воронки и номер события. Тот же номер — одна отправка. */
 export function funnelClaimKey(
   kind: Exclude<TriggerKind, "comment">,
   funnelId: string,
-  chatId: string,
+  eventId: string,
 ) {
-  return `${KEY[kind]}:${funnelId.slice(0, 8)}:${chatId.slice(0, 32)}`;
+  return `${KEY[kind]}:${funnelId}:${eventId}`;
 }
 
 async function shopCard(
@@ -135,6 +136,8 @@ export async function startFunnel(
     windowOpen: boolean;
     lang?: string;
     messageId?: string | null;
+    /** Номер события: update, сообщение, запуск рассылки. Без него — чат, и повтор молчит. */
+    eventId?: string;
   },
 ): Promise<FunnelStart> {
   const none: FunnelStart = { taken: false, repeat: false, delivery: null, offerId: null };
@@ -182,12 +185,6 @@ export async function startFunnel(
       : input.triggerKind === "story"
         ? value
         : "";
-  const claimed = await claimFunnelSend(db, {
-    botId: input.botId,
-    funnelId: funnel.id,
-    externalRef: funnelClaimKey(input.triggerKind, funnel.id, input.chatId),
-  });
-  if (!claimed) return { taken: true, repeat: true, delivery: null, offerId: null };
   const card = await shopCard(db, {
     botId: input.botId,
     channel: input.channel,
@@ -197,5 +194,11 @@ export async function startFunnel(
     productId,
   });
   if (!card) return { taken: true, repeat: false, delivery: null, offerId: null };
+  const claimed = await claimFunnelSend(db, {
+    botId: input.botId,
+    funnelId: funnel.id,
+    externalRef: funnelClaimKey(input.triggerKind, funnel.id, input.eventId ?? input.chatId),
+  });
+  if (!claimed) return { taken: true, repeat: true, delivery: null, offerId: null };
   return { taken: true, repeat: false, delivery: card.delivery, offerId: card.offerId };
 }

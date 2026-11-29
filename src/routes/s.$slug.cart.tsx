@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createHandoffFn,
   miniAppCheckoutFn,
@@ -9,6 +9,7 @@ import {
 import { webCheckoutInfoFn } from "@/app/storefront/checkout.functions";
 import { useCart, useTelegramWebApp } from "@/app/storefront/cart";
 import { useTelegramMainAction } from "@/app/storefront/telegram-main";
+import { cartClaimId } from "@/app/storefront/cart-claim";
 import { shopOrderFn, shopPayLaneFn } from "@/app/storefront/shop-order.functions";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { formatMoneyUi } from "@/core/money/money";
@@ -30,7 +31,6 @@ function CartPage() {
   const cart = useCart();
   const wa = useTelegramWebApp();
   const { web, lane } = Route.useLoaderData();
-  const claimSeq = useRef(0);
   // Сайт оформляет заказ сам. В Telegram магазин на v4 пишет заказ здесь,
   // магазин на v2 по-прежнему отправляет корзину в чат бота.
   const webCheckout = web && !wa;
@@ -51,10 +51,9 @@ function CartPage() {
           slug,
           initData: wa.initData,
           items,
-          claimId: `cart-${slug}-${claimSeq.current}`,
+          claimId: cartClaimId(),
         },
       });
-      claimSeq.current += 1;
       cart.clear();
       setDone(t("product.orderAccepted", { no: r.no }));
       return;

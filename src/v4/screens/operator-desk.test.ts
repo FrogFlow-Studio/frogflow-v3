@@ -165,7 +165,7 @@ describe("стол оператора", () => {
     );
     expect(silence.rows.length).toBeGreaterThan(0);
     await pg.query(
-      "insert into v4.ai_wallet (bot_id, balance_micro_usd) values ($1, 0), ($2, 100)",
+      "insert into v4.ai_wallet (bot_id, balance_micro_usd, empty_at) values ($1, 0, now()), ($2, 0, null)",
       [A, B],
     );
     const model = await pg.query<{ n: number }>(
@@ -230,12 +230,11 @@ describe("стол оператора", () => {
     expect(Number(desk.salesMinor)).not.toBe(Number(desk.billingMinor));
     expect(Number(desk.unpaidInvoices)).toBeGreaterThanOrEqual(1);
     const board = moneyBoard({
-      billingMinor: Number(desk.billingMinor),
-      salesMinor: Number(desk.salesMinor),
+      books: desk.books,
       confirmedInvoices: Number(desk.confirmedInvoices),
       unpaidInvoices: Number(desk.unpaidInvoices),
-      currency: "KZT",
     });
+    expect(desk.books.find((b) => b.book === "billing" && b.currency === "KZT")?.minor).toBe(9000);
     expect(board.billing).toContain("Книга платформы");
     expect(board.billing).toContain("90.00 KZT");
     expect(board.billing).toContain("Неоплаченный счёт");

@@ -46,6 +46,18 @@ const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: 
 const DEPOSIT: L = { ru: "Задаток", kk: "Алдын ала төлем", en: "Deposit", uz: "Oldindan to'lov" };
 const UNPAID: L = { ru: "Не оплачено", kk: "Төленбеген", en: "Unpaid", uz: "To'lanmagan" };
 const OVER: L = { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" };
+const DUE: L = {
+  ru: "Осталось оплатить",
+  kk: "Төлеуге қалды",
+  en: "Left to pay",
+  uz: "To'lash qoldi",
+};
+const OTHER: L = {
+  ru: "Пришло в другой валюте",
+  kk: "Басқа валютада келді",
+  en: "Arrived in another currency",
+  uz: "Boshqa valyutada keldi",
+};
 
 const STEP: Record<string, L> = {
   accepted: { ru: "Принят", kk: "Қабылданды", en: "Accepted", uz: "Qabul qilindi" },
@@ -177,17 +189,18 @@ export function orderCard(input: {
   const lines = [
     `№${input.no}`,
     `${moneyWord(input.state, l)}: ${money(input.paidMinor, input.currency)}`,
-    `${money(input.dueMinor, input.currency)}`,
   ];
+  if (input.dueMinor > 0) lines.push(`${DUE[l]}: ${money(input.dueMinor, input.currency)}`);
   if (
     input.state === "overpaid" &&
     input.totalMinor != null &&
     input.paidMinor > input.totalMinor
   ) {
-    lines.push(money(input.paidMinor - input.totalMinor, input.currency));
+    lines.push(`${OVER[l]}: ${money(input.paidMinor - input.totalMinor, input.currency)}`);
   }
   for (const o of input.others ?? []) {
-    if (o.currency !== input.currency) lines.push(money(o.amountMinor, o.currency));
+    if (o.currency !== input.currency && o.amountMinor > 0)
+      lines.push(`${OTHER[l]}: ${money(o.amountMinor, o.currency)}`);
   }
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);

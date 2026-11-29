@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pgliteV4, v4Db } from "../test/pg";
+import { closeCase } from "../core/cases/cases";
 import { createOrder, recordPayment, submitReceipt } from "../core/money/money";
 import { advanceFulfillment, salesDays } from "../core/platform";
 import { today } from "./screens";
@@ -111,10 +112,10 @@ describe("день продавца", () => {
     expect(text).toContain("Задаток");
     expect(text).toContain("30.00 KZT");
     expect(text).toContain("50.00 KZT");
-    expect(text).toContain("waiting");
-    expect(text).toContain("abababababab");
-    expect(text).toContain("accepted");
-    expect(text).toContain("karim · payment");
+    expect(text).toContain("Чек ждёт");
+    expect(text).not.toContain("abababababab");
+    expect(text).toContain("Принят");
+    expect(text).toContain("karim · оплата");
     const ledger = await pg.query<{ n: string }>(
       "select count(*)::text n from v4.ledger where order_id = $1",
       [made.value.id],
@@ -171,6 +172,16 @@ describe("день продавца", () => {
       [A],
     );
     expect(rows.rows[0]!.n).toBe("1");
+    if (!panel.ok) throw new Error("дело не открылось");
+    const closed = await closeCase(db(), {
+      botId: A,
+      caseId: panel.caseId,
+      note: "закрыл",
+      by: "panel:karim",
+    });
+    expect(closed.ok).toBe(true);
+    const reopened = await noteCase(db(), { botId: A, line, by: "panel:karim" });
+    expect(reopened.ok && reopened.created).toBe(true);
     const home = await today(db(), A, "ru");
     expect(home.cards.some((c) => c.subject === line)).toBe(true);
     expect(readFileSync("src/routes/admin._authed.v4-today.tsx", "utf8")).not.toMatch(
@@ -185,12 +196,15 @@ describe("день продавца", () => {
     const board = moneyBoardText({
       sales,
       methods: [{ kind: "transfer", currency: "KZT" }],
-      overMinor: 0,
-      dueMinor: 5000,
-      currency: "KZT",
+      balances: [
+        { currency: "KZT", dueMinor: 5000, overMinor: 0 },
+        { currency: "USD", dueMinor: 100, overMinor: 0 },
+      ],
     });
-    expect(board).toContain("transfer KZT");
+    expect(board).toContain("Перевод KZT");
     expect(board).toContain("Долг 50.00 KZT");
+    expect(board).toContain("Долг 1.00 USD");
+    expect(board).not.toContain("51.00");
     const ledgerAfter = await pg.query<{ n: string }>(
       "select count(*)::text n from v4.ledger where bot_id = $1",
       [A],
@@ -203,7 +217,8 @@ describe("день продавца", () => {
     expect(channels).toContain("Instagram");
     expect(channels).toContain("WhatsApp");
     expect(channels).toContain("https://shop.test/s/palette");
-    expect(channels).toContain("posts");
+    expect(channels).toContain("посты");
+    expect(channelDesk("https://shop.test/s/palette", "kk")).toContain("жазбалар");
     expect(channels).not.toContain(secret);
     expect(SETTINGS_LINKS.map((l) => l.to)).toEqual([
       "/admin/settings",
@@ -230,6 +245,18 @@ describe("день продавца", () => {
         photo: true,
       });
       expect(shelf.split("\n")[2]!.length).toBeGreaterThan(3);
+      const open = catalogShelf({
+        title: "Папка",
+        priceMinor: 100,
+        currency: "KZT",
+        lang,
+        photo: false,
+        productId: "11111111-1111-4111-8111-111111111111",
+        shopBase: "https://shop.test/s/palette",
+      });
+      expect(open).toContain(
+        lang === "en" ? "Open" : lang === "kk" ? "Ашу" : lang === "uz" ? "Ochish" : "Открыть",
+      );
       const buyer = buyerCardText({
         orders: 2,
         blocked: true,

@@ -8,7 +8,7 @@ import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { orderMoney, submitReceipt } from "../core/money/money";
+import { orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { createOffer, pressBuy } from "../seller/offers";
 import {
@@ -79,6 +79,24 @@ function draftStarted(draft: CheckoutDraft): boolean {
     draft.zone ||
     draft.address,
   );
+}
+
+function inboundOpen(input: { windowOpen?: boolean }): boolean {
+  return input.windowOpen !== false;
+}
+
+async function spokenLang(
+  db: V4Db,
+  input: { botId: string; channel: CardChannel; chatId: string; memory: ShopMemory },
+): Promise<string> {
+  if (input.memory.draft.lang) return input.memory.draft.lang;
+  const row = await db.call("buyer_language", {
+    p_bot_id: input.botId,
+    p_channel: input.channel,
+    p_external_id: input.chatId,
+  });
+  const lang = row[0]?.buyer_language;
+  return typeof lang === "string" && lang !== "" ? lang : "ru";
 }
 
 function fromLaunch(memory: ShopMemory, run: FunnelStart): ShopTurnResult | null {
@@ -240,6 +258,8 @@ async function place(
     chatId: string;
     shop: CheckoutShop;
     memory: ShopMemory;
+    shopBase?: string;
+    appUrl?: string;
   },
 ): Promise<ShopTurnResult> {
   const offerId = input.memory.offerId;
@@ -254,6 +274,8 @@ async function place(
     input.memory.offerId = pressed.offer.offerId;
     input.memory.orderId = null;
     const item = pressed.offer.items[0];
+    const lang = input.memory.draft.lang ?? "ru";
+    const photo = item ? await photoUrl(db, input.botId, item.productId, input.appUrl) : undefined;
     return show(
       input.channel,
       input.memory,
@@ -262,7 +284,10 @@ async function place(
         totalMinor: pressed.offer.totalMinor,
         currency: pressed.offer.currency,
         offerId: pressed.offer.offerId,
+        lang,
         ...(item ? { productId: item.productId } : {}),
+        ...(photo ? { photoUrl: photo } : {}),
+        ...(input.shopBase ? { shopBase: input.shopBase } : {}),
       }),
     );
   }
@@ -309,6 +334,8 @@ export async function shopTurn(
     shopBase?: string;
     appUrl?: string;
     windowOpen?: boolean;
+    /** Номер события. Повтор того же номера карточку воронки второй раз не шлёт. */
+    eventId?: string;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
@@ -322,28 +349,37 @@ export async function shopTurn(
   }
   if (input.tap.kind === "refresh") return orderFace(db, input.botId, input.channel, memory);
   if (input.tap.kind === "start") {
+    memory.handoff = false;
     await buyerOf(db, input);
+    const lang = await spokenLang(db, input);
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
       triggerKind: "start",
-      windowOpen: input.windowOpen ?? input.channel === "telegram",
-      lang: memory.draft.lang ?? "ru",
+      windowOpen: inboundOpen(input),
+      lang,
       messageId: memory.messageId,
+      eventId: input.eventId ?? input.chatId,
     });
-    return fromLaunch(memory, run) ?? catalog(db, input.botId, input.channel, memory);
+    if (run.delivery) {
+      const shown = fromLaunch(memory, run);
+      if (shown) return shown;
+    }
+    return catalog(db, input.botId, input.channel, memory);
   }
   if (input.tap.kind === "story") {
+    const lang = await spokenLang(db, input);
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
       triggerKind: "story",
       triggerValue: input.tap.productId,
-      windowOpen: input.windowOpen ?? input.channel === "telegram",
-      lang: memory.draft.lang ?? "ru",
+      windowOpen: inboundOpen(input),
+      lang,
       messageId: memory.messageId,
+      eventId: input.eventId ?? input.chatId,
     });
     return fromLaunch(memory, run) ?? quiet(memory);
   }
@@ -355,11 +391,12 @@ export async function shopTurn(
       p_fingerprint: fingerprint,
     });
     if (seen[0]?.receipt_seen === true) return orderFace(db, input.botId, input.channel, memory);
-    const saved = await submitReceipt(db, {
+    const saved = await submitReceiptFile(db, {
       botId: input.botId,
       orderId: memory.orderId,
       storagePath: `${input.botId}/receipt-${fingerprint}`,
       fingerprint,
+      bytes: input.tap.bytes,
       by: input.channel,
     });
     if (!saved.ok) return orderFace(db, input.botId, input.channel, memory);
@@ -374,19 +411,22 @@ export async function shopTurn(
       if (next.done && memory.offerId) return place(db, input);
       return show(input.channel, memory, next.card);
     }
+    const lang = await spokenLang(db, input);
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
       triggerKind: "keyword",
       triggerValue: input.tap.text,
-      windowOpen: input.windowOpen ?? input.channel === "telegram",
-      lang: memory.draft.lang ?? "ru",
+      windowOpen: inboundOpen(input),
+      lang,
       messageId: memory.messageId,
+      eventId: input.eventId ?? input.chatId,
     });
     return fromLaunch(memory, run) ?? quiet(memory);
   }
   const data = input.tap.data;
+  if (data !== "human") memory.handoff = false;
   if (data.startsWith("nav:")) {
     memory.page = Number(data.slice(4)) || 0;
     return catalog(db, input.botId, input.channel, memory);
@@ -417,18 +457,22 @@ export async function shopTurn(
     if (!ready.done) return show(input.channel, memory, ready.card);
     return place(db, input);
   }
-  const run = await startFunnel(db, {
-    botId: input.botId,
-    channel: input.channel,
-    chatId: input.chatId,
-    triggerKind: "button",
-    triggerValue: data,
-    windowOpen: input.windowOpen ?? input.channel === "telegram",
-    lang: memory.draft.lang ?? "ru",
-    messageId: memory.messageId,
-  });
-  const hit = fromLaunch(memory, run);
-  if (hit) return hit;
+  if (data.startsWith("f:")) {
+    const lang = await spokenLang(db, input);
+    const run = await startFunnel(db, {
+      botId: input.botId,
+      channel: input.channel,
+      chatId: input.chatId,
+      triggerKind: "button",
+      triggerValue: data,
+      windowOpen: inboundOpen(input),
+      lang,
+      messageId: memory.messageId,
+      eventId: input.eventId ?? input.chatId,
+    });
+    const hit = fromLaunch(memory, run);
+    if (hit) return hit;
+  }
   const view = pressCheckout(memory.draft, data, input.shop);
   memory.draft = view.draft;
   if (view.done && memory.offerId) return place(db, input);

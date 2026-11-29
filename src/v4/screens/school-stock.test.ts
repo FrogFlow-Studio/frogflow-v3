@@ -219,8 +219,8 @@ describe("школа и склад", () => {
       "select count(*)::int n, bool_or(paused) paused from v4.quiz_attempts where buyer_id = $1 and lesson_id = $2",
       [who, second.value],
     );
-    expect(still.rows[0]!.n).toBe(kept.rows[0]!.n);
-    expect(still.rows[0]!.paused).toBe(false);
+    expect(kept.rows[0]!.n).toBeGreaterThan(0);
+    expect(still.rows[0]!.n).toBe(0);
     const passed = await db().call("submit_quiz", {
       p_bot_id: A,
       p_buyer_id: who,
@@ -337,6 +337,15 @@ describe("школа и склад", () => {
       [order.value.id],
     );
     expect(access.rows.map((r) => r.status)).toEqual(["revoked"]);
+    const again = new Date(new Date(oldEnds).getTime() + 40 * 24 * 60 * 60 * 1000).toISOString();
+    await expect(
+      db().call("extend_access", {
+        p_bot_id: A,
+        p_access_id: old.rows[0]!.id,
+        p_ends_at: again,
+        p_by: "seller:karim",
+      }),
+    ).rejects.toThrow(/access_revoked/);
     const jobs = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.jobs where bot_id = $1 and kind = 'club_remove' and payload->>'access_id' = $2",
       [A, old.rows[0]!.id],
@@ -532,6 +541,41 @@ describe("школа и склад", () => {
       [who],
     );
     expect(orders.rows[0]!.n).toBe(0);
+    const cake = (
+      await pg.query<{ id: string }>(
+        `insert into v4.products (bot_id, title, kind, base_price_minor, track_stock, physical, lead_days)
+         values ($1, 'Торт на заказ', 'file', 5000, false, true, 3) returning id`,
+        [A],
+      )
+    ).rows[0]!.id;
+    const who2 = await buyer();
+    const withFile = await placeOrder(db(), {
+      botId: A,
+      buyerId: who2,
+      country: "KZ",
+      productIds: [file, cake],
+      by: "bot",
+    });
+    expect(withFile.ok).toBe(false);
+    if (!withFile.ok) expect(withFile.code).toBe("mixed_cart");
+    const alone = await placeOrder(db(), {
+      botId: A,
+      buyerId: who2,
+      country: "KZ",
+      productIds: [cake],
+      by: "bot",
+    });
+    if (!alone.ok) throw new Error(alone.code);
+    await expect(
+      db().call("set_fulfillment", {
+        p_bot_id: A,
+        p_order_id: alone.value.id,
+        p_on: await localDate(1),
+        p_zone: "center",
+        p_address: "Абая 1",
+        p_flower: null,
+      }),
+    ).rejects.toThrow(/date_early/);
   });
 
   it("задаток остаётся частичной оплатой и карточка не говорит, что оплачено", async () => {
@@ -790,5 +834,96 @@ describe("школа и склад", () => {
     expect(card.text).toContain("Снова в наличии");
     expect(card.text).toContain("Лампа");
     expect(card.buttons).toHaveLength(1);
+    await moveStock(db(), {
+      botId: A,
+      productId: lamp,
+      delta: 1,
+      reason: "receipt",
+      externalRef: "lamp-back-2",
+      by: "seller",
+    });
+    const ping = await db().call("ping_waitlist", { p_bot_id: A });
+    expect(Number(ping[0]?.ping_waitlist)).toBe(1);
+    const second = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.notifications where bot_id = $1 and kind = 'waitlist_back'",
+      [A],
+    );
+    expect(second.rows[0]!.n).toBe(2);
+    const quiet = await db().call("ping_waitlist", { p_bot_id: A });
+    expect(Number(quiet[0]?.ping_waitlist)).toBe(0);
+  });
+
+  it("урок впереди закрыт, пока предыдущий не сдан", async () => {
+    const course = await product({ title: "Курс прыжок", kind: "club", price: 1000, term: true });
+    const first = await addLesson(db(), {
+      botId: A,
+      productId: course,
+      title: "Урок 1",
+      position: 1,
+    });
+    const second = await addLesson(db(), {
+      botId: A,
+      productId: course,
+      title: "Урок 2",
+      position: 2,
+    });
+    if (!first.ok || !second.ok) throw new Error("урок не создался");
+    const who = await buyer();
+    const order = await createOrder(db(), {
+      botId: A,
+      buyerId: who,
+      country: "KZ",
+      productIds: [course],
+      by: "bot",
+    });
+    if (!order.ok) throw new Error(order.code);
+    const pay = await recordPayment(db(), {
+      botId: A,
+      orderId: order.value.id,
+      amountMinor: 1000,
+      currency: "KZT",
+      method: "transfer",
+      externalRef: "jump-pay",
+      by: "seller",
+    });
+    if (!pay.ok) throw new Error(pay.code);
+    await expect(
+      db().call("submit_quiz", {
+        p_bot_id: A,
+        p_buyer_id: who,
+        p_lesson_id: second.value,
+        p_passed: true,
+        p_by: "buyer:a",
+      }),
+    ).rejects.toThrow(/lesson_locked/);
+    const homework = await db().call("submit_homework", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_lesson_id: first.value,
+      p_body: "первая",
+      p_by: "buyer:a",
+    });
+    expect(homework[0]?.submit_homework).toBe(second.value);
+    const repeat = await db().call("submit_homework", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_lesson_id: first.value,
+      p_body: "вторая",
+      p_by: "buyer:a",
+    });
+    expect(repeat[0]?.submit_homework).toBe(second.value);
+    const body = await pg.query<{ body: string }>(
+      "select body from v4.homework where buyer_id = $1 and lesson_id = $2",
+      [who, first.value],
+    );
+    expect(body.rows[0]!.body).toBe("вторая");
+    const passed = await db().call("submit_quiz", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_lesson_id: second.value,
+      p_passed: true,
+      p_by: "buyer:a",
+    });
+    expect(passed[0]?.submit_quiz).toBeNull();
   });
 });

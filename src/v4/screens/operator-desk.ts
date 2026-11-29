@@ -12,7 +12,11 @@ export type DeskCase = {
   orderId?: string | null;
   orderNo?: number | null;
   buyerId?: string | null;
+  buyerName?: string | null;
+  kind?: string | null;
 };
+
+export type MoneyBook = { book: "billing" | "sales"; currency: string; minor: number };
 
 export type DeskShop = { botId: string; blockers?: string[]; balanceMicroUsd?: number };
 
@@ -23,7 +27,10 @@ export type OperatorDesk = {
   channel: DeskCase[];
   preflight: DeskShop[];
   delivery: DeskCase[];
+  books: MoneyBook[];
+  /** Сумма книги платформы в KZT. Другие валюты остаются в books. */
   billingMinor: number;
+  /** Сумма выручки магазина в KZT. Другие валюты остаются в books. */
   salesMinor: number;
   confirmedInvoices: number;
   unpaidInvoices: number;
@@ -41,8 +48,23 @@ function cases(raw: unknown): DeskCase[] {
       orderId: (row.order_id as string | null) ?? null,
       orderNo: row.order_no == null ? null : Number(row.order_no),
       buyerId: (row.buyer_id as string | null) ?? null,
+      buyerName: (row.buyer_name as string | null) ?? null,
+      kind: (row.kind as string | null) ?? null,
     };
   });
+}
+
+function booksOf(raw: unknown): MoneyBook[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((r) => {
+    const row = r as Row;
+    const book = row.book === "billing" ? "billing" : "sales";
+    return { book, currency: String(row.currency), minor: Number(row.minor) };
+  });
+}
+
+function minorOf(books: MoneyBook[], book: MoneyBook["book"], currency: string): number {
+  return books.find((b) => b.book === book && b.currency === currency)?.minor ?? 0;
 }
 
 function shops(raw: unknown): DeskShop[] {
@@ -66,8 +88,9 @@ export function parseDesk(raw: Row): OperatorDesk {
     channel: cases(raw.channel),
     preflight: shops(raw.preflight),
     delivery: cases(raw.delivery),
-    billingMinor: Number(raw.billing_minor ?? 0),
-    salesMinor: Number(raw.sales_minor ?? 0),
+    books: booksOf(raw.books),
+    billingMinor: minorOf(booksOf(raw.books), "billing", "KZT"),
+    salesMinor: minorOf(booksOf(raw.books), "sales", "KZT"),
     confirmedInvoices: Number(raw.confirmed_invoices ?? 0),
     unpaidInvoices: Number(raw.unpaid_invoices ?? 0),
   };
@@ -86,20 +109,22 @@ const BLOCKER: Record<string, string> = {
   no_payment_method: "нет способа оплаты",
 };
 
-export function unbookedLine(orderNo: number | null): string {
-  return orderNo == null ? "Оплата не легла в книгу" : `Оплата не легла в книгу · №${orderNo}`;
+export function unbookedLine(orderNo: number | null, shop?: string, buyer?: string | null): string {
+  const base =
+    orderNo == null ? "Оплата не легла в книгу" : `Оплата не легла в книгу · №${orderNo}`;
+  return [base, shop, buyer].filter((p) => p).join(" · ");
 }
 
-export function silenceLine(): string {
-  return "Покупатель молчит дольше 10 минут";
+export function silenceLine(shop?: string, buyer?: string | null): string {
+  return ["Покупатель молчит дольше 10 минут", shop, buyer].filter((p) => p).join(" · ");
 }
 
-export function walletLine(): string {
-  return "Кошелёк ИИ пуст";
+export function walletLine(shop?: string): string {
+  return ["Кошелёк ИИ пуст", shop].filter((p) => p).join(" · ");
 }
 
-export function channelLine(): string {
-  return "Канал молчит";
+export function channelLine(shop?: string): string {
+  return ["Канал молчит", shop].filter((p) => p).join(" · ");
 }
 
 export function preflightLine(blockers: string[]): string {
@@ -151,13 +176,15 @@ export function clientCard(input: ClientCardInput): string {
 }
 
 export function moneyBoard(input: {
-  billingMinor: number;
-  salesMinor: number;
+  books: MoneyBook[];
   confirmedInvoices: number;
   unpaidInvoices: number;
-  currency: string;
 }): { billing: string; sales: string } {
-  const money = (minor: number) => `${(minor / 100).toFixed(2)} ${input.currency}`;
+  const line = (book: MoneyBook["book"]) => {
+    const rows = input.books.filter((b) => b.book === book && b.minor !== 0);
+    if (rows.length === 0) return "0.00";
+    return rows.map((b) => `${(b.minor / 100).toFixed(2)} ${b.currency}`).join(", ");
+  };
   return {
     billing: [
       "Книга платформы",
@@ -166,9 +193,9 @@ export function moneyBoard(input: {
       input.unpaidInvoices > 0
         ? `Неоплаченный счёт ${input.unpaidInvoices}`
         : "Неоплаченных счетов нет",
-      `Выручка платформы ${money(input.billingMinor)}`,
+      `Выручка платформы ${line("billing")}`,
     ].join("\n"),
-    sales: `Выручка магазина ${money(input.salesMinor)}`,
+    sales: `Выручка магазина ${line("sales")}`,
   };
 }
 

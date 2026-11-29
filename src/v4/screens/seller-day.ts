@@ -45,6 +45,61 @@ const DUE: Record<SellerLang, string> = {
   en: "Still due",
   uz: "Qarz",
 };
+const POSTS: Record<SellerLang, string> = {
+  ru: "посты",
+  kk: "жазбалар",
+  en: "posts",
+  uz: "postlar",
+};
+const METHOD: Record<string, Record<SellerLang, string>> = {
+  transfer: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" },
+  kaspi: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
+  prodamus: { ru: "Продамус", kk: "Продамус", en: "Prodamus", uz: "Prodamus" },
+  apipay: { ru: "ApiPay", kk: "ApiPay", en: "ApiPay", uz: "ApiPay" },
+  robokassa: { ru: "Робокасса", kk: "Робокасса", en: "Robokassa", uz: "Robokassa" },
+};
+const RECEIPT: Record<string, Record<SellerLang, string>> = {
+  waiting: { ru: "Чек ждёт", kk: "Чек күтуде", en: "Receipt is waiting", uz: "Chek kutilmoqda" },
+  accepted: {
+    ru: "Чек принят",
+    kk: "Чек қабылданды",
+    en: "Receipt accepted",
+    uz: "Chek qabul qilindi",
+  },
+  rejected: {
+    ru: "Чек отклонён",
+    kk: "Чек қайтарылды",
+    en: "Receipt rejected",
+    uz: "Chek rad etildi",
+  },
+};
+const STEP: Record<string, Record<SellerLang, string>> = {
+  accepted: { ru: "Принят", kk: "Қабылданды", en: "Accepted", uz: "Qabul qilindi" },
+  working: { ru: "В работе", kk: "Жұмыста", en: "In progress", uz: "Ishlanmoqda" },
+  ready: { ru: "Готов", kk: "Дайын", en: "Ready", uz: "Tayyor" },
+  handed: { ru: "Передан", kk: "Тапсырылды", en: "Handed over", uz: "Topshirildi" },
+};
+const KIND: Record<string, Record<SellerLang, string>> = {
+  payment: { ru: "оплата", kk: "төлем", en: "payment", uz: "to'lov" },
+  refund: { ru: "возврат", kk: "қайтару", en: "refund", uz: "qaytarish" },
+  receipt_submitted: { ru: "чек", kk: "чек", en: "receipt", uz: "chek" },
+  fulfillment: { ru: "выдача", kk: "беру", en: "fulfillment", uz: "berish" },
+};
+
+function word(
+  map: Record<string, Record<SellerLang, string>>,
+  key: string,
+  lang: SellerLang,
+): string {
+  return map[key]?.[lang] ?? key;
+}
+
+/** После двоеточия — логин. Голая роль в строке не остаётся, если логин есть. */
+function person(by: string): string {
+  const i = by.indexOf(":");
+  if (i > 0 && i < by.length - 1) return by.slice(i + 1);
+  return by;
+}
 
 function langOf(lang: string): SellerLang {
   return lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
@@ -61,6 +116,8 @@ export function catalogShelf(input: {
   currency: string;
   lang?: string;
   photo: boolean;
+  productId?: string;
+  shopBase?: string;
 }): string {
   const lang = langOf(input.lang ?? "ru");
   const card = productCard({
@@ -69,6 +126,8 @@ export function catalogShelf(input: {
     currency: input.currency,
     offerId: "SHELFKEY",
     lang,
+    ...(input.productId ? { productId: input.productId } : {}),
+    ...(input.shopBase ? { shopBase: input.shopBase } : {}),
   });
   const lines = [
     input.title,
@@ -84,12 +143,14 @@ export function orderSheetText(input: {
   receipt: { fingerprint: string; status: string } | null;
   step: string | null;
   events: { by: string; kind: string }[];
+  lang?: string;
 }): string {
+  const lang = langOf(input.lang ?? "ru");
   const lines = [input.money];
-  if (input.receipt)
-    lines.push(`${input.receipt.status} ${input.receipt.fingerprint.slice(0, 12)}`);
-  if (input.step) lines.push(input.step);
-  for (const event of input.events) lines.push(`${event.by} · ${event.kind}`);
+  if (input.receipt) lines.push(word(RECEIPT, input.receipt.status, lang));
+  if (input.step) lines.push(word(STEP, input.step, lang));
+  for (const event of input.events)
+    lines.push(`${person(event.by)} · ${word(KIND, event.kind, lang)}`);
   return lines.join("\n");
 }
 
@@ -113,23 +174,24 @@ export function buyerCardText(input: {
 export function moneyBoardText(input: {
   sales: { day: string; amountMinor: number; currency: string }[];
   methods: { kind: string; currency: string }[];
-  overMinor: number;
-  dueMinor: number;
-  currency: string;
+  balances: { currency: string; dueMinor: number; overMinor: number }[];
   lang?: string;
 }): string {
   const lang = langOf(input.lang ?? "ru");
   const lines = input.sales.map((s) => `${s.day} ${money(s.amountMinor, s.currency)}`);
-  for (const method of input.methods) lines.push(`${method.kind} ${method.currency}`);
-  lines.push(`${OVER[lang]} ${money(input.overMinor, input.currency)}`);
-  lines.push(`${DUE[lang]} ${money(input.dueMinor, input.currency)}`);
+  for (const method of input.methods)
+    lines.push(`${word(METHOD, method.kind, lang)} ${method.currency}`);
+  for (const row of input.balances) {
+    if (row.overMinor > 0) lines.push(`${OVER[lang]} ${money(row.overMinor, row.currency)}`);
+    if (row.dueMinor > 0) lines.push(`${DUE[lang]} ${money(row.dueMinor, row.currency)}`);
+  }
   return lines.join("\n");
 }
 
 /** Каналы без токена и ключа: они у оператора. */
 export function channelDesk(shopUrl: string, lang?: string): string {
-  langOf(lang ?? "ru");
-  return ["Telegram", "Instagram", "WhatsApp", shopUrl, "posts"].join("\n");
+  const l = langOf(lang ?? "ru");
+  return ["Telegram", "Instagram", "WhatsApp", shopUrl, POSTS[l]].join("\n");
 }
 
 export const SETTINGS_LINKS = [

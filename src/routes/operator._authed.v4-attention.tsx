@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { v4AttentionFn } from "@/app/operator/v4-attention.functions";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { v4AttentionCloseFn, v4AttentionFn } from "@/app/operator/v4-attention.functions";
 import { Badge, Card, Empty, PageTitle } from "@/app/ui";
 import {
   caseButtons,
@@ -14,8 +14,9 @@ import {
 import type { Light } from "@/v4/screens/screens";
 
 /**
- * «Внимание (v4)»: дела, поднятые оператору, и светофор магазинов новой
- * версии. Только просмотр; пока магазинов в v4 нет, страница пустая.
+ * «Внимание (v4)»: сигналы всех магазинов схемы v4. «Открыть магазин»
+ * ведёт в карточку клиента. «Закрыть» закрывает дело и оплату не пишет.
+ * Книга и карточка клиента отдельными экранами остаются заготовкой.
  */
 export const Route = createFileRoute("/operator/_authed/v4-attention")({
   loader: () => v4AttentionFn(),
@@ -28,6 +29,21 @@ const TONE: Record<Light, "danger" | "warn" | "ok"> = {
   yellow: "warn",
   green: "ok",
 };
+
+function CloseCase({ botId, caseId }: { botId: string; caseId: string }) {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className="text-muted"
+      onClick={() => {
+        void v4AttentionCloseFn({ data: { botId, caseId } }).then(() => router.invalidate());
+      }}
+    >
+      {caseButtons().close}
+    </button>
+  );
+}
 
 function V4AttentionPage() {
   const view = Route.useLoaderData();
@@ -45,13 +61,41 @@ function V4AttentionPage() {
     );
   const name = (id: string) => view.names[id] ?? id.slice(0, 8);
   const buttons = caseButtons();
-  const lines = [
-    ...view.desk.unbooked.map((c) => unbookedLine(c.orderNo ?? null)),
-    ...view.desk.silence.map(() => silenceLine()),
-    ...view.desk.walletEmpty.map(() => walletLine()),
-    ...view.desk.channel.map(() => channelLine()),
-    ...view.desk.preflight.map((s) => preflightLine(s.blockers ?? [])),
-    ...view.desk.delivery.map((c) => deliveryLine(c.orderNo ?? null)),
+  const signals: { key: string; line: string; botId: string; caseId?: string }[] = [
+    ...view.desk.unbooked.map((c) => ({
+      key: `u-${c.id}`,
+      line: unbookedLine(c.orderNo ?? null, name(c.botId), c.buyerName),
+      botId: c.botId,
+      ...(c.kind === "payment_without_order" ? {} : { caseId: c.id }),
+    })),
+    ...view.desk.silence.map((c) => ({
+      key: `s-${c.id}`,
+      line: silenceLine(name(c.botId), c.buyerName),
+      botId: c.botId,
+      caseId: c.id,
+    })),
+    ...view.desk.walletEmpty.map((w) => ({
+      key: `w-${w.botId}`,
+      line: walletLine(name(w.botId)),
+      botId: w.botId,
+    })),
+    ...view.desk.channel.map((c) => ({
+      key: `c-${c.id}`,
+      line: channelLine(name(c.botId)),
+      botId: c.botId,
+      caseId: c.id,
+    })),
+    ...view.desk.preflight.map((s) => ({
+      key: `p-${s.botId}`,
+      line: preflightLine(s.blockers ?? []),
+      botId: s.botId,
+    })),
+    ...view.desk.delivery.map((c) => ({
+      key: `d-${c.id}`,
+      line: deliveryLine(c.orderNo ?? null),
+      botId: c.botId,
+      caseId: c.id,
+    })),
   ];
   return (
     <>
@@ -60,15 +104,17 @@ function V4AttentionPage() {
         subtitle="Дела, поднятые оператору, и светофор магазинов новой версии"
       />
       <Card title="Сигналы">
-        {lines.length === 0 ? (
+        {signals.length === 0 ? (
           <Empty>Сигналов нет.</Empty>
         ) : (
           <ul className="space-y-2 text-sm">
-            {lines.map((line, i) => (
-              <li key={`${line}-${i}`} className="flex flex-wrap items-center gap-2">
-                <span>{line}</span>
-                <span className="text-muted">{buttons.openShop}</span>
-                <span className="text-muted">{buttons.close}</span>
+            {signals.map((signal) => (
+              <li key={signal.key} className="flex flex-wrap items-center gap-2">
+                <span>{signal.line}</span>
+                <Link to="/operator/clients/$botId" params={{ botId: signal.botId }}>
+                  {buttons.openShop}
+                </Link>
+                {signal.caseId ? <CloseCase botId={signal.botId} caseId={signal.caseId} /> : null}
               </li>
             ))}
           </ul>
