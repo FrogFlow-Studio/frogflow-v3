@@ -42,6 +42,8 @@ export type AssistantInput = {
   budgetMs?: number;
   sleep?: (ms: number) => Promise<void>;
   services?: AssistantServices;
+  /** Модули магазина (школа — только с модулем курсов). */
+  modules?: { courses?: boolean };
 };
 
 export type AssistantResult =
@@ -155,6 +157,7 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
     botId,
     actor: input.actor,
     ...(input.services ? { services: input.services } : {}),
+    ...(input.modules ? { modules: input.modules } : {}),
   };
 
   // Ответ на предложение: «Да» берёт его условной записью, другое — снимает.

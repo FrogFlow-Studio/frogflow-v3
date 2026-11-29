@@ -64,16 +64,28 @@ create or replace function v4.assistant_decide(
   select to_jsonb(u) from u
 $$;
 
+-- Доступы ученика (для «продли Айгерим клуб до…»): номер, товар, вид, статус, срок.
+create or replace function v4.student_accesses(p_bot_id uuid, p_buyer_id uuid)
+returns table (id uuid, product_id uuid, product text, kind text, status text, ends_at timestamptz)
+language sql stable security invoker set search_path = v4, pg_temp as $$
+  select a.id, a.product_id, p.title, a.kind, a.status, a.ends_at
+  from v4.access a join v4.products p on p.bot_id = a.bot_id and p.id = a.product_id
+  where a.bot_id = p_bot_id and a.buyer_id = p_buyer_id
+  order by a.created_at desc, a.id
+$$;
+
 revoke all on function
+  v4.student_accesses(uuid, uuid),
   v4.assistant_propose(uuid, text, text, text, text, jsonb, integer, timestamptz),
   v4.assistant_decide(uuid, text, boolean, timestamptz)
   from public, anon, authenticated;
 grant execute on function
+  v4.student_accesses(uuid, uuid),
   v4.assistant_propose(uuid, text, text, text, text, jsonb, integer, timestamptz),
   v4.assistant_decide(uuid, text, boolean, timestamptz)
   to service_role, tenant_bot;
 
--- Проверка (должна вернуть 2 и 1):
+-- Проверка (должна вернуть 3 и 1):
 -- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
---  where n.nspname = 'v4' and p.proname in ('assistant_propose', 'assistant_decide');
+--  where n.nspname = 'v4' and p.proname in ('assistant_propose', 'assistant_decide', 'student_accesses');
 -- select count(*) from information_schema.tables where table_schema = 'v4' and table_name = 'assistant_pending';

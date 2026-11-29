@@ -124,6 +124,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
             lang,
             chat: from,
             owner: String(tenant.ownerTelegramId ?? "") === from,
+            courses: Boolean(tenant.modules?.courses),
           }),
       });
       if (send) await sendOnce(send, { chatId: from, text: answer, buttons: [] });
@@ -203,6 +204,7 @@ async function sellerAssistant(a: {
   lang: string;
   chat: string;
   owner: boolean;
+  courses: boolean;
 }): Promise<string | null> {
   const { runAssistant } = await import("../assistant/run");
   const { shopMarkupBp } = await import("./adapt");
@@ -217,6 +219,7 @@ async function sellerAssistant(a: {
     channel: "telegram",
     text: a.text,
     lang: (["ru", "kk", "en", "uz"] as const).find((l) => l === a.lang) ?? "ru",
+    modules: { courses: a.courses },
   });
   return r.kind === "parked" || r.kind === "no_access" ? null : r.text;
 }

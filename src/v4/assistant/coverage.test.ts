@@ -28,20 +28,19 @@ const COVERED: Record<string, string> = {
   v4StockFn: "move_stock",
   v4AddLessonFn: "add_lesson",
   v4SaveMethodFn: "save_payment_method",
+  v4SchoolFn: "list_lessons",
+  v4HomeworkFn: "school_action",
+  v4QuizFn: "school_action",
+  v4PauseFn: "school_action",
+  v4StudentFn: "student_card",
+  v4CertificateFn: "issue_certificate",
+  v4ExtendFn: "extend_access",
+  v4SellerSettingsFn: "get_seller_settings",
+  saveV4SellerSettingsFn: "save_seller_settings",
 };
 
-/** Ещё не подключены (следующие шаги помощника). */
-const PENDING = new Set([
-  "v4SchoolFn",
-  "v4HomeworkFn",
-  "v4QuizFn",
-  "v4PauseFn",
-  "v4StudentFn",
-  "v4CertificateFn",
-  "v4ExtendFn",
-  "v4SellerSettingsFn",
-  "saveV4SellerSettingsFn",
-]);
+/** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
+const PENDING = new Set<string>([]);
 
 function panelFns(): string[] {
   const dir = "src/app/admin";

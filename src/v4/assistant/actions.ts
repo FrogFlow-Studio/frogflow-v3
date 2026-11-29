@@ -8,6 +8,7 @@ import { noteCase } from "../screens/seller-day";
 import {
   ORDER_FILTERS,
   advanceFulfillment,
+  listLessons,
   listPaymentMethods,
   listProducts,
   moveStock,
@@ -19,6 +20,8 @@ import {
 } from "../core/platform";
 import { listFunnels } from "../channels/funnel";
 import { createPromo, listPromos, setPromoActive } from "../core/promo";
+import { saveSellerSettings, sellerSettings } from "../seller/settings";
+import type { SellerProfile } from "../seller/prompt";
 import { setTracking } from "../core/tracking";
 
 /**
@@ -42,6 +45,8 @@ export type ActionCtx = {
   services?: AssistantServices;
   /** Номер подтверждённого предложения: ключ «один раз» для рассылки. */
   confirmId?: number;
+  /** Модули магазина: школа без модуля курсов закрыта, как в панели. */
+  modules?: { courses?: boolean };
 };
 
 export type ActionOutcome =
@@ -89,6 +94,14 @@ const PAY_KINDS = [
   "kaspi",
   "nowpayments",
 ] as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (v: unknown): string | null => {
+  const s = str(v);
+  return s && UUID.test(s) ? s.toLowerCase() : null;
+};
+const schoolBy = (ctx: ActionCtx) => `seller:assistant:${ctx.actor}`;
+const PROFILE_FIELDS = ["shop_name", "about", "payment_terms", "delivery_terms", "tone"] as const;
 
 async function orderByNo(ctx: ActionCtx, no: number) {
   const page = await ordersPage(ctx.db, ctx.botId, { no, limit: 1 });
@@ -513,7 +526,9 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       const card = (
         await ctx.db.call("buyer_card", { p_bot_id: ctx.botId, p_buyer_id: buyerId })
       )[0]?.buyer_card;
-      return card ? { ok: true, data: card } : { ok: false, reason: "not_found" };
+      return card
+        ? { ok: true, data: { buyer_id: buyerId, ...(card as object) } }
+        : { ok: false, reason: "not_found" };
     },
   },
   {
@@ -721,6 +736,228 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       return report?.ok
         ? { ok: true, data: report }
         : { ok: false, reason: report?.code ?? "failed" };
+    },
+  },
+  {
+    name: "list_lessons",
+    description: "Уроки школы: номер урока, номер товара (курса или клуба), название, позиция.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) =>
+      ctx.modules?.courses
+        ? { ok: true, data: await listLessons(ctx.db, ctx.botId) }
+        : { ok: false, reason: "module_off" },
+  },
+  {
+    name: "student_card",
+    description:
+      "Карточка ученика по buyer_id (из buyer_card): имя, язык, сколько уроков пройдено, срок доступа, сертификат и все доступы с номерами (access_id для extend_access).",
+    input: {
+      type: "object",
+      properties: { buyer_id: { type: "string" } },
+      required: ["buyer_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      if (!ctx.modules?.courses) return { ok: false, reason: "module_off" };
+      const buyerId = uuid(input.buyer_id);
+      if (!buyerId) return { ok: false, reason: "bad_input" };
+      const card = (
+        await ctx.db.call("student_card", { p_bot_id: ctx.botId, p_buyer_id: buyerId })
+      )[0]?.student_card;
+      if (!card) return { ok: false, reason: "not_found" };
+      const access = await ctx.db.call("student_accesses", {
+        p_bot_id: ctx.botId,
+        p_buyer_id: buyerId,
+      });
+      return { ok: true, data: { ...(card as object), access } };
+    },
+  },
+  {
+    name: "school_action",
+    description:
+      "Ученик и урок (lesson_id из list_lessons): homework — сдать домашку за ученика (текст в body), reset_quiz — сбросить тест, pause_quiz — поставить тест на паузу.",
+    input: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["homework", "reset_quiz", "pause_quiz"] },
+        buyer_id: { type: "string" },
+        lesson_id: { type: "string" },
+        body: { type: "string" },
+      },
+      required: ["action", "buyer_id", "lesson_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (!ctx.modules?.courses) return { ok: false, reason: "module_off" };
+      const buyerId = uuid(input.buyer_id);
+      const lessonId = uuid(input.lesson_id);
+      const action = input.action;
+      const body = str(input.body);
+      if (!buyerId || !lessonId) return { ok: false, reason: "bad_input" };
+      const base = { p_bot_id: ctx.botId, p_buyer_id: buyerId, p_lesson_id: lessonId };
+      if (action === "homework") {
+        if (!body || body.length > 4000) return { ok: false, reason: "bad_input" };
+        // Ответ — следующий урок; после последнего его нет, это тоже «сдано».
+        const next = (
+          await ctx.db.call("submit_homework", { ...base, p_body: body, p_by: schoolBy(ctx) })
+        )[0]?.submit_homework;
+        return { ok: true, data: { submitted: true, next_lesson_id: next ?? null } };
+      }
+      if (action === "reset_quiz" || action === "pause_quiz") {
+        await ctx.db.call(action, { ...base, p_by: schoolBy(ctx) });
+        return { ok: true, data: { action } };
+      }
+      return { ok: false, reason: "bad_input" };
+    },
+  },
+  {
+    name: "issue_certificate",
+    description:
+      "Выдать сертификат ученику (buyer_id) за курс (точное название товара) на имя holder. Только когда пройдены все уроки курса; один на ученика и курс.",
+    input: {
+      type: "object",
+      properties: {
+        buyer_id: { type: "string" },
+        product_title: { type: "string" },
+        holder: { type: "string" },
+      },
+      required: ["buyer_id", "product_title", "holder"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (!ctx.modules?.courses) return { ok: false, reason: "module_off" };
+      const buyerId = uuid(input.buyer_id);
+      const title = str(input.product_title);
+      const holder = str(input.holder);
+      if (!buyerId || !title || !holder || holder.length > 120)
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const issued = (
+        await ctx.db.call("issue_certificate", {
+          p_bot_id: ctx.botId,
+          p_buyer_id: buyerId,
+          p_product_id: found.product.id,
+          p_holder: holder,
+        })
+      )[0]?.issue_certificate;
+      return typeof issued === "string" && issued
+        ? { ok: true, data: { holder: issued, product: found.product.title } }
+        : { ok: false, reason: "bad_status" };
+    },
+  },
+  {
+    name: "extend_access",
+    description:
+      "Продлить доступ ученика (access_id из student_card) до даты ends_at (ISO, например 2026-12-31T23:59:00+05:00).",
+    input: {
+      type: "object",
+      properties: { access_id: { type: "string" }, ends_at: { type: "string" } },
+      required: ["access_id", "ends_at"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (!ctx.modules?.courses) return { ok: false, reason: "module_off" };
+      const accessId = uuid(input.access_id);
+      const raw = str(input.ends_at);
+      const at = raw ? new Date(raw) : null;
+      if (!accessId || !at || Number.isNaN(at.getTime())) return { ok: false, reason: "bad_input" };
+      const id = (
+        await ctx.db.call("extend_access", {
+          p_bot_id: ctx.botId,
+          p_access_id: accessId,
+          p_ends_at: at.toISOString(),
+          p_by: schoolBy(ctx),
+        })
+      )[0]?.extend_access;
+      return typeof id === "string" && id
+        ? { ok: true, data: { access_id: id, ends_at: at.toISOString() } }
+        : { ok: false, reason: "bad_status" };
+    },
+  },
+  {
+    name: "get_seller_settings",
+    description:
+      "Анкета ИИ-продавца магазина (имя магазина, о магазине, условия оплаты и доставки, тон) и стоп-слова.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const s = await sellerSettings(ctx.db, ctx.botId);
+      return s
+        ? { ok: true, data: { profile: s.profile, spam_words: s.spamWords } }
+        : { ok: false, reason: "no_shop" };
+    },
+  },
+  {
+    name: "save_seller_settings",
+    description:
+      "Поменять анкету ИИ-продавца: передай только поля, которые меняешь (пустая строка — убрать поле); spam_words — новый полный список стоп-слов. Только администратор и владелец.",
+    input: {
+      type: "object",
+      properties: {
+        shop_name: { type: "string" },
+        about: { type: "string" },
+        payment_terms: { type: "string" },
+        delivery_terms: { type: "string" },
+        tone: { type: "string" },
+        spam_words: { type: "array", items: { type: "string" } },
+      },
+    },
+    minRole: "admin",
+    write: true,
+    run: async (ctx, input) => {
+      const cur = await sellerSettings(ctx.db, ctx.botId);
+      if (!cur) return { ok: false, reason: "no_shop" };
+      const profile: Record<string, string> = { ...(cur.profile as Record<string, string>) };
+      for (const f of PROFILE_FIELDS) {
+        const v = input[f];
+        if (v === undefined) continue;
+        if (typeof v !== "string" || v.length > 2000) return { ok: false, reason: "bad_input" };
+        if (v.trim()) profile[f] = v;
+        else delete profile[f];
+      }
+      let spam = cur.spamWords;
+      if (input.spam_words !== undefined) {
+        if (
+          !Array.isArray(input.spam_words) ||
+          input.spam_words.length > 500 ||
+          input.spam_words.some((w) => typeof w !== "string" || w.length > 200)
+        )
+          return { ok: false, reason: "bad_input" };
+        spam = input.spam_words as string[];
+      }
+      const r = await saveSellerSettings(ctx.db, {
+        botId: ctx.botId,
+        profile: profile as SellerProfile,
+        spamWords: spam,
+        version: cur.version,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { saved: true },
+            before: { profile: cur.profile, spam_words: cur.spamWords },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { profile?: SellerProfile; spam_words?: string[] } | null;
+      const cur = await sellerSettings(ctx.db, ctx.botId);
+      if (!before?.profile || !cur) return false;
+      const r = await saveSellerSettings(ctx.db, {
+        botId: ctx.botId,
+        profile: before.profile,
+        spamWords: before.spam_words ?? [],
+        version: cur.version,
+      });
+      return r.ok;
     },
   },
   {
