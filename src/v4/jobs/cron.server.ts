@@ -48,6 +48,11 @@ export type V4CronDeps = {
   /** Чат оператора платформы; null — не настроен. */
   operator: ((text: string) => Promise<SendOutcome>) | null;
   sendInbox?: typeof sendInboxMessage;
+  /**
+   * Напоминание о брошенной корзине (048): магазин → порог в часах. Только магазины
+   * с модулем cart_reminder; грузится лениво, на шаге tick.
+   */
+  cartReminderHours?: () => Promise<ReadonlyMap<string, number>>;
   budgetMs?: number;
   now?: () => number;
 };
@@ -118,6 +123,22 @@ export async function runV4Cron(
       if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
       waitlist += Number(w);
     }
+    let cartNudged = 0;
+    const hours = deps.cartReminderHours
+      ? await deps.cartReminderHours()
+      : new Map<string, number>();
+    for (const botId of deps.botIds) {
+      const h = hours.get(botId);
+      if (!h) continue;
+      const r = await deps.db.call("nudge_offers", {
+        p_bot_id: botId,
+        p_after_hours: Math.max(1, Math.round(h)),
+        ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+      });
+      const k = r[0]?.nudge_offers;
+      if (k === undefined) throw serverFailure("v4.nudge_offers: пустой ответ");
+      cartNudged += Number(k);
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds,
@@ -130,6 +151,7 @@ export async function runV4Cron(
       walletDrift,
       reminded,
       waitlist,
+      cartNudged,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,

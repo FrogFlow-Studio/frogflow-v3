@@ -86,6 +86,12 @@ const T = {
     en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press «Person».",
     uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
   },
+  cartNudge: {
+    ru: "🛒 Вы выбрали: {items} — на сумму {total}. Чтобы оформить заказ, нажмите «Купить» на карточке выше или напишите «каталог».",
+    kk: "🛒 Сіз таңдадыңыз: {items} — сомасы {total}. Тапсырыс беру үшін жоғарыдағы карточкадағы «Сатып алу» батырмасын басыңыз немесе «каталог» деп жазыңыз.",
+    en: "🛒 You picked: {items} — {total} in total. To place the order, press «Buy» on the card above or type «catalog».",
+    uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
+  },
 } satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
 
@@ -104,6 +110,17 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const title = typeof n.params.title === "string" ? n.params.title : "";
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
     return backInStockCard({ title, productId, lang }).text;
+  }
+  if (n.kind === "cart_nudge") {
+    const titles = Array.isArray(n.params.titles)
+      ? n.params.titles.filter((x): x is string => typeof x === "string")
+      : [];
+    if (!titles.length) return null;
+    const shown =
+      titles.slice(0, 3).join(", ") + (titles.length > 3 ? ` +${titles.length - 3}` : "");
+    const total =
+      `${(Number(n.params.total_minor ?? 0) / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
+    return T.cartNudge[lang].replace("{items}", shown).replace("{total}", total);
   }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
