@@ -5,6 +5,7 @@ import { readValueReport } from "@/v4/core/depth";
 import { shopPreflight } from "@/v4/core/platform";
 import {
   loadOperatorDesk,
+  moneyBoard,
   operatorPress,
   splitQueue,
   type OperatorDesk,
@@ -79,6 +80,24 @@ export async function loadV4Queue(
     return { state: "ready", leads: split.leads, stuck: split.stuck };
   } catch (e) {
     if (e instanceof Error && QUEUE_QUIET.test(e.message)) return { state: "not_connected" };
+    throw e;
+  }
+}
+
+/** Книга платформы и выручка магазина. Оплату не пишет. */
+export async function loadV4Money(
+  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+): Promise<{ state: "not_connected" } | { state: "ready"; billing: string; sales: string }> {
+  try {
+    const desk = await loadOperatorDesk(db);
+    const board = moneyBoard({
+      books: desk.books,
+      confirmedInvoices: desk.confirmedInvoices,
+      unpaidInvoices: desk.unpaidInvoices,
+    });
+    return { state: "ready", billing: board.billing, sales: board.sales };
+  } catch (e) {
+    if (e instanceof Error && SCHEMA_NOT_EXPOSED.test(e.message)) return { state: "not_connected" };
     throw e;
   }
 }

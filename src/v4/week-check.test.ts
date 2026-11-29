@@ -53,11 +53,10 @@ export const WEEK_REPORT = {
     "пуск воронки из вебхука, пауза в кроне v4, рассылка по номеру запуска",
     "дело одной строкой и очередь на экране лидов",
     "остаток в каталоге Сегодня",
+    "заказ из вебхука доходит до книги",
+    "карточка покупателя, школа и книга оператора на экранах",
   ],
-  scaffold: [
-    "заготовка: школа и склад без экрана и крона",
-    "заготовка: книга оператора без отдельного экрана",
-  ],
+  scaffold: ["заготовка: напоминания склада ещё не в кроне"],
 } as const;
 
 /** После недели всё ещё за отдельным «да». */
@@ -135,6 +134,12 @@ export const MIGRATION_CHECKS = [
     name: "037",
     sees: "claim_funnel_waits",
     means: "пауза воронки: крон забирает подошедшее и шлёт карточку один раз",
+  },
+  {
+    file: "migrations/v4/038-find-buyer.sql",
+    name: "038",
+    sees: "find_buyer",
+    means: "покупатель по каналу, без новой строки",
   },
 ] as const;
 
@@ -614,6 +619,8 @@ describe("проверка недели", () => {
       "src/app/admin/v4-today.functions.ts",
       "src/app/admin/v4-seller.functions.ts",
       "src/app/admin/v4-funnels.functions.ts",
+      "src/app/admin/v4-buyer.functions.ts",
+      "src/app/admin/v4-school.functions.ts",
     ]) {
       const src = readFileSync(file, "utf8");
       const parts = src.split(/^export const (\w+) = createServerFn/m);
@@ -635,7 +642,7 @@ describe("проверка недели", () => {
       expect(security, name).toContain(name);
   });
 
-  it("028–037: что проверяют, на живую базу тест не пишет", async () => {
+  it("028–038: что проверяют, на живую базу тест не пишет", async () => {
     for (const row of MIGRATION_CHECKS) {
       const sql = readFileSync(row.file, "utf8");
       expect(sql, row.name).toContain("-- Проверка");

@@ -1,13 +1,18 @@
 import { WorkspaceGroup } from "@/app/operator/workspace";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { revenueFn } from "@/app/operator/client-plans.functions";
+import { v4MoneyFn } from "@/app/operator/v4-attention.functions";
 import { Badge, Card, Empty, PageTitle, Stat } from "@/app/ui";
 import { TIER_TITLES, PLAN_TIERS } from "@/core/plans/registry";
 import { ChartCard, DataTable, LineChart } from "@/app/ui/charts";
 import type { RevenueState } from "@/core/plans/revenue";
 
 export const Route = createFileRoute("/operator/_authed/revenue")({
-  loader: () => revenueFn(),
+  loader: async () => {
+    const page = await revenueFn();
+    const money = await v4MoneyFn();
+    return { ...page, money };
+  },
   component: RevenuePage,
 });
 
@@ -37,6 +42,7 @@ function RevenuePage() {
     renewalsExpected,
     churn,
     clients,
+    money,
   } = Route.useLoaderData();
   return (
     <>
@@ -44,6 +50,12 @@ function RevenuePage() {
         title="Выручка"
         subtitle="Сколько платформа получает в месяц по планам клиентов и сколько денег реально пришло."
       />
+      {money.state === "ready" ? (
+        <Card title="Книга v4">
+          <p className="whitespace-pre-line text-sm">{money.billing}</p>
+          <p className="mt-2 whitespace-pre-line text-sm">{money.sales}</p>
+        </Card>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="MRR" value={tg(s.mrr)} hint={`${s.paying} платящих · ARR ${tg(s.arr)}`} />
         <Stat label="Средний чек в месяц" value={tg(s.arpu)} hint="на платящего клиента" />
