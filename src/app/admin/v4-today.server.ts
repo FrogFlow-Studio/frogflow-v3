@@ -8,6 +8,7 @@ import {
   type V4Refusal,
   type V4Result,
 } from "@/v4/core/db";
+import { setTracking, trackingOf, type TrackOutcome } from "@/v4/core/tracking";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
   advanceFulfillment,
@@ -85,6 +86,7 @@ async function orderSheetOf(
           events?: { kind: string; by: string }[];
           receipt?: { fingerprint: string; status: string } | null;
           step?: string | null;
+          tracking?: unknown;
         })
       : {};
   return orderSheetText({
@@ -92,6 +94,7 @@ async function orderSheetOf(
     receipt: sheet.receipt ?? null,
     step: sheet.step ?? null,
     events: sheet.events ?? [],
+    tracking: trackingOf(sheet.tracking),
     lang,
   });
 }
@@ -209,6 +212,17 @@ export async function advanceV4Order(
     step: next,
     by: input.by,
   });
+}
+
+/** Трек-номер с экрана: записать и поставить уведомление покупателю (044, «один раз» в базе). */
+export async function setV4Tracking(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { orderId: string; text: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<TrackOutcome>> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
+  const r = await setTracking(db, { botId: ctx.tenant.id, ...input });
+  return r.ok ? { ok: true, value: r.value.outcome } : r;
 }
 
 export async function saveV4Product(

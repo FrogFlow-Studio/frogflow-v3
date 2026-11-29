@@ -86,6 +86,13 @@ const KIND: Record<string, Record<SellerLang, string>> = {
   fulfillment: { ru: "выдача", kk: "беру", en: "fulfillment", uz: "berish" },
 };
 
+const TRACK: Record<SellerLang, string> = {
+  ru: "трек-номер",
+  kk: "трек-нөмір",
+  en: "tracking number",
+  uz: "trek-raqam",
+};
+
 function word(
   map: Record<string, Record<SellerLang, string>>,
   key: string,
@@ -146,12 +153,15 @@ export function orderSheetText(input: {
   receipt: { fingerprint: string; status: string } | null;
   step: string | null;
   events: { by: string; kind: string }[];
+  tracking?: { number: string | null; url: string | null } | null;
   lang?: string;
 }): string {
   const lang = langOf(input.lang ?? "ru");
   const lines = [input.money];
   if (input.receipt) lines.push(word(RECEIPT, input.receipt.status, lang));
   if (input.step) lines.push(word(STEP, input.step, lang));
+  if (input.tracking)
+    lines.push(`${TRACK[lang]}: ${input.tracking.number ?? input.tracking.url ?? ""}`);
   for (const event of input.events)
     lines.push(`${person(event.by)} · ${word(KIND, event.kind, lang)}`);
   return lines.join("\n");

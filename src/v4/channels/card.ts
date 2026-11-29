@@ -4,6 +4,8 @@
  * там уходит новое, и кнопок не больше трёх. Голос и реакция заказ не создают.
  */
 
+import { trackingLines, type Tracking } from "../core/tracking";
+
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
 export type CardLang = (typeof CARD_LANGS)[number];
 
@@ -248,6 +250,8 @@ export function orderCard(input: {
   currency: string;
   others?: { currency: string; amountMinor: number }[];
   step?: string | null;
+  /** Последний трек-номер посылки (044). */
+  tracking?: Tracking | null;
   lang?: string;
   /** Открыт, денег нет, чек не ждёт проверки: покупатель может отменить сам. */
   cancellable?: boolean;
@@ -275,6 +279,7 @@ export function orderCard(input: {
   }
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);
+  if (input.tracking) lines.push(...trackingLines(l, input.tracking));
   const payButtons: CardButton[] = [];
   const pay = input.pay;
   if (pay?.kind && !input.cancelled && input.dueMinor > 0) {

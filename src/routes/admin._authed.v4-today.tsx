@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import {
   v4AddLessonFn,
   v4AdvanceFn,
+  v4TrackFn,
   v4CaseActionFn,
   v4NoteFn,
   v4ReplyFn,
@@ -316,22 +317,72 @@ function OrderRow({ order }: { order: DeskOrder }) {
     await router.invalidate();
   });
   const line = order.sheet || sellerOrderLine(order, shop.locale);
-  if (!order.nextStep || !canEdit(shop.role)) {
+  if (!canEdit(shop.role)) {
     return <li className="whitespace-pre-line">{line}</li>;
   }
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2">
-      <span className="whitespace-pre-line">{line}</span>
-      <button
-        type="button"
-        className="btn-secondary"
-        disabled={act.busy}
-        onClick={() => void act.run().catch(() => {})}
-      >
-        {t("deskStep")}: {t(STEP_KEY[order.nextStep])}
-      </button>
-      {note ? <span className="text-muted">{note}</span> : null}
+    <li className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="whitespace-pre-line">{line}</span>
+        {order.nextStep ? (
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={act.busy}
+            onClick={() => void act.run().catch(() => {})}
+          >
+            {t("deskStep")}: {t(STEP_KEY[order.nextStep])}
+          </button>
+        ) : null}
+        {note ? <span className="text-muted">{note}</span> : null}
+      </div>
+      {order.status === "cancelled" || order.status === "expired" ? null : (
+        <TrackForm orderId={order.orderId} />
+      )}
     </li>
+  );
+}
+
+/** Трек-номер посылки: покупатель получает его сообщением в своём канале. */
+function TrackForm({ orderId }: { orderId: string }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const r = await v4TrackFn({ data: { orderId, text } });
+    if (r.ok) {
+      setNote(t(r.value === "already" ? "trackAlready" : "trackSent"));
+      setText("");
+    } else setNote(r.code === "bad_status" ? t("trackBad") : r.code);
+    await router.invalidate();
+  });
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <input
+        className="input max-w-xs"
+        aria-label={t("trackLabel")}
+        placeholder={t("trackLabel")}
+        value={text}
+        maxLength={300}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="btn-secondary" disabled={act.busy || !text.trim()}>
+        {t("trackSend")}
+      </button>
+      {note ? (
+        <span className="text-muted" role="status">
+          {note}
+        </span>
+      ) : null}
+    </form>
   );
 }
 

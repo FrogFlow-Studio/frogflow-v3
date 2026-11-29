@@ -10,6 +10,7 @@ import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
+import { trackingOf } from "../core/tracking";
 import { createOffer, pressBuy } from "../seller/offers";
 import {
   catalogCard,
@@ -286,6 +287,8 @@ async function orderFace(
   const can = await db.call("buyer_can_cancel", { p_bot_id: botId, p_order_id: memory.orderId });
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: memory.orderId });
   const pay = await orderPay(db, botId, memory.orderId, memory, link);
+  const track = await db.call("order_tracking", { p_bot_id: botId, p_order_id: memory.orderId });
+  const tracking = trackingOf(track[0]?.order_tracking);
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -301,6 +304,7 @@ async function orderFace(
       currency: money.currency,
       ...(others.length ? { others } : {}),
       ...(step ? { step } : {}),
+      ...(tracking ? { tracking } : {}),
       lang: memory.draft.lang ?? "ru",
       cancellable: can[0]?.buyer_can_cancel === true,
       cancelled: status[0]?.order_status === "cancelled",
