@@ -288,6 +288,64 @@ describe("перевод на карту: реквизиты, чек, решен
       [T],
     );
     expect(row.rows).toEqual([{ status: "failed", error: "некуда отправить" }]);
+    // Продавцу — дело написать покупателю самому.
+    const cases = await pg.query<{ n: number }>(
+      `select count(*)::int n from v4.cases
+        where bot_id = $1 and kind = 'seller_request' and detail->>'reason' = 'window_closed'
+          and detail->>'notification' = 'receipt_decided'`,
+      [T],
+    );
+    expect(cases.rows[0]!.n).toBe(1);
+  });
+});
+
+describe("окно 24 часов для уведомлений покупателю из крона", () => {
+  it("«снова в наличии» и напоминание: в окне — в Direct, за окном — дело продавцу", async () => {
+    const asT = pgliteV4(pg, { botId: T });
+    const buyer = async (chatId: string) => {
+      const id = (
+        await pg.query<{ id: string }>("select v4.touch_buyer($1, 'instagram', $2) id", [T, chatId])
+      ).rows[0]!.id;
+      await asT.call("remember_conversation", {
+        p_bot_id: T,
+        p_channel: "instagram",
+        p_external_id: chatId,
+        p_conversation_id: `conv-${chatId}`,
+        p_account_id: "acc-ig",
+      });
+      return id;
+    };
+    const fresh = await buyer("ig-back-open");
+    const stale = await buyer("ig-back-closed");
+    await pg.query(
+      "update v4.buyer_channels set last_inbound_at = now() - interval '3 days' where external_id = 'ig-back-closed'",
+    );
+    for (const [b, kind] of [
+      [fresh, "waitlist_back"],
+      [stale, "waitlist_back"],
+      [stale, "fulfill_remind"],
+    ] as const)
+      await pg.query("select v4.notify($1, 'buyer', 'now', $2, $3, null, null, $4::jsonb)", [
+        T,
+        kind,
+        `${kind}:test:${b}`,
+        JSON.stringify({ buyer_id: b, title: "Курс", product_id: ids.course, on: today }),
+      ]);
+    const dm: unknown[][] = [];
+    await runV4Cron("notify-now", {
+      ...cronDeps(T, []),
+      sendInbox: async (...args): Promise<SendResult> => {
+        dm.push(args);
+        return { ok: true };
+      },
+    });
+    expect(dm.map((a) => a[0])).toEqual(["conv-ig-back-open"]);
+    const cases = await pg.query<{ kind: string }>(
+      `select detail->>'notification' kind from v4.cases
+        where bot_id = $1 and buyer_id = $2 and detail->>'reason' = 'window_closed' order by 1`,
+      [T, stale],
+    );
+    expect(cases.rows.map((r) => r.kind)).toEqual(["fulfill_remind", "waitlist_back"]);
   });
 });
 
