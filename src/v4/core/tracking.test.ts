@@ -125,7 +125,6 @@ describe("трек-номер в базе", () => {
       lang: "kk",
       cancellable: false,
       cancelled: false,
-      pay: null,
       ...(last ? { tracking: last } : {}),
     });
     expect(card.text).toContain("Трек-нөмір: RR987654321KZ (Казпочта)");
