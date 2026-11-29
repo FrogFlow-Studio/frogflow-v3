@@ -1,7 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
 import type { V4Db } from "../core/db";
-import { lastFulfillmentStep, nextFulfillmentStep } from "../core/depth";
+import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "../core/depth";
+import { caseAction, PANEL_ACTIONS, type PanelAction } from "../screens/actions";
+import { today } from "../screens/screens";
+import { noteCase } from "../screens/seller-day";
 import {
   ORDER_FILTERS,
   advanceFulfillment,
@@ -351,6 +354,102 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         trackStock: p.trackStock,
       });
       return r.ok;
+    },
+  },
+  {
+    name: "list_cases",
+    description:
+      "Открытые дела магазина (то, что ждёт продавца): номер дела, вид, заголовок, о ком, когда открыто, срок, чек на проверке.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const screen = await today(ctx.db, ctx.botId);
+      return {
+        ok: true,
+        data: screen.cards.map((c) => ({
+          case_id: c.id,
+          kind: c.kind,
+          title: c.title,
+          subject: c.subject,
+          opened_at: c.openedAt,
+          due_at: c.dueAt,
+          receipt: Boolean(c.receiptId),
+        })),
+      };
+    },
+  },
+  {
+    name: "case_action",
+    description:
+      "Решить дело по номеру из list_cases: receipt_accept — принять чек (заказ оплачен), receipt_reject — отклонить чек (нужна причина, её увидит покупатель), return_to_bot — вернуть разговор боту, close_case — закрыть дело.",
+    input: {
+      type: "object",
+      properties: {
+        case_id: { type: "string" },
+        action: { type: "string", enum: [...PANEL_ACTIONS] },
+        reason: { type: "string" },
+      },
+      required: ["case_id", "action"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const caseId = str(input.case_id);
+      const action = (PANEL_ACTIONS as readonly string[]).includes(String(input.action))
+        ? (input.action as PanelAction)
+        : null;
+      if (!caseId || !action) return { ok: false, reason: "bad_input" };
+      const reason = str(input.reason);
+      const r = await caseAction(ctx.db, {
+        botId: ctx.botId,
+        caseId,
+        action,
+        by: ctx.actor,
+        ...(reason ? { reason } : {}),
+      });
+      return r.ok
+        ? { ok: true, data: { case_id: caseId, action, ...r } }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "reply_case",
+    description:
+      "Ответить покупателю по делу своим текстом (уйдёт ему в чат в течение минуты). Один ответ на дело.",
+    input: {
+      type: "object",
+      properties: { case_id: { type: "string" }, text: { type: "string" } },
+      required: ["case_id", "text"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const caseId = str(input.case_id);
+      const text = str(input.text);
+      if (!caseId || !text || text.length > 4000) return { ok: false, reason: "bad_input" };
+      const r = await sellerReply(ctx.db, { botId: ctx.botId, caseId, text, by: ctx.actor });
+      if (!r.ok) return { ok: false, reason: r.code };
+      return r.value
+        ? { ok: true, data: { case_id: caseId, sent: true } }
+        : { ok: false, reason: "already" };
+    },
+  },
+  {
+    name: "note_case",
+    description: "Записать себе дело одной строкой («перезвонить Айгерим в пятницу»).",
+    input: {
+      type: "object",
+      properties: { line: { type: "string" } },
+      required: ["line"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const line = str(input.line);
+      if (!line || line.length > 500) return { ok: false, reason: "bad_input" };
+      const r = await noteCase(ctx.db, { botId: ctx.botId, line, by: `assistant:${ctx.actor}` });
+      return r.ok ? { ok: true, data: { case_id: r.caseId } } : { ok: false, reason: r.code };
     },
   },
   {

@@ -18,6 +18,9 @@ const COVERED: Record<string, string> = {
   v4TodayFn: "shop_brief",
   v4AdvanceFn: "advance_order",
   v4SaveProductFn: "add_product",
+  v4CaseActionFn: "case_action",
+  v4ReplyFn: "reply_case",
+  v4NoteFn: "note_case",
 };
 
 /** Ещё не подключены (следующие шаги помощника). */
@@ -34,12 +37,9 @@ const PENDING = new Set([
   "v4ExtendFn",
   "v4SellerSettingsFn",
   "saveV4SellerSettingsFn",
-  "v4CaseActionFn",
   "v4StocktakeFn",
   "v4AddLessonFn",
   "v4SaveMethodFn",
-  "v4NoteFn",
-  "v4ReplyFn",
   "v4StockFn",
 ]);
 

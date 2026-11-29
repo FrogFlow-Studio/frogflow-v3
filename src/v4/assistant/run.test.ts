@@ -269,4 +269,59 @@ describe("помощник продавца", () => {
     expect(undone).toEqual({ ok: true, action: "set_product_price" });
     expect((await listProducts(db, A)).find((p) => p.title === "Гайд")?.priceMinor).toBe(500_000);
   });
+  it("дела: записать строку, увидеть в списке, закрыть — всё в журнале; наблюдатель только смотрит", async () => {
+    const note = scriptedAgentModel([
+      { toolCalls: [{ id: "n1", name: "note_case", input: { line: "Перезвонить Айгерим" } }] },
+      { text: "Записал." },
+    ]);
+    const r1 = await runAssistant(
+      input({
+        model: note,
+        role: "manager",
+        actor: "admin:mgr",
+        text: "Запиши: перезвонить Айгерим",
+      }),
+    );
+    expect(r1).toMatchObject({ kind: "reply", actions: [{ name: "note_case", ok: true }] });
+    const db = pgliteV4(pg, { botId: A });
+    const list = await ASSISTANT_ACTIONS.find((a) => a.name === "list_cases")!.run(
+      { db, botId: A, actor: "admin:view" },
+      {},
+    );
+    const cases = (list.ok ? list.data : []) as { case_id: string; subject: string }[];
+    const mine = cases.find((c) => c.subject === "Перезвонить Айгерим");
+    expect(mine).toBeTruthy();
+
+    const viewer = actionsFor("viewer").map((a) => a.name);
+    expect(viewer).toContain("list_cases");
+    expect(viewer).not.toContain("case_action");
+    expect(viewer).not.toContain("reply_case");
+
+    const close = scriptedAgentModel([
+      {
+        toolCalls: [
+          {
+            id: "k1",
+            name: "case_action",
+            input: { case_id: mine!.case_id, action: "close_case" },
+          },
+        ],
+      },
+      { text: "Закрыл." },
+    ]);
+    const r2 = await runAssistant(input({ model: close, text: "Закрой дело про Айгерим" }));
+    expect(r2).toMatchObject({ kind: "reply", actions: [{ name: "case_action", ok: true }] });
+    const status = await pg.query<{ status: string }>("select status from v4.cases where id = $1", [
+      mine!.case_id,
+    ]);
+    expect(status.rows[0]!.status).not.toBe("open");
+    const log = await pg.query<{ action: string; result: string }>(
+      "select action, result from v4.assistant_log where bot_id = $1 and action in ('note_case', 'case_action') order by id",
+      [A],
+    );
+    expect(log.rows).toEqual([
+      { action: "note_case", result: "ok" },
+      { action: "case_action", result: "ok" },
+    ]);
+  });
 });
