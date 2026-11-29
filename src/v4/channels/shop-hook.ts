@@ -11,7 +11,7 @@ import { payLane } from "../core/served-by";
 import { touchBuyer } from "../core/platform";
 import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./card";
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
-import { emptyMemory, shopTurn, type ShopMemory, type ShopTap } from "./shop-turn";
+import { emptyMemory, shopTurn, type PayLinker, type ShopMemory, type ShopTap } from "./shop-turn";
 
 const SELLER_REPLY = /^reply:[0-9a-f-]{36}\s+/i;
 
@@ -249,6 +249,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     orderId: typeof row.orderId === "string" ? row.orderId : null,
     buyerId: typeof row.buyerId === "string" ? row.buyerId : null,
     handoff: row.handoff === true,
+    ...(row.askReceipt === true ? { askReceipt: true } : {}),
   };
 }
 
@@ -288,7 +289,7 @@ async function saveMemory(
 export type CardPost = {
   chatId: string;
   text: string;
-  buttons: { label: string; data: string; webAppUrl?: string }[];
+  buttons: { label: string; data: string; webAppUrl?: string; url?: string }[];
   photoUrl?: string;
   editMessageId?: string;
 };
@@ -332,6 +333,8 @@ export async function runShopHook(
     send?: CardPoster;
     /** Переписка Zernio (Instagram, WhatsApp): по ней крон потом пишет покупателю. */
     conversation?: { conversationId: string | null; accountId: string | null };
+    /** Ссылка шлюза на оплату по нажатию «Оплатить». */
+    payLink?: PayLinker;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   const { event } = input;
@@ -373,6 +376,7 @@ export async function runShopHook(
       eventId: event.eventId,
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
+      ...(input.payLink ? { payLink: input.payLink } : {}),
     });
     const saved = await saveMemory(db, {
       botId: input.botId,

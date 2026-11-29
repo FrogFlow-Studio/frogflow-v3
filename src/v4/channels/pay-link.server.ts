@@ -1,0 +1,91 @@
+import type { TenantContext } from "@/core/tenant/resolve.server";
+import type { KaspiApipayConfig } from "@/core/payments/kaspi-apipay";
+import type { ProdamusConfig } from "@/core/payments/prodamus";
+import type { RobokassaConfig } from "@/core/payments/robokassa";
+import type { PayLinker } from "./shop-turn";
+
+/**
+ * Ссылка шлюза на оплату заказа v4 из настроек продавца. Колбэк шлюза
+ * приходит в тот же маршрут, что у v3, и для магазина v4 идёт в
+ * handleV4Gateway: заказ v4 узнаётся по uuid (Kaspi — external_order_id,
+ * Продамус — order_num, Robokassa — Shp_v4order). Шлюз не настроен или не
+ * принимает валюту заказа — null: карточка скажет нажать «Человек».
+ *
+ * Robokassa: InvId — номер заказа v4 со сдвигом на миллиард, чтобы не совпасть
+ * с номерами заказов v3 того же продавца (их InvId — id заказа v3).
+ */
+
+export const ROBOKASSA_V4_INV_OFFSET = 1_000_000_000;
+
+type Ready<T> = ({ ready: true } & T) | { ready: false };
+
+export type PayLinkDeps = {
+  robokassa: (currency: string) => Promise<Ready<RobokassaConfig>>;
+  prodamus: (currency: string) => Promise<Ready<ProdamusConfig>>;
+  kaspi: (currency: string) => Promise<Ready<KaspiApipayConfig>>;
+  fetch?: typeof fetch;
+};
+
+export function payLinker(
+  ctx: Pick<TenantContext, "appUrl"> & { tenant: { id: string } },
+  deps: PayLinkDeps,
+): PayLinker {
+  const botId = ctx.tenant.id;
+  return async (order) => {
+    const amount = order.dueMinor / 100;
+    if (!(amount > 0)) return null;
+    const description = `№${order.no}`;
+    if (order.kind === "robokassa") {
+      const rk = await deps.robokassa(order.currency);
+      if (!rk.ready) return null;
+      const { buildPaymentUrl } = await import("@/core/payments/robokassa");
+      return buildPaymentUrl(rk, {
+        outSum: amount,
+        invId: ROBOKASSA_V4_INV_OFFSET + order.no,
+        description,
+        botId,
+        shp: { Shp_v4order: order.orderId },
+      });
+    }
+    if (order.kind === "prodamus") {
+      const cfg = await deps.prodamus(order.currency);
+      if (!cfg.ready) return null;
+      const { buildProdamusLink, prodamusCharge } = await import("@/core/payments/prodamus");
+      // Только в валюте заказа: книга v4 сверяет валюту платежа с заказом.
+      const charge = prodamusCharge(cfg, amount, order.currency);
+      if (!charge || charge.currency !== order.currency.toUpperCase()) return null;
+      const back = ctx.appUrl;
+      return buildProdamusLink(cfg, {
+        amount: charge.amount,
+        orderId: order.no,
+        ref: order.orderId,
+        description,
+        notifyUrl: `${ctx.appUrl}/api/prodamus/${botId}`,
+        successUrl: back,
+        returnUrl: back,
+      });
+    }
+    if (order.kind === "apipay" || order.kind === "kaspi") {
+      const cfg = await deps.kaspi(order.currency);
+      if (!cfg.ready) return null;
+      const { createKaspiLink } = await import("@/core/payments/kaspi-apipay");
+      const link = await createKaspiLink(
+        cfg,
+        { orderId: order.no, amount, description, ref: order.orderId },
+        deps.fetch,
+      );
+      return link.ok ? link.url : null;
+    }
+    return null;
+  };
+}
+
+/** Ссылки по настройкам продавца (ключи шлюзов читает core/payments/payment). */
+export async function v4PayLinker(ctx: TenantContext): Promise<PayLinker> {
+  const pay = await import("@/core/payments/payment");
+  return payLinker(ctx, {
+    robokassa: (c) => pay.robokassaFor(ctx, c) as Promise<Ready<RobokassaConfig>>,
+    prodamus: (c) => pay.prodamusFor(ctx, c) as Promise<Ready<ProdamusConfig>>,
+    kaspi: (c) => pay.kaspiApipayFor(ctx, c) as Promise<Ready<KaspiApipayConfig>>,
+  });
+}

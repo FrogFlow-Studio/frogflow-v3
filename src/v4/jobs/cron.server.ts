@@ -177,6 +177,17 @@ export async function runV4Cron(
       await deps.db.call("buyer_address", { p_bot_id: n.botId, p_buyer_id: buyerId })
     )[0]?.buyer_address as Record<string, unknown> | null | undefined;
     if (!addr?.channel) return null;
+    // Instagram и WhatsApp без шаблона пишут только в течение суток после сообщения
+    // покупателя. Окно закрыто — не шлём вслепую: «некуда отправить», без повтора.
+    if (addr.channel !== "telegram") {
+      const win = await deps.db.call("chat_address", {
+        p_bot_id: n.botId,
+        p_channel: addr.channel,
+        p_external_id: String(addr.external_id),
+        ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+      });
+      if (win[0]?.window_open !== true) return null;
+    }
     const send = senderOf(shop, deps);
     return {
       lang: langOf(addr.language),

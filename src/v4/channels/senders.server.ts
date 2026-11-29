@@ -7,7 +7,7 @@ import type { NotifyTarget } from "../jobs/notify";
 import type { ZernioAccountSnapshot } from "@/core/tenant/types";
 import type { SellerLang } from "../screens/screens";
 import { afterEdit } from "./card";
-import { telegramButton, type Outbound } from "./reply";
+import { telegramButton, zernioButton, type Outbound } from "./reply";
 
 /**
  * Настоящие отправители v4 поверх клиентов v3 (Telegram Bot API, Zernio).
@@ -187,7 +187,7 @@ export async function postZernioCard(
     buttons: message.buttons
       .filter((b) => !b.webAppUrl)
       .slice(0, 3)
-      .map((b) => ({ type: "postback" as const, title: b.label, payload: b.data })),
+      .map(zernioButton),
   });
   return { outcome: zernioOutcome(sent), messageId: null };
 }

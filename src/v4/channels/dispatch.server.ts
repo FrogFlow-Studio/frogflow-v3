@@ -10,7 +10,8 @@ import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, type RpcClient } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
-import { outboundOf, sendOnce, type Outbound } from "./reply";
+import { v4PayLinker } from "./pay-link.server";
+import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
 import {
   buttonShop,
   runShopHook,
@@ -106,6 +107,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         shop: await shopOf(ctx, tenant, botId),
         ...(shopBase ? { shopBase } : {}),
         appUrl: ctx.appUrl,
+        payLink: await v4PayLinker(ctx),
         ...(api
           ? {
               send: (message: CardPost) =>
@@ -189,6 +191,7 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         event: shopEvent,
         shop: await shopOf(ctx, tenant, botId),
         appUrl: ctx.appUrl,
+        payLink: await v4PayLinker(ctx),
         conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
         ...(conversationId && accountId
           ? {
@@ -244,7 +247,7 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
             buttons: message.buttons
               .filter((b) => !b.webAppUrl)
               .slice(0, 3)
-              .map((b) => ({ type: "postback" as const, title: b.label, payload: b.data })),
+              .map(zernioButton),
           });
           return zernioOutcome(sent);
         }, out);

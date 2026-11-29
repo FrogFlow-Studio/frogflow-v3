@@ -110,6 +110,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "money_by_currency",
   "offer_products",
   "operator_desk",
+  "order_pay",
   "order_sheet",
   "peek_offer",
   "product_details",

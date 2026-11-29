@@ -1,0 +1,416 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { TelegramApi, TgResult } from "@/channels/telegram/api";
+import type { SendResult } from "@/channels/zernio/api.server";
+import { verifyResultSignature } from "@/core/payments/robokassa";
+import type { RobokassaConfig } from "@/core/payments/robokassa";
+import { todayInTz } from "@/core/fulfillment/pure";
+import type { Tenant } from "@/core/tenant/types";
+import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
+import { NOTIFY_TEXTS } from "../jobs/notify";
+import { caseAction } from "../screens/actions";
+import { pgliteV4, v4Db } from "../test/pg";
+import type { CheckoutShop } from "./checkout-card";
+import { applyVerifiedGateway } from "./gateway.server";
+import { payLinker, ROBOKASSA_V4_INV_OFFSET, type PayLinkDeps } from "./pay-link.server";
+import { buttonShop, runShopHook, v4ShopFacts, type CardPost, type ShopEvent } from "./shop-hook";
+import type { PayLinker } from "./shop-turn";
+import { telegramButton, zernioButton } from "./reply";
+
+/**
+ * Оплата из карточки заказа: покупатель видит реквизиты, жмёт «Я оплатил»,
+ * шлёт фото чека; продавец принимает или отклоняет в панели; решение
+ * доходит до покупателя сообщением (подставной Telegram), «Оплачено» — только
+ * после решения. Шлюз — кнопка «Оплатить» со ссылкой, оплату пишет колбэк.
+ */
+
+const T = "a7a7a7a7-0000-4000-8000-000000000411"; // перевод на карту, Казахстан
+const R = "b7b7b7b7-0000-4000-8000-000000000412"; // Robokassa, Казахстан
+
+let pg: PGlite;
+const ids: Record<string, string> = {};
+const today = todayInTz("Asia/Almaty");
+const courses = { vertical: "courses" } as unknown as Pick<Tenant, "vertical">;
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT'), ($2, 'KZT')", [
+    T,
+    R,
+  ]);
+  await pg.query(
+    `insert into v4.payment_methods (bot_id, kind, country, currency, details)
+     values ($1, 'transfer', 'KZ', 'KZT', 'Kaspi Gold 4400 4301 1234 5678, Айгуль'),
+            ($2, 'robokassa', null, 'KZT', '')`,
+    [T, R],
+  );
+  const add = async (bot: string, title: string) =>
+    (
+      await pg.query<{ id: string }>(
+        `insert into v4.products (bot_id, title, kind, base_price_minor, physical)
+         values ($1, $2, 'file', 1500000, false) returning id`,
+        [bot, title],
+      )
+    ).rows[0]!.id;
+  ids.course = await add(T, "Курс");
+  ids.guide = await add(R, "Гайд");
+}, 60_000);
+afterAll(async () => pg.close());
+
+type Seen = { text: string; data: string[]; urls: (string | undefined)[] };
+
+function chat(botId: string, shop: CheckoutShop, chatId: string, payLink?: PayLinker) {
+  const seen: Seen[] = [];
+  const send = async (m: CardPost) => {
+    seen.push({
+      text: m.text,
+      data: m.buttons.map((b) => b.data),
+      urls: m.buttons.map((b) => b.url),
+    });
+    return { outcome: "sent" as const, messageId: `m${seen.length}` };
+  };
+  let n = 0;
+  const tap = (t: ShopEvent["tap"]) => {
+    n += 1;
+    return runShopHook(pgliteV4(pg, { botId }), {
+      botId,
+      shop,
+      send,
+      ...(payLink ? { payLink } : {}),
+      event: { eventId: `${chatId}-${n}`, channel: "telegram", chatId, windowOpen: true, tap: t },
+    });
+  };
+  return {
+    seen,
+    tap,
+    press: (data: string) => tap({ kind: "button", data }),
+    last: () => seen.at(-1)!,
+  };
+}
+
+async function shopOf(botId: string): Promise<CheckoutShop> {
+  const facts = await v4ShopFacts(pgliteV4(pg, { botId }), botId);
+  return buttonShop(courses, facts, { pickup: true, delivery: true, zones: [], dates: [], today });
+}
+
+type Tg = { chat: string; text: string };
+function cronDeps(botId: string, tg: Tg[]): V4CronDeps {
+  const api: TelegramApi = {
+    call: async <X>(_method: string, p?: unknown) => {
+      const x = p as { chat_id: string; text?: string; caption?: string };
+      tg.push({ chat: String(x.chat_id), text: x.text ?? x.caption ?? "" });
+      return { ok: true, result: { message_id: 9 } } as TgResult<X>;
+    },
+    fileUrl: (f) => f,
+  };
+  return {
+    db: pgliteV4(pg),
+    botIds: [botId],
+    shops: async () => [
+      {
+        botId,
+        telegram: api,
+        zernio: { instagram: null, whatsapp: null },
+        sellerChatIds: [],
+        sellerLang: "ru",
+      },
+    ],
+    appUrl: "https://frogflow.tech",
+    operator: null,
+    sendInbox: async (): Promise<SendResult> => ({ ok: true }),
+  };
+}
+
+async function receiptCase(botId: string): Promise<string> {
+  const r = await pg.query<{ id: string }>(
+    "select id from v4.cases where bot_id = $1 and kind = 'receipt_review' and status = 'open'",
+    [botId],
+  );
+  expect(r.rows).toHaveLength(1);
+  return r.rows[0]!.id;
+}
+
+async function placeOrder(c: ReturnType<typeof chat>, productId: string, pay: string) {
+  await c.tap({ kind: "start" });
+  await c.press(`open:${productId}`);
+  await c.press("lang:kk");
+  await c.press("country:KZ");
+  await c.press(`pay:${pay}`);
+}
+
+describe("перевод на карту: реквизиты, чек, решение продавца доходит до покупателя", () => {
+  it("принят: покупатель видит реквизиты, шлёт чек, получает «чек принят», карточка — «Төленді»", async () => {
+    const c = chat(T, await shopOf(T), "tg-pay-1");
+    await placeOrder(c, ids.course!, "transfer");
+    const order = c.last();
+    expect(order.text).toContain("Kaspi Gold 4400 4301 1234 5678");
+    expect(order.text).toContain("Аударым деректемелері");
+    expect(order.data[0]).toBe("receipt");
+    expect(order.text).not.toContain("Төленді");
+
+    await c.press("receipt");
+    expect(c.last().text).toContain("Чектің фотосын");
+    expect(c.last().data).not.toContain("receipt");
+
+    await c.tap({ kind: "photo", bytes: new Uint8Array([1, 2, 3, 4, 5]) });
+    const checking = c.last();
+    expect(checking.text).toContain("Чек сатушыда тексерілуде");
+    // Пока продавец не решил — не «оплачено» и отменить нельзя.
+    expect(checking.text).not.toMatch(/Төленді:/);
+    expect(checking.data).not.toContain("cancel");
+
+    const caseId = await receiptCase(T);
+    const asSeller = pgliteV4(pg, { botId: T });
+    const decided = await caseAction(asSeller, {
+      botId: T,
+      caseId,
+      action: "receipt_accept",
+      by: "seller",
+    });
+    expect(decided).toMatchObject({ ok: true, becamePaid: true });
+
+    const tg: Tg[] = [];
+    const sent = await runV4Cron("notify-now", cronDeps(T, tg));
+    // Продавцу в этом магазине чат не подключён — его уведомление «некуда»; покупателю — дошло.
+    expect(sent).toMatchObject({ sent: 1 });
+    expect(tg).toHaveLength(1);
+    expect(tg[0]!.chat).toBe("tg-pay-1");
+    expect(tg[0]!.text).toBe(
+      NOTIFY_TEXTS.receiptAccepted.kk.replace("{no}", String(order.text.match(/№(\d+)/)![1])),
+    );
+    // Повтор крона второй раз не пишет.
+    await runV4Cron("notify-now", cronDeps(T, tg));
+    expect(tg).toHaveLength(1);
+
+    await c.tap({ kind: "refresh" });
+    expect(c.last().text).toMatch(/Төленді: 15000\.00 KZT/);
+    expect(c.last().data).not.toContain("receipt");
+    const ledger = await pg.query<{ n: number; amount: string }>(
+      "select count(*)::int n, sum(amount_minor)::text amount from v4.ledger where bot_id = $1",
+      [T],
+    );
+    expect(ledger.rows[0]).toEqual({ n: 1, amount: "1500000" });
+  });
+
+  it("отклонён: покупатель получает причину, карточка снова просит чек; второй чек — одна строка книги на два «Принять»", async () => {
+    const c = chat(T, await shopOf(T), "tg-pay-2");
+    await placeOrder(c, ids.course!, "transfer");
+    const no = c.last().text.match(/№(\d+)/)![1]!;
+    await c.tap({ kind: "photo", bytes: new Uint8Array([9, 9, 9]) });
+    const asSeller = pgliteV4(pg, { botId: T });
+    const rejected = await caseAction(asSeller, {
+      botId: T,
+      caseId: await receiptCase(T),
+      action: "receipt_reject",
+      by: "seller",
+      reason: "сумма не та",
+    });
+    expect(rejected).toEqual({ ok: true });
+    const tg: Tg[] = [];
+    await runV4Cron("notify-now", cronDeps(T, tg));
+    expect(tg.map((m) => m.text)).toEqual([
+      NOTIFY_TEXTS.receiptRejected.kk.replace("{no}", no).replace("{reason}", "сумма не та"),
+    ]);
+    await c.tap({ kind: "refresh" });
+    expect(c.last().text).toContain("Чек қабылданбады: сумма не та");
+    expect(c.last().data[0]).toBe("receipt");
+
+    await c.tap({ kind: "photo", bytes: new Uint8Array([7, 7, 7]) });
+    const caseId = await receiptCase(T);
+    // Двойной клик продавца: два «Принять» одновременно — один платёж в книге.
+    const both = await Promise.all([
+      caseAction(asSeller, { botId: T, caseId, action: "receipt_accept", by: "seller" }),
+      caseAction(asSeller, { botId: T, caseId, action: "receipt_accept", by: "seller" }),
+    ]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const order = await pg.query<{ id: string }>(
+      "select id from v4.orders where bot_id = $1 and no = $2",
+      [T, Number(no)],
+    );
+    const rows = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.ledger where order_id = $1",
+      [order.rows[0]!.id],
+    );
+    expect(rows.rows[0]!.n).toBe(1);
+  });
+
+  it("Instagram за окном 24 часов: решение по чеку вслепую не шлём", async () => {
+    const shop = await shopOf(T);
+    const seen: string[] = [];
+    let n = 0;
+    const tap = (t: ShopEvent["tap"]) =>
+      runShopHook(pgliteV4(pg, { botId: T }), {
+        botId: T,
+        shop,
+        send: async (m) => {
+          seen.push(m.text);
+          return { outcome: "sent", messageId: null };
+        },
+        conversation: { conversationId: "conv-pay", accountId: "acc-pay" },
+        event: {
+          eventId: `ig-pay-${++n}`,
+          channel: "instagram",
+          chatId: "ig-pay",
+          windowOpen: true,
+          tap: t,
+        },
+      });
+    await tap({ kind: "start" });
+    await tap({ kind: "button", data: `open:${ids.course}` });
+    await tap({ kind: "button", data: "lang:ru" });
+    await tap({ kind: "button", data: "country:KZ" });
+    await tap({ kind: "button", data: "pay:transfer" });
+    await tap({ kind: "photo", bytes: new Uint8Array([4, 4, 4, 4]) });
+    await pg.query(
+      "update v4.buyer_channels set last_inbound_at = now() - interval '2 days' where external_id = 'ig-pay'",
+    );
+    await caseAction(pgliteV4(pg, { botId: T }), {
+      botId: T,
+      caseId: await receiptCase(T),
+      action: "receipt_accept",
+      by: "seller",
+    });
+    const dm: unknown[][] = [];
+    const deps = cronDeps(T, []);
+    const r = await runV4Cron("notify-now", {
+      ...deps,
+      sendInbox: async (...args): Promise<SendResult> => {
+        dm.push(args);
+        return { ok: true };
+      },
+    });
+    expect(r).toMatchObject({ unknown: 0 });
+    expect(dm).toEqual([]);
+    const row = await pg.query<{ status: string; error: string }>(
+      `select n.status, n.error from v4.notifications n
+       join v4.buyer_channels c on c.bot_id = n.bot_id and c.buyer_id = (n.params->>'buyer_id')::uuid
+       where n.bot_id = $1 and n.kind = 'receipt_decided' and c.external_id = 'ig-pay'`,
+      [T],
+    );
+    expect(row.rows).toEqual([{ status: "failed", error: "некуда отправить" }]);
+  });
+});
+
+describe("шлюз: кнопка «Оплатить» со ссылкой, оплату пишет колбэк", () => {
+  const rk: RobokassaConfig = {
+    login: "shop",
+    pass1: "p1",
+    pass2: "p2",
+    testMode: true,
+    region: "kz",
+  };
+  const deps: PayLinkDeps = {
+    robokassa: async (cur) => (cur === "KZT" ? { ready: true, ...rk } : { ready: false }),
+    prodamus: async () => ({ ready: false }),
+    kaspi: async () => ({ ready: false }),
+  };
+  const linker = payLinker({ appUrl: "https://frogflow.tech", tenant: { id: R } }, deps);
+
+  it("Robokassa: ссылка подписана с заказом v4; колбэк закрыл заказ, карточка — «Оплачено»", async () => {
+    const c = chat(R, await shopOf(R), "tg-rk", linker);
+    await c.tap({ kind: "start" });
+    await c.press(`open:${ids.guide}`);
+    await c.press("lang:ru");
+    await c.press("country:KZ");
+    await c.press("pay:robokassa");
+    const order = c.last();
+    expect(order.data[0]).toBe("paynow");
+    expect(order.urls[0]).toBeUndefined();
+    expect(order.text).not.toContain("Реквизиты");
+
+    await c.press("paynow");
+    const url = new URL(c.last().urls[0]!);
+    const orderId = url.searchParams.get("Shp_v4order")!;
+    expect(url.searchParams.get("Shp_bot")).toBe(R);
+    expect(url.searchParams.get("OutSum")).toBe("15000.00");
+    const no = Number(order.text.match(/№(\d+)/)![1]);
+    expect(url.searchParams.get("InvId")).toBe(String(ROBOKASSA_V4_INV_OFFSET + no));
+    const links = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.pay_links where order_id = $1",
+      [orderId],
+    );
+    expect(links.rows[0]!.n).toBe(1);
+    // Пока ссылка жива, покупатель сам заказ не отменит.
+    expect(c.last().data).not.toContain("cancel");
+
+    // Колбэк Robokassa приходит с той же подписью Shp (pass2) — проверка v3 её принимает.
+    const sig = await import("@/core/payments/robokassa").then((m) =>
+      m.md5Hex(`15000.00:${ROBOKASSA_V4_INV_OFFSET + no}:p2:Shp_bot=${R}:Shp_v4order=${orderId}`),
+    );
+    expect(
+      verifyResultSignature({
+        outSum: "15000.00",
+        invId: String(ROBOKASSA_V4_INV_OFFSET + no),
+        signature: sig,
+        pass2: "p2",
+        shp: [
+          ["Shp_v4order", orderId],
+          ["Shp_bot", R],
+        ],
+      }),
+    ).toBe(true);
+    const applied = await applyVerifiedGateway(pgliteV4(pg, { botId: R }), R, "robokassa", {
+      v4_order_id: orderId,
+      amount_minor: 1500000,
+      currency: "KZT",
+      external_ref: String(ROBOKASSA_V4_INV_OFFSET + no),
+    });
+    expect(applied).toBe("recorded");
+    await c.tap({ kind: "refresh" });
+    expect(c.last().text).toMatch(/Оплачено: 15000\.00 KZT/);
+    expect(c.last().data).not.toContain("paynow");
+  });
+
+  it("шлюз не настроен — карточка честно говорит нажать «Человек», без ссылки", async () => {
+    const off = payLinker(
+      { appUrl: "https://frogflow.tech", tenant: { id: R } },
+      { ...deps, robokassa: async () => ({ ready: false }) },
+    );
+    const c = chat(R, await shopOf(R), "tg-rk-off", off);
+    await c.tap({ kind: "start" });
+    await c.press(`open:${ids.guide}`);
+    await c.press("lang:en");
+    await c.press("country:KZ");
+    await c.press("pay:robokassa");
+    await c.press("paynow");
+    expect(c.last().text).toContain("Couldn't get a payment link");
+    expect(c.last().urls.every((u) => u === undefined)).toBe(true);
+  });
+
+  it("Kaspi: ApiPay получает uuid заказа v4 как external_order_id", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const kaspi = payLinker(
+      { appUrl: "https://frogflow.tech", tenant: { id: R } },
+      {
+        ...deps,
+        kaspi: async () => ({ ready: true, apiKey: "k", webhookSecret: "s", testMode: false }),
+        fetch: (async (_url: string, init?: RequestInit) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({ payment_url: "https://pay.kaspi.kz/x", static_qr_id: 5 }),
+          );
+        }) as typeof fetch,
+      },
+    );
+    const id = "0b0b0b0b-0000-4000-8000-000000000001";
+    const url = await kaspi({
+      orderId: id,
+      no: 7,
+      kind: "apipay",
+      dueMinor: 990000,
+      currency: "KZT",
+    });
+    expect(url).toBe("https://pay.kaspi.kz/x");
+    expect(bodies[0]).toMatchObject({ external_order_id: id, amount: 9900 });
+  });
+
+  it("кнопка-ссылка: Telegram открывает адрес, Direct — кнопкой-ссылкой", () => {
+    const b = { label: "Оплатить", data: "paynow", url: "https://pay.example/1" };
+    expect(telegramButton(b)).toEqual({ text: "Оплатить", url: "https://pay.example/1" });
+    expect(zernioButton(b)).toEqual({
+      type: "url",
+      title: "Оплатить",
+      url: "https://pay.example/1",
+    });
+  });
+});

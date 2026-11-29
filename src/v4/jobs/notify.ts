@@ -66,6 +66,18 @@ const T = {
     en: "Escalated to the operator",
     uz: "Operatorga yuborildi",
   },
+  receiptAccepted: {
+    ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",
+    kk: "№{no} тапсырыс: чек қабылданды, төлем алынды. Рақмет!",
+    en: "Order №{no}: receipt accepted, payment received. Thank you!",
+    uz: "№{no} buyurtma: chek qabul qilindi, to'lov olindi. Rahmat!",
+  },
+  receiptRejected: {
+    ru: "Заказ №{no}: чек не принят. Причина: {reason}. Пришлите другой чек или нажмите «Человек».",
+    kk: "№{no} тапсырыс: чек қабылданбады. Себебі: {reason}. Басқа чек жіберіңіз немесе «Адам» батырмасын басыңыз.",
+    en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press «Person».",
+    uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
+  },
 } satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
 
@@ -84,6 +96,12 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const title = typeof n.params.title === "string" ? n.params.title : "";
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
     return backInStockCard({ title, productId, lang }).text;
+  }
+  if (n.kind === "receipt_decided") {
+    const no = n.params.order_no != null ? String(n.params.order_no) : "";
+    if (n.params.accepted === true) return T.receiptAccepted[lang].replace("{no}", no);
+    const reason = typeof n.params.reason === "string" ? n.params.reason : "—";
+    return T.receiptRejected[lang].replace("{no}", no).replace("{reason}", reason);
   }
   if (what === "handoff_returned") return T.returned[lang];
   if (what === "club_renew_reminder") {

@@ -19,6 +19,7 @@ import {
   voiceCard,
   type CardChannel,
   type Delivery,
+  type OrderPay,
   type ShopCard,
 } from "./card";
 import { startFunnel, type FunnelStart } from "./funnel-start";
@@ -39,7 +40,22 @@ export type ShopMemory = {
   orderId: string | null;
   buyerId: string | null;
   handoff: boolean;
+  /** Покупатель нажал «Я оплатил»: карточка просит фото чека. */
+  askReceipt?: boolean;
 };
+
+/**
+ * Ссылка шлюза на оплату остатка заказа. null — выдать не получилось
+ * (шлюз не настроен, не принимает валюту, не ответил). Адаптер канала
+ * строит её из настроек продавца; ядро о ключах шлюзов не знает.
+ */
+export type PayLinker = (order: {
+  orderId: string;
+  no: number;
+  kind: string;
+  dueMinor: number;
+  currency: string;
+}) => Promise<string | null>;
 
 export type ShopTap =
   | { kind: "start" }
@@ -218,11 +234,33 @@ async function openProduct(
   );
 }
 
+async function orderPay(
+  db: V4Db,
+  botId: string,
+  orderId: string,
+  memory: ShopMemory,
+  link?: string | null,
+): Promise<OrderPay> {
+  const row = (await db.call("order_pay", { p_bot_id: botId, p_order_id: orderId }))[0]
+    ?.order_pay as
+    | { kind?: string | null; details?: string | null; receipt?: OrderPay["receipt"] }
+    | null
+    | undefined;
+  return {
+    kind: row?.kind ?? null,
+    details: row?.details ?? null,
+    receipt: row?.receipt ?? null,
+    askReceipt: memory.askReceipt === true,
+    ...(link !== undefined ? { link } : {}),
+  };
+}
+
 async function orderFace(
   db: V4Db,
   botId: string,
   channel: CardChannel,
   memory: ShopMemory,
+  link?: string | null,
 ): Promise<ShopTurnResult> {
   if (!memory.orderId) return catalog(db, botId, channel, memory);
   const money = await orderMoney(db, botId, memory.orderId);
@@ -232,6 +270,7 @@ async function orderFace(
   const step = stepRow[0] ? (stepRow[0].order_step as string | null) : null;
   const can = await db.call("buyer_can_cancel", { p_bot_id: botId, p_order_id: memory.orderId });
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: memory.orderId });
+  const pay = await orderPay(db, botId, memory.orderId, memory, link);
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -250,6 +289,7 @@ async function orderFace(
       lang: memory.draft.lang ?? "ru",
       cancellable: can[0]?.buyer_can_cancel === true,
       cancelled: status[0]?.order_status === "cancelled",
+      pay,
     }),
   );
 }
@@ -272,6 +312,14 @@ async function place(
     ...input,
     country: input.memory.draft.country,
     language: input.memory.draft.lang,
+  });
+  // Язык и страна из оформления — в карточку покупателя до заказа: заказ берёт
+  // страну (а с ней валюту и реквизиты) оттуда, уведомления — язык.
+  await db.call("remember_buyer", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+    p_language: input.memory.draft.lang ?? "",
+    p_country: input.memory.draft.country ?? "",
   });
   const pressed = await pressBuy(db, { botId: input.botId, buyerId, offerId });
   if (pressed.kind === "new_offer") {
@@ -297,7 +345,14 @@ async function place(
   }
   if (pressed.kind === "refused") return catalog(db, input.botId, input.channel, input.memory);
   input.memory.orderId = pressed.orderId;
+  input.memory.askReceipt = false;
   const draft = input.memory.draft;
+  if (draft.payMethod)
+    await db.call("set_pay_kind", {
+      p_bot_id: input.botId,
+      p_order_id: pressed.orderId,
+      p_kind: draft.payMethod,
+    });
   if (input.shop.physical && draft.date) {
     await db.call("set_fulfillment", {
       p_bot_id: input.botId,
@@ -311,6 +366,42 @@ async function place(
     });
   }
   return orderFace(db, input.botId, input.channel, input.memory);
+}
+
+/**
+ * Ссылка шлюза по нажатию «Оплатить». Заказ закрыт, долга нет или способ —
+ * перевод: ссылки нет. Каждое выданное — строка pay_links на сутки
+ * (пока она живёт, покупатель сам заказ не отменит: деньги могут прийти).
+ */
+async function payLinkFor(
+  db: V4Db,
+  botId: string,
+  orderId: string,
+  linker: PayLinker | undefined,
+): Promise<string | null> {
+  const money = await orderMoney(db, botId, orderId);
+  const pay = (await db.call("order_pay", { p_bot_id: botId, p_order_id: orderId }))[0]
+    ?.order_pay as { kind?: string | null } | null | undefined;
+  const kind = pay?.kind;
+  if (!money || !linker || !kind || kind === "transfer" || !(money.dueMinor > 0)) return null;
+  const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
+  if (status[0]?.order_status !== "open") return null;
+  await db.call("issue_pay_link", {
+    p_bot_id: botId,
+    p_order_id: orderId,
+    p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+  });
+  try {
+    return await linker({
+      orderId,
+      no: money.no,
+      kind,
+      dueMinor: money.dueMinor,
+      currency: money.currency,
+    });
+  } catch {
+    return null;
+  }
 }
 
 async function rememberHuman(db: V4Db, botId: string, memory: ShopMemory): Promise<void> {
@@ -338,6 +429,7 @@ export async function shopTurn(
     shopBase?: string;
     appUrl?: string;
     windowOpen?: boolean;
+    payLink?: PayLinker;
     /** Номер события. Повтор того же номера карточку воронки второй раз не шлёт. */
     eventId?: string;
   },
@@ -403,7 +495,7 @@ export async function shopTurn(
       bytes: input.tap.bytes,
       by: input.channel,
     });
-    if (!saved.ok) return orderFace(db, input.botId, input.channel, memory);
+    if (saved.ok) memory.askReceipt = false;
     return orderFace(db, input.botId, input.channel, memory);
   }
   if (input.tap.kind === "text") {
@@ -462,6 +554,19 @@ export async function shopTurn(
       });
     }
     return orderFace(db, input.botId, input.channel, memory);
+  }
+  if (data === "receipt" && memory.orderId) {
+    memory.askReceipt = true;
+    return orderFace(db, input.botId, input.channel, memory);
+  }
+  if (data === "paynow" && memory.orderId) {
+    return orderFace(
+      db,
+      input.botId,
+      input.channel,
+      memory,
+      await payLinkFor(db, input.botId, memory.orderId, input.payLink),
+    );
   }
   if (data === "human") {
     await buyerOf(db, input);

@@ -82,7 +82,8 @@ function prodamus(payload: unknown): V4Paid | null {
   };
   if (String(n.payment_status ?? "") !== "success") return null;
   return paid(
-    uuid(n.v4_order_id) ?? uuid(n.order_id),
+    // Свой order_id формы Продамус возвращает как order_num; у заказа v4 это uuid.
+    uuid(n.v4_order_id) ?? uuid(n.order_num) ?? uuid(n.order_id),
     minorFromMajor(n.sum),
     n.currency,
     n.order_num ?? n.order_id,

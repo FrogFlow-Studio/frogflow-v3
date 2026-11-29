@@ -48,6 +48,8 @@ export function buildPaymentUrl(
     botId: string;
     /** Чек для России; без него при включённом чеке — одна позиция по описанию. */
     receipt?: Receipt;
+    /** Ещё пользовательские параметры (Shp_v4order — заказ v4); вернутся в колбэке. */
+    shp?: Record<string, string>;
   },
 ): string {
   const outSum = p.outSum.toFixed(2);
@@ -77,6 +79,9 @@ export function buildPaymentUrl(
       : null;
   // Shp_bot — арендатор в колбэке: один result-URL на платформу, а подпись
   // Robokassa включает пользовательские параметры по алфавиту.
+  const shp = Object.entries({ ...p.shp, Shp_bot: p.botId }).sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  );
   const signature = md5Hex(
     [
       cfg.login,
@@ -84,7 +89,7 @@ export function buildPaymentUrl(
       p.invId,
       ...(receipt ? [receipt] : []),
       cfg.pass1,
-      `Shp_bot=${p.botId}`,
+      ...shp.map(([k, v]) => `${k}=${v}`),
     ].join(":"),
   );
   const q = new URLSearchParams({
@@ -96,7 +101,7 @@ export function buildPaymentUrl(
     IsTest: cfg.testMode ? "1" : "0",
     ...(receipt ? { Receipt: receipt } : {}),
     ...(region === "ru" ? { Culture: "ru" } : {}),
-    Shp_bot: p.botId,
+    ...Object.fromEntries(shp),
   });
   return `${HOST[region]}/Merchant/Index.aspx?${q.toString()}`;
 }
