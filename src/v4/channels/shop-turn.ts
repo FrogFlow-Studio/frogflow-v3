@@ -13,6 +13,7 @@ import { listProducts, touchBuyer } from "../core/platform";
 import { trackingOf } from "../core/tracking";
 import { createOffer, pressBuy } from "../seller/offers";
 import {
+  cartCard,
   catalogCard,
   deliverPlan,
   orderCard,
@@ -31,6 +32,7 @@ import {
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  pickNumbers,
   searchWords,
   titleMatches,
 } from "./words";
@@ -463,6 +465,42 @@ async function search(
       items: hits.map((p) => ({ id: p.id, title: p.title })),
       page: 0,
       lang: memory.draft.lang ?? "ru",
+      many: false,
+    }),
+  );
+}
+
+/** «1, 3» — корзина из товаров каталога с этими номерами одним предложением. */
+async function cart(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  if (!/\d/.test(text)) return null;
+  const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  const picked = pickNumbers(text, products.length);
+  if (!picked) return null;
+  const buyerId = await buyerOf(db, input);
+  const made = await createOffer(db, {
+    botId: input.botId,
+    buyerId,
+    productIds: picked.map((n) => products[n - 1]!.id),
+    mode: "live",
+  });
+  if (!made.ok) return catalog(db, input.botId, input.channel, memory);
+  memory.offerId = made.offer.offerId;
+  memory.orderId = null;
+  memory.draft = { ...emptyDraft(), lang: memory.draft.lang };
+  return show(
+    input.channel,
+    memory,
+    cartCard({
+      items: made.offer.items,
+      totalMinor: made.offer.totalMinor,
+      currency: made.offer.currency,
+      offerId: made.offer.offerId,
+      lang: memory.draft.lang ?? "ru",
     }),
   );
 }
@@ -617,6 +655,8 @@ export async function shopTurn(
     });
     const hit = fromLaunch(memory, run);
     if (hit) return hit;
+    const basket = await cart(db, input, memory, text);
+    if (basket) return basket;
     const found = await search(db, input, memory, text);
     if (found) return found;
     // Telegram: продавец не видит переписку бота. Вопрос без ответа — ему дело,

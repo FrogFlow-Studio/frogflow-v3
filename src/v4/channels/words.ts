@@ -75,6 +75,25 @@ export function titleMatches(title: string, words: readonly string[]): boolean {
   return words.every((w) => t.includes(w));
 }
 
+/**
+ * «1, 3», «1 и 2», «2+4»: только номера товаров из каталога, хотя бы два разных,
+ * каждый от 1 до max. Один номер не берём: «5» бывает ответом на другой вопрос.
+ */
+export function pickNumbers(text: string, max: number): number[] | null {
+  const t = norm(text.replace(/\+/g, " "));
+  if (!t || !/^\d+(?:\s+(?:(?:и|and|және|va)\s+)?\d+)+$/.test(t)) return null;
+  const nums = [
+    ...new Set(
+      t
+        .split(" ")
+        .filter((w) => /^\d+$/.test(w))
+        .map(Number),
+    ),
+  ];
+  if (nums.length < 2 || nums.some((n) => n < 1 || n > max)) return null;
+  return nums;
+}
+
 export const HUMAN_REPLY: Record<CardLang, string> = {
   ru: "🙋 Позвал продавца — он ответит вам здесь.",
   kk: "🙋 Сатушыны шақырдым — ол сізге осы жерде жауап береді.",
