@@ -177,6 +177,22 @@ describe("школа и склад", () => {
       [who, first.value],
     );
     expect(homework.rows[0]!.body).toBe("решила задачу");
+    // Продавец сдал за ученика с экрана — учёт помнит, кто сдал.
+    await db().call("submit_homework", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_lesson_id: first.value,
+      p_body: "сдала устно, записал продавец",
+      p_by: "seller:Анна",
+    });
+    const by = await pg.query<{ submitted_by: string; body: string }>(
+      "select submitted_by, body from v4.homework where buyer_id = $1 and lesson_id = $2",
+      [who, first.value],
+    );
+    expect(by.rows[0]).toEqual({
+      submitted_by: "seller:Анна",
+      body: "сдала устно, записал продавец",
+    });
     const opened = lessonOpen({ title: "Тест", lessonId: second.value });
     expect(opened.text).toContain("Урок открыт");
     expect(opened.buttons[0]?.data).toBe(`lesson:${second.value}`);

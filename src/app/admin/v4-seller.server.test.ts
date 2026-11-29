@@ -55,4 +55,14 @@ describe("«ИИ-продавец (v4)»", () => {
       delivery_terms: "Файл в чат сразу после оплаты",
     });
   });
+
+  it("ссылка магазина на экране каналов — полным адресом с доменом, не /s/slug", async () => {
+    const db = pgliteV4(pg, { botId: A });
+    const ctx = {
+      tenant: { id: A, settings: { slug: "palette" } },
+      appUrl: "https://frogflow.tech",
+    } as unknown as TenantContext;
+    const v = await loadV4Seller(ctx, db);
+    expect(v.state === "ready" && v.shopUrl).toBe("https://frogflow.tech/s/palette");
+  });
 });

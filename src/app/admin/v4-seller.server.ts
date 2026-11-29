@@ -1,3 +1,4 @@
+import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { V4Db } from "@/v4/core/db";
 import type { SellerProfile } from "@/v4/seller/prompt";
@@ -10,12 +11,18 @@ import { v4DbOf } from "./v4-today.server";
 export type V4SellerView =
   | { state: "not_connected" }
   | { state: "no_shop" }
-  | { state: "ready"; settings: SellerSettings; readiness: Readiness | null };
+  | {
+      state: "ready";
+      settings: SellerSettings;
+      readiness: Readiness | null;
+      /** Полный адрес магазина (свой домен или общий): продавец копирует его в шапку профиля. */
+      shopUrl?: string;
+    };
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
 
 export async function loadV4Seller(
-  ctx: Pick<TenantContext, "db" | "tenant">,
+  ctx: Pick<TenantContext, "db" | "tenant"> & { appUrl?: string },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4SellerView> {
   let s: SellerSettings | null;
@@ -26,7 +33,10 @@ export async function loadV4Seller(
     throw e;
   }
   if (!s) return { state: "no_shop" };
-  return { state: "ready", settings: s, readiness: await sellerReadiness(db, ctx.tenant.id) };
+  const readiness = await sellerReadiness(db, ctx.tenant.id);
+  return ctx.tenant.settings?.slug && ctx.appUrl
+    ? { state: "ready", settings: s, readiness, shopUrl: storefrontBase(ctx.tenant, ctx.appUrl) }
+    : { state: "ready", settings: s, readiness };
 }
 
 export function saveV4Seller(

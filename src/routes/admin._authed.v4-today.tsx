@@ -111,7 +111,7 @@ function V4TodayPage() {
                         lang: shop.locale,
                         photo: view.photos[p.id] === true,
                         productId: p.id,
-                        ...(shop.slug ? { shopBase: `/s/${shop.slug}` } : {}),
+                        ...(view.shopUrl ? { shopBase: view.shopUrl } : {}),
                       })}
                       {p.trackStock ? `\n${stockLine(p.onHand, shop.locale)}` : ""}
                     </li>
