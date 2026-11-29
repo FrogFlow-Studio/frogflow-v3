@@ -132,3 +132,71 @@ describe("выдача: сбой записи хода не оставляет �
     ).toBe(true);
   });
 });
+
+describe("повтор выдачи после обрыва досылает только недостающее", () => {
+  it("две позиции ушли, третья нет — «Повторить выдачу» шлёт только третью, заказ выдан", async () => {
+    // Заказ AATeach №3309 (24.11): выдача оборвалась на середине, повтор
+    // отправил бы покупателю уже полученные позиции второй раз.
+    const db = setup();
+    db.tables.orders![0]!.status = "awaiting_confirmation";
+    db.tables.order_items = ["Первая", "Вторая", "Третья"].map((name, i) => ({
+      id: `it-${i + 1}`,
+      order_id: 9,
+      product_id: null,
+      name_snapshot: name,
+      material_files_by_lang: {
+        ru: [{ path: null, name: null, url: `https://example.com/${i}.pdf` }],
+      },
+      delivered_language: i < 2 ? "ru" : null,
+    }));
+    const ctx = {
+      tenant: { id: BOT, modules: {}, settings: {} },
+      db,
+    } as unknown as TenantContext;
+    const sent: string[] = [];
+    const r = await deliverOrder(
+      ctx,
+      9,
+      async (item) => {
+        sent.push(String(item.name_snapshot));
+        return "sent";
+      },
+      { actor: "seller" },
+    );
+    expect(sent).toEqual(["Третья"]);
+    expect(r).toMatchObject({ ok: true, sent: 3, failed: 0 });
+    expect(db.tables.orders![0]!.status).toBe("delivered");
+    expect(db.tables.order_items!.map((i) => i.delivered_language)).toEqual(["ru", "ru", "ru"]);
+  });
+
+  it("мультиязычная позиция: ушёл русский, казахский упал — повтор шлёт только казахский", async () => {
+    const db = setup();
+    db.tables.orders![0]!.status = "awaiting_confirmation";
+    db.tables.orders![0]!.delivery_lang_choice = "all";
+    db.tables.order_items = [
+      {
+        id: "it-1",
+        order_id: 9,
+        product_id: null,
+        name_snapshot: "Игра",
+        material_files_by_lang: {
+          ru: [{ path: null, name: null, url: "https://example.com/ru.pdf" }],
+          kk: [{ path: null, name: null, url: "https://example.com/kk.pdf" }],
+        },
+        delivered_language: "ru",
+      },
+    ];
+    const ctx = {
+      tenant: { id: BOT, modules: { multi_language: true }, settings: {} },
+      db,
+    } as unknown as TenantContext;
+    const sent: string[] = [];
+    await deliverOrder(ctx, 9, async (item, files) => {
+      sent.push(`${String(item.name_snapshot)}:${files.map((f) => f.url).join(",")}`);
+      return "sent";
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("kk.pdf");
+    expect(sent[0]).not.toContain("ru.pdf");
+  });
+});

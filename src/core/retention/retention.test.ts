@@ -18,6 +18,8 @@ const {
   pruneReceiptChecks,
   pruneRateLimits,
   BATCH,
+  TWO_STEP_EXPIRED_NOTE,
+  expireTwoStepPending,
   pruneSignupChallenges,
   pruneZernioLogs,
   runRetention,
@@ -750,4 +752,82 @@ describe("упавшее чтение перед удалением (Т3)", () =
       await expect(run()).rejects.toBeInstanceOf(ServerFailure);
       expect(JSON.stringify(real.tables)).toBe(before);
     });
+});
+
+describe("журнал Zernio на живом объёме (29.11: чистка падала по таймауту)", () => {
+  /** Сортировка выбора по created_at заставляла базу читать все старые строки: 12,8 с при пределе 8 с. */
+  const noOrderOnLogs = () => {
+    const from = db.from.bind(db);
+    db.from = ((table: string) => {
+      const q = from(table as never);
+      if (table === "zernio_logs")
+        (q as unknown as { order: () => never }).order = () => {
+          throw new Error("ORDER BY в выборе zernio_logs: на живой базе statement timeout");
+        };
+      return q;
+    }) as typeof db.from;
+  };
+
+  it("выбор порции идёт без сортировки, а старое всё равно уходит, свежее и чужое остаётся", async () => {
+    noOrderOnLogs();
+    db.tables.zernio_logs = [
+      { id: "old-1", bot_id: "b", status: "processed", created_at: daysAgo(45) },
+      { id: "old-2", bot_id: "b", status: "ignored", created_at: daysAgo(31) },
+      { id: "old-fail", bot_id: "b", status: "failed", created_at: daysAgo(200) },
+      { id: "fresh", bot_id: "b", status: "processed", created_at: daysAgo(2) },
+      { id: "other", bot_id: "v1", status: "processed", created_at: daysAgo(45) },
+    ];
+    expect(await pruneZernioLogs(NOW, ["b"])).toEqual({ deleted: 3, done: true });
+    expect(db.tables.zernio_logs!.map((r) => r.id)).toEqual(["fresh", "other"]);
+  });
+
+  it("зависшее второе сообщение «двух ступеней» старше недели закрывается, свежее ждёт ответа", async () => {
+    noOrderOnLogs();
+    const row = (id: string, bot: string, status: string, days: number) => ({
+      id,
+      bot_id: bot,
+      event_type: "two_step_dm_pending",
+      status,
+      error_message: null,
+      created_at: daysAgo(days),
+    });
+    db.tables.zernio_logs = [
+      row("stale", "b", "pending", 10),
+      row("stale-claim", "b", "processing", 9),
+      row("waiting", "b", "pending", 2),
+      row("sent", "b", "processed", 10),
+      row("foreign", "v1", "pending", 10),
+    ];
+    expect(await expireTwoStepPending(NOW, ["b"])).toEqual({ deleted: 2, done: true });
+    const by = Object.fromEntries(db.tables.zernio_logs!.map((r) => [r.id, r]));
+    expect(by.stale).toMatchObject({ status: "ignored", error_message: TWO_STEP_EXPIRED_NOTE });
+    expect(by["stale-claim"]).toMatchObject({ status: "ignored" });
+    expect(by.waiting).toMatchObject({ status: "pending", error_message: null });
+    expect(by.sent).toMatchObject({ status: "processed" });
+    expect(by.foreign).toMatchObject({ status: "pending" });
+  });
+
+  it("ночной проход: месячной давности «две ступени» закрываются и уходят из журнала за один запуск", async () => {
+    directory = [{ id: "b", settings: { served_by: "v2" } }];
+    db.tables.zernio_logs = [
+      {
+        id: "month-old",
+        bot_id: "b",
+        event_type: "two_step_dm_pending",
+        status: "pending",
+        created_at: daysAgo(40),
+      },
+      {
+        id: "week-old",
+        bot_id: "b",
+        event_type: "two_step_dm_pending",
+        status: "pending",
+        created_at: daysAgo(8),
+      },
+    ];
+    const out = await runRetention(NOW, 5_000);
+    expect(out.two_step_expired).toEqual({ deleted: 2, done: true });
+    expect(out.zernio_logs).toEqual({ deleted: 1, done: true });
+    expect(db.tables.zernio_logs!.map((r) => [r.id, r.status])).toEqual([["week-old", "ignored"]]);
+  });
 });

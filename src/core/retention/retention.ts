@@ -133,7 +133,12 @@ export async function pruneZernioLogs(now = Date.now(), scope?: Scope): Promise<
     .in("status", ["processed", "ignored"])
     .lt("created_at", cutoff(RETENTION.zernioLogsDays, now));
   if (scope) q1 = q1.in("bot_id", [...scope]);
-  const { data: settled, error } = await q1.order("created_at", { ascending: true }).limit(BATCH);
+  // Без ORDER BY намеренно: удаляется всё, что попало под условие, страниц нет.
+  // С сортировкой по created_at база читала все старые строки клиентов (64 тыс.
+  // на 29.11), сортировала их и падала по statement timeout (8 с) каждую ночь —
+  // журнал не чистился с ноября и вырос до 340 МБ из 448. Без неё индекс
+  // (bot_id, status, created_at) отдаёт первую порцию и останавливается (~1 с).
+  const { data: settled, error } = await q1.limit(BATCH);
   if (error) throw serverFailure(`zernio_logs: ${error.message}`);
   const ids = (settled ?? []).map((r) => r.id);
   if (ids.length < BATCH) {
@@ -168,13 +173,47 @@ export async function pruneZernioLogs(now = Date.now(), scope?: Scope): Promise<
       .neq("event_type", "market.report")
       .lt("created_at", cutoff(RETENTION.zernioLogsStaleDays, now));
     if (scope) q2 = q2.in("bot_id", [...scope]);
-    const { data: stale, error: e2 } = await q2
-      .order("created_at", { ascending: true })
-      .limit(BATCH - ids.length);
+    const { data: stale, error: e2 } = await q2.limit(BATCH - ids.length);
     if (e2) throw serverFailure(`zernio_logs: ${e2.message}`);
     ids.push(...(stale ?? []).map((r) => r.id));
   }
   await deleteIds("zernio_logs", ids);
+  return { deleted: ids.length, done: ids.length < BATCH };
+}
+
+/**
+ * Вторые сообщения «двух ступеней», так и не ушедшие: покупатель не ответил.
+ * Код ждёт ответа сутки (PENDING_TWO_STEP_MS), источник заказа ищется за 72 часа
+ * (core/orders/origin), а строка висела в `pending` навсегда — 8 894 таких на
+ * 29.11, и чистка их не трогала (незавершённые хранятся 180 дней). Через неделю
+ * строка закрывается как `ignored` с причиной и уходит обычной чисткой через 30 дней.
+ * Закрытие условное (статус всё ещё pending/processing): строку, которую в эту
+ * секунду забрал «+» покупателя, не трогаем.
+ */
+export const TWO_STEP_EXPIRE_DAYS = 7;
+export const TWO_STEP_EXPIRED_NOTE = "expired: buyer did not reply";
+
+export async function expireTwoStepPending(now = Date.now(), scope?: Scope): Promise<PruneResult> {
+  if (scope && scope.length === 0) return none;
+  const db = serviceDb();
+  let q = db
+    .from("zernio_logs")
+    .select("id")
+    .eq("event_type", "two_step_dm_pending")
+    .in("status", ["pending", "processing"])
+    .lt("created_at", cutoff(TWO_STEP_EXPIRE_DAYS, now));
+  if (scope) q = q.in("bot_id", [...scope]);
+  const { data, error } = await q.limit(BATCH);
+  if (error) throw serverFailure(`zernio_logs: ${error.message}`);
+  const ids = (data ?? []).map((r) => r.id);
+  for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
+    const { error: e2 } = await db
+      .from("zernio_logs")
+      .update({ status: "ignored", error_message: TWO_STEP_EXPIRED_NOTE })
+      .in("id", ids.slice(i, i + DELETE_CHUNK))
+      .in("status", ["pending", "processing"]);
+    if (e2) throw serverFailure(`zernio_logs: ${e2.message}`);
+  }
   return { deleted: ids.length, done: ids.length < BATCH };
 }
 
@@ -508,6 +547,8 @@ export async function runRetention(
   const all: readonly string[] = scope ?? [];
   const parts: Scope[] = all.length > IN_CHUNK ? chunksOf(all, IN_CHUNK) : [all];
   const jobs: Record<string, (n: number, s: Scope) => Promise<PruneResult>> = {
+    // Сначала закрыть зависшие «две ступени», потом чистить журнал.
+    two_step_expired: (n, s) => expireTwoStepPending(n, s),
     zernio_logs: (n, s) => pruneZernioLogs(n, s),
     // Без клиента (bot_id пуст) — только строки v2_unmatched, своё событие v2.
     zernio_unmatched: (n) => pruneZernioUnmatched(n),
