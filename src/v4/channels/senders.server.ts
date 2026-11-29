@@ -27,44 +27,57 @@ function markup(message: Outbound) {
   return { inline_keyboard: [message.buttons.map(telegramButton)] };
 }
 
+function messageIdOf(r: TgResult): string | null {
+  const id = (r.result as { message_id?: number } | undefined)?.message_id;
+  return typeof id === "number" ? String(id) : null;
+}
+
 /**
  * Карточка в Telegram: фото и подпись, либо правка того же сообщения.
  * Правку отвергли — новое сообщение. Обрыв и 5xx вторым сообщением не закрываем.
+ * Номер сообщения нужен, чтобы следующий ход правил ту же карточку.
  */
-export async function sendTelegramCard(api: TelegramApi, message: Outbound): Promise<SendOutcome> {
+export async function postTelegramCard(
+  api: TelegramApi,
+  message: Outbound,
+): Promise<{ outcome: SendOutcome; messageId: string | null }> {
   const keys = markup(message);
-  const fresh = async (): Promise<SendOutcome> => {
-    if (message.photoUrl) {
-      return telegramOutcome(
-        await api.call("sendPhoto", {
+  const fresh = async (): Promise<{ outcome: SendOutcome; messageId: string | null }> => {
+    const sent = message.photoUrl
+      ? await api.call("sendPhoto", {
           chat_id: message.chatId,
           photo: message.photoUrl,
           caption: message.text,
           ...(keys ? { reply_markup: keys } : {}),
-        }),
-      );
-    }
-    return telegramOutcome(
-      await api.call("sendMessage", {
-        chat_id: message.chatId,
-        text: message.text,
-        ...(keys ? { reply_markup: keys } : {}),
-        link_preview_options: { is_disabled: true },
-      }),
-    );
+        })
+      : await api.call("sendMessage", {
+          chat_id: message.chatId,
+          text: message.text,
+          ...(keys ? { reply_markup: keys } : {}),
+          link_preview_options: { is_disabled: true },
+        });
+    const outcome = telegramOutcome(sent);
+    return { outcome, messageId: outcome === "sent" ? messageIdOf(sent) : null };
   };
   if (!message.editMessageId) return fresh();
-  const edited = telegramOutcome(
-    await api.call(message.photoUrl ? "editMessageCaption" : "editMessageText", {
-      chat_id: message.chatId,
-      message_id: message.editMessageId,
-      ...(message.photoUrl ? { caption: message.text } : { text: message.text }),
-      ...(keys ? { reply_markup: keys } : {}),
-      ...(!message.photoUrl ? { link_preview_options: { is_disabled: true } } : {}),
-    }),
-  );
-  if (afterEdit(edited) === "keep") return edited;
+  const editedRaw = await api.call(message.photoUrl ? "editMessageCaption" : "editMessageText", {
+    chat_id: message.chatId,
+    message_id: message.editMessageId,
+    ...(message.photoUrl ? { caption: message.text } : { text: message.text }),
+    ...(keys ? { reply_markup: keys } : {}),
+    ...(!message.photoUrl ? { link_preview_options: { is_disabled: true } } : {}),
+  });
+  const edited = telegramOutcome(editedRaw);
+  if (afterEdit(edited) === "keep")
+    return {
+      outcome: edited,
+      messageId: edited === "failed" ? null : message.editMessageId,
+    };
   return fresh();
+}
+
+export async function sendTelegramCard(api: TelegramApi, message: Outbound): Promise<SendOutcome> {
+  return (await postTelegramCard(api, message)).outcome;
 }
 
 export function zernioOutcome(r: SendResult): SendOutcome {

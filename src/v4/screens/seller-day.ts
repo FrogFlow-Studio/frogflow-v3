@@ -94,10 +94,13 @@ function word(
   return map[key]?.[lang] ?? key;
 }
 
-/** После двоеточия — логин. Голая роль в строке не остаётся, если логин есть. */
+const BARE_ROLE = new Set(["seller", "operator", "buyer", "panel", "telegram"]);
+
+/** После двоеточия — логин. Голая роль в строке не остаётся. */
 function person(by: string): string {
   const i = by.indexOf(":");
   if (i > 0 && i < by.length - 1) return by.slice(i + 1);
+  if (BARE_ROLE.has(by)) return "—";
   return by;
 }
 

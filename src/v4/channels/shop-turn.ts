@@ -199,7 +199,7 @@ async function openProduct(
   const lang = input.memory.draft.lang ?? "ru";
   input.memory.offerId = made.offer.offerId;
   input.memory.orderId = null;
-  input.memory.draft = emptyDraft();
+  input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
   return show(
@@ -352,6 +352,8 @@ export async function shopTurn(
     memory.handoff = false;
     await buyerOf(db, input);
     const lang = await spokenLang(db, input);
+    if (!memory.draft.lang && (lang === "ru" || lang === "kk" || lang === "en" || lang === "uz"))
+      memory.draft.lang = lang;
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,

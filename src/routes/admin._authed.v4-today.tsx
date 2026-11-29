@@ -261,13 +261,13 @@ function OrderRow({ order }: { order: DeskOrder }) {
     if (!r.ok) setNote(r.code);
     await router.invalidate();
   });
-  const line = sellerOrderLine(order, shop.locale);
+  const line = order.sheet || sellerOrderLine(order, shop.locale);
   if (!order.nextStep || !canEdit(shop.role)) {
-    return <li>{line}</li>;
+    return <li className="whitespace-pre-line">{line}</li>;
   }
   return (
     <li className="flex flex-wrap items-center justify-between gap-2">
-      <span>{line}</span>
+      <span className="whitespace-pre-line">{line}</span>
       <button
         type="button"
         className="btn-secondary"

@@ -1,0 +1,266 @@
+import { readFileSync } from "node:fs";
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { V4Db } from "../core/db";
+import { pgliteV4, v4Db } from "../test/pg";
+import type { CheckoutShop } from "./checkout-card";
+import {
+  postCard,
+  runShopHook,
+  shopWebhook,
+  telegramShopEvent,
+  zernioShopEvent,
+} from "./shop-hook";
+import type { Delivery } from "./card";
+
+/**
+ * Ход из вебхука. Откуда: план 7 декабря. Магазин v2 сюда не входит.
+ * Повтор события и проигравшая версия памяти вторую карточку не шлют.
+ */
+
+const A = "a7a7a7a7-0000-4000-8000-000000000071";
+const shop: CheckoutShop = {
+  physical: false,
+  flowers: false,
+  countries: [
+    { id: "KZ", label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" } },
+  ],
+  payMethods: [
+    { id: "transfer", label: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" } },
+  ],
+  zones: [],
+  dates: [],
+  minDate: "2026-12-07",
+};
+
+let pg: PGlite;
+let productId = "";
+const db = () => pgliteV4(pg, { botId: A });
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [A]);
+  productId = (
+    await pg.query<{ id: string }>(
+      "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Палитра', 'file', 5000) returning id",
+      [A],
+    )
+  ).rows[0]!.id;
+}, 60_000);
+afterAll(async () => pg.close());
+
+function poster() {
+  const calls: { text: string; buttons: string[]; edit?: string }[] = [];
+  const send = async (message: {
+    text: string;
+    buttons: { label: string }[];
+    editMessageId?: string;
+  }) => {
+    calls.push({
+      text: message.text,
+      buttons: message.buttons.map((b) => b.label),
+      ...(message.editMessageId ? { edit: message.editMessageId } : {}),
+    });
+    return { outcome: "sent" as const, messageId: "m1" };
+  };
+  return { calls, send };
+}
+
+describe("вебхук карточки", () => {
+  it("магазин v2 остаётся на прежнем пути, v4 зовёт ход", () => {
+    expect(shopWebhook("v2")).toBe(false);
+    expect(shopWebhook("v4")).toBe(true);
+    expect(shopWebhook(undefined)).toBe(false);
+    const telegram = readFileSync("src/routes/api/telegram.$botId.ts", "utf8");
+    expect(telegram.indexOf("payLane")).toBeLessThan(telegram.indexOf("handleTelegramUpdate"));
+    const zernio = readFileSync("src/channels/zernio/intake.server.ts", "utf8");
+    expect(zernio.indexOf('payLane(found.tenant.settings.served_by) === "v4"')).toBeLessThan(
+      zernio.indexOf('found.tenant.settings.served_by !== "v2"'),
+    );
+    expect(zernioShopEvent({ event: "comment.received", id: "c1" })).toBeNull();
+    expect(
+      zernioShopEvent({
+        id: "z1",
+        event: "message.received",
+        message: { platform: "instagram", text: "хочу", sender: { id: "ig" } },
+      })?.channel,
+    ).toBe("instagram");
+    expect(
+      zernioShopEvent({
+        id: "z2",
+        event: "message.received",
+        message: {
+          platform: "whatsapp",
+          sender: { id: "wa" },
+          metadata: { buttonPayload: "open:1" },
+        },
+      })?.tap,
+    ).toEqual({ kind: "button", data: "open:1" });
+  });
+
+  it("старт пишет память и одну карточку, повтор того же события молчит", async () => {
+    await db().call("touch_buyer", {
+      p_bot_id: A,
+      p_channel: "telegram",
+      p_external_id: "7",
+      p_language: "kk",
+      p_country: "KZ",
+    });
+    const out = poster();
+    const first = await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: { eventId: "1", channel: "telegram", chatId: "7", tap: { kind: "start" } },
+      send: out.send,
+    });
+    expect(first.duplicate).toBe(false);
+    expect(first.sent).toBe(true);
+    expect(out.calls).toHaveLength(1);
+    expect(out.calls[0]!.text).toContain("Палитра");
+    expect(out.calls[0]!.text).not.toMatch(/напишите/);
+    const again = await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: { eventId: "1", channel: "telegram", chatId: "7", tap: { kind: "start" } },
+      send: out.send,
+    });
+    expect(again.duplicate).toBe(true);
+    expect(out.calls).toHaveLength(1);
+    const memory = await pg.query<{ shop_memory: { messageId: string }; shop_rev: number }>(
+      "select shop_memory, shop_rev from v4.buyer_channels where external_id = '7'",
+    );
+    expect(memory.rows[0]!.shop_memory.messageId).toBe("m1");
+    expect(memory.rows[0]!.shop_rev).toBeGreaterThan(0);
+    const orders = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where bot_id = $1",
+      [A],
+    );
+    expect(orders.rows[0]!.n).toBe(0);
+    const opened = await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: {
+        eventId: "2",
+        channel: "telegram",
+        chatId: "7",
+        tap: { kind: "button", data: `open:${productId}` },
+      },
+      send: out.send,
+    });
+    expect(opened.sent).toBe(true);
+    expect(out.calls.at(-1)!.buttons).toContain("Сатып алу");
+  });
+
+  it("голос и реакция заказ не создают", async () => {
+    const before = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where bot_id = $1",
+      [A],
+    );
+    const out = poster();
+    await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: telegramShopEvent({ update_id: 3, message: { chat: { id: 7 }, voice: {} } })!,
+      send: out.send,
+    });
+    await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: telegramShopEvent({
+        update_id: 4,
+        message_reaction: { chat: { id: 7 } },
+      })!,
+      send: out.send,
+    });
+    const after = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where bot_id = $1",
+      [A],
+    );
+    expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
+    expect(out.calls.some((c) => c.text.includes("Дауыс"))).toBe(true);
+    expect(out.calls.filter((c) => c.text.includes("Дауыс"))).toHaveLength(1);
+  });
+
+  it("две записи одной версии: вторая карточку не шлёт", async () => {
+    await db().call("touch_buyer", {
+      p_bot_id: A,
+      p_channel: "telegram",
+      p_external_id: "8",
+      p_country: "KZ",
+    });
+    const memory = {
+      messageId: null,
+      page: 0,
+      draft: {},
+      offerId: null,
+      orderId: null,
+      buyerId: null,
+      handoff: false,
+    };
+    const won = await db().call("save_shop_memory", {
+      p_bot_id: A,
+      p_channel: "telegram",
+      p_external_id: "8",
+      p_memory: memory,
+      p_rev: 0,
+    });
+    const lost = await db().call("save_shop_memory", {
+      p_bot_id: A,
+      p_channel: "telegram",
+      p_external_id: "8",
+      p_memory: { ...memory, page: 1 },
+      p_rev: 0,
+    });
+    expect(won[0]?.state).toBe("saved");
+    expect(lost[0]?.state).toBe("lost");
+    const kept = await pg.query<{ page: number }>(
+      "select (shop_memory->>'page')::int page from v4.buyer_channels where external_id = '8'",
+    );
+    expect(kept.rows[0]!.page).toBe(0);
+
+    let saves = 0;
+    const racing: V4Db = {
+      async call(fn, args) {
+        if (fn === "save_shop_memory" && saves === 0) {
+          saves += 1;
+          await db().call(fn, args);
+          return db().call(fn, args);
+        }
+        return db().call(fn, args);
+      },
+    };
+    const out = poster();
+    const turn = await runShopHook(racing, {
+      botId: A,
+      shop,
+      event: { eventId: "race", channel: "telegram", chatId: "8", tap: { kind: "start" } },
+      send: out.send,
+    });
+    expect(turn.lost).toBe(true);
+    expect(out.calls).toHaveLength(0);
+  });
+
+  it("правку отвергли — одно новое сообщение, обрыв вторым не закрываем", async () => {
+    const failed: Delivery = {
+      op: "edit",
+      messageId: "m1",
+      card: { screen: "catalog", text: "1/1", buttons: [] },
+    };
+    const calls: string[] = [];
+    const posted = await postCard(failed, "7", async (message) => {
+      calls.push(message.editMessageId ? "edit" : "send");
+      return {
+        outcome: message.editMessageId ? "failed" : "sent",
+        messageId: message.editMessageId ? null : "m2",
+      };
+    });
+    expect(calls).toEqual(["edit", "send"]);
+    expect(posted.messageId).toBe("m2");
+    const lostCalls: string[] = [];
+    await postCard(failed, "7", async (message) => {
+      lostCalls.push(message.editMessageId ? "edit" : "send");
+      return { outcome: "unknown", messageId: null };
+    });
+    expect(lostCalls).toEqual(["edit"]);
+  });
+});
