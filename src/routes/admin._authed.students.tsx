@@ -1,6 +1,14 @@
 import { HelpTip } from "@/app/admin/help-panel";
 import { CourseFunnel } from "@/app/admin/course-funnel";
-import { v4HomeworkFn, v4QuizFn, v4SchoolFn } from "@/app/admin/v4-school.functions";
+import {
+  v4CertificateFn,
+  v4ExtendFn,
+  v4HomeworkFn,
+  v4PauseFn,
+  v4QuizFn,
+  v4SchoolFn,
+  v4StudentFn,
+} from "@/app/admin/v4-school.functions";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { schoolStudentsFn } from "@/app/admin/courses.functions";
@@ -170,6 +178,10 @@ function SchoolDesk({ text, lang }: { text: string; lang: string }) {
   const copy = schoolDeskText(lang);
   const [buyerId, setBuyerId] = useState("");
   const [lessonId, setLessonId] = useState("");
+  const [productId, setProductId] = useState("");
+  const [holder, setHolder] = useState("");
+  const [accessId, setAccessId] = useState("");
+  const [endsAt, setEndsAt] = useState("");
   const [body, setBody] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const homework = useAction(async () => {
@@ -179,6 +191,34 @@ function SchoolDesk({ text, lang }: { text: string; lang: string }) {
   const quiz = useAction(async () => {
     const r = await v4QuizFn({ data: { buyerId, lessonId } });
     setNote(r.ok ? "ok" : r.code);
+  });
+  const pause = useAction(async () => {
+    const r = await v4PauseFn({ data: { buyerId, lessonId } });
+    setNote(r.ok ? copy.pause : r.code);
+  });
+  const paper = useAction(async () => {
+    const r = await v4CertificateFn({
+      data: {
+        buyerId,
+        productId,
+        holder,
+        lang: lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru",
+      },
+    });
+    setNote(r.ok ? r.value : r.code);
+  });
+  const extend = useAction(async () => {
+    const r = await v4ExtendFn({ data: { accessId, endsAt } });
+    setNote(r.ok ? r.value : r.code);
+  });
+  const student = useAction(async () => {
+    const view = await v4StudentFn({
+      data: {
+        buyerId,
+        lang: lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru",
+      },
+    });
+    setNote(view.state === "ready" ? view.text : view.state);
   });
   return (
     <Card title={copy.title}>
@@ -218,6 +258,62 @@ function SchoolDesk({ text, lang }: { text: string; lang: string }) {
           onClick={() => void quiz.run().catch(() => {})}
         >
           {copy.quiz}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={pause.busy}
+          onClick={() => void pause.run().catch(() => {})}
+        >
+          {copy.pause}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={student.busy}
+          onClick={() => void student.run().catch(() => {})}
+        >
+          {copy.student}
+        </button>
+        <input
+          value={productId}
+          onChange={(e) => setProductId(e.target.value)}
+          placeholder="product"
+          className="rounded border px-2 py-1 text-sm"
+        />
+        <input
+          value={holder}
+          onChange={(e) => setHolder(e.target.value)}
+          placeholder={copy.certificate}
+          className="rounded border px-2 py-1 text-sm"
+        />
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={paper.busy}
+          onClick={() => void paper.run().catch(() => {})}
+        >
+          {copy.certificate}
+        </button>
+        <input
+          value={accessId}
+          onChange={(e) => setAccessId(e.target.value)}
+          placeholder="access"
+          className="rounded border px-2 py-1 text-sm"
+        />
+        <input
+          value={endsAt}
+          onChange={(e) => setEndsAt(e.target.value)}
+          placeholder={copy.extend}
+          className="rounded border px-2 py-1 text-sm"
+        />
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={extend.busy}
+          onClick={() => void extend.run().catch(() => {})}
+        >
+          {copy.extend}
         </button>
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </form>

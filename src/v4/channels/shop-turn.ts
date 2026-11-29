@@ -8,7 +8,7 @@ import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { orderMoney, submitReceiptFile } from "../core/money/money";
+import { closeOrder, orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { createOffer, pressBuy } from "../seller/offers";
 import {
@@ -444,6 +444,16 @@ export async function shopTurn(
   if (data === "back" && !draftStarted(memory.draft)) {
     memory.offerId = memory.orderId ? memory.offerId : null;
     return catalog(db, input.botId, input.channel, memory);
+  }
+  if (data === "cancel" && memory.orderId) {
+    await closeOrder(db, {
+      botId: input.botId,
+      orderId: memory.orderId,
+      status: "cancelled",
+      reason: "buyer",
+      by: `buyer:${input.chatId}`,
+    });
+    return orderFace(db, input.botId, input.channel, memory);
   }
   if (data === "human") {
     await buyerOf(db, input);

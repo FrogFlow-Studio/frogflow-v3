@@ -31,6 +31,14 @@ export const v4HomeworkFn = createServerFn({ method: "POST" })
     return submitV4Homework(ctx, { ...data, by });
   });
 
+/** Подпись журнала собирает сервер. Браузер строку `seller:` не присылает. */
+async function sellerBy(): Promise<string> {
+  const guards = await import("@/app/auth/guards.server");
+  const actor = await guards.adminActor();
+  const name = actor.startsWith("admin:") ? actor.slice(6) : actor;
+  return `seller:${name}`;
+}
+
 /** Сброс теста. Пишет только существующий SQL. */
 export const v4QuizFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
@@ -39,5 +47,54 @@ export const v4QuizFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
     const { resetV4Quiz } = await import("./v4-school.server");
-    return resetV4Quiz(ctx, data);
+    return resetV4Quiz(ctx, { ...data, by: await sellerBy() });
+  });
+
+/** Пауза теста. Та же дверь, что у сброса. */
+export const v4PauseFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ buyerId: z.string().uuid(), lessonId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const { pauseV4Quiz } = await import("./v4-school.server");
+    return pauseV4Quiz(ctx, { ...data, by: await sellerBy() });
+  });
+
+/** Карточка ученика: имя, уроки, срок, язык. Новую строку не создаёт. */
+export const v4StudentFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ buyerId: z.string().uuid(), lang }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const { loadV4Student } = await import("./v4-school.server");
+    return loadV4Student(ctx, data);
+  });
+
+/** Сертификат один на ученика и курс. Второе открытие вторую грамоту не пишет. */
+export const v4CertificateFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        buyerId: z.string().uuid(),
+        productId: z.string().uuid(),
+        holder: z.string().trim().min(1).max(120),
+        lang,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const { issueV4Certificate } = await import("./v4-school.server");
+    return issueV4Certificate(ctx, data);
+  });
+
+/** Продление пишет новую строку доступа. Срок присылает форма, подпись — нет. */
+export const v4ExtendFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ accessId: z.string().uuid(), endsAt: z.string().datetime() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const { extendV4Access } = await import("./v4-school.server");
+    return extendV4Access(ctx, { ...data, by: await sellerBy() });
   });
