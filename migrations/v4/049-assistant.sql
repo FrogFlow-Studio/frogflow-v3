@@ -123,21 +123,59 @@ returns jsonb language sql stable security invoker set search_path = v4, pg_temp
   where exists (select 1 from s)
 $$;
 
+-- Откат (2А.8 п.2): «Откатить» берёт запись журнала условной записью — undone_at
+-- ставит только первый, и только у сделанного действия моложе 7 дней. Второе
+-- нажатие и два окна сразу второго отката не сделают. Откат не удался — отметку снимают.
+create or replace function v4.assistant_claim_undo(p_bot_id uuid, p_log_id bigint, p_now timestamptz default now())
+returns jsonb language sql security invoker set search_path = v4, pg_temp as $$
+  with u as (
+    update v4.assistant_log set undone_at = p_now
+    where bot_id = p_bot_id and id = p_log_id and undone_at is null and result = 'ok'
+      and created_at > p_now - interval '7 days'
+    returning action, input, output, before)
+  select to_jsonb(u) from u
+$$;
+
+create or replace function v4.assistant_unclaim_undo(p_bot_id uuid, p_log_id bigint)
+returns boolean language sql security invoker set search_path = v4, pg_temp as $$
+  with u as (update v4.assistant_log set undone_at = null
+             where bot_id = p_bot_id and id = p_log_id returning 1)
+  select exists (select 1 from u)
+$$;
+
+-- Последние действия помощника в магазине за 7 дней (для «что ты сделал» и отката).
+create or replace function v4.assistant_recent(p_bot_id uuid, p_limit integer default 10, p_now timestamptz default now())
+returns table (id bigint, actor text, action text, input jsonb, result text, created_at timestamptz, undone_at timestamptz)
+language sql stable security invoker set search_path = v4, pg_temp as $$
+  select l.id, l.actor, l.action, l.input, l.result, l.created_at, l.undone_at
+  from v4.assistant_log l
+  where l.bot_id = p_bot_id and l.created_at > p_now - interval '7 days'
+  order by l.created_at desc, l.id desc
+  limit least(greatest(coalesce(p_limit, 10), 1), 50)
+$$;
+
 revoke all on function
   v4.assistant_note(uuid, text, text, text, text, jsonb, text, jsonb, jsonb),
   v4.assistant_say(uuid, text, text, text),
   v4.assistant_history(uuid, text, integer),
-  v4.shop_brief(uuid, timestamptz)
+  v4.shop_brief(uuid, timestamptz),
+  v4.assistant_claim_undo(uuid, bigint, timestamptz),
+  v4.assistant_unclaim_undo(uuid, bigint),
+  v4.assistant_recent(uuid, integer, timestamptz)
   from public, anon, authenticated;
 grant execute on function
   v4.assistant_note(uuid, text, text, text, text, jsonb, text, jsonb, jsonb),
   v4.assistant_say(uuid, text, text, text),
   v4.assistant_history(uuid, text, integer),
-  v4.shop_brief(uuid, timestamptz)
+  v4.shop_brief(uuid, timestamptz),
+  v4.assistant_claim_undo(uuid, bigint, timestamptz),
+  v4.assistant_unclaim_undo(uuid, bigint),
+  v4.assistant_recent(uuid, integer, timestamptz)
   to service_role, tenant_bot;
 
--- Проверка (должна вернуть 4 и 2):
+-- Проверка (должна вернуть 7 и 2):
 -- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
---  where n.nspname = 'v4' and p.proname in ('assistant_note', 'assistant_say', 'assistant_history', 'shop_brief');
+--  where n.nspname = 'v4' and p.proname in ('assistant_note', 'assistant_say', 'assistant_history', 'shop_brief',
+--    'assistant_claim_undo', 'assistant_unclaim_undo', 'assistant_recent');
 -- select count(*) from information_schema.tables where table_schema = 'v4'
 --  and table_name in ('assistant_log', 'assistant_messages');

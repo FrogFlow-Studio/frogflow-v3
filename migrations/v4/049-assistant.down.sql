@@ -1,4 +1,7 @@
 -- Откат 049: функции и таблицы помощника (журнал и память разговора удаляются).
+drop function if exists v4.assistant_recent(uuid, integer, timestamptz);
+drop function if exists v4.assistant_unclaim_undo(uuid, bigint);
+drop function if exists v4.assistant_claim_undo(uuid, bigint, timestamptz);
 drop function if exists v4.shop_brief(uuid, timestamptz);
 drop function if exists v4.assistant_history(uuid, text, integer);
 drop function if exists v4.assistant_say(uuid, text, text, text);

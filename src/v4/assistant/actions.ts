@@ -1,7 +1,15 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
 import type { V4Db } from "../core/db";
-import { ORDER_FILTERS, listProducts, ordersPage, type OrderFilter } from "../core/platform";
+import { lastFulfillmentStep, nextFulfillmentStep } from "../core/depth";
+import {
+  ORDER_FILTERS,
+  advanceFulfillment,
+  listProducts,
+  ordersPage,
+  saveProduct,
+  type OrderFilter,
+} from "../core/platform";
 import { createPromo, listPromos, setPromoActive } from "../core/promo";
 import { setTracking } from "../core/tracking";
 
@@ -26,6 +34,14 @@ export type AssistantAction = {
   write: boolean;
   confirm?: boolean;
   run: (ctx: ActionCtx, input: Record<string, unknown>) => Promise<ActionOutcome>;
+  /**
+   * Откат из журнала (2А.8 п.2): вернуть «было». Нет — действие не откатывается
+   * (сообщение покупателю уже ушло). true — вернули.
+   */
+  undo?: (
+    ctx: ActionCtx,
+    entry: { input: unknown; output: unknown; before: unknown },
+  ) => Promise<boolean>;
 };
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -144,6 +160,11 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         ? { ok: true, data: { id: r.id, code: code.toUpperCase() } }
         : { ok: false, reason: r.reason };
     },
+    // Созданный код не удаляется (по нему могли быть заказы) — выключается.
+    undo: async (ctx, e) => {
+      const id = num((e.output as { id?: unknown } | null)?.id);
+      return id ? setPromoActive(ctx.db, { botId: ctx.botId, id, active: false }) : false;
+    },
   },
   {
     name: "set_promo_active",
@@ -170,6 +191,15 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
             before: { code: promo.code, active: promo.active },
           }
         : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { code?: unknown; active?: unknown } | null;
+      const code = str(before?.code);
+      const promo = code
+        ? (await listPromos(ctx.db, ctx.botId)).find((p) => p.code === code)
+        : null;
+      if (!promo || typeof before?.active !== "boolean") return false;
+      return setPromoActive(ctx.db, { botId: ctx.botId, id: promo.id, active: before.active });
     },
   },
   {
@@ -204,7 +234,180 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         : { ok: false, reason: r.code };
     },
   },
+  {
+    name: "advance_order",
+    description:
+      "Перевести физический заказ на следующий шаг выдачи (принят → собирается → готов → передан), как кнопка на «Заказах».",
+    input: {
+      type: "object",
+      properties: { order_no: { type: "integer", minimum: 1 } },
+      required: ["order_no"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const no = num(input.order_no);
+      if (!no) return { ok: false, reason: "bad_input" };
+      const order = await orderByNo(ctx, Math.trunc(no));
+      if (!order) return { ok: false, reason: "not_found" };
+      if (!order.physical) return { ok: false, reason: "not_physical" };
+      const last = await lastFulfillmentStep(ctx.db, { botId: ctx.botId, orderId: order.orderId });
+      const next = nextFulfillmentStep(last);
+      if (!next) return { ok: false, reason: "bad_step" };
+      const r = await advanceFulfillment(ctx.db, {
+        botId: ctx.botId,
+        orderId: order.orderId,
+        step: next,
+        by: ctx.actor,
+      });
+      return r.ok
+        ? { ok: true, data: { order_no: order.no, step: r.value }, before: { step: last } }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "add_product",
+    description:
+      "Добавить товар: название, вид (file — файл или курс, club — доступ в клуб на срок), цена в целых деньгах валюты магазина, описание.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        kind: { type: "string", enum: ["file", "club"] },
+        price: { type: "number", minimum: 0 },
+        description: { type: "string" },
+      },
+      required: ["title", "kind", "price"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      const price = num(input.price);
+      const kind = input.kind === "club" ? "club" : input.kind === "file" ? "file" : null;
+      if (!title || price == null || price < 0 || !kind) return { ok: false, reason: "bad_input" };
+      const r = await saveProduct(ctx.db, {
+        botId: ctx.botId,
+        title,
+        kind,
+        priceMinor: Math.round(price * 100),
+        description: str(input.description),
+      });
+      return r.ok
+        ? { ok: true, data: { product_id: r.value, title } }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "set_product_price",
+    description:
+      "Сменить цену товара (по точному названию из list_products), цена в целых деньгах.",
+    input: {
+      type: "object",
+      properties: { title: { type: "string" }, price: { type: "number", minimum: 0 } },
+      required: ["title", "price"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      const price = num(input.price);
+      if (!title || price == null || price < 0) return { ok: false, reason: "bad_input" };
+      const matches = (await listProducts(ctx.db, ctx.botId)).filter(
+        (p) => p.title.toLowerCase() === title.toLowerCase(),
+      );
+      if (matches.length !== 1)
+        return { ok: false, reason: matches.length ? "ambiguous" : "not_found" };
+      const p = matches[0]!;
+      const r = await saveProduct(ctx.db, {
+        botId: ctx.botId,
+        productId: p.id,
+        title: p.title,
+        kind: p.kind === "club" ? "club" : "file",
+        priceMinor: Math.round(price * 100),
+        description: p.description,
+        trackStock: p.trackStock,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { title: p.title, price_minor: Math.round(price * 100) },
+            before: { product_id: p.id, price_minor: p.priceMinor },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { product_id?: unknown; price_minor?: unknown } | null;
+      const p = (await listProducts(ctx.db, ctx.botId)).find((x) => x.id === before?.product_id);
+      const price = num(before?.price_minor);
+      if (!p || price == null) return false;
+      const r = await saveProduct(ctx.db, {
+        botId: ctx.botId,
+        productId: p.id,
+        title: p.title,
+        kind: p.kind === "club" ? "club" : "file",
+        priceMinor: price,
+        description: p.description,
+        trackStock: p.trackStock,
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "recent_actions",
+    description:
+      "Что помощник делал в магазине за 7 дней: номер записи, кто попросил, действие, вход, итог, откатано ли. Номер нужен для undo_action.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => ({
+      ok: true,
+      data: await ctx.db.call("assistant_recent", { p_bot_id: ctx.botId, p_limit: 10 }),
+    }),
+  },
+  {
+    name: "undo_action",
+    description:
+      "Откатить действие помощника по номеру записи из recent_actions (в течение 7 дней). Отправленное покупателю сообщение не откатывается.",
+    input: {
+      type: "object",
+      properties: { log_id: { type: "integer", minimum: 1 } },
+      required: ["log_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const id = num(input.log_id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      const r = await undoAssistantAction(ctx, Math.trunc(id));
+      return r.ok ? { ok: true, data: { undone: r.action } } : { ok: false, reason: r.reason };
+    },
+  },
 ];
+
+/**
+ * Откат записи журнала. Отметку undone_at ставит условная запись до отката
+ * (assistant_claim_undo): второе нажатие ничего не делает. Не вышло — отметку снимаем.
+ */
+export async function undoAssistantAction(
+  ctx: ActionCtx,
+  logId: number,
+): Promise<
+  { ok: true; action: string } | { ok: false; reason: "not_found" | "not_undoable" | "failed" }
+> {
+  const rows = await ctx.db.call("assistant_claim_undo", { p_bot_id: ctx.botId, p_log_id: logId });
+  const entry = rows[0]?.assistant_claim_undo as
+    { action: string; input: unknown; output: unknown; before: unknown } | null | undefined;
+  if (!entry) return { ok: false, reason: "not_found" };
+  const action = ASSISTANT_ACTIONS.find((a) => a.name === entry.action);
+  let undone = false;
+  if (action?.undo) undone = await action.undo(ctx, entry).catch(() => false);
+  if (!undone) {
+    await ctx.db.call("assistant_unclaim_undo", { p_bot_id: ctx.botId, p_log_id: logId });
+    return { ok: false, reason: action?.undo ? "failed" : "not_undoable" };
+  }
+  return { ok: true, action: entry.action };
+}
 
 /** Действия, доступные этой роли (бухгалтеру помощник магазина закрыт, как панель v4). */
 export function actionsFor(role: AdminRole): AssistantAction[] {

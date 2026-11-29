@@ -1,0 +1,72 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ASSISTANT_ACTIONS } from "./actions";
+
+/**
+ * План 2А.4: каждая функция панели v4 — действие помощника. Новая функция
+ * панели без действия и без строки в «ещё не подключены» роняет тест: её нужно
+ * либо подключить к помощнику, либо осознанно записать в очередь ниже.
+ * Очередь только сокращается.
+ */
+const COVERED: Record<string, string> = {
+  v4OrdersFn: "list_orders",
+  v4PromosFn: "list_promos",
+  v4CreatePromoFn: "create_promo",
+  v4TogglePromoFn: "set_promo_active",
+  v4TrackFn: "send_tracking",
+  v4TodayFn: "shop_brief",
+  v4AdvanceFn: "advance_order",
+  v4SaveProductFn: "add_product",
+};
+
+/** Ещё не подключены (следующие шаги помощника). */
+const PENDING = new Set([
+  "v4BuyerCardFn",
+  "v4FunnelsFn",
+  "v4BroadcastFn",
+  "v4SchoolFn",
+  "v4HomeworkFn",
+  "v4QuizFn",
+  "v4PauseFn",
+  "v4StudentFn",
+  "v4CertificateFn",
+  "v4ExtendFn",
+  "v4SellerSettingsFn",
+  "saveV4SellerSettingsFn",
+  "v4CaseActionFn",
+  "v4StocktakeFn",
+  "v4AddLessonFn",
+  "v4SaveMethodFn",
+  "v4NoteFn",
+  "v4ReplyFn",
+  "v4StockFn",
+]);
+
+function panelFns(): string[] {
+  const dir = "src/app/admin";
+  return readdirSync(dir)
+    .filter((f) => /^v4-.*\.functions\.ts$/.test(f))
+    .flatMap((f) =>
+      [
+        ...readFileSync(join(dir, f), "utf8").matchAll(/^export const (\w+) = createServerFn/gm),
+      ].map((m) => m[1]!),
+    );
+}
+
+describe("помощник покрывает панель v4", () => {
+  it("каждая функция панели — действие помощника или записана в очередь", () => {
+    const missing = panelFns().filter((f) => !COVERED[f] && !PENDING.has(f));
+    expect(missing).toEqual([]);
+  });
+
+  it("подключённые указывают на настоящие действия; очередь не держит подключённых и удалённых", () => {
+    const names = new Set(ASSISTANT_ACTIONS.map((a) => a.name));
+    for (const action of Object.values(COVERED)) expect(names.has(action)).toBe(true);
+    const fns = new Set(panelFns());
+    for (const f of PENDING) {
+      expect(COVERED[f]).toBeUndefined();
+      expect(fns.has(f)).toBe(true);
+    }
+  });
+});

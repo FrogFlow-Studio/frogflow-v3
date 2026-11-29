@@ -4,7 +4,7 @@ import { parkedAgentModel, scriptedAgentModel } from "../agent/model";
 import { placeOrder, saveProduct, touchBuyer } from "../core/platform";
 import { listPromos } from "../core/promo";
 import { pgliteV4, v4Db } from "../test/pg";
-import { actionsFor, ASSISTANT_ACTIONS } from "./actions";
+import { actionsFor, ASSISTANT_ACTIONS, undoAssistantAction } from "./actions";
 import { runAssistant, type AssistantInput } from "./run";
 
 /**
@@ -208,5 +208,65 @@ describe("помощник продавца", () => {
       [A],
     );
     expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
+  });
+
+  it("откат: созданный код выключается; второй откат — ничего; не откатываемое — отметки нет", async () => {
+    const model = scriptedAgentModel([
+      {
+        toolCalls: [
+          { id: "u1", name: "create_promo", input: { code: "OOPS", kind: "percent", value: 50 } },
+        ],
+      },
+      { text: "Создал OOPS." },
+    ]);
+    await runAssistant(input({ model, text: "Сделай OOPS на 50%" }));
+    const db = pgliteV4(pg, { botId: A });
+    const row = await pg.query<{ id: string }>(
+      "select id::text from v4.assistant_log where bot_id = $1 and action = 'create_promo' and input->>'code' = 'OOPS'",
+      [A],
+    );
+    const id = Number(row.rows[0]!.id);
+    const ctx = { db, botId: A, actor: "admin:owner" };
+    const [x, y] = await Promise.all([undoAssistantAction(ctx, id), undoAssistantAction(ctx, id)]);
+    expect([x.ok, y.ok].filter(Boolean)).toHaveLength(1);
+    expect(x.ok ? y : x).toEqual({ ok: false, reason: "not_found" });
+    expect((await listPromos(db, A)).find((p) => p.code === "OOPS")?.active).toBe(false);
+
+    // Запись без отката (как отправленный трек): отказ, отметка снята — запись цела.
+    const fake = await pg.query<{ id: string }>(
+      "select v4.assistant_note($1, 'admin:owner', 'panel', 'трек', 'send_tracking', '{}', 'ok', '{}', null)::text as id",
+      [A],
+    );
+    const fid = Number(fake.rows[0]!.id);
+    expect(await undoAssistantAction(ctx, fid)).toEqual({ ok: false, reason: "not_undoable" });
+    const mark = await pg.query<{ undone_at: string | null }>(
+      "select undone_at from v4.assistant_log where id = $1",
+      [fid],
+    );
+    expect(mark.rows[0]!.undone_at).toBeNull();
+  });
+
+  it("цена товара: сменил, в журнале «было», откат вернул прежнюю", async () => {
+    const model = scriptedAgentModel([
+      {
+        toolCalls: [{ id: "p1", name: "set_product_price", input: { title: "гайд", price: 7000 } }],
+      },
+      { text: "Цена «Гайд» теперь 7000." },
+    ]);
+    await runAssistant(input({ model, text: "Поставь на гайд 7000" }));
+    const db = pgliteV4(pg, { botId: A });
+    const { listProducts } = await import("../core/platform");
+    expect((await listProducts(db, A)).find((p) => p.title === "Гайд")?.priceMinor).toBe(700_000);
+    const row = await pg.query<{ id: string; before: { price_minor: number } }>(
+      "select id::text, before from v4.assistant_log where bot_id = $1 and action = 'set_product_price'",
+      [A],
+    );
+    expect(row.rows[0]!.before.price_minor).toBe(500_000);
+    const undone = await undoAssistantAction(
+      { db, botId: A, actor: "admin:owner" },
+      Number(row.rows[0]!.id),
+    );
+    expect(undone).toEqual({ ok: true, action: "set_product_price" });
+    expect((await listProducts(db, A)).find((p) => p.title === "Гайд")?.priceMinor).toBe(500_000);
   });
 });
