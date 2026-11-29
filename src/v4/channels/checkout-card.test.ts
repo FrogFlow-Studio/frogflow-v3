@@ -77,3 +77,40 @@ describe("оформление кнопками", () => {
     expect(src).not.toMatch(/step === "phone"|напишите номер/);
   });
 });
+
+describe("юр. документы на шаге оплаты (legal_docs, опись 03.12)", () => {
+  const legal = {
+    offer: "https://shop.example/s/demo/legal/offer",
+    privacy: "https://shop.example/s/demo/legal/privacy",
+  };
+
+  it("опубликованы оферта и политика — на шаге оплаты строка согласия со ссылками, на 4 языках", () => {
+    const want: Record<string, string> = {
+      ru: "Оплачивая заказ, вы принимаете условия оферты",
+      kk: "Тапсырысты төлей отырып, сіз оферта шарттарын",
+      en: "By paying for the order you accept the terms of the offer",
+      uz: "Buyurtma uchun to'lab, siz oferta shartlarini",
+    };
+    for (const lang of ["ru", "kk", "en", "uz"]) {
+      const view = pressCheckout(emptyDraft(), `lang:${lang}`, shop({ legal }));
+      expect(view.card.buttons.some((b) => b.data === "pay:kaspi")).toBe(true);
+      expect(view.card.text).toContain(want[lang]);
+      expect(view.card.text).toContain(legal.offer);
+      expect(view.card.text).toContain(legal.privacy);
+    }
+  });
+
+  it("только оферта — одна ссылка, без политики; после выбора оплаты строки нет", () => {
+    const only = shop({ legal: { offer: legal.offer, privacy: null } });
+    const view = pressCheckout(emptyDraft(), "lang:ru", only);
+    expect(view.card.text).toBe(
+      `Оплата\n\nОплачивая заказ, вы принимаете условия оферты (${legal.offer}).`,
+    );
+    const done = pressCheckout(view.draft, "pay:kaspi", only);
+    expect(done.card.text).not.toContain("оферт");
+  });
+
+  it("документов нет — шаг оплаты как раньше", () => {
+    expect(pressCheckout(emptyDraft(), "lang:ru", shop()).card.text).toBe("Оплата");
+  });
+});

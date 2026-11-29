@@ -2,6 +2,9 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { closedRules, nextOpenDay, type ClosedRules } from "@/core/fulfillment/closed-days";
 import { activeDeliveryZones, fulfillmentSettings } from "@/core/fulfillment/fulfillment";
 import { addDaysToIso, todayInTz } from "@/core/fulfillment/pure";
+import { legalConsentNeeded } from "@/core/storefront/consent";
+import { storefrontBase } from "@/core/tenant/custom-domain";
+import type { CheckoutShop } from "./checkout-card";
 import type { HandoverFacts } from "./shop-hook";
 
 /** Сколько рабочих дат показывать на шаге даты. */
@@ -35,5 +38,21 @@ export async function handoverFacts(ctx: TenantContext, now = new Date()): Promi
     zones: zones.map((z) => ({ id: z.id, name: z.name })),
     dates: openDates(today, rules),
     today,
+  };
+}
+
+/**
+ * Ссылки на опубликованные юр. документы для шага оплаты: модуль legal_docs,
+ * непустой текст документа и адрес витрины (slug). Иначе — нет ссылок.
+ * Сбой чтения настроек — без строки согласия, оформление не падает.
+ */
+export async function legalLinks(ctx: TenantContext): Promise<CheckoutShop["legal"]> {
+  if (!ctx.tenant.modules.legal_docs || !ctx.tenant.settings.slug) return undefined;
+  const c = await legalConsentNeeded(ctx).catch(() => ({ offer: false, privacy: false }));
+  if (!c.offer && !c.privacy) return undefined;
+  const base = `${storefrontBase(ctx.tenant, ctx.appUrl)}/legal`;
+  return {
+    offer: c.offer ? `${base}/offer` : null,
+    privacy: c.privacy ? `${base}/privacy` : null,
   };
 }

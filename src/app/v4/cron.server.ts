@@ -47,6 +47,19 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
   };
 }
 
+/** Порог напоминания о корзине: модуль cart_reminder и cart_reminder_hours (по умолчанию 6, как v3). */
+async function cartReminderHours(tenants: Tenant[]): Promise<Map<string, number>> {
+  const { parseReminderHours } = await import("@/core/reminders/pure");
+  const out = new Map<string, number>();
+  for (const t of tenants) {
+    if (!t.modules.cart_reminder) continue;
+    // Настройки не прочитались — этот магазин в этот проход без напоминания, не весь крон.
+    const st = await getSettings(tenantContext(t), ["cart_reminder_hours"]).catch(() => null);
+    if (st) out.set(t.id, parseReminderHours(st.cart_reminder_hours));
+  }
+  return out;
+}
+
 async function operatorSend(text: string): Promise<SendOutcome> {
   const { sendOperatorAlert } = await import("@/app/operator/health-alerts.server");
   const r = await sendOperatorAlert(escapeHtml(text));
@@ -65,6 +78,7 @@ export async function runV4CronJob(
       db,
       botIds: tenants.map((t) => t.id),
       shops: () => Promise.all(tenants.map(shopOf)),
+      cartReminderHours: () => cartReminderHours(tenants),
       appUrl: env().APP_URL,
       operator: operatorSend,
       ...over,

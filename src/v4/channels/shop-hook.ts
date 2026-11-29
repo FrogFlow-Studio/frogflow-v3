@@ -277,6 +277,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     buyerId: typeof row.buyerId === "string" ? row.buyerId : null,
     handoff: row.handoff === true,
     ...(row.askReceipt === true ? { askReceipt: true } : {}),
+    ...(row.askPromo === true ? { askPromo: true } : {}),
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
   };
 }

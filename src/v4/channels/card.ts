@@ -4,6 +4,7 @@
  * там уходит новое, и кнопок не больше трёх. Голос и реакция заказ не создают.
  */
 
+import type { PromoRefusal } from "../core/promo";
 import { trackingLines, type Tracking } from "../core/tracking";
 
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
@@ -96,6 +97,74 @@ const REJECTED: L = {
   en: "Receipt not accepted",
   uz: "Chek qabul qilinmadi",
 };
+const PROMO_BTN: L = { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" };
+const PROMO_ASK: L = {
+  ru: "Напишите промокод одним сообщением.",
+  kk: "Промокодты бір хабарламамен жазыңыз.",
+  en: "Type the promo code in one message.",
+  uz: "Promokodni bitta xabarda yozing.",
+};
+const PROMO_LINE: L = { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" };
+const PROMO_REFUSED: Record<PromoRefusal, L> = {
+  not_found: {
+    ru: "Такого промокода нет.",
+    kk: "Мұндай промокод жоқ.",
+    en: "There is no such promo code.",
+    uz: "Bunday promokod yo'q.",
+  },
+  expired: {
+    ru: "Срок промокода закончился.",
+    kk: "Промокодтың мерзімі аяқталды.",
+    en: "This promo code has expired.",
+    uz: "Promokod muddati tugagan.",
+  },
+  exhausted: {
+    ru: "Промокод уже использован максимальное число раз.",
+    kk: "Промокод ең көп рет қолданылып қойған.",
+    en: "This promo code has reached its usage limit.",
+    uz: "Promokod eng ko'p marta ishlatib bo'lingan.",
+  },
+  used: {
+    ru: "Вы уже использовали этот промокод.",
+    kk: "Сіз бұл промокодты қолданып қойғансыз.",
+    en: "You have already used this promo code.",
+    uz: "Siz bu promokodni allaqachon ishlatgansiz.",
+  },
+  currency: {
+    ru: "Промокод не подходит к валюте заказа.",
+    kk: "Промокод тапсырыс валютасына сәйкес келмейді.",
+    en: "This promo code doesn't match the order currency.",
+    uz: "Promokod buyurtma valyutasiga mos emas.",
+  },
+  already: {
+    ru: "К заказу уже применён промокод.",
+    kk: "Тапсырысқа промокод қолданылып қойған.",
+    en: "A promo code is already applied to this order.",
+    uz: "Buyurtmaga promokod allaqachon qo'llangan.",
+  },
+  locked: {
+    ru: "Промокод можно ввести только до оплаты.",
+    kk: "Промокодты тек төлемге дейін енгізуге болады.",
+    en: "A promo code can only be entered before payment.",
+    uz: "Promokodni faqat to'lovdan oldin kiritish mumkin.",
+  },
+  zero: {
+    ru: "Промокод не даёт скидки на этот заказ.",
+    kk: "Промокод бұл тапсырысқа жеңілдік бермейді.",
+    en: "This promo code gives no discount on this order.",
+    uz: "Promokod bu buyurtmaga chegirma bermaydi.",
+  },
+};
+
+/** Промокод на карточке заказа (047): какой стоит, можно ли ввести, ждём ли код, почему отказ. */
+export type OrderPromoView = {
+  code: string | null;
+  discountMinor: number;
+  can: boolean;
+  ask?: boolean;
+  refused?: PromoRefusal;
+};
+
 const LINK_FAILED: L = {
   ru: "Ссылку на оплату сейчас выдать не получилось. Нажмите «Человек» — продавец поможет.",
   kk: "Төлем сілтемесін қазір беру мүмкін болмады. «Адам» батырмасын басыңыз — сатушы көмектеседі.",
@@ -295,6 +364,7 @@ export function orderCard(input: {
   cancelled?: boolean;
   /** Оплата из карточки: способ, реквизиты, последний чек, ссылка шлюза. */
   pay?: OrderPay;
+  promo?: OrderPromoView;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const lines = [
@@ -314,6 +384,12 @@ export function orderCard(input: {
     if (o.currency !== input.currency && o.amountMinor > 0)
       lines.push(`${OTHER[l]}: ${money(o.amountMinor, o.currency)}`);
   }
+  const promo = input.promo;
+  if (promo?.code && promo.discountMinor > 0)
+    lines.push(`${PROMO_LINE[l]} ${promo.code}: −${money(promo.discountMinor, input.currency)}`);
+  if (promo?.refused) lines.push(PROMO_REFUSED[promo.refused][l]);
+  const promoOpen = Boolean(promo?.can && !input.cancelled && input.dueMinor > 0);
+  if (promoOpen && promo?.ask) lines.push(PROMO_ASK[l]);
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);
   if (input.tracking) lines.push(...trackingLines(l, input.tracking));
@@ -342,6 +418,7 @@ export function orderCard(input: {
     buttons: [
       ...payButtons,
       ...(input.cancellable ? [{ label: CANCEL[l], data: "cancel" }] : []),
+      ...(promoOpen && !promo?.ask ? [{ label: PROMO_BTN[l], data: "promo" }] : []),
       { label: CART[l], data: "cart" },
       { label: BACK[l], data: "back" },
       { label: HUMAN[l], data: "human" },

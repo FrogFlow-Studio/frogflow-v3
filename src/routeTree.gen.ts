@@ -81,6 +81,7 @@ import { Route as AdminAuthedTasksRouteImport } from './routes/admin._authed.tas
 import { Route as AdminAuthedTicketsRouteImport } from './routes/admin._authed.tickets'
 import { Route as AdminAuthedUndeliveredRouteImport } from './routes/admin._authed.undelivered'
 import { Route as AdminAuthedV4OrdersRouteImport } from './routes/admin._authed.v4-orders'
+import { Route as AdminAuthedV4PromosRouteImport } from './routes/admin._authed.v4-promos'
 import { Route as AdminAuthedV4SellerRouteImport } from './routes/admin._authed.v4-seller'
 import { Route as AdminAuthedV4TodayRouteImport } from './routes/admin._authed.v4-today'
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
@@ -152,6 +153,7 @@ import { Route as AdminAuthedWarehouseSuppliersRouteImport } from './routes/admi
 import { Route as AdminAuthedWarehouseWriteoffsRouteImport } from './routes/admin._authed.warehouse.writeoffs'
 import { Route as ApiAdminExportKindRouteImport } from './routes/api/admin/export.$kind'
 import { Route as ApiAdminReportsKindRouteImport } from './routes/api/admin/reports.$kind'
+import { Route as ApiAdminV4ExportKindRouteImport } from './routes/api/admin/v4-export.$kind'
 import { Route as ApiImgBotIdSplatRouteImport } from './routes/api/img.$botId.$'
 import { Route as ApiRobokassaBotIdActionRouteImport } from './routes/api/robokassa.$botId.$action'
 import { Route as ApiTelegramBotIdVipRouteImport } from './routes/api/telegram.$botId.vip'
@@ -531,6 +533,11 @@ const AdminAuthedV4OrdersRoute = AdminAuthedV4OrdersRouteImport.update({
   path: '/v4-orders',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
+const AdminAuthedV4PromosRoute = AdminAuthedV4PromosRouteImport.update({
+  id: '/v4-promos',
+  path: '/v4-promos',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
 const AdminAuthedV4SellerRoute = AdminAuthedV4SellerRouteImport.update({
   id: '/v4-seller',
   path: '/v4-seller',
@@ -900,6 +907,11 @@ const ApiAdminReportsKindRoute = ApiAdminReportsKindRouteImport.update({
   path: '/api/admin/reports/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminV4ExportKindRoute = ApiAdminV4ExportKindRouteImport.update({
+  id: '/api/admin/v4-export/$kind',
+  path: '/api/admin/v4-export/$kind',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiImgBotIdSplatRoute = ApiImgBotIdSplatRouteImport.update({
   id: '/api/img/$botId/$',
   path: '/api/img/$botId/$',
@@ -1070,6 +1082,7 @@ export interface FileRoutesByFullPath {
   '/admin/tickets': typeof AdminAuthedTicketsRoute
   '/admin/undelivered': typeof AdminAuthedUndeliveredRoute
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
+  '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
@@ -1141,6 +1154,7 @@ export interface FileRoutesByFullPath {
   '/admin/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/admin/v4-export/$kind': typeof ApiAdminV4ExportKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
@@ -1230,6 +1244,7 @@ export interface FileRoutesByTo {
   '/admin/tickets': typeof AdminAuthedTicketsRoute
   '/admin/undelivered': typeof AdminAuthedUndeliveredRoute
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
+  '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
@@ -1299,6 +1314,7 @@ export interface FileRoutesByTo {
   '/admin/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/admin/v4-export/$kind': typeof ApiAdminV4ExportKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
@@ -1393,6 +1409,7 @@ export interface FileRoutesById {
   '/admin/_authed/tickets': typeof AdminAuthedTicketsRoute
   '/admin/_authed/undelivered': typeof AdminAuthedUndeliveredRoute
   '/admin/_authed/v4-orders': typeof AdminAuthedV4OrdersRoute
+  '/admin/_authed/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/_authed/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/_authed/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
@@ -1464,6 +1481,7 @@ export interface FileRoutesById {
   '/admin/_authed/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/admin/v4-export/$kind': typeof ApiAdminV4ExportKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
@@ -1557,6 +1575,7 @@ export interface FileRouteTypes {
     | '/admin/tickets'
     | '/admin/undelivered'
     | '/admin/v4-orders'
+    | '/admin/v4-promos'
     | '/admin/v4-seller'
     | '/admin/v4-today'
     | '/admin/vip'
@@ -1628,6 +1647,7 @@ export interface FileRouteTypes {
     | '/admin/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/admin/v4-export/$kind'
     | '/api/img/$botId/$'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
@@ -1717,6 +1737,7 @@ export interface FileRouteTypes {
     | '/admin/tickets'
     | '/admin/undelivered'
     | '/admin/v4-orders'
+    | '/admin/v4-promos'
     | '/admin/v4-seller'
     | '/admin/v4-today'
     | '/admin/vip'
@@ -1786,6 +1807,7 @@ export interface FileRouteTypes {
     | '/admin/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/admin/v4-export/$kind'
     | '/api/img/$botId/$'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
@@ -1879,6 +1901,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/tickets'
     | '/admin/_authed/undelivered'
     | '/admin/_authed/v4-orders'
+    | '/admin/_authed/v4-promos'
     | '/admin/_authed/v4-seller'
     | '/admin/_authed/v4-today'
     | '/admin/_authed/vip'
@@ -1950,6 +1973,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/admin/v4-export/$kind'
     | '/api/img/$botId/$'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
@@ -2012,6 +2036,7 @@ export interface RootRouteChildren {
   SSlugSwDotjsRoute: typeof SSlugSwDotjsRoute
   ApiAdminExportKindRoute: typeof ApiAdminExportKindRoute
   ApiAdminReportsKindRoute: typeof ApiAdminReportsKindRoute
+  ApiAdminV4ExportKindRoute: typeof ApiAdminV4ExportKindRoute
   ApiImgBotIdSplatRoute: typeof ApiImgBotIdSplatRoute
   ApiRobokassaBotIdActionRoute: typeof ApiRobokassaBotIdActionRoute
   ApiV4CronJobRoute: typeof ApiV4CronJobRoute
@@ -2527,6 +2552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuthedV4OrdersRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
+    '/admin/_authed/v4-promos': {
+      id: '/admin/_authed/v4-promos'
+      path: '/v4-promos'
+      fullPath: '/admin/v4-promos'
+      preLoaderRoute: typeof AdminAuthedV4PromosRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
     '/admin/_authed/v4-seller': {
       id: '/admin/_authed/v4-seller'
       path: '/v4-seller'
@@ -3024,6 +3056,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminReportsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/v4-export/$kind': {
+      id: '/api/admin/v4-export/$kind'
+      path: '/api/admin/v4-export/$kind'
+      fullPath: '/api/admin/v4-export/$kind'
+      preLoaderRoute: typeof ApiAdminV4ExportKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/img/$botId/$': {
       id: '/api/img/$botId/$'
       path: '/api/img/$botId/$'
@@ -3215,6 +3254,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedTicketsRoute: typeof AdminAuthedTicketsRoute
   AdminAuthedUndeliveredRoute: typeof AdminAuthedUndeliveredRoute
   AdminAuthedV4OrdersRoute: typeof AdminAuthedV4OrdersRoute
+  AdminAuthedV4PromosRoute: typeof AdminAuthedV4PromosRoute
   AdminAuthedV4SellerRoute: typeof AdminAuthedV4SellerRoute
   AdminAuthedV4TodayRoute: typeof AdminAuthedV4TodayRoute
   AdminAuthedVipRoute: typeof AdminAuthedVipRoute
@@ -3276,6 +3316,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedTicketsRoute: AdminAuthedTicketsRoute,
   AdminAuthedUndeliveredRoute: AdminAuthedUndeliveredRoute,
   AdminAuthedV4OrdersRoute: AdminAuthedV4OrdersRoute,
+  AdminAuthedV4PromosRoute: AdminAuthedV4PromosRoute,
   AdminAuthedV4SellerRoute: AdminAuthedV4SellerRoute,
   AdminAuthedV4TodayRoute: AdminAuthedV4TodayRoute,
   AdminAuthedVipRoute: AdminAuthedVipRoute,
@@ -3505,6 +3546,7 @@ const rootRouteChildren: RootRouteChildren = {
   SSlugSwDotjsRoute: SSlugSwDotjsRoute,
   ApiAdminExportKindRoute: ApiAdminExportKindRoute,
   ApiAdminReportsKindRoute: ApiAdminReportsKindRoute,
+  ApiAdminV4ExportKindRoute: ApiAdminV4ExportKindRoute,
   ApiImgBotIdSplatRoute: ApiImgBotIdSplatRoute,
   ApiRobokassaBotIdActionRoute: ApiRobokassaBotIdActionRoute,
   ApiV4CronJobRoute: ApiV4CronJobRoute,
