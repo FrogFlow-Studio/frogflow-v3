@@ -1,4 +1,11 @@
-import { createFileRoute, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useEffect } from "react";
 import { adminLogout } from "@/app/admin/admin-auth.functions";
 import {
@@ -37,6 +44,7 @@ function Layout() {
   const { shop, group } = Route.useRouteContext();
   const navigate = useNavigate();
   const router = useRouter();
+  const location = useLocation();
   const t = adminT(shop.locale);
   // Язык страницы — для чтения с экрана и текста ошибок (ui/ErrorBox).
   useEffect(() => {
@@ -146,6 +154,10 @@ function Layout() {
       <CommandPalette
         locale={shop.locale}
         shop={shop}
+        assistant={
+          shop.role !== "accountant" &&
+          (shop.platform === "v4" || location.pathname.startsWith("/admin/v4-"))
+        }
         actions={create.map((a) => ({ label: t(a.label), to: a.to, params: a.params }))}
         sections={[nav.overview, ...nav.groups.flatMap((g) => g.items)].map((i) => ({
           label: t(i.label),

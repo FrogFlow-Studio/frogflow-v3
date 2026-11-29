@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { adminSearchFn } from "@/app/admin/customers.functions";
+import { v4AssistantFn } from "@/app/admin/v4-assistant.functions";
 import { adminT } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
 import { formatMoneyUi } from "@/core/money/money";
@@ -9,17 +10,21 @@ import type { SettingsShop } from "@/app/admin/settings/registry";
 import { searchSections } from "@/core/search/search-sections";
 
 type Results = Awaited<ReturnType<typeof adminSearchFn>>;
-type Item = { label: string; hint: string; go: () => void };
+type Item = { label: string; hint: string; go: () => void; keepOpen?: boolean };
+type Turn = { who: "me" | "ai"; text: string; confirm?: boolean; failed?: boolean };
 
 /**
  * Поиск по админке: ⌘K / Ctrl+K — заказ по номеру или имени, товар,
  * покупатель; стрелки и Enter, Esc — закрыть. Запрос — с паузой 200 мс.
+ * В магазине v4 — ещё и «Спросить помощника» (план 2А): ответ в той же палитре,
+ * у предложений из 4 случаев — кнопки «Да» / «Нет».
  */
 export function CommandPalette({
   locale,
   sections,
   shop,
   actions = [],
+  assistant = false,
 }: {
   locale: Locale;
   /** Разделы, доступные этой роли (из меню): поиск по названию раздела. */
@@ -28,6 +33,8 @@ export function CommandPalette({
   shop: SettingsShop;
   /** «Создать» (Ж5): новый заказ, товар, рассылка… — только то, что роль и модули позволяют. */
   actions?: Array<{ label: string; to: string; params?: Record<string, string> }>;
+  /** Магазин на v4 и роль не бухгалтер: в палитре есть помощник. */
+  assistant?: boolean;
 }) {
   const t = adminT(locale);
   const searchEntities = shop.vertical !== "print3d";
@@ -38,6 +45,41 @@ export function CommandPalette({
   const [sel, setSel] = useState(0);
   const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const [chat, setChat] = useState<Turn[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const askAssistant = async (text: string) => {
+    const said = text.trim();
+    if (!said || busy) return;
+    setChat((c) => [...(c ?? []), { who: "me", text: said }]);
+    setQ("");
+    setBusy(true);
+    try {
+      const r = await v4AssistantFn({ data: { text: said, lang: locale } });
+      const turn: Turn =
+        r.state === "reply"
+          ? { who: "ai", text: r.text, confirm: r.confirm }
+          : {
+              who: "ai",
+              text: t(
+                r.state === "off"
+                  ? "palette.assistantOff"
+                  : r.state === "not_v4"
+                    ? "palette.assistantNotV4"
+                    : "palette.assistantNoAccess",
+              ),
+            };
+      setChat((c) => [...(c ?? []), turn]);
+    } catch {
+      setChat((c) => [
+        ...(c ?? []),
+        { who: "ai", text: t("palette.assistantFailed"), failed: true },
+      ]);
+    } finally {
+      setBusy(false);
+      setTimeout(() => input.current?.focus(), 0);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,10 +104,11 @@ export function CommandPalette({
       setQ("");
       setRes(null);
       setFailed(false);
+      setChat(null);
     }
   }, [open]);
   useEffect(() => {
-    if (!searchEntities || !q.trim()) {
+    if (!searchEntities || !q.trim() || chat) {
       setFailed(false);
       return setRes(null);
     }
@@ -79,7 +122,7 @@ export function CommandPalette({
       live = false;
       clearTimeout(timer);
     };
-  }, [q, searchEntities]);
+  }, [q, searchEntities, chat]);
 
   const close = () => setOpen(false);
   const sectionItems: Item[] = searchSections(sections, q).map((x) => ({
@@ -110,7 +153,18 @@ export function CommandPalette({
     hint: "→",
     go: () => void navigate({ to, search: { q: q.trim() } as never }),
   });
-  const items: Item[] =
+  const askItem: Item[] =
+    assistant && q.trim()
+      ? [
+          {
+            label: `${t("palette.ask")}: «${q.trim()}»`,
+            hint: t("palette.assistant"),
+            keepOpen: true,
+            go: () => void askAssistant(q),
+          },
+        ]
+      : [];
+  const found: Item[] =
     searchEntities && res
       ? [
           ...actionItems,
@@ -136,6 +190,10 @@ export function CommandPalette({
           ...(res.customersMore ? [more(t("palette.allCustomers"), "/admin/customers")] : []),
         ]
       : [...actionItems, ...sectionItems, ...settingItems];
+  // Вопрос словами (больше двух слов) — сначала помощник, короткий запрос — сначала поиск.
+  const wordy = q.trim().split(/\s+/).length > 2;
+  const items: Item[] = chat ? [] : wordy ? [...askItem, ...found] : [...found, ...askItem];
+  const lastAi = chat?.filter((x) => x.who === "ai").at(-1);
   if (!open) return null;
   return (
     <div
@@ -151,7 +209,11 @@ export function CommandPalette({
         <input
           ref={input}
           className="w-full border-b border-line bg-transparent px-4 py-3 outline-none"
-          placeholder={t(searchEntities ? "palette.placeholder" : "settings.print3d.search")}
+          placeholder={
+            chat
+              ? t("palette.ask")
+              : t(searchEntities ? "palette.placeholder" : "settings.print3d.search")
+          }
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -161,12 +223,53 @@ export function CommandPalette({
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setSel((s) => Math.max(0, s - 1));
+            } else if (e.key === "Enter" && chat) {
+              void askAssistant(q);
             } else if (e.key === "Enter" && items[sel]) {
               items[sel]!.go();
-              close();
+              if (!items[sel]!.keepOpen) close();
             }
           }}
         />
+        {chat && (
+          <div
+            className="max-h-80 space-y-2 overflow-y-auto px-4 py-3 text-sm"
+            aria-live="polite"
+            aria-label={t("palette.assistant")}
+          >
+            {chat.map((m, i) => (
+              <p
+                key={i}
+                className={
+                  m.who === "me"
+                    ? "ml-8 whitespace-pre-wrap rounded-md bg-surface-2 px-3 py-2"
+                    : `mr-8 whitespace-pre-wrap px-1 ${m.failed ? "text-danger" : ""}`
+                }
+              >
+                {m.text}
+              </p>
+            ))}
+            {busy && <p className="px-1 text-muted">{t("palette.assistantThinking")}</p>}
+            {!busy && lastAi?.confirm && chat.at(-1) === lastAi && (
+              <div className="flex gap-2 px-1">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => void askAssistant(t("palette.yes"))}
+                >
+                  {t("palette.yes")}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => void askAssistant(t("palette.no"))}
+                >
+                  {t("palette.no")}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <ul className="max-h-80 overflow-y-auto">
           {failed && <li className="px-4 py-3 text-sm text-danger">{t("palette.failed")}</li>}
           {q.trim() && (res || !searchEntities) && items.length === 0 && (
@@ -179,7 +282,7 @@ export function CommandPalette({
                 onMouseEnter={() => setSel(i)}
                 onClick={() => {
                   it.go();
-                  close();
+                  if (!it.keepOpen) close();
                 }}
               >
                 <span className="truncate">{it.label}</span>
