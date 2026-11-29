@@ -74,8 +74,8 @@ const ALLOWED: Record<string, string[]> = {
   "src/core/consultant/engine.server.ts": [
     "потолок каталога в подсказке модели: больше не помещается в запрос",
   ],
-  "src/core/retention/retention.ts": Array<string>(14).fill(
-    "уборка пачками BATCH по порядку времени: остальное в следующий запуск",
+  "src/core/retention/retention.ts": Array<string>(15).fill(
+    "уборка пачками BATCH: остальное в следующий запуск",
   ),
   "src/core/orders/admin.ts": [
     `${SHOWN} (заказы в админке, есть фильтр и поиск)`,
