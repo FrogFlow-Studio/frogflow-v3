@@ -10,6 +10,7 @@ import {
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
   advanceFulfillment,
+  moveStock,
   savePaymentMethod,
   saveProduct,
   sellerDesk,
@@ -21,6 +22,7 @@ import {
 } from "@/v4/core/platform";
 import { caseAction, shopReady, type ActionOutcome, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
+import { stockLowText, warehouseLine } from "@/v4/screens/school-stock";
 import { noteCase, orderSheetText } from "@/v4/screens/seller-day";
 import { type SellerLang, type TodayScreen } from "@/v4/screens/screens";
 
@@ -282,4 +284,45 @@ export async function replyV4Case(
 ): Promise<V4Result<boolean> | { ok: false; code: "case_not_found" }> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "case_not_found" };
   return sellerReply(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Склад с «Сегодня». Себестоимость в книгу не пишется. Повтор того же ref — ноль. */
+export async function moveV4Stock(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: {
+    productId: string;
+    reason: "receipt" | "writeoff" | "stocktake";
+    qty: number;
+    ref: string;
+    by: string;
+    lang: SellerLang;
+  },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<string>> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
+  const moved =
+    input.reason === "stocktake"
+      ? await stocktake(db, {
+          botId: ctx.tenant.id,
+          productId: input.productId,
+          target: input.qty,
+          externalRef: input.ref,
+          by: input.by,
+        })
+      : await moveStock(db, {
+          botId: ctx.tenant.id,
+          productId: input.productId,
+          delta: input.reason === "writeoff" ? -input.qty : input.qty,
+          reason: input.reason,
+          externalRef: input.ref,
+          by: input.by,
+        });
+  if (!moved.ok) return moved;
+  const on = await db.call("stock_on_hand", {
+    p_bot_id: ctx.tenant.id,
+    p_product_id: input.productId,
+  });
+  const left = Number(on[0]?.stock_on_hand ?? 0);
+  const line = warehouseLine([{ reason: input.reason }], input.lang);
+  return { ok: true, value: left <= 1 ? `${line}\n${stockLowText(left, input.lang)}` : line };
 }

@@ -8,6 +8,7 @@ import {
   v4ReplyFn,
   v4SaveMethodFn,
   v4SaveProductFn,
+  v4StockFn,
   v4StocktakeFn,
   v4TodayFn,
 } from "@/app/admin/v4-today.functions";
@@ -17,7 +18,7 @@ import { canEdit } from "@/core/auth/roles";
 import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
 import { catalogShelf, moneyBoardText } from "@/v4/screens/seller-day";
-import { stockLine } from "@/v4/screens/school-stock";
+import { stockLine, warehouseLine } from "@/v4/screens/school-stock";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import type { CaseCard, Light } from "@/v4/screens/screens";
 import type { DeskOrder } from "@/app/admin/v4-today.server";
@@ -533,8 +534,45 @@ function StockBox({ productId }: { productId: string }) {
       <button type="submit" className="btn-secondary" disabled={act.busy}>
         {t("stockSet")}
       </button>
+      <Move qty={target} productId={productId} reason="receipt" />
+      <Move qty={target} productId={productId} reason="writeoff" />
       {note ? <span className="text-sm text-muted">{note}</span> : null}
     </form>
+  );
+}
+
+function Move({
+  productId,
+  reason,
+  qty,
+}: {
+  productId: string;
+  reason: "receipt" | "writeoff";
+  qty: string;
+}) {
+  const { shop } = Route.useRouteContext();
+  const lang =
+    shop.locale === "kk" || shop.locale === "en" || shop.locale === "uz" ? shop.locale : "ru";
+  const router = useRouter();
+  const key = useRef(crypto.randomUUID());
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const n = Number(qty);
+    if (!Number.isInteger(n) || n < 1) return;
+    const r = await v4StockFn({ data: { productId, reason, qty: n, ref: key.current, lang } });
+    setNote(r.ok ? r.value : r.code);
+    if (r.ok) key.current = crypto.randomUUID();
+    await router.invalidate();
+  });
+  return (
+    <button
+      type="button"
+      className="btn-secondary"
+      disabled={act.busy}
+      onClick={() => void act.run()}
+    >
+      {note ?? warehouseLine([{ reason }], lang)}
+    </button>
   );
 }
 

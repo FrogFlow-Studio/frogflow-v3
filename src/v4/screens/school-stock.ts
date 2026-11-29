@@ -28,6 +28,8 @@ const QUIZ: L = {
   en: "Reset the quiz",
   uz: "Testni qayta boshlash",
 };
+const PAUSE: L = { ru: "Пауза", kk: "Кідірту", en: "Pause", uz: "Pauza" };
+const EXTEND: L = { ru: "Продлить", kk: "Ұзарту", en: "Extend", uz: "Uzaytirish" };
 const REMIND: L = {
   ru: "Напоминание",
   kk: "Еске салу",
@@ -112,9 +114,25 @@ export function studentCardText(input: {
   ].join("\n");
 }
 
-export function schoolDeskText(lang?: string): { title: string; homework: string; quiz: string } {
+export function schoolDeskText(lang?: string): {
+  title: string;
+  homework: string;
+  quiz: string;
+  pause: string;
+  certificate: string;
+  extend: string;
+  student: string;
+} {
   const l = langOf(lang ?? "ru");
-  return { title: SCHOOL[l], homework: HOMEWORK[l], quiz: QUIZ[l] };
+  return {
+    title: SCHOOL[l],
+    homework: HOMEWORK[l],
+    quiz: QUIZ[l],
+    pause: PAUSE[l],
+    certificate: CERT[l],
+    extend: EXTEND[l],
+    student: STUDENT[l],
+  };
 }
 
 export function schoolScreen(input: {

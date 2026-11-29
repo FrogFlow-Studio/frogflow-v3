@@ -2,7 +2,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { attempt, type V4Db, type V4Result } from "@/v4/core/db";
 import { listLessons } from "@/v4/core/platform";
 import { shopReady } from "@/v4/screens/actions";
-import { schoolScreen } from "@/v4/screens/school-stock";
+import { certificateCard, schoolScreen, studentCardText } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import { v4DbOf } from "./v4-today.server";
 
@@ -58,7 +58,7 @@ export async function submitV4Homework(
 
 export async function resetV4Quiz(
   ctx: Pick<TenantContext, "db" | "tenant">,
-  input: { buyerId: string; lessonId: string },
+  input: { buyerId: string; lessonId: string; by: string },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<boolean>> {
   if (!ctx.tenant.modules.courses) return { ok: false, code: "bad_status" };
@@ -67,7 +67,89 @@ export async function resetV4Quiz(
       p_bot_id: ctx.tenant.id,
       p_buyer_id: input.buyerId,
       p_lesson_id: input.lessonId,
+      p_by: input.by,
     });
     return true;
+  });
+}
+
+export async function pauseV4Quiz(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { buyerId: string; lessonId: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<boolean>> {
+  if (!ctx.tenant.modules.courses) return { ok: false, code: "bad_status" };
+  return attempt(async () => {
+    await db.call("pause_quiz", {
+      p_bot_id: ctx.tenant.id,
+      p_buyer_id: input.buyerId,
+      p_lesson_id: input.lessonId,
+      p_by: input.by,
+    });
+    return true;
+  });
+}
+
+export async function loadV4Student(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { buyerId: string; lang: SellerLang },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4School> {
+  if (!ctx.tenant.modules.courses) return { state: "off" };
+  const row = (
+    await db.call("student_card", { p_bot_id: ctx.tenant.id, p_buyer_id: input.buyerId })
+  )[0]?.student_card as
+    | { name?: string | null; lessons?: number; ends_at?: string | null; language?: string | null }
+    | undefined;
+  if (!row) return { state: "no_shop" };
+  return {
+    state: "ready",
+    text: studentCardText({
+      name: row.name ?? null,
+      lessons: Number(row.lessons ?? 0),
+      endsAt: row.ends_at ?? null,
+      language: row.language ?? null,
+      lang: input.lang,
+    }),
+  };
+}
+
+export async function issueV4Certificate(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { buyerId: string; productId: string; holder: string; lang: SellerLang },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<string>> {
+  if (!ctx.tenant.modules.courses) return { ok: false, code: "bad_status" };
+  return attempt(async () => {
+    const holder = (
+      await db.call("issue_certificate", {
+        p_bot_id: ctx.tenant.id,
+        p_buyer_id: input.buyerId,
+        p_product_id: input.productId,
+        p_holder: input.holder,
+      })
+    )[0]?.issue_certificate;
+    if (typeof holder !== "string" || !holder) throw new Error("v4:bad_status");
+    return certificateCard(holder, input.lang).text;
+  });
+}
+
+export async function extendV4Access(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { accessId: string; endsAt: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<string>> {
+  if (!ctx.tenant.modules.courses) return { ok: false, code: "bad_status" };
+  return attempt(async () => {
+    const id = (
+      await db.call("extend_access", {
+        p_bot_id: ctx.tenant.id,
+        p_access_id: input.accessId,
+        p_ends_at: input.endsAt,
+        p_by: input.by,
+      })
+    )[0]?.extend_access;
+    if (typeof id !== "string" || !id) throw new Error("v4:bad_status");
+    return id;
   });
 }

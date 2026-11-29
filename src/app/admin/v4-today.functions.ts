@@ -154,3 +154,24 @@ export const v4ReplyFn = createServerFn({ method: "POST" })
     const { replyV4Case } = await import("./v4-today.server");
     return replyV4Case(ctx, { ...data, by });
   });
+
+/** Приход, списание или инвентаризация. Себестоимость форма не принимает. */
+export const v4StockFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        reason: z.enum(["receipt", "writeoff", "stocktake"]),
+        qty: z.number().int().positive().max(100000),
+        ref: z.string().trim().min(8).max(80),
+        lang,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager");
+    const by = await guards.adminActor();
+    const { moveV4Stock } = await import("./v4-today.server");
+    return moveV4Stock(ctx, { ...data, by: `seller:${by}` });
+  });
