@@ -123,3 +123,37 @@ describe("сообщения продавца в бот", () => {
     expect(memory.rows[0]!.n).toBe(0);
   });
 });
+
+describe("помощник в чате продавца (2А)", () => {
+  it("текст без reply: — помощнику; не ответил (модель на стоянке) — прежняя подсказка; reply: — мимо помощника", async () => {
+    const asked: string[] = [];
+    const db = pgliteV4(pg, { botId: S });
+    const answer = await sellerChatTurn(db, {
+      botId: S,
+      text: "Расскажи о магазине",
+      lang: "ru",
+      assistant: async (t) => {
+        asked.push(t);
+        return "Сегодня заказов нет.";
+      },
+    });
+    expect(answer).toBe("Сегодня заказов нет.");
+    const parked = await sellerChatTurn(db, {
+      botId: S,
+      text: "Расскажи о магазине",
+      lang: "ru",
+      assistant: async () => null,
+    });
+    expect(parked).toBe(SELLER_CHAT_TEXTS.hint.ru);
+    await sellerChatTurn(db, {
+      botId: S,
+      text: "reply:bad текст",
+      lang: "ru",
+      assistant: async (t) => {
+        asked.push(t);
+        return "нет";
+      },
+    });
+    expect(asked).toEqual(["Расскажи о магазине"]);
+  });
+});
