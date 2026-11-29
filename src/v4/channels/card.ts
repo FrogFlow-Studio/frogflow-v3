@@ -41,6 +41,18 @@ const VOICE: L = {
   uz: "Ovozli xabar buyurtma qilmaydi. Tugmani bosing yoki manzil yozing.",
 };
 const CART: L = { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" };
+const CANCEL: L = {
+  ru: "Отменить заказ",
+  kk: "Тапсырысты болдырмау",
+  en: "Cancel order",
+  uz: "Buyurtmani bekor qilish",
+};
+const CANCELLED: L = {
+  ru: "Заказ отменён",
+  kk: "Тапсырыс болдырылмады",
+  en: "Order cancelled",
+  uz: "Buyurtma bekor qilindi",
+};
 
 const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
 const DEPOSIT: L = { ru: "Задаток", kk: "Алдын ала төлем", en: "Deposit", uz: "Oldindan to'lov" };
@@ -184,10 +196,14 @@ export function orderCard(input: {
   others?: { currency: string; amountMinor: number }[];
   step?: string | null;
   lang?: string;
+  /** Открыт, денег нет, чек не ждёт проверки: покупатель может отменить сам. */
+  cancellable?: boolean;
+  cancelled?: boolean;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const lines = [
     `№${input.no}`,
+    ...(input.cancelled ? [CANCELLED[l]] : []),
     `${moneyWord(input.state, l)}: ${money(input.paidMinor, input.currency)}`,
   ];
   if (input.dueMinor > 0) lines.push(`${DUE[l]}: ${money(input.dueMinor, input.currency)}`);
@@ -208,6 +224,7 @@ export function orderCard(input: {
     screen: "order",
     text: lines.join("\n"),
     buttons: [
+      ...(input.cancellable ? [{ label: CANCEL[l], data: "cancel" }] : []),
       { label: CART[l], data: "cart" },
       { label: BACK[l], data: "back" },
       { label: HUMAN[l], data: "human" },

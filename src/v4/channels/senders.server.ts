@@ -168,3 +168,26 @@ export function v4SellerTarget(deps: {
     },
   };
 }
+
+/**
+ * Карточка в Instagram или WhatsApp через Zernio: текст, фото и до трёх кнопок.
+ * Номера сообщения Zernio не отдаёт, а карточку в Direct не правят: следующая — новым сообщением.
+ */
+export async function postZernioCard(
+  to: { conversationId: string; accountId: string; channel: "instagram" | "whatsapp" },
+  message: Pick<Outbound, "text" | "buttons" | "photoUrl">,
+  sendInbox: SendInbox = sendInboxMessage,
+): Promise<{ outcome: SendOutcome; messageId: null }> {
+  const sent = await sendInbox(to.conversationId, to.accountId, message.text, {
+    platform: to.channel,
+    idempotencyScope: "v4",
+    ...(message.photoUrl
+      ? { attachmentUrl: message.photoUrl, attachmentType: "image" as const }
+      : {}),
+    buttons: message.buttons
+      .filter((b) => !b.webAppUrl)
+      .slice(0, 3)
+      .map((b) => ({ type: "postback" as const, title: b.label, payload: b.data })),
+  });
+  return { outcome: zernioOutcome(sent), messageId: null };
+}

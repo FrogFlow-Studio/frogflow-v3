@@ -19,7 +19,13 @@ import {
   BirthdayCard,
 } from "@/app/admin/broadcasts/auto-cards";
 import { History } from "@/app/admin/broadcasts/history";
-import { funnelEmpty, funnelRunText, funnelStepLabel, type StepKind } from "@/v4/channels/funnel";
+import {
+  funnelEmpty,
+  funnelRunNote,
+  funnelRunText,
+  funnelStepLabel,
+  type StepKind,
+} from "@/v4/channels/funnel";
 
 /** Рассылки продавца: страница; части формы, история и автосообщения — в app/admin/broadcasts/. */
 
@@ -179,40 +185,28 @@ function V4FunnelList({ title, hint, lang }: { title: string; hint: string; lang
 
 function BroadcastRun({ funnelId, lang }: { funnelId: string; lang: string }) {
   const copy = funnelRunText(lang);
-  const [chatId, setChatId] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const runId = useRef(crypto.randomUUID());
   const act = useAction(async () => {
-    const r = await v4BroadcastFn({
-      data: {
-        funnelId,
-        runId: runId.current,
-        chatId,
-        lang: lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru",
-      },
-    });
-    if (r.ok && !r.repeat) runId.current = crypto.randomUUID();
-    setNote(r.ok ? (r.repeat ? copy.again : copy.sent) : "not_found");
+    const r = await v4BroadcastFn({ data: { funnelId, runId: runId.current } });
+    // Номер запуска меняется только после полного прохода: «ещё раз» продолжает тот же.
+    if (r.ok && !r.more) runId.current = crypto.randomUUID();
+    setNote(funnelRunNote(lang, r));
   });
   return (
-    <form
-      className="mt-1 flex flex-wrap gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (chatId.trim()) void act.run().catch(() => {});
-      }}
-    >
-      <input
-        value={chatId}
-        maxLength={64}
-        placeholder={copy.chat}
-        onChange={(e) => setChatId(e.target.value)}
-        className="min-w-0 flex-1 rounded border px-2 py-1"
-      />
-      <button type="submit" className="btn-secondary" disabled={act.busy || !chatId.trim()}>
-        {copy.run}
-      </button>
-      {note ? <span className="text-muted">{note}</span> : null}
-    </form>
+    <div className="mt-1">
+      <p className="text-xs text-muted">{copy.hint}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={act.busy}
+          onClick={() => void act.run().catch(() => {})}
+        >
+          {copy.run}
+        </button>
+        {note ? <span className="text-muted">{note}</span> : null}
+      </div>
+    </div>
   );
 }
