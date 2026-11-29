@@ -254,6 +254,32 @@ export const PANEL_TEXTS = {
   ordersFound: { ru: "Найдено: {n}", kk: "Табылды: {n}", en: "Found: {n}", uz: "Topildi: {n}" },
   ordersMore: { ru: "Показать ещё", kk: "Тағы көрсету", en: "Show more", uz: "Yana ko'rsatish" },
   ordersFirst: { ru: "К началу", kk: "Басына", en: "Back to start", uz: "Boshiga" },
+  exportTitle: {
+    ru: "Выгрузка в Excel",
+    kk: "Excel-ге жүктеу",
+    en: "Export to Excel",
+    uz: "Excelga yuklash",
+  },
+  exportFrom: { ru: "С", kk: "Бастап", en: "From", uz: "Dan" },
+  exportTo: { ru: "По", kk: "Дейін", en: "To", uz: "Gacha" },
+  exportOrders: {
+    ru: "Скачать заказы",
+    kk: "Тапсырыстарды жүктеу",
+    en: "Download orders",
+    uz: "Buyurtmalarni yuklash",
+  },
+  exportBuyers: {
+    ru: "Скачать покупателей",
+    kk: "Сатып алушыларды жүктеу",
+    en: "Download buyers",
+    uz: "Xaridorlarni yuklash",
+  },
+  exportHint: {
+    ru: "Файл открывается в Excel и Google Таблицах. Без дат — все заказы.",
+    kk: "Файл Excel мен Google Кестелерде ашылады. Күнсіз — барлық тапсырыстар.",
+    en: "The file opens in Excel and Google Sheets. Without dates — all orders.",
+    uz: "Fayl Excel va Google Jadvallarda ochiladi. Sanasiz — barcha buyurtmalar.",
+  },
   trackLabel: {
     ru: "Трек-номер или ссылка",
     kk: "Трек-нөмір немесе сілтеме",

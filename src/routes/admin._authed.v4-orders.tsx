@@ -139,7 +139,60 @@ function V4OrdersPage() {
           </div>
         </Card>
       )}
+      {view.state === "ready" && canEdit(shop.role) ? <ExportBox /> : null}
     </>
+  );
+}
+
+/** Выгрузка в Excel: заказы за период и покупатели (модуль excel_export, не ниже менеджера). */
+function ExportBox() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const q = new URLSearchParams({ lang: shop.locale });
+  if (from) q.set("from", from);
+  if (to) q.set("to", to);
+  return (
+    <div className="mt-4">
+      <Card title={t("exportTitle")}>
+        <p className="mb-2 text-sm text-muted">{t("exportHint")}</p>
+        <div className="flex flex-wrap items-end gap-2 text-sm">
+          <label className="flex flex-col gap-1">
+            {t("exportFrom")}
+            <input
+              className="input"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("exportTo")}
+            <input
+              className="input"
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+          <a
+            className="btn-secondary"
+            href={`/api/admin/v4-export/orders?${q.toString()}`}
+            download
+          >
+            {t("exportOrders")}
+          </a>
+          <a
+            className="btn-secondary"
+            href={`/api/admin/v4-export/buyers?lang=${shop.locale}`}
+            download
+          >
+            {t("exportBuyers")}
+          </a>
+        </div>
+      </Card>
+    </div>
   );
 }
 
