@@ -126,6 +126,10 @@
 | `storefront/course.functions.ts:courseChatInviteFn`        | Ученик по личной ссылке покупки                | `openCourse`                                                                                       | takeCourse: по курсу (общий помощник purchase)                                                   | Личная ссылка в чат потока; один раз на покупку                                                              | `src/app/storefront/course.server.test.ts::openCourse`                                          |
 | `storefront/course.functions.ts:askTutorFn`                | Ученик по личной ссылке покупки                | `openCourse`; `core/courses/tutor.server.ts::tutorLeft`; `core/courses/tutor.server.ts::aiReserve` | takeCourse: по курсу (общий помощник purchase); 15 вопросов в сутки на покупку; бронь бюджета ИИ | Ответ ИИ-наставника по открытому уроку; выключенный в курсе наставник, закрытый урок и чужая покупка — отказ | `src/core/courses/tutor.test.ts::выключен в курсе, закрытый урок, пустой вопрос, дневной лимит` |
 
+| `storefront/shop-order.functions.ts:shopPayLaneFn` | Корзина Mini App спрашивает полосу оплаты | `resolveTenant`; `payLane` | нет: только чтение полосы, без записи и без перебора | Полоса v4 или прежний путь; чужой адрес отвечает пусто | `src/app/storefront/cart-claim.test.ts::shopPayLaneFn` |
+| `storefront/shop-order.functions.ts:storeOfferPeekFn` | Страница товара смотрит цену предложения | `validateInitData`; `takeMiniApp`; `miniCtx` | takeMiniApp: заказы этого покупателя | Цена предложения или обычная цена страницы | `src/app/storefront/cart-claim.test.ts::storeOfferPeekFn` |
+| `storefront/shop-order.functions.ts:shopOrderFn` | Корзина Mini App пишет заказ в книгу | `signedUser`; `payLane`; `buyInShop` | takeMiniApp: одна попытка оформления | Номер заказа; повтор того же ключа — отказ | `src/app/storefront/cart-claim.test.ts::два покупателя` |
+
 ## Правило для новой публичной функции
 
 1. Начать с проверки доступа: `storefrontOpen(t, part)` для витрины, подпись для ссылки, `initData` для

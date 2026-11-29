@@ -106,6 +106,8 @@ function V4TodayPage() {
                         currency: view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT",
                         lang: shop.locale,
                         photo: view.photos[p.id] === true,
+                        productId: p.id,
+                        ...(shop.slug ? { shopBase: `/s/${shop.slug}` } : {}),
                       })}
                       {p.trackStock ? ` · ${p.onHand}` : ""}
                     </li>
@@ -121,13 +123,7 @@ function V4TodayPage() {
                 {moneyBoardText({
                   sales: view.sales,
                   methods: view.methods.map((m) => ({ kind: m.kind, currency: m.currency })),
-                  overMinor: view.orders
-                    .filter((o) => o.moneyState === "overpaid")
-                    .reduce((s, o) => s + (o.paidMinor - o.totalMinor), 0),
-                  dueMinor: view.orders
-                    .filter((o) => o.moneyState === "partial" || o.moneyState === "unpaid")
-                    .reduce((s, o) => s + o.dueMinor, 0),
-                  currency: view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT",
+                  balances: view.balances,
                   lang: shop.locale,
                 })}
               </p>

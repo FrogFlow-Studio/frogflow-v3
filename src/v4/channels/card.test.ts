@@ -97,7 +97,8 @@ describe("карточка в чате", () => {
     });
     expect(partial.text).toContain("Задаток");
     expect(partial.text).not.toContain("Оплачено");
-    expect(partial.text).toContain("1.00 USD");
+    expect(partial.text).toContain("Осталось оплатить: 50.00 KZT");
+    expect(partial.text).toContain("Пришло в другой валюте: 1.00 USD");
     expect(partial.text).toContain("Принят");
     expect(moneyWord("paid", "en")).toBe("Paid");
     const paid = orderCard({
@@ -108,6 +109,8 @@ describe("карточка в чате", () => {
       currency: "KZT",
     });
     expect(paid.text).toContain("Оплачено");
+    expect(paid.text).not.toContain("Осталось оплатить");
+    expect(paid.text.split("\n").some((line) => line.trim() === "0.00 KZT")).toBe(false);
   });
 
   it("голос и реакция заказ не создают, урок — карточка с кнопкой", () => {

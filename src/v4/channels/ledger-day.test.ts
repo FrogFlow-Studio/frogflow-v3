@@ -339,14 +339,14 @@ describe("книга: одна сумма у покупателя и прода�
     expect(waiting).not.toContain("Оплачено");
     expect(receiptHint({}, "похоже на 50")).toBeNull();
     const fingerprint = sha256Hex(bytes);
-    const receipt = await pg.query<{ fingerprint: string; path: string }>(
-      "select fingerprint, storage_path path from v4.receipts where order_id = $1",
+    const receipt = await pg.query<{ fingerprint: string; path: string; n: number; hex: string }>(
+      "select fingerprint, storage_path path, octet_length(body)::int n, encode(body, 'hex') hex from v4.receipts where order_id = $1",
       [made.value.id],
     );
-    expect(receipt.rows[0]).toEqual({
-      fingerprint,
-      path: `${A}/receipt-${fingerprint}`,
-    });
+    expect(receipt.rows[0]?.fingerprint).toBe(fingerprint);
+    expect(receipt.rows[0]?.path).toBe(`${A}/receipt-${fingerprint}`);
+    expect(receipt.rows[0]!.n).toBe(bytes.byteLength);
+    expect(receipt.rows[0]!.hex).toBe("09080706");
     const decided = await decideReceipt(db(), {
       botId: A,
       receiptId: (

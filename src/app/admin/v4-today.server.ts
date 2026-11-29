@@ -46,6 +46,7 @@ export type V4TodayView =
       lessons: LessonRow[];
       sales: SalesDay[];
       photos: Record<string, boolean>;
+      balances: { currency: string; dueMinor: number; overMinor: number }[];
     };
 
 const MONEY = ["unpaid", "partial", "paid", "overpaid"] as const;
@@ -89,16 +90,34 @@ export async function loadV4Today(
       ),
     })),
   );
+  const photoRow = await db.call("product_photos", { p_bot_id: ctx.tenant.id });
+  const photoMap = (photoRow[0]?.product_photos ?? {}) as Record<string, unknown>;
   const photos: Record<string, boolean> = {};
-  await Promise.all(
-    desk.products.map(async (product) => {
-      const row = await db.call("product_photo", {
-        p_bot_id: ctx.tenant.id,
-        p_product_id: product.id,
-      });
-      photos[product.id] = Boolean(row[0]?.product_photo);
-    }),
-  );
+  for (const product of desk.products) photos[product.id] = photoMap[product.id] === true;
+  const moneyRow = await db.call("money_by_currency", { p_bot_id: ctx.tenant.id });
+  const bag = (moneyRow[0]?.money_by_currency ?? {}) as {
+    due?: { currency: string; minor: number }[];
+    over?: { currency: string; minor: number }[];
+  };
+  const byCurrency = new Map<string, { currency: string; dueMinor: number; overMinor: number }>();
+  for (const row of bag.due ?? []) {
+    const item = byCurrency.get(row.currency) ?? {
+      currency: row.currency,
+      dueMinor: 0,
+      overMinor: 0,
+    };
+    item.dueMinor = Number(row.minor);
+    byCurrency.set(row.currency, item);
+  }
+  for (const row of bag.over ?? []) {
+    const item = byCurrency.get(row.currency) ?? {
+      currency: row.currency,
+      dueMinor: 0,
+      overMinor: 0,
+    };
+    item.overMinor = Number(row.minor);
+    byCurrency.set(row.currency, item);
+  }
   return {
     state: "ready",
     screen: desk.day,
@@ -108,6 +127,7 @@ export async function loadV4Today(
     lessons: desk.lessons,
     sales: desk.sales,
     photos,
+    balances: [...byCurrency.values()],
   };
 }
 
