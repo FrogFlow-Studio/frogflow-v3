@@ -33,7 +33,61 @@ export type CheckoutShop = {
   payFor?: Record<string, string[]>;
   /** Какие виды получения включены у магазина. Нет — оба. */
   handover?: ("pickup" | "delivery")[];
+  /**
+   * Опубликованные юр. документы (модуль legal_docs, страницы витрины): на шаге
+   * оплаты покупатель видит, что, оплачивая, принимает оферту и согласие на
+   * обработку данных. Нет ссылок — строки нет.
+   */
+  legal?: { offer?: string | null; privacy?: string | null };
 };
+
+const CONSENT: Record<
+  CardLang,
+  { lead: string; offer: string; privacy: string; and: string; end: string }
+> = {
+  ru: {
+    lead: "Оплачивая заказ, вы принимаете",
+    offer: "условия оферты",
+    privacy: "согласие на обработку персональных данных",
+    and: " и ",
+    end: ".",
+  },
+  kk: {
+    lead: "Тапсырысты төлей отырып, сіз",
+    offer: "оферта шарттарын",
+    privacy: "дербес деректерді өңдеуге келісімді",
+    and: " және ",
+    end: " қабылдайсыз.",
+  },
+  en: {
+    lead: "By paying for the order you accept",
+    offer: "the terms of the offer",
+    privacy: "the personal data processing consent",
+    and: " and ",
+    end: ".",
+  },
+  uz: {
+    lead: "Buyurtma uchun to'lab, siz",
+    offer: "oferta shartlarini",
+    privacy: "shaxsiy ma'lumotlarni qayta ishlashga rozilikni",
+    and: " va ",
+    end: " qabul qilasiz.",
+  },
+};
+
+/** Строка согласия со ссылками (текст карточки простой, ссылка — в скобках). Нет документов — null. */
+export function consentLine(
+  lang: CardLang,
+  legal: CheckoutShop["legal"] | undefined,
+): string | null {
+  const c = CONSENT[lang];
+  const parts = [
+    legal?.offer ? `${c.offer} (${legal.offer})` : null,
+    legal?.privacy ? `${c.privacy} (${legal.privacy})` : null,
+  ].filter((x): x is string => Boolean(x));
+  if (!parts.length) return null;
+  return `${c.lead} ${parts.join(c.and)}${c.end}`;
+}
 
 function handoverOf(shop: CheckoutShop): ("pickup" | "delivery")[] {
   const list = shop.handover?.filter((h) => h === "pickup" || h === "delivery") ?? [];
@@ -273,6 +327,13 @@ function buttonsOf(step: string, draft: CheckoutDraft, shop: CheckoutShop): Card
   return [back, human];
 }
 
+function stepText(step: string, draft: CheckoutDraft, shop: CheckoutShop): string {
+  const head = L(draft)[step as keyof Phrase] ?? step;
+  if (step !== "pay") return head;
+  const consent = consentLine(draft.lang ?? "ru", shop.legal);
+  return consent ? `${head}\n\n${consent}` : head;
+}
+
 export function checkoutView(given: CheckoutDraft, shop: CheckoutShop): CheckoutView {
   const draft = settle(given, shop);
   const step = stepOf(draft, shop);
@@ -285,7 +346,7 @@ export function checkoutView(given: CheckoutDraft, shop: CheckoutShop): Checkout
     handoff: false,
     card: {
       screen: "checkout",
-      text: done ? t.done : (t[step as keyof Phrase] ?? step),
+      text: done ? t.done : stepText(step, draft, shop),
       buttons: done ? [{ label: t.done, data: "done" }] : buttonsOf(step, draft, shop),
     },
   };

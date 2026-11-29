@@ -24,7 +24,7 @@ import {
   zernioShopEvent,
   type CardPost,
 } from "./shop-hook";
-import { handoverFacts } from "./shop-config.server";
+import { handoverFacts, legalLinks } from "./shop-config.server";
 import {
   postTelegramCard,
   postZernioCard,
@@ -59,8 +59,13 @@ async function sellerChats(ctx: TenantContext): Promise<string[]> {
 
 /** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
 async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
-  const [v4, handover] = await Promise.all([v4ShopFacts(db(botId), botId), handoverFacts(ctx)]);
-  return buttonShop(tenant, v4, handover);
+  const [v4, handover, legal] = await Promise.all([
+    v4ShopFacts(db(botId), botId),
+    handoverFacts(ctx),
+    legalLinks(ctx),
+  ]);
+  const shop = buttonShop(tenant, v4, handover);
+  return legal ? { ...shop, legal } : shop;
 }
 
 function telegramSend(
