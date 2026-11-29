@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useState } from "react";
 import { shopEventView } from "@/app/admin/audit-labels";
 import { archiveClientFn, getClientFn, setStatusFn } from "@/app/operator/clients.functions";
+import { v4ClientCardFn } from "@/app/operator/v4-client.functions";
 import { Card, ErrorBox, PageTitle, Stat, useAction } from "@/app/ui";
 import { DiagnoseCard } from "@/app/operator/client/diagnose";
 import { MigrationCard, TelegramCard } from "@/app/operator/client/telegram";
@@ -32,7 +33,11 @@ import { WorkspaceGroup } from "@/app/operator/workspace";
 export const Route = createFileRoute("/operator/_authed/clients/$botId")({
   validateSearch: (s: Record<string, unknown>): { tab?: ClientTab } =>
     s.tab === undefined ? {} : { tab: parseTab(s.tab) },
-  loader: ({ params }) => getClientFn({ data: { botId: params.botId } }),
+  loader: async ({ params }) => {
+    const page = await getClientFn({ data: { botId: params.botId } });
+    const card = await v4ClientCardFn({ data: { botId: params.botId } });
+    return { ...page, v4Card: card.text };
+  },
   component: ClientPage,
 });
 
@@ -45,6 +50,7 @@ function ClientPage() {
     consultant,
     smartSearch,
     ai,
+    v4Card,
   } = Route.useLoaderData();
   const tab = Route.useSearch().tab ?? "overview";
   const router = useRouter();
@@ -146,6 +152,11 @@ function ClientPage() {
               }
             />
           </div>
+          {v4Card ? (
+            <Card title="Карточка v4" className="mb-4">
+              <p className="whitespace-pre-line text-sm">{v4Card}</p>
+            </Card>
+          ) : null}
           <div className="operator-client-overview">
             <div>
               <NotesCard c={c} />

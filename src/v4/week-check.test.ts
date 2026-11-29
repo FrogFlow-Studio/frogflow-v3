@@ -47,11 +47,14 @@ export const WEEK_REPORT = {
     "ключ воронки с номером события",
     "чек хранит байты",
     "стол оператора читает сигналы",
+    "вебхук магазина v4 зовёт ход карточки и пишет память",
+    "лист заказа на Сегодня",
+    "карточка клиента у оператора",
   ],
   scaffold: [
-    "заготовка: ход покупателя и пуск воронки вебхуки не вызывают",
-    "заготовка: день продавца, школа и склад без экрана и крона",
-    "заготовка: книга оператора и карточка клиента без отдельных экранов",
+    "заготовка: рассылка и крон воронки ещё не подключены",
+    "заготовка: школа и склад без экрана и крона",
+    "заготовка: книга оператора без отдельного экрана",
   ],
 } as const;
 
@@ -118,6 +121,12 @@ export const MIGRATION_CHECKS = [
     name: "035",
     sees: "money_by_currency",
     means: "физический товар, чек с байтами, деньги по валютам",
+  },
+  {
+    file: "migrations/v4/036-shop-memory.sql",
+    name: "036",
+    sees: "save_shop_memory",
+    means: "память карточки на канале покупателя, запись по номеру версии",
   },
 ] as const;
 
@@ -609,12 +618,16 @@ describe("проверка недели", () => {
     }
     const operator = readFileSync("src/app/operator/v4-attention.functions.ts", "utf8");
     expect(operator).toMatch(/requireOperator\(\)/);
+    const client = readFileSync("src/app/operator/v4-client.functions.ts", "utf8");
+    expect(client).toMatch(/requireOperator\(\)/);
+    expect(client).not.toContain("mark_paid");
+    expect(client).not.toContain("served_by =");
     const security = readFileSync("docs/SECURITY-PUBLIC.md", "utf8");
     for (const name of ["shopOrderFn", "shopPayLaneFn", "storeOfferPeekFn"])
       expect(security, name).toContain(name);
   });
 
-  it("028–035: что проверяют, на живую базу тест не пишет", async () => {
+  it("028–036: что проверяют, на живую базу тест не пишет", async () => {
     for (const row of MIGRATION_CHECKS) {
       const sql = readFileSync(row.file, "utf8");
       expect(sql, row.name).toContain("-- Проверка");
@@ -641,6 +654,7 @@ describe("проверка недели", () => {
     const telegram = readFileSync("src/routes/api/telegram.$botId.ts", "utf8");
     expect(telegram).not.toContain("shopTurn");
     expect(telegram).not.toContain("startFunnel");
+    expect(readFileSync("src/v4/channels/dispatch.server.ts", "utf8")).toContain("runShopHook");
     for (const id of ["live_exam", "shadow", "seller_assistant"] as const) {
       expect(gateOpen(id, {})).toBe(false);
     }

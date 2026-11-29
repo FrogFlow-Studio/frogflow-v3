@@ -13,6 +13,8 @@ import {
   type SalesDay,
 } from "@/v4/core/platform";
 import { caseAction, shopReady, type ActionOutcome, type PanelAction } from "@/v4/screens/actions";
+import { sellerOrderLine } from "@/v4/screens/order-line";
+import { orderSheetText } from "@/v4/screens/seller-day";
 import { type SellerLang, type TodayScreen } from "@/v4/screens/screens";
 
 /**
@@ -32,6 +34,8 @@ export type DeskOrder = {
   dueMinor: number;
   moneyState: "unpaid" | "partial" | "paid" | "overpaid";
   nextStep: "accepted" | "working" | "ready" | "handed" | null;
+  /** Лист заказа: книга, чек словами, шаг, логин. Хеша чека здесь нет. */
+  sheet: string;
 };
 
 export type V4TodayView =
@@ -50,6 +54,31 @@ export type V4TodayView =
     };
 
 const MONEY = ["unpaid", "partial", "paid", "overpaid"] as const;
+
+async function orderSheetOf(
+  db: V4Db,
+  botId: string,
+  order: Omit<DeskOrder, "sheet">,
+  lang: SellerLang,
+): Promise<string> {
+  const rows = await db.call("order_sheet", { p_bot_id: botId, p_order_id: order.orderId });
+  const raw = rows[0]?.order_sheet;
+  const sheet =
+    raw && typeof raw === "object"
+      ? (raw as {
+          events?: { kind: string; by: string }[];
+          receipt?: { fingerprint: string; status: string } | null;
+          step?: string | null;
+        })
+      : {};
+  return orderSheetText({
+    money: sellerOrderLine(order, lang),
+    receipt: sheet.receipt ?? null,
+    step: sheet.step ?? null,
+    events: sheet.events ?? [],
+    lang,
+  });
+}
 
 function moneyState(s: string): DeskOrder["moneyState"] {
   return (MONEY as readonly string[]).includes(s) ? (s as DeskOrder["moneyState"]) : "unpaid";
@@ -76,19 +105,22 @@ export async function loadV4Today(
   if (!ready) return { state: "no_shop" };
   const desk = await sellerDesk(db, ctx.tenant.id, lang);
   const orders = await Promise.all(
-    desk.orders.map(async (o) => ({
-      orderId: o.orderId,
-      no: o.no,
-      status: o.status,
-      currency: o.currency,
-      totalMinor: o.totalMinor,
-      paidMinor: o.paidMinor,
-      dueMinor: o.dueMinor,
-      moneyState: moneyState(o.moneyState),
-      nextStep: nextFulfillmentStep(
-        await lastFulfillmentStep(db, { botId: ctx.tenant.id, orderId: o.orderId }),
-      ),
-    })),
+    desk.orders.map(async (o) => {
+      const row = {
+        orderId: o.orderId,
+        no: o.no,
+        status: o.status,
+        currency: o.currency,
+        totalMinor: o.totalMinor,
+        paidMinor: o.paidMinor,
+        dueMinor: o.dueMinor,
+        moneyState: moneyState(o.moneyState),
+        nextStep: nextFulfillmentStep(
+          await lastFulfillmentStep(db, { botId: ctx.tenant.id, orderId: o.orderId }),
+        ),
+      };
+      return { ...row, sheet: await orderSheetOf(db, ctx.tenant.id, row, lang) };
+    }),
   );
   const photoRow = await db.call("product_photos", { p_bot_id: ctx.tenant.id });
   const photoMap = (photoRow[0]?.product_photos ?? {}) as Record<string, unknown>;

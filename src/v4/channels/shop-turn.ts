@@ -199,7 +199,7 @@ async function openProduct(
   const lang = input.memory.draft.lang ?? "ru";
   input.memory.offerId = made.offer.offerId;
   input.memory.orderId = null;
-  input.memory.draft = emptyDraft();
+  input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
   return show(

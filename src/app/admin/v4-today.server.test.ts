@@ -191,12 +191,16 @@ describe("«Сегодня (v4)»", () => {
     if (!pay.ok) throw new Error(pay.code);
     const view = await loadV4Today(ctx, "ru", db);
     if (view.state !== "ready") throw new Error(view.state);
-    expect(view.orders.find((o) => o.orderId === order.value.id)).toMatchObject({
+    const row = view.orders.find((o) => o.orderId === order.value.id);
+    expect(row).toMatchObject({
       paidMinor: 30_000,
       dueMinor: 50_000,
       moneyState: "partial",
       nextStep: "accepted",
     });
+    expect(row?.sheet).toContain("Задаток");
+    expect(row?.sheet).not.toContain("seller");
+    expect(row?.sheet).not.toMatch(/[0-9a-f]{16}/);
     const extra = await recordPayment(db, {
       botId: A,
       orderId: order.value.id,

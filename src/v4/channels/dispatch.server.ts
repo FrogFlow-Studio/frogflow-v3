@@ -11,7 +11,15 @@ import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, type RpcClient } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { outboundOf, sendOnce, type Outbound } from "./reply";
-import { sendTelegramCard, zernioOutcome } from "./senders.server";
+import {
+  buttonShop,
+  runShopHook,
+  sellerCommand,
+  telegramShopEvent,
+  zernioShopEvent,
+  type CardPost,
+} from "./shop-hook";
+import { postTelegramCard, sendTelegramCard, zernioOutcome } from "./senders.server";
 
 /**
  * Ветка вебхука для магазина с served_by = v4. Модель припаркована: текст
@@ -68,6 +76,38 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
   }
   const api = token ? telegramApi(token, env().TELEGRAM_API_BASE) : null;
   try {
+    const photoId = (update as { message?: { photo?: { file_id?: string }[] } }).message?.photo?.at(
+      -1,
+    )?.file_id;
+    let photo: Uint8Array | undefined;
+    if (photoId && api) photo = (await downloadTelegramFile(api, photoId))?.bytes;
+    const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0], photo);
+    if (event && chatOf(update) && !sellerCommand(event.chatId, event.tap, new Set(chats))) {
+      const shopBase =
+        tenant.modules.telegram_mini_app && tenant.modules.shop
+          ? storefrontBase(tenant, ctx.appUrl)
+          : undefined;
+      await runShopHook(db(botId), {
+        botId,
+        event,
+        shop: buttonShop(tenant),
+        ...(shopBase ? { shopBase } : {}),
+        appUrl: ctx.appUrl,
+        ...(api
+          ? {
+              send: (message: CardPost) =>
+                postTelegramCard(api, {
+                  chatId: message.chatId,
+                  text: message.text,
+                  buttons: message.buttons,
+                  ...(message.photoUrl ? { photoUrl: message.photoUrl } : {}),
+                  ...(message.editMessageId ? { editMessageId: message.editMessageId } : {}),
+                }),
+            }
+          : {}),
+      });
+      return { kind: "silent" as const, reason: "shop" };
+    }
     const result = await adaptTelegram(db(botId), {
       botId,
       update: update as Parameters<typeof adaptTelegram>[1]["update"],
@@ -124,7 +164,39 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
       ? `comment:${intent.externalId}`
       : `${intent.type}:${intent.externalId}`);
   if (tenant.id !== botId) throw new Error("v4 not connected");
+  const shopEvent = zernioShopEvent(body);
   try {
+    if (shopEvent) {
+      const { tenantContext } = await import("@/core/tenant/resolve.server");
+      const ctx = tenantContext(tenant);
+      const conversationId = body.message?.conversationId;
+      const accountId = body.account?.accountId || body.account?.id;
+      await runShopHook(db(botId), {
+        botId,
+        event: shopEvent,
+        shop: buttonShop(tenant),
+        appUrl: ctx.appUrl,
+        ...(conversationId && accountId
+          ? {
+              send: async (message: CardPost) => {
+                const sent = await sendInboxMessage(conversationId, accountId, message.text, {
+                  platform: shopEvent.channel === "whatsapp" ? "whatsapp" : "instagram",
+                  idempotencyScope: "v4",
+                  ...(message.photoUrl
+                    ? { attachmentUrl: message.photoUrl, attachmentType: "image" as const }
+                    : {}),
+                  buttons: message.buttons
+                    .filter((b) => !b.webAppUrl)
+                    .slice(0, 3)
+                    .map((b) => ({ type: "postback" as const, title: b.label, payload: b.data })),
+                });
+                return { outcome: zernioOutcome(sent), messageId: null };
+              },
+            }
+          : {}),
+      });
+      return { kind: "silent" as const, reason: "shop" };
+    }
     const result =
       intent.type === "comment"
         ? await adaptComment(db(botId), {
