@@ -16,10 +16,17 @@ import {
   runShopHook,
   sellerCommand,
   telegramShopEvent,
+  v4ShopFacts,
   zernioShopEvent,
   type CardPost,
 } from "./shop-hook";
-import { postTelegramCard, sendTelegramCard, zernioOutcome } from "./senders.server";
+import { handoverFacts } from "./shop-config.server";
+import {
+  postTelegramCard,
+  postZernioCard,
+  sendTelegramCard,
+  zernioOutcome,
+} from "./senders.server";
 
 /**
  * Ветка вебхука для магазина с served_by = v4. Модель припаркована: текст
@@ -44,6 +51,12 @@ async function sellerChats(ctx: TenantContext): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+/** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
+async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
+  const [v4, handover] = await Promise.all([v4ShopFacts(db(botId), botId), handoverFacts(ctx)]);
+  return buttonShop(tenant, v4, handover);
 }
 
 function telegramSend(
@@ -90,7 +103,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       await runShopHook(db(botId), {
         botId,
         event,
-        shop: buttonShop(tenant),
+        shop: await shopOf(ctx, tenant, botId),
         ...(shopBase ? { shopBase } : {}),
         appUrl: ctx.appUrl,
         ...(api
@@ -174,24 +187,20 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
       await runShopHook(db(botId), {
         botId,
         event: shopEvent,
-        shop: buttonShop(tenant),
+        shop: await shopOf(ctx, tenant, botId),
         appUrl: ctx.appUrl,
+        conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
         ...(conversationId && accountId
           ? {
-              send: async (message: CardPost) => {
-                const sent = await sendInboxMessage(conversationId, accountId, message.text, {
-                  platform: shopEvent.channel === "whatsapp" ? "whatsapp" : "instagram",
-                  idempotencyScope: "v4",
-                  ...(message.photoUrl
-                    ? { attachmentUrl: message.photoUrl, attachmentType: "image" as const }
-                    : {}),
-                  buttons: message.buttons
-                    .filter((b) => !b.webAppUrl)
-                    .slice(0, 3)
-                    .map((b) => ({ type: "postback" as const, title: b.label, payload: b.data })),
-                });
-                return { outcome: zernioOutcome(sent), messageId: null };
-              },
+              send: (message: CardPost) =>
+                postZernioCard(
+                  {
+                    conversationId,
+                    accountId,
+                    channel: shopEvent.channel === "whatsapp" ? "whatsapp" : "instagram",
+                  },
+                  message,
+                ),
             }
           : {}),
       });

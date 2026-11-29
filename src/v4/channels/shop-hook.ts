@@ -8,7 +8,8 @@ import type { Tenant } from "@/core/tenant/types";
 import { claimInbound } from "../core/depth";
 import type { V4Db } from "../core/db";
 import { payLane } from "../core/served-by";
-import { afterEdit, type CardChannel, type Delivery } from "./card";
+import { touchBuyer } from "../core/platform";
+import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./card";
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
 import { emptyMemory, shopTurn, type ShopMemory, type ShopTap } from "./shop-turn";
 
@@ -46,23 +47,123 @@ export function shopWebhook(servedBy: string | undefined): boolean {
   return payLane(servedBy) === "v4";
 }
 
-export function buttonShop(tenant: Pick<Tenant, "vertical">): CheckoutShop {
-  const flowers = tenant.vertical === "flowers";
+/** Что о магазине знает схема v4: способы оплаты по странам, страна базовой валюты, физический товар. */
+export type V4ShopFacts = {
+  methods: { kind: string; country: string | null }[];
+  home: string | null;
+  physical: boolean;
+};
+
+/** Что о выдаче магазина записано в его настройках (v3): виды получения, зоны, рабочие даты. */
+export type HandoverFacts = {
+  pickup: boolean;
+  delivery: boolean;
+  zones: { id: string; name: string }[];
+  /** Ближайшие рабочие даты, по возрастанию. */
+  dates: string[];
+  today: string;
+};
+
+export async function v4ShopFacts(db: V4Db, botId: string): Promise<V4ShopFacts> {
+  const rows = await db.call("shop_checkout", { p_bot_id: botId });
+  const raw = (rows[0]?.shop_checkout ?? {}) as {
+    methods?: { kind?: unknown; country?: unknown }[];
+    home?: unknown;
+    physical?: unknown;
+  };
   return {
-    physical: flowers,
+    methods: (raw.methods ?? [])
+      .filter((m) => typeof m.kind === "string")
+      .map((m) => ({
+        kind: String(m.kind),
+        country: typeof m.country === "string" ? m.country : null,
+      })),
+    home: typeof raw.home === "string" ? raw.home : null,
+    physical: raw.physical === true,
+  };
+}
+
+const CARD_WORD: Record<CardLang, string> = {
+  ru: "Картой",
+  kk: "Картамен",
+  en: "Card",
+  uz: "Karta bilan",
+};
+
+const PAY_LABEL: Record<string, Record<CardLang, string>> = {
+  transfer: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" },
+  apipay: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
+  prodamus: {
+    ru: `${CARD_WORD.ru} · Prodamus`,
+    kk: `${CARD_WORD.kk} · Prodamus`,
+    en: `${CARD_WORD.en} · Prodamus`,
+    uz: `${CARD_WORD.uz} · Prodamus`,
+  },
+  robokassa: {
+    ru: `${CARD_WORD.ru} · Robokassa`,
+    kk: `${CARD_WORD.kk} · Robokassa`,
+    en: `${CARD_WORD.en} · Robokassa`,
+    uz: `${CARD_WORD.uz} · Robokassa`,
+  },
+};
+
+function countryLabel(code: string): Record<CardLang, string> {
+  const name = (lang: CardLang) => {
+    try {
+      return new Intl.DisplayNames([lang], { type: "region" }).of(code) ?? code;
+    } catch {
+      return code;
+    }
+  };
+  return { ru: name("ru"), kk: name("kk"), en: name("en"), uz: name("uz") };
+}
+
+function payLabel(kind: string): Record<CardLang, string> {
+  return PAY_LABEL[kind] ?? { ru: kind, kk: kind, en: kind, uz: kind };
+}
+
+/**
+ * Магазин карточки из его настроек. Страны — где у магазина есть способ оплаты;
+ * способ без страны (не перевод) открыт для всех стран, тогда в списке и страна
+ * базовой валюты. Способы на шаге оплаты — только для выбранной страны.
+ * Физический товар — шаг получения: только включённые виды, зоны и рабочие даты магазина.
+ */
+export function buttonShop(
+  tenant: Pick<Tenant, "vertical">,
+  v4: V4ShopFacts,
+  handover: HandoverFacts,
+): CheckoutShop {
+  const flowers = tenant.vertical === "flowers";
+  const anywhere = [
+    ...new Set(v4.methods.filter((m) => !m.country && m.kind !== "transfer").map((m) => m.kind)),
+  ];
+  const countries = [
+    ...new Set(v4.methods.map((m) => m.country).filter((c): c is string => Boolean(c))),
+  ];
+  if (anywhere.length && v4.home && !countries.includes(v4.home)) countries.unshift(v4.home);
+  const payFor: Record<string, string[]> = {};
+  for (const c of countries) {
+    payFor[c] = [
+      ...new Set([...v4.methods.filter((m) => m.country === c).map((m) => m.kind), ...anywhere]),
+    ];
+  }
+  const kinds = [...new Set(Object.values(payFor).flat())];
+  const handoverKinds: ("pickup" | "delivery")[] = [];
+  if (handover.pickup) handoverKinds.push("pickup");
+  if (handover.delivery) handoverKinds.push("delivery");
+  return {
+    physical: flowers || v4.physical,
     flowers,
-    countries: [
-      {
-        id: "KZ",
-        label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" },
-      },
-    ],
-    payMethods: [
-      { id: "transfer", label: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" } },
-    ],
-    zones: [],
-    dates: [],
-    minDate: new Date().toISOString().slice(0, 10),
+    countries: countries.map((id) => ({ id, label: countryLabel(id) })),
+    payMethods: kinds.map((id) => ({ id, label: payLabel(id) })),
+    payFor,
+    handover: handoverKinds,
+    zones: handover.zones.map((z) => ({
+      id: z.id,
+      label: { ru: z.name, kk: z.name, en: z.name, uz: z.name },
+    })),
+    dates: handover.dates,
+    minDate: handover.today,
   };
 }
 
@@ -229,6 +330,8 @@ export async function runShopHook(
     shopBase?: string;
     appUrl?: string;
     send?: CardPoster;
+    /** Переписка Zernio (Instagram, WhatsApp): по ней крон потом пишет покупателю. */
+    conversation?: { conversationId: string | null; accountId: string | null };
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   const { event } = input;
@@ -239,6 +342,21 @@ export async function runShopHook(
   });
   if (!claimed) return { sent: false, duplicate: true, lost: false, memory: emptyMemory() };
   try {
+    // Строка канала до памяти: первое слово в Instagram или WhatsApp приходит без /start,
+    // и без строки память (страница, номер сообщения) не сохранилась бы. Заодно окно 24 часа.
+    await touchBuyer(db, {
+      botId: input.botId,
+      channel: event.channel,
+      externalId: event.chatId,
+    });
+    if (input.conversation && (input.conversation.conversationId || input.conversation.accountId))
+      await db.call("remember_conversation", {
+        p_bot_id: input.botId,
+        p_channel: event.channel,
+        p_external_id: event.chatId,
+        p_conversation_id: input.conversation.conversationId ?? "",
+        p_account_id: input.conversation.accountId ?? "",
+      });
     const loaded = await loadMemory(db, {
       botId: input.botId,
       channel: event.channel,
@@ -264,8 +382,10 @@ export async function runShopHook(
       rev: loaded.rev,
     });
     const card = !turn.silent && turn.delivery ? turn.delivery : null;
-    if (saved.state === "lost" || !card || !input.send)
-      return { sent: false, duplicate: false, lost: saved.state === "lost", memory: turn.memory };
+    // «missing» после touch_buyer быть не должно; если строки всё же нет, память не легла —
+    // карточку не шлём, как и проигравшая запись.
+    if (saved.state !== "saved" || !card || !input.send)
+      return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };
     const posted = await postCard(card, event.chatId, input.send);
     if (
       posted.outcome === "sent" &&
@@ -278,7 +398,7 @@ export async function runShopHook(
         channel: event.channel,
         chatId: event.chatId,
         memory: turn.memory,
-        rev: saved.state === "saved" ? saved.rev : loaded.rev,
+        rev: saved.rev,
       });
     }
     return {

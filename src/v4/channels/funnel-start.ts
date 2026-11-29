@@ -97,12 +97,23 @@ async function shopCard(
       ),
     };
   }
-  const buyerId = await touchBuyer(db, {
-    botId: input.botId,
-    channel: input.channel,
-    externalId: input.chatId,
-    language: input.lang,
-  });
+  // Исходящая карточка (пауза, рассылка) не отметка входящего: окно 24 часа не продлеваем.
+  const found = (
+    await db.call("find_buyer", {
+      p_bot_id: input.botId,
+      p_channel: input.channel,
+      p_external_id: input.chatId,
+    })
+  )[0]?.find_buyer;
+  const buyerId =
+    typeof found === "string" && found
+      ? found
+      : await touchBuyer(db, {
+          botId: input.botId,
+          channel: input.channel,
+          externalId: input.chatId,
+          language: input.lang,
+        });
   const made = await createOffer(db, {
     botId: input.botId,
     buyerId,
@@ -145,13 +156,17 @@ export async function startFunnel(
     messageId?: string | null;
     /** Номер события: update, сообщение, запуск рассылки. Без него — чат, и повтор молчит. */
     eventId?: string;
+    /** Рассылка с экрана: ровно эта воронка, а не первая подходящая по слову. */
+    funnelId?: string;
   },
 ): Promise<FunnelStart> {
   const none: FunnelStart = { taken: false, repeat: false, delivery: null, offerId: null };
   if (input.triggerKind === "comment") return none;
   const value = input.triggerValue ?? "";
   const funnels = await listFunnels(db, input.botId);
-  const funnel = match(funnels, input.triggerKind, value);
+  const funnel = input.funnelId
+    ? (funnels.find((f) => f.id === input.funnelId && f.triggerKind === input.triggerKind) ?? null)
+    : match(funnels, input.triggerKind, value);
   const lang = input.lang ?? "ru";
   const messageId = input.messageId ?? null;
   if (!funnel) {
@@ -228,7 +243,19 @@ export async function startFunnel(
   return { taken: true, repeat: false, delivery: card.delivery, offerId: card.offerId };
 }
 
-/** Карточка после паузы. Нет карточки — отметки нет. */
+export type WaitAddress = { conversationId: string | null; accountId: string | null };
+
+export type ResumedWait =
+  | { kind: "card"; delivery: Delivery; address: WaitAddress }
+  | { kind: "window" }
+  | { kind: "repeat" }
+  | { kind: "none" };
+
+/**
+ * Карточка после паузы. Instagram и WhatsApp за краем 24 часов не пишем: дело
+ * продавцу, отметки нет. Отметка ставится до отправки; повтор того же задания
+ * получает «repeat» и не шлёт. Отправляет вызывающий — только при «card».
+ */
 export async function resumeWait(
   db: V4Db,
   input: {
@@ -239,8 +266,31 @@ export async function resumeWait(
     productId: string;
     funnelId: string;
     eventId: string;
+    now?: Date;
   },
-): Promise<boolean> {
+): Promise<ResumedWait> {
+  const row = (
+    await db.call("chat_address", {
+      p_bot_id: input.botId,
+      p_channel: input.channel,
+      p_external_id: input.chatId,
+      p_now: (input.now ?? new Date()).toISOString(),
+    })
+  )[0];
+  const address: WaitAddress = {
+    conversationId: (row?.conversation_id as string | null | undefined) ?? null,
+    accountId: (row?.account_id as string | null | undefined) ?? null,
+  };
+  if (input.channel !== "telegram" && row?.window_open !== true) {
+    await openCase(db, {
+      botId: input.botId,
+      kind: "seller_request",
+      dedupeKey: `win:${input.funnelId.slice(0, 8)}:${input.chatId.slice(0, 32)}`,
+      by: "funnel",
+      detail: { reason: "window_closed", channel: input.channel },
+    });
+    return { kind: "window" };
+  }
   const card = await shopCard(db, {
     botId: input.botId,
     channel: input.channel,
@@ -249,10 +299,12 @@ export async function resumeWait(
     messageId: null,
     productId: input.productId,
   });
-  if (!card) return false;
-  return claimFunnelSend(db, {
+  if (!card) return { kind: "none" };
+  const claimed = await claimFunnelSend(db, {
     botId: input.botId,
     funnelId: input.funnelId,
     externalRef: `w:${input.funnelId}:${input.eventId}`,
   });
+  if (!claimed) return { kind: "repeat" };
+  return { kind: "card", delivery: card.delivery, address };
 }

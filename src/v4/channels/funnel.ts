@@ -196,11 +196,68 @@ const EMPTY: Record<CardLang, string> = {
   uz: "Voronkalar yo'q",
 };
 
-const RUN: Record<CardLang, { run: string; chat: string; sent: string; again: string }> = {
-  ru: { run: "Пуск", chat: "Чат", sent: "Ушло", again: "Уже уходило" },
-  kk: { run: "Жіберу", chat: "Чат нөмірі", sent: "Кетті", again: "Бұрын кеткен" },
-  en: { run: "Send", chat: "Chat", sent: "Sent", again: "Already sent" },
-  uz: { run: "Yuborish", chat: "Chat raqami", sent: "Ketdi", again: "Allaqachon ketgan" },
+type RunText = {
+  run: string;
+  hint: string;
+  sent: string;
+  unknown: string;
+  failed: string;
+  repeat: string;
+  more: string;
+  notV4: string;
+  noTelegram: string;
+  notFound: string;
+};
+
+const RUN: Record<CardLang, RunText> = {
+  ru: {
+    run: "Отправить покупателям в Telegram",
+    hint: "Instagram и WhatsApp пишут без шаблона только в течение суток после сообщения покупателя, туда рассылка не идёт.",
+    sent: "Дошло",
+    unknown: "Неизвестно",
+    failed: "Не дошло",
+    repeat: "Уже получали",
+    more: "Не всех успели. Нажмите ещё раз: продолжим с оставшихся.",
+    notV4: "Рассылка v4 работает только для магазина на v4.",
+    noTelegram: "У магазина нет бота Telegram.",
+    notFound: "Воронка не найдена.",
+  },
+  kk: {
+    run: "Telegram-дағы сатып алушыларға жіберу",
+    hint: "Instagram мен WhatsApp үлгісіз тек сатып алушының хабарынан кейінгі бір тәулікте жазады, жіберілім онда кетпейді.",
+    sent: "Жетті",
+    unknown: "Белгісіз",
+    failed: "Жетпеді",
+    repeat: "Бұрын алған",
+    more: "Барлығына үлгермедік. Тағы басыңыз: қалғандарынан жалғастырамыз.",
+    notV4: "v4 жіберілімі тек v4-тегі дүкенге жұмыс істейді.",
+    noTelegram: "Дүкенде Telegram боты жоқ.",
+    notFound: "Воронка табылмады.",
+  },
+  en: {
+    run: "Send to Telegram buyers",
+    hint: "Instagram and WhatsApp allow messages without a template only within a day of the buyer's last message, so the broadcast does not go there.",
+    sent: "Delivered",
+    unknown: "Unknown",
+    failed: "Not delivered",
+    repeat: "Already received",
+    more: "Not everyone was reached. Press again to continue with the rest.",
+    notV4: "The v4 broadcast works only for a shop on v4.",
+    noTelegram: "The shop has no Telegram bot.",
+    notFound: "Funnel not found.",
+  },
+  uz: {
+    run: "Telegramdagi xaridorlarga yuborish",
+    hint: "Instagram va WhatsApp shablonsiz faqat xaridor xabaridan keyingi bir sutka ichida yozadi, yuborish u yerga ketmaydi.",
+    sent: "Yetdi",
+    unknown: "Noma'lum",
+    failed: "Yetmadi",
+    repeat: "Avval olgan",
+    more: "Hammaga ulgurmadik. Yana bosing: qolganlaridan davom etamiz.",
+    notV4: "v4 yuborishi faqat v4 dagi do'kon uchun ishlaydi.",
+    noTelegram: "Do'konda Telegram boti yo'q.",
+    notFound: "Voronka topilmadi.",
+  },
 };
 
 function screenLang(lang: string): CardLang {
@@ -218,13 +275,22 @@ export function funnelEmpty(lang: string): string {
 }
 
 /** Кнопка пуска рассылки. Тот же номер запуска вторую карточку не шлёт. */
-export function funnelRunText(lang: string): {
-  run: string;
-  chat: string;
-  sent: string;
-  again: string;
-} {
+export function funnelRunText(lang: string): RunText {
   return RUN[screenLang(lang)];
+}
+
+/** Итог рассылки одной строкой: сколько дошло, не дошло, неизвестно, уже получали. */
+export function funnelRunNote(
+  lang: string,
+  r:
+    | { ok: true; sent: number; unknown: number; failed: number; repeat: number; more: boolean }
+    | { ok: false; code: "not_found" | "not_v4" | "no_telegram" },
+): string {
+  const t = RUN[screenLang(lang)];
+  if (!r.ok)
+    return r.code === "not_v4" ? t.notV4 : r.code === "no_telegram" ? t.noTelegram : t.notFound;
+  const line = `${t.sent}: ${r.sent} · ${t.failed}: ${r.failed} · ${t.unknown}: ${r.unknown} · ${t.repeat}: ${r.repeat}`;
+  return r.more ? `${line}. ${t.more}` : line;
 }
 
 /** Один список: имя и шаги. Повтор строки сюда не попадает. */

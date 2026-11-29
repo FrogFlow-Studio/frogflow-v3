@@ -87,12 +87,54 @@ export type RpcClient = {
   };
 };
 
+/**
+ * Функции v4, которые возвращают jsonb. PostgREST отдаёт их значение как есть
+ * (объект или массив), а ядро читает строку `{ <fn>: значение }`, как PGlite.
+ * Без этого списка объект jsonb принимался за строку таблицы, а массив — за
+ * строки, и чтение молча давало пусто. Список сверяет тест с миграциями.
+ */
+export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
+  "accept_exam_candidate",
+  "agent_buyer_state",
+  "ai_hold",
+  "ai_transfer_from_v3",
+  "ai_value_report",
+  "attention",
+  "buyer_address",
+  "buyer_card",
+  "claim_offer",
+  "create_offer",
+  "delivery_plan",
+  "expire_access",
+  "list_funnels",
+  "money_by_currency",
+  "offer_products",
+  "operator_desk",
+  "order_sheet",
+  "peek_offer",
+  "product_details",
+  "product_photos",
+  "record_incoming",
+  "save_funnel",
+  "seller_context",
+  "seller_context_v2",
+  "seller_readiness",
+  "seller_settings",
+  "shop_checkout",
+  "shop_preflight",
+  "student_card",
+  "tick",
+  "today",
+  "transfer_from_v3",
+]);
+
 /** PostgREST: нужна схема v4 в Supabase → Settings → API → Exposed schemas. */
 export function postgrestV4Db(client: RpcClient): V4Db {
   return {
     async call(fn, args) {
       const { data, error } = await client.schema("v4").rpc(fn, args);
       if (error) throw v4Error(fn, error.message);
+      if (V4_JSON_FUNCTIONS.has(fn)) return [{ [fn]: data ?? null }];
       if (data == null) return [];
       if (Array.isArray(data)) return data as Record<string, unknown>[];
       if (typeof data === "object") return [data as Record<string, unknown>];

@@ -451,6 +451,13 @@ function rest(db: StubDb, req: IncomingMessage, url: URL, body: Buffer, res: Ser
   const q = parseQuery(url);
   const method = req.method ?? "GET";
   const tenant = tenantOf(req);
+  // Схема v4 в подставной базе не открыта — как у PostgREST без неё в Exposed schemas.
+  const profile = String(req.headers["accept-profile"] ?? req.headers["content-profile"] ?? "");
+  if (profile && profile !== "public")
+    return send(res, 406, {
+      code: "PGRST106",
+      message: `The schema must be one of the following: public`,
+    });
   if (tenant)
     q.filters.unshift((r) =>
       table === "bots" ? r.id === tenant : !("bot_id" in r) || r.bot_id === tenant,

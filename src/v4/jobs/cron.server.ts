@@ -4,9 +4,14 @@ import type { sendInboxMessage } from "@/channels/zernio/api.server";
 import type { DeliveryChannel } from "../core/access/access";
 import { tick, type QueuedNotification, type SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { v4BuyerSender, v4SellerTarget } from "../channels/senders.server";
+import {
+  postTelegramCard,
+  postZernioCard,
+  v4BuyerSender,
+  v4SellerTarget,
+} from "../channels/senders.server";
 import type { SellerLang } from "../screens/screens";
-import { runDueWaits } from "../channels/funnel-wait";
+import { runDueWaits, type WaitPost } from "../channels/funnel-wait";
 import { deliverHandler } from "./deliver";
 import { runNotifications, type NotifyTarget } from "./notify";
 import { runJobs } from "./runner";
@@ -58,6 +63,36 @@ function senderOf(shop: V4Shop, deps: V4CronDeps) {
   });
 }
 
+/**
+ * Отправитель карточки паузы: Telegram — ботом магазина, Instagram и WhatsApp —
+ * через Zernio в переписку покупателя (её аккаунт, иначе единственный аккаунт
+ * магазина на площадке). Магазины грузятся один раз и только если пауза подошла.
+ */
+export function waitPoster(deps: Pick<V4CronDeps, "shops" | "sendInbox">): WaitPost {
+  let loaded: Promise<Map<string, V4Shop>> | null = null;
+  const shopOf = async (botId: string) => {
+    loaded ??= deps.shops().then((list) => new Map(list.map((s) => [s.botId, s])));
+    return (await loaded).get(botId);
+  };
+  return async ({ botId, channel, chatId, address, card }) => {
+    const shop = await shopOf(botId);
+    if (!shop) return "failed";
+    if (channel === "telegram") {
+      if (!shop.telegram) return "failed";
+      return (await postTelegramCard(shop.telegram, { ...card, chatId })).outcome;
+    }
+    const account = address.accountId ?? shop.zernio[channel];
+    if (!account || !address.conversationId) return "failed";
+    return (
+      await postZernioCard(
+        { conversationId: address.conversationId, accountId: account, channel },
+        card,
+        deps.sendInbox,
+      )
+    ).outcome;
+  };
+}
+
 export async function runV4Cron(
   job: V4CronJob,
   deps: V4CronDeps,
@@ -87,6 +122,7 @@ export async function runV4Cron(
       deps.db,
       deps.botIds,
       new Date(deps.now ? deps.now() : Date.now()),
+      waitPoster(deps),
     );
     return {
       shops: deps.botIds.length,
@@ -95,6 +131,9 @@ export async function runV4Cron(
       reminded,
       waitlist,
       funnelWaits: waits.sent,
+      funnelWaitsUnknown: waits.unknown,
+      funnelWaitsFailed: waits.failed,
+      funnelWaitsWindow: waits.window,
     };
   }
 

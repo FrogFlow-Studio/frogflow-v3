@@ -29,7 +29,29 @@ export type CheckoutShop = {
   zones: Choice[];
   dates: string[];
   minDate: string;
+  /** Способы оплаты по стране (id страны → id способов). Нет записи — все способы. */
+  payFor?: Record<string, string[]>;
+  /** Какие виды получения включены у магазина. Нет — оба. */
+  handover?: ("pickup" | "delivery")[];
 };
+
+function handoverOf(shop: CheckoutShop): ("pickup" | "delivery")[] {
+  const list = shop.handover?.filter((h) => h === "pickup" || h === "delivery") ?? [];
+  return list.length ? list : ["pickup", "delivery"];
+}
+
+function paysFor(shop: CheckoutShop, country: string | null): Choice[] {
+  const allowed = country ? shop.payFor?.[country] : undefined;
+  if (!allowed) return shop.payMethods;
+  return shop.payMethods.filter((m) => allowed.includes(m.id));
+}
+
+/** Один вид получения — шаг «получение» не спрашиваем, ставим его сами. */
+function settle(draft: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
+  if (!shop.physical || !draft.payMethod || draft.fulfillment) return draft;
+  const only = handoverOf(shop);
+  return only.length === 1 ? { ...draft, fulfillment: only[0]! } : draft;
+}
 
 export type CheckoutView = {
   draft: CheckoutDraft;
@@ -183,7 +205,7 @@ function stepOf(draft: CheckoutDraft, shop: CheckoutShop): string {
   if (shop.flowers && !draft.urgency) return "urgent";
   if (shop.flowers && draft.urgency === "later" && !draft.slot) return "slot";
   if (!draft.date) return "date";
-  if (draft.fulfillment === "delivery" && !draft.zone) return "zone";
+  if (draft.fulfillment === "delivery" && shop.zones.length > 0 && !draft.zone) return "zone";
   if (draft.fulfillment === "delivery" && !draft.address) return "address";
   return "done";
 }
@@ -207,17 +229,16 @@ function buttonsOf(step: string, draft: CheckoutDraft, shop: CheckoutShop): Card
   }
   if (step === "pay") {
     return [
-      ...shop.payMethods.map((c) => ({ label: c.label[draft.lang ?? "ru"], data: `pay:${c.id}` })),
+      ...paysFor(shop, draft.country).map((c) => ({
+        label: c.label[draft.lang ?? "ru"],
+        data: `pay:${c.id}`,
+      })),
       back,
       human,
     ];
   }
   if (step === "get") {
-    return [
-      { label: t.pickup, data: "get:pickup" },
-      { label: t.delivery, data: "get:delivery" },
-      back,
-    ];
+    return [...handoverOf(shop).map((h) => ({ label: t[h], data: `get:${h}` })), back];
   }
   if (step === "urgent") {
     return [
@@ -247,7 +268,8 @@ function buttonsOf(step: string, draft: CheckoutDraft, shop: CheckoutShop): Card
   return [back, human];
 }
 
-export function checkoutView(draft: CheckoutDraft, shop: CheckoutShop): CheckoutView {
+export function checkoutView(given: CheckoutDraft, shop: CheckoutShop): CheckoutView {
+  const draft = settle(given, shop);
   const step = stepOf(draft, shop);
   const t = L(draft);
   const done = step === "done";
@@ -264,21 +286,30 @@ export function checkoutView(draft: CheckoutDraft, shop: CheckoutShop): Checkout
   };
 }
 
-function clearLast(draft: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
+function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
+  const draft = settle(given, shop);
   const step = stepOf(draft, shop);
   const next = { ...draft };
+  const single = handoverOf(shop).length === 1;
   if (step === "country") next.lang = null;
   else if (step === "pay") next.country = null;
   else if (step === "get" || (step === "done" && !shop.physical)) next.payMethod = null;
-  else if (step === "urgent") next.fulfillment = null;
-  else if (step === "slot") next.urgency = null;
+  else if (step === "urgent") {
+    next.fulfillment = null;
+    if (single) next.payMethod = null;
+  } else if (step === "slot") next.urgency = null;
   else if (step === "date") {
     if (shop.flowers && draft.urgency === "later") next.slot = null;
     else if (shop.flowers) next.urgency = null;
-    else next.fulfillment = null;
+    else {
+      next.fulfillment = null;
+      if (single) next.payMethod = null;
+    }
   } else if (step === "zone") next.date = null;
-  else if (step === "address") next.zone = null;
-  else if (step === "done" && draft.fulfillment === "delivery") next.address = null;
+  else if (step === "address") {
+    if (shop.zones.length > 0) next.zone = null;
+    else next.date = null;
+  } else if (step === "done" && draft.fulfillment === "delivery") next.address = null;
   else if (step === "done") next.date = null;
   return next;
 }
@@ -293,14 +324,20 @@ export function pressCheckout(
     return { ...view, handoff: true };
   }
   if (data === "back") return checkoutView(clearLast(draft, shop), shop);
-  const next = { ...draft };
+  const next = settle(draft, shop);
   if (data.startsWith("lang:") && (CARD_LANGS as readonly string[]).includes(data.slice(5))) {
     next.lang = data.slice(5) as CardLang;
   } else if (data.startsWith("country:") && shop.countries.some((c) => c.id === data.slice(8))) {
     next.country = data.slice(8);
-  } else if (data.startsWith("pay:") && shop.payMethods.some((c) => c.id === data.slice(4))) {
+  } else if (
+    data.startsWith("pay:") &&
+    paysFor(shop, next.country).some((c) => c.id === data.slice(4))
+  ) {
     next.payMethod = data.slice(4);
-  } else if (data === "get:pickup" || data === "get:delivery") {
+  } else if (
+    (data === "get:pickup" || data === "get:delivery") &&
+    handoverOf(shop).includes(data.slice(4) as "pickup" | "delivery")
+  ) {
     next.fulfillment = data.slice(4) as "pickup" | "delivery";
   } else if (data === "urgent:today" || data === "urgent:later") {
     next.urgency = data.slice(7) as "today" | "later";

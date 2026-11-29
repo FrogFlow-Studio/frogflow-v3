@@ -8,7 +8,7 @@ import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { closeOrder, orderMoney, submitReceiptFile } from "../core/money/money";
+import { orderMoney, submitReceiptFile } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { createOffer, pressBuy } from "../seller/offers";
 import {
@@ -230,6 +230,8 @@ async function orderFace(
   const lines = await db.call("money_lines", { p_bot_id: botId, p_order_id: memory.orderId });
   const stepRow = await db.call("order_step", { p_bot_id: botId, p_order_id: memory.orderId });
   const step = stepRow[0] ? (stepRow[0].order_step as string | null) : null;
+  const can = await db.call("buyer_can_cancel", { p_bot_id: botId, p_order_id: memory.orderId });
+  const status = await db.call("order_status", { p_bot_id: botId, p_order_id: memory.orderId });
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -246,6 +248,8 @@ async function orderFace(
       ...(others.length ? { others } : {}),
       ...(step ? { step } : {}),
       lang: memory.draft.lang ?? "ru",
+      cancellable: can[0]?.buyer_can_cancel === true,
+      cancelled: status[0]?.order_status === "cancelled",
     }),
   );
 }
@@ -446,13 +450,17 @@ export async function shopTurn(
     return catalog(db, input.botId, input.channel, memory);
   }
   if (data === "cancel" && memory.orderId) {
-    await closeOrder(db, {
-      botId: input.botId,
-      orderId: memory.orderId,
-      status: "cancelled",
-      reason: "buyer",
-      by: `buyer:${input.chatId}`,
-    });
+    // Отмена только своего открытого заказа без денег и без чека на проверке: решает
+    // база под замком строки заказа (v4.cancel_by_buyer). Иначе карточка показывает заказ как есть.
+    const money = await orderMoney(db, input.botId, memory.orderId);
+    if (money) {
+      const buyerId = await buyerOf(db, input);
+      await db.call("cancel_by_buyer", {
+        p_bot_id: input.botId,
+        p_buyer_id: buyerId,
+        p_order_no: money.no,
+      });
+    }
     return orderFace(db, input.botId, input.channel, memory);
   }
   if (data === "human") {

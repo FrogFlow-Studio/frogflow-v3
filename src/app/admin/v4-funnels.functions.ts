@@ -8,15 +8,16 @@ export const v4FunnelsFn = createServerFn({ method: "GET" }).handler(async () =>
   return loadV4Funnels(ctx);
 });
 
-/** Пуск рассылки. Номер запуска один раз. Начинается с роли менеджера. */
+/**
+ * Рассылка покупателям Telegram. Номер запуска: тот же номер второй карточки
+ * никому не шлёт и продолжает с тех, до кого не дошли. Роль менеджера.
+ */
 export const v4BroadcastFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
       .object({
         funnelId: z.string().uuid(),
         runId: z.string().trim().min(8).max(80),
-        chatId: z.string().trim().min(1).max(64),
-        lang: z.enum(["ru", "kk", "en", "uz"]),
       })
       .parse(d),
   )

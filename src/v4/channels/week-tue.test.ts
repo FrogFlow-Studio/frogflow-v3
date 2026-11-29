@@ -9,7 +9,7 @@ import { touchBuyer } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { saveFunnel } from "./funnel";
-import { runDueWaits } from "./funnel-wait";
+import { runDueWaits, type WaitPost } from "./funnel-wait";
 import { runShopHook, shopWebhook } from "./shop-hook";
 
 /**
@@ -153,17 +153,31 @@ describe("вторник: пуск из вебхука", () => {
       p_run_at: new Date(Date.now() - 1000).toISOString(),
     });
     const before = await sends();
-    expect(await runDueWaits(svc(), [])).toEqual({ sent: 0 });
+    const got: { chatId: string; text: string }[] = [];
+    const post: WaitPost = async ({ chatId, card }) => {
+      got.push({ chatId, text: card.text });
+      return "sent";
+    };
+    expect(await runDueWaits(svc(), [], new Date(), post)).toEqual({
+      sent: 0,
+      unknown: 0,
+      failed: 0,
+      window: 0,
+    });
     const still = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.jobs where bot_id = $1 and status = 'queued'",
       [B],
     );
     expect(still.rows[0]!.n).toBe(1);
-    const due = await runDueWaits(svc(), [A], new Date(Date.now() + 60_000));
+    const due = await runDueWaits(svc(), [A], new Date(Date.now() + 60_000), post);
     expect(due.sent).toBeGreaterThan(0);
+    // Карточку после паузы получил покупатель, а не только строка в базе.
+    expect(got.some((m) => m.chatId === "77" && m.text.includes("Второй"))).toBe(true);
+    expect(got).toHaveLength(due.sent);
     expect(await sends()).toBeGreaterThan(before);
-    const second = await runDueWaits(svc(), [A], new Date(Date.now() + 60_000));
+    const second = await runDueWaits(svc(), [A], new Date(Date.now() + 60_000), post);
     expect(second.sent).toBe(0);
+    expect(got).toHaveLength(due.sent);
     const foreign = await pg.query<{ status: string }>(
       "select status from v4.jobs where bot_id = $1 and dedupe_key = 'w:other:keep'",
       [B],
@@ -281,24 +295,35 @@ describe("вторник: пуск из вебхука", () => {
       triggerValue: "camp",
       steps: [{ kind: "card", payload: { productId: firstId } }],
     });
+    await touchBuyer(db(), { botId: A, channel: "telegram", externalId: "91" });
+    const got: string[] = [];
+    const post = async (m: { chatId: string }) => {
+      got.push(m.chatId);
+      return "sent" as const;
+    };
+    const live = { ...ctx, tenant: { id: A, settings: { served_by: "v4" } } } as TenantContext;
     const first = await runV4Broadcast(
-      ctx,
-      { funnelId: saved.id, runId: "run-1", chatId: "91", lang: "ru" },
-      db(),
+      live,
+      { funnelId: saved.id, runId: "run-1" },
+      { db: db(), post },
     );
-    expect(first).toEqual({ ok: true, sent: true, repeat: false });
+    expect(first).toMatchObject({ ok: true, failed: 0, repeat: 0, more: false });
+    expect(got).toContain("91");
+    const once = got.length;
     const again = await runV4Broadcast(
-      ctx,
-      { funnelId: saved.id, runId: "run-1", chatId: "91", lang: "ru" },
-      db(),
+      live,
+      { funnelId: saved.id, runId: "run-1" },
+      { db: db(), post },
     );
-    expect(again).toEqual({ ok: true, sent: false, repeat: true });
+    expect(again).toMatchObject({ ok: true, sent: 0, repeat: once });
+    expect(got).toHaveLength(once);
     const next = await runV4Broadcast(
-      ctx,
-      { funnelId: saved.id, runId: "run-2", chatId: "91", lang: "ru" },
-      db(),
+      live,
+      { funnelId: saved.id, runId: "run-2" },
+      { db: db(), post },
     );
-    expect(next).toEqual({ ok: true, sent: true, repeat: false });
+    expect(next).toMatchObject({ ok: true, sent: once, repeat: 0 });
+    expect(got).toHaveLength(once * 2);
   });
 
   it("одна строка с панели и из телеграма — одно дело, очередь делит виды", async () => {
