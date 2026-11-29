@@ -1,5 +1,12 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { attempt, postgrestV4Db, type RpcClient, type V4Db, type V4Result } from "@/v4/core/db";
+import {
+  attempt,
+  postgrestV4Db,
+  type RpcClient,
+  type V4Db,
+  type V4Refusal,
+  type V4Result,
+} from "@/v4/core/db";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
   advanceFulfillment,
@@ -14,7 +21,7 @@ import {
 } from "@/v4/core/platform";
 import { caseAction, shopReady, type ActionOutcome, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
-import { orderSheetText } from "@/v4/screens/seller-day";
+import { noteCase, orderSheetText } from "@/v4/screens/seller-day";
 import { type SellerLang, type TodayScreen } from "@/v4/screens/screens";
 
 /**
@@ -215,6 +222,21 @@ export async function stocktakeV4(
 ): Promise<V4Result<number>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
   return stocktake(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Дело одной строкой. Та же строка, пока дело открыто, второе не создаёт. */
+export async function noteV4Case(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { line: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<string>> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
+  const opened = await noteCase(db, { botId: ctx.tenant.id, line: input.line, by: input.by });
+  if (!opened.ok) {
+    const code: V4Refusal = opened.code === "empty" ? "bad_status" : (opened.code as V4Refusal);
+    return { ok: false, code };
+  }
+  return { ok: true, value: opened.caseId };
 }
 
 /** Следующий урок клуба. Позиция — следующая свободная, покупатель отмечает прохождение сам. */

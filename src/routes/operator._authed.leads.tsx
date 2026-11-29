@@ -28,10 +28,15 @@ import {
   leadMatches,
   type LeadStage,
 } from "@/core/leads/leads";
+import { v4QueueFn } from "@/app/operator/v4-attention.functions";
 import { Badge, Card, Empty, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 
 export const Route = createFileRoute("/operator/_authed/leads")({
-  loader: () => leadsFn(),
+  loader: async () => {
+    const page = await leadsFn();
+    const queue = await v4QueueFn();
+    return { ...page, queue };
+  },
   component: LeadsPage,
 });
 
@@ -62,7 +67,7 @@ const isoToLocal = (iso: string | null) => {
  * автоматическая рассылка v1 сюда не перенесены.
  */
 function LeadsPage() {
-  const { leads, aiAvailable } = Route.useLoaderData();
+  const { leads, aiAvailable, queue } = Route.useLoaderData();
   const router = useRouter();
   const [stage, setStage] = useState<LeadStage | "all">("all");
   const [query, setQuery] = useState("");
@@ -97,6 +102,12 @@ function LeadsPage() {
         subtitle="Воронка продаж FrogFlow: кого нашли, кому написали, кто ответил. Данные общие с v1."
       />
       {notice && <p className="mb-3 text-sm text-ok">{notice}</p>}
+      {queue.state === "ready" ? (
+        <Card title="Очередь v4">
+          <p className="text-sm">Лиды: {queue.leads.length ? queue.leads.join(", ") : "—"}</p>
+          <p className="text-sm">Застряло: {queue.stuck.length ? queue.stuck.join(", ") : "—"}</p>
+        </Card>
+      ) : null}
       <WorkspaceTool title="Настроить автоматический поиск лидов">
         <PipelineCard />
       </WorkspaceTool>

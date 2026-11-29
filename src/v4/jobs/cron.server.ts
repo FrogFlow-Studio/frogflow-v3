@@ -6,6 +6,7 @@ import { tick, type QueuedNotification, type SendOutcome } from "../core/cases/c
 import type { V4Db } from "../core/db";
 import { v4BuyerSender, v4SellerTarget } from "../channels/senders.server";
 import type { SellerLang } from "../screens/screens";
+import { runDueWaits } from "../channels/funnel-wait";
 import { deliverHandler } from "./deliver";
 import { runNotifications, type NotifyTarget } from "./notify";
 import { runJobs } from "./runner";
@@ -78,7 +79,12 @@ export async function runV4Cron(
       if (n === undefined) throw serverFailure("v4.remind_physical: пустой ответ");
       reminded += Number(n);
     }
-    return { shops: deps.botIds.length, ...r, walletDrift, reminded };
+    const waits = await runDueWaits(
+      deps.db,
+      deps.botIds,
+      new Date(deps.now ? deps.now() : Date.now()),
+    );
+    return { shops: deps.botIds.length, ...r, walletDrift, reminded, funnelWaits: waits.sent };
   }
 
   const shops = new Map((await deps.shops()).map((s) => [s.botId, s]));

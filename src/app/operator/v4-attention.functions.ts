@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+/** Открытые дела v4 двумя списками. served_by не пишет. */
+export const v4QueueFn = createServerFn({ method: "GET" }).handler(async () => {
+  await (await import("@/app/auth/guards.server")).requireOperator();
+  return (await import("./v4-attention.server")).loadV4Queue();
+});
+
 /** «Внимание (v4)»: чтение. Начинается с requireOperator(): маршрутный гейт — только UX. */
 export const v4AttentionFn = createServerFn({ method: "GET" }).handler(async () => {
   await (await import("@/app/auth/guards.server")).requireOperator();

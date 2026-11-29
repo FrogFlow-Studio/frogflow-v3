@@ -3,11 +3,11 @@ import { SimilarCard } from "@/app/admin/similar-card";
 import { AutoStatsBlock } from "@/app/admin/auto-stats";
 import { GiveawaysCard } from "@/app/admin/giveaways-card";
 import { createFileRoute, useRouter, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { v4FunnelsFn } from "@/app/admin/v4-funnels.functions";
+import { useEffect, useRef, useState } from "react";
+import { v4BroadcastFn, v4FunnelsFn } from "@/app/admin/v4-funnels.functions";
 import { broadcastsFn } from "@/app/admin/broadcasts.functions";
 import { adminT, intlLocale } from "@/app/i18n/admin";
-import { Card, Empty, PageTitle } from "@/app/ui";
+import { Card, Empty, PageTitle, useAction } from "@/app/ui";
 import { type Channel } from "@/app/admin/broadcasts/shared";
 import { Composer, WhatsAppComposer } from "@/app/admin/broadcasts/composer";
 import { TemplatesCard, ExcludedPhonesCard } from "@/app/admin/broadcasts/templates";
@@ -19,7 +19,7 @@ import {
   BirthdayCard,
 } from "@/app/admin/broadcasts/auto-cards";
 import { History } from "@/app/admin/broadcasts/history";
-import { funnelEmpty, funnelStepLabel, type StepKind } from "@/v4/channels/funnel";
+import { funnelEmpty, funnelRunText, funnelStepLabel, type StepKind } from "@/v4/channels/funnel";
 
 /** Рассылки продавца: страница; части формы, история и автосообщения — в app/admin/broadcasts/. */
 
@@ -163,13 +163,56 @@ function V4FunnelList({ title, hint, lang }: { title: string; hint: string; lang
       <p className="text-sm text-muted">{hint}</p>
       {ready && ready.length === 0 && <p className="mt-2 text-sm">{funnelEmpty(lang)}</p>}
       {ready?.map((f) => (
-        <p key={f.id} className="mt-2 text-sm">
-          {f.name} · {f.trigger}
-          {f.steps.length > 0
-            ? ` · ${f.steps.map((s) => funnelStepLabel(s as StepKind, lang)).join(" → ")}`
-            : ""}
-        </p>
+        <div key={f.id} className="mt-2 text-sm">
+          <p>
+            {f.name} · {f.trigger}
+            {f.steps.length > 0
+              ? ` · ${f.steps.map((s) => funnelStepLabel(s as StepKind, lang)).join(" → ")}`
+              : ""}
+          </p>
+          {f.trigger.startsWith("broadcast") ? <BroadcastRun funnelId={f.id} lang={lang} /> : null}
+        </div>
       ))}
     </Card>
+  );
+}
+
+function BroadcastRun({ funnelId, lang }: { funnelId: string; lang: string }) {
+  const copy = funnelRunText(lang);
+  const [chatId, setChatId] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const runId = useRef(crypto.randomUUID());
+  const act = useAction(async () => {
+    const r = await v4BroadcastFn({
+      data: {
+        funnelId,
+        runId: runId.current,
+        chatId,
+        lang: lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru",
+      },
+    });
+    if (r.ok && !r.repeat) runId.current = crypto.randomUUID();
+    setNote(r.ok ? (r.repeat ? copy.again : copy.sent) : "not_found");
+  });
+  return (
+    <form
+      className="mt-1 flex flex-wrap gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (chatId.trim()) void act.run().catch(() => {});
+      }}
+    >
+      <input
+        value={chatId}
+        maxLength={64}
+        placeholder={copy.chat}
+        onChange={(e) => setChatId(e.target.value)}
+        className="min-w-0 flex-1 rounded border px-2 py-1"
+      />
+      <button type="submit" className="btn-secondary" disabled={act.busy || !chatId.trim()}>
+        {copy.run}
+      </button>
+      {note ? <span className="text-muted">{note}</span> : null}
+    </form>
   );
 }
