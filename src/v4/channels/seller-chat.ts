@@ -1,0 +1,62 @@
+import { sellerReply } from "../core/depth";
+import type { V4Db } from "../core/db";
+
+/**
+ * Сообщение продавца боту магазина (его чат уведомлений). Продавец — не
+ * покупатель: каталога и оформления ему нет. «reply:<дело> текст» уходит
+ * покупателю по делу (крон notify-now), остальное — подсказка, как ответить.
+ */
+
+const SELLER_REPLY = /^reply:([0-9a-f-]{36})\s+([\s\S]+)$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Lang = "ru" | "kk" | "en" | "uz";
+type L = Record<Lang, string>;
+
+export const SELLER_CHAT_TEXTS = {
+  sent: {
+    ru: "Ответ записан и уйдёт покупателю в течение минуты.",
+    kk: "Жауап жазылды, сатып алушыға бір минут ішінде жетеді.",
+    en: "Reply saved; it will reach the buyer within a minute.",
+    uz: "Javob yozildi, xaridorga bir daqiqa ichida yetadi.",
+  },
+  already: {
+    ru: "По этому делу ответ уже отправлен. Дальше — в панели «Сегодня».",
+    kk: "Бұл іс бойынша жауап жіберілген. Әрі қарай — «Бүгін» панелінде.",
+    en: "A reply for this case was already sent. Continue in the «Today» panel.",
+    uz: "Bu ish bo'yicha javob allaqachon yuborilgan. Davomi — «Bugun» panelida.",
+  },
+  closed: {
+    ru: "Это дело уже закрыто — ответ не отправлен.",
+    kk: "Бұл іс жабылған — жауап жіберілмеді.",
+    en: "This case is already closed — the reply was not sent.",
+    uz: "Bu ish allaqachon yopilgan — javob yuborilmadi.",
+  },
+  hint: {
+    ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, напишите одной строкой: reply:<номер дела> ваш текст (номер — в уведомлении). Все дела — в панели «Сегодня».",
+    kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз (нөмір хабарламада). Барлық істер — «Бүгін» панелінде.",
+    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, write one line: reply:<case number> your text (the number is in the notification). All cases are in the «Today» panel.",
+    uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun bir qatorda yozing: reply:<ish raqami> matningiz (raqam bildirishnomada). Barcha ishlar — «Bugun» panelida.",
+  },
+} satisfies Record<string, L>;
+
+const langOf = (v: string): Lang =>
+  (["ru", "kk", "en", "uz"] as const).find((l) => l === v) ?? "ru";
+
+/** Что ответить продавцу на его сообщение боту. */
+export async function sellerChatTurn(
+  db: V4Db,
+  input: { botId: string; text: string | null; lang: string; by?: string },
+): Promise<string> {
+  const lang = langOf(input.lang);
+  const m = input.text ? SELLER_REPLY.exec(input.text.trim()) : null;
+  if (!m || !UUID.test(m[1]!)) return SELLER_CHAT_TEXTS.hint[lang];
+  const wrote = await sellerReply(db, {
+    botId: input.botId,
+    caseId: m[1]!,
+    text: m[2]!.trim(),
+    by: input.by ?? "telegram",
+  });
+  if (!wrote.ok) return SELLER_CHAT_TEXTS.closed[lang];
+  return wrote.value ? SELLER_CHAT_TEXTS.sent[lang] : SELLER_CHAT_TEXTS.already[lang];
+}

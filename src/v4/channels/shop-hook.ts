@@ -9,9 +9,11 @@ import { claimInbound } from "../core/depth";
 import type { V4Db } from "../core/db";
 import { payLane } from "../core/served-by";
 import { touchBuyer } from "../core/platform";
+import type { InstagramChannel } from "./channel";
+import { onDirectMessage } from "./comments";
 import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./card";
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
-import { emptyMemory, shopTurn, type ShopMemory, type ShopTap } from "./shop-turn";
+import { emptyMemory, shopTurn, type PayLinker, type ShopMemory, type ShopTap } from "./shop-turn";
 
 const SELLER_REPLY = /^reply:[0-9a-f-]{36}\s+/i;
 
@@ -249,6 +251,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     orderId: typeof row.orderId === "string" ? row.orderId : null,
     buyerId: typeof row.buyerId === "string" ? row.buyerId : null,
     handoff: row.handoff === true,
+    ...(row.askReceipt === true ? { askReceipt: true } : {}),
   };
 }
 
@@ -288,7 +291,7 @@ async function saveMemory(
 export type CardPost = {
   chatId: string;
   text: string;
-  buttons: { label: string; data: string; webAppUrl?: string }[];
+  buttons: { label: string; data: string; webAppUrl?: string; url?: string }[];
   photoUrl?: string;
   editMessageId?: string;
 };
@@ -332,6 +335,10 @@ export async function runShopHook(
     send?: CardPoster;
     /** Переписка Zernio (Instagram, WhatsApp): по ней крон потом пишет покупателю. */
     conversation?: { conversationId: string | null; accountId: string | null };
+    /** Ссылка шлюза на оплату по нажатию «Оплатить». */
+    payLink?: PayLinker;
+    /** Instagram: вторая ступень после комментария (карточка с кнопкой после ответа «+»). */
+    direct?: InstagramChannel;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   const { event } = input;
@@ -344,7 +351,7 @@ export async function runShopHook(
   try {
     // Строка канала до памяти: первое слово в Instagram или WhatsApp приходит без /start,
     // и без строки память (страница, номер сообщения) не сохранилась бы. Заодно окно 24 часа.
-    await touchBuyer(db, {
+    const buyerId = await touchBuyer(db, {
       botId: input.botId,
       channel: event.channel,
       externalId: event.chatId,
@@ -357,6 +364,36 @@ export async function runShopHook(
         p_conversation_id: input.conversation.conversationId ?? "",
         p_account_id: input.conversation.accountId ?? "",
       });
+    // Две ступени в Direct: первый ответ покупателя после сообщения по комментарию
+    // получает карточку с кнопкой (один раз, решает claim_card). Остальное — магазин.
+    const conversationId = input.conversation?.conversationId;
+    if (
+      event.channel === "instagram" &&
+      event.tap.kind === "text" &&
+      input.direct &&
+      conversationId
+    ) {
+      const lang = (
+        await db.call("buyer_language", {
+          p_bot_id: input.botId,
+          p_channel: event.channel,
+          p_external_id: event.chatId,
+        })
+      )[0]?.buyer_language;
+      const card = await onDirectMessage(db, input.direct, {
+        botId: input.botId,
+        buyerId,
+        conversationId,
+        ...(typeof lang === "string" && lang ? { lang } : {}),
+      });
+      if (card.handled)
+        return {
+          sent: card.outcome !== "failed",
+          duplicate: false,
+          lost: false,
+          memory: emptyMemory(),
+        };
+    }
     const loaded = await loadMemory(db, {
       botId: input.botId,
       channel: event.channel,
@@ -373,6 +410,7 @@ export async function runShopHook(
       eventId: event.eventId,
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
+      ...(input.payLink ? { payLink: input.payLink } : {}),
     });
     const saved = await saveMemory(db, {
       botId: input.botId,

@@ -25,7 +25,7 @@ export const v4HomeworkFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdmin();
+    const ctx = await guards.requireAdminRole("manager");
     const by = await guards.adminActor();
     const { submitV4Homework } = await import("./v4-school.server");
     return submitV4Homework(ctx, { ...data, by });
@@ -45,7 +45,7 @@ export const v4QuizFn = createServerFn({ method: "POST" })
     z.object({ buyerId: z.string().uuid(), lessonId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
     const { resetV4Quiz } = await import("./v4-school.server");
     return resetV4Quiz(ctx, { ...data, by: await sellerBy() });
   });
@@ -56,7 +56,7 @@ export const v4PauseFn = createServerFn({ method: "POST" })
     z.object({ buyerId: z.string().uuid(), lessonId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
     const { pauseV4Quiz } = await import("./v4-school.server");
     return pauseV4Quiz(ctx, { ...data, by: await sellerBy() });
   });
@@ -83,7 +83,7 @@ export const v4CertificateFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
     const { issueV4Certificate } = await import("./v4-school.server");
     return issueV4Certificate(ctx, data);
   });
@@ -94,7 +94,7 @@ export const v4ExtendFn = createServerFn({ method: "POST" })
     z.object({ accessId: z.string().uuid(), endsAt: z.string().datetime() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
     const { extendV4Access } = await import("./v4-school.server");
     return extendV4Access(ctx, { ...data, by: await sellerBy() });
   });

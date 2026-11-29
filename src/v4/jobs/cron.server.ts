@@ -2,7 +2,7 @@ import { serverFailure } from "@/lib/server-failure";
 import type { TelegramApi } from "@/channels/telegram/api";
 import type { sendInboxMessage } from "@/channels/zernio/api.server";
 import type { DeliveryChannel } from "../core/access/access";
-import { tick, type QueuedNotification, type SendOutcome } from "../core/cases/cases";
+import { openCase, tick, type QueuedNotification, type SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import {
   postTelegramCard,
@@ -177,6 +177,30 @@ export async function runV4Cron(
       await deps.db.call("buyer_address", { p_bot_id: n.botId, p_buyer_id: buyerId })
     )[0]?.buyer_address as Record<string, unknown> | null | undefined;
     if (!addr?.channel) return null;
+    // Instagram и WhatsApp без шаблона пишут только в течение суток после сообщения
+    // покупателя. Окно закрыто — не шлём вслепую: «некуда отправить», без повтора.
+    if (addr.channel !== "telegram") {
+      const win = await deps.db.call("chat_address", {
+        p_bot_id: n.botId,
+        p_channel: addr.channel,
+        p_external_id: String(addr.external_id),
+        ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+      });
+      if (win[0]?.window_open !== true) {
+        // Продавцу дело: покупателю нужно написать самому (чек, напоминание, «снова в наличии»).
+        const opened = await openCase(deps.db, {
+          botId: n.botId,
+          kind: "seller_request",
+          dedupeKey: `win:n${n.id}`,
+          by: "notify",
+          buyerId,
+          ...(n.orderId ? { orderId: n.orderId } : {}),
+          detail: { reason: "window_closed", channel: addr.channel, notification: n.kind },
+        });
+        if (!opened.ok) throw serverFailure(`v4.open_case: ${opened.code}`);
+        return null;
+      }
+    }
     const send = senderOf(shop, deps);
     return {
       lang: langOf(addr.language),

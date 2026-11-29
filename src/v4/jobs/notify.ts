@@ -66,6 +66,25 @@ const T = {
     en: "Escalated to the operator",
     uz: "Operatorga yuborildi",
   },
+  sellerSays: { ru: "Продавец", kk: "Сатушы", en: "Seller", uz: "Sotuvchi" },
+  replyHint: {
+    ru: "Ответить покупателю одной строкой: reply:{case} ваш текст",
+    kk: "Сатып алушыға бір жолмен жауап беру: reply:{case} мәтініңіз",
+    en: "Reply to the buyer in one line: reply:{case} your text",
+    uz: "Xaridorga bir qatorda javob berish: reply:{case} matningiz",
+  },
+  receiptAccepted: {
+    ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",
+    kk: "№{no} тапсырыс: чек қабылданды, төлем алынды. Рақмет!",
+    en: "Order №{no}: receipt accepted, payment received. Thank you!",
+    uz: "№{no} buyurtma: chek qabul qilindi, to'lov olindi. Rahmat!",
+  },
+  receiptRejected: {
+    ru: "Заказ №{no}: чек не принят. Причина: {reason}. Пришлите другой чек или нажмите «Человек».",
+    kk: "№{no} тапсырыс: чек қабылданбады. Себебі: {reason}. Басқа чек жіберіңіз немесе «Адам» батырмасын басыңыз.",
+    en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press «Person».",
+    uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
+  },
 } satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
 
@@ -85,6 +104,16 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
     return backInStockCard({ title, productId, lang }).text;
   }
+  if (n.kind === "seller_reply") {
+    const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
+    return text ? `${T.sellerSays[lang]}: ${text}` : null;
+  }
+  if (n.kind === "receipt_decided") {
+    const no = n.params.order_no != null ? String(n.params.order_no) : "";
+    if (n.params.accepted === true) return T.receiptAccepted[lang].replace("{no}", no);
+    const reason = typeof n.params.reason === "string" ? n.params.reason : "—";
+    return T.receiptRejected[lang].replace("{no}", no).replace("{reason}", reason);
+  }
   if (what === "handoff_returned") return T.returned[lang];
   if (what === "club_renew_reminder") {
     const ends = typeof n.params.ends_at === "string" ? new Date(n.params.ends_at) : null;
@@ -100,6 +129,14 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
 
 function message(lines: string[], lang: SellerLang, n: QueuedNotification, url: string | null) {
   const body = lines.length > 1 ? [`${T.digest[lang]}:`, ...lines.map((l) => `• ${l}`)] : lines;
+  // Срочное дело: продавец может ответить покупателю прямо из чата уведомлений.
+  if (
+    lines.length === 1 &&
+    n.audience === "seller" &&
+    n.caseId &&
+    /^case_(opened|reminder):/.test(n.kind)
+  )
+    body.push(T.replyHint[lang].replace("{case}", n.caseId));
   return n.audience === "buyer" || !url
     ? body.join("\n")
     : [...body, `${T.open[lang]}: ${url}`].join("\n");

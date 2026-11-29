@@ -11,6 +11,8 @@ export type OutboundButton = {
   data: string;
   /** Открыть магазин внутри Telegram. Тогда data в callback не уходит. */
   webAppUrl?: string;
+  /** Обычная ссылка (оплата шлюзом). */
+  url?: string;
 };
 
 /** Кнопка Telegram: окно магазина или нажатие в чате. */
@@ -18,9 +20,22 @@ export function telegramButton(b: OutboundButton): {
   text: string;
   callback_data?: string;
   web_app?: { url: string };
+  url?: string;
 } {
+  if (b.url) return { text: b.label, url: b.url };
   if (b.webAppUrl) return { text: b.label, web_app: { url: b.webAppUrl } };
   return { text: b.label, callback_data: b.data };
+}
+
+/** Кнопка Direct через Zernio: ссылка или нажатие. */
+export function zernioButton(b: OutboundButton): {
+  type: "url" | "postback";
+  title: string;
+  url?: string;
+  payload?: string;
+} {
+  if (b.url) return { type: "url", title: b.label, url: b.url };
+  return { type: "postback", title: b.label, payload: b.data };
 }
 
 export type Outbound = {

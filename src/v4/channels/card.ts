@@ -14,6 +14,8 @@ export type CardButton = {
   label: string;
   data: string;
   webAppUrl?: string;
+  /** Обычная ссылка (оплата шлюзом): Telegram открывает её, Direct — кнопкой-ссылкой. */
+  url?: string;
 };
 
 export type ShopCard = {
@@ -52,6 +54,44 @@ const CANCELLED: L = {
   kk: "Тапсырыс болдырылмады",
   en: "Order cancelled",
   uz: "Buyurtma bekor qilindi",
+};
+
+const RECEIPT: L = {
+  ru: "Я оплатил — прислать чек",
+  kk: "Мен төледім — чек жіберу",
+  en: "I paid — send receipt",
+  uz: "To'ladim — chek yuborish",
+};
+const PAY_NOW: L = { ru: "Оплатить", kk: "Төлеу", en: "Pay", uz: "To'lash" };
+const DETAILS: L = {
+  ru: "Реквизиты для перевода",
+  kk: "Аударым деректемелері",
+  en: "Transfer details",
+  uz: "O'tkazma rekvizitlari",
+};
+const SEND_PHOTO: L = {
+  ru: "Пришлите фото или скриншот чека сюда, в этот чат.",
+  kk: "Чектің фотосын немесе скриншотын осы чатқа жіберіңіз.",
+  en: "Send a photo or screenshot of the receipt here, in this chat.",
+  uz: "Chek rasmini yoki skrinshotini shu chatga yuboring.",
+};
+const CHECKING: L = {
+  ru: "Чек у продавца на проверке. Напишем, как только он решит.",
+  kk: "Чек сатушыда тексерілуде. Шешім шыққанда жазамыз.",
+  en: "The seller is checking your receipt. We'll write as soon as they decide.",
+  uz: "Chek sotuvchida tekshirilmoqda. Qaror chiqishi bilan yozamiz.",
+};
+const REJECTED: L = {
+  ru: "Чек не принят",
+  kk: "Чек қабылданбады",
+  en: "Receipt not accepted",
+  uz: "Chek qabul qilinmadi",
+};
+const LINK_FAILED: L = {
+  ru: "Ссылку на оплату сейчас выдать не получилось. Нажмите «Человек» — продавец поможет.",
+  kk: "Төлем сілтемесін қазір беру мүмкін болмады. «Адам» батырмасын басыңыз — сатушы көмектеседі.",
+  en: "Couldn't get a payment link right now. Press «Person» and the seller will help.",
+  uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
 };
 
 const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
@@ -105,7 +145,10 @@ export function moneyWord(state: "unpaid" | "partial" | "paid" | "overpaid", lan
 export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardButton[] {
   if (channel === "telegram") return buttons;
   const rest = buttons.filter((b) => !b.webAppUrl);
-  const buy = rest.find((b) => b.data.startsWith("offer:"));
+  // Оплата важнее всего остального на карточке заказа.
+  const buy = rest.find(
+    (b) => b.data.startsWith("offer:") || b.url || b.data === "paynow" || b.data === "receipt",
+  );
   const back = rest.find((b) => b.data === "back" || b.data.startsWith("nav:"));
   const picked: CardButton[] = [];
   if (buy) picked.push(buy);
@@ -186,6 +229,16 @@ export function catalogCard(input: {
   };
 }
 
+export type OrderPay = {
+  kind: string | null;
+  details: string | null;
+  receipt: { status: "waiting" | "accepted" | "rejected"; reason: string | null } | null;
+  /** Покупатель нажал «Я оплатил»: просим фото чека. */
+  askReceipt?: boolean;
+  /** Ссылка шлюза; null — выдать не получилось; нет поля — ещё не просили. */
+  link?: string | null;
+};
+
 export function orderCard(input: {
   no: number;
   state: "unpaid" | "partial" | "paid" | "overpaid";
@@ -199,6 +252,8 @@ export function orderCard(input: {
   /** Открыт, денег нет, чек не ждёт проверки: покупатель может отменить сам. */
   cancellable?: boolean;
   cancelled?: boolean;
+  /** Оплата из карточки: способ, реквизиты, последний чек, ссылка шлюза. */
+  pay?: OrderPay;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const lines = [
@@ -220,10 +275,30 @@ export function orderCard(input: {
   }
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);
+  const payButtons: CardButton[] = [];
+  const pay = input.pay;
+  if (pay?.kind && !input.cancelled && input.dueMinor > 0) {
+    if (pay.kind === "transfer") {
+      const waiting = pay.receipt?.status === "waiting";
+      if (pay.details) lines.push("", `${DETAILS[l]}:`, pay.details);
+      if (pay.receipt?.status === "rejected")
+        lines.push("", pay.receipt.reason ? `${REJECTED[l]}: ${pay.receipt.reason}` : REJECTED[l]);
+      if (waiting) lines.push("", CHECKING[l]);
+      else if (pay.askReceipt) lines.push("", SEND_PHOTO[l]);
+      else payButtons.push({ label: RECEIPT[l], data: "receipt" });
+    } else if (pay.link) {
+      payButtons.push({ label: PAY_NOW[l], data: "paynow", url: pay.link });
+    } else if (pay.link === null) {
+      lines.push("", LINK_FAILED[l]);
+    } else {
+      payButtons.push({ label: PAY_NOW[l], data: "paynow" });
+    }
+  }
   return {
     screen: "order",
     text: lines.join("\n"),
     buttons: [
+      ...payButtons,
       ...(input.cancellable ? [{ label: CANCEL[l], data: "cancel" }] : []),
       { label: CART[l], data: "cart" },
       { label: BACK[l], data: "back" },

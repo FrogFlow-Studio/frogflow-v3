@@ -85,7 +85,13 @@ export type KaspiLink = { ok: true; url: string; id: string | null } | { ok: fal
  */
 export async function createKaspiLink(
   cfg: Pick<KaspiApipayConfig, "apiKey">,
-  p: { orderId: number; amount: number; description: string },
+  p: {
+    orderId: number;
+    amount: number;
+    description: string;
+    /** Свой номер заказа у ApiPay (заказ v4 — uuid) вместо ord_<id>. */
+    ref?: string;
+  },
   fetchImpl: Fetch = fetch,
 ): Promise<KaspiLink> {
   // Предпросмотр не выставляет настоящих ссылок на оплату.
@@ -109,8 +115,8 @@ export async function createKaspiLink(
         single_use: true,
         amount,
         description,
-        external_order_id: kaspiOrderRef(p.orderId),
-        external_order_id_idempotency: `${kaspiOrderRef(p.orderId)}:${amount}`,
+        external_order_id: p.ref ?? kaspiOrderRef(p.orderId),
+        external_order_id_idempotency: `${p.ref ?? kaspiOrderRef(p.orderId)}:${amount}`,
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
