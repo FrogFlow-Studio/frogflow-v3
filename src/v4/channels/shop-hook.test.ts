@@ -148,7 +148,7 @@ describe("вебхук карточки", () => {
       send: out.send,
     });
     expect(opened.sent).toBe(true);
-    expect(out.calls.at(-1)!.buttons).toContain("Сатып алу");
+    expect(out.calls.at(-1)!.buttons).toContain("Купить");
   });
 
   it("голос и реакция заказ не создают", async () => {
@@ -177,8 +177,8 @@ describe("вебхук карточки", () => {
       [A],
     );
     expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
-    expect(out.calls.some((c) => c.text.includes("Дауыс"))).toBe(true);
-    expect(out.calls.filter((c) => c.text.includes("Дауыс"))).toHaveLength(1);
+    expect(out.calls.some((c) => c.text.includes("Голос"))).toBe(true);
+    expect(out.calls.filter((c) => c.text.includes("Голос"))).toHaveLength(1);
   });
 
   it("две записи одной версии: вторая карточку не шлёт", async () => {

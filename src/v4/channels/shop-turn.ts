@@ -352,8 +352,6 @@ export async function shopTurn(
     memory.handoff = false;
     await buyerOf(db, input);
     const lang = await spokenLang(db, input);
-    if (!memory.draft.lang && (lang === "ru" || lang === "kk" || lang === "en" || lang === "uz"))
-      memory.draft.lang = lang;
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
