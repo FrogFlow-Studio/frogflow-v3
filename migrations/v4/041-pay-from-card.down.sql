@@ -1,3 +1,5 @@
+drop trigger if exists seller_replies_buyer on v4.seller_replies;
+drop function if exists v4.buyer_from_seller_reply();
 drop trigger if exists order_events_buyer_receipt on v4.order_events;
 drop function if exists v4.buyer_from_receipt();
 drop function if exists v4.order_pay(uuid, uuid);

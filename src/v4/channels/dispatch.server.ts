@@ -11,6 +11,7 @@ import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, type RpcClient } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
+import { sellerChatTurn } from "./seller-chat";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
 import {
   buttonShop,
@@ -95,6 +96,21 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     )?.file_id;
     let photo: Uint8Array | undefined;
     if (photoId && api) photo = (await downloadTelegramFile(api, photoId))?.bytes;
+    // Продавец пишет боту из своего чата уведомлений: он не покупатель — ни каталога,
+    // ни заказа, ни эха его текста. «reply:<дело> текст» уходит покупателю, иначе подсказка.
+    const from = chatOf(update);
+    if (from && chats.includes(from)) {
+      const { getSettings } = await import("@/core/settings/settings");
+      const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
+      const text = (update as { message?: { text?: string } }).message?.text ?? null;
+      const answer = await sellerChatTurn(db(botId), {
+        botId,
+        text,
+        lang: String(st.admin_locale ?? "ru"),
+      });
+      if (send) await sendOnce(send, { chatId: from, text: answer, buttons: [] });
+      return { kind: "silent" as const, reason: "seller" };
+    }
     const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0], photo);
     if (event && chatOf(update) && !sellerCommand(event.chatId, event.tap, new Set(chats))) {
       const shopBase =

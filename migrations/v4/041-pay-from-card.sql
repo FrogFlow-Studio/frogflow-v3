@@ -1,7 +1,7 @@
 -- v4/041: оплата из карточки заказа. Способ оплаты, выбранный в оформлении,
 -- живёт в заказе; карточка берёт из него реквизиты или ссылку шлюза и
--- состояние последнего чека. Решение продавца по чеку доходит до покупателя
--- уведомлением (тот же крон notify-now, что и у продавца).
+-- состояние последнего чека. Решение продавца по чеку и ответ продавца по
+-- делу доходят до покупателя уведомлением (тот же крон notify-now).
 -- Схема только v4. Файлы 001–040 не меняем.
 
 alter table v4.orders add column pay_kind text
@@ -93,6 +93,24 @@ end $$;
 create trigger order_events_buyer_receipt after insert on v4.order_events
   for each row execute function v4.buyer_from_receipt();
 
+-- Ответ продавца по делу (панель или «reply:<дело> текст» в Telegram) — покупателю.
+-- seller_replies (025) писала строку, но до покупателя её не довозил никто.
+-- Дело без покупателя — некому, уведомления нет.
+create or replace function v4.buyer_from_seller_reply() returns trigger
+language plpgsql security invoker set search_path = v4, pg_temp as $$
+declare
+  c v4.cases;
+begin
+  select * into c from v4.cases where bot_id = new.bot_id and id = new.case_id;
+  if c.buyer_id is null then return new; end if;
+  perform v4.notify(new.bot_id, 'buyer', 'now', 'seller_reply', 'seller_reply:' || new.id,
+    c.id, c.order_id, jsonb_build_object('buyer_id', c.buyer_id, 'text', new.text));
+  return new;
+end $$;
+
+create trigger seller_replies_buyer after insert on v4.seller_replies
+  for each row execute function v4.buyer_from_seller_reply();
+
 revoke all on function
   v4.remember_buyer(uuid, uuid, text, text),
   v4.set_pay_kind(uuid, uuid, text),
@@ -106,7 +124,7 @@ grant execute on function
 grant update (pay_kind) on v4.orders to tenant_bot;
 grant update (language, country) on v4.buyers to tenant_bot;
 
--- Проверка (должна вернуть 3 и 1):
+-- Проверка (должна вернуть 3 и 2):
 -- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 --  where n.nspname = 'v4' and p.proname in ('set_pay_kind', 'order_pay', 'remember_buyer');
--- select count(*) from pg_trigger where tgname = 'order_events_buyer_receipt';
+-- select count(*) from pg_trigger where tgname in ('order_events_buyer_receipt', 'seller_replies_buyer');
