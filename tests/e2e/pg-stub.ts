@@ -8,6 +8,9 @@
  * API Zernio — под /zernio/v1 (ZERNIO_BASE_URL), как Telegram в #159.
  */
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { crc32 } from "node:zlib";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { baseColumn, schemaColumns, selectColumns } from "../db-schema.ts";
@@ -36,6 +39,12 @@ export type StubDb = {
   zernioAutomations: Row[];
   /** Запросы к подставной модели Anthropic (консультант): что приложение спросило. */
   anthropic: Row[];
+  /**
+   * Схема v4: настоящий Postgres в памяти (PGlite) с миграциями migrations/v4. Открыта
+   * только магазинам из `bots` (ключ арендатора); остальным, как раньше, PGRST106 —
+   * «v4 не подключена». `sql` — сид разделов, выполняется после миграций.
+   */
+  v4: { bots: Set<string>; sql: string[]; pg?: Promise<PGlite> };
 };
 
 const rows = (db: StubDb, t: string) => (db.tables[t] ??= []);
@@ -443,6 +452,55 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+const V4_ROLES = ["service_role", "authenticated", "anon", "tenant_bot"];
+
+/** PGlite со схемой v4: роли Supabase, миграции по номеру, потом сид разделов. */
+async function v4Pg(db: StubDb): Promise<PGlite> {
+  const pg = new PGlite();
+  for (const role of V4_ROLES) await pg.exec(`create role ${role}`);
+  const dir = "migrations/v4";
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql") && !f.endsWith(".down.sql"))
+    .sort();
+  for (const f of files) await pg.exec(readFileSync(join(dir, f), "utf8"));
+  for (const sql of db.v4.sql) await pg.exec(sql);
+  return pg;
+}
+
+/**
+ * RPC схемы v4 под ролью арендатора, как PostgREST: RLS по bot_id из claims.
+ * Ответ в форме PostgREST: значение функции (jsonb, скаляр) — как есть, строки таблицы — массивом.
+ */
+async function v4Rpc(db: StubDb, tenant: string, fn: string, body: Buffer, res: ServerResponse) {
+  const pg = await (db.v4.pg ??= v4Pg(db));
+  const args = body.length ? (JSON.parse(body.toString()) as Row) : {};
+  const names = Object.keys(args);
+  const sql = `select * from v4.${fn}(${names.map((n, i) => `${n} => $${i + 1}`).join(", ")})`;
+  const values = names.map((n) => {
+    const v = args[n];
+    return v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v;
+  });
+  try {
+    const out = await pg.transaction(async (tx) => {
+      await tx.query("set local role tenant_bot");
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ role: "tenant_bot", bot_id: tenant }),
+      ]);
+      return (await tx.query<Row>(sql, values)).rows;
+    });
+    const only = out.length === 1 ? Object.keys(out[0]!) : [];
+    if (only.length === 1 && only[0] === fn) return send(res, 200, out[0]![fn] ?? null);
+    return send(res, 200, out);
+  } catch (e) {
+    return send(res, 400, {
+      code: "P0001",
+      message: e instanceof Error ? e.message : String(e),
+      details: null,
+      hint: null,
+    });
+  }
+}
+
 function rest(db: StubDb, req: IncomingMessage, url: URL, body: Buffer, res: ServerResponse) {
   const table = decodeURIComponent(url.pathname.slice("/rest/v1/".length));
   const prefer = String(req.headers.prefer ?? "");
@@ -453,6 +511,8 @@ function rest(db: StubDb, req: IncomingMessage, url: URL, body: Buffer, res: Ser
   const tenant = tenantOf(req);
   // Схема v4 в подставной базе не открыта — как у PostgREST без неё в Exposed schemas.
   const profile = String(req.headers["accept-profile"] ?? req.headers["content-profile"] ?? "");
+  if (profile === "v4" && tenant && db.v4.bots.has(tenant) && table.startsWith("rpc/"))
+    return v4Rpc(db, tenant, table.slice(4), body, res);
   if (profile && profile !== "public")
     return send(res, 406, {
       code: "PGRST106",
@@ -849,6 +909,7 @@ export function stubDb(init: Partial<StubDb> = {}): StubDb {
     zernio: [],
     zernioAutomations: [],
     anthropic: [],
+    v4: { bots: new Set(), sql: [] },
     ...init,
   };
 }
@@ -925,7 +986,7 @@ export function startPgStub(port: number, db: StubDb) {
       const url = new URL(req.url ?? "/", base);
       const body = await readBody(req);
       try {
-        if (url.pathname.startsWith("/rest/v1/")) return rest(db, req, url, body, res);
+        if (url.pathname.startsWith("/rest/v1/")) return await rest(db, req, url, body, res);
         if (url.pathname.startsWith("/storage/v1/")) {
           // Браузер кладёт файл по подписанной ссылке прямо в Storage (другой источник).
           res.setHeader("access-control-allow-origin", "*");
