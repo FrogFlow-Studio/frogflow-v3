@@ -324,4 +324,56 @@ describe("помощник продавца", () => {
       { action: "case_action", result: "ok" },
     ]);
   });
+  it("склад и урок: приход, списание, пересчёт по названию; урок добавлен; всё в журнале", async () => {
+    const db = pgliteV4(pg, { botId: A });
+    const made = await saveProduct(db, {
+      botId: A,
+      title: "Свеча",
+      kind: "file",
+      priceMinor: 300_000,
+      trackStock: true,
+    });
+    if (!made.ok) throw new Error(made.code);
+    const club = await saveProduct(db, {
+      botId: A,
+      title: "Клуб",
+      kind: "club",
+      priceMinor: 100_000,
+    });
+    if (!club.ok) throw new Error(club.code);
+    const model = scriptedAgentModel([
+      {
+        toolCalls: [
+          { id: "s1", name: "move_stock", input: { title: "свеча", reason: "receipt", qty: 10 } },
+          { id: "s2", name: "move_stock", input: { title: "Свеча", reason: "writeoff", qty: 3 } },
+          { id: "s3", name: "move_stock", input: { title: "Свеча", reason: "stocktake", qty: 5 } },
+          {
+            id: "l1",
+            name: "add_lesson",
+            input: { product_title: "Клуб", lesson_title: "Урок 1. Основы" },
+          },
+        ],
+      },
+      { text: "Готово." },
+    ]);
+    const r = await runAssistant(
+      input({ model, role: "manager", actor: "admin:mgr", text: "Склад" }),
+    );
+    if (r.kind !== "reply") throw new Error(r.kind);
+    expect(r.actions.map((a) => a.ok)).toEqual([true, true, true, true]);
+    const out = JSON.stringify(model.requests[1]!.messages.at(-1));
+    expect(out).toContain('\\"stock\\":10');
+    expect(out).toContain('\\"stock\\":7');
+    expect(out).toContain('\\"stock\\":5');
+    const lessons = await pg.query<{ title: string }>(
+      "select title from v4.lessons where bot_id = $1 and product_id = $2",
+      [A, club.value],
+    );
+    expect(lessons.rows.map((l) => l.title)).toEqual(["Урок 1. Основы"]);
+    const log = await pg.query<{ n: string }>(
+      "select count(*)::text n from v4.assistant_log where bot_id = $1 and action in ('move_stock', 'add_lesson') and result = 'ok'",
+      [A],
+    );
+    expect(log.rows[0]!.n).toBe("4");
+  });
 });

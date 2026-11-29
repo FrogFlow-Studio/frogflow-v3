@@ -8,11 +8,16 @@ import { noteCase } from "../screens/seller-day";
 import {
   ORDER_FILTERS,
   advanceFulfillment,
+  listPaymentMethods,
   listProducts,
+  moveStock,
   ordersPage,
+  savePaymentMethod,
   saveProduct,
+  stocktake,
   type OrderFilter,
 } from "../core/platform";
+import { listFunnels } from "../channels/funnel";
 import { createPromo, listPromos, setPromoActive } from "../core/promo";
 import { setTracking } from "../core/tracking";
 
@@ -21,10 +26,23 @@ import { setTracking } from "../core/tracking";
  * у кнопки в панели, с той же минимальной ролью: менеджер через помощника не
  * получит прав владельца. Чтение — с роли «наблюдатель», запись — с менеджера.
  * Подтверждение «Да» (2А.8: деньги наружу, рассылка многим, удаление навсегда,
- * реквизиты) — у таких действий confirm: true; их здесь пока нет.
+ * реквизиты) — у таких действий confirm: true: модель их только предлагает,
+ * выполняет ответ «Да» того же человека (run.ts, 050).
  */
 
-export type ActionCtx = { db: V4Db; botId: string; actor: string };
+/** То, что живёт за пределами базы (Telegram), подставляет вызывающий. */
+export type AssistantServices = {
+  broadcast?: (input: { funnelId: string; runId: string }) => Promise<unknown>;
+};
+
+export type ActionCtx = {
+  db: V4Db;
+  botId: string;
+  actor: string;
+  services?: AssistantServices;
+  /** Номер подтверждённого предложения: ключ «один раз» для рассылки. */
+  confirmId?: number;
+};
 
 export type ActionOutcome =
   { ok: true; data: unknown; before?: unknown } | { ok: false; reason: string };
@@ -52,6 +70,25 @@ const num = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 };
+
+async function productByTitle(ctx: ActionCtx, title: string) {
+  const matches = (await listProducts(ctx.db, ctx.botId)).filter(
+    (p) => p.title.toLowerCase() === title.toLowerCase(),
+  );
+  if (matches.length !== 1)
+    return { ok: false as const, reason: matches.length ? "ambiguous" : "not_found" };
+  return { ok: true as const, product: matches[0]! };
+}
+
+const PAY_KINDS = [
+  "transfer",
+  "prodamus",
+  "apipay",
+  "robokassa",
+  "stripe",
+  "kaspi",
+  "nowpayments",
+] as const;
 
 async function orderByNo(ctx: ActionCtx, no: number) {
   const page = await ordersPage(ctx.db, ctx.botId, { no, limit: 1 });
@@ -450,6 +487,240 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       if (!line || line.length > 500) return { ok: false, reason: "bad_input" };
       const r = await noteCase(ctx.db, { botId: ctx.botId, line, by: `assistant:${ctx.actor}` });
       return r.ok ? { ok: true, data: { case_id: r.caseId } } : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "buyer_card",
+    description:
+      "Карточка покупателя Telegram по его числовому id: сколько заказов, заблокирован ли, язык, канал.",
+    input: {
+      type: "object",
+      properties: { telegram_id: { type: "string" } },
+      required: ["telegram_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const id = str(input.telegram_id);
+      if (!id || !/^\d{1,20}$/.test(id)) return { ok: false, reason: "bad_input" };
+      const found = await ctx.db.call("find_buyer", {
+        p_bot_id: ctx.botId,
+        p_channel: "telegram",
+        p_external_id: id,
+      });
+      const buyerId = found[0]?.find_buyer;
+      if (typeof buyerId !== "string" || !buyerId) return { ok: false, reason: "not_found" };
+      const card = (
+        await ctx.db.call("buyer_card", { p_bot_id: ctx.botId, p_buyer_id: buyerId })
+      )[0]?.buyer_card;
+      return card ? { ok: true, data: card } : { ok: false, reason: "not_found" };
+    },
+  },
+  {
+    name: "move_stock",
+    description:
+      "Склад товара (по точному названию): receipt — приход, writeoff — списание, stocktake — пересчёт (qty = сколько есть на самом деле). Себестоимость не пишется.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        reason: { type: "string", enum: ["receipt", "writeoff", "stocktake"] },
+        qty: { type: "integer", minimum: 0, maximum: 100000 },
+      },
+      required: ["title", "reason", "qty"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      const qty = num(input.qty);
+      const reason = input.reason;
+      if (
+        !title ||
+        qty == null ||
+        !Number.isInteger(qty) ||
+        qty < 0 ||
+        qty > 100000 ||
+        (reason !== "receipt" && reason !== "writeoff" && reason !== "stocktake") ||
+        (reason !== "stocktake" && qty === 0)
+      )
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const ref = `assistant:${crypto.randomUUID()}`;
+      const by = `assistant:${ctx.actor}`;
+      const r =
+        reason === "stocktake"
+          ? await stocktake(ctx.db, {
+              botId: ctx.botId,
+              productId: found.product.id,
+              target: qty,
+              externalRef: ref,
+              by,
+            })
+          : await moveStock(ctx.db, {
+              botId: ctx.botId,
+              productId: found.product.id,
+              delta: reason === "writeoff" ? -qty : qty,
+              reason,
+              externalRef: ref,
+              by,
+            });
+      return r.ok
+        ? { ok: true, data: { title: found.product.title, reason, qty, stock: r.value } }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "add_lesson",
+    description: "Добавить следующий урок в клуб или курс (по точному названию товара).",
+    input: {
+      type: "object",
+      properties: { product_title: { type: "string" }, lesson_title: { type: "string" } },
+      required: ["product_title", "lesson_title"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.product_title);
+      const lesson = str(input.lesson_title);
+      if (!title || !lesson || lesson.length > 200) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const id = (
+        await ctx.db.call("append_lesson", {
+          p_bot_id: ctx.botId,
+          p_product_id: found.product.id,
+          p_title: lesson,
+        })
+      )[0]?.append_lesson;
+      return typeof id === "string" && id
+        ? { ok: true, data: { lesson_id: id, product: found.product.title, title: lesson } }
+        : { ok: false, reason: "bad_status" };
+    },
+  },
+  {
+    name: "list_payment_methods",
+    description: "Способы оплаты магазина: номер, вид, страна, валюта, реквизиты.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => ({ ok: true, data: await listPaymentMethods(ctx.db, ctx.botId) }),
+  },
+  {
+    name: "save_payment_method",
+    description:
+      "Добавить способ оплаты или сменить реквизиты существующего (method_id из list_payment_methods). Нужен ответ «Да» собеседника: сначала скажи, что именно поменяешь.",
+    input: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: [...PAY_KINDS] },
+        country: {
+          type: "string",
+          description: "Код страны из 2 букв (для transfer обязателен) или пусто — для всех",
+        },
+        currency: { type: "string", description: "Код валюты из 3 букв" },
+        details: { type: "string" },
+        method_id: { type: "string" },
+      },
+      required: ["kind", "currency", "details"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const kind = str(input.kind);
+      const currency = str(input.currency)?.toUpperCase() ?? null;
+      const country = str(input.country)?.toUpperCase() ?? null;
+      const details = typeof input.details === "string" ? input.details.trim() : null;
+      const methodId = str(input.method_id);
+      if (
+        !kind ||
+        !(PAY_KINDS as readonly string[]).includes(kind) ||
+        !currency ||
+        !/^[A-Z]{3}$/.test(currency) ||
+        (country !== null && !/^[A-Z]{2}$/.test(country)) ||
+        details === null ||
+        details.length > 2000
+      )
+        return { ok: false, reason: "bad_input" };
+      const prev = methodId
+        ? (await listPaymentMethods(ctx.db, ctx.botId)).find((m) => m.id === methodId)
+        : undefined;
+      if (methodId && !prev) return { ok: false, reason: "not_found" };
+      const r = await savePaymentMethod(ctx.db, {
+        botId: ctx.botId,
+        kind,
+        country,
+        currency,
+        details,
+        methodId,
+      });
+      return r.ok
+        ? { ok: true, data: { method_id: r.value, kind, currency }, before: prev ?? null }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as {
+        id?: string;
+        kind?: string;
+        country?: string | null;
+        currency?: string;
+        details?: string;
+      } | null;
+      if (!before?.id || !before.kind || !before.currency) return false;
+      const r = await savePaymentMethod(ctx.db, {
+        botId: ctx.botId,
+        kind: before.kind,
+        country: before.country ?? null,
+        currency: before.currency,
+        details: before.details ?? "",
+        methodId: before.id,
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "list_funnels",
+    description:
+      "Воронки и рассылки магазина: номер, имя, запуск (broadcast — рассылка всем покупателям Telegram), шаги.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => ({
+      ok: true,
+      data: (await listFunnels(ctx.db, ctx.botId)).map((f) => ({
+        funnel_id: f.id,
+        name: f.name,
+        trigger: f.triggerValue ? `${f.triggerKind}:${f.triggerValue}` : f.triggerKind,
+        steps: f.steps.map((x) => x.kind),
+      })),
+    }),
+  },
+  {
+    name: "broadcast",
+    description:
+      "Разослать рассылку (воронку с запуском broadcast) всем покупателям Telegram. Нужен ответ «Да» собеседника: сначала скажи, какую рассылку и кому.",
+    input: {
+      type: "object",
+      properties: { funnel_id: { type: "string" } },
+      required: ["funnel_id"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const funnelId = str(input.funnel_id);
+      if (!funnelId) return { ok: false, reason: "bad_input" };
+      if (!ctx.confirmId) return { ok: false, reason: "needs_confirmation" };
+      if (!ctx.services?.broadcast) return { ok: false, reason: "unavailable" };
+      const report = (await ctx.services.broadcast({
+        funnelId,
+        runId: `assistant-${ctx.botId.slice(0, 8)}-${ctx.confirmId}`,
+      })) as { ok?: boolean; code?: string } | null;
+      return report?.ok
+        ? { ok: true, data: report }
+        : { ok: false, reason: report?.code ?? "failed" };
     },
   },
   {

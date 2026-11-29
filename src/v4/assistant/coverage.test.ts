@@ -21,13 +21,17 @@ const COVERED: Record<string, string> = {
   v4CaseActionFn: "case_action",
   v4ReplyFn: "reply_case",
   v4NoteFn: "note_case",
+  v4BuyerCardFn: "buyer_card",
+  v4FunnelsFn: "list_funnels",
+  v4BroadcastFn: "broadcast",
+  v4StocktakeFn: "move_stock",
+  v4StockFn: "move_stock",
+  v4AddLessonFn: "add_lesson",
+  v4SaveMethodFn: "save_payment_method",
 };
 
 /** Ещё не подключены (следующие шаги помощника). */
 const PENDING = new Set([
-  "v4BuyerCardFn",
-  "v4FunnelsFn",
-  "v4BroadcastFn",
   "v4SchoolFn",
   "v4HomeworkFn",
   "v4QuizFn",
@@ -37,10 +41,6 @@ const PENDING = new Set([
   "v4ExtendFn",
   "v4SellerSettingsFn",
   "saveV4SellerSettingsFn",
-  "v4StocktakeFn",
-  "v4AddLessonFn",
-  "v4SaveMethodFn",
-  "v4StockFn",
 ]);
 
 function panelFns(): string[] {
