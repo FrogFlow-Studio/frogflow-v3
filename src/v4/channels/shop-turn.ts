@@ -450,13 +450,17 @@ export async function shopTurn(
     return catalog(db, input.botId, input.channel, memory);
   }
   if (data === "cancel" && memory.orderId) {
-    // Отмена только у открытого заказа без денег и без чека на проверке (решает база,
-    // под замком строки заказа). Иначе карточка просто показывает заказ как есть.
-    await db.call("cancel_by_buyer", {
-      p_bot_id: input.botId,
-      p_order_id: memory.orderId,
-      p_created_by: `buyer:${input.chatId}`,
-    });
+    // Отмена только своего открытого заказа без денег и без чека на проверке: решает
+    // база под замком строки заказа (v4.cancel_by_buyer). Иначе карточка показывает заказ как есть.
+    const money = await orderMoney(db, input.botId, memory.orderId);
+    if (money) {
+      const buyerId = await buyerOf(db, input);
+      await db.call("cancel_by_buyer", {
+        p_bot_id: input.botId,
+        p_buyer_id: buyerId,
+        p_order_no: money.no,
+      });
+    }
     return orderFace(db, input.botId, input.channel, memory);
   }
   if (data === "human") {
