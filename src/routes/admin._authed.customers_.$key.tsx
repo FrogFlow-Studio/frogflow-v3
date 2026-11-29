@@ -1,7 +1,8 @@
 import { HelpTip } from "@/app/admin/help-panel";
 import { canEdit } from "@/core/auth/roles";
+import { v4BuyerCardFn } from "@/app/admin/v4-buyer.functions";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   customerCardFn,
   customersFn,
@@ -74,6 +75,13 @@ function CustomerCardPage() {
   const amountOk = /^\d+$/.test(amount) && Number(amount) > 0 && Number(amount) <= 1_000_000;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(loc) : "—");
   const title = c.name || (c.username ? `@${c.username}` : `id ${c.telegramId}`);
+  const [v4, setV4] = useState<Awaited<ReturnType<typeof v4BuyerCardFn>> | null>(null);
+  useEffect(() => {
+    if (shop.platform !== "v4" || c.telegramId == null) return;
+    const lang =
+      shop.locale === "kk" || shop.locale === "en" || shop.locale === "uz" ? shop.locale : "ru";
+    void v4BuyerCardFn({ data: { telegramId: String(c.telegramId), lang } }).then(setV4);
+  }, [shop.platform, shop.locale, c.telegramId]);
   const row = (label: AdminKey, value: string | null | number) => (
     <div className="flex justify-between gap-3 py-1 text-sm">
       <span className="text-muted">{t(label)}</span>
@@ -107,6 +115,11 @@ function CustomerCardPage() {
           <Badge key={tag}>{tag}</Badge>
         ))}
       </div>
+      {v4?.state === "ready" ? (
+        <Card title="v4">
+          <p className="whitespace-pre-line text-sm">{v4.text}</p>
+        </Card>
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t("customer.profile")}>
           {row("customer.channel", c.platform)}

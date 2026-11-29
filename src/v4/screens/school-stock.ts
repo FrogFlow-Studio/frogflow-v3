@@ -21,6 +21,13 @@ const STUDENT: L = { ru: "Ученик", kk: "Оқушы", en: "Student", uz: "O
 const LESSONS: L = { ru: "Уроки", kk: "Сабақтар", en: "Lessons", uz: "Darslar" };
 const UNTIL: L = { ru: "До", kk: "Дейін", en: "Until", uz: "Gacha" };
 const SCHOOL: L = { ru: "Школа", kk: "Мектеп", en: "School", uz: "Maktab" };
+const HOMEWORK: L = { ru: "Домашка", kk: "Үй жұмысы", en: "Homework", uz: "Uy vazifasi" };
+const QUIZ: L = {
+  ru: "Сбросить тест",
+  kk: "Тестті қайта бастау",
+  en: "Reset the quiz",
+  uz: "Testni qayta boshlash",
+};
 const REMIND: L = {
   ru: "Напоминание",
   kk: "Еске салу",
@@ -103,6 +110,11 @@ export function studentCardText(input: {
     `${UNTIL[l]} ${until}`,
     input.language ?? l,
   ].join("\n");
+}
+
+export function schoolDeskText(lang?: string): { title: string; homework: string; quiz: string } {
+  const l = langOf(lang ?? "ru");
+  return { title: SCHOOL[l], homework: HOMEWORK[l], quiz: QUIZ[l] };
 }
 
 export function schoolScreen(input: {

@@ -1,9 +1,11 @@
 import { HelpTip } from "@/app/admin/help-panel";
 import { CourseFunnel } from "@/app/admin/course-funnel";
+import { v4HomeworkFn, v4QuizFn, v4SchoolFn } from "@/app/admin/v4-school.functions";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { schoolStudentsFn } from "@/app/admin/courses.functions";
-import { Badge, Card, Empty, PageTitle } from "@/app/ui";
+import { Badge, Card, Empty, PageTitle, useAction } from "@/app/ui";
+import { schoolDeskText } from "@/v4/screens/school-stock";
 import { adminT } from "@/app/i18n/admin";
 import { canEdit } from "@/core/auth/roles";
 
@@ -29,9 +31,19 @@ function StudentsPage() {
   const [course, setCourse] = useState("");
   const shown = courses.filter((c) => !course || c.productId === course);
   const total = courses.reduce((n, c) => n + c.students.length, 0);
+  const [school, setSchool] = useState<string | null>(null);
+  useEffect(() => {
+    if (shop.platform !== "v4") return;
+    const lang =
+      shop.locale === "kk" || shop.locale === "en" || shop.locale === "uz" ? shop.locale : "ru";
+    void v4SchoolFn({ data: { lang } }).then((view) => {
+      if (view.state === "ready") setSchool(view.text);
+    });
+  }, [shop.platform, shop.locale]);
   return (
     <>
       <PageTitle title={t("students.title")} subtitle={t("students.subtitle", { n: total })} />
+      {shop.platform === "v4" && school ? <SchoolDesk text={school} lang={shop.locale} /> : null}
       {courses.length === 0 ? (
         <Empty>
           {t("students.noCourses")}{" "}
@@ -151,5 +163,64 @@ function StudentsPage() {
         </>
       )}
     </>
+  );
+}
+
+function SchoolDesk({ text, lang }: { text: string; lang: string }) {
+  const copy = schoolDeskText(lang);
+  const [buyerId, setBuyerId] = useState("");
+  const [lessonId, setLessonId] = useState("");
+  const [body, setBody] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const homework = useAction(async () => {
+    const r = await v4HomeworkFn({ data: { buyerId, lessonId, body } });
+    setNote(r.ok ? r.value : r.code);
+  });
+  const quiz = useAction(async () => {
+    const r = await v4QuizFn({ data: { buyerId, lessonId } });
+    setNote(r.ok ? "ok" : r.code);
+  });
+  return (
+    <Card title={copy.title}>
+      <p className="whitespace-pre-line text-sm">{text}</p>
+      <form
+        className="mt-3 flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void homework.run().catch(() => {});
+        }}
+      >
+        <input
+          value={buyerId}
+          onChange={(e) => setBuyerId(e.target.value)}
+          placeholder="buyer"
+          className="rounded border px-2 py-1 text-sm"
+        />
+        <input
+          value={lessonId}
+          onChange={(e) => setLessonId(e.target.value)}
+          placeholder="lesson"
+          className="rounded border px-2 py-1 text-sm"
+        />
+        <input
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder={copy.homework}
+          className="min-w-0 flex-1 rounded border px-2 py-1 text-sm"
+        />
+        <button type="submit" className="btn-secondary" disabled={homework.busy}>
+          {copy.homework}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={quiz.busy}
+          onClick={() => void quiz.run().catch(() => {})}
+        >
+          {copy.quiz}
+        </button>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </form>
+    </Card>
   );
 }
