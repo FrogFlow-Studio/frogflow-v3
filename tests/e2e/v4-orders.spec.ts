@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+import * as F from "./fixtures.ts";
+import { watch } from "./helpers.ts";
+
+/**
+ * «Заказы (v4)»: со «Сегодня (v4)» продавец переходит ко всем заказам, видит заказ с
+ * покупателем и товаром, фильтр «Отменены» пуст, поиск по номеру находит заказ.
+ * Магазины и заказ — из seed/v4-today.ts (на каждый проект свой).
+ */
+test("«Заказы (v4)»: список, фильтр, поиск по номеру", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-today");
+  await page.getByRole("link", { name: "Все заказы", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/v4-orders/);
+  await expect(page.getByText("Найдено: 1", { exact: true })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: "№1 ·" });
+  await expect(row).toContainText("Айгерим");
+  await expect(row).toContainText(F.V4T_PRODUCT_TITLE);
+
+  await page.getByRole("link", { name: "Отменены", exact: true }).click();
+  await expect(page.getByText("Найдено: 0", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Все", exact: true }).click();
+  const no = page.getByRole("textbox", { name: "Номер заказа", exact: true });
+  await no.fill("2");
+  await no.press("Enter");
+  await expect(page.getByText("Найдено: 0", { exact: true })).toBeVisible();
+  await no.fill("1");
+  await no.press("Enter");
+  await expect(page.getByText("Найдено: 1", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

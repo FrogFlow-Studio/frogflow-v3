@@ -1,9 +1,8 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
   v4AddLessonFn,
   v4AdvanceFn,
-  v4TrackFn,
   v4CaseActionFn,
   v4NoteFn,
   v4ReplyFn,
@@ -13,6 +12,7 @@ import {
   v4StocktakeFn,
   v4TodayFn,
 } from "@/app/admin/v4-today.functions";
+import { V4TrackForm } from "@/app/admin/v4-track-form";
 import { intlLocale } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
@@ -96,6 +96,13 @@ function V4TodayPage() {
                 ))}
               </ul>
             )}
+            <Link
+              to="/admin/v4-orders"
+              search={{ filter: "all" }}
+              className="btn-secondary mt-3 w-fit"
+            >
+              {t("ordersAll")}
+            </Link>
           </Card>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <Card title={t("deskCatalog")}>
@@ -337,52 +344,9 @@ function OrderRow({ order }: { order: DeskOrder }) {
         {note ? <span className="text-muted">{note}</span> : null}
       </div>
       {order.status === "cancelled" || order.status === "expired" ? null : (
-        <TrackForm orderId={order.orderId} />
+        <V4TrackForm orderId={order.orderId} lang={shop.locale} />
       )}
     </li>
-  );
-}
-
-/** Трек-номер посылки: покупатель получает его сообщением в своём канале. */
-function TrackForm({ orderId }: { orderId: string }) {
-  const { shop } = Route.useRouteContext();
-  const t = panelT(shop.locale);
-  const router = useRouter();
-  const [text, setText] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const act = useAction(async () => {
-    const r = await v4TrackFn({ data: { orderId, text } });
-    if (r.ok) {
-      setNote(t(r.value === "already" ? "trackAlready" : "trackSent"));
-      setText("");
-    } else setNote(r.code === "bad_status" ? t("trackBad") : r.code);
-    await router.invalidate();
-  });
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void act.run().catch(() => {});
-      }}
-    >
-      <input
-        className="input max-w-xs"
-        aria-label={t("trackLabel")}
-        placeholder={t("trackLabel")}
-        value={text}
-        maxLength={300}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <button type="submit" className="btn-secondary" disabled={act.busy || !text.trim()}>
-        {t("trackSend")}
-      </button>
-      {note ? (
-        <span className="text-muted" role="status">
-          {note}
-        </span>
-      ) : null}
-    </form>
   );
 }
 
