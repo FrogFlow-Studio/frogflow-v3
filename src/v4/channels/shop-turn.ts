@@ -527,6 +527,16 @@ export async function shopTurn(
     memory.page = Number(data.slice(4)) || 0;
     return catalog(db, input.botId, input.channel, memory);
   }
+  if (data.startsWith("v4buy:")) {
+    // «Купить» под карточкой второй ступени Direct: сразу оформление этого товара.
+    const opened = await openProduct(db, {
+      ...input,
+      productId: data.slice(6),
+      ...(input.appUrl ? { appUrl: input.appUrl } : {}),
+    });
+    if (!memory.offerId) return opened;
+    return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+  }
   if (data.startsWith("open:")) {
     return openProduct(db, {
       ...input,

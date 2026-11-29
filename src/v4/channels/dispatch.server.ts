@@ -12,6 +12,7 @@ import { postgrestV4Db, type RpcClient } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
 import { sellerChatTurn } from "./seller-chat";
+import { zernioInstagram } from "./zernio.server";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
 import {
   buttonShop,
@@ -209,6 +210,9 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         appUrl: ctx.appUrl,
         payLink: await v4PayLinker(ctx),
         conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
+        ...(shopEvent.channel === "instagram" && accountId
+          ? { direct: zernioInstagram(accountId) }
+          : {}),
         ...(conversationId && accountId
           ? {
               send: (message: CardPost) =>
