@@ -42,6 +42,9 @@ const COVERED: Record<string, string> = {
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
 const PENDING = new Set<string>([]);
 
+/** Сам помощник — не функция панели, которую надо ему отдавать. */
+const SELF = new Set(["v4AssistantFn"]);
+
 function panelFns(): string[] {
   const dir = "src/app/admin";
   return readdirSync(dir)
@@ -50,7 +53,8 @@ function panelFns(): string[] {
       [
         ...readFileSync(join(dir, f), "utf8").matchAll(/^export const (\w+) = createServerFn/gm),
       ].map((m) => m[1]!),
-    );
+    )
+    .filter((f) => !SELF.has(f));
 }
 
 describe("помощник покрывает панель v4", () => {

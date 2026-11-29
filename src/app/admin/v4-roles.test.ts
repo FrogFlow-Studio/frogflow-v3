@@ -9,6 +9,12 @@ import { describe, expect, it } from "vitest";
  * целиком (accountant-access.test.ts).
  */
 const DIR = "src/app/admin";
+/**
+ * Помощник сам ничего не меняет: каждое его действие проверяет роль из сессии
+ * (assistant/actions.ts, тест «наблюдатель» в assistant/run.test.ts), поэтому
+ * спрашивать может и наблюдатель.
+ */
+const ROLE_CHECKED_INSIDE = new Set(["v4-assistant.functions.ts:v4AssistantFn"]);
 
 function postFns(): { id: string; body: string }[] {
   const out: { id: string; body: string }[] = [];
@@ -26,7 +32,16 @@ describe("роли в панели v4", () => {
   it("каждая изменяющая функция v4 начинается с requireAdminRole", () => {
     const fns = postFns();
     expect(fns.length).toBeGreaterThan(10);
-    const open = fns.filter((f) => !/requireAdminRole\("(manager|admin|owner)"\)/.test(f.body));
+    const open = fns.filter(
+      (f) =>
+        !ROLE_CHECKED_INSIDE.has(f.id) &&
+        !/requireAdminRole\("(manager|admin|owner)"\)/.test(f.body),
+    );
+    for (const id of ROLE_CHECKED_INSIDE) {
+      const f = fns.find((x) => x.id === id);
+      expect(f?.body).toContain("requireAdmin()");
+      expect(f?.body).toContain("adminRole()");
+    }
     expect(open.map((f) => f.id)).toEqual([]);
   });
 

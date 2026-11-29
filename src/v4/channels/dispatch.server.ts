@@ -111,8 +111,13 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     if (from && chats.includes(from)) {
       const { getSettings } = await import("@/core/settings/settings");
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
-      const text = (update as { message?: { text?: string } }).message?.text ?? null;
+      const u = update as { message?: { text?: string }; callback_query?: { data?: string } };
+      // Кнопки «Да» / «Нет» под предложением помощника — тот же ответ словом.
+      const tap = u.callback_query?.data;
+      const text =
+        tap === ASSISTANT_YES ? "yes" : tap === ASSISTANT_NO ? "no" : (u.message?.text ?? null);
       const lang = String(st.admin_locale ?? "ru");
+      let confirm = false;
       const answer = await sellerChatTurn(db(botId), {
         botId,
         text,
@@ -125,9 +130,17 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
             chat: from,
             owner: String(tenant.ownerTelegramId ?? "") === from,
             courses: Boolean(tenant.modules?.courses),
+          }).then((r) => {
+            confirm = Boolean(r?.confirm);
+            return r?.text ?? null;
           }),
       });
-      if (send) await sendOnce(send, { chatId: from, text: answer, buttons: [] });
+      if (send)
+        await sendOnce(send, {
+          chatId: from,
+          text: answer,
+          buttons: confirm ? assistantButtons(lang) : [],
+        });
       return { kind: "silent" as const, reason: "seller" };
     }
     const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0]);
@@ -205,7 +218,7 @@ async function sellerAssistant(a: {
   chat: string;
   owner: boolean;
   courses: boolean;
-}): Promise<string | null> {
+}): Promise<{ text: string; confirm: boolean } | null> {
   const { runAssistant } = await import("../assistant/run");
   const { shopMarkupBp } = await import("./adapt");
   const r = await runAssistant({
@@ -221,7 +234,25 @@ async function sellerAssistant(a: {
     lang: (["ru", "kk", "en", "uz"] as const).find((l) => l === a.lang) ?? "ru",
     modules: { courses: a.courses },
   });
-  return r.kind === "parked" || r.kind === "no_access" ? null : r.text;
+  if (r.kind === "parked" || r.kind === "no_access") return null;
+  return { text: r.text, confirm: r.kind === "reply" && Boolean(r.confirm) };
+}
+
+const ASSISTANT_YES = "v4a:yes";
+const ASSISTANT_NO = "v4a:no";
+const YES_NO: Record<string, [string, string]> = {
+  ru: ["Да", "Нет"],
+  kk: ["Иә", "Жоқ"],
+  en: ["Yes", "No"],
+  uz: ["Ha", "Yo'q"],
+};
+
+function assistantButtons(lang: string) {
+  const [yes, no] = YES_NO[lang] ?? YES_NO.ru!;
+  return [
+    { label: yes, data: ASSISTANT_YES },
+    { label: no, data: ASSISTANT_NO },
+  ];
 }
 
 function chatOf(update: unknown): string | null {

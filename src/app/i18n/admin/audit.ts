@@ -53,6 +53,8 @@ export const ru = {
   "audit.action.v4CaseActionFn": "решил дело на странице «Сегодня (v4)»",
   "audit.action.v4TrackFn": "отправил покупателю трек-номер на странице «Сегодня (v4)»",
   "audit.action.v4CreatePromoFn": "создал промокод на странице «Промокоды (v4)»",
+  "audit.action.v4AssistantFn":
+    "написал помощнику в панели (v4); его действия — в журнале помощника",
   "audit.action.v4TogglePromoFn": "включил или выключил промокод на странице «Промокоды (v4)»",
   "audit.action.v4AdvanceFn":
     "перевёл физический заказ на следующий шаг на странице «Сегодня (v4)»",
@@ -290,6 +292,8 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.v4CaseActionFn": "«Бүгін (v4)» бетінде істі шешті",
   "audit.action.v4TrackFn": "«Бүгін (v4)» бетінде сатып алушыға трек-нөмір жіберді",
   "audit.action.v4CreatePromoFn": "«Промокодтар (v4)» бетінде промокод жасады",
+  "audit.action.v4AssistantFn":
+    "панельдегі көмекшіге жазды (v4); оның әрекеттері — көмекші журналында",
   "audit.action.v4TogglePromoFn": "«Промокодтар (v4)» бетінде промокодты қосты немесе өшірді",
   "audit.action.v4AdvanceFn": "«Бүгін (v4)» бетінде физикалық тапсырысты келесі қадамға көшірді",
   "audit.action.v4ReplyFn": "«Бүгін (v4)» бетінде өз сөзімен жауап берді",
@@ -526,6 +530,8 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.v4CaseActionFn": "resolved a case on the «Today (v4)» page",
   "audit.action.v4TrackFn": "sent the buyer a tracking number on the «Today (v4)» page",
   "audit.action.v4CreatePromoFn": "created a promo code on the «Promo codes (v4)» page",
+  "audit.action.v4AssistantFn":
+    "wrote to the panel assistant (v4); its actions are in the assistant log",
   "audit.action.v4TogglePromoFn": "turned a promo code on or off on the «Promo codes (v4)» page",
   "audit.action.v4AdvanceFn": "moved a physical order to the next step on the «Today (v4)» page",
   "audit.action.v4ReplyFn": "replied in their own words on the «Today (v4)» page",
@@ -763,6 +769,8 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.v4CaseActionFn": "«Bugun (v4)» sahifasida ishni hal qildi",
   "audit.action.v4TrackFn": "«Bugun (v4)» sahifasida xaridorga trek-raqam yubordi",
   "audit.action.v4CreatePromoFn": "«Promokodlar (v4)» sahifasida promokod yaratdi",
+  "audit.action.v4AssistantFn":
+    "paneldagi yordamchiga yozdi (v4); uning amallari yordamchi jurnalida",
   "audit.action.v4TogglePromoFn": "«Promokodlar (v4)» sahifasida promokodni yoqdi yoki o'chirdi",
   "audit.action.v4AdvanceFn":
     "«Bugun (v4)» sahifasida jismoniy buyurtmani keyingi qadamga oʻtkazdi",
