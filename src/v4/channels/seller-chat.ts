@@ -46,11 +46,28 @@ const langOf = (v: string): Lang =>
 /** Что ответить продавцу на его сообщение боту. */
 export async function sellerChatTurn(
   db: V4Db,
-  input: { botId: string; text: string | null; lang: string; by?: string },
+  input: {
+    botId: string;
+    text: string | null;
+    lang: string;
+    by?: string;
+    /**
+     * ИИ-помощник продавца (assistant/run.ts): любой текст, кроме reply:, — ему.
+     * null — помощник не ответил (модель на стоянке, нет доступа): подсказка, как раньше.
+     */
+    assistant?: (text: string) => Promise<string | null>;
+  },
 ): Promise<string> {
   const lang = langOf(input.lang);
   const m = input.text ? SELLER_REPLY.exec(input.text.trim()) : null;
-  if (!m || !UUID.test(m[1]!)) return SELLER_CHAT_TEXTS.hint[lang];
+  if (!m || !UUID.test(m[1]!)) {
+    const text = input.text?.trim();
+    if (text && !text.toLowerCase().startsWith("reply:") && input.assistant) {
+      const said = await input.assistant(text);
+      if (said) return said;
+    }
+    return SELLER_CHAT_TEXTS.hint[lang];
+  }
   const wrote = await sellerReply(db, {
     botId: input.botId,
     caseId: m[1]!,

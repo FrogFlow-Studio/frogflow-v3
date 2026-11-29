@@ -112,10 +112,20 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       const { getSettings } = await import("@/core/settings/settings");
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
       const text = (update as { message?: { text?: string } }).message?.text ?? null;
+      const lang = String(st.admin_locale ?? "ru");
       const answer = await sellerChatTurn(db(botId), {
         botId,
         text,
-        lang: String(st.admin_locale ?? "ru"),
+        lang,
+        assistant: (asked) =>
+          sellerAssistant({
+            botId,
+            text: asked,
+            lang,
+            chat: from,
+            owner: String(tenant.ownerTelegramId ?? "") === from,
+            courses: Boolean(tenant.modules?.courses),
+          }),
       });
       if (send) await sendOnce(send, { chatId: from, text: answer, buttons: [] });
       return { kind: "silent" as const, reason: "seller" };
@@ -181,6 +191,37 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
     throw e;
   }
+}
+
+/**
+ * Помощник продавца в его чате уведомлений (2А). Владелец (его Telegram) — роль
+ * владельца, другой чат уведомлений — менеджер. Пока живая модель на стоянке,
+ * помощник не отвечает и продавец видит прежнюю подсказку.
+ */
+async function sellerAssistant(a: {
+  botId: string;
+  text: string;
+  lang: string;
+  chat: string;
+  owner: boolean;
+  courses: boolean;
+}): Promise<string | null> {
+  const { runAssistant } = await import("../assistant/run");
+  const { shopMarkupBp } = await import("./adapt");
+  const r = await runAssistant({
+    db: db(a.botId),
+    walletDb: walletDb(),
+    model: parkedAgentModel,
+    markupBp: () => shopMarkupBp(db(a.botId), a.botId),
+    botId: a.botId,
+    actor: `tg:${a.chat}`,
+    role: a.owner ? "owner" : "manager",
+    channel: "telegram",
+    text: a.text,
+    lang: (["ru", "kk", "en", "uz"] as const).find((l) => l === a.lang) ?? "ru",
+    modules: { courses: a.courses },
+  });
+  return r.kind === "parked" || r.kind === "no_access" ? null : r.text;
 }
 
 function chatOf(update: unknown): string | null {

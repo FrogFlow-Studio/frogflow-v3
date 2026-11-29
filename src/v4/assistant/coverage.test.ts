@@ -1,0 +1,71 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ASSISTANT_ACTIONS } from "./actions";
+
+/**
+ * План 2А.4: каждая функция панели v4 — действие помощника. Новая функция
+ * панели без действия и без строки в «ещё не подключены» роняет тест: её нужно
+ * либо подключить к помощнику, либо осознанно записать в очередь ниже.
+ * Очередь только сокращается.
+ */
+const COVERED: Record<string, string> = {
+  v4OrdersFn: "list_orders",
+  v4PromosFn: "list_promos",
+  v4CreatePromoFn: "create_promo",
+  v4TogglePromoFn: "set_promo_active",
+  v4TrackFn: "send_tracking",
+  v4TodayFn: "shop_brief",
+  v4AdvanceFn: "advance_order",
+  v4SaveProductFn: "add_product",
+  v4CaseActionFn: "case_action",
+  v4ReplyFn: "reply_case",
+  v4NoteFn: "note_case",
+  v4BuyerCardFn: "buyer_card",
+  v4FunnelsFn: "list_funnels",
+  v4BroadcastFn: "broadcast",
+  v4StocktakeFn: "move_stock",
+  v4StockFn: "move_stock",
+  v4AddLessonFn: "add_lesson",
+  v4SaveMethodFn: "save_payment_method",
+  v4SchoolFn: "list_lessons",
+  v4HomeworkFn: "school_action",
+  v4QuizFn: "school_action",
+  v4PauseFn: "school_action",
+  v4StudentFn: "student_card",
+  v4CertificateFn: "issue_certificate",
+  v4ExtendFn: "extend_access",
+  v4SellerSettingsFn: "get_seller_settings",
+  saveV4SellerSettingsFn: "save_seller_settings",
+};
+
+/** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
+const PENDING = new Set<string>([]);
+
+function panelFns(): string[] {
+  const dir = "src/app/admin";
+  return readdirSync(dir)
+    .filter((f) => /^v4-.*\.functions\.ts$/.test(f))
+    .flatMap((f) =>
+      [
+        ...readFileSync(join(dir, f), "utf8").matchAll(/^export const (\w+) = createServerFn/gm),
+      ].map((m) => m[1]!),
+    );
+}
+
+describe("помощник покрывает панель v4", () => {
+  it("каждая функция панели — действие помощника или записана в очередь", () => {
+    const missing = panelFns().filter((f) => !COVERED[f] && !PENDING.has(f));
+    expect(missing).toEqual([]);
+  });
+
+  it("подключённые указывают на настоящие действия; очередь не держит подключённых и удалённых", () => {
+    const names = new Set(ASSISTANT_ACTIONS.map((a) => a.name));
+    for (const action of Object.values(COVERED)) expect(names.has(action)).toBe(true);
+    const fns = new Set(panelFns());
+    for (const f of PENDING) {
+      expect(COVERED[f]).toBeUndefined();
+      expect(fns.has(f)).toBe(true);
+    }
+  });
+});

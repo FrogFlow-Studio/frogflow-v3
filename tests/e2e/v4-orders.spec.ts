@@ -29,6 +29,9 @@ test("«Заказы (v4)»: список, фильтр, поиск по ном�
   await expect(page.getByText("Найдено: 0", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Все", exact: true }).click();
+  // «Найдено: 0» осталось от «Отменены»: ждём, пока «Все» загрузится, иначе
+  // поиск ниже обгоняет незаконченный переход и на экране остаётся старый ответ.
+  await expect(page.getByText("Найдено: 1", { exact: true })).toBeVisible();
   const no = page.getByRole("textbox", { name: "Номер заказа", exact: true });
   await no.fill("2");
   await no.press("Enter");

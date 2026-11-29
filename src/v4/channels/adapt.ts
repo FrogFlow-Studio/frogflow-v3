@@ -88,7 +88,7 @@ const markupState = {
 };
 
 /** Процент оператора. Ошибка чтения бросается, чтобы сработал запасной путь и дело. */
-async function shopMarkupBp(db: V4Db, botId: string): Promise<number> {
+export async function shopMarkupBp(db: V4Db, botId: string): Promise<number> {
   const { markupBp, v4MarkupSource } = await import("../agent/wallet");
   const { serviceDb } = await import("@/core/db/client.server");
   const readPercent = async () => {
