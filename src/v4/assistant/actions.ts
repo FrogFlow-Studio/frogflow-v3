@@ -515,6 +515,80 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "list_quick_replies",
+    description: "Быстрые ответы продавца (заготовки для ответа покупателю): id, заголовок, текст.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { listQuickReplies } = await import("../seller/quick-replies");
+      return { ok: true, data: await listQuickReplies(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "add_quick_reply",
+    description:
+      "Добавить быстрый ответ: заголовок до 60 знаков и текст до 2000. До 50 на магазин; такой же второй раз не добавляется.",
+    input: {
+      type: "object",
+      properties: { title: { type: "string" }, body: { type: "string" } },
+      required: ["title", "body"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      const body = str(input.body);
+      if (!title || !body) return { ok: false, reason: "bad_input" };
+      const { addQuickReply } = await import("../seller/quick-replies");
+      const r = await addQuickReply(ctx.db, {
+        botId: ctx.botId,
+        title,
+        body,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok ? { ok: true, data: { id: r.id } } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const id = str((e.output as { id?: unknown } | null)?.id);
+      if (!id) return false;
+      const { deleteQuickReply } = await import("../seller/quick-replies");
+      return deleteQuickReply(ctx.db, ctx.botId, id);
+    },
+  },
+  {
+    name: "delete_quick_reply",
+    description: "Удалить быстрый ответ по id (откат вернёт его).",
+    input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const id = str(input.id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      const { deleteQuickReply, listQuickReplies } = await import("../seller/quick-replies");
+      const before = (await listQuickReplies(ctx.db, ctx.botId)).find((q) => q.id === id);
+      if (!before) return { ok: false, reason: "not_found" };
+      const gone = await deleteQuickReply(ctx.db, ctx.botId, id);
+      return gone
+        ? { ok: true, data: { deleted: true }, before: { title: before.title, body: before.body } }
+        : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { title?: unknown; body?: unknown } | null;
+      const title = str(b?.title);
+      const body = str(b?.body);
+      if (!title || !body) return false;
+      const { addQuickReply } = await import("../seller/quick-replies");
+      const r = await addQuickReply(ctx.db, {
+        botId: ctx.botId,
+        title,
+        body,
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "note_case",
     description: "Записать себе дело одной строкой («перезвонить Айгерим в пятницу»).",
     input: {
