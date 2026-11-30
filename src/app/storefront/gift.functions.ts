@@ -26,9 +26,10 @@ async function secret() {
 
 async function giftCtx(s: string) {
   const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
-  const { storefrontOpen } = await import("@/core/storefront/access");
+  const { legacySalesOpen, storefrontOpen } = await import("@/core/storefront/access");
   const t = await resolveTenant({ by: "slug", value: s });
-  if (!t || !storefrontOpen(t, "web_checkout")) throw notFound();
+  // Магазин на v4: сертификат продаётся через v3, а оплату его шлюз несёт в книгу v4.
+  if (!t || !storefrontOpen(t, "web_checkout") || !legacySalesOpen(t)) throw notFound();
   const ctx = tenantContext(t);
   const { giftSaleOpen } = await import("@/core/discounts/gift-sale");
   const { webCheckoutSettings } = await import("@/core/storefront/web-order");

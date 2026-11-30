@@ -81,3 +81,13 @@ export function storefrontOpen(
   const served = Boolean(t && (servedByV2(t) || t.settings.served_by === "v4"));
   return Boolean(t && !t.archived && served && storefrontAllows(availableModules(t.modules), part));
 }
+
+/**
+ * Продажа по пути v3 (подарочный сертификат, чек и ссылка оплаты для заказа v3).
+ * Магазину на v4 закрыта: колбэк шлюза его магазина уходит в книгу v4 и
+ * числовой заказ v3 там не находит — покупатель заплатил бы, а заказ остался
+ * неоплаченным. Заказы магазина на v4 оформляет только v4 (placeOnV4, Mini App).
+ */
+export function legacySalesOpen(t: Pick<Tenant, "settings"> | null): boolean {
+  return t !== null && t.settings.served_by !== "v4";
+}

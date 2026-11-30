@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { storefrontAllows, storefrontOpen } from "./access";
+import { legacySalesOpen, storefrontAllows, storefrontOpen } from "./access";
 
 describe("доступ к витрине по модулям", () => {
   it("без магазина закрыто всё", () => {
@@ -71,6 +71,20 @@ describe("витрина клиента открыта или «не найде�
     expect(storefrontOpen({ ...shop, settings: { served_by: "v1" } }, "catalog")).toBe(false);
     expect(storefrontOpen({ ...shop, settings: {} }, "catalog")).toBe(false);
     expect(storefrontOpen({ ...shop, settings: { served_by: "v4" } }, "catalog")).toBe(true);
+  });
+
+  it("магазин на v4: продажа по пути v3 (сертификат, оплата заказа v3) закрыта", () => {
+    expect(legacySalesOpen({ settings: { served_by: "v2" } })).toBe(true);
+    expect(legacySalesOpen({ settings: { served_by: "v4" } })).toBe(false);
+    expect(legacySalesOpen(null)).toBe(false);
+  });
+
+  it("сертификат и оплата заказа на сайте проверяют legacySalesOpen", async () => {
+    const { readFileSync } = await import("node:fs");
+    const gift = readFileSync("src/app/storefront/gift.functions.ts", "utf8");
+    const checkout = readFileSync("src/app/storefront/checkout.functions.ts", "utf8");
+    expect(/async function giftCtx[\s\S]*?legacySalesOpen\(/.test(gift)).toBe(true);
+    expect(/async function orderCtx[\s\S]*?legacySalesOpen\(/.test(checkout)).toBe(true);
   });
 
   it("шапка открыта по юр. страницам, каталог — только с оплаченной витриной", () => {

@@ -190,4 +190,28 @@ describe("книга не получает неоплаченное", () => {
     );
     expect(cases.rows[0]!.n).toBe(1);
   });
+
+  it("Продамус: две оплаты одного заказа по двум ссылкам — две записи; повтор уведомления — одна", async () => {
+    const before = (await ledger()).rows[0]!.n;
+    // order_num — uuid заказа (один на все ссылки), order_id — номер платежа у Продамуса.
+    const note = (paymentNo: string) => ({
+      payment_status: "success",
+      sum: "500.00",
+      currency: "kzt",
+      order_num: orderId,
+      order_id: paymentNo,
+    });
+    expect(await applyVerifiedGateway(db(), SHOP, "prodamus", note("511601"))).toBe("recorded");
+    expect(await applyVerifiedGateway(db(), SHOP, "prodamus", note("511601"))).toBe("recorded");
+    expect(await applyVerifiedGateway(db(), SHOP, "prodamus", note("511602"))).toBe("recorded");
+    const rows = await pg.query<{ external_ref: string; amount_minor: string }>(
+      "select external_ref, amount_minor::text from v4.ledger where bot_id = $1 and method = 'prodamus' and kind = 'payment' order by id",
+      [SHOP],
+    );
+    expect(rows.rows).toEqual([
+      { external_ref: "511601", amount_minor: "50000" },
+      { external_ref: "511602", amount_minor: "50000" },
+    ]);
+    expect((await ledger()).rows[0]!.n).toBeGreaterThanOrEqual(before + 2);
+  });
 });

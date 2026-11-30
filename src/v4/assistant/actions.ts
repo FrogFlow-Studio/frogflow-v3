@@ -47,6 +47,8 @@ export type ActionCtx = {
   confirmId?: number;
   /** Модули магазина: школа без модуля курсов закрыта, как в панели. */
   modules?: { courses?: boolean };
+  /** Роль собеседника: откат чужого действия — только если роль разрешает само действие. */
+  role?: AdminRole;
 };
 
 export type ActionOutcome =
@@ -640,7 +642,9 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       },
       required: ["kind", "currency", "details"],
     },
-    minRole: "manager",
+    // Реквизиты решают, куда идут деньги покупателей: как в v3
+    // (settings.functions savePaymentMethodFn) — только владелец.
+    minRole: "owner",
     write: true,
     confirm: true,
     run: async (ctx, input) => {
@@ -1000,13 +1004,20 @@ export async function undoAssistantAction(
   ctx: ActionCtx,
   logId: number,
 ): Promise<
-  { ok: true; action: string } | { ok: false; reason: "not_found" | "not_undoable" | "failed" }
+  | { ok: true; action: string }
+  | { ok: false; reason: "not_found" | "not_undoable" | "failed" | "not_allowed" }
 > {
   const rows = await ctx.db.call("assistant_claim_undo", { p_bot_id: ctx.botId, p_log_id: logId });
   const entry = rows[0]?.assistant_claim_undo as
     { action: string; input: unknown; output: unknown; before: unknown } | null | undefined;
   if (!entry) return { ok: false, reason: "not_found" };
   const action = ASSISTANT_ACTIONS.find((a) => a.name === entry.action);
+  // Менеджер не откатит реквизиты владельца или настройки администратора: откат —
+  // та же запись, что и само действие, с той же минимальной ролью.
+  if (action && !roleAllows(ctx.role ?? "viewer", action.minRole)) {
+    await ctx.db.call("assistant_unclaim_undo", { p_bot_id: ctx.botId, p_log_id: logId });
+    return { ok: false, reason: "not_allowed" };
+  }
   let undone = false;
   if (action?.undo) undone = await action.undo(ctx, entry).catch(() => false);
   if (!undone) {

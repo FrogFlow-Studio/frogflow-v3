@@ -15,7 +15,7 @@ import {
 import { V4TrackForm } from "@/app/admin/v4-track-form";
 import { intlLocale } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
-import { canEdit } from "@/core/auth/roles";
+import { canEdit, roleAllows } from "@/core/auth/roles";
 import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
 import { catalogShelf, moneyBoardText } from "@/v4/screens/seller-day";
@@ -168,7 +168,8 @@ function V4TodayPage() {
                     ))}
                   </ul>
                 )}
-                <MethodForm />
+                {/* Реквизиты меняет только владелец (сервер проверяет сам). */}
+                {roleAllows(shop.role, "owner") ? <MethodForm /> : null}
               </Card>
             </div>
           ) : view.methods.length > 0 ? (

@@ -139,7 +139,8 @@ export const v4SaveMethodFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    // Реквизиты решают, куда идут деньги покупателей: только владелец, как в v3.
+    const ctx = await guards.requireAdminRole("owner", { v4: true });
     const { saveV4Method } = await import("./v4-today.server");
     return saveV4Method(ctx, data);
   });

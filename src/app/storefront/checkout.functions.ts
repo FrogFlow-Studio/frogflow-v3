@@ -326,6 +326,11 @@ async function orderCtx(
   kind: "order" | "proof" | "card",
 ) {
   const ctx = kind === "order" ? await orderPageCtx(data.slug) : await checkoutCtx(data.slug);
+  // Чек и ссылка оплаты заказа v3 у магазина на v4 закрыты: колбэк шлюза уйдёт
+  // в книгу v4 и этот заказ не найдёт. Страница заказа (просмотр) открыта.
+  const { legacySalesOpen } = await import("@/core/storefront/access");
+  if (kind !== "order" && !legacySalesOpen(ctx.tenant))
+    throw shownError((await shopT(ctx))("checkout.proof.closed"));
   const { verifyOrderAccess } = await import("@/core/storefront/web-order");
   if (!verifyOrderAccess(await secret(), ctx.tenant.id, data.id, data.t)) throw notFound();
   const { takeWeb } = await import("@/core/storefront/checkout-guard");

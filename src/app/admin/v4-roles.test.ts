@@ -75,4 +75,17 @@ describe("роли в панели v4", () => {
     );
     expect(closed).toEqual([]);
   });
+
+  it("маршруты /api/admin/v4-* тоже пускают магазин на v4 ({ v4: true })", () => {
+    const dir = "src/routes/api/admin";
+    const files = readdirSync(dir).filter((f) => /^v4-.*\.ts$/.test(f) && !f.includes(".test."));
+    expect(files.length).toBeGreaterThan(0);
+    const guard = /(requireAdmin\w*|adminRole|adminActor)\(([^)]*)\)/g;
+    const closed = files.flatMap((f) =>
+      [...readFileSync(join(dir, f), "utf8").matchAll(guard)]
+        .filter((m) => !m[2]!.includes("v4: true"))
+        .map((m) => `${f} ${m[0]}`),
+    );
+    expect(closed).toEqual([]);
+  });
 });
