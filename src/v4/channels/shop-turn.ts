@@ -39,6 +39,7 @@ import {
   hashTags,
   languageWord,
   NO_REORDER,
+  OWNED,
   pickNumbers,
   searchWords,
   titleMatches,
@@ -64,6 +65,8 @@ export type ShopMemory = {
   askReceipt?: boolean;
   /** Покупатель нажал «Промокод»: следующий текст — код (047). */
   askPromo?: boolean;
+  /** «Купить» по купленному: о каком заказе уже сказали (товар:номер:состояние) — повтор молчит. */
+  ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
   nonTextAt?: number;
 };
@@ -596,6 +599,36 @@ async function reorder(
   return list;
 }
 
+/**
+ * «Купить» по цифровому товару, который покупатель только что получил или чей
+ * чек уже на проверке: второй заказ не создаётся (Копилка #221/#222). Сказали
+ * один раз — повтор молчит. null — можно покупать.
+ */
+async function ownedGuard(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  productId: string,
+): Promise<ShopTurnResult | null> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("owned_order", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+    p_product_id: productId,
+  });
+  const hit = rows[0]?.owned_order as { no?: unknown; state?: unknown } | null | undefined;
+  if (!hit || (hit.state !== "fulfilled" && hit.state !== "paid" && hit.state !== "review"))
+    return null;
+  const key = `${productId}:${String(hit.no)}:${hit.state}`;
+  if (memory.ownedKey === key) return quiet(memory);
+  memory.ownedKey = key;
+  return show(input.channel, memory, {
+    screen: "catalog",
+    text: OWNED[hit.state][langKey(memory)].replace("{no}", String(hit.no)),
+    buttons: [],
+  });
+}
+
 /** Одно предложение на эти товары: карточка корзины с итогом. */
 async function offerOf(
   db: V4Db,
@@ -820,6 +853,8 @@ export async function shopTurn(
   }
   if (data.startsWith("v4buy:")) {
     // «Купить» под карточкой второй ступени Direct: сразу оформление этого товара.
+    const owned = await ownedGuard(db, input, memory, data.slice(6));
+    if (owned) return owned;
     const opened = await openProduct(db, {
       ...input,
       productId: data.slice(6),
@@ -883,6 +918,15 @@ export async function shopTurn(
     return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
   }
   if (data.startsWith("offer:")) {
+    const peek = await peekOffer(db, {
+      botId: input.botId,
+      buyerId: await buyerOf(db, input),
+      offerId: data.slice(6).toUpperCase(),
+    });
+    if (peek.ok && peek.productIds.length === 1) {
+      const owned = await ownedGuard(db, input, memory, peek.productIds[0]!);
+      if (owned) return owned;
+    }
     memory.offerId = data.slice(6).toUpperCase();
     const ready = checkoutView(memory.draft, input.shop);
     if (ready.done) return place(db, input);

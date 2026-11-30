@@ -464,6 +464,75 @@ const PROBES: Record<string, Probe> = {
     run: async () =>
       (await room("instagram", nextChat()).say({ kind: "text", text: "Хочу #кп" })).length === 0,
   },
+  "owned-delivered": {
+    title:
+      "«Купить» по только что выданному — второго заказа нет, «у вас уже есть, заказ выдан»; повтор молчит",
+    note: "v4: owned_order (053) — цифровой товар, выдан не больше трёх дней назад",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await buy(r);
+      if (!(await payLast())) return false;
+      const before = await orders();
+      const first = await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      const again = await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      return (
+        first.length === 1 &&
+        /уже есть|уже оплачен/.test(first[0]!.text) &&
+        again.length === 0 &&
+        (await orders()) === before
+      );
+    },
+  },
+  "owned-review": {
+    title: "«Купить» по товару, чей чек на проверке, — второго заказа нет, «чек уже на проверке»",
+    note: "v4: owned_order (053) — открытый заказ с чеком «waiting»",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await buy(r);
+      await r.say({ kind: "button", data: "receipt" });
+      await r.say({ kind: "photo", bytes: new Uint8Array([4, 5, 6, Number(chat) % 255]) });
+      const before = await orders();
+      const out = await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      return (
+        out.length === 1 && out[0]!.text.includes("на проверке") && (await orders()) === before
+      );
+    },
+  },
+  "owned-old": {
+    title: "выдан больше трёх дней назад — «Купить» оформляет новый заказ, как раньше",
+    note: "v4: owned_order смотрит только последние три дня",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await buy(r);
+      if (!(await payLast())) return false;
+      await pg.query(
+        `update v4.orders set created_at = now() - interval '4 days'
+          where id = (select id from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1)`,
+        [BOT],
+      );
+      await pg.query(
+        "update v4.order_events set created_at = now() - interval '4 days' where bot_id = $1 and kind = 'fulfilled' and created_at > now() - interval '1 minute'",
+        [BOT],
+      );
+      const out = await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      return (
+        out.length === 1 && !out[0]!.text.includes("уже есть") && out[0]!.text.includes("Палитра")
+      );
+    },
+  },
+  "locale-words": {
+    title: "на вопрос о языке «На русском» словами — язык выбран, вопрос не повторяется",
+    note: "v4: languageWord на шаге языка",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "button", data: `v4buy:${palitra}` });
+      const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+      if (offer) await r.say({ kind: "button", data: offer });
+      if (!r.sent.at(-1)!.buttons.some((b) => b.startsWith("lang:"))) return false;
+      const out = await r.say({ kind: "text", text: "На русском" });
+      return out.length === 1 && !out[0]!.buttons.some((b) => b.startsWith("lang:"));
+    },
+  },
   "repeat-buy": {
     title: "«Купить» по уже оформленному нажато четыре раза одновременно — заказ один",
     note: "v4: память покупателя под условием версии, заказ по оферте один",
@@ -639,6 +708,10 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   if (/^two-step-buy-express($|-prodamus|-off)|^two-step-buy-long-description$/.test(p))
     return { probe: "express-buy" };
   if (p === "repeat-buy-concurrent") return { probe: "repeat-buy" };
+  if (p === "locale-in-words") return { probe: "locale-words" };
+  if (p === "express-buy-after-delivered") return { probe: "owned-delivered" };
+  if (p === "express-buy-under-review") return { probe: "owned-review" };
+  if (p === "express-buy-old-delivered") return { probe: "owned-old" };
   if (p === "duplicate-update") return { probe: "duplicate-update" };
   if (/^search/.test(p)) return { probe: "search" };
   if (p === "catalog-word" || p === "how-to-buy-shows-catalog") return { probe: "catalog-word" };
@@ -697,8 +770,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   return { missing: "не разобран" };
 }
 
-/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп»). Меньше — откат. */
-const PASSED_FLOOR = 122;
+/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп», купленное второй раз, язык словом). Меньше — откат. */
+const PASSED_FLOOR = 126;
 
 beforeAll(async () => {
   pg = await v4Db();
