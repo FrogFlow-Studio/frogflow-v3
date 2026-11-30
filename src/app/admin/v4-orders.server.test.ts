@@ -12,7 +12,7 @@ import {
   touchBuyer,
 } from "@/v4/core/platform";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
-import { loadV4Orders } from "./v4-orders.server";
+import { loadV4Orders, redactV4Orders } from "./v4-orders.server";
 
 /**
  * «Заказы (v4)» (045): все заказы постранично без обрезки — 35 заказов при странице
@@ -149,5 +149,20 @@ describe("«Заказы (v4)»", () => {
     expect(await loadV4Orders(ctxOf(A), { filter: "all", no: null, after: null }, closed)).toEqual({
       state: "not_connected",
     });
+  });
+
+  it("бухгалтеру — те же заказы и деньги без имени покупателя", async () => {
+    const view = await loadV4Orders(
+      ctxOf(A),
+      { filter: "all", no: ids[0]!.no, after: null },
+      pgliteV4(pg, { botId: A }),
+    );
+    if (view.state !== "ready") throw new Error(view.state);
+    expect(view.rows[0]!.buyerName).toBe("Дина");
+    const red = redactV4Orders(view);
+    if (red.state !== "ready") throw new Error(red.state);
+    expect(red.rows[0]!.buyerName).toBeNull();
+    expect(red.rows[0]!.totalMinor).toBe(view.rows[0]!.totalMinor);
+    expect(red.rows[0]!.no).toBe(view.rows[0]!.no);
   });
 });

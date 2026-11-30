@@ -56,10 +56,16 @@ describe("меню магазина v4", () => {
       "nav.v4Growth",
       "nav.v4Settings",
     ]);
-    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи).
+    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи и тарифа: данные платформы).
     const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
     for (const p of paths)
-      expect(p === "/admin/help/start" || p.startsWith("/admin/v4-"), p).toBe(true);
+      expect(
+        p === "/admin/help/start" || p === "/admin/billing" || p.startsWith("/admin/v4-"),
+        p,
+      ).toBe(true);
+    expect(paths).toContain("/admin/billing");
+    const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
+    expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
     expect(v4ScreenOf("/admin/categories")).toBe("catalog");
     expect(v4ScreenOf("/admin/help/start")).toBe("settings");
     expect(buildAdminNav(shop()).overview.to).toBe("/admin");
@@ -69,15 +75,20 @@ describe("меню магазина v4", () => {
     expect(buildAdminNav(shop()).overview.to).not.toBe("/admin/v4-today");
   });
 
-  it("бухгалтер v4 видит заказы, аналитику и тариф", () => {
+  it("бухгалтер v4 видит «Заказы (v4)» и тариф; начало — заказы, не «Сегодня»", () => {
     const n = buildAdminNav(
       shop({ platform: "v4", role: "accountant", modules: { dashboard: true, warehouse: true } }),
     );
     expect(n.groups.flatMap((g) => g.items.map((i) => i.to))).toEqual([
-      "/admin/orders",
-      "/admin/analytics",
+      "/admin/v4-orders",
       "/admin/billing",
     ]);
+    expect(n.overview.to).toBe("/admin/v4-orders");
+    expect(v4PageOf({ platform: "v4", role: "accountant" }, "/admin")).toBe("/admin/v4-orders");
+    expect(v4PageOf({ platform: "v4", role: "accountant" }, "/admin/v4-today")).toBe(
+      "/admin/v4-orders",
+    );
+    expect(v4PageOf({ platform: "v4", role: "owner" }, "/admin")).toBe("/admin/v4-today");
   });
 
   it("консультант без продаж остаётся при своём меню", () => {

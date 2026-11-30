@@ -141,16 +141,15 @@ export function buildAdminNav(shop: NavShop): AdminNav {
   }
 
   if (shop.platform === "v4" && shop.role === "accountant") {
-    const items = compact<NavItem>([
-      orders,
-      m.dashboard && { to: "/admin/analytics", label: "nav.analytics" },
-      { to: "/admin/billing", label: "billing.nav" },
-    ]);
+    // Бухгалтеру магазина v4 — «Заказы (v4)» без имён покупателей и оплата тарифа.
+    // Страницы v3 (аналитика, отчёты) у магазина v4 закрыты.
+    const v4Orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
+    const items: NavItem[] = [v4Orders, { to: "/admin/billing", label: "billing.nav" }];
     return {
-      overview: orders,
+      overview: v4Orders,
       groups: [{ id: "sales", label: "nav.groupSales", items }],
-      primary: items.slice(0, 4),
-      pinned: ["/admin/orders"],
+      primary: items,
+      pinned: ["/admin/v4-orders"],
     };
   }
 
@@ -407,10 +406,16 @@ export type V4Screen =
  * (сервер их и так не откроет: guards.server, `{ v4: true }`). null — адрес
  * остаётся как есть.
  */
-export function v4PageOf(shop: Pick<NavShop, "platform">, pathname: string): string | null {
+export function v4PageOf(
+  shop: Pick<NavShop, "platform"> & { role?: string },
+  pathname: string,
+): string | null {
   if (shop.platform !== "v4") return null;
   const path = pathname.replace(/\/+$/, "") || "/admin";
   const under = (p: string) => path === p || path.startsWith(`${p}/`);
+  // Бухгалтеру «Сегодня» закрыто: его начало — «Заказы (v4)».
+  if (shop.role === "accountant" && (path === "/admin" || under("/admin/v4-today")))
+    return "/admin/v4-orders";
   if (path === "/admin") return "/admin/v4-today";
   if (under("/admin/orders")) return "/admin/v4-orders";
   if (under("/admin/discounts")) return "/admin/v4-promos";
@@ -476,7 +481,7 @@ export function v4ScreenOf(pathname: string): V4Screen | null {
  * только страницы, которые магазин v4 действительно открывает: страницы v3 для
  * served_by=v4 закрыты (guards, `{ v4: true }`) и ведут на «Сегодня».
  */
-function v4AdminNav(_shop: NavShop): AdminNav {
+function v4AdminNav(shop: NavShop): AdminNav {
   const today: NavItem = { to: "/admin/v4-today", label: "nav.today", exact: true };
   const talks: NavItem = { to: "/admin/v4-talks", label: "nav.v4Talks" };
   const orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
@@ -485,6 +490,11 @@ function v4AdminNav(_shop: NavShop): AdminNav {
   const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
+  // Оплата тарифа — данные платформы, открыта и магазину на v4; видит только владелец.
+  const billing: NavItem | false = shop.role === "owner" && {
+    to: "/admin/billing",
+    label: "billing.nav",
+  };
   return {
     overview: today,
     groups: [
@@ -494,7 +504,11 @@ function v4AdminNav(_shop: NavShop): AdminNav {
       { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
       { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
       { id: "v4-growth", label: "nav.v4Growth", items: [promos] },
-      { id: "v4-settings", label: "nav.v4Settings", items: [seller, help] },
+      {
+        id: "v4-settings",
+        label: "nav.v4Settings",
+        items: compact<NavItem>([seller, billing, help]),
+      },
     ],
     primary: [today, orders, catalog, promos],
     pinned: ["/admin/v4-orders", "/admin/v4-catalog"],

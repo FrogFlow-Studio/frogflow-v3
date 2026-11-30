@@ -5,6 +5,7 @@ import { ORDER_FILTERS } from "@/v4/core/platform";
 /**
  * «Заказы (v4)»: все заказы магазина в схеме v4 постранично. Только чтение;
  * кнопки строки (шаг, трек-номер) — функции «Сегодня (v4)» с ролью менеджера.
+ * Открыто бухгалтеру (requireAdminFinance): ему — без имени покупателя.
  */
 export const v4OrdersFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
@@ -19,7 +20,10 @@ export const v4OrdersFn = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
-    const { loadV4Orders } = await import("./v4-orders.server");
-    return loadV4Orders(ctx, data);
+    const { ctx, accountant } = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminFinance({ v4: true });
+    const { loadV4Orders, redactV4Orders } = await import("./v4-orders.server");
+    const view = await loadV4Orders(ctx, data);
+    return accountant ? redactV4Orders(view) : view;
   });

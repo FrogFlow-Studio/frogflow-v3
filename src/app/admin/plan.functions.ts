@@ -77,7 +77,10 @@ export const billingHistoryFn = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const { ctx } = await finance();
+    // Счета и оплаты тарифа — данные платформы, не схемы магазина: открыты и магазину на v4.
+    const { ctx } = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminFinance({ v4: true });
     // Оплата тарифа — владельцу и бухгалтеру; администратор, менеджер и «просмотр» её не видят.
     const role = await (await import("@/app/auth/guards.server")).adminRole();
     if (role === "admin" || role === "manager" || role === "viewer")
