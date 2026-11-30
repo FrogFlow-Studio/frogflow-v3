@@ -13,6 +13,7 @@ import {
 import type { SellerLang } from "../screens/screens";
 import { runDueWaits, type WaitPost } from "../channels/funnel-wait";
 import { ZERNIO_IN, zernioHandler } from "../channels/zernio-queue";
+import { OFFER_CARD, offerCardHandler } from "../channels/offer-card";
 import { deliverHandler } from "./deliver";
 import { runNotifications, type NotifyTarget } from "./notify";
 import { runJobs } from "./runner";
@@ -231,6 +232,7 @@ export async function runV4Cron(
       {
         deliver: (j, signal) => handler(j.botId)(j, signal),
         ...(deps.inbound ? { [ZERNIO_IN]: zernioHandler(deps.inbound) } : {}),
+        [OFFER_CARD]: offerCardHandler(deps.db, waitPoster(deps), deps.now),
       },
       { botIds: deps.botIds, budgetMs: deps.budgetMs, now: deps.now },
     );

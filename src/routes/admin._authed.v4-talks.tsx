@@ -35,7 +35,16 @@ function V4TalksPage() {
         {talks.length === 0 ? (
           <Empty>{t("talksEmpty")}</Empty>
         ) : (
-          talks.map((c) => <V4CaseRow key={c.id} card={c} shop={shop} />)
+          talks.map((c) => (
+            <V4CaseRow
+              key={c.id}
+              card={c}
+              shop={shop}
+              products={view.products
+                .filter((p) => p.status === "active")
+                .map((p) => ({ id: p.id, title: p.title }))}
+            />
+          ))
         )}
       </div>
     </>

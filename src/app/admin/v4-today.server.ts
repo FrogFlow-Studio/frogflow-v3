@@ -311,6 +311,22 @@ export async function replyV4Case(
   return sellerReply(db, { botId: ctx.tenant.id, ...input });
 }
 
+/** «Отправить товар в чат»: задача offer_card для крона v4 (058). */
+export async function offerV4Case(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { caseId: string; productId: string; ref: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<
+  { ok: true; repeat: boolean } | { ok: false; code: "closed" | "no_buyer" | "no_product" }
+> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "closed" };
+  const { offerToCase } = await import("@/v4/channels/offer-card");
+  const r = await offerToCase(db, { botId: ctx.tenant.id, ...input });
+  return r === "queued" || r === "repeat"
+    ? { ok: true, repeat: r === "repeat" }
+    : { ok: false, code: r };
+}
+
 /** Склад с «Сегодня». Себестоимость в книгу не пишется. Повтор того же ref — ноль. */
 export async function moveV4Stock(
   ctx: Pick<TenantContext, "db" | "tenant">,

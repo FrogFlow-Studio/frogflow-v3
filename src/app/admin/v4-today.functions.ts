@@ -168,6 +168,24 @@ export const v4ReplyFn = createServerFn({ method: "POST" })
     return replyV4Case(ctx, { ...data, by });
   });
 
+/** «Отправить товар в чат» (058): покупателю разговора — карточка товара с «Купить». */
+export const v4OfferToCaseFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        caseId: z.string().uuid(),
+        productId: z.string().uuid(),
+        ref: z.string().trim().min(8).max(80),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const { offerV4Case } = await import("./v4-today.server");
+    return offerV4Case(ctx, data);
+  });
+
 /** Приход, списание или инвентаризация. Себестоимость форма не принимает. */
 export const v4StockFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
