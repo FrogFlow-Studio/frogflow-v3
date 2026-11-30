@@ -1,7 +1,6 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type { AdminRole } from "@/core/auth/roles";
 import type { V4Db } from "../core/db";
-import { isModelBusy, isParkedModel, type AgentModel, type AgentTurn } from "../agent/model";
+import { isParkedModel, type AgentModel, type ToolCall } from "../agent/model";
 import { aiHold, aiRelease, aiSettle } from "../agent/wallet";
 import {
   actionsFor,
@@ -10,6 +9,7 @@ import {
   type AssistantAction,
   type AssistantServices,
 } from "./actions";
+import { historyMessages, refusalOf, toolLoop } from "./loop";
 
 /**
  * ИИ-помощник продавца (план 2А): модель без сценариев сама выбирает действия
@@ -59,10 +59,6 @@ export type AssistantResult =
   | { kind: "no_access" }
   | { kind: "wallet_empty" | "limit_day"; text: string }
   | { kind: "model_failed"; text: string };
-
-const MAX_ROUNDS = 6;
-const DEFAULT_BUDGET_MS = 60_000;
-const BUSY_RETRY_MS = 3_000;
 
 const T = {
   wallet: {
@@ -138,12 +134,6 @@ function systemPrompt(lang: AssistantLang, role: AdminRole, actions: AssistantAc
     .join("\n");
 }
 
-/** Обрезка результата для модели: большой список не раздувает расход. */
-function forModel(value: unknown): string {
-  const s = JSON.stringify(value);
-  return s.length > 12_000 ? `${s.slice(0, 12_000)}…(обрезано)` : s;
-}
-
 export async function runAssistant(input: AssistantInput): Promise<AssistantResult> {
   if (isParkedModel(input.model)) return { kind: "parked" };
   const actions = actionsFor(input.role);
@@ -210,127 +200,78 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
       p_actor: input.actor,
       p_limit: 12,
     });
-    const messages: Anthropic.MessageParam[] = [];
-    for (const h of history) {
-      const role = h.role === "assistant" ? "assistant" : "user";
-      const text = String(h.text ?? "");
-      if (!text) continue;
-      const last = messages.at(-1);
-      if (last && last.role === role && typeof last.content === "string")
-        last.content = `${last.content}\n${text}`;
-      else if (messages.length || role === "user") messages.push({ role, content: text });
-    }
-    const last = messages.at(-1);
-    if (last?.role === "user" && typeof last.content === "string")
-      last.content = `${last.content}\n${input.text}`;
-    else messages.push({ role: "user", content: input.text });
-
-    const tools = toolsOf(actions);
-    const system = [{ text: systemPrompt(input.lang, input.role, actions), cache: true }];
-    const deadline = Date.now() + Math.min(input.budgetMs ?? DEFAULT_BUDGET_MS, 100_000);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.max(1_000, deadline - Date.now()));
-    const call = async (toolChoice: "auto" | "none"): Promise<AgentTurn> => {
-      const req = { system, messages, tools, toolChoice, signal: controller.signal };
-      let turn: AgentTurn;
-      try {
-        turn = await input.model.turn(req);
-      } catch (e) {
-        if (!isModelBusy(e) || deadline - Date.now() < BUSY_RETRY_MS + 5_000) throw e;
-        await (input.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(BUSY_RETRY_MS);
-        turn = await input.model.turn(req);
-      }
-      apiCost += turn.costMicroUsd;
-      await db.call("ai_log_usage", {
-        p_bot_id: botId,
-        p_purpose: "assistant",
-        p_model: turn.model,
-        p_input: turn.inputTokens,
-        p_output: turn.outputTokens,
-        p_cost_micro_usd: turn.costMicroUsd,
-        p_buyer_id: null,
-        ...(input.now ? { p_now: input.now.toISOString() } : {}),
-      });
-      return turn;
-    };
-
-    const texts: string[] = [];
+    const messages = historyMessages(history, input.text);
     let pending: string | null = null;
-    try {
-      for (let round = 1; round <= MAX_ROUNDS; round++) {
-        const choice = round === MAX_ROUNDS || Date.now() > deadline - 8_000 ? "none" : "auto";
-        const turn = await call(choice);
-        const said = turn.text.trim();
-        if (choice === "none" || turn.toolCalls.length === 0) {
-          if (said) texts.push(said);
-          break;
-        }
-        const assistant: Anthropic.ContentBlockParam[] = [];
-        if (said) assistant.push({ type: "text", text: said });
-        const results: Anthropic.ToolResultBlockParam[] = [];
-        for (const tc of turn.toolCalls) {
-          assistant.push({ type: "tool_use", id: tc.id, name: tc.name, input: tc.input });
-          const action = actions.find((a) => a.name === tc.name);
-          let content: string;
-          if (!action) {
-            // Действия нет в списке роли: модель не обойдёт права, назвав чужой инструмент.
-            content = forModel({ ok: false, reason: "not_allowed" });
-            done.push({ name: tc.name, ok: false });
-          } else if (action.confirm) {
-            // 4 случая «Да»: не выполняем, а предлагаем; выполнит ответ «Да».
-            await db.call("assistant_propose", {
-              p_bot_id: botId,
-              p_actor: input.actor,
-              p_channel: input.channel,
-              p_request: input.text,
-              p_action: action.name,
-              p_input: tc.input ?? {},
-              ...pNow,
-            });
-            pending = action.name;
-            content = forModel({ ok: false, reason: "needs_confirmation" });
-            done.push({ name: action.name, ok: false });
-          } else {
-            const out = await action.run(ctx, tc.input ?? {}).catch((e: unknown) => ({
-              ok: false as const,
-              reason: e instanceof Error && /^v4:/.test(e.message) ? e.message.slice(3) : "failed",
-            }));
-            done.push({ name: action.name, ok: out.ok });
-            if (action.write) {
-              await db.call("assistant_note", {
-                p_bot_id: botId,
-                p_actor: input.actor,
-                p_channel: input.channel,
-                p_request: input.text,
-                p_action: action.name,
-                p_input: tc.input ?? {},
-                p_result: out.ok ? "ok" : "refused",
-                p_output: out.ok ? (out.data ?? {}) : { reason: out.reason },
-                p_before: out.ok ? (out.before ?? null) : null,
-              });
-            }
-            content = forModel(out.ok ? { ok: true, data: out.data } : out);
-          }
-          results.push({
-            type: "tool_result",
-            tool_use_id: tc.id,
-            content: `<data>${content}</data>`,
-          });
-        }
-        messages.push(
-          { role: "assistant", content: assistant },
-          { role: "user", content: results },
-        );
+    const exec = async (tc: ToolCall): Promise<unknown> => {
+      const action = actions.find((a) => a.name === tc.name);
+      if (!action) {
+        // Действия нет в списке роли: модель не обойдёт права, назвав чужой инструмент.
+        done.push({ name: tc.name, ok: false });
+        return { ok: false, reason: "not_allowed" };
       }
+      if (action.confirm) {
+        // 4 случая «Да»: не выполняем, а предлагаем; выполнит ответ «Да».
+        await db.call("assistant_propose", {
+          p_bot_id: botId,
+          p_actor: input.actor,
+          p_channel: input.channel,
+          p_request: input.text,
+          p_action: action.name,
+          p_input: tc.input ?? {},
+          ...pNow,
+        });
+        pending = action.name;
+        done.push({ name: action.name, ok: false });
+        return { ok: false, reason: "needs_confirmation" };
+      }
+      const out = await action.run(ctx, tc.input ?? {}).catch(refusalOf);
+      done.push({ name: action.name, ok: out.ok });
+      if (action.write) {
+        await db.call("assistant_note", {
+          p_bot_id: botId,
+          p_actor: input.actor,
+          p_channel: input.channel,
+          p_request: input.text,
+          p_action: action.name,
+          p_input: tc.input ?? {},
+          p_result: out.ok ? "ok" : "refused",
+          p_output: out.ok ? (out.data ?? {}) : { reason: out.reason },
+          p_before: out.ok ? (out.before ?? null) : null,
+        });
+      }
+      return out.ok ? { ok: true, data: out.data } : out;
+    };
+    let texts: string[];
+    try {
+      texts = await toolLoop({
+        model: input.model,
+        system: [{ text: systemPrompt(input.lang, input.role, actions), cache: true }],
+        messages,
+        tools: toolsOf(actions),
+        ...(input.budgetMs !== undefined ? { budgetMs: input.budgetMs } : {}),
+        ...(input.sleep ? { sleep: input.sleep } : {}),
+        onTurn: async (turn) => {
+          apiCost += turn.costMicroUsd;
+          await db.call("ai_log_usage", {
+            p_bot_id: botId,
+            p_purpose: "assistant",
+            p_model: turn.model,
+            p_input: turn.inputTokens,
+            p_output: turn.outputTokens,
+            p_cost_micro_usd: turn.costMicroUsd,
+            p_buyer_id: null,
+            ...pNow,
+          });
+        },
+        exec,
+      });
     } catch (e) {
       console.error(
         `[v4 assistant] модель не ответила: ${e instanceof Error ? e.message : String(e)}`,
       );
-      clearTimeout(timer);
       await settle();
       return { kind: "model_failed", text: T.failed[input.lang] };
     }
-    clearTimeout(timer);
     if (pending) texts.push(T.askYes[input.lang]);
     const text = texts.join("\n\n").trim() || T.failed[input.lang];
     await db.call("assistant_say", {
