@@ -12,7 +12,6 @@ import { emptyMemory, shopTurn } from "./shop-turn";
  * в Direct не больше трёх кнопок и длинный текст обрезан; без доступа — каталог.
  */
 const A = "a7a7a7a7-0000-4000-8000-000000006901";
-const D = 86_400_000;
 let pg: PGlite;
 const L: string[] = [];
 const shop: CheckoutShop = {

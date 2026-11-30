@@ -166,12 +166,10 @@ export function lessonsCard(lessons: BuyerLesson[], lang: CardLang): ShopCard {
   }
   const open = lessons.filter((l) => l.open);
   const order = [...open.filter((l) => !l.done), ...open.filter((l) => l.done)];
-  const buttons: CardButton[] = order
-    .slice(0, 8)
-    .map((l) => ({
-      label: `${l.position}. ${l.title}`.slice(0, 60),
-      data: `lesson:${l.lessonId}`,
-    }));
+  const buttons: CardButton[] = order.slice(0, 8).map((l) => ({
+    label: `${l.position}. ${l.title}`.slice(0, 60),
+    data: `lesson:${l.lessonId}`,
+  }));
   return { screen: "lesson", text: lines.join("\n"), buttons };
 }
 
