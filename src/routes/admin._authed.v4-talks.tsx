@@ -6,11 +6,14 @@ import {
   v4DeleteQuickReplyFn,
   v4QuickRepliesFn,
 } from "@/app/admin/v4-quick.functions";
+import { v4ReplySpeedFn } from "@/app/admin/v4-speed.functions";
 import { v4TodayFn } from "@/app/admin/v4-today.functions";
+import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
 import { panelT } from "@/v4/screens/panel-texts";
 import type { QuickReply } from "@/v4/seller/quick-replies";
+import { secondsText, type ReplySpeed } from "@/v4/seller/reply-speed";
 
 /**
  * «Разговоры (v4)» — раздел новой панели: дела, где покупатель ждёт ответа
@@ -19,17 +22,18 @@ import type { QuickReply } from "@/v4/seller/quick-replies";
  */
 export const Route = createFileRoute("/admin/_authed/v4-talks")({
   loader: async ({ context }) => {
-    const [view, quick] = await Promise.all([
+    const [view, quick, speed] = await Promise.all([
       v4TodayFn({ data: { lang: context.shop.locale } }),
       v4QuickRepliesFn(),
+      v4ReplySpeedFn(),
     ]);
-    return { view, quick };
+    return { view, quick, speed };
   },
   component: V4TalksPage,
 });
 
 function V4TalksPage() {
-  const { view, quick } = Route.useLoaderData();
+  const { view, quick, speed } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   if (view.state !== "ready")
@@ -62,8 +66,32 @@ function V4TalksPage() {
           ))
         )}
       </div>
+      {speed ? <SpeedCard speed={speed} /> : null}
       {quick.connected ? <QuickCard replies={quick.replies} /> : null}
     </>
+  );
+}
+
+/** Скорость ответа бота за 7 дней (062): медиана и 90-й процентиль. */
+function SpeedCard({ speed }: { speed: ReplySpeed }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const loc = intlLocale(shop.locale);
+  return (
+    <div className="mt-4">
+      <Card title={t("speedTitle")}>
+        <p className="text-sm">
+          {speed.replies === 0 || speed.medianMs === null || speed.p90Ms === null
+            ? t("speedNone")
+            : t("speedLine")
+                .replace("{n}", String(speed.replies))
+                .replace("{median}", secondsText(speed.medianMs, loc))
+                .replace("{p90}", secondsText(speed.p90Ms, loc))
+                .replace("{slow}", String(speed.over10s))}
+        </p>
+        <p className="mt-1 text-sm text-muted">{t("speedHint")}</p>
+      </Card>
+    </div>
   );
 }
 

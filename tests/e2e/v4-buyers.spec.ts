@@ -34,6 +34,10 @@ test("«Разговоры (v4)»: только те, кто ждёт ответ
   await page.goto("/admin/v4-talks");
   await expect(page.getByRole("heading", { name: "Разговоры (v4)", exact: true })).toBeVisible();
   await expect(page.getByText("Никто не ждёт ответа.", { exact: true })).toBeVisible();
+  // Скорость ответа бота (062): карточка есть; цифра или «ещё не отвечал» — по данным сида.
+  await expect(
+    page.getByRole("heading", { name: "Скорость ответа бота, 7 дней", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Деньги пришли", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
