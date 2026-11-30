@@ -697,6 +697,42 @@ export const PANEL_TEXTS = {
     en: "Save links",
     uz: "Bog'lanishlarni saqlash",
   },
+  textsTitle: {
+    ru: "Карточка на 4 языках",
+    kk: "Карточка 4 тілде",
+    en: "Card in 4 languages",
+    uz: "Karta 4 tilda",
+  },
+  textsHint: {
+    ru: "Покупатель видит название на своём языке; пустое поле — исходный текст.",
+    kk: "Сатып алушы атауды өз тілінде көреді; бос өріс — бастапқы мәтін.",
+    en: "Buyers see the title in their language; an empty field keeps the original text.",
+    uz: "Xaridor nomni o'z tilida ko'radi; bo'sh maydon — asl matn.",
+  },
+  textsDraft: {
+    ru: "Черновик ИИ",
+    kk: "ЖИ жобасы",
+    en: "AI draft",
+    uz: "SI qoralamasi",
+  },
+  textsDraftOff: {
+    ru: "Перевод ИИ пока выключен — впишите перевод сами.",
+    kk: "ЖИ аудармасы әзірге өшірулі — аударманы өзіңіз жазыңыз.",
+    en: "AI translation is off for now — type the translation yourself.",
+    uz: "SI tarjimasi hozircha o'chirilgan — tarjimani o'zingiz yozing.",
+  },
+  textsDraftReady: {
+    ru: "Черновик готов — проверьте и сохраните.",
+    kk: "Жоба дайын — тексеріп, сақтаңыз.",
+    en: "Draft ready — check it and save.",
+    uz: "Qoralama tayyor — tekshiring va saqlang.",
+  },
+  textsSave: {
+    ru: "Сохранить переводы",
+    kk: "Аудармаларды сақтау",
+    en: "Save translations",
+    uz: "Tarjimalarni saqlash",
+  },
   lessonLabel: { ru: "Урок", kk: "Сабақ", en: "Lesson", uz: "Dars" },
   lessonAdd: { ru: "Добавить урок", kk: "Сабақ қосу", en: "Add a lesson", uz: "Dars qo'shish" },
   methodTitle: {

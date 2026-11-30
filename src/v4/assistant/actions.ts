@@ -679,6 +679,95 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "product_texts",
+    description:
+      "Переводы карточки товара: название и описание по языкам (ru, kk, en, uz). Языка нет в списке — покупатель на нём видит исходный текст товара.",
+    input: {
+      type: "object",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      if (!productId) return { ok: false, reason: "bad_input" };
+      const { productTexts } = await import("../seller/product-texts");
+      return { ok: true, data: await productTexts(ctx.db, ctx.botId, productId) };
+    },
+  },
+  {
+    name: "set_product_text",
+    description:
+      "Сохранить перевод карточки товара на один язык (ru, kk, en, uz): title до 200 знаков, description до 4000 или пусто. Пустой title убирает перевод. Переводи сам, цены, размеры и названия брендов не меняй. Откат вернёт прежний перевод.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string" },
+        lang: { type: "string", enum: ["ru", "kk", "en", "uz"] },
+        title: { type: "string" },
+        description: { type: "string" },
+      },
+      required: ["product_id", "lang", "title"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      const lang = str(input.lang);
+      const title = typeof input.title === "string" ? input.title : null;
+      const { TEXT_LANGS, productTexts, setProductText } = await import("../seller/product-texts");
+      if (
+        !productId ||
+        title === null ||
+        !(TEXT_LANGS as readonly (string | null)[]).includes(lang)
+      )
+        return { ok: false, reason: "bad_input" };
+      const l = lang as (typeof TEXT_LANGS)[number];
+      const before = (await productTexts(ctx.db, ctx.botId, productId)).find((t) => t.lang === l);
+      const r = await setProductText(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        lang: l,
+        title,
+        description: str(input.description),
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { saved: true },
+            before: {
+              productId,
+              lang: l,
+              title: before?.title ?? "",
+              description: before?.description ?? null,
+            },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as {
+        productId?: unknown;
+        lang?: unknown;
+        title?: unknown;
+        description?: unknown;
+      } | null;
+      const productId = str(b?.productId);
+      const { TEXT_LANGS, setProductText } = await import("../seller/product-texts");
+      if (!productId || !(TEXT_LANGS as readonly unknown[]).includes(b?.lang)) return false;
+      const r = await setProductText(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        lang: b!.lang as (typeof TEXT_LANGS)[number],
+        title: typeof b?.title === "string" ? b.title : "",
+        description: str(b?.description),
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "day_check",
     description:
       "Сверка дня по поясу магазина: по каждой валюте пришло, сколько ждали по заказам, разница и возвраты; строки расхождений (short — недоплата, over — переплата, other_currency, cancelled — оплата по отменённому, no_order — оплата без заказа). day — YYYY-MM-DD, без него — сегодня.",
