@@ -488,6 +488,33 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "offer_to_case",
+    description:
+      "Отправить покупателю открытого разговора карточку товара с кнопкой «Купить» (дальше обычное оформление и оплата). Нужен id дела и id активного товара. Instagram/WhatsApp — только в открытое окно 24 часа.",
+    input: {
+      type: "object",
+      properties: { case_id: { type: "string" }, product_id: { type: "string" } },
+      required: ["case_id", "product_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const caseId = str(input.case_id);
+      const productId = str(input.product_id);
+      if (!caseId || !productId) return { ok: false, reason: "bad_input" };
+      const { offerToCase } = await import("../channels/offer-card");
+      const r = await offerToCase(ctx.db, {
+        botId: ctx.botId,
+        caseId,
+        productId,
+        ref: `assistant:${ctx.actor}:${caseId}:${productId}`.slice(0, 80),
+      });
+      return r === "queued" || r === "repeat"
+        ? { ok: true, data: { queued: true, repeat: r === "repeat" } }
+        : { ok: false, reason: r };
+    },
+  },
+  {
     name: "note_case",
     description: "Записать себе дело одной строкой («перезвонить Айгерим в пятницу»).",
     input: {

@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { v4CaseActionFn, v4ReplyFn } from "@/app/admin/v4-today.functions";
+import { v4CaseActionFn, v4OfferToCaseFn, v4ReplyFn } from "@/app/admin/v4-today.functions";
 import { intlLocale } from "@/app/i18n/admin";
 import { Badge, ErrorBox, useAction } from "@/app/ui";
 import { canEdit, type AdminRole } from "@/core/auth/roles";
@@ -28,9 +28,12 @@ const OUTCOME_TEXT: Partial<Record<string, PanelKey>> = {
 export function V4CaseRow({
   card,
   shop,
+  products,
 }: {
   card: CaseCard;
   shop: { locale: Locale; role: AdminRole };
+  /** Активные товары: в разговоре можно отправить покупателю карточку с «Купить» (058). */
+  products?: { id: string; title: string }[];
 }) {
   const t = panelT(shop.locale);
   const router = useRouter();
@@ -69,6 +72,9 @@ export function V4CaseRow({
       </div>
       {canEdit(shop.role) && card.primary.action === "reply_buyer" ? (
         <ReplyBox caseId={card.id} locale={shop.locale} />
+      ) : null}
+      {canEdit(shop.role) && card.primary.action === "reply_buyer" && products?.length ? (
+        <OfferBox caseId={card.id} locale={shop.locale} products={products} />
       ) : null}
       {canEdit(shop.role) && buttons.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -125,6 +131,65 @@ function ReplyBox({ caseId, locale }: { caseId: string; locale: Locale }) {
         {t("deskSend")}
       </button>
       {note ? <span className="text-sm text-muted">{note}</span> : null}
+    </form>
+  );
+}
+
+const OFFER_TEXT: Record<"closed" | "no_buyer" | "no_product", PanelKey> = {
+  closed: "offerClosed",
+  no_buyer: "offerClosed",
+  no_product: "offerNoProduct",
+};
+
+function OfferBox({
+  caseId,
+  locale,
+  products,
+}: {
+  caseId: string;
+  locale: Locale;
+  products: { id: string; title: string }[];
+}) {
+  const t = panelT(locale);
+  const [productId, setProductId] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  // Один ключ на выбор: двойной клик — одна карточка; новый выбор — новый ключ.
+  const [ref, setRef] = useState(() => crypto.randomUUID());
+  const act = useAction(async () => {
+    const r = await v4OfferToCaseFn({ data: { caseId, productId, ref } });
+    setNote(t(r.ok ? "offerQueued" : OFFER_TEXT[r.code]));
+  });
+  return (
+    <form
+      className="mt-3 flex flex-wrap gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!productId) return;
+        void act.run().catch(() => {});
+      }}
+    >
+      <select
+        className="input min-w-0 flex-1"
+        aria-label={t("offerPick")}
+        value={productId}
+        onChange={(e) => {
+          setProductId(e.target.value);
+          setRef(crypto.randomUUID());
+          setNote(null);
+        }}
+      >
+        <option value="">{t("offerPick")}</option>
+        {products.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.title}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="btn-secondary" disabled={act.busy || !productId}>
+        {t("offerSend")}
+      </button>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
     </form>
   );
 }

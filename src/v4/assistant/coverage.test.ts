@@ -21,6 +21,7 @@ const COVERED: Record<string, string> = {
   v4SaveProductFn: "add_product",
   v4CaseActionFn: "case_action",
   v4ReplyFn: "reply_case",
+  v4OfferToCaseFn: "offer_to_case",
   v4NoteFn: "note_case",
   v4BuyerCardFn: "buyer_card",
   v4BuyersFn: "list_buyers",

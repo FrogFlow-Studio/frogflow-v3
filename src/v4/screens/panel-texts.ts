@@ -247,6 +247,31 @@ export const PANEL_TEXTS = {
     en: "Set both hours, different ones, or neither.",
     uz: "Ikkala soatni ham, har xil qilib kiriting yoki hech birini kiritmang.",
   },
+  offerPick: {
+    ru: "Отправить товар в чат…",
+    kk: "Чатқа тауар жіберу…",
+    en: "Send a product to the chat…",
+    uz: "Chatga mahsulot yuborish…",
+  },
+  offerSend: { ru: "Отправить", kk: "Жіберу", en: "Send", uz: "Yuborish" },
+  offerQueued: {
+    ru: "Карточка с «Купить» уйдёт покупателю в течение минуты.",
+    kk: "«Сатып алу» батырмасы бар карточка сатып алушыға бір минут ішінде жіберіледі.",
+    en: "The card with «Buy» will reach the buyer within a minute.",
+    uz: "«Sotib olish» tugmali kartochka xaridorga bir daqiqa ichida yuboriladi.",
+  },
+  offerClosed: {
+    ru: "Разговор уже закрыт или в нём нет покупателя.",
+    kk: "Сөйлесу жабылған немесе онда сатып алушы жоқ.",
+    en: "The conversation is closed or has no buyer.",
+    uz: "Suhbat yopilgan yoki unda xaridor yo'q.",
+  },
+  offerNoProduct: {
+    ru: "Этот товар не продаётся — выберите активный.",
+    kk: "Бұл тауар сатылмайды — белсендісін таңдаңыз.",
+    en: "This product isn't on sale — pick an active one.",
+    uz: "Bu mahsulot sotilmaydi — faolini tanlang.",
+  },
   talksEmpty: {
     ru: "Никто не ждёт ответа.",
     kk: "Жауап күтіп тұрған ешкім жоқ.",
