@@ -92,6 +92,18 @@ const T = {
     en: "🛒 You picked: {items} — {total} in total. To place the order, press «Buy» on the card above or type «catalog».",
     uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
   },
+  studentIdle: {
+    ru: "Давно вас не было на курсе «{course}». Следующий урок ждёт: «{lesson}». Продолжим? Если что-то мешает, напишите нам здесь.",
+    kk: "«{course}» курсында сізді көптен бері көрмедік. Келесі сабақ күтіп тұр: «{lesson}». Жалғастырамыз ба? Бірдеңе кедергі болса, бізге осында жазыңыз.",
+    en: "We haven't seen you in «{course}» for a while. Your next lesson is waiting: «{lesson}». Shall we continue? If something is in the way, message us here.",
+    uz: "«{course}» kursida sizni ancha vaqtdan beri ko'rmadik. Keyingi dars kutmoqda: «{lesson}». Davom etamizmi? Biror narsa xalaqit bersa, bizga shu yerda yozing.",
+  },
+  studentIdleSeller: {
+    ru: "Ученик не занимается {days} дн.: {name}, курс «{course}» (напоминание ему отправлено)",
+    kk: "Оқушы {days} күн оқымай жүр: {name}, «{course}» курсы (оған еске салу жіберілді)",
+    en: "Student inactive for {days} days: {name}, course «{course}» (reminder sent to them)",
+    uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
+  },
   payRemind: {
     ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
     kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
@@ -127,6 +139,21 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const total =
       `${(Number(n.params.total_minor ?? 0) / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
     return T.cartNudge[lang].replace("{items}", shown).replace("{total}", total);
+  }
+  if (n.kind === "student_idle") {
+    const course = typeof n.params.course === "string" ? n.params.course : "";
+    if (!course) return null;
+    if (n.audience === "buyer") {
+      const lesson = typeof n.params.lesson === "string" ? n.params.lesson : "";
+      return lesson
+        ? T.studentIdle[lang].replace("{course}", course).replace("{lesson}", lesson)
+        : null;
+    }
+    const name = typeof n.params.name === "string" && n.params.name ? n.params.name : "—";
+    return T.studentIdleSeller[lang]
+      .replace("{days}", String(n.params.days ?? 5))
+      .replace("{name}", name)
+      .replace("{course}", course);
   }
   if (n.kind === "pay_remind") {
     const no = n.params.order_no != null ? String(n.params.order_no) : "";
