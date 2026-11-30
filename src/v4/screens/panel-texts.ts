@@ -215,6 +215,38 @@ export const PANEL_TEXTS = {
     en: "Buyers waiting for the seller's reply. The reply goes to the buyer in their channel.",
     uz: "Xaridorlar sotuvchining javobini kutmoqda. Javob xaridorga o'z kanalida boradi.",
   },
+  quietTitle: {
+    ru: "Тихие часы и отпуск",
+    kk: "Тыныш сағаттар және демалыс",
+    en: "Quiet hours and time off",
+    uz: "Tinch soatlar va ta'til",
+  },
+  quietHint: {
+    ru: "В тихие часы и в отпуск уведомления вам не приходят: они ждут и придут, когда тишина кончится. Покупатели получают ответы бота как обычно.",
+    kk: "Тыныш сағаттарда және демалыста хабарламалар сізге келмейді: олар күтеді де, тыныштық біткенде келеді. Сатып алушылар боттың жауаптарын әдеттегідей алады.",
+    en: "During quiet hours and time off you get no notifications: they wait and arrive when the quiet ends. Buyers get the bot's replies as usual.",
+    uz: "Tinch soatlarda va ta'tilda sizga bildirishnomalar kelmaydi: ular kutadi va tinchlik tugagach keladi. Xaridorlar bot javoblarini odatdagidek oladi.",
+  },
+  quietFrom: {
+    ru: "Тишина с (час)",
+    kk: "Тыныштық (сағаттан)",
+    en: "Quiet from (hour)",
+    uz: "Tinchlik (soatdan)",
+  },
+  quietTo: { ru: "до (час)", kk: "дейін (сағат)", en: "until (hour)", uz: "gacha (soat)" },
+  awayUntil: {
+    ru: "В отпуске до (включительно)",
+    kk: "Демалыста (қоса алғанда) дейін",
+    en: "Away until (inclusive)",
+    uz: "Ta'tilda (shu kun bilan) gacha",
+  },
+  quietOff: { ru: "Не задано", kk: "Берілмеген", en: "Not set", uz: "Berilmagan" },
+  quietBad: {
+    ru: "Укажите оба часа, и разные, или ни одного.",
+    kk: "Екі сағатты да, әртүрлі етіп көрсетіңіз немесе ешқайсысын көрсетпеңіз.",
+    en: "Set both hours, different ones, or neither.",
+    uz: "Ikkala soatni ham, har xil qilib kiriting yoki hech birini kiritmang.",
+  },
   talksEmpty: {
     ru: "Никто не ждёт ответа.",
     kk: "Жауап күтіп тұрған ешкім жоқ.",

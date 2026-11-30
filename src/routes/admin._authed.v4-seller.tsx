@@ -1,11 +1,16 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { saveV4SellerSettingsFn, v4SellerSettingsFn } from "@/app/admin/v4-seller.functions";
+import {
+  saveV4QuietFn,
+  saveV4SellerSettingsFn,
+  v4SellerSettingsFn,
+} from "@/app/admin/v4-seller.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import { channelDesk } from "@/v4/screens/seller-day";
 import { READINESS_HINTS, type Readiness } from "@/v4/seller/readiness";
+import type { SellerQuiet } from "@/v4/seller/quiet";
 import type { SellerSettings } from "@/v4/seller/settings";
 
 /**
@@ -54,6 +59,7 @@ function V4SellerPage() {
             </Card>
           ) : null}
           {view.readiness ? <ReadinessCard readiness={view.readiness} /> : null}
+          {view.quiet ? <QuietForm quiet={view.quiet} /> : null}
           <SellerForm settings={view.settings} />
         </>
       )}
@@ -125,6 +131,87 @@ function SellerForm({ settings }: { settings: SellerSettings }) {
         </label>
         <div className="text-sm text-muted">
           {t("aiLimit")}: ${(settings.roomMicroUsd / 1_000_000).toFixed(2)}
+        </div>
+        {canWrite ? (
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={save.busy}
+            onClick={() => void save.run().catch(() => {})}
+          >
+            {t("save")}
+          </button>
+        ) : null}
+        {note ? <div className="text-sm">{note}</div> : null}
+        <ErrorBox error={save.error} />
+      </div>
+    </Card>
+  );
+}
+
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+function QuietForm({ quiet }: { quiet: SellerQuiet }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const canWrite = roleAllows(shop.role, "admin");
+  const [from, setFrom] = useState(quiet.quietFrom === null ? "" : String(quiet.quietFrom));
+  const [to, setTo] = useState(quiet.quietTo === null ? "" : String(quiet.quietTo));
+  const [away, setAway] = useState(quiet.awayUntil ?? "");
+  const [note, setNote] = useState<string | null>(null);
+  const save = useAction(async () => {
+    const r = await saveV4QuietFn({
+      data: {
+        quietFrom: from === "" ? null : Number(from),
+        quietTo: to === "" ? null : Number(to),
+        awayUntil: away || null,
+      },
+    });
+    setNote(r.ok ? t("saved") : t("quietBad"));
+    if (r.ok) await router.invalidate();
+  });
+  const hourSelect = (id: string, label: string, value: string, set: (v: string) => void) => (
+    <div className="text-sm">
+      {/* Подпись отдельно от списка: иначе в имя поля попадают все 24 часа. */}
+      <label htmlFor={id} className="mb-1 block font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        className="input"
+        disabled={!canWrite}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      >
+        <option value="">{t("quietOff")}</option>
+        {HOURS.map((h) => (
+          <option key={h} value={String(h)}>
+            {String(h).padStart(2, "0")}:00
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  return (
+    <Card title={t("quietTitle")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">
+          {t("quietHint")} ({quiet.timezone})
+        </p>
+        <div className="flex flex-wrap gap-3">
+          {hourSelect("v4-quiet-from", t("quietFrom"), from, setFrom)}
+          {hourSelect("v4-quiet-to", t("quietTo"), to, setTo)}
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">{t("awayUntil")}</span>
+            <input
+              type="date"
+              className="input"
+              disabled={!canWrite}
+              value={away}
+              onChange={(e) => setAway(e.target.value)}
+            />
+          </label>
         </div>
         {canWrite ? (
           <button

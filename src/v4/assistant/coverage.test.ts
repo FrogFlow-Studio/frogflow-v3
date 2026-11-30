@@ -40,6 +40,7 @@ const COVERED: Record<string, string> = {
   v4ExtendFn: "extend_access",
   v4SellerSettingsFn: "get_seller_settings",
   saveV4SellerSettingsFn: "save_seller_settings",
+  saveV4QuietFn: "set_quiet_hours",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
