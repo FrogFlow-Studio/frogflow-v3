@@ -85,6 +85,7 @@ import { Route as AdminAuthedV4CatalogRouteImport } from './routes/admin._authed
 import { Route as AdminAuthedV4OrdersRouteImport } from './routes/admin._authed.v4-orders'
 import { Route as AdminAuthedV4PromosRouteImport } from './routes/admin._authed.v4-promos'
 import { Route as AdminAuthedV4SellerRouteImport } from './routes/admin._authed.v4-seller'
+import { Route as AdminAuthedV4TalksRouteImport } from './routes/admin._authed.v4-talks'
 import { Route as AdminAuthedV4TodayRouteImport } from './routes/admin._authed.v4-today'
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
 import { Route as AdminPackingIdRouteImport } from './routes/admin.packing.$id'
@@ -553,6 +554,11 @@ const AdminAuthedV4PromosRoute = AdminAuthedV4PromosRouteImport.update({
 const AdminAuthedV4SellerRoute = AdminAuthedV4SellerRouteImport.update({
   id: '/v4-seller',
   path: '/v4-seller',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedV4TalksRoute = AdminAuthedV4TalksRouteImport.update({
+  id: '/v4-talks',
+  path: '/v4-talks',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedV4TodayRoute = AdminAuthedV4TodayRouteImport.update({
@@ -1098,6 +1104,7 @@ export interface FileRoutesByFullPath {
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
+  '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1262,6 +1269,7 @@ export interface FileRoutesByTo {
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
+  '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1429,6 +1437,7 @@ export interface FileRoutesById {
   '/admin/_authed/v4-orders': typeof AdminAuthedV4OrdersRoute
   '/admin/_authed/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/_authed/v4-seller': typeof AdminAuthedV4SellerRoute
+  '/admin/_authed/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/_authed/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1597,6 +1606,7 @@ export interface FileRouteTypes {
     | '/admin/v4-orders'
     | '/admin/v4-promos'
     | '/admin/v4-seller'
+    | '/admin/v4-talks'
     | '/admin/v4-today'
     | '/admin/vip'
     | '/admin/packing/$id'
@@ -1761,6 +1771,7 @@ export interface FileRouteTypes {
     | '/admin/v4-orders'
     | '/admin/v4-promos'
     | '/admin/v4-seller'
+    | '/admin/v4-talks'
     | '/admin/v4-today'
     | '/admin/vip'
     | '/admin/packing/$id'
@@ -1927,6 +1938,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/v4-orders'
     | '/admin/_authed/v4-promos'
     | '/admin/_authed/v4-seller'
+    | '/admin/_authed/v4-talks'
     | '/admin/_authed/v4-today'
     | '/admin/_authed/vip'
     | '/admin/packing/$id'
@@ -2602,6 +2614,13 @@ declare module '@tanstack/react-router' {
       path: '/v4-seller'
       fullPath: '/admin/v4-seller'
       preLoaderRoute: typeof AdminAuthedV4SellerRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/v4-talks': {
+      id: '/admin/_authed/v4-talks'
+      path: '/v4-talks'
+      fullPath: '/admin/v4-talks'
+      preLoaderRoute: typeof AdminAuthedV4TalksRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/v4-today': {
@@ -3296,6 +3315,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedV4OrdersRoute: typeof AdminAuthedV4OrdersRoute
   AdminAuthedV4PromosRoute: typeof AdminAuthedV4PromosRoute
   AdminAuthedV4SellerRoute: typeof AdminAuthedV4SellerRoute
+  AdminAuthedV4TalksRoute: typeof AdminAuthedV4TalksRoute
   AdminAuthedV4TodayRoute: typeof AdminAuthedV4TodayRoute
   AdminAuthedVipRoute: typeof AdminAuthedVipRoute
   AdminAuthedIndexRoute: typeof AdminAuthedIndexRoute
@@ -3360,6 +3380,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedV4OrdersRoute: AdminAuthedV4OrdersRoute,
   AdminAuthedV4PromosRoute: AdminAuthedV4PromosRoute,
   AdminAuthedV4SellerRoute: AdminAuthedV4SellerRoute,
+  AdminAuthedV4TalksRoute: AdminAuthedV4TalksRoute,
   AdminAuthedV4TodayRoute: AdminAuthedV4TodayRoute,
   AdminAuthedVipRoute: AdminAuthedVipRoute,
   AdminAuthedIndexRoute: AdminAuthedIndexRoute,

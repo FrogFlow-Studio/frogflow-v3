@@ -203,6 +203,24 @@ export const PANEL_TEXTS = {
   saved: { ru: "Сохранено.", kk: "Сақталды.", en: "Saved.", uz: "Saqlandi." },
   deskOrders: { ru: "Заказы", kk: "Тапсырыстар", en: "Orders", uz: "Buyurtmalar" },
   deskCatalog: { ru: "Каталог", kk: "Тауарлар", en: "Catalog", uz: "Katalog" },
+  talksTitle: {
+    ru: "Разговоры (v4)",
+    kk: "Сөйлесулер (v4)",
+    en: "Conversations (v4)",
+    uz: "Suhbatlar (v4)",
+  },
+  talksSubtitle: {
+    ru: "Покупатели ждут ответа продавца. Ответ уходит покупателю в его канал.",
+    kk: "Сатып алушылар сатушының жауабын күтуде. Жауап сатып алушыға өз арнасына жіберіледі.",
+    en: "Buyers waiting for the seller's reply. The reply goes to the buyer in their channel.",
+    uz: "Xaridorlar sotuvchining javobini kutmoqda. Javob xaridorga o'z kanalida boradi.",
+  },
+  talksEmpty: {
+    ru: "Никто не ждёт ответа.",
+    kk: "Жауап күтіп тұрған ешкім жоқ.",
+    en: "Nobody is waiting for a reply.",
+    uz: "Hech kim javob kutmayapti.",
+  },
   buyersTitle: {
     ru: "Покупатели (v4)",
     kk: "Сатып алушылар (v4)",
