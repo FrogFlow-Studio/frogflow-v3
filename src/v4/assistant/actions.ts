@@ -505,6 +505,48 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "list_buyers",
+    description:
+      "Покупатели магазина, новые сверху (до 20): имя, страна, язык, каналы связи, сколько заказов и сколько оплачено, когда последний заказ.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const rows = await ctx.db.call("buyers_export", { p_bot_id: ctx.botId, p_limit: 20 });
+      return {
+        ok: true,
+        data: rows.map((r) => ({
+          buyer_id: r.buyer_id,
+          name: r.name,
+          country: r.country,
+          language: r.language,
+          contacts: r.contacts,
+          orders: Number(r.orders ?? 0),
+          paid_orders: Number(r.paid_orders ?? 0),
+          last_order_at: r.last_order_at,
+        })),
+      };
+    },
+  },
+  {
+    name: "search_shop",
+    description:
+      "Поиск по магазину одной строкой: заказ по номеру («123» или «#123»), заказы по имени покупателя, товары по названию, покупатели по имени или контакту (телефон, @ник). До 5 каждого вида и флаг «есть ещё».",
+    input: {
+      type: "object",
+      properties: { q: { type: "string" } },
+      required: ["q"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const q = str(input.q);
+      if (!q || q.length > 100) return { ok: false, reason: "bad_input" };
+      const rows = await ctx.db.call("panel_search", { p_bot_id: ctx.botId, p_q: q, p_limit: 5 });
+      return { ok: true, data: rows[0]?.panel_search ?? {} };
+    },
+  },
+  {
     name: "buyer_card",
     description:
       "Карточка покупателя Telegram по его числовому id: сколько заказов, заблокирован ли, язык, канал.",

@@ -37,3 +37,60 @@ export async function loadV4BuyerCard(
     throw e;
   }
 }
+
+export type V4BuyerRow = {
+  buyerId: string;
+  name: string | null;
+  country: string | null;
+  language: string | null;
+  contacts: string | null;
+  orders: number;
+  paidOrders: number;
+  lastOrderAt: string | null;
+  createdAt: string;
+};
+
+export type V4BuyersPage =
+  | { state: "not_connected" }
+  | { state: "ready"; rows: V4BuyerRow[]; next: { at: string; id: string } | null };
+
+export const V4_BUYERS_PAGE = 50;
+
+/**
+ * Раздел «Покупатели (v4)»: покупатели магазина, новые сверху, страницами по
+ * ключу (created_at, id) — без молчаливой обрезки: есть ещё — есть «next».
+ */
+export async function loadV4Buyers(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { afterAt?: string; afterId?: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4BuyersPage> {
+  try {
+    const rows = await db.call("buyers_export", {
+      p_bot_id: ctx.tenant.id,
+      p_after_at: input.afterAt ?? null,
+      p_after_id: input.afterId ?? null,
+      p_limit: V4_BUYERS_PAGE + 1,
+    });
+    const page = rows.slice(0, V4_BUYERS_PAGE).map((r): V4BuyerRow => ({
+      buyerId: String(r.buyer_id),
+      name: (r.name as string | null) ?? null,
+      country: (r.country as string | null) ?? null,
+      language: (r.language as string | null) ?? null,
+      contacts: (r.contacts as string | null) ?? null,
+      orders: Number(r.orders ?? 0),
+      paidOrders: Number(r.paid_orders ?? 0),
+      lastOrderAt: (r.last_order_at as string | null) ?? null,
+      createdAt: String(r.created_at),
+    }));
+    const last = rows.length > V4_BUYERS_PAGE ? rows[V4_BUYERS_PAGE - 1] : undefined;
+    return {
+      state: "ready",
+      rows: page,
+      next: last ? { at: String(last.cursor_at), id: String(last.buyer_id) } : null,
+    };
+  } catch (e) {
+    if (e instanceof Error && SCHEMA.test(e.message)) return { state: "not_connected" };
+    throw e;
+  }
+}

@@ -80,10 +80,12 @@ import { Route as AdminAuthedSupportRouteImport } from './routes/admin._authed.s
 import { Route as AdminAuthedTasksRouteImport } from './routes/admin._authed.tasks'
 import { Route as AdminAuthedTicketsRouteImport } from './routes/admin._authed.tickets'
 import { Route as AdminAuthedUndeliveredRouteImport } from './routes/admin._authed.undelivered'
+import { Route as AdminAuthedV4BuyersRouteImport } from './routes/admin._authed.v4-buyers'
 import { Route as AdminAuthedV4CatalogRouteImport } from './routes/admin._authed.v4-catalog'
 import { Route as AdminAuthedV4OrdersRouteImport } from './routes/admin._authed.v4-orders'
 import { Route as AdminAuthedV4PromosRouteImport } from './routes/admin._authed.v4-promos'
 import { Route as AdminAuthedV4SellerRouteImport } from './routes/admin._authed.v4-seller'
+import { Route as AdminAuthedV4TalksRouteImport } from './routes/admin._authed.v4-talks'
 import { Route as AdminAuthedV4TodayRouteImport } from './routes/admin._authed.v4-today'
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
 import { Route as AdminPackingIdRouteImport } from './routes/admin.packing.$id'
@@ -529,6 +531,11 @@ const AdminAuthedUndeliveredRoute = AdminAuthedUndeliveredRouteImport.update({
   path: '/undelivered',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
+const AdminAuthedV4BuyersRoute = AdminAuthedV4BuyersRouteImport.update({
+  id: '/v4-buyers',
+  path: '/v4-buyers',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
 const AdminAuthedV4CatalogRoute = AdminAuthedV4CatalogRouteImport.update({
   id: '/v4-catalog',
   path: '/v4-catalog',
@@ -547,6 +554,11 @@ const AdminAuthedV4PromosRoute = AdminAuthedV4PromosRouteImport.update({
 const AdminAuthedV4SellerRoute = AdminAuthedV4SellerRouteImport.update({
   id: '/v4-seller',
   path: '/v4-seller',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedV4TalksRoute = AdminAuthedV4TalksRouteImport.update({
+  id: '/v4-talks',
+  path: '/v4-talks',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedV4TodayRoute = AdminAuthedV4TodayRouteImport.update({
@@ -1087,10 +1099,12 @@ export interface FileRoutesByFullPath {
   '/admin/tasks': typeof AdminAuthedTasksRoute
   '/admin/tickets': typeof AdminAuthedTicketsRoute
   '/admin/undelivered': typeof AdminAuthedUndeliveredRoute
+  '/admin/v4-buyers': typeof AdminAuthedV4BuyersRoute
   '/admin/v4-catalog': typeof AdminAuthedV4CatalogRoute
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
+  '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1250,10 +1264,12 @@ export interface FileRoutesByTo {
   '/admin/tasks': typeof AdminAuthedTasksRoute
   '/admin/tickets': typeof AdminAuthedTicketsRoute
   '/admin/undelivered': typeof AdminAuthedUndeliveredRoute
+  '/admin/v4-buyers': typeof AdminAuthedV4BuyersRoute
   '/admin/v4-catalog': typeof AdminAuthedV4CatalogRoute
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
+  '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1416,10 +1432,12 @@ export interface FileRoutesById {
   '/admin/_authed/tasks': typeof AdminAuthedTasksRoute
   '/admin/_authed/tickets': typeof AdminAuthedTicketsRoute
   '/admin/_authed/undelivered': typeof AdminAuthedUndeliveredRoute
+  '/admin/_authed/v4-buyers': typeof AdminAuthedV4BuyersRoute
   '/admin/_authed/v4-catalog': typeof AdminAuthedV4CatalogRoute
   '/admin/_authed/v4-orders': typeof AdminAuthedV4OrdersRoute
   '/admin/_authed/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/_authed/v4-seller': typeof AdminAuthedV4SellerRoute
+  '/admin/_authed/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/_authed/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1583,10 +1601,12 @@ export interface FileRouteTypes {
     | '/admin/tasks'
     | '/admin/tickets'
     | '/admin/undelivered'
+    | '/admin/v4-buyers'
     | '/admin/v4-catalog'
     | '/admin/v4-orders'
     | '/admin/v4-promos'
     | '/admin/v4-seller'
+    | '/admin/v4-talks'
     | '/admin/v4-today'
     | '/admin/vip'
     | '/admin/packing/$id'
@@ -1746,10 +1766,12 @@ export interface FileRouteTypes {
     | '/admin/tasks'
     | '/admin/tickets'
     | '/admin/undelivered'
+    | '/admin/v4-buyers'
     | '/admin/v4-catalog'
     | '/admin/v4-orders'
     | '/admin/v4-promos'
     | '/admin/v4-seller'
+    | '/admin/v4-talks'
     | '/admin/v4-today'
     | '/admin/vip'
     | '/admin/packing/$id'
@@ -1911,10 +1933,12 @@ export interface FileRouteTypes {
     | '/admin/_authed/tasks'
     | '/admin/_authed/tickets'
     | '/admin/_authed/undelivered'
+    | '/admin/_authed/v4-buyers'
     | '/admin/_authed/v4-catalog'
     | '/admin/_authed/v4-orders'
     | '/admin/_authed/v4-promos'
     | '/admin/_authed/v4-seller'
+    | '/admin/_authed/v4-talks'
     | '/admin/_authed/v4-today'
     | '/admin/_authed/vip'
     | '/admin/packing/$id'
@@ -2557,6 +2581,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuthedUndeliveredRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
+    '/admin/_authed/v4-buyers': {
+      id: '/admin/_authed/v4-buyers'
+      path: '/v4-buyers'
+      fullPath: '/admin/v4-buyers'
+      preLoaderRoute: typeof AdminAuthedV4BuyersRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
     '/admin/_authed/v4-catalog': {
       id: '/admin/_authed/v4-catalog'
       path: '/v4-catalog'
@@ -2583,6 +2614,13 @@ declare module '@tanstack/react-router' {
       path: '/v4-seller'
       fullPath: '/admin/v4-seller'
       preLoaderRoute: typeof AdminAuthedV4SellerRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/v4-talks': {
+      id: '/admin/_authed/v4-talks'
+      path: '/v4-talks'
+      fullPath: '/admin/v4-talks'
+      preLoaderRoute: typeof AdminAuthedV4TalksRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/v4-today': {
@@ -3272,10 +3310,12 @@ interface AdminAuthedRouteChildren {
   AdminAuthedTasksRoute: typeof AdminAuthedTasksRoute
   AdminAuthedTicketsRoute: typeof AdminAuthedTicketsRoute
   AdminAuthedUndeliveredRoute: typeof AdminAuthedUndeliveredRoute
+  AdminAuthedV4BuyersRoute: typeof AdminAuthedV4BuyersRoute
   AdminAuthedV4CatalogRoute: typeof AdminAuthedV4CatalogRoute
   AdminAuthedV4OrdersRoute: typeof AdminAuthedV4OrdersRoute
   AdminAuthedV4PromosRoute: typeof AdminAuthedV4PromosRoute
   AdminAuthedV4SellerRoute: typeof AdminAuthedV4SellerRoute
+  AdminAuthedV4TalksRoute: typeof AdminAuthedV4TalksRoute
   AdminAuthedV4TodayRoute: typeof AdminAuthedV4TodayRoute
   AdminAuthedVipRoute: typeof AdminAuthedVipRoute
   AdminAuthedIndexRoute: typeof AdminAuthedIndexRoute
@@ -3335,10 +3375,12 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedTasksRoute: AdminAuthedTasksRoute,
   AdminAuthedTicketsRoute: AdminAuthedTicketsRoute,
   AdminAuthedUndeliveredRoute: AdminAuthedUndeliveredRoute,
+  AdminAuthedV4BuyersRoute: AdminAuthedV4BuyersRoute,
   AdminAuthedV4CatalogRoute: AdminAuthedV4CatalogRoute,
   AdminAuthedV4OrdersRoute: AdminAuthedV4OrdersRoute,
   AdminAuthedV4PromosRoute: AdminAuthedV4PromosRoute,
   AdminAuthedV4SellerRoute: AdminAuthedV4SellerRoute,
+  AdminAuthedV4TalksRoute: AdminAuthedV4TalksRoute,
   AdminAuthedV4TodayRoute: AdminAuthedV4TodayRoute,
   AdminAuthedVipRoute: AdminAuthedVipRoute,
   AdminAuthedIndexRoute: AdminAuthedIndexRoute,
