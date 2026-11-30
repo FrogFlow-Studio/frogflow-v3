@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { env, envPresence } from "@/config/env";
 import { AI_GATEWAY_DEFAULT_URL, gatewayBody } from "./gateway";
+import { geminiFetch } from "./gemini";
 
 /**
  * Ключ ИИ платформы. Задан AI_GATEWAY_API_KEY — все вызовы Claude идут через
@@ -9,13 +10,30 @@ import { AI_GATEWAY_DEFAULT_URL, gatewayBody } from "./gateway";
  */
 export function platformAiKey(): string | undefined {
   const e = env();
-  return e.AI_GATEWAY_API_KEY?.trim() || e.ANTHROPIC_API_KEY?.trim() || undefined;
+  return (
+    e.AI_GATEWAY_API_KEY?.trim() ||
+    e.ANTHROPIC_API_KEY?.trim() ||
+    (geminiDirect() ? e.AI_GOOGLE_API_KEY?.trim() : undefined) ||
+    undefined
+  );
 }
 
 /** Без разбора всего окружения: годится там, где env() ещё не обязателен. */
 export function platformAiConfigured(): boolean {
   const present = envPresence();
   return present.has("AI_GATEWAY_API_KEY") || present.has("ANTHROPIC_API_KEY");
+}
+
+/**
+ * Временно: модель `google/…` в AI_MODEL_OVERRIDE и ключ AI_GOOGLE_API_KEY —
+ * вызовы ключом платформы идут напрямую в Google Gemini (core/ai/gemini.ts),
+ * мимо Anthropic и шлюза: бесплатный тариф шлюза Gemini не пускает.
+ */
+export function geminiDirect(): { model: string; apiKey: string } | null {
+  const e = env();
+  const model = e.AI_MODEL_OVERRIDE?.trim();
+  const apiKey = e.AI_GOOGLE_API_KEY?.trim();
+  return model?.startsWith("google/") && apiKey ? { model, apiKey } : null;
 }
 
 /** Через шлюз ли идёт вызов с этим ключом: только ключ шлюза из окружения. */
@@ -42,6 +60,15 @@ type ClientOpts = { apiKey: string; maxRetries: number; timeout: number };
  * usage) тот же. Чужой ключ (например, прогон экзамена) идёт напрямую.
  */
 export function aiClient({ apiKey, maxRetries, timeout }: ClientOpts): Anthropic {
+  const gemini = geminiDirect();
+  if (gemini && apiKey === platformAiKey())
+    return new Anthropic({
+      apiKey: "gemini",
+      maxRetries,
+      timeout,
+      baseURL: "https://gemini.invalid",
+      fetch: geminiFetch(gemini),
+    });
   if (!viaGateway(apiKey)) return new Anthropic({ apiKey, maxRetries, timeout });
   return new Anthropic({
     apiKey,
