@@ -598,6 +598,24 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "reply_speed",
+    description:
+      "Скорость ответа бота за последние days дней (1–90, по умолчанию 7): сколько ответов, медиана и 90-й процентиль в миллисекундах от входящего до готового ответа, сколько дольше 10 секунд, сколько ответов модели и простых.",
+    input: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 90 } },
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const days = num(input.days) ?? 7;
+      if (!Number.isInteger(days) || days < 1 || days > 90)
+        return { ok: false, reason: "bad_input" };
+      const { replySpeed } = await import("../seller/reply-speed");
+      return { ok: true, data: await replySpeed(ctx.db, ctx.botId, days) };
+    },
+  },
+  {
     name: "day_check",
     description:
       "Сверка дня по поясу магазина: по каждой валюте пришло, сколько ждали по заказам, разница и возвраты; строки расхождений (short — недоплата, over — переплата, other_currency, cancelled — оплата по отменённому, no_order — оплата без заказа). day — YYYY-MM-DD, без него — сегодня.",

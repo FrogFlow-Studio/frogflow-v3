@@ -402,6 +402,30 @@ export const PANEL_TEXTS = {
   ordersFound: { ru: "Найдено: {n}", kk: "Табылды: {n}", en: "Found: {n}", uz: "Topildi: {n}" },
   ordersMore: { ru: "Показать ещё", kk: "Тағы көрсету", en: "Show more", uz: "Yana ko'rsatish" },
   ordersFirst: { ru: "К началу", kk: "Басына", en: "Back to start", uz: "Boshiga" },
+  speedTitle: {
+    ru: "Скорость ответа бота, 7 дней",
+    kk: "Боттың жауап беру жылдамдығы, 7 күн",
+    en: "Bot reply speed, 7 days",
+    uz: "Bot javob tezligi, 7 kun",
+  },
+  speedLine: {
+    ru: "Ответов: {n}. Обычно бот отвечает за {median} с, 9 из 10 ответов — быстрее {p90} с. Дольше 10 с: {slow}.",
+    kk: "Жауаптар: {n}. Әдетте бот {median} с ішінде жауап береді, 10 жауаптың 9-ы {p90} с-тан жылдам. 10 с-тан ұзақ: {slow}.",
+    en: "Replies: {n}. The bot usually answers in {median} s; 9 of 10 replies are faster than {p90} s. Over 10 s: {slow}.",
+    uz: "Javoblar: {n}. Odatda bot {median} s ichida javob beradi, 10 javobdan 9 tasi {p90} s dan tezroq. 10 s dan uzoq: {slow}.",
+  },
+  speedNone: {
+    ru: "За 7 дней бот ещё не отвечал покупателям",
+    kk: "7 күнде бот сатып алушыларға әлі жауап бермеген",
+    en: "The bot hasn't answered buyers in the last 7 days",
+    uz: "7 kun ichida bot xaridorlarga hali javob bermagan",
+  },
+  speedHint: {
+    ru: "Время от сообщения покупателя до готового ответа бота, без доставки мессенджером.",
+    kk: "Сатып алушы хабарламасынан боттың дайын жауабына дейінгі уақыт, мессенджер жеткізуінсіз.",
+    en: "Time from the buyer's message to the bot's ready reply, not counting messenger delivery.",
+    uz: "Xaridor xabaridan botning tayyor javobigacha bo'lgan vaqt, messenjer yetkazishisiz.",
+  },
   moneyTitle: {
     ru: "Сверка дня",
     kk: "Күн салыстыруы",

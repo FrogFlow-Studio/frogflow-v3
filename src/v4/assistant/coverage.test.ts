@@ -12,6 +12,7 @@ import { OPERATOR_ACTIONS } from "./operator";
  */
 const COVERED: Record<string, string> = {
   v4OrdersFn: "list_orders",
+  v4ReplySpeedFn: "reply_speed",
   v4DayCheckFn: "day_check",
   v4PromosFn: "list_promos",
   v4CreatePromoFn: "create_promo",
