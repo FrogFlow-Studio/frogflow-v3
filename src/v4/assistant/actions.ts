@@ -1315,6 +1315,107 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "set_club_chat",
+    description:
+      "Закрытый чат клуба: product_title — точное название товара-клуба, chat_id — id группы «-100…» или @имя, пустая строка убирает чат. Бот магазина должен быть админом чата с правом приглашать и банить. Ученик с доступом получает одноразовую ссылку, после конца доступа бот убирает его из чата. Откат вернёт прежний чат.",
+    input: {
+      type: "object",
+      properties: { product_title: { type: "string" }, chat_id: { type: "string" } },
+      required: ["product_title", "chat_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      if (!ptitle || typeof input.chat_id !== "string") return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { clubChatOf, setClubChat } = await import("../seller/streams");
+      const before = await clubChatOf(ctx.db, ctx.botId, found.product.id);
+      const r = await setClubChat(ctx.db, {
+        botId: ctx.botId,
+        productId: found.product.id,
+        chatId: input.chat_id.trim() || null,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { chat_id: input.chat_id.trim() || null },
+            before: { productId: found.product.id, chatId: before },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { productId?: unknown; chatId?: unknown } | null;
+      const productId = str(b?.productId);
+      if (!productId) return false;
+      const { setClubChat } = await import("../seller/streams");
+      const r = await setClubChat(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        chatId: str(b?.chatId),
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "set_stream_chat",
+    description:
+      "Свой закрытый чат потока (вместо чата клуба для учеников этого потока): product_title — точное название товара-клуба, id — поток из list_streams, chat_id — «-100…» или @имя, пустая строка убирает. Откат вернёт прежний чат.",
+    input: {
+      type: "object",
+      properties: {
+        product_title: { type: "string" },
+        id: { type: "string" },
+        chat_id: { type: "string" },
+      },
+      required: ["product_title", "id", "chat_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const id = str(input.id);
+      if (!ptitle || !id || typeof input.chat_id !== "string")
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { listStreams, setStreamChat } = await import("../seller/streams");
+      const stream = (await listStreams(ctx.db, ctx.botId, found.product.id)).find(
+        (x) => x.id === id,
+      );
+      if (!stream) return { ok: false, reason: "not_found" };
+      const r = await setStreamChat(ctx.db, {
+        botId: ctx.botId,
+        streamId: id,
+        chatId: input.chat_id.trim() || null,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { stream: stream.title, chat_id: input.chat_id.trim() || null },
+            before: { streamId: id, chatId: stream.chatId },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { streamId?: unknown; chatId?: unknown } | null;
+      const streamId = str(b?.streamId);
+      if (!streamId) return false;
+      const { setStreamChat } = await import("../seller/streams");
+      const r = await setStreamChat(ctx.db, {
+        botId: ctx.botId,
+        streamId,
+        chatId: str(b?.chatId),
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "set_lesson_content",
     description:
       "Текст и ссылка урока курса: product_title — точное название товара-клуба, position — номер урока, body — текст до 4000 знаков, link — https-ссылка на видео или документ; пустая строка убирает. Ученик видит их в кабинете, когда урок открылся. Откат вернёт прежнее.",

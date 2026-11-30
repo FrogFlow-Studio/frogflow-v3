@@ -39,6 +39,8 @@ const COVERED: Record<string, string> = {
   v4DeleteStreamFn: "delete_stream",
   v4LessonDayFn: "set_lesson_day",
   v4LessonContentFn: "set_lesson_content",
+  v4ClubChatFn: "set_club_chat",
+  v4StreamChatFn: "set_stream_chat",
   // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
   v4TranslateProductFn: "set_product_text",
   v4SaveProductTextFn: "set_product_text",

@@ -74,3 +74,27 @@ export const v4LessonContentFn = createServerFn({ method: "POST" })
     const { setV4LessonContent } = await import("./v4-streams.server");
     return setV4LessonContent(ctx, { ...data, by });
   });
+
+const chatId = z.string().trim().max(40).nullable();
+
+/** Закрытый чат клуба (068): ученик с живым доступом получает одноразовую ссылку. */
+export const v4ClubChatFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ productId: z.string().uuid(), chatId }).parse(d))
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { setV4ClubChat } = await import("./v4-streams.server");
+    return setV4ClubChat(ctx, { ...data, by });
+  });
+
+/** Свой чат потока (068): вместо чата клуба для учеников этого потока. */
+export const v4StreamChatFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ streamId: z.string().uuid(), chatId }).parse(d))
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { setV4StreamChat } = await import("./v4-streams.server");
+    return setV4StreamChat(ctx, { ...data, by });
+  });

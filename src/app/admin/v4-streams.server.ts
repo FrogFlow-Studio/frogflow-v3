@@ -2,10 +2,13 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { V4Db } from "@/v4/core/db";
 import {
   addStream,
+  clubChatOf,
   deleteStream,
   listStreams,
   setLessonContent,
+  setClubChat,
   setLessonDay,
+  setStreamChat,
   type CourseStream,
 } from "@/v4/seller/streams";
 import { v4DbOf } from "./v4-today.server";
@@ -17,13 +20,39 @@ export async function loadV4Streams(
   ctx: Pick<TenantContext, "db" | "tenant">,
   productId: string,
   db: V4Db = v4DbOf(ctx),
-): Promise<{ streams: CourseStream[]; connected: boolean }> {
+): Promise<{ streams: CourseStream[]; connected: boolean; clubChat: string | null }> {
+  let streams: CourseStream[];
   try {
-    return { streams: await listStreams(db, ctx.tenant.id, productId), connected: true };
+    streams = await listStreams(db, ctx.tenant.id, productId);
   } catch (e) {
-    if (e instanceof Error && NOT_THERE.test(e.message)) return { streams: [], connected: false };
+    if (e instanceof Error && NOT_THERE.test(e.message))
+      return { streams: [], connected: false, clubChat: null };
     throw e;
   }
+  // Чат клуба (068): до миграции — просто без чата.
+  let clubChat: string | null = null;
+  try {
+    clubChat = await clubChatOf(db, ctx.tenant.id, productId);
+  } catch (e) {
+    if (!(e instanceof Error && NOT_THERE.test(e.message))) throw e;
+  }
+  return { streams, connected: true, clubChat };
+}
+
+export function setV4ClubChat(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { productId: string; chatId: string | null; by: string },
+  db: V4Db = v4DbOf(ctx),
+) {
+  return setClubChat(db, { botId: ctx.tenant.id, ...input });
+}
+
+export function setV4StreamChat(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { streamId: string; chatId: string | null; by: string },
+  db: V4Db = v4DbOf(ctx),
+) {
+  return setStreamChat(db, { botId: ctx.tenant.id, ...input });
 }
 
 export function addV4Stream(

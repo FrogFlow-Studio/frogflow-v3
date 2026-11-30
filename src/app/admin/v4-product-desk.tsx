@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
 import {
   v4AddStreamFn,
+  v4ClubChatFn,
   v4DeleteStreamFn,
   v4LessonContentFn,
   v4LessonDayFn,
+  v4StreamChatFn,
   v4StreamsFn,
 } from "@/app/admin/v4-streams.functions";
 import {
@@ -25,7 +27,7 @@ import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
-import type { CourseStream } from "@/v4/seller/streams";
+import { CHAT_RE, type CourseStream } from "@/v4/seller/streams";
 
 function minorOf(raw: string): number | null {
   const n = Number(raw.replace(",", "."));
@@ -558,6 +560,7 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
   const t = panelT(lang);
   const [streams, setStreams] = useState<CourseStream[]>([]);
   const [connected, setConnected] = useState(true);
+  const [clubChat, setClubChat] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [start, setStart] = useState("");
   const [until, setUntil] = useState("");
@@ -566,6 +569,7 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
     const r = await v4StreamsFn({ data: { productId } });
     setConnected(r.connected);
     setStreams(r.streams);
+    setClubChat(r.clubChat);
   };
   useEffect(() => {
     let live = true;
@@ -573,6 +577,7 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
       if (!live) return;
       setConnected(r.connected);
       setStreams(r.streams);
+      setClubChat(r.clubChat);
     });
     return () => {
       live = false;
@@ -605,6 +610,16 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
   const when = (iso: string) => new Date(iso).toLocaleString(lang === "uz" ? "uz-UZ" : lang);
   return (
     <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("clubChatTitle")}</p>
+      <p className="text-xs text-muted">{t("clubChatHint")}</p>
+      <ChatField
+        key={`club-${clubChat ?? ""}`}
+        lang={lang}
+        label={t("clubChatTitle")}
+        value={clubChat}
+        save={async (chatId) => (await v4ClubChatFn({ data: { productId, chatId } })).ok}
+        onSaved={reload}
+      />
       <p className="text-sm font-medium">{t("streamsTitle")}</p>
       <p className="text-xs text-muted">{t("streamsHint")}</p>
       {streams.length ? (
@@ -616,6 +631,16 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
                 {s.enrollUntil ? ` · ${t("streamUntil")}: ${when(s.enrollUntil)}` : ""} ·{" "}
                 {t("streamStudents")}: {s.students}
               </span>
+              <ChatField
+                key={`chat-${s.id}-${s.chatId ?? ""}`}
+                lang={lang}
+                label={t("streamChat")}
+                value={s.chatId}
+                save={async (chatId) =>
+                  (await v4StreamChatFn({ data: { streamId: s.id, chatId } })).ok
+                }
+                onSaved={reload}
+              />
               <button
                 type="button"
                 className="btn-secondary"
@@ -672,6 +697,58 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
       </form>
       <ErrorBox error={add.error ?? del.error} />
     </div>
+  );
+}
+
+/** Поле чата (068): id «-100…» или @имя; пусто — убрать чат. */
+function ChatField({
+  lang,
+  label,
+  value,
+  save,
+  onSaved,
+}: {
+  lang: SellerLang;
+  label: string;
+  value: string | null;
+  save: (chatId: string | null) => Promise<boolean>;
+  onSaved: () => Promise<void>;
+}) {
+  const t = panelT(lang);
+  const [chat, setChat] = useState(value ?? "");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const v = chat.trim();
+    if (v && !CHAT_RE.test(v)) {
+      setNote(t("badChat"));
+      return;
+    }
+    const ok = await save(v || null);
+    setNote(ok ? t("saved") : t("badChat"));
+    if (ok) await onSaved();
+  });
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <input
+        className="input w-48"
+        value={chat}
+        maxLength={40}
+        placeholder="-100… / @name"
+        aria-label={label}
+        onChange={(e) => setChat(e.target.value)}
+      />
+      <button type="submit" className="btn-secondary" disabled={act.busy}>
+        {t("clubChatSave")}
+      </button>
+      {note ? <span className="text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
   );
 }
 

@@ -786,6 +786,26 @@ export const PANEL_TEXTS = {
   streamStudents: { ru: "Учеников", kk: "Оқушылар", en: "Students", uz: "O'quvchilar" },
   streamAdd: { ru: "Добавить поток", kk: "Ағын қосу", en: "Add a stream", uz: "Oqim qo'shish" },
   streamDelete: { ru: "Удалить", kk: "Жою", en: "Delete", uz: "O'chirish" },
+  clubChatTitle: {
+    ru: "Закрытый чат",
+    kk: "Жабық чат",
+    en: "Private chat",
+    uz: "Yopiq chat",
+  },
+  clubChatHint: {
+    ru: "Добавьте бота магазина в группу админом с правом приглашать и банить, впишите id группы (-100…) или @имя. Ученик с доступом получит одноразовую ссылку, после окончания доступа бот уберёт его из чата. У потока может быть свой чат.",
+    kk: "Дүкен ботын топқа шақыру және бұғаттау құқығы бар әкімші етіп қосыңыз, топ id-ін (-100…) немесе @атауын жазыңыз. Қолжетімділігі бар оқушы бір реттік сілтеме алады, қолжетімділік біткенде бот оны чаттан шығарады. Ағынның өз чаты болуы мүмкін.",
+    en: "Add the shop bot to the group as an admin who can invite and ban, then enter the group id (-100…) or @name. A student with access gets a one-time link; when access ends the bot removes them. A stream can have its own chat.",
+    uz: "Do'kon botini guruhga taklif qilish va bloklash huquqi bilan admin qiling, guruh id (-100…) yoki @nomini yozing. Ruxsati bor o'quvchi bir martalik havola oladi, ruxsat tugaganda bot uni chatdan chiqaradi. Oqimning o'z chati bo'lishi mumkin.",
+  },
+  clubChatSave: { ru: "Сохранить чат", kk: "Чатты сақтау", en: "Save chat", uz: "Chatni saqlash" },
+  streamChat: { ru: "Чат потока", kk: "Ағын чаты", en: "Stream chat", uz: "Oqim chati" },
+  badChat: {
+    ru: "Нужен id группы «-100…» или @имя",
+    kk: "Топ id-і «-100…» немесе @атауы керек",
+    en: "Use the group id “-100…” or @name",
+    uz: "Guruh id «-100…» yoki @nomi kerak",
+  },
   lessonBody: {
     ru: "Текст урока",
     kk: "Сабақ мәтіні",

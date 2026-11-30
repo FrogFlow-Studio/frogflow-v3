@@ -11,6 +11,7 @@ export type CourseStream = {
   startsAt: string;
   enrollUntil: string | null;
   students: number;
+  chatId: string | null;
 };
 export type StudentLesson = {
   id: string;
@@ -36,6 +37,7 @@ export async function listStreams(
     startsAt: iso(r.starts_at),
     enrollUntil: r.enroll_until == null ? null : iso(r.enroll_until),
     students: Number(r.students ?? 0),
+    chatId: typeof r.chat_id === "string" ? r.chat_id : null,
   }));
 }
 
@@ -127,4 +129,53 @@ export async function setLessonContent(
   if (typeof r !== "string") throw serverFailure("v4.set_lesson_content: пустой ответ");
   if (r === "ok") return { ok: true };
   return { ok: false, code: r === "bad_link" || r === "too_long" ? r : "no_lesson" };
+}
+
+/** Закрытый чат (068): id группы «-100…» или @имя; бот магазина — админ чата. */
+export const CHAT_RE = /^(-100[0-9]{5,20}|@[A-Za-z0-9_]{5,32})$/;
+
+export async function clubChatOf(
+  db: V4Db,
+  botId: string,
+  productId: string,
+): Promise<string | null> {
+  const r = (await db.call("club_chat_of", { p_bot_id: botId, p_product_id: productId }))[0]
+    ?.club_chat_of;
+  return typeof r === "string" ? r : null;
+}
+
+export async function setClubChat(
+  db: V4Db,
+  input: { botId: string; productId: string; chatId: string | null; by: string },
+): Promise<{ ok: true } | { ok: false; code: "no_product" | "bad_chat" }> {
+  const r = (
+    await db.call("set_club_chat", {
+      p_bot_id: input.botId,
+      p_product_id: input.productId,
+      p_chat_id: input.chatId,
+      p_by: input.by,
+    })
+  )[0]?.set_club_chat;
+  if (typeof r !== "string") throw serverFailure("v4.set_club_chat: пустой ответ");
+  return r === "ok"
+    ? { ok: true }
+    : { ok: false, code: r === "bad_chat" ? "bad_chat" : "no_product" };
+}
+
+export async function setStreamChat(
+  db: V4Db,
+  input: { botId: string; streamId: string; chatId: string | null; by: string },
+): Promise<{ ok: true } | { ok: false; code: "no_stream" | "bad_chat" }> {
+  const r = (
+    await db.call("set_stream_chat", {
+      p_bot_id: input.botId,
+      p_stream_id: input.streamId,
+      p_chat_id: input.chatId,
+      p_by: input.by,
+    })
+  )[0]?.set_stream_chat;
+  if (typeof r !== "string") throw serverFailure("v4.set_stream_chat: пустой ответ");
+  return r === "ok"
+    ? { ok: true }
+    : { ok: false, code: r === "bad_chat" ? "bad_chat" : "no_stream" };
 }
