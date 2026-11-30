@@ -1,15 +1,11 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
-  v4AddLessonFn,
   v4AdvanceFn,
   v4CaseActionFn,
   v4NoteFn,
   v4ReplyFn,
   v4SaveMethodFn,
-  v4SaveProductFn,
-  v4StockFn,
-  v4StocktakeFn,
   v4TodayFn,
 } from "@/app/admin/v4-today.functions";
 import { V4TrackForm } from "@/app/admin/v4-track-form";
@@ -19,11 +15,10 @@ import { canEdit, roleAllows } from "@/core/auth/roles";
 import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
 import { catalogShelf, moneyBoardText } from "@/v4/screens/seller-day";
-import { stockLine, warehouseLine } from "@/v4/screens/school-stock";
+import { stockLine } from "@/v4/screens/school-stock";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import type { CaseCard, Light } from "@/v4/screens/screens";
 import type { DeskOrder } from "@/app/admin/v4-today.server";
-import type { LessonRow, ListedProduct } from "@/v4/core/platform";
 
 /**
  * «Сегодня (v4)»: дела магазина в новой версии платформы. Пока магазин не
@@ -126,9 +121,9 @@ function V4TodayPage() {
                   ))}
                 </ul>
               )}
-              {canEdit(shop.role) ? (
-                <ProductDesk products={view.products} lessons={view.lessons} />
-              ) : null}
+              <Link to="/admin/v4-catalog" className="btn-secondary mt-3 w-fit">
+                {t("catalogOpen")}
+              </Link>
             </Card>
             <Card title={t("deskSales")}>
               <p className="whitespace-pre-line text-sm">
@@ -387,268 +382,6 @@ function ReplyBox({ caseId }: { caseId: string }) {
       </button>
       {note ? <span className="text-sm text-muted">{note}</span> : null}
     </form>
-  );
-}
-
-function minorOf(raw: string): number | null {
-  const n = Number(raw.replace(",", "."));
-  if (!Number.isFinite(n) || n < 0) return null;
-  return Math.round(n * 100);
-}
-
-function ProductDesk({ products, lessons }: { products: ListedProduct[]; lessons: LessonRow[] }) {
-  const t = panelT(Route.useRouteContext().shop.locale);
-  const router = useRouter();
-  const [productId, setProductId] = useState<string | null>(null);
-  const current = products.find((p) => p.id === productId) ?? null;
-  const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<"file" | "club">("file");
-  const [price, setPrice] = useState("");
-  const [about, setAbout] = useState("");
-  const [track, setTrack] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const act = useAction(async () => {
-    const priceMinor = minorOf(price);
-    if (!title.trim() || priceMinor == null) return;
-    const r = await v4SaveProductFn({
-      data: {
-        title: title.trim(),
-        kind,
-        priceMinor,
-        description: about.trim() || undefined,
-        ...(current ? { productId: current.id } : {}),
-        trackStock: track,
-      },
-    });
-    if (!r.ok) setNote(r.code);
-    else {
-      setNote(t("saved"));
-      if (!current) {
-        setTitle("");
-        setPrice("");
-        setAbout("");
-        setTrack(false);
-      }
-    }
-    await router.invalidate();
-  });
-  function edit(p: ListedProduct) {
-    setProductId(p.id);
-    setTitle(p.title);
-    setKind(p.kind === "club" ? "club" : "file");
-    setPrice((p.priceMinor / 100).toFixed(2));
-    setAbout(p.description ?? "");
-    setTrack(p.trackStock);
-    setNote(null);
-  }
-  return (
-    <div className="mt-3 space-y-3 border-t border-line pt-3">
-      {products.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {products.map((p) => (
-            <button key={p.id} type="button" className="btn-secondary" onClick={() => edit(p)}>
-              {t("productEdit")}: {p.title}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              setProductId(null);
-              setTitle("");
-              setKind("file");
-              setPrice("");
-              setAbout("");
-              setTrack(false);
-            }}
-          >
-            {t("productNew")}
-          </button>
-        </div>
-      ) : null}
-      <form
-        className="grid gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act.run().catch(() => {});
-        }}
-      >
-        <input
-          className="input"
-          value={title}
-          maxLength={200}
-          placeholder={t("productTitle")}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
-          <select
-            className="input"
-            aria-label={t("productKind")}
-            value={kind}
-            onChange={(e) => setKind(e.target.value === "club" ? "club" : "file")}
-          >
-            <option value="file">{t("kindFile")}</option>
-            <option value="club">{t("kindClub")}</option>
-          </select>
-          <input
-            className="input w-32"
-            inputMode="decimal"
-            value={price}
-            placeholder={t("productPrice")}
-            onChange={(e) => setPrice(e.target.value)}
-          />
-        </div>
-        <textarea
-          className="input min-h-16"
-          value={about}
-          maxLength={4000}
-          placeholder={t("productAbout")}
-          onChange={(e) => setAbout(e.target.value)}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />
-          {t("productTrack")}
-        </label>
-        <button type="submit" className="btn-primary w-fit" disabled={act.busy || !title.trim()}>
-          {t("save")}
-        </button>
-        {note ? <span className="text-sm text-muted">{note}</span> : null}
-        <ErrorBox error={act.error} />
-      </form>
-      {current?.trackStock ? <StockBox productId={current.id} /> : null}
-      {current?.kind === "club" ? (
-        <LessonBox
-          productId={current.id}
-          lessons={lessons.filter((l) => l.productId === current.id)}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function StockBox({ productId }: { productId: string }) {
-  const t = panelT(Route.useRouteContext().shop.locale);
-  const router = useRouter();
-  const key = useRef<string | null>(null);
-  const [target, setTarget] = useState("0");
-  const [note, setNote] = useState<string | null>(null);
-  const act = useAction(async () => {
-    const n = Number(target);
-    if (!Number.isInteger(n) || n < 0) return;
-    if (!key.current) key.current = crypto.randomUUID();
-    const r = await v4StocktakeFn({ data: { productId, target: n, externalRef: key.current } });
-    setNote(r.ok ? t("saved") : r.code);
-    await router.invalidate();
-  });
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void act.run().catch(() => {});
-      }}
-    >
-      <input
-        className="input w-28"
-        inputMode="numeric"
-        value={target}
-        aria-label={t("stockLabel")}
-        onChange={(e) => {
-          key.current = null;
-          setTarget(e.target.value);
-        }}
-      />
-      <button type="submit" className="btn-secondary" disabled={act.busy}>
-        {t("stockSet")}
-      </button>
-      <Move qty={target} productId={productId} reason="receipt" />
-      <Move qty={target} productId={productId} reason="writeoff" />
-      {note ? <span className="text-sm text-muted">{note}</span> : null}
-    </form>
-  );
-}
-
-function Move({
-  productId,
-  reason,
-  qty,
-}: {
-  productId: string;
-  reason: "receipt" | "writeoff";
-  qty: string;
-}) {
-  const { shop } = Route.useRouteContext();
-  const lang =
-    shop.locale === "kk" || shop.locale === "en" || shop.locale === "uz" ? shop.locale : "ru";
-  const router = useRouter();
-  const key = useRef(crypto.randomUUID());
-  const [note, setNote] = useState<string | null>(null);
-  const act = useAction(async () => {
-    const n = Number(qty);
-    if (!Number.isInteger(n) || n < 1) return;
-    const r = await v4StockFn({ data: { productId, reason, qty: n, ref: key.current, lang } });
-    setNote(r.ok ? r.value : r.code);
-    if (r.ok) key.current = crypto.randomUUID();
-    await router.invalidate();
-  });
-  return (
-    <button
-      type="button"
-      className="btn-secondary"
-      disabled={act.busy}
-      onClick={() => void act.run()}
-    >
-      {note ?? warehouseLine([{ reason }], lang)}
-    </button>
-  );
-}
-
-function LessonBox({ productId, lessons }: { productId: string; lessons: LessonRow[] }) {
-  const t = panelT(Route.useRouteContext().shop.locale);
-  const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const act = useAction(async () => {
-    if (!title.trim()) return;
-    const r = await v4AddLessonFn({ data: { productId, title: title.trim() } });
-    if (!r.ok) setNote(r.code);
-    else {
-      setTitle("");
-      setNote(t("saved"));
-    }
-    await router.invalidate();
-  });
-  return (
-    <div className="space-y-2">
-      {lessons.length > 0 ? (
-        <ul className="space-y-1 text-sm">
-          {lessons.map((l) => (
-            <li key={l.id}>
-              {l.position}. {l.title}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act.run().catch(() => {});
-        }}
-      >
-        <input
-          className="input min-w-0 flex-1"
-          value={title}
-          maxLength={200}
-          placeholder={t("lessonLabel")}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <button type="submit" className="btn-secondary" disabled={act.busy || !title.trim()}>
-          {t("lessonAdd")}
-        </button>
-        {note ? <span className="text-sm text-muted">{note}</span> : null}
-      </form>
-    </div>
   );
 }
 

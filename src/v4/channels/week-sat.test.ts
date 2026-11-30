@@ -127,9 +127,9 @@ describe("суббота: гонки", () => {
     const nav = buildAdminNav(selling);
     expect(nav.primary.map((i) => i.to)).toEqual([
       "/admin/v4-today",
-      "/admin/orders",
-      "/admin/products",
-      "/admin/chat",
+      "/admin/v4-orders",
+      "/admin/v4-catalog",
+      "/admin/v4-promos",
     ]);
     expect(nav.primary).toHaveLength(4);
     const quiet = buildAdminNav({ ...selling, sells: false, pricelist: { rows: 1 } });

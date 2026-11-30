@@ -26,7 +26,7 @@ const labels = (s: NavShop) =>
   );
 
 describe("меню магазина v4", () => {
-  it("десять экранов, дом — Сегодня, телефон: сегодня, заказы, каталог, переписка", () => {
+  it("разделы новой панели, только страницы v4; телефон: сегодня, заказы, каталог, промокоды", () => {
     const n = buildAdminNav(
       shop({
         platform: "v4",
@@ -43,26 +43,21 @@ describe("меню магазина v4", () => {
     expect(n.overview).toMatchObject({ to: "/admin/v4-today", label: "nav.today" });
     expect(n.primary.map((i) => i.to)).toEqual([
       "/admin/v4-today",
-      "/admin/orders",
-      "/admin/products",
-      "/admin/chat",
+      "/admin/v4-orders",
+      "/admin/v4-catalog",
+      "/admin/v4-promos",
     ]);
-    expect(n.groups[0]!.items.map((i) => `${i.to}${i.hash ? `#${i.hash}` : ""}`)).toEqual([
-      "/admin/orders",
-      "/admin/products",
-      "/admin/customers",
-      "/admin/chat",
-      "/admin/analytics",
-      "/admin/broadcasts#funnels",
-      "/admin/students",
-      "/admin/instagram",
-      "/admin/settings#team",
-      "/admin/bot-texts",
-      "/admin/modules",
-      "/admin/billing",
-      "/admin/log",
-      "/admin/help/start",
+    expect(n.groups.map((g) => g.label)).toEqual([
+      "nav.today",
+      "nav.v4Orders",
+      "nav.v4Catalog",
+      "nav.v4Growth",
+      "nav.v4Settings",
     ]);
+    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи).
+    const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
+    for (const p of paths)
+      expect(p === "/admin/help/start" || p.startsWith("/admin/v4-"), p).toBe(true);
     expect(v4ScreenOf("/admin/categories")).toBe("catalog");
     expect(v4ScreenOf("/admin/help/start")).toBe("settings");
     expect(buildAdminNav(shop()).overview.to).toBe("/admin");
@@ -70,17 +65,6 @@ describe("меню магазина v4", () => {
     for (const path of ["/admin/orders", "/admin/products", "/admin/customers", "/admin/settings"])
       expect(v3, path).toContain(path);
     expect(buildAdminNav(shop()).overview.to).not.toBe("/admin/v4-today");
-  });
-
-  it("школа и склад — по одному пункту на включённый модуль", () => {
-    const off = labels(shop({ platform: "v4", vertical: "confectionery" }));
-    expect(off).not.toContain("/admin/students");
-    expect(off).not.toContain("/admin/warehouse");
-    const both = labels(shop({ platform: "v4", modules: { courses: true, warehouse: true } }));
-    expect(both).toContain("/admin/students");
-    expect(both).toContain("/admin/warehouse");
-    expect(both.filter((p) => p === "/admin/students")).toHaveLength(1);
-    expect(both.filter((p) => p === "/admin/warehouse")).toHaveLength(1);
   });
 
   it("бухгалтер v4 видит заказы, аналитику и тариф", () => {
@@ -116,8 +100,9 @@ describe("магазин на v4: старые адреса", () => {
     expect(v4PageOf(v4, "/admin/orders")).toBe("/admin/v4-orders");
     expect(v4PageOf(v4, "/admin/orders/123")).toBe("/admin/v4-orders");
     expect(v4PageOf(v4, "/admin/discounts")).toBe("/admin/v4-promos");
-    expect(v4PageOf(v4, "/admin/products")).toBe("/admin/v4-today");
-    expect(v4PageOf(v4, "/admin/warehouse")).toBe("/admin/v4-today");
+    expect(v4PageOf(v4, "/admin/products")).toBe("/admin/v4-catalog");
+    expect(v4PageOf(v4, "/admin/warehouse")).toBe("/admin/v4-catalog");
+    expect(v4PageOf(v4, "/admin/students")).toBe("/admin/v4-today");
     expect(v4PageOf(v4, "/admin/ordersx")).toBeNull();
     expect(v4PageOf(v4, "/admin/v4-orders")).toBeNull();
     expect(v4PageOf(v4, "/admin/help/start")).toBeNull();

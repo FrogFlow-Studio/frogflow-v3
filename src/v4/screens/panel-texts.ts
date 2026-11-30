@@ -203,6 +203,19 @@ export const PANEL_TEXTS = {
   saved: { ru: "Сохранено.", kk: "Сақталды.", en: "Saved.", uz: "Saqlandi." },
   deskOrders: { ru: "Заказы", kk: "Тапсырыстар", en: "Orders", uz: "Buyurtmalar" },
   deskCatalog: { ru: "Каталог", kk: "Тауарлар", en: "Catalog", uz: "Katalog" },
+  catalogOpen: {
+    ru: "Открыть каталог",
+    kk: "Тауарларды ашу",
+    en: "Open catalog",
+    uz: "Katalogni ochish",
+  },
+  catalogTitle: { ru: "Каталог (v4)", kk: "Тауарлар (v4)", en: "Catalog (v4)", uz: "Katalog (v4)" },
+  catalogSubtitle: {
+    ru: "Товары магазина: добавить, изменить цену и описание, склад, уроки клуба.",
+    kk: "Дүкен тауарлары: қосу, баға мен сипаттаманы өзгерту, қойма, клуб сабақтары.",
+    en: "Shop products: add, change price and description, stock, club lessons.",
+    uz: "Do'kon mahsulotlari: qo'shish, narx va tavsifni o'zgartirish, ombor, klub darslari.",
+  },
   deskSales: { ru: "Выручка", kk: "Түсім", en: "Revenue", uz: "Tushum" },
   deskVip: { ru: "VIP-группа", kk: "VIP-топ", en: "VIP group", uz: "VIP-guruh" },
   vipMembers: {
