@@ -34,14 +34,42 @@ export const v4CaseActionFn = createServerFn({ method: "POST" })
     return runV4CaseAction(ctx, { ...data, by });
   });
 
+const fulfillStep = z.enum(["accepted", "working", "ready", "handed"]);
+
 export const v4AdvanceFn = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) =>
+    z.object({ orderId: z.string().uuid(), step: fulfillStep.optional() }).parse(d),
+  )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
     const ctx = await guards.requireAdminRole("manager", { v4: true });
     const by = await guards.adminActor({ v4: true });
     const { advanceV4Order } = await import("./v4-today.server");
-    return advanceV4Order(ctx, { orderId: data.orderId, by });
+    return advanceV4Order(ctx, {
+      orderId: data.orderId,
+      by,
+      ...(data.step ? { step: data.step } : {}),
+    });
+  });
+
+/** Массовое «следующий шаг выдачи» для выбранных заказов (до 100), менеджер и выше. */
+export const v4BulkAdvanceFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        items: z
+          .array(z.object({ orderId: z.string().uuid(), step: fulfillStep }))
+          .min(1)
+          .max(100),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { bulkAdvanceV4 } = await import("./v4-today.server");
+    return bulkAdvanceV4(ctx, { items: data.items, by });
   });
 
 export const v4TrackFn = createServerFn({ method: "POST" })

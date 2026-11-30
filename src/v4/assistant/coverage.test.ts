@@ -20,6 +20,7 @@ const COVERED: Record<string, string> = {
   v4TrackFn: "send_tracking",
   v4TodayFn: "shop_brief",
   v4AdvanceFn: "advance_order",
+  v4BulkAdvanceFn: "advance_order",
   v4SaveProductFn: "add_product",
   v4CaseActionFn: "case_action",
   v4ReplyFn: "reply_case",

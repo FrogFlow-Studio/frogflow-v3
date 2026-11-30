@@ -231,7 +231,9 @@ function OrderRow({ order }: { order: DeskOrder }) {
   const router = useRouter();
   const [note, setNote] = useState<string | null>(null);
   const act = useAction(async () => {
-    const r = await v4AdvanceFn({ data: { orderId: order.orderId } });
+    const r = await v4AdvanceFn({
+      data: { orderId: order.orderId, ...(order.nextStep ? { step: order.nextStep } : {}) },
+    });
     if (!r.ok) setNote(r.code);
     await router.invalidate();
   });
