@@ -16,6 +16,7 @@ import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import {
   cartCard,
   catalogCard,
+  foundCard,
   offerHeadLine,
   deliverPlan,
   orderCard,
@@ -34,6 +35,10 @@ import {
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  isReorderWord,
+  hashTags,
+  languageWord,
+  NO_REORDER,
   pickNumbers,
   searchWords,
   titleMatches,
@@ -480,6 +485,36 @@ function langKey(memory: ShopMemory): CardLang {
 }
 
 /** Короткая реплика — поиск по названию: один товар открывается, несколько — списком. */
+/**
+ * «Хочу приобрести #кпп»: товар, у которого метка в ключевых словах. Один —
+ * карточка товара, несколько — список с номерами. Нет совпадения — null.
+ */
+async function byTag(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  const found = new Map<string, string>();
+  for (const tag of hashTags(text)) {
+    const rows = await db.call("products_by_tag", { p_bot_id: input.botId, p_tag: tag });
+    const list = rows[0]?.products_by_tag;
+    if (Array.isArray(list))
+      for (const p of list as Array<{ id: unknown; title: unknown }>)
+        found.set(String(p.id), String(p.title));
+  }
+  if (found.size === 0) return null;
+  if (found.size === 1) return openProduct(db, { ...input, productId: [...found.keys()][0]! });
+  return show(
+    input.channel,
+    memory,
+    foundCard({
+      items: [...found].map(([id, title]) => ({ id, title })),
+      lang: memory.draft.lang ?? "ru",
+    }),
+  );
+}
+
 async function search(
   db: V4Db,
   input: Omit<Parameters<typeof openProduct>[1], "productId">,
@@ -493,15 +528,12 @@ async function search(
   );
   if (hits.length === 0) return null;
   if (hits.length === 1) return openProduct(db, { ...input, productId: hits[0]!.id });
-  memory.page = 0;
   return show(
     input.channel,
     memory,
-    catalogCard({
+    foundCard({
       items: hits.map((p) => ({ id: p.id, title: p.title })),
-      page: 0,
       lang: memory.draft.lang ?? "ru",
-      many: false,
     }),
   );
 }
@@ -532,11 +564,50 @@ async function cart(
   const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
   const picked = pickNumbers(text, products.length);
   if (!picked) return null;
+  return offerOf(
+    db,
+    input,
+    memory,
+    picked.map((n) => products[n - 1]!.id),
+  );
+}
+
+/**
+ * «Как в прошлый раз»: товары последнего оплаченного заказа одним предложением.
+ * Оплаченных нет — честный ответ и каталог, а не тишина.
+ */
+async function reorder(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("last_paid_products", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+  });
+  const raw = rows[0]?.last_paid_products;
+  const ids = Array.isArray(raw) ? raw.map(String) : [];
+  if (ids.length) return offerOf(db, input, memory, ids);
+  const list = await catalog(db, input.botId, input.channel, memory);
+  const plan = list.delivery;
+  if (plan)
+    plan.card = { ...plan.card, text: `${NO_REORDER[langKey(memory)]}\n\n${plan.card.text}` };
+  return list;
+}
+
+/** Одно предложение на эти товары: карточка корзины с итогом. */
+async function offerOf(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  productIds: string[],
+): Promise<ShopTurnResult> {
   const buyerId = await buyerOf(db, input);
   const made = await createOffer(db, {
     botId: input.botId,
     buyerId,
-    productIds: picked.map((n) => products[n - 1]!.id),
+    productIds,
     mode: "live",
   });
   if (!made.ok) return catalog(db, input.botId, input.channel, memory);
@@ -678,6 +749,13 @@ export async function shopTurn(
       return show(input.channel, memory, next.card);
     }
     const text = input.tap.text;
+    const spoken = memory.offerId && view.needLang ? languageWord(text) : null;
+    if (spoken) {
+      const next = pressCheckout(memory.draft, `lang:${spoken}`, input.shop);
+      memory.draft = next.draft;
+      if (next.done) return place(db, input);
+      return show(input.channel, memory, next.card);
+    }
     if (isHumanCallWord(text)) {
       await buyerOf(db, input);
       await rememberHuman(db, input.botId, memory);
@@ -688,6 +766,9 @@ export async function shopTurn(
       });
     }
     if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
+    if (isReorderWord(text)) return reorder(db, input, memory);
+    const tagged = await byTag(db, input, memory, text);
+    if (tagged) return tagged;
     if (memory.orderId) {
       const promo = await typedPromo(db, input.botId, memory, text, input.channel);
       if (promo) return promo;

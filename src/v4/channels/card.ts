@@ -223,6 +223,12 @@ export function moneyWord(state: "unpaid" | "partial" | "paid" | "overpaid", lan
 export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardButton[] {
   if (channel === "telegram") return buttons;
   const rest = buttons.filter((b) => !b.webAppUrl);
+  // Шаг языка: русский, казахский, узбекский кнопками, английский — словом (words.ts).
+  if (rest.length > 3 && rest.every((b) => b.data.startsWith("lang:")))
+    return ["lang:ru", "lang:kk", "lang:uz", "lang:en"]
+      .map((d) => rest.find((b) => b.data === d))
+      .filter((b): b is CardButton => b !== undefined)
+      .slice(0, 3);
   // Оплата важнее всего остального на карточке заказа.
   const buy = rest.find(
     (b) => b.data.startsWith("offer:") || b.url || b.data === "paynow" || b.data === "receipt",
@@ -306,6 +312,21 @@ export function catalogCard(input: {
   // Номер в каталоге — тот, что покупатель пишет для корзины («1, 3»).
   if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
   return { screen: "catalog", text: lines.join("\n"), buttons };
+}
+
+const FOUND: L = { ru: "Нашлось:", kk: "Табылды:", en: "Found:", uz: "Topildi:" };
+
+/**
+ * Выдача поиска или метки «#кпп»: все найденные списком с номерами и кнопка на
+ * каждый. Листать здесь нечего: «Далее» каталога листает весь каталог, а не выдачу.
+ */
+export function foundCard(input: { items: CatalogItem[]; lang?: string }): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  return {
+    screen: "catalog",
+    text: [FOUND[l], ...input.items.map((it, i) => `${i + 1}. ${it.title}`)].join("\n"),
+    buttons: input.items.map((it) => ({ label: it.title, data: `open:${it.id}` })),
+  };
 }
 
 /** Строка «что покупаем»: товар(ы) и сумма — над первым шагом оформления. */

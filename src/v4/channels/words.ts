@@ -28,6 +28,61 @@ const HUMAN: RegExp[] = [
   /^(?:jonli\s+)?(?:odam|inson|sotuvchi|menejer|operator)(?:ni|ga)?(?:\s+(?:chaqiring|chaqir|kerak))?$/,
 ];
 
+const LANG_WORDS: Array<[CardLang, RegExp]> = [
+  ["ru", /^(?:ru|rus|русский|русском|по русски|на русском|орысша|rus tili|russian)$/],
+  [
+    "kk",
+    /^(?:kk|kz|қазақша|казакша|қазақ тілі|қазақ тілінде|казахский|на казахском|kazakh|qazaqsha)$/,
+  ],
+  [
+    "uz",
+    /^(?:uz|o z?bek(?:cha| tili)?|oz?bekcha|uzbek|узбекский|на узбекском|ўзбекча|ўзбек тили|ozbekcha)$/,
+  ],
+  ["en", /^(?:en|eng|english|in english|английский|на английском|ағылшынша|inglizcha)$/],
+];
+
+/**
+ * Язык словами на шаге языка: в Instagram и WhatsApp кнопок не больше трёх,
+ * и четвёртый язык выбирается словом («english», «o‘zbekcha»).
+ */
+export function languageWord(text: string): CardLang | null {
+  const t = norm(text.replace(/[ʻ'‘`’]/g, ""));
+  for (const [lang, re] of LANG_WORDS) if (re.test(t) || re.test(norm(text))) return lang;
+  return null;
+}
+
+const REORDER: RegExp[] = [
+  /^(?:(?:хочу|можно|давайте|сделайте|оформите)\s+)?(?:как|так же как|то же что)\s+(?:и\s+)?в\s+(?:прошлый|прошлом|предыдущий|тот)\s+раз(?:е)?(?:\s+пожалуйста)?$/,
+  /^(?:повтори(?:те)?|повторить)\s+(?:мой\s+|прошлый\s+|последний\s+)?заказ(?:\s+пожалуйста)?$/,
+  /^(?:то же самое|тоже самое)(?:\s+что\s+в\s+прошлый\s+раз)?$/,
+  /^(?:өткен(?:дегі)?|бұрынғы|алдыңғы)\s+(?:жолғыдай|жолдағыдай|ретті|тапсырысты)(?:\s+(?:қайтала|қайталаңыз))?$/,
+  /^(?:өткендегідей|бұрынғыдай|алдыңғыдай)$/,
+  /^(?:o\s?tgan|oldingi)\s+(?:safargidek|safardagidek|buyurtmani(?:\s+takrorlang)?)$/,
+  /^(?:avvalgidek|oldingidek|otgan safargidek)$/,
+  /^(?:same as (?:last time|before)|repeat (?:my |the )?(?:last )?order|(?:the )?same again)(?:\s+please)?$/,
+];
+
+/** Метки «#кпп» в реплике покупателя, без решётки, в нижнем регистре. */
+export function hashTags(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/#([\p{L}\p{N}_-]{2,40})/gu)) out.add(m[1]!.toLowerCase());
+  return [...out];
+}
+
+/** «Как в прошлый раз» — повторить последний оплаченный заказ. */
+export function isReorderWord(text: string): boolean {
+  const t = norm(text.replace(/[ʻ'‘`’]/g, ""));
+  return t.length > 0 && t.length <= 60 && REORDER.some((re) => re.test(t));
+}
+
+/** Оплаченных заказов нет: честно и каталог следом. */
+export const NO_REORDER: Record<CardLang, string> = {
+  ru: "Оплаченных заказов у вас пока нет, повторять нечего. Вот каталог:",
+  kk: "Сізде әзірге төленген тапсырыс жоқ, қайталайтын ештеңе жоқ. Міне, каталог:",
+  en: "You have no paid orders yet, so there is nothing to repeat. Here is the catalog:",
+  uz: "Sizda hali toʻlangan buyurtma yoʻq, takrorlash uchun hech narsa yoʻq. Mana katalog:",
+};
+
 /** Весь текст — просьба позвать человека. Слово внутри длинного вопроса не считается. */
 export function isHumanCallWord(text: string): boolean {
   const t = norm(text);
