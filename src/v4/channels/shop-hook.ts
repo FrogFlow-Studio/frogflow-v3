@@ -228,18 +228,57 @@ export function zernioAttachment(
   return image?.url ? { kind: "photo", url: image.url } : null;
 }
 
-export function zernioShopEvent(payload: {
+type ZernioShopPayload = {
   id?: string;
   event?: string;
+  conversation?: { participantId?: string };
   message?: {
     platform?: string;
     text?: string | null;
+    direction?: string;
+    sentVia?: string | null;
+    automationId?: string | null;
+    workflowId?: string | null;
+    sequenceId?: string | null;
+    broadcastId?: string | null;
+    executionId?: string | null;
     sender?: { id?: string };
     metadata?: { postbackPayload?: string; buttonPayload?: string; storyProductId?: string };
     attachments?: ZernioAttachment[] | null;
   };
-}): ShopEvent | null {
+};
+
+/**
+ * Исходящее сообщение в переписке Zernio. Это не покупатель: ни отвечать на
+ * него, ни заводить по нему покупателя нельзя (раньше v4 принимал его за
+ * реплику покупателя с id отправителя-магазина).
+ */
+export function zernioOutgoing(payload: ZernioShopPayload): boolean {
+  return payload.message?.direction === "outgoing";
+}
+
+/**
+ * Продавец ответил покупателю руками (приложение Instagram/WhatsApp или инбокс
+ * Zernio): `sentVia` пришёл и равен null или «human», сценарий Zernio не
+ * отправлял. Наши ответы идут через API (sentVia «api») — их здесь нет. Поля
+ * нет вовсе — не знаем, считаем не человеком (бот не замолчит от своих же слов).
+ * Покупатель — participantId переписки.
+ */
+export function zernioSellerEvent(payload: ZernioShopPayload): ShopEvent | null {
+  const m = payload.message;
+  if (!m || m.direction !== "outgoing") return null;
+  if (m.sentVia === undefined || (m.sentVia !== null && m.sentVia !== "human")) return null;
+  if (m.automationId || m.workflowId || m.sequenceId || m.broadcastId || m.executionId) return null;
+  const channel = m.platform === "whatsapp" || m.platform === "instagram" ? m.platform : null;
+  const chatId = payload.conversation?.participantId;
+  const text = m.text?.trim() ?? "";
+  if (!channel || !chatId || !payload.id || !text) return null;
+  return { eventId: payload.id, channel, chatId, tap: { kind: "seller" } };
+}
+
+export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (payload.event === "comment.received") return null;
+  if (zernioOutgoing(payload)) return zernioSellerEvent(payload);
   const platform = payload.message?.platform;
   const channel = platform === "whatsapp" || platform === "instagram" ? platform : null;
   const chatId = payload.message?.sender?.id;
@@ -279,6 +318,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(row.askReceipt === true ? { askReceipt: true } : {}),
     ...(row.askPromo === true ? { askPromo: true } : {}),
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
+    ...(typeof row.sellerAt === "number" ? { sellerAt: row.sellerAt } : {}),
     ...(typeof row.ownedKey === "string" && row.ownedKey.length <= 200
       ? { ownedKey: row.ownedKey }
       : {}),

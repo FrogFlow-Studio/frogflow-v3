@@ -533,6 +533,44 @@ const PROBES: Record<string, Probe> = {
       return out.length === 1 && !out[0]!.buttons.some((b) => b.startsWith("lang:"));
     },
   },
+  "seller-silence": {
+    title: "продавец ответил руками — бот на свободный текст молчит",
+    note: "v4: исходящее Zernio от человека (sentVia human) ставит паузу 30 минут",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      await r.say({ kind: "seller" });
+      return (await r.say({ kind: "text", text: "тетрадь" })).length === 0;
+    },
+  },
+  "seller-command": {
+    title: "продавец писал руками, но «каталог» — явная команда: бот отвечает",
+    note: "v4: в паузе отвечает на кнопки, «каталог», /start и чек",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      await r.say({ kind: "seller" });
+      return (await r.say({ kind: "text", text: "каталог" })).length === 1;
+    },
+  },
+  "seller-old": {
+    title: "реплика продавца старше 30 минут — бот снова отвечает",
+    note: "v4: SELLER_PAUSE_MS",
+    run: async () => {
+      const { shopTurn, emptyMemory, SELLER_PAUSE_MS } = await import("@/v4/channels/shop-turn");
+      const now = Date.now();
+      const turn = await shopTurn(db(), {
+        botId: BOT,
+        channel: "instagram",
+        chatId: nextChat(),
+        shop: shopOne,
+        memory: { ...emptyMemory(), sellerAt: now - SELLER_PAUSE_MS - 60_000 },
+        tap: { kind: "text", text: "тетрадь" },
+        now,
+      });
+      return !turn.silent && turn.delivery !== null;
+    },
+  },
   "repeat-buy": {
     title: "«Купить» по уже оформленному нажато четыре раза одновременно — заказ один",
     note: "v4: память покупателя под условием версии, заказ по оферте один",
@@ -753,11 +791,10 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
     return {
       na: "почта покупателя и чек текстом — правила v3; в v4 выдача в кабинет по ссылке, чек — фото по кнопке «Я оплатил» (решения v4)",
     };
-  if (/^seller-typed/.test(p))
-    return {
-      missing:
-        "v4 не видит ответ продавца руками в Instagram/WhatsApp (исходящее Zernio) и не замолкает",
-    };
+  if (p === "seller-typed-silence") return { probe: "seller-silence" };
+  if (p === "seller-typed-command") return { probe: "seller-command" };
+  if (p === "seller-typed-old") return { probe: "seller-old" };
+  if (/^seller-typed/.test(p)) return { missing: "вариант ответа продавца руками не разобран" };
   if (
     /^(dm-|plus-|code-word|foreign-buyer|express-buy-|express-pay-|pay-amount-rub|all-prices|unpaid-number|choose-pay|pay-trouble|checkout-again|checkout-email|checkout-no-phone|locale-in-words|pay-card-remembered|country-words)/.test(
       p,
@@ -770,8 +807,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   return { missing: "не разобран" };
 }
 
-/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп», купленное второй раз, язык словом). Меньше — откат. */
-const PASSED_FLOOR = 126;
+/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп», купленное второй раз, язык словом, продавец руками). Меньше — откат. */
+const PASSED_FLOOR = 129;
 
 beforeAll(async () => {
   pg = await v4Db();
@@ -898,5 +935,37 @@ describe("экзамен: узбекский в Direct (найдено на эк
     expect(r.sent.slice(before).every((m) => !m.buttons.some((b) => b.startsWith("pay:")))).toBe(
       true,
     );
+  });
+});
+
+describe("исходящее Zernio не реплика покупателя (найдено 30.11)", () => {
+  it("продавец руками — пауза; наш ответ через API и сценарий — пропуск; покупатель — participantId", async () => {
+    const { zernioShopEvent, zernioSellerEvent } = await import("@/v4/channels/shop-hook");
+    const { zernioIntent } = await import("@/v4/channels/adapt");
+    const base = {
+      id: "out-1",
+      event: "message.received",
+      conversation: { participantId: "buyer-77" },
+      message: {
+        platform: "instagram",
+        direction: "outgoing",
+        text: "Здравствуйте, сейчас посмотрю",
+        sender: { id: "shop-account" },
+      },
+    };
+    const human = { ...base, message: { ...base.message, sentVia: null } };
+    expect(zernioShopEvent(human)).toEqual({
+      eventId: "out-1",
+      channel: "instagram",
+      chatId: "buyer-77",
+      tap: { kind: "seller" },
+    });
+    expect(zernioShopEvent({ ...base, message: { ...base.message, sentVia: "api" } })).toBeNull();
+    expect(zernioShopEvent(base)).toBeNull();
+    expect(
+      zernioSellerEvent({ ...human, message: { ...human.message, automationId: "a1" } }),
+    ).toBeNull();
+    expect(zernioIntent(human).type).toBe("ignore");
+    expect(zernioIntent(base).type).toBe("ignore");
   });
 });

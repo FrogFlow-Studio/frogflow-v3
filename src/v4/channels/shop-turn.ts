@@ -65,11 +65,20 @@ export type ShopMemory = {
   askReceipt?: boolean;
   /** Покупатель нажал «Промокод»: следующий текст — код (047). */
   askPromo?: boolean;
+  /** Когда продавец последний раз ответил руками (мс): свободный текст покупателя бот не трогает. */
+  sellerAt?: number;
   /** «Купить» по купленному: о каком заказе уже сказали (товар:номер:состояние) — повтор молчит. */
   ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
   nonTextAt?: number;
 };
+
+/**
+ * Продавец ответил покупателю руками — бот 30 минут не отвечает на свободный
+ * текст этого покупателя (как v3, Б3). Кнопки, «каталог», /start и чек — отвечает:
+ * это явные команды, деньги и заказ покупателя паузу не ждут.
+ */
+export const SELLER_PAUSE_MS = 30 * 60_000;
 
 /** Один ответ на «не текст» (голосовое, фото вне оплаты) не чаще, чем раз в это время (как v3, Б6). */
 export const NON_TEXT_WINDOW_MS = 10 * 60_000;
@@ -95,7 +104,9 @@ export type ShopTap =
   | { kind: "reaction" }
   | { kind: "photo"; bytes: Uint8Array }
   | { kind: "story"; productId: string }
-  | { kind: "refresh" };
+  | { kind: "refresh" }
+  /** Продавец ответил покупателю руками (исходящее Zernio): бот замолкает на время. */
+  | { kind: "seller" };
 
 export type ShopTurnResult = {
   memory: ShopMemory;
@@ -681,6 +692,10 @@ export async function shopTurn(
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
   if (input.tap.kind === "reaction") return quiet(memory);
+  if (input.tap.kind === "seller") {
+    memory.sellerAt = input.now ?? Date.now();
+    return quiet(memory);
+  }
   if (input.tap.kind === "voice") {
     // Тому, с кем бот не говорил, — тишина (пишет продавцу лично); три голосовых подряд — один ответ.
     const now = input.now ?? Date.now();
@@ -782,6 +797,10 @@ export async function shopTurn(
       return show(input.channel, memory, next.card);
     }
     const text = input.tap.text;
+    const sellerTalking =
+      memory.sellerAt !== undefined &&
+      (input.now ?? Date.now()) - memory.sellerAt < SELLER_PAUSE_MS;
+    if (sellerTalking && !isCatalogWord(text)) return quiet(memory);
     const spoken = memory.offerId && view.needLang ? languageWord(text) : null;
     if (spoken) {
       const next = pressCheckout(memory.draft, `lang:${spoken}`, input.shop);
