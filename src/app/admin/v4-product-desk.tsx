@@ -4,6 +4,7 @@ import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.func
 import {
   v4AddStreamFn,
   v4DeleteStreamFn,
+  v4LessonContentFn,
   v4LessonDayFn,
   v4StreamsFn,
 } from "@/app/admin/v4-streams.functions";
@@ -293,6 +294,7 @@ function LessonBox({
                 {l.position}. {l.title}
               </span>
               <LessonDay lessonId={l.id} day={l.openDay} lang={lang} />
+              <LessonContent lesson={l} lang={lang} />
             </li>
           ))}
         </ul>
@@ -670,5 +672,61 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
       </form>
       <ErrorBox error={add.error ?? del.error} />
     </div>
+  );
+}
+
+/** Текст и ссылка урока (067): ученик видит их в кабинете, когда урок открылся. */
+function LessonContent({ lesson, lang }: { lesson: LessonRow; lang: SellerLang }) {
+  const t = panelT(lang);
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState(lesson.body ?? "");
+  const [link, setLink] = useState(lesson.link ?? "");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const r = await v4LessonContentFn({
+      data: { lessonId: lesson.id, body: body.trim() || null, link: link.trim() || null },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+    await router.invalidate();
+  });
+  if (!open)
+    return (
+      <button type="button" className="btn-secondary text-xs" onClick={() => setOpen(true)}>
+        {t("lessonContent")}
+      </button>
+    );
+  return (
+    <form
+      className="grid w-full gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <textarea
+        className="input min-h-16"
+        value={body}
+        maxLength={4000}
+        aria-label={t("lessonBody")}
+        placeholder={t("lessonBody")}
+        onChange={(e) => setBody(e.target.value)}
+      />
+      <input
+        className="input"
+        value={link}
+        maxLength={500}
+        aria-label={t("lessonLink")}
+        placeholder={t("lessonLink")}
+        onChange={(e) => setLink(e.target.value)}
+      />
+      <div className="flex items-center gap-2">
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+        {note ? <span className="text-xs text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={act.error} />
+    </form>
   );
 }

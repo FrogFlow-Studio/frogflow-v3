@@ -1315,6 +1315,64 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "set_lesson_content",
+    description:
+      "Текст и ссылка урока курса: product_title — точное название товара-клуба, position — номер урока, body — текст до 4000 знаков, link — https-ссылка на видео или документ; пустая строка убирает. Ученик видит их в кабинете, когда урок открылся. Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        product_title: { type: "string" },
+        position: { type: "integer", minimum: 1 },
+        body: { type: "string" },
+        link: { type: "string" },
+      },
+      required: ["product_title", "position"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const position = num(input.position);
+      if (!ptitle || position === null) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { listLessons } = await import("../core/platform");
+      const lesson = (await listLessons(ctx.db, ctx.botId)).find(
+        (l) => l.productId === found.product.id && l.position === position,
+      );
+      if (!lesson) return { ok: false, reason: "not_found" };
+      const { setLessonContent } = await import("../seller/streams");
+      const r = await setLessonContent(ctx.db, {
+        botId: ctx.botId,
+        lessonId: lesson.id,
+        body: input.body === undefined ? lesson.body : str(input.body),
+        link: input.link === undefined ? lesson.link : str(input.link),
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { lesson: lesson.title },
+            before: { lessonId: lesson.id, body: lesson.body, link: lesson.link },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { lessonId?: unknown; body?: unknown; link?: unknown } | null;
+      const lessonId = str(b?.lessonId);
+      if (!lessonId) return false;
+      const { setLessonContent } = await import("../seller/streams");
+      const r = await setLessonContent(ctx.db, {
+        botId: ctx.botId,
+        lessonId,
+        body: str(b?.body),
+        link: str(b?.link),
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "list_payment_methods",
     description: "Способы оплаты магазина: номер, вид, страна, валюта, реквизиты.",
     input: { type: "object", properties: {} },

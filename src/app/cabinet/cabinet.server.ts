@@ -1,6 +1,6 @@
 import { serviceDb } from "@/core/db/client.server";
 import { signedFileUrl } from "@/core/orders/deliver-order";
-import { cabinetFile, openCabinet } from "@/v4/cabinet/cabinet";
+import { cabinetComplete, cabinetFile, openCabinet } from "@/v4/cabinet/cabinet";
 import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
 
 /**
@@ -45,4 +45,19 @@ export async function cabinetFileResponse(
     status: 302,
     headers: { location: url, "cache-control": "no-store", "x-robots-tag": "noindex" },
   });
+}
+
+/** «Пройдено» из кабинета (067). Схема не открыта — no_access, не сбой. */
+export async function completeFromCabinet(
+  botId: string,
+  token: string,
+  lessonId: string,
+  db: V4Db = svc(),
+) {
+  try {
+    return await cabinetComplete(db, botId, token, lessonId);
+  } catch (e) {
+    if (e instanceof Error && SCHEMA_NOT_EXPOSED.test(e.message)) return "no_access" as const;
+    throw e;
+  }
 }

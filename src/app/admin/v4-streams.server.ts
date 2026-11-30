@@ -4,6 +4,7 @@ import {
   addStream,
   deleteStream,
   listStreams,
+  setLessonContent,
   setLessonDay,
   type CourseStream,
 } from "@/v4/seller/streams";
@@ -53,4 +54,12 @@ export function setV4LessonDay(
   db: V4Db = v4DbOf(ctx),
 ) {
   return setLessonDay(db, { botId: ctx.tenant.id, ...input });
+}
+
+export function setV4LessonContent(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { lessonId: string; body: string | null; link: string | null; by: string },
+  db: V4Db = v4DbOf(ctx),
+) {
+  return setLessonContent(db, { botId: ctx.tenant.id, ...input });
 }
