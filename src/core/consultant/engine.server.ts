@@ -61,7 +61,12 @@ import {
   REMEMBER_TOOL,
   type CustomerProfile,
 } from "./memory";
-import { aiClient, platformAiConfigured, platformAiKey } from "@/core/ai/client.server";
+import {
+  aiClient,
+  geminiDirect,
+  platformAiConfigured,
+  platformAiKey,
+} from "@/core/ai/client.server";
 import {
   budgetBlock,
   limitsFor,
@@ -95,6 +100,7 @@ export const KEYS = {
  */
 export const DEFAULT_MODEL = "claude-sonnet-5";
 const TIMEOUT_MS = 20_000;
+const GEMINI_TIMEOUT_MS = 30_000;
 export const HISTORY_TURNS = 16;
 /** Раундов с инструментами каталога на одно сообщение (v1: 4). */
 export const MAX_ROUNDS = 4;
@@ -1322,7 +1328,9 @@ async function answerConsultant(
   }
   const { aiSettle, aiRelease } = balance;
 
-  const client = aiClient({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
+  const directGemini = Boolean(geminiDirect() && apiKey === platformAiKey());
+  const timeout = directGemini ? GEMINI_TIMEOUT_MS : TIMEOUT_MS;
+  const client = aiClient({ apiKey, maxRetries: 1, timeout });
   // Модель «по прайсу» читается из настроек уже внутри try ниже: её сбой закрывает
   // обе брони и уходит покупателю «сейчас не могу ответить» с передачей менеджеру.
   let model = env().CONSULTANT_MODEL?.trim() || DEFAULT_MODEL;
@@ -1346,14 +1354,14 @@ async function answerConsultant(
     params: Anthropic.MessageCreateParamsNonStreaming,
   ): Promise<Anthropic.Message | "limited" | "late"> => {
     const left = deadline - Date.now();
-    const bounded = Boolean(loaded) || pricelist;
+    const bounded = Boolean(loaded) || pricelist || directGemini;
     if (bounded && left < MIN_CALL_MS) return "late";
     if (!(await takeAiCall(ctx))) return "limited";
     callInFlight = true;
     const response = bounded
       ? await client.messages.create(params, {
-          timeout: Math.min(TIMEOUT_MS, left),
-          // Повтор не уложится в потолок: таймаут вызова — до 20 с из 35.
+          timeout: Math.min(timeout, left),
+          // Повтор может не уложиться в общий потолок.
           maxRetries: 0,
           signal: AbortSignal.timeout(left),
         })

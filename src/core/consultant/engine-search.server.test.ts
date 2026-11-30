@@ -288,6 +288,33 @@ describe("консультант с поиском по каталогу", () =>
     }
   });
 
+  it("даёт прямому Gemini 30 секунд и сохраняет общий потолок раундов", async () => {
+    setEnvForTests({
+      ANTHROPIC_API_KEY: "sk-test",
+      AI_GOOGLE_API_KEY: "google-test",
+      AI_MODEL_OVERRIDE: "google/gemini-3.5-flash",
+      CONSULTANT_MODEL: "claude-haiku-4-5",
+    });
+    const clock = vi.spyOn(Date, "now");
+    const start = Date.now();
+    clock.mockReturnValue(start);
+    queue = [
+      () => {
+        clock.mockReturnValue(start + 29_000);
+        return search({ query: "полотенце" });
+      },
+      say("Есть."),
+    ];
+    try {
+      await runConsultant(ctxOf({ consultant_search: true }), customer(), "полотенце", {
+        platform: "instagram",
+      });
+      expect(create.mock.calls.map(([, options]) => options?.timeout)).toEqual([30_000, 6_000]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("лимит частоты вызовов ИИ — модель не зовут, вопрос менеджеру", async () => {
     aiAllowed = false;
     const r = await runConsultant(ctxOf({ consultant_search: true }), customer(), "полотенце", {
