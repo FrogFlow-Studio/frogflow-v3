@@ -14,6 +14,18 @@ export type CabinetEntry = {
   kind: "file" | "club";
   endsAt: Date | null;
   files: Array<{ id: string; name: string }>;
+  /** Уроки курса (067): у закрытого — только название и дата открытия. */
+  lessons: CabinetLesson[];
+};
+export type CabinetLesson = {
+  id: string;
+  title: string;
+  position: number;
+  opensAt: Date;
+  open: boolean;
+  done: boolean;
+  body: string | null;
+  link: string | null;
 };
 export type Cabinet = { lang: CabinetLang; entries: CabinetEntry[] } | null;
 
@@ -39,12 +51,66 @@ export async function openCabinet(db: V4Db, botId: string, token: string): Promi
         kind: r.kind === "club" ? "club" : "file",
         endsAt: r.ends_at ? new Date(String(r.ends_at)) : null,
         files: [],
+        lessons: [],
       };
       byAccess.set(id, e);
     }
     if (r.file_id) e.files.push({ id: String(r.file_id), name: String(r.file_name) });
   }
+  for (const l of await cabinetLessons(db, botId, token)) {
+    byAccess.get(l.accessId)?.lessons.push(l.lesson);
+  }
   return { lang, entries: [...byAccess.values()] };
+}
+
+const NO_FN = /PGRST202|Could not find the function/i;
+
+/** Уроки курсов покупателя (067). Функции ещё нет в базе — без уроков, не сбой. */
+async function cabinetLessons(
+  db: V4Db,
+  botId: string,
+  token: string,
+): Promise<{ accessId: string; lesson: CabinetLesson }[]> {
+  let rows: Record<string, unknown>[];
+  try {
+    rows = await db.call("cabinet_lessons", { p_bot_id: botId, p_token_sha256: sha256(token) });
+  } catch (e) {
+    if (e instanceof Error && NO_FN.test(e.message)) return [];
+    throw e;
+  }
+  return rows.map((r) => ({
+    accessId: String(r.access_id),
+    lesson: {
+      id: String(r.lesson_id),
+      title: String(r.title),
+      position: Number(r.position),
+      opensAt: new Date(String(r.opens_at)),
+      open: r.open === true,
+      done: r.done === true,
+      body: typeof r.body === "string" ? r.body : null,
+      link: typeof r.link === "string" ? r.link : null,
+    },
+  }));
+}
+
+export type CompleteResult = "ok" | "already" | "closed" | "no_access";
+
+/** «Пройдено» из кабинета: только свой открытый урок по живой ссылке. */
+export async function cabinetComplete(
+  db: V4Db,
+  botId: string,
+  token: string,
+  lessonId: string,
+): Promise<CompleteResult> {
+  if (!validCabinetParams(botId, token) || !UUID_RE.test(lessonId)) return "no_access";
+  const r = (
+    await db.call("cabinet_complete", {
+      p_bot_id: botId,
+      p_token_sha256: sha256(token),
+      p_lesson_id: lessonId,
+    })
+  )[0]?.cabinet_complete;
+  return r === "ok" || r === "already" || r === "closed" ? r : "no_access";
 }
 
 /** Путь файла в хранилище, если ссылка жива и доступ к товару действует; иначе null. */
@@ -85,6 +151,26 @@ export const CABINET_TEXTS = {
     kk: "Қолжетімділік мерзімі",
     en: "Access until",
     uz: "Kirish muddati",
+  },
+  lessons: { ru: "Уроки", kk: "Сабақтар", en: "Lessons", uz: "Darslar" },
+  opensOn: {
+    ru: "Откроется",
+    kk: "Ашылады",
+    en: "Opens on",
+    uz: "Ochiladi",
+  },
+  done: { ru: "Пройдено", kk: "Өтілді", en: "Done", uz: "O'tildi" },
+  markDone: {
+    ru: "Отметить пройденным",
+    kk: "Өтілді деп белгілеу",
+    en: "Mark as done",
+    uz: "O'tildi deb belgilash",
+  },
+  openLink: {
+    ru: "Открыть материал",
+    kk: "Материалды ашу",
+    en: "Open material",
+    uz: "Materialni ochish",
   },
   noFiles: {
     ru: "Файлов нет — продавец пришлёт материалы в переписке.",

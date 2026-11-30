@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { cabinetFn } from "@/app/cabinet/cabinet.functions";
-import { CABINET_TEXTS, type CabinetLang } from "@/v4/cabinet/cabinet";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { cabinetCompleteFn, cabinetFn } from "@/app/cabinet/cabinet.functions";
+import { CABINET_TEXTS, type CabinetLang, type CabinetLesson } from "@/v4/cabinet/cabinet";
 
 /** Кабинет покупателя v4 по ссылке из сообщения (решение 12). */
 export const Route = createFileRoute("/c/$botId/$token")({
@@ -48,10 +49,79 @@ function CabinetPage() {
               ) : e.kind === "file" ? (
                 <div className="mt-2 text-sm text-muted">{t("noFiles")}</div>
               ) : null}
+              {e.lessons.length ? (
+                <div className="mt-3">
+                  <div className="mb-1 text-sm font-medium">{t("lessons")}</div>
+                  <ol className="space-y-3">
+                    {e.lessons.map((l) => (
+                      <LessonItem key={l.id} lesson={l} lang={lang} botId={botId} token={token} />
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
     </main>
+  );
+}
+
+function LessonItem({
+  lesson,
+  lang,
+  botId,
+  token,
+}: {
+  lesson: CabinetLesson;
+  lang: CabinetLang;
+  botId: string;
+  token: string;
+}) {
+  const router = useRouter();
+  const t = (k: keyof typeof CABINET_TEXTS) => CABINET_TEXTS[k][lang];
+  const [busy, setBusy] = useState(false);
+  if (!lesson.open)
+    return (
+      <li className="text-sm text-muted">
+        {lesson.position}. {lesson.title} · {t("opensOn")}{" "}
+        {new Date(lesson.opensAt).toLocaleDateString(LOCALE[lang])}
+      </li>
+    );
+  return (
+    <li className="text-sm">
+      <div className="font-medium">
+        {lesson.position}. {lesson.title}
+        {lesson.done ? <span className="ml-2 text-muted">✓ {t("done")}</span> : null}
+      </div>
+      {lesson.body ? <p className="mt-1 whitespace-pre-line">{lesson.body}</p> : null}
+      {lesson.link ? (
+        <a
+          className="text-accent underline"
+          href={lesson.link}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+        >
+          {t("openLink")}
+        </a>
+      ) : null}
+      {!lesson.done ? (
+        <div className="mt-1">
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void cabinetCompleteFn({ data: { botId, token, lessonId: lesson.id } })
+                .then(() => router.invalidate())
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t("markDone")}
+          </button>
+        </div>
+      ) : null}
+    </li>
   );
 }

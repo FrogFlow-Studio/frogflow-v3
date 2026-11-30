@@ -109,3 +109,22 @@ export async function studentLessons(
     done: r.done === true,
   }));
 }
+
+/** Текст и ссылка урока (067); пусто — убрать. */
+export async function setLessonContent(
+  db: V4Db,
+  input: { botId: string; lessonId: string; body: string | null; link: string | null; by: string },
+): Promise<{ ok: true } | { ok: false; code: "no_lesson" | "bad_link" | "too_long" }> {
+  const r = (
+    await db.call("set_lesson_content", {
+      p_bot_id: input.botId,
+      p_lesson_id: input.lessonId,
+      p_body: input.body,
+      p_link: input.link,
+      p_by: input.by,
+    })
+  )[0]?.set_lesson_content;
+  if (typeof r !== "string") throw serverFailure("v4.set_lesson_content: пустой ответ");
+  if (r === "ok") return { ok: true };
+  return { ok: false, code: r === "bad_link" || r === "too_long" ? r : "no_lesson" };
+}

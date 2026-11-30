@@ -671,6 +671,9 @@ export type LessonRow = {
   position: number;
   /** День открытия от старта потока или начала доступа (066); null — сразу. */
   openDay: number | null;
+  /** Текст и ссылка урока (067). */
+  body: string | null;
+  link: string | null;
 };
 
 export async function listLessons(db: V4Db, botId: string): Promise<LessonRow[]> {
@@ -681,6 +684,8 @@ export async function listLessons(db: V4Db, botId: string): Promise<LessonRow[]>
     title: String(r.title),
     position: num(r.position),
     openDay: r.open_day == null ? null : num(r.open_day),
+    body: typeof r.body === "string" ? r.body : null,
+    link: typeof r.link === "string" ? r.link : null,
   }));
 }
 

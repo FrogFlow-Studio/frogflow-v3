@@ -786,6 +786,19 @@ export const PANEL_TEXTS = {
   streamStudents: { ru: "Учеников", kk: "Оқушылар", en: "Students", uz: "O'quvchilar" },
   streamAdd: { ru: "Добавить поток", kk: "Ағын қосу", en: "Add a stream", uz: "Oqim qo'shish" },
   streamDelete: { ru: "Удалить", kk: "Жою", en: "Delete", uz: "O'chirish" },
+  lessonBody: {
+    ru: "Текст урока",
+    kk: "Сабақ мәтіні",
+    en: "Lesson text",
+    uz: "Dars matni",
+  },
+  lessonLink: {
+    ru: "Ссылка (https://…)",
+    kk: "Сілтеме (https://…)",
+    en: "Link (https://…)",
+    uz: "Havola (https://…)",
+  },
+  lessonContent: { ru: "Содержимое", kk: "Мазмұны", en: "Content", uz: "Mazmuni" },
   lessonLabel: { ru: "Урок", kk: "Сабақ", en: "Lesson", uz: "Dars" },
   lessonAdd: { ru: "Добавить урок", kk: "Сабақ қосу", en: "Add a lesson", uz: "Dars qo'shish" },
   methodTitle: {

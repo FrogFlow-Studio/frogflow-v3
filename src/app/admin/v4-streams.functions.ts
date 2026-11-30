@@ -55,3 +55,22 @@ export const v4LessonDayFn = createServerFn({ method: "POST" })
     const { setV4LessonDay } = await import("./v4-streams.server");
     return setV4LessonDay(ctx, { ...data, by });
   });
+
+/** Текст и ссылка урока (067): ученик видит их в кабинете, когда урок открылся. */
+export const v4LessonContentFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        lessonId: z.string().uuid(),
+        body: z.string().max(4000).nullable(),
+        link: z.string().max(500).nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { setV4LessonContent } = await import("./v4-streams.server");
+    return setV4LessonContent(ctx, { ...data, by });
+  });
