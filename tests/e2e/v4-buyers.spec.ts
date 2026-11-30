@@ -52,7 +52,7 @@ test("Ctrl+K v4: товар по названию ведёт в каталог v
   await page.goto("/admin/v4-today");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.keyboard.press("Control+k");
-  const dialog = page.getByRole("dialog", { name: "Быстрый поиск" });
+  const dialog = page.getByRole("dialog", { name: "Быстрый поиск", exact: true });
   await dialog.getByRole("textbox").fill(F.V4T_PRODUCT_TITLE.slice(0, 4));
   const hit = dialog.getByRole("button").filter({ hasText: F.V4T_PRODUCT_TITLE });
   await expect(hit.first()).toBeVisible();
