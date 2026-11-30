@@ -24,7 +24,9 @@ export function classifyModelFailure(detail: string | null | undefined): ModelFa
   if (!detail) return null;
   const status = /HTTP (\d{3})/.exec(detail)?.[1];
   if (!status) return null;
-  if (/credit balance|billing|payment/i.test(detail)) return "billing";
+  // 402 и «insufficient funds» — кончились кредиты Vercel AI Gateway.
+  if (status === "402" || /credit balance|billing|payment|insufficient/i.test(detail))
+    return "billing";
   if (status === "401" || status === "403") return "auth";
   if (status === "429") return "limit";
   return null;
@@ -94,13 +96,16 @@ export function modelAlertText(a: ModelAlert): string {
   const head: Record<ModelFailureKind, string> = {
     billing: "⚠️ ИИ-консультант: на счёте Anthropic закончились деньги.",
     auth: "⚠️ ИИ-консультант: Anthropic не принимает ключ (отозван или неверный).",
-    no_key: "⚠️ ИИ-консультант: в окружении платформы не задан ANTHROPIC_API_KEY.",
+    no_key:
+      "⚠️ ИИ-консультант: в окружении платформы не задан ни AI_GATEWAY_API_KEY, ни ANTHROPIC_API_KEY.",
     limit: "⚠️ ИИ-консультант: Anthropic отклоняет запросы по лимиту (429).",
   };
   const hint: Record<ModelFailureKind, string> = {
-    billing: "Пополнить: console.anthropic.com → Billing.",
-    auth: "Проверьте ANTHROPIC_API_KEY в окружении Vercel.",
-    no_key: "Задайте ANTHROPIC_API_KEY в окружении Vercel.",
+    billing:
+      "Пополнить: console.anthropic.com → Billing (через шлюз — Vercel → AI Gateway → Credits).",
+    auth: "Проверьте AI_GATEWAY_API_KEY (или ANTHROPIC_API_KEY) и баланс в окружении Vercel.",
+    no_key:
+      "Задайте AI_GATEWAY_API_KEY (Vercel AI Gateway) или ANTHROPIC_API_KEY в окружении Vercel.",
     limit: "Проверьте лимиты: console.anthropic.com → Limits.",
   };
   const tail =

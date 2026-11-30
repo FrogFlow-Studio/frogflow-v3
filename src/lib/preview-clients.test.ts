@@ -15,7 +15,7 @@ function sources(dir = "src"): string[] {
 
 /** Что считается внешним клиентом с расходом или побочным эффектом, и как его узнать в коде. */
 const CLIENT_MARKERS: { what: string; marker: RegExp }[] = [
-  { what: "Anthropic", marker: /new Anthropic\(/ },
+  { what: "Anthropic", marker: /new Anthropic\(|aiClient\(\{/ },
   { what: "ApiPay", marker: /\/invoices\/qr/ },
   { what: "ApiPay (партнёр)", marker: /"X-Partner-Key"/ },
   { what: "web push", marker: /authorization: vapidAuthorization/ },
@@ -24,8 +24,11 @@ const CLIENT_MARKERS: { what: string; marker: RegExp }[] = [
   { what: "почта (SMTP)", marker: /createTransport\(|net\.connect\(|tls\.connect\(/ },
 ];
 
-/** Осознанные исключения: клиент не смотрит `previewReadonly()`. Сейчас таких нет. */
-const EXCEPTIONS: Record<string, string> = {};
+/** Осознанные исключения: клиент не смотрит `previewReadonly()`. */
+const EXCEPTIONS: Record<string, string> = {
+  "src/core/ai/client.server.ts":
+    "фабрика клиента Anthropic: предпросмотр проверяют места вызова aiClient(…)",
+};
 
 describe("предпросмотр: каждый внешний клиент смотрит previewReadonly()", () => {
   const files = sources().map((f) => ({ f, text: readFileSync(f, "utf8") }));
@@ -40,7 +43,7 @@ describe("предпросмотр: каждый внешний клиент с�
   }
 
   it("все места new Anthropic( известны: проверяют предпросмотр или названы исключением", () => {
-    const hits = files.filter((x) => /new Anthropic\(/.test(x.text)).map((x) => x.f);
+    const hits = files.filter((x) => /new Anthropic\(|aiClient\(\{/.test(x.text)).map((x) => x.f);
     // Вызов модели ставит бронь ИИ-баланса раньше клиента: проверка стоит выше,
     // поэтому достаточно previewReadonly() в том же файле (см. тест выше), а
     // исключения — только лиды оператора.

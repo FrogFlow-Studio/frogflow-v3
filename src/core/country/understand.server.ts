@@ -5,8 +5,6 @@
  * ИИ-баланс пуст, сбой — запасной разбор по названиям (fallbackCountry):
  * покупатель не должен остаться без ответа.
  */
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { aiPaidCall } from "@/core/ai/balance";
 import { modelParams } from "@/core/ai/pure";
 import { getSetting, updateSettingAtomic } from "@/core/settings/settings";
@@ -32,6 +30,7 @@ import {
   type CountryChoice,
   type CountryReading,
 } from "./understand";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 export type CallCountryModel = (
   system: string,
@@ -40,9 +39,9 @@ export type CallCountryModel = (
 ) => Promise<{ input: unknown; usage?: { input_tokens?: number; output_tokens?: number } }>;
 
 const liveModel: CallCountryModel = async (system, user, tool) => {
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан");
-  const res = await new Anthropic({
+  const res = await aiClient({
     apiKey,
     maxRetries: 0,
     timeout: COUNTRY_AI_TIMEOUT_MS,
@@ -84,7 +83,7 @@ function modelReady(): boolean {
   if (modelOverride) return true;
   try {
     if (previewReadonly()) return false;
-    return Boolean(env().ANTHROPIC_API_KEY?.trim());
+    return Boolean(platformAiKey());
   } catch {
     // Окружение не настроено — модели нет, работает запасной разбор.
     return false;

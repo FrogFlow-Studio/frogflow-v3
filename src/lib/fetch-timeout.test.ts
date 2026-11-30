@@ -11,6 +11,8 @@ const EXCEPTIONS: Record<string, string> = {
   "src/server.ts": "точка входа Nitro: `.fetch(request…)` приложения, а не запрос наружу",
   "src/app/ui/report-client.ts":
     "клиентский отчёт об ошибке: `void fetch` с keepalive, ответ не ждём",
+  "src/core/ai/client.server.ts":
+    "обёртка fetch для Anthropic SDK (шлюз Vercel): сигнал тайм-аута ставит SDK, init передаётся как есть",
 };
 
 function callBody(s: string, open: number): string {

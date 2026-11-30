@@ -1,5 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { modelParams } from "@/core/ai/pure";
 import { pageAll } from "@/core/db/page";
 import { todayInZone } from "@/core/preorder/preorder";
@@ -43,6 +41,7 @@ import {
 } from "@/core/observer/observer";
 import { serverFailure } from "@/lib/server-failure";
 import { previewReadonly } from "@/lib/preview";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /**
  * Прогон наблюдателя по одному клиенту (крон observer, раз в 15 минут).
@@ -258,9 +257,9 @@ async function defaultCallModel(
   user: string,
   timeoutMs: number,
 ): Promise<ModelAnswer> {
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан");
-  const res = await new Anthropic({ apiKey, maxRetries: 0, timeout: timeoutMs }).messages.create({
+  const res = await aiClient({ apiKey, maxRetries: 0, timeout: timeoutMs }).messages.create({
     model: OBSERVER_MODEL,
     max_tokens: 2500,
     system,

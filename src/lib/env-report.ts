@@ -29,6 +29,7 @@ export const ENV_VARS: readonly EnvVarSpec[] = [
   { name: "APIPAY_API_KEY", kind: "feature", note: "оплата ApiPay" },
   { name: "APIPAY_WEBHOOK_SECRET", kind: "feature", note: "вебхук ApiPay" },
   { name: "ANTHROPIC_API_KEY", kind: "feature", note: "ИИ-консультант и лиды" },
+  { name: "AI_GATEWAY_API_KEY", kind: "feature", note: "Claude через Vercel AI Gateway" },
   { name: "SMTP_HOST", kind: "feature", note: "почта" },
   { name: "SMTP_USER", kind: "feature", note: "почта" },
   { name: "SMTP_PASSWORD", kind: "feature", note: "почта" },

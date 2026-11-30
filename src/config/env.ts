@@ -86,6 +86,13 @@ const schema = z.object({
   TELEGRAM_API_BASE: z.string().url().default("https://api.telegram.org"),
 
   ANTHROPIC_API_KEY: z.string().optional(),
+  /**
+   * Ключ Vercel AI Gateway (core/ai/client.server.ts): задан — Claude идёт
+   * через шлюз и оплачивается в Vercel, ANTHROPIC_API_KEY не нужен.
+   */
+  AI_GATEWAY_API_KEY: z.string().optional(),
+  /** Пусто — https://ai-gateway.vercel.sh. */
+  AI_GATEWAY_URL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   /** Модель ИИ-консультанта и помощника продавца; по умолчанию Sonnet 5 — счёт идёт клиенту. */
   CONSULTANT_MODEL: z.string().optional(),
