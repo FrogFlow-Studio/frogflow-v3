@@ -84,3 +84,25 @@ test("тихие часы v4: сохраняются и видны после п
   await expect(page.getByLabel("до (час)", { exact: true })).toHaveValue("8");
   expect(errors).toEqual([]);
 });
+
+/** Быстрые ответы (059): продавец добавляет заготовку в «Разговорах», она в списке; удаляет — её нет. */
+test("быстрые ответы v4: добавить и удалить", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-talks");
+  await expect(page.getByText("Быстрые ответы", { exact: true })).toBeVisible();
+  await page.getByLabel("Заголовок", { exact: true }).fill("Сроки");
+  await page.getByLabel("Текст ответа", { exact: true }).fill("Отправляем на следующий день.");
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await expect(page.getByText("Отправляем на следующий день.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Удалить", exact: true }).click();
+  await expect(page.getByText("Быстрых ответов пока нет.", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -29,11 +29,14 @@ export function V4CaseRow({
   card,
   shop,
   products,
+  quick,
 }: {
   card: CaseCard;
   shop: { locale: Locale; role: AdminRole };
   /** Активные товары: в разговоре можно отправить покупателю карточку с «Купить» (058). */
   products?: { id: string; title: string }[];
+  /** Быстрые ответы (059): выбор подставляет текст в ответ покупателю. */
+  quick?: { id: string; title: string; body: string }[];
 }) {
   const t = panelT(shop.locale);
   const router = useRouter();
@@ -71,7 +74,7 @@ export function V4CaseRow({
         ) : null}
       </div>
       {canEdit(shop.role) && card.primary.action === "reply_buyer" ? (
-        <ReplyBox caseId={card.id} locale={shop.locale} />
+        <ReplyBox caseId={card.id} locale={shop.locale} quick={quick ?? []} />
       ) : null}
       {canEdit(shop.role) && card.primary.action === "reply_buyer" && products?.length ? (
         <OfferBox caseId={card.id} locale={shop.locale} products={products} />
@@ -97,7 +100,15 @@ export function V4CaseRow({
   );
 }
 
-function ReplyBox({ caseId, locale }: { caseId: string; locale: Locale }) {
+function ReplyBox({
+  caseId,
+  locale,
+  quick,
+}: {
+  caseId: string;
+  locale: Locale;
+  quick: { id: string; title: string; body: string }[];
+}) {
   const t = panelT(locale);
   const router = useRouter();
   const [text, setText] = useState("");
@@ -120,6 +131,24 @@ function ReplyBox({ caseId, locale }: { caseId: string; locale: Locale }) {
         void act.run().catch(() => {});
       }}
     >
+      {quick.length ? (
+        <select
+          className="input"
+          aria-label={t("quickPick")}
+          value=""
+          onChange={(e) => {
+            const q = quick.find((x) => x.id === e.target.value);
+            if (q) setText(q.body);
+          }}
+        >
+          <option value="">{t("quickPick")}</option>
+          {quick.map((q) => (
+            <option key={q.id} value={q.id}>
+              {q.title}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <input
         className="input min-w-0 flex-1"
         value={text}
