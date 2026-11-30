@@ -223,6 +223,12 @@ export function moneyWord(state: "unpaid" | "partial" | "paid" | "overpaid", lan
 export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardButton[] {
   if (channel === "telegram") return buttons;
   const rest = buttons.filter((b) => !b.webAppUrl);
+  // Шаг языка: русский, казахский, узбекский кнопками, английский — словом (words.ts).
+  if (rest.length > 3 && rest.every((b) => b.data.startsWith("lang:")))
+    return ["lang:ru", "lang:kk", "lang:uz", "lang:en"]
+      .map((d) => rest.find((b) => b.data === d))
+      .filter((b): b is CardButton => b !== undefined)
+      .slice(0, 3);
   // Оплата важнее всего остального на карточке заказа.
   const buy = rest.find(
     (b) => b.data.startsWith("offer:") || b.url || b.data === "paynow" || b.data === "receipt",

@@ -28,6 +28,29 @@ const HUMAN: RegExp[] = [
   /^(?:jonli\s+)?(?:odam|inson|sotuvchi|menejer|operator)(?:ni|ga)?(?:\s+(?:chaqiring|chaqir|kerak))?$/,
 ];
 
+const LANG_WORDS: Array<[CardLang, RegExp]> = [
+  ["ru", /^(?:ru|rus|русский|русском|по русски|на русском|орысша|rus tili|russian)$/],
+  [
+    "kk",
+    /^(?:kk|kz|қазақша|казакша|қазақ тілі|қазақ тілінде|казахский|на казахском|kazakh|qazaqsha)$/,
+  ],
+  [
+    "uz",
+    /^(?:uz|o z?bek(?:cha| tili)?|oz?bekcha|uzbek|узбекский|на узбекском|ўзбекча|ўзбек тили|ozbekcha)$/,
+  ],
+  ["en", /^(?:en|eng|english|in english|английский|на английском|ағылшынша|inglizcha)$/],
+];
+
+/**
+ * Язык словами на шаге языка: в Instagram и WhatsApp кнопок не больше трёх,
+ * и четвёртый язык выбирается словом («english», «o‘zbekcha»).
+ */
+export function languageWord(text: string): CardLang | null {
+  const t = norm(text.replace(/[ʻ'‘`’]/g, ""));
+  for (const [lang, re] of LANG_WORDS) if (re.test(t) || re.test(norm(text))) return lang;
+  return null;
+}
+
 /** Весь текст — просьба позвать человека. Слово внутри длинного вопроса не считается. */
 export function isHumanCallWord(text: string): boolean {
   const t = norm(text);

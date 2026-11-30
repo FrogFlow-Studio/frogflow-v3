@@ -34,6 +34,7 @@ import {
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  languageWord,
   pickNumbers,
   searchWords,
   titleMatches,
@@ -678,6 +679,13 @@ export async function shopTurn(
       return show(input.channel, memory, next.card);
     }
     const text = input.tap.text;
+    const spoken = memory.offerId && view.needLang ? languageWord(text) : null;
+    if (spoken) {
+      const next = pressCheckout(memory.draft, `lang:${spoken}`, input.shop);
+      memory.draft = next.draft;
+      if (next.done) return place(db, input);
+      return show(input.channel, memory, next.card);
+    }
     if (isHumanCallWord(text)) {
       await buyerOf(db, input);
       await rememberHuman(db, input.botId, memory);
