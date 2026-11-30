@@ -500,6 +500,11 @@ function v4AdminNav(shop: NavShop): AdminNav {
     to: "/admin/billing",
     label: "billing.nav",
   };
+  // Журнал команды — данные платформы (bot_events), владельцу и администратору.
+  const log: NavItem | false = (shop.role === "owner" || shop.role === "admin") && {
+    to: "/admin/log",
+    label: "audit.nav",
+  };
   return {
     overview: today,
     groups: [
@@ -512,7 +517,7 @@ function v4AdminNav(shop: NavShop): AdminNav {
       {
         id: "v4-settings",
         label: "nav.v4Settings",
-        items: compact<NavItem>([seller, billing, help]),
+        items: compact<NavItem>([seller, billing, log, help]),
       },
     ],
     primary: [today, orders, catalog, promos],

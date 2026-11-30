@@ -70,6 +70,11 @@ test("«Заказы (v4)»: сохранённый вид и «Напомнит
 
   await page.getByRole("button", { name: "Удалить вид: Должники", exact: true }).click();
   await expect(page.getByRole("link", { name: "Должники", exact: true })).toHaveCount(0);
+
+  // Журнал команды открыт магазину v4: сохранение и удаление вида видны в нём.
+  await page.goto("/admin/log");
+  await expect(page.getByText("сохранил вид заказов (v4)", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("удалил вид заказов (v4)", { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

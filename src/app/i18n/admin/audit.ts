@@ -7,6 +7,8 @@ export const ru = {
   "audit.subtitle":
     "Кто из команды магазина что поменял и когда. Заказы сюда не попадают — их история в карточке заказа. Хранится полгода.",
   "audit.empty": "Изменений пока не было.",
+  "audit.more": "Показать ещё",
+  "audit.first": "К началу",
   "audit.filter.who": "Человек",
   "audit.filter.all": "Вся команда",
   "audit.col.when": "Когда",
@@ -254,6 +256,8 @@ export const kk: SectionDict<typeof ru> = {
   "audit.subtitle":
     "Дүкен командасынан кім нені және қашан өзгертті. Тапсырыстар мұнда түспейді — олардың тарихы тапсырыс карточкасында. Жарты жыл сақталады.",
   "audit.empty": "Әзірге өзгерістер болған жоқ.",
+  "audit.more": "Тағы көрсету",
+  "audit.first": "Басына",
   "audit.filter.who": "Адам",
   "audit.filter.all": "Бүкіл команда",
   "audit.col.when": "Қашан",
@@ -500,6 +504,8 @@ export const en: SectionDict<typeof ru> = {
   "audit.subtitle":
     "Who on the shop team changed what, and when. Orders are not listed here — their history is on the order page. Kept for six months.",
   "audit.empty": "No changes yet.",
+  "audit.more": "Show more",
+  "audit.first": "Back to start",
   "audit.filter.who": "Person",
   "audit.filter.all": "Whole team",
   "audit.col.when": "When",
@@ -747,6 +753,8 @@ export const uz: SectionDict<typeof ru> = {
   "audit.subtitle":
     "Doʻkon jamoasidan kim nimani va qachon oʻzgartirgani. Buyurtmalar bu yerga tushmaydi — ularning tarixi buyurtma kartasida. Yarim yil saqlanadi.",
   "audit.empty": "Hozircha oʻzgarishlar boʻlmagan.",
+  "audit.more": "Yana koʻrsatish",
+  "audit.first": "Boshiga",
   "audit.filter.who": "Odam",
   "audit.filter.all": "Butun jamoa",
   "audit.col.when": "Qachon",

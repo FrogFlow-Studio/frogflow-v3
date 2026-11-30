@@ -60,12 +60,18 @@ describe("меню магазина v4", () => {
     const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
     for (const p of paths)
       expect(
-        p === "/admin/help/start" || p === "/admin/billing" || p.startsWith("/admin/v4-"),
+        p === "/admin/help/start" ||
+          p === "/admin/billing" ||
+          p === "/admin/log" ||
+          p.startsWith("/admin/v4-"),
         p,
       ).toBe(true);
     expect(paths).toContain("/admin/billing");
     const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
+    // Журнал команды (данные платформы) — владельцу и администратору, не менеджеру.
+    expect(paths).toContain("/admin/log");
+    expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/log");
     expect(v4ScreenOf("/admin/categories")).toBe("catalog");
     expect(v4ScreenOf("/admin/help/start")).toBe("settings");
     expect(buildAdminNav(shop()).overview.to).toBe("/admin");
