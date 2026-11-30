@@ -24,11 +24,15 @@ export function viaGateway(apiKey: string): boolean {
   return Boolean(gw) && apiKey === gw;
 }
 
-const gatewayFetch: typeof fetch = (input, init) =>
-  fetch(
-    input,
-    init && typeof init.body === "string" ? { ...init, body: gatewayBody(init.body) } : init,
-  );
+const gatewayFetch: typeof fetch = (input, init) => {
+  if (!init || typeof init.body !== "string") return fetch(input, init);
+  const e = env();
+  const body = gatewayBody(init.body, {
+    model: e.AI_MODEL_OVERRIDE,
+    googleKey: e.AI_GOOGLE_API_KEY,
+  });
+  return fetch(input, { ...init, body });
+};
 
 type ClientOpts = { apiKey: string; maxRetries: number; timeout: number };
 
