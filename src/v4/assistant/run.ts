@@ -146,6 +146,7 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
     db,
     botId,
     actor: input.actor,
+    role: input.role,
     ...(input.services ? { services: input.services } : {}),
     ...(input.modules ? { modules: input.modules } : {}),
   };

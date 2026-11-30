@@ -81,12 +81,16 @@ function prodamus(payload: unknown): V4Paid | null {
     v4_order_id?: unknown;
   };
   if (String(n.payment_status ?? "") !== "success") return null;
+  // Номер платежа — order_id Продамуса (свой у каждой оплаты, как в v3). order_num —
+  // uuid заказа, один на все ссылки заказа: с ним вторая оплата того же заказа
+  // (две ссылки открыты и обе оплачены) молча слилась бы с первой в книге.
+  const paymentNo = n.order_id != null && !uuid(n.order_id) ? n.order_id : null;
   return paid(
     // Свой order_id формы Продамус возвращает как order_num; у заказа v4 это uuid.
     uuid(n.v4_order_id) ?? uuid(n.order_num) ?? uuid(n.order_id),
     minorFromMajor(n.sum),
     n.currency,
-    n.order_num ?? n.order_id,
+    paymentNo ?? n.order_num ?? n.order_id,
   );
 }
 

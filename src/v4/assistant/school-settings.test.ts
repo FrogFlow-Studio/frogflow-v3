@@ -205,8 +205,15 @@ describe("помощник: школа и анкета", () => {
       [A],
     );
     expect(row.rows[0]!.before.profile.delivery_terms).toBe("Только онлайн");
+    // Менеджер настройки администратора не откатит: запись цела, отметки нет.
+    const byManager = await undoAssistantAction(
+      { db, botId: A, actor: "admin:mgr", role: "manager" },
+      Number(row.rows[0]!.id),
+    );
+    expect(byManager).toEqual({ ok: false, reason: "not_allowed" });
+    expect((await sellerSettings(db, A))?.profile.delivery_terms).not.toBe("Только онлайн");
     const undone = await undoAssistantAction(
-      { db, botId: A, actor: "admin:owner" },
+      { db, botId: A, actor: "admin:owner", role: "owner" },
       Number(row.rows[0]!.id),
     );
     expect(undone.ok).toBe(true);

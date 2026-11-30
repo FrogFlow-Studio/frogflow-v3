@@ -79,6 +79,20 @@ describe("подтверждение «Да»", () => {
     const viewer = actionsFor("viewer").map((a) => a.name);
     expect(viewer).toContain("list_payment_methods");
     expect(viewer).not.toContain("save_payment_method");
+    // Куда идут деньги покупателей, решает владелец (как в v3): менеджер и админ не меняют.
+    expect(actionsFor("manager").map((a) => a.name)).not.toContain("save_payment_method");
+    expect(actionsFor("admin").map((a) => a.name)).not.toContain("save_payment_method");
+    expect(actionsFor("owner").map((a) => a.name)).toContain("save_payment_method");
+  });
+
+  it("менеджер не может даже предложить смену реквизитов", async () => {
+    const r = await runAssistant(
+      input({ model: proposeCard(), role: "manager", actor: "admin:mgr2", text: "Смени карту" }),
+    );
+    expect(r).toMatchObject({ actions: [{ name: "save_payment_method", ok: false }] });
+    expect(r.kind === "reply" && r.confirm).toBeFalsy();
+    const open = await pg.query("select 1 from v4.assistant_pending where actor = 'admin:mgr2'");
+    expect(open.rows).toEqual([]);
   });
 
   it("реквизиты: предложено — не сделано; «Да» — сделано без модели и в журнале; второе «Да» — ничего", async () => {

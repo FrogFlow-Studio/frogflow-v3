@@ -15,7 +15,9 @@ export const Route = createFileRoute("/api/admin/v4-export/$kind")({
         const { CONTACTS_MIN_ROLE } = await import("@/core/export/export");
         let ctx;
         try {
-          ctx = await requireAdminModule("excel_export", CONTACTS_MIN_ROLE);
+          // { v4: true }: без него магазин на v4 (единственный, для кого эта
+          // выгрузка) получал отказ «раздел ещё не открыт» — 403.
+          ctx = await requireAdminModule("excel_export", CONTACTS_MIN_ROLE, { v4: true });
         } catch (e) {
           const { isUserError } = await import("@/core/i18n/user-error");
           return isUserError(e)

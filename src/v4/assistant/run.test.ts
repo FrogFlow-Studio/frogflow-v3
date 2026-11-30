@@ -226,7 +226,7 @@ describe("помощник продавца", () => {
       [A],
     );
     const id = Number(row.rows[0]!.id);
-    const ctx = { db, botId: A, actor: "admin:owner" };
+    const ctx = { db, botId: A, actor: "admin:owner", role: "owner" as const };
     const [x, y] = await Promise.all([undoAssistantAction(ctx, id), undoAssistantAction(ctx, id)]);
     expect([x.ok, y.ok].filter(Boolean)).toHaveLength(1);
     expect(x.ok ? y : x).toEqual({ ok: false, reason: "not_found" });
@@ -263,7 +263,7 @@ describe("помощник продавца", () => {
     );
     expect(row.rows[0]!.before.price_minor).toBe(500_000);
     const undone = await undoAssistantAction(
-      { db, botId: A, actor: "admin:owner" },
+      { db, botId: A, actor: "admin:owner", role: "owner" },
       Number(row.rows[0]!.id),
     );
     expect(undone).toEqual({ ok: true, action: "set_product_price" });

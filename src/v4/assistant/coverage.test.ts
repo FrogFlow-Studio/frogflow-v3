@@ -75,6 +75,41 @@ describe("помощник покрывает панель v4", () => {
   });
 });
 
+/** Минимальная роль функции панели по её гварду: requireAdminRole("x") или просто чтение. */
+function panelRoles(): Map<string, string> {
+  const dir = "src/app/admin";
+  const roles = new Map<string, string>();
+  for (const f of readdirSync(dir).filter((f) => /^v4-.*\.functions\.ts$/.test(f))) {
+    for (const part of readFileSync(join(dir, f), "utf8")
+      .split(/^export const /m)
+      .slice(1)) {
+      const name = /^(\w+)/.exec(part)?.[1];
+      if (!name) continue;
+      const role =
+        /requireAdminRole\("(\w+)"/.exec(part)?.[1] ??
+        /requireAdminModule\("\w+", "(\w+)"/.exec(part)?.[1] ??
+        "viewer";
+      roles.set(name, role);
+    }
+  }
+  return roles;
+}
+
+describe("роль помощника = роль кнопки панели", () => {
+  it("действие требует ту же минимальную роль, что и функция панели", () => {
+    const roles = panelRoles();
+    const mismatch = Object.entries(COVERED)
+      .map(([fn, action]) => ({
+        fn,
+        action,
+        panel: roles.get(fn),
+        assistant: ASSISTANT_ACTIONS.find((a) => a.name === action)?.minRole,
+      }))
+      .filter((r) => r.panel !== r.assistant);
+    expect(mismatch).toEqual([]);
+  });
+});
+
 /** Пульт оператора v4: каждая функция — действие помощника оператора. */
 const OPERATOR_COVERED: Record<string, string> = {
   v4MoneyFn: "money",
