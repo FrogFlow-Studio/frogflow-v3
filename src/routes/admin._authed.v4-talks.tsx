@@ -6,12 +6,14 @@ import {
   v4DeleteQuickReplyFn,
   v4QuickRepliesFn,
 } from "@/app/admin/v4-quick.functions";
+import { v4LostReasonsFn, v4LostReportFn } from "@/app/admin/v4-lost.functions";
 import { v4ReplySpeedFn } from "@/app/admin/v4-speed.functions";
 import { v4TodayFn } from "@/app/admin/v4-today.functions";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
-import { canEdit } from "@/core/auth/roles";
+import { canEdit, roleAllows } from "@/core/auth/roles";
 import { panelT } from "@/v4/screens/panel-texts";
+import type { LostReport } from "@/v4/seller/lost-sales";
 import type { QuickReply } from "@/v4/seller/quick-replies";
 import { secondsText, type ReplySpeed } from "@/v4/seller/reply-speed";
 
@@ -22,18 +24,19 @@ import { secondsText, type ReplySpeed } from "@/v4/seller/reply-speed";
  */
 export const Route = createFileRoute("/admin/_authed/v4-talks")({
   loader: async ({ context }) => {
-    const [view, quick, speed] = await Promise.all([
+    const [view, quick, speed, lost] = await Promise.all([
       v4TodayFn({ data: { lang: context.shop.locale } }),
       v4QuickRepliesFn(),
       v4ReplySpeedFn(),
+      v4LostReportFn(),
     ]);
-    return { view, quick, speed };
+    return { view, quick, speed, lost };
   },
   component: V4TalksPage,
 });
 
 function V4TalksPage() {
-  const { view, quick, speed } = Route.useLoaderData();
+  const { view, quick, speed, lost } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   if (view.state !== "ready")
@@ -67,6 +70,7 @@ function V4TalksPage() {
         )}
       </div>
       {speed ? <SpeedCard speed={speed} /> : null}
+      {lost.connected ? <LostCard report={lost.report} /> : null}
       {quick.connected ? <QuickCard replies={quick.replies} /> : null}
     </>
   );
@@ -90,6 +94,82 @@ function SpeedCard({ speed }: { speed: ReplySpeed }) {
                 .replace("{slow}", String(speed.over10s))}
         </p>
         <p className="mt-1 text-sm text-muted">{t("speedHint")}</p>
+      </Card>
+    </div>
+  );
+}
+
+/** «Почему не купили» (070): до трёх причин недели с советом; разбор — с баланса ИИ. */
+function LostCard({ report }: { report: LostReport | null }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const lang = (["ru", "kk", "en", "uz"] as const).find((l) => l === shop.locale) ?? "ru";
+  const canRun = roleAllows(shop.role, "admin");
+  const [note, setNote] = useState<string | null>(null);
+  const run = useAction(async () => {
+    const r = await v4LostReasonsFn({ data: { lang } });
+    if (r.ok) {
+      setNote(null);
+      await router.invalidate();
+    } else
+      setNote(
+        r.code === "parked"
+          ? t("lostAiOff")
+          : r.code === "no_talks"
+            ? t("lostNoTalks")
+            : r.code === "wallet_empty"
+              ? t("lostWallet")
+              : r.code,
+      );
+  });
+  return (
+    <div className="mt-4">
+      <Card title={t("lostTitle")}>
+        <p className="text-sm text-muted">{t("lostHint")}</p>
+        {report ? (
+          <>
+            <p className="mt-2 text-sm">
+              {t("lostWeek")
+                .replace(
+                  "{week}",
+                  new Date(report.weekStart).toLocaleDateString(intlLocale(shop.locale)),
+                )
+                .replace("{n}", String(report.talks))}
+            </p>
+            {report.reasons.length ? (
+              <ol className="mt-1 list-decimal pl-5 text-sm">
+                {report.reasons.map((r, n) => (
+                  <li key={n}>
+                    {r.reason}
+                    {r.fix ? (
+                      <span className="text-muted">
+                        {" "}
+                        — {t("lostFix")}: {r.fix}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-1 text-sm text-muted">{t("lostNone")}</p>
+            )}
+          </>
+        ) : null}
+        {canRun ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={run.busy}
+              onClick={() => void run.run().catch(() => {})}
+            >
+              {t("lostRun")}
+            </button>
+            {note ? <span className="text-sm text-muted">{note}</span> : null}
+          </div>
+        ) : null}
+        <ErrorBox error={run.error} />
       </Card>
     </div>
   );
