@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { v4AttentionCloseFn, v4AttentionFn } from "@/app/operator/v4-attention.functions";
+import { V4OperatorAssistantBox } from "@/app/operator/v4-assistant-box";
 import { Badge, Card, Empty, PageTitle } from "@/app/ui";
 import {
   caseButtons,
@@ -103,6 +104,9 @@ function V4AttentionPage() {
         title="Внимание (v4)"
         subtitle="Дела, поднятые оператору, и светофор магазинов новой версии"
       />
+      <div className="mb-4">
+        <V4OperatorAssistantBox />
+      </div>
       <Card title="Сигналы">
         {signals.length === 0 ? (
           <Empty>Сигналов нет.</Empty>

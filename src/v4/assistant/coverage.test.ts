@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ASSISTANT_ACTIONS } from "./actions";
+import { OPERATOR_ACTIONS } from "./operator";
 
 /**
  * План 2А.4: каждая функция панели v4 — действие помощника. Новая функция
@@ -71,5 +72,32 @@ describe("помощник покрывает панель v4", () => {
       expect(COVERED[f]).toBeUndefined();
       expect(fns.has(f)).toBe(true);
     }
+  });
+});
+
+/** Пульт оператора v4: каждая функция — действие помощника оператора. */
+const OPERATOR_COVERED: Record<string, string> = {
+  v4MoneyFn: "money",
+  v4QueueFn: "queue",
+  v4AttentionFn: "attention",
+  v4AttentionCloseFn: "close_case",
+  v4ClientCardFn: "client_card",
+};
+const OPERATOR_SELF = new Set(["v4OperatorAssistantFn"]);
+
+describe("помощник оператора покрывает пульт v4", () => {
+  it("каждая функция пульта v4 — действие помощника оператора", () => {
+    const dir = "src/app/operator";
+    const fns = readdirSync(dir)
+      .filter((f) => /^v4-.*\.functions\.ts$/.test(f))
+      .flatMap((f) =>
+        [
+          ...readFileSync(join(dir, f), "utf8").matchAll(/^export const (\w+) = createServerFn/gm),
+        ].map((m) => m[1]!),
+      )
+      .filter((f) => !OPERATOR_SELF.has(f));
+    expect(fns.filter((f) => !OPERATOR_COVERED[f])).toEqual([]);
+    const names = new Set(OPERATOR_ACTIONS.map((a) => a.name));
+    for (const action of Object.values(OPERATOR_COVERED)) expect(names.has(action)).toBe(true);
   });
 });
