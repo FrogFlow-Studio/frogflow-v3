@@ -13,6 +13,7 @@ import { listProducts, touchBuyer } from "../core/platform";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
 import { trackingOf } from "../core/tracking";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
+import { productLinks, type RelatedProduct } from "../seller/product-links";
 import {
   cartCard,
   catalogCard,
@@ -231,6 +232,16 @@ async function catalog(
   );
 }
 
+/** «С этим берут» (064). Функции ещё нет в базе — карточка без допродажи, не сбой. */
+async function relatedOf(db: V4Db, botId: string, productId: string): Promise<RelatedProduct[]> {
+  try {
+    return await productLinks(db, botId, productId);
+  } catch (e) {
+    if (e instanceof Error && /PGRST202|Could not find the function/i.test(e.message)) return [];
+    throw e;
+  }
+}
+
 async function photoUrl(
   db: V4Db,
   botId: string,
@@ -270,6 +281,7 @@ async function openProduct(
   input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
+  const related = await relatedOf(db, input.botId, input.productId);
   return show(
     input.channel,
     input.memory,
@@ -280,6 +292,7 @@ async function openProduct(
       offerId: made.offer.offerId,
       lang,
       productId: input.productId,
+      related,
       ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
     }),
@@ -391,6 +404,7 @@ async function place(
     const item = pressed.offer.items[0];
     const lang = input.memory.draft.lang ?? "ru";
     const photo = item ? await photoUrl(db, input.botId, item.productId, input.appUrl) : undefined;
+    const related = item ? await relatedOf(db, input.botId, item.productId) : [];
     return show(
       input.channel,
       input.memory,
@@ -400,6 +414,7 @@ async function place(
         currency: pressed.offer.currency,
         offerId: pressed.offer.offerId,
         lang,
+        related,
         ...(item ? { productId: item.productId } : {}),
         ...(photo ? { photoUrl: photo } : {}),
         ...(input.shopBase ? { shopBase: input.shopBase } : {}),

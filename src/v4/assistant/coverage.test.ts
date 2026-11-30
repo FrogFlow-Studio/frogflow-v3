@@ -31,6 +31,8 @@ const COVERED: Record<string, string> = {
   v4SaveOrderViewFn: "save_order_view",
   v4DeleteOrderViewFn: "delete_order_view",
   v4RemindUnpaidFn: "remind_unpaid",
+  v4ProductLinksFn: "product_links",
+  v4SetProductLinksFn: "set_product_links",
   v4OfferToCaseFn: "offer_to_case",
   v4NoteFn: "note_case",
   v4BuyerCardFn: "buyer_card",
