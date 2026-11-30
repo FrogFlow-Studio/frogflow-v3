@@ -127,10 +127,13 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   {
     name: "list_orders",
     description:
-      "Последние заказы (до 20) с фильтром: all — все, unpaid — ждут оплаты, ship — оплачены и надо отправить, done — выполнены, closed — отменены или просрочены.",
+      "Последние заказы (до 20) с фильтром: all — все, unpaid — ждут оплаты, ship — оплачены и надо отправить, done — выполнены, closed — отменены или просрочены; older_hours — только старше N часов.",
     input: {
       type: "object",
-      properties: { filter: { type: "string", enum: [...ORDER_FILTERS] } },
+      properties: {
+        filter: { type: "string", enum: [...ORDER_FILTERS] },
+        older_hours: { type: "integer", minimum: 1, maximum: 720 },
+      },
     },
     minRole: "viewer",
     write: false,
@@ -138,7 +141,13 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       const filter = (ORDER_FILTERS as readonly string[]).includes(String(input.filter))
         ? (input.filter as OrderFilter)
         : "all";
-      const page = await ordersPage(ctx.db, ctx.botId, { filter, limit: 20 });
+      const older = num(input.older_hours);
+      const page = await ordersPage(ctx.db, ctx.botId, {
+        filter,
+        limit: 20,
+        olderHours:
+          older !== null && Number.isInteger(older) && older >= 1 && older <= 720 ? older : null,
+      });
       return { ok: true, data: { total: page.total, orders: page.rows } };
     },
   },
@@ -586,6 +595,126 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         by: `assistant:${ctx.actor}:undo`,
       });
       return r.ok;
+    },
+  },
+  {
+    name: "list_order_views",
+    description:
+      "Сохранённые виды заказов: id, имя, фильтр (all/unpaid/ship/done/closed) и «старше N часов».",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { listOrderViews } = await import("../seller/order-views");
+      return { ok: true, data: await listOrderViews(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "save_order_view",
+    description:
+      "Сохранить вид заказов: имя до 40 знаков, фильтр и, если нужно, «старше N часов» (1–720). То же имя — вид заменяется. До 20 видов.",
+    input: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        filter: { type: "string", enum: [...ORDER_FILTERS] },
+        older_hours: { type: "integer", minimum: 1, maximum: 720 },
+      },
+      required: ["name", "filter"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const name = str(input.name);
+      const filter = str(input.filter);
+      const older = input.older_hours == null ? null : num(input.older_hours);
+      if (!name || !filter || !(ORDER_FILTERS as readonly string[]).includes(filter))
+        return { ok: false, reason: "bad_input" };
+      const { listOrderViews, saveOrderView } = await import("../seller/order-views");
+      const before = (await listOrderViews(ctx.db, ctx.botId)).find((v) => v.name === name) ?? null;
+      const r = await saveOrderView(ctx.db, {
+        botId: ctx.botId,
+        name,
+        filter: filter as OrderFilter,
+        olderHours: older,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok ? { ok: true, data: { id: r.id }, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const { deleteOrderView, saveOrderView } = await import("../seller/order-views");
+      const b = e.before as { name?: unknown; filter?: unknown; olderHours?: unknown } | null;
+      if (b && str(b.name)) {
+        const filter = str(b.filter);
+        if (!filter || !(ORDER_FILTERS as readonly string[]).includes(filter)) return false;
+        const r = await saveOrderView(ctx.db, {
+          botId: ctx.botId,
+          name: str(b.name)!,
+          filter: filter as OrderFilter,
+          olderHours: typeof b.olderHours === "number" ? b.olderHours : null,
+          by: `assistant:${ctx.actor}:undo`,
+        });
+        return r.ok;
+      }
+      const id = str((e.output as { id?: unknown } | null)?.id);
+      return id ? deleteOrderView(ctx.db, ctx.botId, id) : false;
+    },
+  },
+  {
+    name: "delete_order_view",
+    description: "Удалить сохранённый вид заказов по id (откат вернёт его).",
+    input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const id = str(input.id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      const { deleteOrderView, listOrderViews } = await import("../seller/order-views");
+      const before = (await listOrderViews(ctx.db, ctx.botId)).find((v) => v.id === id);
+      if (!before) return { ok: false, reason: "not_found" };
+      const gone = await deleteOrderView(ctx.db, ctx.botId, id);
+      return gone
+        ? { ok: true, data: { deleted: true }, before }
+        : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { name?: unknown; filter?: unknown; olderHours?: unknown } | null;
+      const name = str(b?.name);
+      const filter = str(b?.filter);
+      if (!name || !filter || !(ORDER_FILTERS as readonly string[]).includes(filter)) return false;
+      const { saveOrderView } = await import("../seller/order-views");
+      const r = await saveOrderView(ctx.db, {
+        botId: ctx.botId,
+        name,
+        filter: filter as OrderFilter,
+        olderHours: typeof b?.olderHours === "number" ? b.olderHours : null,
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "remind_unpaid",
+    description:
+      "Напомнить об оплате всем покупателям, чьи заказы открыты и не оплачены дольше N часов (1–720). Каждому заказу — одно напоминание навсегда; повтор ничего не шлёт. Рассылка многим — только после «Да».",
+    input: {
+      type: "object",
+      properties: { older_hours: { type: "integer", minimum: 1, maximum: 720 } },
+      required: ["older_hours"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const older = num(input.older_hours);
+      if (older === null) return { ok: false, reason: "bad_input" };
+      const { remindUnpaid } = await import("../seller/order-views");
+      const r = await remindUnpaid(ctx.db, {
+        botId: ctx.botId,
+        olderHours: older,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok ? { ok: true, data: r.data } : { ok: false, reason: r.code };
     },
   },
   {

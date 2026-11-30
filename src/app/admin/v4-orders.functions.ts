@@ -13,6 +13,7 @@ export const v4OrdersFn = createServerFn({ method: "GET" })
       .object({
         filter: z.enum(ORDER_FILTERS),
         no: z.number().int().positive().nullable(),
+        older: z.number().int().min(1).max(720).nullable().default(null),
         after: z
           .object({ at: z.string().datetime({ offset: true }), id: z.string().uuid() })
           .nullable(),

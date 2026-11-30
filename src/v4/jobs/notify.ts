@@ -92,6 +92,12 @@ const T = {
     en: "🛒 You picked: {items} — {total} in total. To place the order, press «Buy» on the card above or type «catalog».",
     uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
   },
+  payRemind: {
+    ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
+    kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
+    en: "Order №{no} is awaiting payment: {due} left. If you have a question or changed your mind, message us here.",
+    uz: "№{no} buyurtma to'lovni kutmoqda: qolgani {due}. Savolingiz bo'lsa yoki fikringiz o'zgargan bo'lsa, bizga shu yerda yozing.",
+  },
 } satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
 
@@ -121,6 +127,12 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const total =
       `${(Number(n.params.total_minor ?? 0) / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
     return T.cartNudge[lang].replace("{items}", shown).replace("{total}", total);
+  }
+  if (n.kind === "pay_remind") {
+    const no = n.params.order_no != null ? String(n.params.order_no) : "";
+    const due =
+      `${(Number(n.params.due_minor ?? 0) / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
+    return no ? T.payRemind[lang].replace("{no}", no).replace("{due}", due) : null;
   }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
