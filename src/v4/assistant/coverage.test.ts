@@ -44,6 +44,7 @@ const COVERED: Record<string, string> = {
   v4LostReportFn: "lost_report",
   v4LostReasonsFn: "lost_talks",
   v4FirstWeekFn: "first_week",
+  v4StockForecastFn: "stock_forecast",
   // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
   v4TranslateProductFn: "set_product_text",
   v4SaveProductTextFn: "set_product_text",

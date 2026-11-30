@@ -1155,6 +1155,27 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "stock_forecast",
+    description:
+      "Прогноз «кончается»: по продажам за days дней (7..90, по умолчанию 28) — на сколько дней хватит остатка у каждого товара со складом (days_left, отсортировано: скоро кончится — первым). Товаров без продаж в окне нет.",
+    input: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 7, maximum: 90 } },
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const days = num(input.days);
+      if (days !== null && (!Number.isInteger(days) || days < 7 || days > 90))
+        return { ok: false, reason: "bad_input" };
+      const { stockForecast } = await import("../seller/stock-forecast");
+      return {
+        ok: true,
+        data: await stockForecast(ctx.db, ctx.botId, days !== null ? { days } : {}),
+      };
+    },
+  },
+  {
     name: "first_week",
     description:
       "Мастер «первые 7 дней»: какой день магазина, шаги до первой продажи (анкета, товар, способ оплаты, первый разговор, первый заказ, первая оплата) — сделан или нет, следующий шаг и подсказка к нему. Веди продавца по шагам по одному.",
