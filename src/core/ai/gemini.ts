@@ -253,7 +253,11 @@ export function geminiError(status: number, text: string): Json {
  * `fetch` для клиента Anthropic SDK: POST …/v1/messages уходит в Gemini.
  * Прочие адреса (count_tokens и т. п.) — 404 в формате Anthropic.
  */
-export function geminiFetch(opts: { model: string; apiKey: string }): typeof fetch {
+export function geminiFetch(opts: {
+  model: string;
+  apiKey: string;
+  timeout?: number;
+}): typeof fetch {
   const id = geminiModelId(opts.model);
   return async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -282,7 +286,10 @@ export function geminiFetch(opts: { model: string; apiKey: string }): typeof fet
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": opts.apiKey },
       body: JSON.stringify(toGeminiRequest(body)),
-      signal: init.signal ?? null,
+      signal: AbortSignal.any([
+        AbortSignal.timeout(opts.timeout ?? 30_000),
+        ...(init.signal ? [init.signal] : []),
+      ]),
     });
     const text = await res.text();
     if (!res.ok) return json(res.status, geminiError(res.status, text));

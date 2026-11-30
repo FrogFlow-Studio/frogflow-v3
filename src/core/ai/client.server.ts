@@ -67,7 +67,7 @@ export function aiClient({ apiKey, maxRetries, timeout }: ClientOpts): Anthropic
       maxRetries,
       timeout,
       baseURL: "https://gemini.invalid",
-      fetch: geminiFetch(gemini),
+      fetch: geminiFetch({ ...gemini, timeout }),
     });
   if (!viaGateway(apiKey)) return new Anthropic({ apiKey, maxRetries, timeout });
   return new Anthropic({
