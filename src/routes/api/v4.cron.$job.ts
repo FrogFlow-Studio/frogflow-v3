@@ -7,7 +7,7 @@ import { reportError } from "@/lib/errors";
 import { isV4CronJob } from "@/v4/jobs/cron.server";
 
 /**
- * Крон v4: /api/v4/cron/tick | jobs | notify-now | notify-digest. Только
+ * Крон v4: /api/v4/cron/tick | jobs | notify-now | notify-digest | vip-count | morning. Только
  * магазины с served_by = "v4" (app/v4/cron.server). В расписании не стоит:
  * включается в день первого переезда.
  */

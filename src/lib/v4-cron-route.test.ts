@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe("крон v4", () => {
-  for (const job of ["tick", "jobs", "notify-now", "notify-digest"])
+  for (const job of ["tick", "jobs", "notify-now", "notify-digest", "morning"])
     it(`${job}: только магазин v4, клиенты v1, v2 и без отметки — нет`, async () => {
       const res = await call(job);
       expect(res.status).toBe(200);
