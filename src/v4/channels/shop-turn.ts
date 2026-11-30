@@ -14,6 +14,7 @@ import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from ".
 import { trackingOf } from "../core/tracking";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import { productLinks, type RelatedProduct } from "../seller/product-links";
+import { localTitles } from "../seller/product-texts";
 import {
   cartCard,
   catalogCard,
@@ -221,23 +222,60 @@ async function catalog(
     memory.listedAt = Date.now();
     delete memory.listHinted;
   }
+  const names = await localNames(
+    db,
+    botId,
+    products.map((p) => p.id),
+    memory.draft.lang,
+  );
   return show(
     channel,
     memory,
     catalogCard({
-      items: products.map((p) => ({ id: p.id, title: p.title })),
+      items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
       page,
       lang: memory.draft.lang ?? "ru",
     }),
   );
 }
 
-/** «С этим берут» (064). Функции ещё нет в базе — карточка без допродажи, не сбой. */
-async function relatedOf(db: V4Db, botId: string, productId: string): Promise<RelatedProduct[]> {
+const NO_FN = /PGRST202|Could not find the function/i;
+
+/** «С этим берут» (064) на языке покупателя. Функции ещё нет в базе — без допродажи, не сбой. */
+async function relatedOf(
+  db: V4Db,
+  botId: string,
+  productId: string,
+  lang: string | null | undefined,
+): Promise<RelatedProduct[]> {
+  let related: RelatedProduct[];
   try {
-    return await productLinks(db, botId, productId);
+    related = await productLinks(db, botId, productId);
   } catch (e) {
-    if (e instanceof Error && /PGRST202|Could not find the function/i.test(e.message)) return [];
+    if (e instanceof Error && NO_FN.test(e.message)) return [];
+    throw e;
+  }
+  const names = await localNames(
+    db,
+    botId,
+    related.map((r) => r.id),
+    lang,
+  );
+  return related.map((r) => ({ id: r.id, title: names.get(r.id) ?? r.title }));
+}
+
+/** Названия на языке покупателя (065). Языка нет или функции ещё нет — исходные. */
+async function localNames(
+  db: V4Db,
+  botId: string,
+  ids: string[],
+  lang: string | null | undefined,
+): Promise<Map<string, string>> {
+  if (!lang || ids.length === 0) return new Map();
+  try {
+    return await localTitles(db, botId, ids, lang);
+  } catch (e) {
+    if (e instanceof Error && NO_FN.test(e.message)) return new Map();
     throw e;
   }
 }
@@ -281,12 +319,13 @@ async function openProduct(
   input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
-  const related = await relatedOf(db, input.botId, input.productId);
+  const related = await relatedOf(db, input.botId, input.productId, input.memory.draft.lang);
+  const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
   return show(
     input.channel,
     input.memory,
     productCard({
-      title: item?.title ?? "",
+      title: local.get(input.productId) ?? item?.title ?? "",
       totalMinor: made.offer.totalMinor,
       currency: made.offer.currency,
       offerId: made.offer.offerId,
@@ -404,12 +443,15 @@ async function place(
     const item = pressed.offer.items[0];
     const lang = input.memory.draft.lang ?? "ru";
     const photo = item ? await photoUrl(db, input.botId, item.productId, input.appUrl) : undefined;
-    const related = item ? await relatedOf(db, input.botId, item.productId) : [];
+    const related = item ? await relatedOf(db, input.botId, item.productId, lang) : [];
+    const local = item
+      ? await localNames(db, input.botId, [item.productId], lang)
+      : new Map<string, string>();
     return show(
       input.channel,
       input.memory,
       productCard({
-        title: item?.title ?? "",
+        title: (item && local.get(item.productId)) ?? item?.title ?? "",
         totalMinor: pressed.offer.totalMinor,
         currency: pressed.offer.currency,
         offerId: pressed.offer.offerId,

@@ -33,6 +33,10 @@ const COVERED: Record<string, string> = {
   v4RemindUnpaidFn: "remind_unpaid",
   v4ProductLinksFn: "product_links",
   v4SetProductLinksFn: "set_product_links",
+  v4ProductTextsFn: "product_texts",
+  // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
+  v4TranslateProductFn: "set_product_text",
+  v4SaveProductTextFn: "set_product_text",
   v4OfferToCaseFn: "offer_to_case",
   v4NoteFn: "note_case",
   v4BuyerCardFn: "buyer_card",

@@ -2,6 +2,11 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
 import {
+  v4ProductTextsFn,
+  v4SaveProductTextFn,
+  v4TranslateProductFn,
+} from "@/app/admin/v4-texts.functions";
+import {
   v4AddLessonFn,
   v4SaveProductFn,
   v4StockFn,
@@ -12,6 +17,7 @@ import { panelT } from "@/v4/screens/panel-texts";
 import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
+import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
 
 function minorOf(raw: string): number | null {
   const n = Number(raw.replace(",", "."));
@@ -155,6 +161,7 @@ export function V4ProductDesk({
           lang={lang}
         />
       ) : null}
+      {current ? <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} /> : null}
       {current?.trackStock ? <StockBox productId={current.id} lang={lang} /> : null}
       {current?.kind === "club" ? (
         <LessonBox
@@ -368,6 +375,118 @@ function LinksBox({
       </button>
       {note ? <span className="ml-2 text-sm text-muted">{note}</span> : null}
       <ErrorBox error={act.error} />
+    </form>
+  );
+}
+
+const LANG_NAME: Record<TextLang, string> = {
+  ru: "Русский",
+  kk: "Қазақша",
+  en: "English",
+  uz: "O‘zbekcha",
+};
+type TextRow = { title: string; description: string };
+const emptyRows = (): Record<TextLang, TextRow> => ({
+  ru: { title: "", description: "" },
+  kk: { title: "", description: "" },
+  en: { title: "", description: "" },
+  uz: { title: "", description: "" },
+});
+
+/** Перевод карточки (065): 4 языка, черновик ИИ по кнопке, сохраняет продавец. */
+function TextsBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [rows, setRows] = useState(emptyRows);
+  const [connected, setConnected] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductTextsFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      const next = emptyRows();
+      for (const x of r.texts) next[x.lang] = { title: x.title, description: x.description ?? "" };
+      setRows(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const draft = useAction(async () => {
+    const r = await v4TranslateProductFn({ data: { productId } });
+    if (!r.ok) {
+      setNote(r.code === "parked" ? t("textsDraftOff") : r.code);
+      return;
+    }
+    const next = emptyRows();
+    for (const x of r.drafts) next[x.lang] = { title: x.title, description: x.description ?? "" };
+    setRows(next);
+    setNote(t("textsDraftReady"));
+  });
+  const save = useAction(async () => {
+    for (const l of TEXT_LANGS) {
+      const row = rows[l];
+      const r = await v4SaveProductTextFn({
+        data: {
+          productId,
+          lang: l,
+          title: row.title.trim(),
+          description: row.description.trim() || null,
+        },
+      });
+      if (!r.ok) {
+        setNote(`${LANG_NAME[l]}: ${r.code}`);
+        return;
+      }
+    }
+    setNote(t("saved"));
+  });
+  if (!connected) return null;
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("textsTitle")}</p>
+      <p className="text-xs text-muted">{t("textsHint")}</p>
+      {TEXT_LANGS.map((l) => (
+        <div key={l} className="grid gap-1">
+          <input
+            className="input"
+            value={rows[l].title}
+            maxLength={200}
+            aria-label={`${LANG_NAME[l]}: ${t("productTitle")}`}
+            placeholder={`${LANG_NAME[l]}: ${t("productTitle")}`}
+            onChange={(e) => setRows({ ...rows, [l]: { ...rows[l], title: e.target.value } })}
+          />
+          <textarea
+            className="input min-h-12"
+            value={rows[l].description}
+            maxLength={4000}
+            aria-label={`${LANG_NAME[l]}: ${t("productAbout")}`}
+            placeholder={`${LANG_NAME[l]}: ${t("productAbout")}`}
+            onChange={(e) => setRows({ ...rows, [l]: { ...rows[l], description: e.target.value } })}
+          />
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={draft.busy}
+          onClick={() => void draft.run().catch(() => {})}
+        >
+          {t("textsDraft")}
+        </button>
+        <button type="submit" className="btn-secondary" disabled={save.busy}>
+          {t("textsSave")}
+        </button>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={draft.error ?? save.error} />
     </form>
   );
 }
