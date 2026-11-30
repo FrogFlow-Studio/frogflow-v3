@@ -800,6 +800,18 @@ export const PANEL_TEXTS = {
   },
   clubChatSave: { ru: "Сохранить чат", kk: "Чатты сақтау", en: "Save chat", uz: "Chatni saqlash" },
   streamChat: { ru: "Чат потока", kk: "Ағын чаты", en: "Stream chat", uz: "Oqim chati" },
+  forecastTitle: {
+    ru: "Скоро закончится",
+    kk: "Жақында таусылады",
+    en: "Running out soon",
+    uz: "Tez orada tugaydi",
+  },
+  forecastHint: {
+    ru: "Прогноз по продажам за 28 дней: закажите заранее, чтобы не терять покупателей.",
+    kk: "28 күндік сатылым бойынша болжам: сатып алушыларды жоғалтпау үшін алдын ала тапсырыс беріңіз.",
+    en: "Forecast from the last 28 days of sales: reorder early so you don't lose buyers.",
+    uz: "28 kunlik sotuv boʻyicha prognoz: xaridorlarni yoʻqotmaslik uchun oldindan buyurtma bering.",
+  },
   firstTitle: {
     ru: "Первые 7 дней · день {day}",
     kk: "Алғашқы 7 күн · {day}-күн",
