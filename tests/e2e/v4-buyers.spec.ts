@@ -60,3 +60,27 @@ test("Ctrl+K v4: товар по названию ведёт в каталог v
   await expect(page).toHaveURL(/\/admin\/v4-catalog$/);
   expect(errors).toEqual([]);
 });
+
+/** Тихие часы (057): продавец ставит 22 → 8 на странице «ИИ-продавец (v4)», после перезагрузки они на месте. */
+test("тихие часы v4: сохраняются и видны после перезагрузки", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-seller");
+  await expect(page.getByText("Тихие часы и отпуск", { exact: true })).toBeVisible();
+  await page.getByLabel("Тишина с (час)", { exact: true }).selectOption("22");
+  await page.getByLabel("до (час)", { exact: true }).selectOption("8");
+  // Карточка тихих часов стоит над анкетой: её «Сохранить» — первая на странице.
+  await page.getByRole("button", { name: "Сохранить", exact: true }).first().click();
+  await expect(page.getByText("Сохранено.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Тишина с (час)", { exact: true })).toHaveValue("22");
+  await expect(page.getByLabel("до (час)", { exact: true })).toHaveValue("8");
+  expect(errors).toEqual([]);
+});

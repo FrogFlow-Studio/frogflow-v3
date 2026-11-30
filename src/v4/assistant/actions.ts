@@ -547,6 +547,60 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "set_quiet_hours",
+    description:
+      "Тихие часы и отпуск продавца: в тихие часы (час «с» и «до» по поясу магазина, 0–23, через полночь можно) и до даты отпуска включительно уведомления продавцу ждут в очереди, утренняя сводка тоже. null — выключить.",
+    input: {
+      type: "object",
+      properties: {
+        quiet_from: { type: ["integer", "null"] },
+        quiet_to: { type: ["integer", "null"] },
+        away_until: { type: ["string", "null"], description: "ГГГГ-ММ-ДД" },
+      },
+    },
+    minRole: "admin",
+    write: true,
+    run: async (ctx, input) => {
+      const { readSellerQuiet, saveSellerQuiet } = await import("../seller/quiet");
+      const before = await readSellerQuiet(ctx.db, ctx.botId);
+      const int = (v: unknown) => (typeof v === "number" ? v : null);
+      const r = await saveSellerQuiet(ctx.db, ctx.botId, {
+        quietFrom: int(input.quiet_from),
+        quietTo: int(input.quiet_to),
+        awayUntil: typeof input.away_until === "string" ? input.away_until : null,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { saved: true },
+            before: before
+              ? {
+                  quiet_from: before.quietFrom,
+                  quiet_to: before.quietTo,
+                  away_until: before.awayUntil,
+                }
+              : null,
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as {
+        quiet_from?: unknown;
+        quiet_to?: unknown;
+        away_until?: unknown;
+      } | null;
+      if (!b) return false;
+      const { saveSellerQuiet } = await import("../seller/quiet");
+      const int = (v: unknown) => (typeof v === "number" ? v : null);
+      const r = await saveSellerQuiet(ctx.db, ctx.botId, {
+        quietFrom: int(b.quiet_from),
+        quietTo: int(b.quiet_to),
+        awayUntil: typeof b.away_until === "string" ? b.away_until : null,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "buyer_card",
     description:
       "Карточка покупателя Telegram по его числовому id: сколько заказов, заблокирован ли, язык, канал.",

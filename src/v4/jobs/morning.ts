@@ -118,6 +118,8 @@ export type MorningReport = {
   failed: number;
   unknown: number;
   notDue: number;
+  /** Тихие часы или отпуск продавца (057): день не занят, сводка придёт позже или после отпуска. */
+  held: number;
   skippedBudget: number;
 };
 
@@ -140,6 +142,7 @@ export async function runMorning(deps: {
     failed: 0,
     unknown: 0,
     notDue: 0,
+    held: 0,
     skippedBudget: 0,
   };
   for (const botId of deps.botIds) {
@@ -148,10 +151,18 @@ export async function runMorning(deps: {
       r.skippedBudget++;
       continue;
     }
+    const when = new Date(now()).toISOString();
+    if (
+      (await deps.db.call("seller_quiet", { p_bot_id: botId, p_now: when }))[0]?.seller_quiet ===
+      true
+    ) {
+      r.held++;
+      continue;
+    }
     const raw = (
       await deps.db.call("claim_morning", {
         p_bot_id: botId,
-        p_now: new Date(now()).toISOString(),
+        p_now: when,
       })
     )[0]?.claim_morning as Record<string, unknown> | null | undefined;
     if (!raw) {
