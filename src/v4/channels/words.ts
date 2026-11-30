@@ -62,6 +62,13 @@ const REORDER: RegExp[] = [
   /^(?:same as (?:last time|before)|repeat (?:my |the )?(?:last )?order|(?:the )?same again)(?:\s+please)?$/,
 ];
 
+/** Метки «#кпп» в реплике покупателя, без решётки, в нижнем регистре. */
+export function hashTags(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/#([\p{L}\p{N}_-]{2,40})/gu)) out.add(m[1]!.toLowerCase());
+  return [...out];
+}
+
 /** «Как в прошлый раз» — повторить последний оплаченный заказ. */
 export function isReorderWord(text: string): boolean {
   const t = norm(text.replace(/[ʻ'‘`’]/g, ""));

@@ -314,6 +314,21 @@ export function catalogCard(input: {
   return { screen: "catalog", text: lines.join("\n"), buttons };
 }
 
+const FOUND: L = { ru: "Нашлось:", kk: "Табылды:", en: "Found:", uz: "Topildi:" };
+
+/**
+ * Выдача поиска или метки «#кпп»: все найденные списком с номерами и кнопка на
+ * каждый. Листать здесь нечего: «Далее» каталога листает весь каталог, а не выдачу.
+ */
+export function foundCard(input: { items: CatalogItem[]; lang?: string }): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  return {
+    screen: "catalog",
+    text: [FOUND[l], ...input.items.map((it, i) => `${i + 1}. ${it.title}`)].join("\n"),
+    buttons: input.items.map((it) => ({ label: it.title, data: `open:${it.id}` })),
+  };
+}
+
 /** Строка «что покупаем»: товар(ы) и сумма — над первым шагом оформления. */
 export function offerHeadLine(titles: string[], totalMinor: number, currency: string): string {
   return `${titles.join(", ")} — ${money(totalMinor, currency)}`;

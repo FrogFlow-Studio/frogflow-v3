@@ -430,6 +430,40 @@ const PROBES: Record<string, Probe> = {
       return out.length === 1 && out[0]!.text.includes("Jami") && !out[0]!.text.includes("Итого");
     },
   },
+  "tag-keyword": {
+    title: "«#кпп» в фразе открывает товар с этой меткой в ключевых словах",
+    note: "v4: products_by_tag (052) — слово целиком, без регистра и решётки",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      const out = await r.say({ kind: "text", text: "Здравствуйте. Хочу приобрести #кпп" });
+      const caps = await room("whatsapp", nextChat()).say({ kind: "text", text: "#КРАСКИ" });
+      return (
+        out.length === 1 &&
+        out[0]!.text.includes("Тетрадь") &&
+        !out[0]!.text.includes("Палитра") &&
+        caps.length === 1 &&
+        caps[0]!.text.includes("Палитра")
+      );
+    },
+  },
+  "tag-several": {
+    title: "метка у двух товаров — оба списком с номерами",
+    note: "v4: выдача метки списком «1. … 2. …» с кнопкой на каждый",
+    run: async () => {
+      const out = await room("instagram", nextChat()).say({ kind: "text", text: "Хочу #набор" });
+      return (
+        out.length === 1 &&
+        /1\. (Палитра|Тетрадь)/.test(out[0]!.text) &&
+        /2\. (Палитра|Тетрадь)/.test(out[0]!.text)
+      );
+    },
+  },
+  "tag-part": {
+    title: "часть слова метки не подходит — бот молчит",
+    note: "v4: «#кп» не совпадает с «кпп»",
+    run: async () =>
+      (await room("instagram", nextChat()).say({ kind: "text", text: "Хочу #кп" })).length === 0,
+  },
   "repeat-buy": {
     title: "«Купить» по уже оформленному нажато четыре раза одновременно — заказ один",
     note: "v4: память покупателя под условием версии, заказ по оферте один",
@@ -608,10 +642,14 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   if (p === "duplicate-update") return { probe: "duplicate-update" };
   if (/^search/.test(p)) return { probe: "search" };
   if (p === "catalog-word" || p === "how-to-buy-shows-catalog") return { probe: "catalog-word" };
-  if (/^tag-keyword/.test(p))
+  if (p === "tag-keyword" || p === "tag-keyword-case") return { probe: "tag-keyword" };
+  if (p === "tag-keyword-several") return { probe: "tag-several" };
+  if (p === "tag-keyword-part") return { probe: "tag-part" };
+  if (p === "tag-keyword-bare")
     return {
-      missing: "метки «#кпп» по ключевым словам товара в v4 нет (только ключ воронки целиком)",
+      na: "слово без решётки в v4 ищется по названию товара (решение экзамена 29.11), строгого режима v3 нет",
     };
+  if (/^tag-keyword/.test(p)) return { missing: "вариант метки не разобран" };
   if (p === "codes") return { probe: "cart-numbers" };
   if (p === "cart-header") return { probe: "cart-lang" };
   if (/^cancel-keeps-cart$|^list-words-hint/.test(p))
@@ -659,8 +697,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   return { missing: "не разобран" };
 }
 
-/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа). Меньше — откат. */
-const PASSED_FLOOR = 113;
+/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп»). Меньше — откат. */
+const PASSED_FLOOR = 122;
 
 beforeAll(async () => {
   pg = await v4Db();
@@ -688,6 +726,15 @@ beforeAll(async () => {
   if (!a.ok || !b.ok) throw new Error("товар");
   palitra = a.value;
   notebook = b.value;
+  // Ключевые слова продавца для меток «#кпп» (как у AATeach): фраза, решётка, общее слово.
+  await pg.query("update v4.products set keywords = $2 where id = $1", [
+    b.value,
+    ["кпп, план", "набор"],
+  ]);
+  await pg.query("update v4.products set keywords = $2 where id = $1", [
+    a.value,
+    ["#краски", "набор"],
+  ]);
 }, 60_000);
 afterAll(async () => pg?.close());
 

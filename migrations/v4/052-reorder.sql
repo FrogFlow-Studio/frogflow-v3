@@ -26,3 +26,30 @@ $$;
 
 revoke all on function v4.last_paid_products(uuid, uuid) from public, anon, authenticated;
 grant execute on function v4.last_paid_products(uuid, uuid) to service_role, tenant_bot;
+
+-- Метка «#кпп» (AATeach 07.10, 10 золотых диалогов v3): действующие товары, у которых
+-- в ключевых словах есть это слово целиком. Ключевое слово может быть фразой
+-- («пазлы кпп») или с решёткой («#кпп»); регистр не важен. По порядку названия и id.
+create or replace function v4.products_by_tag(p_bot_id uuid, p_tag text)
+returns jsonb
+language sql stable security invoker set search_path = v4, pg_temp as $$
+  with t as (select lower(btrim(ltrim(btrim(coalesce(p_tag, '')), '#'))) tag),
+  hits as (
+    select p.id, p.title from v4.products p, t
+    where p.bot_id = p_bot_id and p.status = 'active' and t.tag <> ''
+      and exists (
+        select 1 from unnest(p.keywords) k,
+          regexp_split_to_table(lower(k), '[\s,;]+') w
+        where ltrim(w, '#') = t.tag)
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title) order by title, id),
+                  '[]'::jsonb)
+  from hits
+$$;
+
+revoke all on function v4.products_by_tag(uuid, text) from public, anon, authenticated;
+grant execute on function v4.products_by_tag(uuid, text) to service_role, tenant_bot;
+
+-- Проверка (должно вернуть две строки):
+--   select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--   where n.nspname = 'v4' and proname in ('last_paid_products', 'products_by_tag');

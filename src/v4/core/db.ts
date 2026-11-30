@@ -123,6 +123,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "peek_offer",
   "product_details",
   "product_photos",
+  "products_by_tag",
   "record_incoming",
   "save_funnel",
   "seller_context",

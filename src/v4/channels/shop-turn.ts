@@ -16,6 +16,7 @@ import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import {
   cartCard,
   catalogCard,
+  foundCard,
   offerHeadLine,
   deliverPlan,
   orderCard,
@@ -35,6 +36,7 @@ import {
   isHumanCallWord,
   isPaidReport,
   isReorderWord,
+  hashTags,
   languageWord,
   NO_REORDER,
   pickNumbers,
@@ -483,6 +485,36 @@ function langKey(memory: ShopMemory): CardLang {
 }
 
 /** Короткая реплика — поиск по названию: один товар открывается, несколько — списком. */
+/**
+ * «Хочу приобрести #кпп»: товар, у которого метка в ключевых словах. Один —
+ * карточка товара, несколько — список с номерами. Нет совпадения — null.
+ */
+async function byTag(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  const found = new Map<string, string>();
+  for (const tag of hashTags(text)) {
+    const rows = await db.call("products_by_tag", { p_bot_id: input.botId, p_tag: tag });
+    const list = rows[0]?.products_by_tag;
+    if (Array.isArray(list))
+      for (const p of list as Array<{ id: unknown; title: unknown }>)
+        found.set(String(p.id), String(p.title));
+  }
+  if (found.size === 0) return null;
+  if (found.size === 1) return openProduct(db, { ...input, productId: [...found.keys()][0]! });
+  return show(
+    input.channel,
+    memory,
+    foundCard({
+      items: [...found].map(([id, title]) => ({ id, title })),
+      lang: memory.draft.lang ?? "ru",
+    }),
+  );
+}
+
 async function search(
   db: V4Db,
   input: Omit<Parameters<typeof openProduct>[1], "productId">,
@@ -496,15 +528,12 @@ async function search(
   );
   if (hits.length === 0) return null;
   if (hits.length === 1) return openProduct(db, { ...input, productId: hits[0]!.id });
-  memory.page = 0;
   return show(
     input.channel,
     memory,
-    catalogCard({
+    foundCard({
       items: hits.map((p) => ({ id: p.id, title: p.title })),
-      page: 0,
       lang: memory.draft.lang ?? "ru",
-      many: false,
     }),
   );
 }
@@ -738,6 +767,8 @@ export async function shopTurn(
     }
     if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
     if (isReorderWord(text)) return reorder(db, input, memory);
+    const tagged = await byTag(db, input, memory, text);
+    if (tagged) return tagged;
     if (memory.orderId) {
       const promo = await typedPromo(db, input.botId, memory, text, input.channel);
       if (promo) return promo;
