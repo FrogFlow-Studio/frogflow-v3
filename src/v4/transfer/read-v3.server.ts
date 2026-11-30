@@ -5,6 +5,8 @@ import { pageAll } from "@/core/db/page";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import type { V3Snapshot } from "./plan";
+import type { V3Promo } from "./shop-carry";
+import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
 
 /**
  * Снимок v3 для переноса (Спецификация, раздел 3): анкета и знания
@@ -139,4 +141,49 @@ export async function readV3Snapshot(
     histories,
     blockedTelegramIds: blocked.map((b) => String(b.telegram_id)),
   };
+}
+
+/**
+ * Промокоды v3 для второй описи. Все строки магазина (и выключенные, и
+ * истёкшие: опись называет их в «проверить»). Сбой чтения — сбой, не «пусто».
+ */
+export async function readV3Promos(ctx: Pick<TenantContext, "db">): Promise<V3Promo[]> {
+  const rows = await pageAll<{
+    id: string;
+    code: string;
+    discount_type: string;
+    discount_value: number;
+    max_uses: number | null;
+    used_count: number;
+    valid_until: string | null;
+    is_active: boolean;
+  }>(
+    (from, to) =>
+      ctx.db
+        .from("promo_codes")
+        .select(
+          "id, code, discount_type, discount_value, max_uses, used_count, valid_until, is_active",
+        )
+        .order("id")
+        .range(from, to),
+    "перенос v3: promo_codes",
+  );
+  const { data, error } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", PROMO_ONCE_KEY)
+    .maybeSingle();
+  if (error) throw serverFailure("перенос v3: promo_once_per_buyer");
+  const once = new Set(parsePromoOnce(data?.value));
+  return rows.map((r) => ({
+    id: String(r.id),
+    code: r.code,
+    type: r.discount_type,
+    value: Number(r.discount_value),
+    maxUses: r.max_uses,
+    usedCount: Number(r.used_count ?? 0),
+    validUntil: r.valid_until,
+    isActive: r.is_active,
+    oncePerBuyer: once.has(String(r.id)),
+  }));
 }

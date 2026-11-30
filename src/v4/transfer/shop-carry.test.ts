@@ -3,7 +3,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addLesson, saveProduct, touchBuyer } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
-import { applyShopCarry, planShopCarry, type ShopSnapshot } from "./shop-carry";
+import { applyShopCarry, planShopCarry, type ShopSnapshot, type V3Promo } from "./shop-carry";
 
 const A = "ffffffff-0000-4000-8000-0000000000f6";
 
@@ -22,13 +22,14 @@ describe("вторая опись переноса", () => {
       openOrders: [],
       stock: [],
       discounts: [],
+      promos: [],
       students: [],
       vip: [],
       broadcasts: [],
       cabinetFiles: [],
     };
     const lines = planShopCarry(empty);
-    expect(new Set(lines.map((l) => l.area)).size).toBe(7);
+    expect(new Set(lines.map((l) => l.area)).size).toBe(8);
     expect(lines.every((l) => l.action === "check")).toBe(true);
     expect(lines.find((l) => l.area === "orders")!.reason).toContain("оплат");
     expect(lines.find((l) => l.area === "broadcasts")!.reason).toContain("очеред");
@@ -80,6 +81,7 @@ describe("вторая опись переноса", () => {
       openOrders: [{ id: "order-v3-1" }],
       stock: [{ productId: saved.value, onHand: 4 }],
       discounts: [{ id: "sale-10" }],
+      promos: [],
       students: [
         { buyerId, lessonId: lesson.value },
         { buyerId: stranger, lessonId: lesson.value },
@@ -123,5 +125,90 @@ describe("вторая опись переноса", () => {
     expect(first.checks.some((l) => l.reason.includes("доступа"))).toBe(true);
     expect(second.checks.some((l) => l.area === "broadcasts")).toBe(true);
     expect(readFileSync("src/v4/transfer/shop-carry.ts", "utf8")).not.toContain("public.");
+  });
+
+  it("живые промокоды v3 переходят с остатком, мёртвые только в отчёте", async () => {
+    const now = new Date("2026-12-01T00:00:00Z");
+    const promo = (p: Partial<V3Promo> & { code: string }): V3Promo => ({
+      id: p.code,
+      type: "percent",
+      value: 10,
+      maxUses: null,
+      usedCount: 0,
+      validUntil: null,
+      isActive: true,
+      oncePerBuyer: false,
+      ...p,
+    });
+    const snap: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [
+        promo({
+          code: " spring10 ",
+          maxUses: 50,
+          usedCount: 12,
+          validUntil: "2027-01-01T00:00:00Z",
+        }),
+        promo({ code: "MINUS500", type: "fixed", value: 500, oncePerBuyer: true }),
+        promo({ code: "OFF", isActive: false }),
+        promo({ code: "OLD", validUntil: "2026-11-01T00:00:00Z" }),
+        promo({ code: "USED", maxUses: 3, usedCount: 3 }),
+        promo({ code: "ВЕСНА" }),
+      ],
+      students: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+    };
+    const plan = planShopCarry(snap, now).filter((l) => l.area === "promos");
+    expect(plan.filter((l) => l.action === "carry").map((l) => l.item)).toEqual([
+      "SPRING10",
+      "MINUS500",
+    ]);
+    expect(plan.find((l) => l.item === "OFF")!.reason).toContain("выключен");
+    expect(plan.find((l) => l.item === "OLD")!.reason).toContain("срок");
+    expect(plan.find((l) => l.item === "USED")!.reason).toContain("исчерпаны");
+    expect(plan.find((l) => l.item === "ВЕСНА")!.reason).toContain("латиница");
+
+    const first = await applyShopCarry(svc(), A, snap, now);
+    const second = await applyShopCarry(svc(), A, snap, now);
+    expect(first.carried).toBe(2);
+    expect(second.carried).toBe(0);
+    expect(
+      second.checks.filter((l) => l.area === "promos" && l.reason.includes("уже есть")),
+    ).toHaveLength(2);
+    const rows = await pg.query<{
+      code: string;
+      kind: string;
+      value: string;
+      currency: string | null;
+      max_uses: number | null;
+      once_per_buyer: boolean;
+      expires_at: Date | null;
+    }>(
+      "select code, kind, value::text, currency, max_uses, once_per_buyer, expires_at from v4.promo_codes where bot_id = $1 order by code",
+      [A],
+    );
+    expect(rows.rows).toHaveLength(2);
+    const [minus, spring] = rows.rows;
+    expect(minus).toMatchObject({
+      code: "MINUS500",
+      kind: "fixed",
+      value: "50000",
+      currency: "KZT",
+      max_uses: null,
+      once_per_buyer: true,
+    });
+    expect(spring).toMatchObject({
+      code: "SPRING10",
+      kind: "percent",
+      value: "10",
+      currency: null,
+      max_uses: 38,
+      once_per_buyer: false,
+    });
+    expect(spring!.expires_at!.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 });
