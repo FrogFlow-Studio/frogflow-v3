@@ -40,51 +40,86 @@ export type WaitReport = {
   window: number;
 };
 
-/** Подошедшие паузы. Отметка до отправки; шлёт только выигравший отметку. */
+export type WaitOptions = {
+  /** Сколько пауз взять за проход (аренда 2 минуты). */
+  limit?: number;
+  /** Общий бюджет прохода; невзятые в работу паузы возвращаются в очередь. */
+  budgetMs?: number;
+  /** Часы для бюджета (тесты). */
+  clock?: () => number;
+};
+
+/**
+ * Подошедшие паузы. Берём пачку под аренду (054), шлём по одной и после каждой
+ * ставим «готово». Кончился бюджет — остальные возвращаем в очередь, не отправляя.
+ * Упал проход посреди отправки — аренда истечёт, и пауза станет «failed»:
+ * карточка могла уйти, повторять не будем.
+ */
 export async function runDueWaits(
   db: V4Db,
   botIds: readonly string[],
   now: Date,
   post: WaitPost,
+  opts: WaitOptions = {},
 ): Promise<WaitReport> {
   const report: WaitReport = { sent: 0, unknown: 0, failed: 0, window: 0 };
   if (botIds.length === 0) return report;
+  const clock = opts.clock ?? Date.now;
+  const deadline = clock() + (opts.budgetMs ?? 60_000);
   const rows = await db.call("claim_funnel_waits", {
     p_bot_ids: [...botIds],
     p_now: now.toISOString(),
+    p_limit: opts.limit ?? 20,
   });
-  for (const row of rows) {
-    const payload = (row.payload ?? {}) as WaitPayload;
-    const channel = payload.channel;
-    if (channel !== "telegram" && channel !== "instagram" && channel !== "whatsapp") continue;
-    if (!payload.funnelId || !payload.chatId || !payload.productId || !payload.eventId) continue;
-    const botId = String(row.bot_id);
-    const resumed = await resumeWait(db, {
-      botId,
-      channel,
-      chatId: payload.chatId,
-      lang: payload.lang ?? "ru",
-      productId: payload.productId,
-      funnelId: payload.funnelId,
-      eventId: payload.eventId,
-      now,
-    });
-    if (resumed.kind === "window") report.window += 1;
-    if (resumed.kind !== "card") continue;
-    const card = resumed.delivery.card;
-    const outcome = await post({
-      botId,
-      channel,
-      chatId: payload.chatId,
-      address: resumed.address,
-      card: {
-        chatId: payload.chatId,
-        text: card.text,
-        buttons: card.buttons,
-        ...(card.photoUrl ? { photoUrl: card.photoUrl } : {}),
-      },
-    });
-    report[outcome] += 1;
+  for (const [i, row] of rows.entries()) {
+    if (clock() >= deadline) {
+      for (const rest of rows.slice(i)) {
+        await db.call("release_funnel_wait", { p_id: Number(rest.id) });
+      }
+      break;
+    }
+    await oneWait(db, row, now, post, report);
+    await db.call("finish_funnel_wait", { p_id: Number(row.id), p_now: now.toISOString() });
   }
   return report;
+}
+
+async function oneWait(
+  db: V4Db,
+  row: Record<string, unknown>,
+  now: Date,
+  post: WaitPost,
+  report: WaitReport,
+): Promise<void> {
+  const payload = (row.payload ?? {}) as WaitPayload;
+  const channel = payload.channel;
+  if (channel !== "telegram" && channel !== "instagram" && channel !== "whatsapp") return;
+  if (!payload.funnelId || !payload.chatId || !payload.productId || !payload.eventId) return;
+  const botId = String(row.bot_id);
+  const resumed = await resumeWait(db, {
+    botId,
+    channel,
+    chatId: payload.chatId,
+    lang: payload.lang ?? "ru",
+    productId: payload.productId,
+    funnelId: payload.funnelId,
+    eventId: payload.eventId,
+    now,
+  });
+  if (resumed.kind === "window") report.window += 1;
+  if (resumed.kind !== "card") return;
+  const card = resumed.delivery.card;
+  const outcome = await post({
+    botId,
+    channel,
+    chatId: payload.chatId,
+    address: resumed.address,
+    card: {
+      chatId: payload.chatId,
+      text: card.text,
+      buttons: card.buttons,
+      ...(card.photoUrl ? { photoUrl: card.photoUrl } : {}),
+    },
+  });
+  report[outcome] += 1;
 }

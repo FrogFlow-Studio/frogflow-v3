@@ -177,4 +177,44 @@ describe("напоминание о брошенной корзине", () => {
     expect(r.cartNudged).toBe(0);
     expect(await nudges()).toBe(before);
   });
+
+  it("карточка воронки или рассылки — не «Вы выбрали»: не напоминаем (054)", async () => {
+    const b = await buyer("telegram", "7005", "ru", null);
+    const r = await createOffer(pgliteV4(pg, { botId: A }), {
+      botId: A,
+      buyerId: b,
+      productIds: [product],
+      mode: "live",
+      now: new Date(T0),
+      origin: "funnel",
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const tg: Tg[] = [];
+    await runV4Cron("tick", deps(T0 + 11 * H, tg, []));
+    await runV4Cron("notify-now", deps(T0 + 11 * H, tg, []));
+    const mark = await pg.query<{ nudged_at: string | null; origin: string }>(
+      "select nudged_at, origin from v4.offers where id = $1",
+      [r.offer.offerId],
+    );
+    expect(mark.rows[0]).toEqual({ nudged_at: null, origin: "funnel" });
+    expect(tg.filter((m) => m.chat === "7005")).toEqual([]);
+  });
+
+  it("50 предложений Direct с закрытым окном не вытесняют Telegram (054)", async () => {
+    for (let i = 0; i < 50; i++) {
+      const b = await buyer("instagram", `ig-crowd-${i}`, "ru", T0 - 40 * H);
+      await offer(b, [product], T0 - H);
+    }
+    const t = await buyer("telegram", "7006", "ru", null);
+    const id = await offer(t, [product], T0);
+    const tg: Tg[] = [];
+    await runV4Cron("tick", deps(T0 + 12 * H, tg, []));
+    await runV4Cron("notify-now", deps(T0 + 12 * H, tg, []));
+    const mark = await pg.query<{ nudged_at: string | null }>(
+      "select nudged_at from v4.offers where id = $1",
+      [id],
+    );
+    expect(mark.rows[0]?.nudged_at).not.toBeNull();
+    expect(tg.filter((m) => m.chat === "7006")).toHaveLength(1);
+  }, 60_000);
 });
