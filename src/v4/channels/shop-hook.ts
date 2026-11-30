@@ -279,6 +279,9 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(row.askReceipt === true ? { askReceipt: true } : {}),
     ...(row.askPromo === true ? { askPromo: true } : {}),
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
+    ...(typeof row.ownedKey === "string" && row.ownedKey.length <= 200
+      ? { ownedKey: row.ownedKey }
+      : {}),
   };
 }
 

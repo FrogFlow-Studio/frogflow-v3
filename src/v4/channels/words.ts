@@ -162,3 +162,25 @@ export const PHOTO_TO_SELLER: Record<CardLang, string> = {
   en: "I passed your photo to the seller. For the catalog, write “catalog”.",
   uz: "Rasmingizni sotuvchiga uzatdim. Katalog kerak bo‘lsa — «katalog» deb yozing.",
 };
+
+/** «Купить» по уже купленному: заказ выдан или чек на проверке (053, owned_order). */
+export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, string>> = {
+  paid: {
+    ru: "Заказ №{no} уже оплачен — материал придёт сюда, второй раз платить не нужно.",
+    kk: "№{no} тапсырыс төленген — материал осында келеді, қайта төлеудің қажеті жоқ.",
+    en: "Order №{no} is already paid — the material will arrive here, no need to pay again.",
+    uz: "№{no} buyurtma toʻlangan — material shu yerga keladi, qayta toʻlash shart emas.",
+  },
+  fulfilled: {
+    ru: "Этот материал у вас уже есть: заказ №{no} выдан — ссылка в сообщениях выше.",
+    kk: "Бұл материал сізде бар: №{no} тапсырыс берілді — сілтеме жоғарыдағы хабарламаларда.",
+    en: "You already have this: order №{no} has been delivered — the link is in the messages above.",
+    uz: "Bu material sizda bor: №{no} buyurtma berilgan — havola yuqoridagi xabarlarda.",
+  },
+  review: {
+    ru: "Чек по заказу №{no} уже у продавца на проверке — материал придёт сюда после подтверждения.",
+    kk: "№{no} тапсырыстың чегі сатушыда тексерілуде — растағаннан кейін материал осында келеді.",
+    en: "The receipt for order №{no} is already with the seller for checking — the material will arrive here once confirmed.",
+    uz: "№{no} buyurtma cheki sotuvchida tekshirilmoqda — tasdiqlangandan keyin material shu yerga keladi.",
+  },
+};
