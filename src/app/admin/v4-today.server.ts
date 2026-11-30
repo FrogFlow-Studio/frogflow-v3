@@ -17,6 +17,7 @@ import {
   saveProduct,
   sellerDesk,
   stocktake,
+  type FulfillmentStep,
   type LessonRow,
   type ListedProduct,
   type PaymentMethodRow,
@@ -196,15 +197,21 @@ export async function runV4CaseAction(
 }
 
 /** Следующий шаг физического заказа. После «передан» шага нет. */
+/**
+ * Следующий шаг выдачи. step — шаг, который видел продавец на кнопке: двойной клик
+ * или две вкладки не проскочат через шаг (второй получит bad_step в базе, 024).
+ */
 export async function advanceV4Order(
   ctx: Pick<TenantContext, "db" | "tenant">,
-  input: { orderId: string; by: string },
+  input: { orderId: string; by: string; step?: FulfillmentStep },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
-  const next = nextFulfillmentStep(
-    await lastFulfillmentStep(db, { botId: ctx.tenant.id, orderId: input.orderId }),
-  );
+  const next =
+    input.step ??
+    nextFulfillmentStep(
+      await lastFulfillmentStep(db, { botId: ctx.tenant.id, orderId: input.orderId }),
+    );
   if (!next) return { ok: false, code: "bad_step" };
   return advanceFulfillment(db, {
     botId: ctx.tenant.id,
@@ -212,6 +219,32 @@ export async function advanceV4Order(
     step: next,
     by: input.by,
   });
+}
+
+export type BulkAdvanceResult = { done: number; skipped: number };
+
+/**
+ * Массовое «следующий шаг» (план, идея 5): каждому заказу — шаг, который продавец
+ * видел в строке. Уже сделанный шаг (повтор, вторая вкладка) — skipped, не дальше.
+ */
+export async function bulkAdvanceV4(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { items: { orderId: string; step: FulfillmentStep }[]; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<BulkAdvanceResult> {
+  const r: BulkAdvanceResult = { done: 0, skipped: 0 };
+  if (!(await shopReady(db, ctx.tenant.id))) return { done: 0, skipped: input.items.length };
+  for (const it of input.items) {
+    const one = await advanceFulfillment(db, {
+      botId: ctx.tenant.id,
+      orderId: it.orderId,
+      step: it.step,
+      by: input.by,
+    });
+    if (one.ok) r.done++;
+    else r.skipped++;
+  }
+  return r;
 }
 
 /** Трек-номер с экрана: записать и поставить уведомление покупателю (044, «один раз» в базе). */

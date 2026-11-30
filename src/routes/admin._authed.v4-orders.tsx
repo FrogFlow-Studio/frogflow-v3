@@ -9,7 +9,7 @@ import {
 } from "@/app/admin/v4-order-views.functions";
 import { v4OrdersFn } from "@/app/admin/v4-orders.functions";
 import type { V4OrderRow } from "@/app/admin/v4-orders.server";
-import { v4AdvanceFn } from "@/app/admin/v4-today.functions";
+import { v4AdvanceFn, v4BulkAdvanceFn } from "@/app/admin/v4-today.functions";
 import { V4TrackForm } from "@/app/admin/v4-track-form";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, PageTitle, useAction } from "@/app/ui";
@@ -74,6 +74,21 @@ function V4OrdersPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const [no, setNo] = useState(search.no ? String(search.no) : "");
   const [older, setOlder] = useState(search.older ? String(search.older) : "");
+  // Выбранные для массового «следующий шаг»: заказ → шаг, который видел продавец.
+  const [picked, setPicked] = useState<Record<string, NonNullable<V4OrderRow["nextStep"]>>>({});
+  const [bulkNote, setBulkNote] = useState<string | null>(null);
+  const router = useRouter();
+  const bulk = useAction(async () => {
+    const items = Object.entries(picked).map(([orderId, step]) => ({ orderId, step }));
+    if (!items.length) return;
+    const r = await v4BulkAdvanceFn({ data: { items } });
+    setPicked({});
+    setBulkNote(
+      t("bulkDone").replace("{done}", String(r.done)).replace("{skipped}", String(r.skipped)),
+    );
+    await router.invalidate();
+  });
+  const pickedCount = Object.keys(picked).length;
   const keep = (extra: { no?: number; older?: number } = {}) => ({
     filter: search.filter,
     ...(search.no ? { no: search.no } : {}),
@@ -147,10 +162,37 @@ function V4OrdersPage() {
           ) : (
             <ul className="space-y-3 text-sm">
               {view.rows.map((o) => (
-                <OrderLine key={o.orderId} order={o} />
+                <OrderLine
+                  key={o.orderId}
+                  order={o}
+                  picked={o.orderId in picked}
+                  onPick={(on) =>
+                    setPicked((p) => {
+                      const next = { ...p };
+                      if (on && o.nextStep) next[o.orderId] = o.nextStep;
+                      else delete next[o.orderId];
+                      return next;
+                    })
+                  }
+                />
               ))}
             </ul>
           )}
+          {canEdit(shop.role) && (pickedCount > 0 || bulkNote) ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              {pickedCount > 0 ? (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={bulk.busy}
+                  onClick={() => void bulk.run().catch(() => {})}
+                >
+                  {t("bulkAdvance").replace("{n}", String(pickedCount))}
+                </button>
+              ) : null}
+              {bulkNote ? <span className="text-muted">{bulkNote}</span> : null}
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-wrap gap-2">
             {search.at ? (
               <Link to="/admin/v4-orders" search={keep()} className="btn-secondary">
@@ -392,13 +434,23 @@ function ExportBox() {
   );
 }
 
-function OrderLine({ order }: { order: V4OrderRow }) {
+function OrderLine({
+  order,
+  picked,
+  onPick,
+}: {
+  order: V4OrderRow;
+  picked: boolean;
+  onPick: (on: boolean) => void;
+}) {
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   const router = useRouter();
   const [note, setNote] = useState<string | null>(null);
   const act = useAction(async () => {
-    const r = await v4AdvanceFn({ data: { orderId: order.orderId } });
+    const r = await v4AdvanceFn({
+      data: { orderId: order.orderId, ...(order.nextStep ? { step: order.nextStep } : {}) },
+    });
     if (!r.ok) setNote(r.code);
     await router.invalidate();
   });
@@ -424,10 +476,21 @@ function OrderLine({ order }: { order: V4OrderRow }) {
   return (
     <li className="flex flex-col gap-2 border-b border-line pb-3 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>
-          <b>{money}</b>
-          <br />
-          <span className="text-muted">{details.join(" · ")}</span>
+        <span className="flex items-start gap-2">
+          {order.nextStep && canEdit(shop.role) ? (
+            <input
+              type="checkbox"
+              className="mt-1"
+              aria-label={t("bulkSelect").replace("{no}", String(order.no))}
+              checked={picked}
+              onChange={(e) => onPick(e.target.checked)}
+            />
+          ) : null}
+          <span>
+            <b>{money}</b>
+            <br />
+            <span className="text-muted">{details.join(" · ")}</span>
+          </span>
         </span>
         {order.nextStep && canEdit(shop.role) ? (
           <button

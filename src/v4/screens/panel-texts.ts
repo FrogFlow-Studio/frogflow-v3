@@ -487,6 +487,24 @@ export const PANEL_TEXTS = {
     uz: "Buyurtmasiz to'lov",
   },
   linePayRef: { ru: "платёж", kk: "төлем", en: "payment", uz: "to'lov" },
+  bulkSelect: {
+    ru: "Выбрать заказ №{no}",
+    kk: "№{no} тапсырысты таңдау",
+    en: "Select order №{no}",
+    uz: "№{no} buyurtmani tanlash",
+  },
+  bulkAdvance: {
+    ru: "Следующий шаг для выбранных: {n}",
+    kk: "Таңдалғандар үшін келесі қадам: {n}",
+    en: "Next step for selected: {n}",
+    uz: "Tanlanganlar uchun keyingi bosqich: {n}",
+  },
+  bulkDone: {
+    ru: "Готово: {done}. Уже были на этом шаге: {skipped}.",
+    kk: "Дайын: {done}. Бұл қадамда бұрыннан болғандар: {skipped}.",
+    en: "Done: {done}. Already at this step: {skipped}.",
+    uz: "Tayyor: {done}. Bu bosqichda allaqachon bo'lganlar: {skipped}.",
+  },
   ordersApply: { ru: "Показать", kk: "Көрсету", en: "Show", uz: "Ko'rsatish" },
   olderHours: {
     ru: "Старше, часов",
