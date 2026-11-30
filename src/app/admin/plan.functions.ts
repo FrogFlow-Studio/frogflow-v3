@@ -13,9 +13,6 @@ import { BILLING_PERIODS } from "@/core/tenant/types";
 
 const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
 
-/** Разделы бухгалтера (guards.server requireAdminFinance): ответ без контактов, если это он. */
-const finance = async () => (await import("@/app/auth/guards.server")).requireAdminFinance();
-
 const adminOwner = async () => (await import("@/app/auth/guards.server")).requireAdminRole("owner");
 
 const actor = async () => (await import("@/app/auth/guards.server")).adminActor();
