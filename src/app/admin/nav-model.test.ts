@@ -5,6 +5,7 @@ import {
   adminPageAvailable,
   buildAdminNav,
   consultantWorkspace,
+  v4PageOf,
   v4ScreenOf,
   WORKSPACE_PAGES,
   type NavShop,
@@ -104,6 +105,23 @@ describe("меню магазина v4", () => {
     expect(buildAdminNav({ ...base, platform: "v4" }).primary.map((i) => i.to)).not.toContain(
       "/admin/v4-today",
     );
+  });
+});
+
+describe("магазин на v4: старые адреса", () => {
+  it("ведут на готовые страницы v4, остальное как есть, v3 не трогается", () => {
+    const v4 = shop({ platform: "v4" });
+    expect(v4PageOf(v4, "/admin")).toBe("/admin/v4-today");
+    expect(v4PageOf(v4, "/admin/")).toBe("/admin/v4-today");
+    expect(v4PageOf(v4, "/admin/orders")).toBe("/admin/v4-orders");
+    expect(v4PageOf(v4, "/admin/orders/123")).toBe("/admin/v4-orders");
+    expect(v4PageOf(v4, "/admin/discounts")).toBe("/admin/v4-promos");
+    expect(v4PageOf(v4, "/admin/products")).toBe("/admin/v4-today");
+    expect(v4PageOf(v4, "/admin/warehouse")).toBe("/admin/v4-today");
+    expect(v4PageOf(v4, "/admin/ordersx")).toBeNull();
+    expect(v4PageOf(v4, "/admin/v4-orders")).toBeNull();
+    expect(v4PageOf(v4, "/admin/help/start")).toBeNull();
+    expect(v4PageOf(shop(), "/admin/orders")).toBeNull();
   });
 });
 

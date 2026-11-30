@@ -12,7 +12,9 @@ function couponsOn(ctx: { tenant: { modules: { coupons?: boolean } } }) {
 
 /** «Промокоды (v4)»: модуль coupons; просмотр — любая роль продавца, правка — от менеджера. */
 export const v4PromosFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await (await import("@/app/auth/guards.server")).requireAdminModule("coupons");
+  const ctx = await (
+    await import("@/app/auth/guards.server")
+  ).requireAdminModule("coupons", undefined, { v4: true });
   const { loadV4Promos } = await import("./v4-promos.server");
   return loadV4Promos(ctx);
 });
@@ -32,9 +34,9 @@ export const v4CreatePromoFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
     couponsOn(ctx);
-    const by = await guards.adminActor();
+    const by = await guards.adminActor({ v4: true });
     const { createV4Promo } = await import("./v4-promos.server");
     return createV4Promo(ctx, { ...data, by });
   });
@@ -44,7 +46,9 @@ export const v4TogglePromoFn = createServerFn({ method: "POST" })
     z.object({ id: z.number().int().positive(), active: z.boolean() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     couponsOn(ctx);
     const { toggleV4Promo } = await import("./v4-promos.server");
     return toggleV4Promo(ctx, data);

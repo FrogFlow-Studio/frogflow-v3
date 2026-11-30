@@ -401,6 +401,27 @@ export type V4Screen =
   | "channels"
   | "settings";
 
+/**
+ * Магазин на v4: старый адрес, у которого уже есть страница v4, ведёт туда.
+ * Страницы v3 читают данные v3, а у перенесённого магазина они не живые
+ * (сервер их и так не откроет: guards.server, `{ v4: true }`). null — адрес
+ * остаётся как есть.
+ */
+export function v4PageOf(shop: Pick<NavShop, "platform">, pathname: string): string | null {
+  if (shop.platform !== "v4") return null;
+  const path = pathname.replace(/\/+$/, "") || "/admin";
+  const under = (p: string) => path === p || path.startsWith(`${p}/`);
+  if (path === "/admin") return "/admin/v4-today";
+  if (under("/admin/orders")) return "/admin/v4-orders";
+  if (under("/admin/discounts")) return "/admin/v4-promos";
+  if (
+    ["/admin/products", "/admin/categories", "/admin/collections"].some(under) ||
+    ["/admin/students", "/admin/homework", "/admin/warehouse"].some(under)
+  )
+    return "/admin/v4-today";
+  return null;
+}
+
 /** Старый адрес магазина v3 → экран v4. Чужой путь остаётся настройками только если это помощь. */
 export function v4ScreenOf(pathname: string): V4Screen | null {
   const path = pathname.replace(/\/+$/, "") || "/admin";

@@ -450,6 +450,14 @@ export function servedByV2(t: Pick<Tenant, "settings">): boolean {
 }
 
 /**
+ * Магазин перенесён на v4 (схема v4). Админка пускает его продавца только в
+ * функции, явно открытые для v4 (guards.server, `{ v4: true }`).
+ */
+export function servedByV4(t: Pick<Tenant, "settings">): boolean {
+  return t.settings.served_by === "v4";
+}
+
+/**
  * Флаги модулей клиента. У клиента v2 на плане к флагам из `bots.modules`
  * добавляется план (effectiveModules): флаги пишутся в базу только при
  * смене плана, и модуль, который стал готовым позже (курсы), иначе не

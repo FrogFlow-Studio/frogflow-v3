@@ -7,7 +7,7 @@ const lang = z.enum(["ru", "kk", "en", "uz"]);
 export const v4SchoolFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ lang }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
     const { loadV4School } = await import("./v4-school.server");
     return loadV4School(ctx, data.lang);
   });
@@ -25,7 +25,7 @@ export const v4HomeworkFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
     // В учёте домашки видно, что сдал продавец за ученика, а не сам ученик.
     const by = await sellerBy();
     const { submitV4Homework } = await import("./v4-school.server");
@@ -35,7 +35,7 @@ export const v4HomeworkFn = createServerFn({ method: "POST" })
 /** Подпись журнала собирает сервер. Браузер строку `seller:` не присылает. */
 async function sellerBy(): Promise<string> {
   const guards = await import("@/app/auth/guards.server");
-  const actor = await guards.adminActor();
+  const actor = await guards.adminActor({ v4: true });
   const name = actor.startsWith("admin:") ? actor.slice(6) : actor;
   return `seller:${name}`;
 }
@@ -46,7 +46,9 @@ export const v4QuizFn = createServerFn({ method: "POST" })
     z.object({ buyerId: z.string().uuid(), lessonId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     const { resetV4Quiz } = await import("./v4-school.server");
     return resetV4Quiz(ctx, { ...data, by: await sellerBy() });
   });
@@ -57,7 +59,9 @@ export const v4PauseFn = createServerFn({ method: "POST" })
     z.object({ buyerId: z.string().uuid(), lessonId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     const { pauseV4Quiz } = await import("./v4-school.server");
     return pauseV4Quiz(ctx, { ...data, by: await sellerBy() });
   });
@@ -66,7 +70,7 @@ export const v4PauseFn = createServerFn({ method: "POST" })
 export const v4StudentFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ buyerId: z.string().uuid(), lang }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
     const { loadV4Student } = await import("./v4-school.server");
     return loadV4Student(ctx, data);
   });
@@ -84,7 +88,9 @@ export const v4CertificateFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     const { issueV4Certificate } = await import("./v4-school.server");
     return issueV4Certificate(ctx, data);
   });
@@ -95,7 +101,9 @@ export const v4ExtendFn = createServerFn({ method: "POST" })
     z.object({ accessId: z.string().uuid(), endsAt: z.string().datetime() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     const { extendV4Access } = await import("./v4-school.server");
     return extendV4Access(ctx, { ...data, by: await sellerBy() });
   });

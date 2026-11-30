@@ -5,6 +5,7 @@ import { serviceDb } from "@/core/db/client.server";
 import { isLocale } from "@/core/i18n/locale";
 import { sellerIds } from "@/core/notify/recipients";
 import { getSettings } from "@/core/settings/settings";
+import { servedByV4 } from "@/core/tenant/directory";
 import { tenantContext, tenantDirectory } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { soleZernioAccount } from "@/v4/channels/senders.server";
@@ -21,9 +22,7 @@ import type { SendOutcome } from "@/v4/core/cases/cases";
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
 
 /** Магазин обслуживает v4 (v3 его уже не трогает: servedByV2 ждёт "v2"). */
-export function servedByV4(t: Pick<Tenant, "settings">): boolean {
-  return (t.settings as { served_by?: string }).served_by === "v4";
-}
+export { servedByV4 };
 
 async function shopOf(t: Tenant): Promise<V4Shop> {
   const ctx = tenantContext(t);

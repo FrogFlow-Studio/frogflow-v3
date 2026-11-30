@@ -66,11 +66,11 @@ export const adminLogin = createServerFn({ method: "POST" })
     // Сессии продавца ещё нет — текст сразу на языке магазина.
     const { adminT } = await import("@/app/i18n/admin");
     const tr = adminT(t.settings.default_locale ?? "ru");
-    // Клиента ещё обслуживает прежняя платформа: заказы и выдача идут там,
+    // Клиента ещё обслуживает прежняя платформа (v1): заказы и выдача идут там,
     // и подтверждение заказа отсюда осталось бы без бота (токен только у v1).
     {
-      const { servedByV2 } = await import("@/core/tenant/directory");
-      if (!servedByV2(t)) throw shownError(tr("err.login.oldPlatform"));
+      const { servedByV2, servedByV4 } = await import("@/core/tenant/directory");
+      if (!servedByV2(t) && !servedByV4(t)) throw shownError(tr("err.login.oldPlatform"));
     }
     if (await loginLocked({ botId: t.id }, ip)) throw shownError(tr("err.login.tooMany"));
     const ok = checkAdminPassword(login, data.password);
@@ -108,8 +108,14 @@ export const adminTgLoginRequest = createServerFn({ method: "POST" })
     const login = await resolveAdminLogin(data.username);
     if (!login || login.role !== "owner") return done;
     const t = login.tenant;
-    const { servedByV2 } = await import("@/core/tenant/directory");
-    if (!servedByV2(t) || t.archived || !t.ownerTelegramId || !t.telegramTokenEnc) return done;
+    const { servedByV2, servedByV4 } = await import("@/core/tenant/directory");
+    if (
+      !(servedByV2(t) || servedByV4(t)) ||
+      t.archived ||
+      !t.ownerTelegramId ||
+      !t.telegramTokenEnc
+    )
+      return done;
     const { tenantContext } = await import("@/core/tenant/resolve.server");
     const ctx = tenantContext(t);
     const { requestTgLogin } = await import("@/app/auth/tg-login-request.server");
@@ -152,8 +158,8 @@ export const adminTgLoginConsume = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
     const t = await resolveTenant({ by: "id", value: data.b });
-    const { servedByV2 } = await import("@/core/tenant/directory");
-    if (!t || t.archived || !servedByV2(t)) return { ok: false as const };
+    const { servedByV2, servedByV4 } = await import("@/core/tenant/directory");
+    if (!t || t.archived || !(servedByV2(t) || servedByV4(t))) return { ok: false as const };
     const { consumeLoginToken } = await import("@/app/auth/tg-login.server");
     const username = await consumeLoginToken(tenantContext(t), data.t);
     if (!username) return { ok: false as const };

@@ -12,7 +12,7 @@ export const v4BuyerCardFn = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
     const { loadV4BuyerCard } = await import("./v4-buyer.server");
     return loadV4BuyerCard(ctx, data);
   });
