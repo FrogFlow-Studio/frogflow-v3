@@ -11,6 +11,18 @@ export const AI_MARKUP_MAX = 500;
 /** Пополнение продавцом, $: не меньше стартовой суммы, выше — защита от опечатки. */
 export const AI_TOPUP_MIN_USD = 5;
 export const AI_TOPUP_MAX_USD = 500;
+/**
+ * Комиссия к счёту пополнения, % (решение владельца 30.11): Anthropic берёт
+ * комиссию при пополнении нашего счёта, её оплачивает клиент. На баланс
+ * зачисляется введённая сумма, в счёт идёт сумма с комиссией. Отдельно от
+ * наценки на расход (ai_markup_percent) и с ней не складывается.
+ */
+export const AI_TOPUP_FEE_PERCENT = 10;
+
+/** Сколько долларов в счёте за пополнение на `usd`: с комиссией, до центов. */
+export function aiTopupChargeUsd(usd: number, feePercent = AI_TOPUP_FEE_PERCENT): number {
+  return Math.round(usd * (100 + feePercent)) / 100;
+}
 
 export type AiUse =
   | "consultant"
