@@ -1155,6 +1155,26 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "first_week",
+    description:
+      "Мастер «первые 7 дней»: какой день магазина, шаги до первой продажи (анкета, товар, способ оплаты, первый разговор, первый заказ, первая оплата) — сделан или нет, следующий шаг и подсказка к нему. Веди продавца по шагам по одному.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { firstWeek, FIRST_STEP_TEXT } = await import("../seller/first-week");
+      const w = await firstWeek(ctx.db, ctx.botId);
+      if (!w) return { ok: false, reason: "no_shop" };
+      return {
+        ok: true,
+        data: {
+          ...w,
+          next_hint: w.next ? FIRST_STEP_TEXT[w.next].hint.ru : null,
+        },
+      };
+    },
+  },
+  {
     name: "lost_report",
     description:
       "Последний отчёт «Почему не купили»: неделя, сколько разговоров без оплаты, до трёх причин с советом. null — отчёта ещё не было.",
