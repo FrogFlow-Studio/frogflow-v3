@@ -31,6 +31,7 @@ const OPEN_TO_ACCOUNTANT = new Set([
   "warehouse.functions.ts:journalFn",
   "warehouse.functions.ts:journalProductsFn",
   "v4-orders.functions.ts:v4OrdersFn",
+  "v4-money.functions.ts:v4DayCheckFn",
 ]);
 /** Без сессии продавца по смыслу: вход и выход. */
 const PUBLIC = new Set([
