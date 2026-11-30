@@ -117,15 +117,20 @@ export async function intakeZernioEvent(
 
   const found = await deps.resolve(accountId, profileId);
   if (found && payLane(found.tenant.settings.served_by) === "v4") {
-    const { dispatchV4Zernio } = await import("@/v4/channels/dispatch.server");
+    // v4: только поставить событие в очередь (одна вставка) и ответить; ход — в фоне,
+    // недожитое добирает крон v4 (v4/channels/zernio-queue).
+    const { queueV4Zernio } = await import("@/v4/channels/dispatch.server");
+    const tenant = found.tenant;
+    let queued: { run: () => Promise<void> } | null;
     try {
-      await dispatchV4Zernio(found.tenant.id, payload, found.tenant);
+      queued = await queueV4Zernio(tenant, payload);
     } catch (e) {
       if (e instanceof Error && e.message === "v4 not connected") {
         return { status: 503, body: "v4 not connected" };
       }
       throw e;
     }
+    if (queued) await deps.background(queued.run);
     return { status: 202, body: "accepted" };
   }
   if (!found || found.tenant.settings.served_by !== "v2") {
