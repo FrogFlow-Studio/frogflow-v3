@@ -132,7 +132,7 @@ describe("крон v4", () => {
         throw new Error("крон без магазинов v4 не должен трогать базу");
       },
     };
-    for (const job of ["tick", "jobs", "notify-now", "notify-digest"] as const)
+    for (const job of ["tick", "jobs", "notify-now", "notify-digest", "morning"] as const)
       expect(await runV4Cron(job, deps({ db, botIds: [] }))).toEqual({ shops: 0 });
   });
 

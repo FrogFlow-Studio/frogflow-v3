@@ -25,7 +25,14 @@ import { runJobs } from "./runner";
  * Магазинов v4 нет — крон ничего не делает и в базу не ходит.
  */
 
-export const V4_CRON_JOBS = ["tick", "jobs", "notify-now", "notify-digest", "vip-count"] as const;
+export const V4_CRON_JOBS = [
+  "tick",
+  "jobs",
+  "notify-now",
+  "notify-digest",
+  "vip-count",
+  "morning",
+] as const;
 export type V4CronJob = (typeof V4_CRON_JOBS)[number];
 export const isV4CronJob = (j: string): j is V4CronJob =>
   (V4_CRON_JOBS as readonly string[]).includes(j);
@@ -184,6 +191,28 @@ export async function runV4Cron(
       else counted++;
     }
     return { shops: deps.botIds.length, counted, missed };
+  }
+  if (job === "morning") {
+    // Утренняя сводка продавцу (056): после 9:00 по поясу магазина, раз в день.
+    const { runMorning } = await import("./morning");
+    const report = await runMorning({
+      db: deps.db,
+      botIds: deps.botIds,
+      target: (botId) => {
+        const shop = shops.get(botId);
+        return shop
+          ? v4SellerTarget({
+              telegram: shop.telegram,
+              chatIds: shop.sellerChatIds,
+              lang: shop.sellerLang,
+            })
+          : null;
+      },
+      panelUrl: `${base}/admin/v4-today`,
+      budgetMs: deps.budgetMs,
+      now: deps.now,
+    });
+    return { shops: shops.size, ...report };
   }
   if (job === "jobs") {
     const handler = (botId: string | null) => {
