@@ -1155,6 +1155,44 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "lost_report",
+    description:
+      "Последний отчёт «Почему не купили»: неделя, сколько разговоров без оплаты, до трёх причин с советом. null — отчёта ещё не было.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { lostReportLast } = await import("../seller/lost-sales");
+      return { ok: true, data: await lostReportLast(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "lost_talks",
+    description:
+      "Разговоры без оплаты за последние days дней (1..30, по умолчанию 7): сколько всего и до 30 свежих, у каждого последние 12 сообщений (кто писал и текст, без имён). Прочитай и назови продавцу частые причины, почему не купили, и что поправить.",
+    input: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 30 } },
+    },
+    minRole: "admin",
+    write: false,
+    run: async (ctx, input) => {
+      const days = num(input.days) ?? 7;
+      if (!Number.isInteger(days) || days < 1 || days > 30)
+        return { ok: false, reason: "bad_input" };
+      const { lostTalks } = await import("../seller/lost-sales");
+      const until = new Date();
+      return {
+        ok: true,
+        data: await lostTalks(ctx.db, {
+          botId: ctx.botId,
+          since: new Date(until.getTime() - days * 86_400_000),
+          until,
+        }),
+      };
+    },
+  },
+  {
     name: "add_stream",
     description:
       "Завести поток курса: product_title — точное название товара-клуба, title до 80 знаков, starts_at — старт (ISO с поясом), enroll_until — конец набора (ISO) или пусто (набор до старта). Купившие в набор начинают вместе со старта. До 20 потоков. Откат удалит поток.",
