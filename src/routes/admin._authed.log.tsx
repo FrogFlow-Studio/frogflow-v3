@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { shopAuditFn } from "@/app/admin/audit.functions";
 import { auditActionLabel, auditDetailsText } from "@/app/admin/audit-labels";
@@ -7,16 +7,26 @@ import { Empty, PageTitle } from "@/app/ui";
 import { HelpTip } from "@/app/admin/help-panel";
 
 export const Route = createFileRoute("/admin/_authed/log")({
-  validateSearch: z.object({ who: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ who: search.who }),
-  loader: ({ deps }) => shopAuditFn({ data: { who: deps.who } }),
+  validateSearch: z.object({
+    who: z.string().optional(),
+    at: z.string().optional().catch(undefined),
+    id: z.string().optional().catch(undefined),
+  }),
+  loaderDeps: ({ search }) => ({ who: search.who, at: search.at, id: search.id }),
+  loader: ({ deps }) =>
+    shopAuditFn({
+      data: {
+        who: deps.who,
+        ...(deps.at && deps.id ? { before: { at: deps.at, id: deps.id } } : {}),
+      },
+    }),
   component: AuditPage,
 });
 
 /** Журнал действий команды магазина — кто что поменял (только владельцу). */
 function AuditPage() {
-  const { rows, people } = Route.useLoaderData();
-  const { who } = Route.useSearch();
+  const { rows, people, next } = Route.useLoaderData();
+  const { who, at } = Route.useSearch();
   const navigate = useNavigate();
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
@@ -75,6 +85,24 @@ function AuditPage() {
           </table>
         </div>
       )}
+      {at || next ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {at ? (
+            <Link to="/admin/log" search={{ who }} className="btn-secondary">
+              {t("audit.first")}
+            </Link>
+          ) : null}
+          {next ? (
+            <Link
+              to="/admin/log"
+              search={{ who, at: next.at, id: next.id }}
+              className="btn-secondary"
+            >
+              {t("audit.more")}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
     </>
   );
 }

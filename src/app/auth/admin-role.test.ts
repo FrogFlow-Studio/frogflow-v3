@@ -147,7 +147,8 @@ const OWNER_ONLY = new Set([
   "api-key.functions.ts:revokeApiKeyFn",
 ]);
 const OWNER_GATE = /requireAdminRole\("owner"\)|adminOwner\(\)|, "owner"\)|\bowner\(\)/;
-const ADMIN_GATE = /requireAdminRole\("admin"\)|adminLevel\(\)|, "admin"\)|moduleAdmin\("admin"\)/;
+const ADMIN_GATE =
+  /requireAdminRole\("admin"(?:\)|, \{ v4: true \}\))|adminLevel\(\)|, "admin"\)|moduleAdmin\("admin"\)/;
 
 function guardedFns() {
   const dir = "src/app/admin";

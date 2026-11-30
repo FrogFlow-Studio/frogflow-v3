@@ -37,8 +37,11 @@ export async function listShopActions(
   botId: string,
   limit = 200,
   who?: string,
+  before?: { at: string; id: string },
 ): Promise<AuditEntry[]> {
-  const q = serviceDb().from("bot_events").select("id, at, actor, payload").eq("bot_id", botId);
+  let q = serviceDb().from("bot_events").select("id, at, actor, payload").eq("bot_id", botId);
+  // Следующая страница — строго раньше последней показанной (at, id): без потерь и повторов.
+  if (before) q = q.or(`at.lt.${before.at},and(at.eq.${before.at},id.lt.${before.id})`);
   // «По человеку»: один логин; без него — вся команда.
   const { data, error } = await (
     who ? q.eq("actor", shopActor(who)) : q.like("actor", `${ADMIN_AUDIT_ACTOR_PREFIX}%`)
