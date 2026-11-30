@@ -51,6 +51,7 @@ describe("меню магазина v4", () => {
       "nav.today",
       "nav.v4Orders",
       "nav.v4Catalog",
+      "nav.v4Buyers",
       "nav.v4Growth",
       "nav.v4Settings",
     ]);
@@ -100,6 +101,7 @@ describe("магазин на v4: старые адреса", () => {
     expect(v4PageOf(v4, "/admin/orders")).toBe("/admin/v4-orders");
     expect(v4PageOf(v4, "/admin/orders/123")).toBe("/admin/v4-orders");
     expect(v4PageOf(v4, "/admin/discounts")).toBe("/admin/v4-promos");
+    expect(v4PageOf(v4, "/admin/customers/abc")).toBe("/admin/v4-buyers");
     expect(v4PageOf(v4, "/admin/products")).toBe("/admin/v4-catalog");
     expect(v4PageOf(v4, "/admin/warehouse")).toBe("/admin/v4-catalog");
     expect(v4PageOf(v4, "/admin/students")).toBe("/admin/v4-today");

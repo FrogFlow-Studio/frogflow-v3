@@ -505,6 +505,30 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "list_buyers",
+    description:
+      "Покупатели магазина, новые сверху (до 20): имя, страна, язык, каналы связи, сколько заказов и сколько оплачено, когда последний заказ.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const rows = await ctx.db.call("buyers_export", { p_bot_id: ctx.botId, p_limit: 20 });
+      return {
+        ok: true,
+        data: rows.map((r) => ({
+          buyer_id: r.buyer_id,
+          name: r.name,
+          country: r.country,
+          language: r.language,
+          contacts: r.contacts,
+          orders: Number(r.orders ?? 0),
+          paid_orders: Number(r.paid_orders ?? 0),
+          last_order_at: r.last_order_at,
+        })),
+      };
+    },
+  },
+  {
     name: "buyer_card",
     description:
       "Карточка покупателя Telegram по его числовому id: сколько заказов, заблокирован ли, язык, канал.",

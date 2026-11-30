@@ -203,6 +203,32 @@ export const PANEL_TEXTS = {
   saved: { ru: "Сохранено.", kk: "Сақталды.", en: "Saved.", uz: "Saqlandi." },
   deskOrders: { ru: "Заказы", kk: "Тапсырыстар", en: "Orders", uz: "Buyurtmalar" },
   deskCatalog: { ru: "Каталог", kk: "Тауарлар", en: "Catalog", uz: "Katalog" },
+  buyersTitle: {
+    ru: "Покупатели (v4)",
+    kk: "Сатып алушылар (v4)",
+    en: "Buyers (v4)",
+    uz: "Xaridorlar (v4)",
+  },
+  buyersSubtitle: {
+    ru: "Кто писал магазину: каналы связи, заказы и оплаты. Новые сверху.",
+    kk: "Дүкенге кім жазды: байланыс арналары, тапсырыстар мен төлемдер. Жаңалары жоғарыда.",
+    en: "Who wrote to the shop: contact channels, orders and payments. Newest first.",
+    uz: "Do'konga kim yozgan: aloqa kanallari, buyurtmalar va to'lovlar. Yangilari yuqorida.",
+  },
+  buyersMore: { ru: "Показать ещё", kk: "Тағы көрсету", en: "Show more", uz: "Yana ko'rsatish" },
+  buyerNoName: { ru: "Без имени", kk: "Атсыз", en: "No name", uz: "Ismsiz" },
+  buyerOrders: {
+    ru: "заказов: {n}, оплачено: {p}",
+    kk: "тапсырыс: {n}, төленді: {p}",
+    en: "orders: {n}, paid: {p}",
+    uz: "buyurtmalar: {n}, to'langan: {p}",
+  },
+  buyerLast: {
+    ru: "последний заказ",
+    kk: "соңғы тапсырыс",
+    en: "last order",
+    uz: "oxirgi buyurtma",
+  },
   catalogOpen: {
     ru: "Открыть каталог",
     kk: "Тауарларды ашу",
