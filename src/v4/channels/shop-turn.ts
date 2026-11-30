@@ -34,7 +34,9 @@ import {
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  isReorderWord,
   languageWord,
+  NO_REORDER,
   pickNumbers,
   searchWords,
   titleMatches,
@@ -533,11 +535,50 @@ async function cart(
   const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
   const picked = pickNumbers(text, products.length);
   if (!picked) return null;
+  return offerOf(
+    db,
+    input,
+    memory,
+    picked.map((n) => products[n - 1]!.id),
+  );
+}
+
+/**
+ * «Как в прошлый раз»: товары последнего оплаченного заказа одним предложением.
+ * Оплаченных нет — честный ответ и каталог, а не тишина.
+ */
+async function reorder(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("last_paid_products", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+  });
+  const raw = rows[0]?.last_paid_products;
+  const ids = Array.isArray(raw) ? raw.map(String) : [];
+  if (ids.length) return offerOf(db, input, memory, ids);
+  const list = await catalog(db, input.botId, input.channel, memory);
+  const plan = list.delivery;
+  if (plan)
+    plan.card = { ...plan.card, text: `${NO_REORDER[langKey(memory)]}\n\n${plan.card.text}` };
+  return list;
+}
+
+/** Одно предложение на эти товары: карточка корзины с итогом. */
+async function offerOf(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  productIds: string[],
+): Promise<ShopTurnResult> {
   const buyerId = await buyerOf(db, input);
   const made = await createOffer(db, {
     botId: input.botId,
     buyerId,
-    productIds: picked.map((n) => products[n - 1]!.id),
+    productIds,
     mode: "live",
   });
   if (!made.ok) return catalog(db, input.botId, input.channel, memory);
@@ -696,6 +737,7 @@ export async function shopTurn(
       });
     }
     if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
+    if (isReorderWord(text)) return reorder(db, input, memory);
     if (memory.orderId) {
       const promo = await typedPromo(db, input.botId, memory, text, input.channel);
       if (promo) return promo;

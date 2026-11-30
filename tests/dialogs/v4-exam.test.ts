@@ -9,6 +9,7 @@ import type { ShopTap } from "@/v4/channels/shop-turn";
 import type { CardChannel } from "@/v4/channels/card";
 import { setTracking } from "@/v4/core/tracking";
 import { runNotifications } from "@/v4/jobs/notify";
+import { recordPayment } from "@/v4/core/money/money";
 import { SCENARIOS } from "./scenarios";
 
 /**
@@ -169,6 +170,26 @@ async function trackRun(
   return r.sent.slice(before).map((m) => m.text);
 }
 
+/** Оплатить последний заказ магазина по книге (как подтверждённый платёж). */
+async function payLast(): Promise<boolean> {
+  const o = await pg.query<{ id: string; total: string; currency: string }>(
+    "select id, total_minor::text total, currency from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1",
+    [BOT],
+  );
+  const row = o.rows[0];
+  if (!row) return false;
+  const paid = await recordPayment(pgliteV4(pg), {
+    botId: BOT,
+    orderId: row.id,
+    amountMinor: Number(row.total),
+    currency: row.currency,
+    method: "manual",
+    externalRef: `exam-${row.id}`,
+    by: "seller",
+  });
+  return paid.ok && paid.value.becamePaid;
+}
+
 const SHIPPED = { ru: "отправлен", kk: "жөнелтілді", uz: "joʻnatildi" } as const;
 const TRACK_CHANNELS = { tg: "telegram", ig: "instagram", wa: "whatsapp" } as const;
 
@@ -256,14 +277,56 @@ const PROBES: Record<string, Probe> = {
       return (await cases("handoff")) === before;
     },
   },
-  reorder: {
-    title: "«как в прошлый раз» — повтор оплаченного заказа",
-    note: "в v4 повтора заказа словами нет: на текст без модели тишина",
+  ...Object.fromEntries(
+    (Object.keys(TRACK_CHANNELS) as Array<keyof typeof TRACK_CHANNELS>).flatMap((ch) =>
+      (["ru", "kk", "uz"] as const).map((lang) => [
+        `reorder-${ch}-${lang}`,
+        {
+          title:
+            "«как в прошлый раз» — товары оплаченного заказа одним предложением на языке покупателя",
+          note: "v4: last_paid_products (052) — последний оплаченный заказ, новое предложение с итогом",
+          run: async () => {
+            const r = room(TRACK_CHANNELS[ch], nextChat());
+            await r.say({ kind: "text", text: "каталог" });
+            await r.say({ kind: "text", text: "1, 2" });
+            const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+            if (!offer) return false;
+            await r.say({ kind: "button", data: offer });
+            for (let i = 0; i < 4; i++) {
+              const last = r.sent.at(-1)!;
+              const next =
+                last.buttons.find((b) => b === `lang:${lang}`) ||
+                last.buttons.find((b) => /^(country|pay):/.test(b));
+              if (!next) break;
+              await r.say({ kind: "button", data: next });
+            }
+            if (!(await payLast())) return false;
+            const words = { ru: "как в прошлый раз", kk: "өткендегідей", uz: "avvalgidek" }[lang];
+            const out = await r.say({ kind: "text", text: words });
+            const total = { ru: "Итого", kk: "Барлығы", uz: "Jami" }[lang];
+            return (
+              out.length === 1 &&
+              out[0]!.text.includes(total) &&
+              /Палитра/.test(out[0]!.text) &&
+              /Тетрадь/.test(out[0]!.text)
+            );
+          },
+        },
+      ]),
+    ),
+  ),
+  "reorder-none": {
+    title: "«как в прошлый раз» без оплаченных заказов — честный ответ и каталог",
+    note: "v4: неоплаченный заказ не служит повтором; ответ и каталог одним сообщением",
     run: async () => {
       const r = room("instagram", nextChat());
-      await r.say({ kind: "start" });
+      await buy(r);
       const out = await r.say({ kind: "text", text: "как в прошлый раз" });
-      return out.length === 1;
+      return (
+        out.length === 1 &&
+        out[0]!.text.includes("Оплаченных заказов") &&
+        /Палитра|Тетрадь/.test(out[0]!.text)
+      );
     },
   },
   phone: {
@@ -354,6 +417,17 @@ const PROBES: Record<string, Probe> = {
       await r.say({ kind: "text", text: "каталог" });
       const out = await r.say({ kind: "text", text: "1, 2" });
       return out.length === 1 && /\n2\. /.test(out[0]!.text) && out[0]!.text.includes("Итого");
+    },
+  },
+  "cart-lang": {
+    title: "корзина на языке покупателя, а не по-русски",
+    note: "v4: предложение по номерам на языке из памяти покупателя",
+    run: async () => {
+      const r = room("whatsapp", nextChat());
+      await buy(r, "uz");
+      await r.say({ kind: "text", text: "каталог" });
+      const out = await r.say({ kind: "text", text: "1, 2" });
+      return out.length === 1 && out[0]!.text.includes("Jami") && !out[0]!.text.includes("Итого");
     },
   },
   "repeat-buy": {
@@ -507,7 +581,13 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   if (p === "start") return { probe: s.channel === "telegram" ? "start-telegram" : "start" };
   if (p === "call-human") return { probe: "call-human" };
   if (p === "call-human-long-question") return { probe: "call-human-long" };
-  if (p.startsWith("reorder")) return { probe: "reorder" };
+  if (p === "reorder") {
+    const ch = s.channel === "telegram" ? "tg" : s.channel === "whatsapp" ? "wa" : "ig";
+    const lang = /-kk$/.test(id) ? "kk" : /-uz$/.test(id) ? "uz" : "ru";
+    return { probe: `reorder-${ch}-${lang}` as keyof typeof PROBES };
+  }
+  if (p === "reorder-none" || p === "reorder-unpaid") return { probe: "reorder-none" };
+  if (p.startsWith("reorder")) return { missing: "вариант повтора заказа не разобран" };
   if (/^track-(tg|ig|wa)$/.test(p) || /^track$/.test(p)) {
     const ch = s.channel === "telegram" ? "tg" : s.channel === "whatsapp" ? "wa" : "ig";
     const lang = /-kk$/.test(id) ? "kk" : /-uz$/.test(id) ? "uz" : "ru";
@@ -533,7 +613,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
       missing: "метки «#кпп» по ключевым словам товара в v4 нет (только ключ воронки целиком)",
     };
   if (p === "codes") return { probe: "cart-numbers" };
-  if (/^cancel-keeps-cart$|^cart-header$|^list-words-hint/.test(p))
+  if (p === "cart-header") return { probe: "cart-lang" };
+  if (/^cancel-keeps-cart$|^list-words-hint/.test(p))
     return {
       missing:
         "корзина v4 — одно предложение по двум и более номерам «1, 3»: один номер, копить товары по одному и подсказок списком нет",
@@ -578,8 +659,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   return { missing: "не разобран" };
 }
 
-/** Сдано на 30.11 (трек-номер, узбекский в Direct). Меньше — откат. */
-const PASSED_FLOOR = 93;
+/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа). Меньше — откат. */
+const PASSED_FLOOR = 113;
 
 beforeAll(async () => {
   pg = await v4Db();
