@@ -129,6 +129,7 @@ export async function runV4Cron(
     }
     let reminded = 0;
     let waitlist = 0;
+    let studentsNudged = 0;
     for (const botId of deps.botIds) {
       const n = (await deps.db.call("remind_physical", { p_bot_id: botId }))[0]?.remind_physical;
       if (n === undefined) throw serverFailure("v4.remind_physical: пустой ответ");
@@ -136,6 +137,15 @@ export async function runV4Cron(
       const w = (await deps.db.call("ping_waitlist", { p_bot_id: botId }))[0]?.ping_waitlist;
       if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
       waitlist += Number(w);
+      // «Ученик пропал 5 дней» (063): одно напоминание за перерыв, куратору — в сводку.
+      const st = (
+        await deps.db.call("nudge_idle_students", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.nudge_idle_students;
+      if (st === undefined) throw serverFailure("v4.nudge_idle_students: пустой ответ");
+      studentsNudged += Number(st);
     }
     let cartNudged = 0;
     const hours = deps.cartReminderHours
@@ -165,6 +175,7 @@ export async function runV4Cron(
       walletDrift,
       reminded,
       waitlist,
+      studentsNudged,
       cartNudged,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
