@@ -430,6 +430,7 @@ export function zernioIntent(payload: {
   message?: {
     platform?: string;
     text?: string | null;
+    direction?: string;
     sender?: { id?: string };
     metadata?: { postbackPayload?: string; buttonPayload?: string };
   };
@@ -461,6 +462,8 @@ export function zernioIntent(payload: {
       };
     }
   }
+  // Исходящее (продавец руками, наши же ответы, сценарий Zernio) — не реплика покупателя.
+  if (payload.message?.direction === "outgoing") return { type: "ignore" };
   const platform = payload.message?.platform;
   const channel = platform === "whatsapp" || platform === "instagram" ? platform : null;
   const externalId = payload.message?.sender?.id;
