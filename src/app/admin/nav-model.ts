@@ -155,7 +155,7 @@ export function buildAdminNav(shop: NavShop): AdminNav {
   }
 
   if (shop.platform === "v4" && sells && !consultantWorkspace(shop)) {
-    return v4AdminNav(shop, orders);
+    return v4AdminNav(shop);
   }
 
   if (shop.role === "accountant") {
@@ -415,10 +415,10 @@ export function v4PageOf(shop: Pick<NavShop, "platform">, pathname: string): str
   if (under("/admin/orders")) return "/admin/v4-orders";
   if (under("/admin/discounts")) return "/admin/v4-promos";
   if (
-    ["/admin/products", "/admin/categories", "/admin/collections"].some(under) ||
-    ["/admin/students", "/admin/homework", "/admin/warehouse"].some(under)
+    ["/admin/products", "/admin/categories", "/admin/collections", "/admin/warehouse"].some(under)
   )
-    return "/admin/v4-today";
+    return "/admin/v4-catalog";
+  if (["/admin/students", "/admin/homework"].some(under)) return "/admin/v4-today";
   return null;
 }
 
@@ -469,50 +469,30 @@ export function v4ScreenOf(pathname: string): V4Screen | null {
   return null;
 }
 
-function v4AdminNav(shop: NavShop, orders: NavItem): AdminNav {
-  const m = shop.modules;
+/**
+ * Меню магазина на v4 — разделы новой панели (большой план v4, 7 разделов). В меню
+ * только страницы, которые магазин v4 действительно открывает: страницы v3 для
+ * served_by=v4 закрыты (guards, `{ v4: true }`) и ведут на «Сегодня». Разделы
+ * «Разговоры» и «Покупатели» появятся, когда у них будет своя страница v4.
+ */
+function v4AdminNav(_shop: NavShop): AdminNav {
   const today: NavItem = { to: "/admin/v4-today", label: "nav.today", exact: true };
-  const catalog: NavItem = { to: "/admin/products", label: "nav.products" };
-  const buyers: NavItem = { to: "/admin/customers", label: "nav.customers" };
-  const chat: NavItem = {
-    to: "/admin/chat",
-    label: "nav.chat",
-    badge: (shop.chatUnread ?? 0) > 0 ? { value: shop.chatUnread!, tone: "accent" } : undefined,
-  };
-  const items = compact<NavItem>([
-    orders,
-    catalog,
-    buyers,
-    m.manager_chat && chat,
-    (m.dashboard || m.profit) && {
-      to: m.dashboard ? "/admin/analytics" : "/admin/cost",
-      label: "nav.shopMoney",
-    },
-    (m.broadcasts || m.wa_broadcasts || m.funnel) && {
-      to: "/admin/broadcasts",
-      label: "nav.funnels",
-      hash: "funnels",
-    },
-    (m.coupons || m.gift_certificates || m.referral) && {
-      to: "/admin/discounts",
-      label: "nav.discounts",
-    },
-    Boolean(m.courses) && { to: "/admin/students", label: "nav.students" },
-    Boolean(m.warehouse) && { to: "/admin/warehouse", label: "warehouse.nav" },
-    { to: m.instagram ? "/admin/instagram" : "/admin/share", label: "nav.channels" },
-    { to: "/admin/settings", label: "nav.settings", hash: "team" },
-    { to: "/admin/bot-texts", label: "botTexts.nav" },
-    { to: "/admin/modules", label: "nav.modules" },
-    { to: "/admin/billing", label: "billing.nav" },
-    { to: "/admin/log", label: "audit.nav" },
-    { to: "/admin/help/start", label: "help.nav" },
-  ]);
-  const fourth = m.manager_chat ? chat : buyers;
+  const orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
+  const catalog: NavItem = { to: "/admin/v4-catalog", label: "nav.v4Catalog" };
+  const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
+  const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
+  const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
   return {
     overview: today,
-    groups: [{ id: "sales", label: "nav.groupSales", items }],
-    primary: [today, orders, catalog, fourth],
-    pinned: ["/admin/orders", "/admin/products"],
+    groups: [
+      { id: "v4-today", label: "nav.today", items: [today] },
+      { id: "v4-orders", label: "nav.v4Orders", items: [orders] },
+      { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
+      { id: "v4-growth", label: "nav.v4Growth", items: [promos] },
+      { id: "v4-settings", label: "nav.v4Settings", items: [seller, help] },
+    ],
+    primary: [today, orders, catalog, promos],
+    pinned: ["/admin/v4-orders", "/admin/v4-catalog"],
   };
 }
 
