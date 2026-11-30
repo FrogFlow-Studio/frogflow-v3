@@ -19,10 +19,18 @@ export function gatewayModel(model: string): string {
 }
 
 /**
+ * Временная подмена модели (решение владельца 01.12.2026: на Claude нет
+ * денег). `model` — модель шлюза для ВСЕХ вызовов (`google/gemini-3.8-flash`),
+ * `googleKey` — свой ключ Google (BYOK), тогда шлюз не тратит кредиты.
+ * Пусто — Claude как раньше.
+ */
+export type GatewayOverride = { model?: string; googleKey?: string };
+
+/**
  * Тело запроса к шлюзу: то же JSON, с заменой `model`. Не JSON или без
  * `model` (count_tokens и прочее) — без изменений.
  */
-export function gatewayBody(body: string): string {
+export function gatewayBody(body: string, override: GatewayOverride = {}): string {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -32,5 +40,11 @@ export function gatewayBody(body: string): string {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return body;
   const rec = parsed as Record<string, unknown>;
   if (typeof rec.model !== "string") return body;
-  return JSON.stringify({ ...rec, model: gatewayModel(rec.model) });
+  const model = override.model?.trim() || gatewayModel(rec.model);
+  const out: Record<string, unknown> = { ...rec, model };
+  const googleKey = override.googleKey?.trim();
+  if (googleKey && model.startsWith("google/")) {
+    out.providerOptions = { gateway: { byok: { google: [{ apiKey: googleKey }] } } };
+  }
+  return JSON.stringify(out);
 }

@@ -36,3 +36,35 @@ describe("gatewayBody", () => {
     expect(gatewayBody("[1]")).toBe("[1]");
   });
 });
+
+describe("gatewayBody с подменой модели", () => {
+  const body = JSON.stringify({
+    model: "claude-sonnet-5",
+    max_tokens: 10,
+    messages: [{ role: "user", content: "привет" }],
+  });
+
+  it("подменяет модель для всех вызовов", () => {
+    const out = JSON.parse(gatewayBody(body, { model: "google/gemini-3.8-flash" }));
+    expect(out.model).toBe("google/gemini-3.8-flash");
+    expect(out.messages).toEqual([{ role: "user", content: "привет" }]);
+    expect(out.providerOptions).toBeUndefined();
+  });
+
+  it("свой ключ Google уходит в BYOK шлюза", () => {
+    const out = JSON.parse(
+      gatewayBody(body, { model: "google/gemini-3.8-flash", googleKey: " k1 " }),
+    );
+    expect(out.providerOptions).toEqual({ gateway: { byok: { google: [{ apiKey: "k1" }] } } });
+  });
+
+  it("ключ Google без модели Google не прикладывается", () => {
+    const out = JSON.parse(gatewayBody(body, { googleKey: "k1" }));
+    expect(out.model).toBe("anthropic/claude-sonnet-5");
+    expect(out.providerOptions).toBeUndefined();
+  });
+
+  it("пустая подмена — Claude как раньше", () => {
+    expect(JSON.parse(gatewayBody(body, { model: "  " })).model).toBe("anthropic/claude-sonnet-5");
+  });
+});
