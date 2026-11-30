@@ -48,6 +48,15 @@ import {
   titleMatches,
 } from "./words";
 import {
+  buyerLessons,
+  completeFromChat,
+  isLessonsWord,
+  lessonChatCard,
+  lessonMarked,
+  lessonsCard,
+  type BuyerLesson,
+} from "./lessons-chat";
+import {
   checkoutView,
   emptyDraft,
   pressCheckout,
@@ -760,6 +769,46 @@ async function offerOf(
   );
 }
 
+/** Уроки ученика в чате (069). Функции в базе ещё нет — как будто уроков нет. */
+async function lessonsOf(db: V4Db, botId: string, buyerId: string): Promise<BuyerLesson[]> {
+  try {
+    return await buyerLessons(db, botId, buyerId);
+  } catch (e) {
+    if (e instanceof Error && NO_FN.test(e.message)) return [];
+    throw e;
+  }
+}
+
+async function lessonsTurn(
+  db: V4Db,
+  input: Parameters<typeof shopTurn>[1],
+  memory: ShopMemory,
+  action:
+    { kind: "list" } | { kind: "open"; lessonId: string } | { kind: "done"; lessonId: string },
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const spoken = await spokenLang(db, input);
+  const lang: CardLang = spoken === "kk" || spoken === "en" || spoken === "uz" ? spoken : "ru";
+  if (action.kind === "list")
+    return show(
+      input.channel,
+      memory,
+      lessonsCard(await lessonsOf(db, input.botId, buyerId), lang),
+    );
+  let note: string | undefined;
+  if (action.kind === "done") {
+    const r = await completeFromChat(db, {
+      botId: input.botId,
+      buyerId,
+      lessonId: action.lessonId,
+    });
+    if (r === "ok" || r === "already") note = `✓ ${lessonMarked(lang)}`;
+  }
+  const lesson =
+    (await lessonsOf(db, input.botId, buyerId)).find((l) => l.lessonId === action.lessonId) ?? null;
+  return show(input.channel, memory, lessonChatCard(lesson, lang, input.channel, note));
+}
+
 export async function shopTurn(
   db: V4Db,
   input: {
@@ -907,6 +956,7 @@ export async function shopTurn(
       });
     }
     if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
+    if (isLessonsWord(text)) return lessonsTurn(db, input, memory, { kind: "list" });
     if (isReorderWord(text)) return reorder(db, input, memory);
     const tagged = await byTag(db, input, memory, text);
     if (tagged) return tagged;
@@ -988,6 +1038,11 @@ export async function shopTurn(
     const head = await offerHead(db, input, memory);
     return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
   }
+  if (data === "lessons") return lessonsTurn(db, input, memory, { kind: "list" });
+  if (data.startsWith("lesson:"))
+    return lessonsTurn(db, input, memory, { kind: "open", lessonId: data.slice(7) });
+  if (data.startsWith("ldone:"))
+    return lessonsTurn(db, input, memory, { kind: "done", lessonId: data.slice(6) });
   if (data.startsWith("open:")) {
     return openProduct(db, {
       ...input,

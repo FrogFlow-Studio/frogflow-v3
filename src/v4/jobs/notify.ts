@@ -105,10 +105,10 @@ const T = {
     uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
   },
   lessonOpen: {
-    ru: "Открылся урок «{lesson}» курса «{course}». Приятной учёбы! Если будут вопросы, напишите нам здесь.",
-    kk: "«{course}» курсының «{lesson}» сабағы ашылды. Оқуыңыз сәтті болсын! Сұрақ болса, бізге осында жазыңыз.",
-    en: "Lesson «{lesson}» of «{course}» is now open. Enjoy! If you have questions, message us here.",
-    uz: "«{course}» kursining «{lesson}» darsi ochildi. Yaxshi o'qish! Savollar bo'lsa, bizga shu yerda yozing.",
+    ru: "Открылся урок «{lesson}» курса «{course}». Напишите «уроки», и бот откроет его здесь. Если будут вопросы, напишите нам.",
+    kk: "«{course}» курсының «{lesson}» сабағы ашылды. «сабақтар» деп жазыңыз, бот оны осында ашады. Сұрақ болса, бізге жазыңыз.",
+    en: "Lesson «{lesson}» of «{course}» is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
+    uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
   },
   payRemind: {
     ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
