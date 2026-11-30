@@ -8,7 +8,7 @@ import { seedKopilka } from "../test/kopilka";
 import { pgliteV4, v4Db } from "../test/pg";
 import { applyTransfer, revertTransferBalance } from "./apply";
 import { HISTORY_PER_BUYER, planTransfer, type V3Snapshot } from "./plan";
-import { readV3Snapshot } from "./read-v3.server";
+import { readV3Promos, readV3Snapshot } from "./read-v3.server";
 
 /**
  * Перенос v3 → v4 (Спецификация, раздел 3): каждое поле либо переносится,
@@ -378,5 +378,39 @@ describe("чтение v3", () => {
       { id: "p2", description: null, keywords: [], photos: [] },
     ]);
     expect(s.products.length).toBe(ids.size);
+  });
+
+  it("промокоды v3 — постранично, с отметкой «один раз на покупателя»", async () => {
+    const db = fakeDb({ maxRows: 1000 });
+    db.tables.promo_codes = Array.from({ length: 1001 }, (_, i) => ({
+      bot_id: K,
+      id: `c${String(i).padStart(4, "0")}`,
+      code: `CODE${i}`,
+      discount_type: "percent",
+      discount_value: 5,
+      max_uses: i === 1000 ? 10 : null,
+      used_count: i === 1000 ? 4 : 0,
+      valid_until: null,
+      is_active: true,
+      created_at: "2026-11-01T00:00:00Z",
+    }));
+    db.tables.app_settings = [
+      { bot_id: K, key: "promo_once_per_buyer", value: JSON.stringify(["c1000"]) },
+    ];
+    const ctx = { db, tenant: { id: K } } as unknown as TenantContext;
+    const promos = await readV3Promos(ctx);
+    expect(promos).toHaveLength(1001);
+    expect(promos.at(-1)).toEqual({
+      id: "c1000",
+      code: "CODE1000",
+      type: "percent",
+      value: 5,
+      maxUses: 10,
+      usedCount: 4,
+      validUntil: null,
+      isActive: true,
+      oncePerBuyer: true,
+    });
+    expect(promos.filter((p) => p.oncePerBuyer)).toHaveLength(1);
   });
 });
