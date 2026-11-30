@@ -1128,6 +1128,193 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "list_streams",
+    description:
+      "Потоки курса (по точному названию товара-клуба): id, название, старт, конец набора, сколько учеников; и уроки с днём открытия (day — день от старта потока или от покупки, null — сразу).",
+    input: {
+      type: "object",
+      properties: { product_title: { type: "string" } },
+      required: ["product_title"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const title = str(input.product_title);
+      if (!title) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const { listStreams } = await import("../seller/streams");
+      const { listLessons } = await import("../core/platform");
+      const lessons = (await listLessons(ctx.db, ctx.botId))
+        .filter((l) => l.productId === found.product.id)
+        .map((l) => ({ position: l.position, title: l.title, day: l.openDay }));
+      return {
+        ok: true,
+        data: { streams: await listStreams(ctx.db, ctx.botId, found.product.id), lessons },
+      };
+    },
+  },
+  {
+    name: "add_stream",
+    description:
+      "Завести поток курса: product_title — точное название товара-клуба, title до 80 знаков, starts_at — старт (ISO с поясом), enroll_until — конец набора (ISO) или пусто (набор до старта). Купившие в набор начинают вместе со старта. До 20 потоков. Откат удалит поток.",
+    input: {
+      type: "object",
+      properties: {
+        product_title: { type: "string" },
+        title: { type: "string" },
+        starts_at: { type: "string" },
+        enroll_until: { type: "string" },
+      },
+      required: ["product_title", "title", "starts_at"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const title = str(input.title);
+      const startsAt = str(input.starts_at);
+      const until = str(input.enroll_until);
+      const ok = (v: string | null) => v !== null && !Number.isNaN(Date.parse(v));
+      if (!ptitle || !title || !ok(startsAt) || (until !== null && !ok(until)))
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { addStream } = await import("../seller/streams");
+      const r = await addStream(ctx.db, {
+        botId: ctx.botId,
+        productId: found.product.id,
+        title,
+        startsAt: new Date(startsAt!).toISOString(),
+        enrollUntil: until ? new Date(until).toISOString() : null,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok ? { ok: true, data: { id: r.id } } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const id = str((e.output as { id?: unknown } | null)?.id);
+      if (!id) return false;
+      const { deleteStream } = await import("../seller/streams");
+      return deleteStream(ctx.db, ctx.botId, id);
+    },
+  },
+  {
+    name: "delete_stream",
+    description:
+      "Удалить поток курса по id (из list_streams). Его ученики переходят в следующий набор или идут от покупки. Откат вернёт поток.",
+    input: {
+      type: "object",
+      properties: { product_title: { type: "string" }, id: { type: "string" } },
+      required: ["product_title", "id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const id = str(input.id);
+      if (!ptitle || !id) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { deleteStream, listStreams } = await import("../seller/streams");
+      const before = (await listStreams(ctx.db, ctx.botId, found.product.id)).find(
+        (x) => x.id === id,
+      );
+      if (!before) return { ok: false, reason: "not_found" };
+      const gone = await deleteStream(ctx.db, ctx.botId, id);
+      return gone
+        ? {
+            ok: true,
+            data: { deleted: true },
+            before: {
+              productId: found.product.id,
+              title: before.title,
+              startsAt: before.startsAt,
+              enrollUntil: before.enrollUntil,
+            },
+          }
+        : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as {
+        productId?: unknown;
+        title?: unknown;
+        startsAt?: unknown;
+        enrollUntil?: unknown;
+      } | null;
+      const productId = str(b?.productId);
+      const title = str(b?.title);
+      const startsAt = str(b?.startsAt);
+      if (!productId || !title || !startsAt) return false;
+      const { addStream } = await import("../seller/streams");
+      const r = await addStream(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        title,
+        startsAt,
+        enrollUntil: str(b?.enrollUntil),
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "set_lesson_day",
+    description:
+      "День открытия урока курса: product_title — точное название товара-клуба, position — номер урока, day — день от старта потока (или от покупки без потока), 0..365; 0 — сразу. Откат вернёт прежний день.",
+    input: {
+      type: "object",
+      properties: {
+        product_title: { type: "string" },
+        position: { type: "integer", minimum: 1 },
+        day: { type: "integer", minimum: 0, maximum: 365 },
+      },
+      required: ["product_title", "position", "day"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const position = num(input.position);
+      const day = num(input.day);
+      if (!ptitle || position === null || day === null || !Number.isInteger(day))
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { listLessons } = await import("../core/platform");
+      const lesson = (await listLessons(ctx.db, ctx.botId)).find(
+        (l) => l.productId === found.product.id && l.position === position,
+      );
+      if (!lesson) return { ok: false, reason: "not_found" };
+      const { setLessonDay } = await import("../seller/streams");
+      const r = await setLessonDay(ctx.db, {
+        botId: ctx.botId,
+        lessonId: lesson.id,
+        day,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { lesson: lesson.title, day },
+            before: { lessonId: lesson.id, day: lesson.openDay },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { lessonId?: unknown; day?: unknown } | null;
+      const lessonId = str(b?.lessonId);
+      if (!lessonId) return false;
+      const { setLessonDay } = await import("../seller/streams");
+      const r = await setLessonDay(ctx.db, {
+        botId: ctx.botId,
+        lessonId,
+        day: typeof b?.day === "number" ? b.day : null,
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "list_payment_methods",
     description: "Способы оплаты магазина: номер, вид, страна, валюта, реквизиты.",
     input: { type: "object", properties: {} },

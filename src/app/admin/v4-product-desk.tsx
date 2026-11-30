@@ -2,6 +2,12 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
 import {
+  v4AddStreamFn,
+  v4DeleteStreamFn,
+  v4LessonDayFn,
+  v4StreamsFn,
+} from "@/app/admin/v4-streams.functions";
+import {
   v4ProductTextsFn,
   v4SaveProductTextFn,
   v4TranslateProductFn,
@@ -18,6 +24,7 @@ import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
+import type { CourseStream } from "@/v4/seller/streams";
 
 function minorOf(raw: string): number | null {
   const n = Number(raw.replace(",", "."));
@@ -164,6 +171,9 @@ export function V4ProductDesk({
       {current ? <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} /> : null}
       {current?.trackStock ? <StockBox productId={current.id} lang={lang} /> : null}
       {current?.kind === "club" ? (
+        <StreamsBox key={`s-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current?.kind === "club" ? (
         <LessonBox
           lang={lang}
           productId={current.id}
@@ -278,8 +288,11 @@ function LessonBox({
       {lessons.length > 0 ? (
         <ul className="space-y-1 text-sm">
           {lessons.map((l) => (
-            <li key={l.id}>
-              {l.position}. {l.title}
+            <li key={l.id} className="flex flex-wrap items-center gap-2">
+              <span>
+                {l.position}. {l.title}
+              </span>
+              <LessonDay lessonId={l.id} day={l.openDay} lang={lang} />
             </li>
           ))}
         </ul>
@@ -488,5 +501,174 @@ function TextsBox({ productId, lang }: { productId: string; lang: SellerLang }) 
       </div>
       <ErrorBox error={draft.error ?? save.error} />
     </form>
+  );
+}
+
+/** День открытия урока (066): от старта потока или от покупки; пусто или 0 — сразу. */
+function LessonDay({
+  lessonId,
+  day,
+  lang,
+}: {
+  lessonId: string;
+  day: number | null;
+  lang: SellerLang;
+}) {
+  const t = panelT(lang);
+  const router = useRouter();
+  const [value, setValue] = useState(day == null ? "" : String(day));
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const n = value.trim() === "" ? null : Number(value);
+    if (n !== null && (!Number.isInteger(n) || n < 0 || n > 365)) return;
+    const r = await v4LessonDayFn({ data: { lessonId, day: n } });
+    setNote(r.ok ? t("saved") : r.code);
+    await router.invalidate();
+  });
+  return (
+    <form
+      className="flex items-center gap-1 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <label className="flex items-center gap-1 text-muted">
+        {t("lessonDay")}
+        <input
+          className="input w-16"
+          inputMode="numeric"
+          value={value}
+          placeholder="0"
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <button type="submit" className="btn-secondary" disabled={act.busy}>
+        {t("save")}
+      </button>
+      {note ? <span className="text-muted">{note}</span> : null}
+    </form>
+  );
+}
+
+/** Потоки курса (066): общая дата старта; купившие в набор начинают вместе. */
+function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [streams, setStreams] = useState<CourseStream[]>([]);
+  const [connected, setConnected] = useState(true);
+  const [title, setTitle] = useState("");
+  const [start, setStart] = useState("");
+  const [until, setUntil] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const reload = async () => {
+    const r = await v4StreamsFn({ data: { productId } });
+    setConnected(r.connected);
+    setStreams(r.streams);
+  };
+  useEffect(() => {
+    let live = true;
+    void v4StreamsFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      setStreams(r.streams);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const add = useAction(async () => {
+    if (!title.trim() || !start) return;
+    const r = await v4AddStreamFn({
+      data: {
+        productId,
+        title: title.trim(),
+        startsAt: new Date(start).toISOString(),
+        enrollUntil: until ? new Date(until).toISOString() : null,
+      },
+    });
+    if (!r.ok) setNote(r.code);
+    else {
+      setTitle("");
+      setStart("");
+      setUntil("");
+      setNote(t("saved"));
+    }
+    await reload();
+  });
+  const del = useAction(async (id: string) => {
+    await v4DeleteStreamFn({ data: { id } });
+    await reload();
+  });
+  if (!connected) return null;
+  const when = (iso: string) => new Date(iso).toLocaleString(lang === "uz" ? "uz-UZ" : lang);
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("streamsTitle")}</p>
+      <p className="text-xs text-muted">{t("streamsHint")}</p>
+      {streams.length ? (
+        <ul className="space-y-1 text-sm">
+          {streams.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-2">
+              <span>
+                <b>{s.title}</b> · {t("streamStart")}: {when(s.startsAt)}
+                {s.enrollUntil ? ` · ${t("streamUntil")}: ${when(s.enrollUntil)}` : ""} ·{" "}
+                {t("streamStudents")}: {s.students}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={del.busy}
+                onClick={() => void del.run(s.id).catch(() => {})}
+              >
+                {t("streamDelete")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form
+        className="flex flex-wrap items-end gap-2 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add.run().catch(() => {});
+        }}
+      >
+        <input
+          className="input min-w-0 flex-1"
+          value={title}
+          maxLength={80}
+          placeholder={t("streamName")}
+          aria-label={t("streamName")}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <label className="flex flex-col gap-1">
+          {t("streamStart")}
+          <input
+            className="input"
+            type="datetime-local"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          {t("streamUntil")}
+          <input
+            className="input"
+            type="datetime-local"
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+          />
+        </label>
+        <button
+          type="submit"
+          className="btn-secondary"
+          disabled={add.busy || !title.trim() || !start}
+        >
+          {t("streamAdd")}
+        </button>
+        {note ? <span className="text-muted">{note}</span> : null}
+      </form>
+      <ErrorBox error={add.error ?? del.error} />
+    </div>
   );
 }

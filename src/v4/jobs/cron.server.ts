@@ -130,6 +130,7 @@ export async function runV4Cron(
     let reminded = 0;
     let waitlist = 0;
     let studentsNudged = 0;
+    let lessonsOpened = 0;
     for (const botId of deps.botIds) {
       const n = (await deps.db.call("remind_physical", { p_bot_id: botId }))[0]?.remind_physical;
       if (n === undefined) throw serverFailure("v4.remind_physical: пустой ответ");
@@ -146,6 +147,15 @@ export async function runV4Cron(
       )[0]?.nudge_idle_students;
       if (st === undefined) throw serverFailure("v4.nudge_idle_students: пустой ответ");
       studentsNudged += Number(st);
+      // Потоки по расписанию (066): открылся урок — ученику одно уведомление.
+      const lo = (
+        await deps.db.call("notify_opened_lessons", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.notify_opened_lessons;
+      if (lo === undefined) throw serverFailure("v4.notify_opened_lessons: пустой ответ");
+      lessonsOpened += Number(lo);
     }
     let cartNudged = 0;
     const hours = deps.cartReminderHours
@@ -176,6 +186,7 @@ export async function runV4Cron(
       reminded,
       waitlist,
       studentsNudged,
+      lessonsOpened,
       cartNudged,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
