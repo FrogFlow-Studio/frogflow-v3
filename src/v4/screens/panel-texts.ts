@@ -800,6 +800,19 @@ export const PANEL_TEXTS = {
   },
   clubChatSave: { ru: "Сохранить чат", kk: "Чатты сақтау", en: "Save chat", uz: "Chatni saqlash" },
   streamChat: { ru: "Чат потока", kk: "Ағын чаты", en: "Stream chat", uz: "Oqim chati" },
+  firstTitle: {
+    ru: "Первые 7 дней · день {day}",
+    kk: "Алғашқы 7 күн · {day}-күн",
+    en: "First 7 days · day {day}",
+    uz: "Birinchi 7 kun · {day}-kun",
+  },
+  firstDone: {
+    ru: "Первая продажа есть! Все шаги пройдены.",
+    kk: "Алғашқы сатылым бар! Барлық қадам өтілді.",
+    en: "Your first sale is in! All steps are done.",
+    uz: "Birinchi sotuv bor! Barcha qadamlar bajarildi.",
+  },
+  firstGo: { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" },
   lostTitle: {
     ru: "Почему не купили",
     kk: "Неге сатып алмады",

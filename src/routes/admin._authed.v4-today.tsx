@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { v4FirstWeekFn } from "@/app/admin/v4-first-week.functions";
 import { v4AdvanceFn, v4NoteFn, v4SaveMethodFn, v4TodayFn } from "@/app/admin/v4-today.functions";
 import { V4TrackForm } from "@/app/admin/v4-track-form";
 import { V4CaseRow } from "@/app/admin/v4-case-row";
@@ -9,6 +10,7 @@ import { sellerOrderLine } from "@/v4/screens/order-line";
 import { catalogShelf, moneyBoardText } from "@/v4/screens/seller-day";
 import { stockLine } from "@/v4/screens/school-stock";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
+import { FIRST_STEP_TEXT, type FirstWeek } from "@/v4/seller/first-week";
 import type { DeskOrder } from "@/app/admin/v4-today.server";
 
 /**
@@ -16,7 +18,13 @@ import type { DeskOrder } from "@/app/admin/v4-today.server";
  * перенесён в v4, страница только поясняет это — ничего не переключает.
  */
 export const Route = createFileRoute("/admin/_authed/v4-today")({
-  loader: ({ context }) => v4TodayFn({ data: { lang: context.shop.locale } }),
+  loader: async ({ context }) => {
+    const [view, first] = await Promise.all([
+      v4TodayFn({ data: { lang: context.shop.locale } }),
+      v4FirstWeekFn(),
+    ]);
+    return { ...view, first };
+  },
   component: V4TodayPage,
 });
 
@@ -50,6 +58,7 @@ function V4TodayPage() {
         <Empty>{t("noShop")}</Empty>
       ) : (
         <>
+          {view.first?.show ? <FirstWeekCard week={view.first} /> : null}
           <div className="mb-4 space-y-3">
             {view.screen.cards.length === 0 ? (
               <Empty>{t("empty")}</Empty>
@@ -183,6 +192,42 @@ function V4TodayPage() {
         </>
       )}
     </>
+  );
+}
+
+/** Мастер «первые 7 дней» (071): шаги до первой продажи, следующий — с подсказкой. */
+function FirstWeekCard({ week }: { week: FirstWeek }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const lang = (["ru", "kk", "en", "uz"] as const).find((l) => l === shop.locale) ?? "ru";
+  const link = { profile: "/admin/v4-seller", product: "/admin/v4-catalog" } as const;
+  return (
+    <div className="mb-4">
+      <Card title={t("firstTitle").replace("{day}", String(Math.min(week.day, 7)))}>
+        {week.next === null ? (
+          <p className="text-sm">{t("firstDone")}</p>
+        ) : (
+          <ol className="space-y-1 text-sm">
+            {week.steps.map((s) => (
+              <li key={s.key} className={s.done ? "text-muted line-through" : ""}>
+                {s.done ? "✓ " : "○ "}
+                {FIRST_STEP_TEXT[s.key].title[lang]}
+                {s.key === week.next ? (
+                  <span className="block text-muted no-underline">
+                    {FIRST_STEP_TEXT[s.key].hint[lang]}{" "}
+                    {s.key === "profile" || s.key === "product" ? (
+                      <Link to={link[s.key]} className="underline">
+                        {t("firstGo")}
+                      </Link>
+                    ) : null}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+    </div>
   );
 }
 
