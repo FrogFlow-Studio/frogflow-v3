@@ -21,6 +21,8 @@ import {
   telegramShopEvent,
   v4ShopFacts,
   zernioAttachment,
+  zernioOutgoing,
+  zernioSellerEvent,
   zernioShopEvent,
   type CardPost,
 } from "./shop-hook";
@@ -281,6 +283,26 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
     message?: { conversationId?: string; text?: string };
     account?: { accountId?: string; id?: string };
   };
+  // Продавец ответил руками: бот этого покупателя на время замолкает (ничего не шлёт).
+  // Остальное исходящее (наши ответы, сценарии Zernio) пропускаем.
+  if (zernioOutgoing(body)) {
+    const seller = zernioSellerEvent(body);
+    if (!seller) return { kind: "ignore" as const };
+    if (tenant.id !== botId) throw new Error("v4 not connected");
+    const { tenantContext } = await import("@/core/tenant/resolve.server");
+    const ctx = tenantContext(tenant);
+    try {
+      await runShopHook(db(botId), {
+        botId,
+        event: seller,
+        shop: await shopOf(ctx, tenant, botId),
+      });
+    } catch (e) {
+      if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+      throw e;
+    }
+    return { kind: "silent" as const, reason: "seller" };
+  }
   const intent = zernioIntent(body);
   if (intent.type === "ignore") return { kind: "ignore" as const };
   const claimId =
