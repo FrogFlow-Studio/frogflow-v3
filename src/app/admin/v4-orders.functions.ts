@@ -19,7 +19,7 @@ export const v4OrdersFn = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
     const { loadV4Orders } = await import("./v4-orders.server");
     return loadV4Orders(ctx, data);
   });

@@ -17,8 +17,11 @@ export const v4AssistantFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdmin();
-    const [role, actor] = await Promise.all([guards.adminRole(), guards.adminActor()]);
+    const ctx = await guards.requireAdmin({ v4: true });
+    const [role, actor] = await Promise.all([
+      guards.adminRole({ v4: true }),
+      guards.adminActor({ v4: true }),
+    ]);
     const { askV4Assistant } = await import("./v4-assistant.server");
     return askV4Assistant(ctx, { ...data, role, actor });
   });

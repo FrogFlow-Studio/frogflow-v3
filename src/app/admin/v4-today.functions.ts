@@ -11,7 +11,7 @@ const lang = z.enum(["ru", "kk", "en", "uz"]);
 export const v4TodayFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ lang }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
     const { loadV4Today } = await import("./v4-today.server");
     return loadV4Today(ctx, data.lang);
   });
@@ -28,8 +28,8 @@ export const v4CaseActionFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { runV4CaseAction } = await import("./v4-today.server");
     return runV4CaseAction(ctx, { ...data, by });
   });
@@ -38,8 +38,8 @@ export const v4AdvanceFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { advanceV4Order } = await import("./v4-today.server");
     return advanceV4Order(ctx, { orderId: data.orderId, by });
   });
@@ -50,8 +50,8 @@ export const v4TrackFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { setV4Tracking } = await import("./v4-today.server");
     return setV4Tracking(ctx, { ...data, by });
   });
@@ -82,7 +82,7 @@ export const v4SaveProductFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
     const { saveV4Product } = await import("./v4-today.server");
     return saveV4Product(ctx, data);
   });
@@ -99,8 +99,8 @@ export const v4StocktakeFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { stocktakeV4 } = await import("./v4-today.server");
     return stocktakeV4(ctx, { ...data, by });
   });
@@ -111,7 +111,7 @@ export const v4AddLessonFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
     const { addV4Lesson } = await import("./v4-today.server");
     return addV4Lesson(ctx, data);
   });
@@ -139,7 +139,7 @@ export const v4SaveMethodFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
     const { saveV4Method } = await import("./v4-today.server");
     return saveV4Method(ctx, data);
   });
@@ -149,8 +149,8 @@ export const v4NoteFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ line: z.string().trim().min(1).max(500) }).parse(d))
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { noteV4Case } = await import("./v4-today.server");
     return noteV4Case(ctx, { line: data.line, by: `panel:${by}` });
   });
@@ -161,8 +161,8 @@ export const v4ReplyFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { replyV4Case } = await import("./v4-today.server");
     return replyV4Case(ctx, { ...data, by });
   });
@@ -182,8 +182,8 @@ export const v4StockFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager");
-    const by = await guards.adminActor();
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
     const { moveV4Stock } = await import("./v4-today.server");
     return moveV4Stock(ctx, { ...data, by: `seller:${by}` });
   });

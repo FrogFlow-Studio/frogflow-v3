@@ -18,7 +18,7 @@ import { ADMIN_LOCALE_LABELS, adminT } from "@/app/i18n/admin";
 import { Badge, PageTitleAddon, Shell, ThemeToggle } from "@/app/ui";
 import { HelpPanelProvider, PageHelp } from "@/app/admin/help-panel";
 import { AdminBottomBar, AdminNavLinks } from "@/app/admin/admin-nav";
-import { adminPageAvailable, buildAdminNav } from "@/app/admin/nav-model";
+import { adminPageAvailable, buildAdminNav, v4PageOf } from "@/app/admin/nav-model";
 import { DeletionBanner } from "@/app/admin/deletion-ui";
 import { SubscriptionBanner } from "@/app/admin/subscription-banner";
 import { TrialBanner } from "@/app/admin/trial-banner";
@@ -32,6 +32,8 @@ export const Route = createFileRoute("/admin/_authed")({
   beforeLoad: async ({ location }) => {
     const shop = await adminShopFn();
     if (!shop) throw redirect({ to: "/admin/login" });
+    const v4Page = v4PageOf(shop, location.pathname);
+    if (v4Page) throw redirect({ to: v4Page });
     if (!adminPageAvailable(shop, location.pathname)) throw redirect({ to: "/admin" });
     // «Несколько ботов»: связанные магазины владельца; сбой — просто без переключателя.
     const group = await adminShopsFn().catch(() => null);

@@ -35,12 +35,12 @@ describe("роли в панели v4", () => {
     const open = fns.filter(
       (f) =>
         !ROLE_CHECKED_INSIDE.has(f.id) &&
-        !/requireAdminRole\("(manager|admin|owner)"\)/.test(f.body),
+        !/requireAdminRole\("(manager|admin|owner)", \{ v4: true \}\)/.test(f.body),
     );
     for (const id of ROLE_CHECKED_INSIDE) {
       const f = fns.find((x) => x.id === id);
-      expect(f?.body).toContain("requireAdmin()");
-      expect(f?.body).toContain("adminRole()");
+      expect(f?.body).toContain("requireAdmin({ v4: true })");
+      expect(f?.body).toContain("adminRole({ v4: true })");
     }
     expect(open.map((f) => f.id)).toEqual([]);
   });
@@ -54,6 +54,25 @@ describe("роли в панели v4", () => {
       "v4PauseFn",
       "v4QuizFn",
     ]);
-    for (const f of school) expect(f.body).toContain('requireAdminRole("manager")');
+    for (const f of school) expect(f.body).toContain('requireAdminRole("manager", { v4: true })');
+  });
+
+  it("магазин на v4 пускается только в функции с { v4: true }", () => {
+    const all: { id: string; body: string }[] = [];
+    for (const file of readdirSync(DIR).filter((f) => /^v4-.*\.functions\.ts$/.test(f))) {
+      const parts = readFileSync(join(DIR, file), "utf8").split(
+        /^export const (\w+) = createServerFn\(\{ method: "\w+" \}\)/m,
+      );
+      for (let i = 1; i < parts.length; i += 2)
+        all.push({ id: `${file}:${parts[i]}`, body: parts[i + 1]! });
+    }
+    expect(all.length).toBeGreaterThan(20);
+    const guard = /(requireAdmin\w*|adminRole|adminActor)\(([^)]*)\)/g;
+    const closed = all.flatMap((f) =>
+      [...f.body.matchAll(guard)]
+        .filter((m) => !m[2]!.includes("v4: true"))
+        .map((m) => `${f.id} ${m[0]}`),
+    );
+    expect(closed).toEqual([]);
   });
 });

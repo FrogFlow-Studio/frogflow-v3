@@ -3,7 +3,7 @@ import { z } from "zod";
 
 /** Список воронок v4 на экране рассылок. Смотреть может вся команда. */
 export const v4FunnelsFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
+  const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
   const { loadV4Funnels } = await import("./v4-funnels.server");
   return loadV4Funnels(ctx);
 });
@@ -22,7 +22,9 @@ export const v4BroadcastFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdminRole("manager");
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     const { runV4Broadcast } = await import("./v4-funnels.server");
     return runV4Broadcast(ctx, data);
   });

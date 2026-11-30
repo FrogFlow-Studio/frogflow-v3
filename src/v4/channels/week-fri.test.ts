@@ -293,7 +293,7 @@ describe("пятница: школа и склад на экране", () => {
     ).toBe(back.text);
     const school = readFileSync("src/app/admin/v4-school.functions.ts", "utf8");
     expect(school).not.toMatch(/by:\s*z\./);
-    expect(school).toMatch(/requireAdmin\(\)/);
+    expect(school).toMatch(/requireAdmin\(\{ v4: true \}\)/);
     for (const file of [
       "src/app/operator/v4-attention.functions.ts",
       "src/app/operator/v4-client.functions.ts",

@@ -1,8 +1,9 @@
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
+import { createPromo } from "../core/promo";
 
 /**
- * Вторая опись переноса. Склад и VIP пишутся в v4. Открытые заказы, скидки,
+ * Вторая опись переноса. Склад, VIP и живые промокоды пишутся в v4. Открытые заказы, скидки,
  * история рассылок и файлы кабинета не копируются: повтор отправил бы
  * оплату и письма второй раз. Пустая область тоже оставляет строку
  * «проверить», чтобы ни одна не пропала молча. public не пишется.
@@ -12,6 +13,7 @@ export const CARRY_AREAS = [
   "orders",
   "stock",
   "discounts",
+  "promos",
   "students",
   "vip",
   "broadcasts",
@@ -31,11 +33,41 @@ export type ShopSnapshot = {
   openOrders: { id: string }[];
   stock: { productId: string; onHand: number }[];
   discounts: { id: string }[];
+  /** promo_codes v3; fixed — в целых единицах валюты магазина, как в v3. */
+  promos: V3Promo[];
   students: { buyerId: string; lessonId: string }[];
   vip: { chatId: string; count: number }[];
   broadcasts: { id: string }[];
   cabinetFiles: { id: string }[];
 };
+
+export type V3Promo = {
+  id: string;
+  code: string;
+  type: string;
+  value: number;
+  maxUses: number | null;
+  usedCount: number;
+  validUntil: string | null;
+  isActive: boolean;
+  /** id в списке app_settings.promo_once_per_buyer v3. */
+  oncePerBuyer: boolean;
+};
+
+const PROMO_CODE = /^[A-Z0-9_-]{3,32}$/;
+
+/** Почему код v3 не переносится; null — переносится. */
+export function promoSkip(p: V3Promo, now: Date): string | null {
+  const code = p.code.trim().toUpperCase();
+  if (!p.isActive) return "выключен в v3";
+  if (p.validUntil && Date.parse(p.validUntil) <= now.getTime()) return "срок истёк";
+  if (p.maxUses !== null && p.usedCount >= p.maxUses) return "использования исчерпаны";
+  if (!PROMO_CODE.test(code)) return "код не подходит v4: латиница, цифры, _ и -, 3–32 знака";
+  if (p.type !== "percent" && p.type !== "fixed") return `неизвестный вид скидки ${p.type}`;
+  if (!Number.isFinite(p.value) || p.value <= 0) return "скидка не больше нуля";
+  if (p.type === "percent" && p.value > 100) return "скидка больше 100 %";
+  return null;
+}
 
 const REASON = {
   orders: "открытый заказ не копируется, чтобы не задвоить оплату",
@@ -56,7 +88,9 @@ function linesOf(
 }
 
 /** План без записи: что перенести и что только проверить. */
-export function planShopCarry(s: ShopSnapshot): CarryLine[] {
+export function planShopCarry(s: ShopSnapshot, now = new Date()): CarryLine[] {
+  const live = s.promos.filter((p) => promoSkip(p, now) === null);
+  const dead = s.promos.filter((p) => promoSkip(p, now) !== null);
   const vipReason =
     s.vip.length > 1 ? "в v4 одна группа на магазин, лишние только в отчёте" : "снимок числа людей";
   return [
@@ -78,6 +112,22 @@ export function planShopCarry(s: ShopSnapshot): CarryLine[] {
       "check",
       REASON.discounts,
     ),
+    ...(s.promos.length === 0
+      ? linesOf("promos", [], "carry", "промокодов в v3 нет")
+      : [
+          ...live.map((p) => ({
+            area: "promos" as const,
+            action: "carry" as const,
+            item: p.code.trim().toUpperCase(),
+            reason: "остаток использований и срок как в v3, повтор не задваивает",
+          })),
+          ...dead.map((p) => ({
+            area: "promos" as const,
+            action: "check" as const,
+            item: p.code,
+            reason: promoSkip(p, now)!,
+          })),
+        ]),
     ...linesOf(
       "students",
       s.students.map((x) => `${x.buyerId}:${x.lessonId}`),
@@ -109,16 +159,46 @@ export type CarryReport = { carried: number; checks: CarryLine[] };
 
 /**
  * Применить опись. Повтор безопасен: инвентаризация с тем же ключом при
- * том же остатке пишет ноль, урок второй раз не вставляется.
+ * том же остатке пишет ноль, урок второй раз не вставляется, занятый код
+ * не перезаписывается (строка «проверить»).
  */
 export async function applyShopCarry(
   db: V4Db,
   botId: string,
   s: ShopSnapshot,
+  now = new Date(),
 ): Promise<CarryReport> {
   const checks: CarryLine[] = [];
   let carried = 0;
-  for (const line of planShopCarry(s)) if (line.action === "check") checks.push(line);
+  for (const line of planShopCarry(s, now)) if (line.action === "check") checks.push(line);
+
+  for (const p of s.promos) {
+    if (promoSkip(p, now) !== null) continue;
+    const code = p.code.trim().toUpperCase();
+    const r = await createPromo(db, {
+      botId,
+      code,
+      kind: p.type as "percent" | "fixed",
+      // v3 хранит фиксированную скидку в целых единицах, v4 — в минорных.
+      value: p.type === "fixed" ? Math.round(p.value * 100) : Math.round(p.value),
+      currency: null,
+      maxUses: p.maxUses === null ? null : p.maxUses - p.usedCount,
+      oncePerBuyer: p.oncePerBuyer,
+      expiresAt: p.validUntil,
+      by: "transfer",
+    });
+    if (r.ok) carried += 1;
+    else
+      checks.push({
+        area: "promos",
+        action: "check",
+        item: code,
+        reason:
+          r.reason === "taken"
+            ? "код уже есть в v4 (перенесён раньше или создан там), оставлен как был"
+            : "v4 не принял код",
+      });
+  }
 
   for (const row of s.stock) {
     const r = await stocktake(db, {

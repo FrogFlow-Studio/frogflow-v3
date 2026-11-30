@@ -17,6 +17,10 @@ const adminWrite = async () =>
 /** Разделы бухгалтера (guards.server requireAdminFinance): ответ без контактов, если это он. */
 const finance = async () => (await import("@/app/auth/guards.server")).requireAdminFinance();
 
+/** Шапка и меню нужны и магазину на v4: adminShopFn только читает бейджи. */
+const financeV4 = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminFinance({ v4: true });
+
 const actor = async () => (await import("@/app/auth/guards.server")).adminActor();
 
 async function subscriptionAlert(
@@ -52,7 +56,7 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
   const s = await appSession();
   if (!s.data.admin?.botId) return null;
   try {
-    const { ctx, accountant } = await finance();
+    const { ctx, accountant } = await financeV4();
     const trial = accountant ? null : await trialBanner(ctx);
     const { VERTICALS } = await import("@/core/verticals/registry");
     const { getSettings } = await import("@/core/settings/settings");
@@ -64,7 +68,7 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
       : (ctx.tenant.settings.default_locale ?? "ru");
     // Чтения, что при сбое дают 0 в бейджах меню: блок «Ждёт вас» показывает их как сбой, а не «0».
     const waitingFailed: string[] = [];
-    const role = await (await import("@/app/auth/guards.server")).adminRole();
+    const role = await (await import("@/app/auth/guards.server")).adminRole({ v4: true });
     const pricelist = (await import("@/core/consultant/pricelist/mode")).pricelistMode(ctx.tenant);
     const sells = await sellsOrAsBefore(ctx, "меню");
     const { consultantWorkspace } = await import("./nav-model");
@@ -228,7 +232,10 @@ export const switchShopFn = createServerFn({ method: "POST" })
 export const setAdminLocaleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ locale: z.enum(["ru", "kk", "en", "uz"]) }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await adminWrite();
+    // Язык панели общий для обеих версий: магазину на v4 тоже можно.
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminRole("manager", { v4: true });
     await (await import("@/core/settings/settings")).setSetting(ctx, "admin_locale", data.locale);
     return { ok: true };
   });
