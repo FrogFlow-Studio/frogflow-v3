@@ -1,6 +1,12 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import {
+  v4DeleteOrderViewFn,
+  v4OrderViewsFn,
+  v4RemindUnpaidFn,
+  v4SaveOrderViewFn,
+} from "@/app/admin/v4-order-views.functions";
 import { v4OrdersFn } from "@/app/admin/v4-orders.functions";
 import type { V4OrderRow } from "@/app/admin/v4-orders.server";
 import { v4AdvanceFn } from "@/app/admin/v4-today.functions";
@@ -19,6 +25,7 @@ import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 const searchSchema = z.object({
   filter: z.enum(ORDER_FILTERS).catch("all"),
   no: z.coerce.number().int().positive().optional().catch(undefined),
+  older: z.coerce.number().int().min(1).max(720).optional().catch(undefined),
   at: z.string().optional().catch(undefined),
   id: z.string().uuid().optional().catch(undefined),
 });
@@ -26,14 +33,21 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/admin/_authed/v4-orders")({
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) =>
-    v4OrdersFn({
-      data: {
-        filter: deps.filter,
-        no: deps.no ?? null,
-        after: deps.at && deps.id ? { at: deps.at, id: deps.id } : null,
-      },
-    }),
+  loader: async ({ deps, context }) => {
+    const [orders, views] = await Promise.all([
+      v4OrdersFn({
+        data: {
+          filter: deps.filter,
+          no: deps.no ?? null,
+          older: deps.older ?? null,
+          after: deps.at && deps.id ? { at: deps.at, id: deps.id } : null,
+        },
+      }),
+      // Бухгалтеру виды не нужны (его разделы — только чтение заказов и оплат).
+      context.shop.role === "accountant" ? null : v4OrderViewsFn(),
+    ]);
+    return { orders, views };
+  },
   component: V4OrdersPage,
 });
 
@@ -53,12 +67,19 @@ const STEP_KEY = {
 } as const satisfies Record<string, PanelKey>;
 
 function V4OrdersPage() {
-  const view = Route.useLoaderData();
+  const { orders: view, views } = Route.useLoaderData();
   const search = Route.useSearch();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   const navigate = useNavigate({ from: Route.fullPath });
   const [no, setNo] = useState(search.no ? String(search.no) : "");
+  const [older, setOlder] = useState(search.older ? String(search.older) : "");
+  const keep = (extra: { no?: number; older?: number } = {}) => ({
+    filter: search.filter,
+    ...(search.no ? { no: search.no } : {}),
+    ...(search.older ? { older: search.older } : {}),
+    ...extra,
+  });
   return (
     <>
       <PageTitle title={t("ordersTitle")} subtitle={t("ordersSubtitle")} />
@@ -67,7 +88,12 @@ function V4OrdersPage() {
       ) : view.state === "no_shop" ? (
         <Empty>{t("noShop")}</Empty>
       ) : (
-        <Card title={t("ordersFound").replace("{n}", String(view.total))}>
+        <Card
+          title={
+            t("ordersFound").replace("{n}", String(view.total)) +
+            (search.older ? ` · ${t("olderShown").replace("{n}", String(search.older))}` : "")
+          }
+        >
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {ORDER_FILTERS.map((f) => (
               <Link
@@ -85,10 +111,12 @@ function V4OrdersPage() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const n = Number(no.trim());
+                const h = Number(older.trim());
                 void navigate({
                   search: {
                     filter: search.filter,
                     ...(Number.isInteger(n) && n > 0 ? { no: n } : {}),
+                    ...(Number.isInteger(h) && h >= 1 && h <= 720 ? { older: h } : {}),
                   },
                 });
               }}
@@ -101,6 +129,17 @@ function V4OrdersPage() {
                 value={no}
                 onChange={(e) => setNo(e.target.value)}
               />
+              <input
+                className="input w-36"
+                inputMode="numeric"
+                aria-label={t("olderHours")}
+                placeholder={t("olderHours")}
+                value={older}
+                onChange={(e) => setOlder(e.target.value)}
+              />
+              <button type="submit" className="btn-secondary">
+                {t("ordersApply")}
+              </button>
             </form>
           </div>
           {view.rows.length === 0 ? (
@@ -114,23 +153,14 @@ function V4OrdersPage() {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             {search.at ? (
-              <Link
-                to="/admin/v4-orders"
-                search={{ filter: search.filter, ...(search.no ? { no: search.no } : {}) }}
-                className="btn-secondary"
-              >
+              <Link to="/admin/v4-orders" search={keep()} className="btn-secondary">
                 {t("ordersFirst")}
               </Link>
             ) : null}
             {view.next ? (
               <Link
                 to="/admin/v4-orders"
-                search={{
-                  filter: search.filter,
-                  ...(search.no ? { no: search.no } : {}),
-                  at: view.next.at,
-                  id: view.next.id,
-                }}
+                search={{ ...keep(), at: view.next.at, id: view.next.id }}
                 className="btn-secondary"
               >
                 {t("ordersMore")}
@@ -139,6 +169,13 @@ function V4OrdersPage() {
           </div>
         </Card>
       )}
+      {view.state === "ready" && views?.connected ? <ViewsBox views={views.views} /> : null}
+      {view.state === "ready" &&
+      views?.connected &&
+      search.filter === "unpaid" &&
+      canEdit(shop.role) ? (
+        <RemindBox initial={search.older ?? 2} />
+      ) : null}
       {view.state === "ready" && canEdit(shop.role) ? <ExportBox /> : null}
       {view.state === "ready" && shop.modules.coupons ? (
         <div className="mt-4">
@@ -148,6 +185,158 @@ function V4OrdersPage() {
         </div>
       ) : null}
     </>
+  );
+}
+
+type SavedView = { id: string; name: string; filter: OrderFilter; olderHours: number | null };
+
+/** Сохранённые виды (060): ссылка открывает фильтр; менеджер сохраняет текущий и удаляет. */
+function ViewsBox({ views }: { views: SavedView[] }) {
+  const { shop } = Route.useRouteContext();
+  const search = Route.useSearch();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const save = useAction(async () => {
+    const r = await v4SaveOrderViewFn({
+      data: { name: name.trim(), filter: search.filter, olderHours: search.older ?? null },
+    });
+    if (!r.ok) setNote(r.code === "full" ? t("viewsFull") : r.code);
+    else {
+      setName("");
+      setNote(null);
+    }
+    await router.invalidate();
+  });
+  const drop = useAction(async (id: string) => {
+    await v4DeleteOrderViewFn({ data: { id } });
+    await router.invalidate();
+  });
+  if (!views.length && !canEdit(shop.role)) return null;
+  return (
+    <div className="mt-4">
+      <Card title={t("viewsTitle")}>
+        <ul className="mb-3 flex flex-wrap gap-2 text-sm">
+          {views.map((v) => (
+            <li key={v.id} className="flex items-center gap-1">
+              <Link
+                to="/admin/v4-orders"
+                search={{ filter: v.filter, ...(v.olderHours ? { older: v.olderHours } : {}) }}
+                className={
+                  v.filter === search.filter && (v.olderHours ?? undefined) === search.older
+                    ? "btn-primary"
+                    : "btn-secondary"
+                }
+              >
+                {v.name}
+              </Link>
+              {canEdit(shop.role) ? (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  aria-label={`${t("viewDelete")}: ${v.name}`}
+                  disabled={drop.busy}
+                  onClick={() => void drop.run(v.id).catch(() => {})}
+                >
+                  ×
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {canEdit(shop.role) ? (
+          <form
+            className="flex flex-wrap items-center gap-2 text-sm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) void save.run().catch(() => {});
+            }}
+          >
+            <input
+              className="input w-48"
+              maxLength={40}
+              aria-label={t("viewName")}
+              placeholder={t("viewName")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button type="submit" className="btn-secondary" disabled={save.busy || !name.trim()}>
+              {t("viewSave")}
+            </button>
+            {note ? <span className="text-muted">{note}</span> : null}
+          </form>
+        ) : null}
+      </Card>
+    </div>
+  );
+}
+
+/** «Напомнить об оплате» (060): двухшаговая кнопка, каждому заказу — одно напоминание. */
+function RemindBox({ initial }: { initial: number }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const [hours, setHours] = useState(String(initial));
+  const [sure, setSure] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const h = Number(hours.trim());
+  const valid = Number.isInteger(h) && h >= 1 && h <= 720;
+  const act = useAction(async () => {
+    const r = await v4RemindUnpaidFn({ data: { olderHours: h } });
+    setSure(false);
+    setDone(
+      r.ok
+        ? t("remindDone")
+            .replace("{q}", String(r.data.queued))
+            .replace("{a}", String(r.data.already))
+        : r.code,
+    );
+    await router.invalidate();
+  });
+  return (
+    <div className="mt-4">
+      <Card title={t("remindTitle")}>
+        <p className="mb-2 text-sm text-muted">{t("remindHint")}</p>
+        <div className="flex flex-wrap items-end gap-2 text-sm">
+          <label className="flex flex-col gap-1">
+            {t("olderHours")}
+            <input
+              className="input w-28"
+              inputMode="numeric"
+              value={hours}
+              onChange={(e) => {
+                setHours(e.target.value);
+                setSure(false);
+              }}
+            />
+          </label>
+          {sure ? (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={act.busy || !valid}
+              onClick={() => void act.run().catch(() => {})}
+            >
+              {t("remindConfirm")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={!valid}
+              onClick={() => {
+                setDone(null);
+                setSure(true);
+              }}
+            >
+              {t("remindTitle")}
+            </button>
+          )}
+        </div>
+        {done ? <p className="mt-2 text-sm">{done}</p> : null}
+      </Card>
+    </div>
   );
 }
 

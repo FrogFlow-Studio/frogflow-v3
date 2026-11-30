@@ -44,3 +44,31 @@ test("«Заказы (v4)»: список, фильтр, поиск по ном�
   await expect(page.getByText("Найдено: 1", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("«Заказы (v4)»: сохранённый вид и «Напомнить об оплате»", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-orders?filter=unpaid&older=1");
+  await expect(page.getByText(/^Найдено: \d+ · старше 1 ч$/)).toBeVisible();
+  const name = page.getByRole("textbox", { name: "Имя вида", exact: true });
+  await name.fill("Должники");
+  await page.getByRole("button", { name: "Сохранить текущий вид", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Должники", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Напомнить об оплате", exact: true }).click();
+  await page.getByRole("button", { name: "Да, напомнить", exact: true }).click();
+  await expect(
+    page.getByText(/^Напоминаний в очереди: \d+\. Уже напоминали раньше: \d+\.$/),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Удалить вид: Должники", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Должники", exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

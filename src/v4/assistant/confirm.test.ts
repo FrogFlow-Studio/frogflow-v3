@@ -75,7 +75,8 @@ describe("подтверждение «Да»", () => {
 
   it("4 случая помечены; читать реквизиты может наблюдатель, менять — нет", () => {
     const confirm = ASSISTANT_ACTIONS.filter((a) => a.confirm).map((a) => a.name);
-    expect(confirm.sort()).toEqual(["broadcast", "save_payment_method"]);
+    // Рассылка многим: broadcast и remind_unpaid (напоминание об оплате всем неоплаченным).
+    expect(confirm.sort()).toEqual(["broadcast", "remind_unpaid", "save_payment_method"]);
     const viewer = actionsFor("viewer").map((a) => a.name);
     expect(viewer).toContain("list_payment_methods");
     expect(viewer).not.toContain("save_payment_method");

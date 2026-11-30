@@ -473,7 +473,14 @@ export type OrdersPage = { total: number; rows: PagedOrder[]; next: OrderCursor 
 export async function ordersPage(
   db: V4Db,
   botId: string,
-  q: { filter?: OrderFilter; no?: number | null; after?: OrderCursor | null; limit?: number } = {},
+  q: {
+    filter?: OrderFilter;
+    no?: number | null;
+    after?: OrderCursor | null;
+    limit?: number;
+    /** Только заказы старше N часов (060), 1..720. */
+    olderHours?: number | null;
+  } = {},
 ): Promise<OrdersPage> {
   const rows = await db.call("orders_page", {
     p_bot_id: botId,
@@ -482,6 +489,7 @@ export async function ordersPage(
     p_after_at: q.after?.at ?? null,
     p_after_id: q.after?.id ?? null,
     p_limit: q.limit ?? 30,
+    ...(q.olderHours ? { p_older_hours: q.olderHours } : {}),
   });
   const raw = (rows[0]?.orders_page ?? {}) as {
     total?: number | string;

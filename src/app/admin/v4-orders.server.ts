@@ -27,7 +27,7 @@ const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
 
 export async function loadV4Orders(
   ctx: Pick<TenantContext, "db" | "tenant">,
-  q: { filter: OrderFilter; no: number | null; after: OrderCursor | null },
+  q: { filter: OrderFilter; no: number | null; after: OrderCursor | null; older?: number | null },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4OrdersView> {
   let ready: boolean;
@@ -38,7 +38,7 @@ export async function loadV4Orders(
     throw e;
   }
   if (!ready) return { state: "no_shop" };
-  const page = await ordersPage(db, ctx.tenant.id, q);
+  const page = await ordersPage(db, ctx.tenant.id, { ...q, olderHours: q.older ?? null });
   const rows = await Promise.all(
     page.rows.map(async (r) => ({
       ...r,
