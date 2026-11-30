@@ -3,12 +3,14 @@ import { useState } from "react";
 import {
   saveV4QuietFn,
   saveV4SellerSettingsFn,
+  v4ProfileCheckAiFn,
   v4SellerSettingsFn,
 } from "@/app/admin/v4-seller.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import { channelDesk } from "@/v4/screens/seller-day";
+import { issueText, type ProfileIssue } from "@/v4/seller/profile-check";
 import { READINESS_HINTS, type Readiness } from "@/v4/seller/readiness";
 import type { SellerQuiet } from "@/v4/seller/quiet";
 import type { SellerSettings } from "@/v4/seller/settings";
@@ -59,6 +61,7 @@ function V4SellerPage() {
             </Card>
           ) : null}
           {view.readiness ? <ReadinessCard readiness={view.readiness} /> : null}
+          <CheckCard issues={view.issues} />
           {view.quiet ? <QuietForm quiet={view.quiet} /> : null}
           <SellerForm settings={view.settings} />
         </>
@@ -83,6 +86,56 @@ function ReadinessCard({ readiness }: { readiness: Readiness }) {
           ))}
         </ul>
       ) : null}
+    </Card>
+  );
+}
+
+function CheckCard({ issues }: { issues: ProfileIssue[] }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const lang = (["ru", "kk", "en", "uz"] as const).find((l) => l === shop.locale) ?? "ru";
+  const canRun = roleAllows(shop.role, "admin");
+  const [notes, setNotes] = useState<string[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const ai = useAction(async () => {
+    const r = await v4ProfileCheckAiFn({ data: { lang } });
+    if (r.ok) {
+      setNotes(r.notes);
+      setNote(r.notes.length ? null : t("checkClean"));
+    } else setNote(r.code === "parked" ? t("checkAiOff") : r.code);
+  });
+  return (
+    <Card title={t("checkTitle")}>
+      {issues.length ? (
+        <ul className="list-disc pl-5 text-sm">
+          {issues.map((i, n) => (
+            <li key={`${i.kind}-${n}`}>{issueText(i, lang)}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{t("checkClean")}</p>
+      )}
+      {notes?.length ? (
+        <ul className="mt-2 list-disc pl-5 text-sm">
+          {notes.map((x, n) => (
+            <li key={n}>{x}</li>
+          ))}
+        </ul>
+      ) : null}
+      {canRun ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={ai.busy}
+            onClick={() => void ai.run().catch(() => {})}
+          >
+            {t("checkAi")}
+          </button>
+          {note ? <span className="text-sm text-muted">{note}</span> : null}
+        </div>
+      ) : null}
+      <ErrorBox error={ai.error} />
     </Card>
   );
 }

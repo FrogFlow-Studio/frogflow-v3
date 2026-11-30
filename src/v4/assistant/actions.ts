@@ -1399,7 +1399,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   {
     name: "get_seller_settings",
     description:
-      "Анкета ИИ-продавца магазина (имя магазина, о магазине, условия оплаты и доставки, тон) и стоп-слова.",
+      "Анкета ИИ-продавца магазина (имя магазина, о магазине, условия оплаты и доставки, тон, преимущества, примеры ответов, часы ответа) и стоп-слова.",
     input: { type: "object", properties: {} },
     minRole: "viewer",
     write: false,
@@ -1407,6 +1407,21 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       const s = await sellerSettings(ctx.db, ctx.botId);
       return s
         ? { ok: true, data: { profile: s.profile, spam_words: s.spamWords } }
+        : { ok: false, reason: "no_shop" };
+    },
+  },
+  {
+    name: "profile_check",
+    description:
+      "Проверка анкеты ИИ-продавца правилами: нет условий возврата; срок доставки в анкете и в описании товара расходится. Возвращает список замечаний (kind и текст). Глубже проверь сам: прочитай анкету (get_seller_settings) и товары и найди противоречия.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { shopProfileIssues, issueText } = await import("../seller/profile-check");
+      const issues = await shopProfileIssues(ctx.db, ctx.botId);
+      return issues
+        ? { ok: true, data: issues.map((i) => ({ ...i, text: issueText(i, "ru") })) }
         : { ok: false, reason: "no_shop" };
     },
   },
@@ -1422,6 +1437,9 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         payment_terms: { type: "string" },
         delivery_terms: { type: "string" },
         tone: { type: "string" },
+        advantages: { type: "string" },
+        voice_examples: { type: "string" },
+        work_hours_note: { type: "string" },
         spam_words: { type: "array", items: { type: "string" } },
       },
     },

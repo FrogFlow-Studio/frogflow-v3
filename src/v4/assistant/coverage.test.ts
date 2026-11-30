@@ -37,6 +37,9 @@ const COVERED: Record<string, string> = {
   // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
   v4TranslateProductFn: "set_product_text",
   v4SaveProductTextFn: "set_product_text",
+  // ИИ-проверка анкеты в панели (тратит баланс, администратор) — один вызов модели; помощник
+  // сам читает анкету (profile_check, get_seller_settings) и правит её тем же правом.
+  v4ProfileCheckAiFn: "save_seller_settings",
   v4OfferToCaseFn: "offer_to_case",
   v4NoteFn: "note_case",
   v4BuyerCardFn: "buyer_card",

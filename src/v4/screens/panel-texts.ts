@@ -733,6 +733,30 @@ export const PANEL_TEXTS = {
     en: "Save translations",
     uz: "Tarjimalarni saqlash",
   },
+  checkTitle: {
+    ru: "Проверка анкеты",
+    kk: "Сауалнаманы тексеру",
+    en: "Profile check",
+    uz: "Anketani tekshirish",
+  },
+  checkClean: {
+    ru: "Противоречий не нашли.",
+    kk: "Қайшылық табылмады.",
+    en: "No contradictions found.",
+    uz: "Qarama-qarshilik topilmadi.",
+  },
+  checkAi: {
+    ru: "Проверить ИИ",
+    kk: "ЖИ-мен тексеру",
+    en: "Check with AI",
+    uz: "SI bilan tekshirish",
+  },
+  checkAiOff: {
+    ru: "ИИ-проверка пока выключена — сверху замечания, которые нашли правила.",
+    kk: "ЖИ тексеруі әзірге өшірулі — жоғарыда ережелер тапқан ескертулер.",
+    en: "The AI check is off for now — above are the notes the rules found.",
+    uz: "SI tekshiruvi hozircha o'chirilgan — yuqorida qoidalar topgan izohlar.",
+  },
   lessonLabel: { ru: "Урок", kk: "Сабақ", en: "Lesson", uz: "Dars" },
   lessonAdd: { ru: "Добавить урок", kk: "Сабақ қосу", en: "Add a lesson", uz: "Dars qo'shish" },
   methodTitle: {
