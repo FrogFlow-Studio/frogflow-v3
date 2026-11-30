@@ -149,6 +149,14 @@ export function pickNumbers(text: string, max: number): number[] | null {
   return nums;
 }
 
+/** После списка в Direct покупатель написал словами, а не номером — одна подсказка (как v3). */
+export const LIST_HINT: Record<CardLang, string> = {
+  ru: "Напишите номер из списка — например, 1. Или задайте вопрос, продавец ответит.",
+  kk: "Тізімнен нөмірді жазыңыз — мысалы, 1. Немесе сұрақ қойыңыз, сатушы жауап береді.",
+  en: "Type a number from the list, for example 1. Or ask a question and the seller will reply.",
+  uz: "Ro'yxatdan raqamni yozing, masalan 1. Yoki savol bering, sotuvchi javob beradi.",
+};
+
 export const HUMAN_REPLY: Record<CardLang, string> = {
   ru: "🙋 Позвал продавца — он ответит вам здесь.",
   kk: "🙋 Сатушыны шақырдым — ол сізге осы жерде жауап береді.",

@@ -31,6 +31,7 @@ import {
 import { startFunnel, type FunnelStart } from "./funnel-start";
 import {
   HUMAN_REPLY,
+  LIST_HINT,
   PHOTO_TO_SELLER,
   isCatalogWord,
   isHumanCallWord,
@@ -67,6 +68,10 @@ export type ShopMemory = {
   askPromo?: boolean;
   /** Когда продавец последний раз ответил руками (мс): свободный текст покупателя бот не трогает. */
   sellerAt?: number;
+  /** Direct: когда показали список товаров (мс) — слова после него получат одну подсказку про номер. */
+  listedAt?: number;
+  /** Подсказку про номер после этого списка уже дали. */
+  listHinted?: boolean;
   /** «Купить» по купленному: о каком заказе уже сказали (товар:номер:состояние) — повтор молчит. */
   ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
@@ -79,6 +84,8 @@ export type ShopMemory = {
  * это явные команды, деньги и заказ покупателя паузу не ждут.
  */
 export const SELLER_PAUSE_MS = 30 * 60_000;
+/** Сколько после списка в Direct слова считаются ответом на него. */
+export const LIST_HINT_MS = 30 * 60_000;
 
 /** Один ответ на «не текст» (голосовое, фото вне оплаты) не чаще, чем раз в это время (как v3, Б6). */
 export const NON_TEXT_WINDOW_MS = 10 * 60_000;
@@ -209,6 +216,10 @@ async function catalog(
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
   const page = Math.min(memory.page, Math.max(products.length - 1, 0));
   memory.page = page;
+  if (channel !== "telegram") {
+    memory.listedAt = Date.now();
+    delete memory.listHinted;
+  }
   return show(
     channel,
     memory,
@@ -585,6 +596,18 @@ async function cart(
 ): Promise<ShopTurnResult | null> {
   if (!/\d/.test(text)) return null;
   const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  // Direct: после списка один номер — карточка этого товара (как v3 «напишите номер»).
+  const single = /^\s*(\d{1,3})\s*$/.exec(text);
+  if (
+    single &&
+    input.channel !== "telegram" &&
+    memory.listedAt !== undefined &&
+    Date.now() - memory.listedAt < LIST_HINT_MS
+  ) {
+    const n = Number(single[1]);
+    const product = products[n - 1];
+    if (product) return openProduct(db, { ...input, productId: product.id });
+  }
   const picked = pickNumbers(text, products.length);
   if (!picked) return null;
   return offerOf(
@@ -856,6 +879,21 @@ export async function shopTurn(
     if (basket) return basket;
     const found = await search(db, input, memory, text);
     if (found) return found;
+    // Direct: список был недавно, а покупатель написал словами — одна подсказка про
+    // номер; дальше слова — продавцу (v3: Копилка 09.10, AATeach 12.10).
+    if (
+      input.channel !== "telegram" &&
+      memory.listedAt !== undefined &&
+      !memory.listHinted &&
+      (input.now ?? Date.now()) - memory.listedAt < LIST_HINT_MS
+    ) {
+      memory.listHinted = true;
+      return show(input.channel, memory, {
+        screen: "catalog",
+        text: LIST_HINT[langKey(memory)],
+        buttons: [],
+      });
+    }
     // Telegram: продавец не видит переписку бота. Вопрос без ответа — ему дело,
     // ответ — «reply:<дело> текст» из чата уведомлений. В Instagram и WhatsApp
     // продавец видит Direct сам, там дела не заводим (как v3).

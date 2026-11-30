@@ -533,6 +533,37 @@ const PROBES: Record<string, Probe> = {
       return out.length === 1 && !out[0]!.buttons.some((b) => b.startsWith("lang:"));
     },
   },
+  "list-hint-once": {
+    title:
+      "после списка в Direct написал словами — одна подсказка про номер, второй раз молчит, номер открывает товар",
+    note: "v4: memory.listedAt/listHinted, LIST_HINT (30 минут после списка)",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "text", text: "каталог" });
+      const words = "Классный руководитель и руссовед";
+      const first = await r.say({ kind: "text", text: words });
+      const again = await r.say({ kind: "text", text: words });
+      const one = await r.say({ kind: "text", text: "1" });
+      return (
+        first.length === 1 &&
+        /напишите номер из списка/i.test(first[0]!.text) &&
+        !again.some((m) => /номер из списка/i.test(m.text)) &&
+        one.length === 1
+      );
+    },
+  },
+  "list-hint-burst": {
+    title: "после списка три реплики словами подряд — подсказка одна",
+    note: "v4: подсказку ставит память покупателя один раз на список",
+    run: async () => {
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "text", text: "каталог" });
+      const out = [];
+      for (const t of ["Напишите пожалуйста точно цену", "Оформление на доску", "Не понятно"])
+        out.push(...(await r.say({ kind: "text", text: t })));
+      return out.filter((m) => /номер из списка/i.test(m.text)).length === 1;
+    },
+  },
   "seller-silence": {
     title: "продавец ответил руками — бот на свободный текст молчит",
     note: "v4: исходящее Zernio от человека (sentVia human) ставит паузу 30 минут",
@@ -763,7 +794,9 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   if (/^tag-keyword/.test(p)) return { missing: "вариант метки не разобран" };
   if (p === "codes") return { probe: "cart-numbers" };
   if (p === "cart-header") return { probe: "cart-lang" };
-  if (/^cancel-keeps-cart$|^list-words-hint/.test(p))
+  if (p === "list-words-hint-once") return { probe: "list-hint-once" };
+  if (p === "list-words-hint-burst") return { probe: "list-hint-burst" };
+  if (/^cancel-keeps-cart$/.test(p))
     return {
       missing:
         "корзина v4 — одно предложение по двум и более номерам «1, 3»: один номер, копить товары по одному и подсказок списком нет",
@@ -807,8 +840,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   return { missing: "не разобран" };
 }
 
-/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп», купленное второй раз, язык словом, продавец руками). Меньше — откат. */
-const PASSED_FLOOR = 129;
+/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа, метки «#кпп», купленное второй раз, язык словом, продавец руками, подсказка про номер). Меньше — откат. */
+const PASSED_FLOOR = 131;
 
 beforeAll(async () => {
   pg = await v4Db();
