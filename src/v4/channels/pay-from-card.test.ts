@@ -433,6 +433,18 @@ describe("шлюз: кнопка «Оплатить» со ссылкой, оп�
     await c.press("paynow");
     expect(c.last().text).toContain("Couldn't get a payment link");
     expect(c.last().urls.every((u) => u === undefined)).toBe(true);
+    // Ссылки нет — и держать отмену нечем (054): строка pay_links снята, отмена доступна.
+    await c.press("paynow");
+    const no = Number(c.last().text.match(/№(\d+)/)?.[1] ?? 0);
+    const links = await pg.query<{ n: number }>(
+      `select count(*)::int n from v4.pay_links k join v4.orders o on o.id = k.order_id
+        where o.bot_id = $1 and o.no = $2`,
+      [R, no],
+    );
+    expect(no).toBeGreaterThan(0);
+    expect(links.rows[0]!.n).toBe(0);
+    await c.tap({ kind: "refresh" });
+    expect(c.last().data).toContain("cancel");
   });
 
   it("Kaspi: ApiPay получает uuid заказа v4 как external_order_id", async () => {

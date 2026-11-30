@@ -439,13 +439,18 @@ async function payLinkFor(
   if (!money || !linker || !kind || kind === "transfer" || !(money.dueMinor > 0)) return null;
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
   if (status[0]?.order_status !== "open") return null;
-  await db.call("issue_pay_link", {
-    p_bot_id: botId,
-    p_order_id: orderId,
-    p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
-  });
+  // Ссылка держит отмену до выдачи URL (оплата не разойдётся с отменой). Шлюз ссылку
+  // не дал — снимаем её, иначе сутки нельзя отменить заказ и ввести промокод (054).
+  const linkId = (
+    await db.call("issue_pay_link", {
+      p_bot_id: botId,
+      p_order_id: orderId,
+      p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    })
+  )[0]?.issue_pay_link;
+  let url: string | null = null;
   try {
-    return await linker({
+    url = await linker({
       orderId,
       no: money.no,
       kind,
@@ -453,8 +458,12 @@ async function payLinkFor(
       currency: money.currency,
     });
   } catch {
-    return null;
+    url = null;
   }
+  if (!url && typeof linkId === "string") {
+    await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: linkId });
+  }
+  return url;
 }
 
 /**

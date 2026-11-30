@@ -188,6 +188,49 @@ describe("вторник: пуск из вебхука", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it("паузы берутся пачкой: кончился бюджет — остальные в очереди; истёкшая аренда не повторяется (054)", async () => {
+    const at = new Date(Date.now() + 120_000);
+    for (const k of ["b1", "b2", "b3"]) {
+      await svc().call("enqueue_job", {
+        p_kind: "funnel_wait",
+        p_dedupe_key: `w:budget:${k}`,
+        p_bot_id: A,
+        p_payload: { channel: "telegram" },
+        p_run_at: new Date(Date.now() - 1000).toISOString(),
+      });
+    }
+    const status = async (k: string) =>
+      (
+        await pg.query<{ status: string; attempts: number }>(
+          "select status, attempts from v4.jobs where dedupe_key = $1",
+          [`w:budget:${k}`],
+        )
+      ).rows[0]!;
+    const ticks = [0, 0, 5_000];
+    const post: WaitPost = async () => "sent";
+    await runDueWaits(svc(), [A], at, post, {
+      budgetMs: 1_000,
+      clock: () => ticks.shift() ?? 5_000,
+    });
+    expect(await status("b1")).toEqual({ status: "done", attempts: 1 });
+    expect(await status("b2")).toEqual({ status: "queued", attempts: 0 });
+    expect(await status("b3")).toEqual({ status: "queued", attempts: 0 });
+
+    // Проход упал посреди отправки: аренда истекла — «failed», второй раз не берём.
+    const taken = await svc().call("claim_funnel_waits", {
+      p_bot_ids: [A],
+      p_now: at.toISOString(),
+      p_limit: 1,
+    });
+    expect(taken).toHaveLength(1);
+    expect(await status("b2")).toEqual({ status: "running", attempts: 1 });
+    const later = new Date(at.getTime() + 3 * 60_000);
+    await runDueWaits(svc(), [A], later, post);
+    expect((await status("b2")).status).toBe("failed");
+    expect((await status("b3")).status).toBe("done");
+    await expect(db().call("finish_funnel_wait", { p_id: 1 })).rejects.toThrow(/permission denied/);
+  });
+
   it("слово на языке покупателя, кнопка f: пускает, pay: идёт в оформление", async () => {
     await touchBuyer(db(), { botId: A, channel: "telegram", externalId: "88", language: "kk" });
     await saveFunnel(db(), {

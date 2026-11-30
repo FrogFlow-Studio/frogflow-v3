@@ -119,6 +119,7 @@ async function shopCard(
     buyerId,
     productIds: [input.productId],
     mode: "live",
+    origin: "funnel",
   });
   if (!made.ok) return null;
   const item = made.offer.items[0];

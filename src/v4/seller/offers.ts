@@ -23,7 +23,15 @@ const REFUSALS: Record<string, OfferRefusal> = {
 
 export async function createOffer(
   db: V4Db,
-  a: { botId: string; buyerId: string; productIds: string[]; mode: AgentMode; now?: Date },
+  a: {
+    botId: string;
+    buyerId: string;
+    productIds: string[];
+    mode: AgentMode;
+    now?: Date;
+    /** funnel — карточка воронки или рассылки: о ней не напоминаем как о брошенной корзине (054). */
+    origin?: "buyer" | "funnel";
+  },
 ): Promise<{ ok: true; offer: Offer } | { ok: false; reason: OfferRefusal }> {
   let rows: Record<string, unknown>[];
   try {
@@ -33,6 +41,7 @@ export async function createOffer(
       p_product_ids: a.productIds,
       p_mode: a.mode,
       ...(a.now ? { p_now: a.now.toISOString() } : {}),
+      ...(a.origin === "funnel" ? { p_origin: "funnel" } : {}),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
