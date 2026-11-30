@@ -81,6 +81,7 @@ describe("меню магазина v4", () => {
     );
     expect(n.groups.flatMap((g) => g.items.map((i) => i.to))).toEqual([
       "/admin/v4-orders",
+      "/admin/v4-money",
       "/admin/billing",
     ]);
     expect(n.overview.to).toBe("/admin/v4-orders");

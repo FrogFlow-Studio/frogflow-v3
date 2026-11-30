@@ -598,6 +598,21 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "day_check",
+    description:
+      "Сверка дня по поясу магазина: по каждой валюте пришло, сколько ждали по заказам, разница и возвраты; строки расхождений (short — недоплата, over — переплата, other_currency, cancelled — оплата по отменённому, no_order — оплата без заказа). day — YYYY-MM-DD, без него — сегодня.",
+    input: { type: "object", properties: { day: { type: "string" } } },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const { dayCheck } = await import("../seller/day-check");
+      const day = str(input.day);
+      if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, reason: "bad_input" };
+      const r = await dayCheck(ctx.db, ctx.botId, day);
+      return r ? { ok: true, data: r } : { ok: false, reason: "no_shop" };
+    },
+  },
+  {
     name: "list_order_views",
     description:
       "Сохранённые виды заказов: id, имя, фильтр (all/unpaid/ship/done/closed) и «старше N часов».",

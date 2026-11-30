@@ -72,3 +72,21 @@ test("«Заказы (v4)»: сохранённый вид и «Напомнит
   await expect(page.getByRole("link", { name: "Должники", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("«Сверка дня (v4)»: из меню, день по умолчанию — сегодня магазина", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-money");
+  await expect(page.getByRole("heading", { name: "Сверка дня", exact: true })).toBeVisible();
+  await expect(page.getByLabel("День", { exact: true })).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await page.goto("/admin/v4-money?day=2020-01-01");
+  await expect(page.getByText("За этот день оплат нет", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

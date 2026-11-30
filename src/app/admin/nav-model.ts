@@ -141,10 +141,14 @@ export function buildAdminNav(shop: NavShop): AdminNav {
   }
 
   if (shop.platform === "v4" && shop.role === "accountant") {
-    // Бухгалтеру магазина v4 — «Заказы (v4)» без имён покупателей и оплата тарифа.
-    // Страницы v3 (аналитика, отчёты) у магазина v4 закрыты.
+    // Бухгалтеру магазина v4 — «Заказы (v4)» без имён покупателей, сверка дня и
+    // оплата тарифа. Страницы v3 (аналитика, отчёты) у магазина v4 закрыты.
     const v4Orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
-    const items: NavItem[] = [v4Orders, { to: "/admin/billing", label: "billing.nav" }];
+    const items: NavItem[] = [
+      v4Orders,
+      { to: "/admin/v4-money", label: "nav.v4Money" },
+      { to: "/admin/billing", label: "billing.nav" },
+    ];
     return {
       overview: v4Orders,
       groups: [{ id: "sales", label: "nav.groupSales", items }],
@@ -485,6 +489,7 @@ function v4AdminNav(shop: NavShop): AdminNav {
   const today: NavItem = { to: "/admin/v4-today", label: "nav.today", exact: true };
   const talks: NavItem = { to: "/admin/v4-talks", label: "nav.v4Talks" };
   const orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
+  const money: NavItem = { to: "/admin/v4-money", label: "nav.v4Money" };
   const catalog: NavItem = { to: "/admin/v4-catalog", label: "nav.v4Catalog" };
   const buyers: NavItem = { to: "/admin/v4-buyers", label: "nav.v4Buyers" };
   const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
@@ -500,7 +505,7 @@ function v4AdminNav(shop: NavShop): AdminNav {
     groups: [
       { id: "v4-today", label: "nav.today", items: [today] },
       { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
-      { id: "v4-orders", label: "nav.v4Orders", items: [orders] },
+      { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
       { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
       { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
       { id: "v4-growth", label: "nav.v4Growth", items: [promos] },
