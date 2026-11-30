@@ -104,6 +104,12 @@ const T = {
     en: "Student inactive for {days} days: {name}, course «{course}» (reminder sent to them)",
     uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
   },
+  lessonOpen: {
+    ru: "Открылся урок «{lesson}» курса «{course}». Приятной учёбы! Если будут вопросы, напишите нам здесь.",
+    kk: "«{course}» курсының «{lesson}» сабағы ашылды. Оқуыңыз сәтті болсын! Сұрақ болса, бізге осында жазыңыз.",
+    en: "Lesson «{lesson}» of «{course}» is now open. Enjoy! If you have questions, message us here.",
+    uz: "«{course}» kursining «{lesson}» darsi ochildi. Yaxshi o'qish! Savollar bo'lsa, bizga shu yerda yozing.",
+  },
   payRemind: {
     ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
     kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
@@ -154,6 +160,13 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       .replace("{days}", String(n.params.days ?? 5))
       .replace("{name}", name)
       .replace("{course}", course);
+  }
+  if (n.kind === "lesson_open") {
+    const course = typeof n.params.course === "string" ? n.params.course : "";
+    const lesson = typeof n.params.lesson === "string" ? n.params.lesson : "";
+    return course && lesson
+      ? T.lessonOpen[lang].replace("{lesson}", lesson).replace("{course}", course)
+      : null;
   }
   if (n.kind === "pay_remind") {
     const no = n.params.order_no != null ? String(n.params.order_no) : "";
