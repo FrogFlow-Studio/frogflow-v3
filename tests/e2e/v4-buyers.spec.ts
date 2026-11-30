@@ -37,3 +37,26 @@ test("«Разговоры (v4)»: только те, кто ждёт ответ
   await expect(page.getByRole("button", { name: "Деньги пришли", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+/** Ctrl+K на странице v4 ищет в базе v4: товар по названию открывает «Каталог (v4)». */
+test("Ctrl+K v4: товар по названию ведёт в каталог v4", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i !== 0, "клавиатура — проект desktop");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-today");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Быстрый поиск" });
+  await dialog.getByRole("textbox").fill(F.V4T_PRODUCT_TITLE.slice(0, 4));
+  const hit = dialog.getByRole("button").filter({ hasText: F.V4T_PRODUCT_TITLE });
+  await expect(hit.first()).toBeVisible();
+  await hit.first().click();
+  await expect(page).toHaveURL(/\/admin\/v4-catalog$/);
+  expect(errors).toEqual([]);
+});

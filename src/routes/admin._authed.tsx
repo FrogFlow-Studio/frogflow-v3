@@ -160,6 +160,7 @@ function Layout() {
           shop.role !== "accountant" &&
           (shop.platform === "v4" || location.pathname.startsWith("/admin/v4-"))
         }
+        v4={shop.platform === "v4" || location.pathname.startsWith("/admin/v4-")}
         actions={create.map((a) => ({ label: t(a.label), to: a.to, params: a.params }))}
         sections={[nav.overview, ...nav.groups.flatMap((g) => g.items)].map((i) => ({
           label: t(i.label),

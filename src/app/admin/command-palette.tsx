@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { adminSearchFn } from "@/app/admin/customers.functions";
 import { v4AssistantFn } from "@/app/admin/v4-assistant.functions";
+import { v4SearchFn } from "@/app/admin/v4-search.functions";
 import { adminT } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
 import { formatMoneyUi } from "@/core/money/money";
@@ -10,6 +11,7 @@ import type { SettingsShop } from "@/app/admin/settings/registry";
 import { searchSections } from "@/core/search/search-sections";
 
 type Results = Awaited<ReturnType<typeof adminSearchFn>>;
+type Results4 = Awaited<ReturnType<typeof v4SearchFn>>;
 type Item = { label: string; hint: string; go: () => void; keepOpen?: boolean };
 type Turn = { who: "me" | "ai"; text: string; confirm?: boolean; failed?: boolean };
 
@@ -25,6 +27,7 @@ export function CommandPalette({
   shop,
   actions = [],
   assistant = false,
+  v4 = false,
 }: {
   locale: Locale;
   /** Разделы, доступные этой роли (из меню): поиск по названию раздела. */
@@ -35,6 +38,8 @@ export function CommandPalette({
   actions?: Array<{ label: string; to: string; params?: Record<string, string> }>;
   /** Магазин на v4 и роль не бухгалтер: в палитре есть помощник. */
   assistant?: boolean;
+  /** Магазин на v4 или страница v4 (магазин в тени): поиск по базе v4 (055), переходы на страницы v4. */
+  v4?: boolean;
 }) {
   const t = adminT(locale);
   const searchEntities = shop.vertical !== "print3d";
@@ -42,6 +47,7 @@ export function CommandPalette({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Results | null>(null);
+  const [res4, setRes4] = useState<Results4 | null>(null);
   const [sel, setSel] = useState(0);
   const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -110,19 +116,25 @@ export function CommandPalette({
   useEffect(() => {
     if (!searchEntities || !q.trim() || chat) {
       setFailed(false);
+      setRes4(null);
       return setRes(null);
     }
     let live = true;
     const timer = setTimeout(() => {
-      adminSearchFn({ data: { q } })
-        .then((r) => live && (setRes(r), setFailed(false), setSel(0)))
-        .catch(() => live && (setRes(null), setFailed(true)));
+      if (v4)
+        v4SearchFn({ data: { q } })
+          .then((r) => live && (setRes4(r), setFailed(false), setSel(0)))
+          .catch(() => live && (setRes4(null), setFailed(true)));
+      else
+        adminSearchFn({ data: { q } })
+          .then((r) => live && (setRes(r), setFailed(false), setSel(0)))
+          .catch(() => live && (setRes(null), setFailed(true)));
     }, 200);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [q, searchEntities, chat]);
+  }, [q, searchEntities, chat, v4]);
 
   const close = () => setOpen(false);
   const sectionItems: Item[] = searchSections(sections, q).map((x) => ({
@@ -164,32 +176,87 @@ export function CommandPalette({
           },
         ]
       : [];
-  const found: Item[] =
-    searchEntities && res
+  // Магазин v4: заказ ведёт в «Заказы (v4)» с номером, товар — в каталог, покупатель —
+  // в «Покупатели (v4)»; «ещё» — в раздел целиком (по имени раздел «Заказы» не ищет).
+  const found4: Item[] =
+    res4?.state === "ready"
       ? [
-          ...actionItems,
-          ...sectionItems,
-          ...settingItems,
-          ...res.orders.map((o) => ({
-            label: `#${o.no} · ${o.name}`,
-            hint: formatMoneyUi(o.total, o.currency),
-            go: () => void navigate({ to: "/admin/orders/$id", params: { id: String(o.id) } }),
+          ...res4.orders.map((o) => ({
+            label: `#${o.no}${o.buyerName ? ` · ${o.buyerName}` : ""}`,
+            hint: formatMoneyUi(o.totalMinor / 100, o.currency),
+            go: () =>
+              void navigate({
+                to: "/admin/v4-orders",
+                search: { filter: "all", no: o.no } as never,
+              }),
           })),
-          ...res.products.map((p) => ({
-            label: p.name,
+          ...res4.products.map((p) => ({
+            label: p.title,
             hint: t("palette.product"),
-            go: () => void navigate({ to: "/admin/products/$id", params: { id: p.id } }),
+            go: () => void navigate({ to: "/admin/v4-catalog" }),
           })),
-          ...res.customers.map((c) => ({
-            label: c.name,
-            hint: [c.platform, c.phone].filter(Boolean).join(" · "),
-            go: () => void navigate({ to: "/admin/customers/$key", params: { key: c.key } }),
+          ...res4.buyers.map((b) => ({
+            label: b.name ?? t("palette.buyerNoName"),
+            hint: b.contacts ?? "",
+            go: () => void navigate({ to: "/admin/v4-buyers" }),
           })),
-          ...(res.ordersMore ? [more(t("palette.allOrders"), "/admin/orders")] : []),
-          ...(res.productsMore ? [more(t("palette.allProducts"), "/admin/products")] : []),
-          ...(res.customersMore ? [more(t("palette.allCustomers"), "/admin/customers")] : []),
+          ...(res4.ordersMore
+            ? [
+                {
+                  label: t("nav.v4Orders"),
+                  hint: t("palette.section"),
+                  go: () => void navigate({ to: "/admin/v4-orders" }),
+                },
+              ]
+            : []),
+          ...(res4.productsMore
+            ? [
+                {
+                  label: t("nav.v4Catalog"),
+                  hint: t("palette.section"),
+                  go: () => void navigate({ to: "/admin/v4-catalog" }),
+                },
+              ]
+            : []),
+          ...(res4.buyersMore
+            ? [
+                {
+                  label: t("nav.v4Buyers"),
+                  hint: t("palette.section"),
+                  go: () => void navigate({ to: "/admin/v4-buyers" }),
+                },
+              ]
+            : []),
         ]
-      : [...actionItems, ...sectionItems, ...settingItems];
+      : [];
+  const found: Item[] =
+    searchEntities && v4 && res4
+      ? [...actionItems, ...sectionItems, ...settingItems, ...found4]
+      : searchEntities && res
+        ? [
+            ...actionItems,
+            ...sectionItems,
+            ...settingItems,
+            ...res.orders.map((o) => ({
+              label: `#${o.no} · ${o.name}`,
+              hint: formatMoneyUi(o.total, o.currency),
+              go: () => void navigate({ to: "/admin/orders/$id", params: { id: String(o.id) } }),
+            })),
+            ...res.products.map((p) => ({
+              label: p.name,
+              hint: t("palette.product"),
+              go: () => void navigate({ to: "/admin/products/$id", params: { id: p.id } }),
+            })),
+            ...res.customers.map((c) => ({
+              label: c.name,
+              hint: [c.platform, c.phone].filter(Boolean).join(" · "),
+              go: () => void navigate({ to: "/admin/customers/$key", params: { key: c.key } }),
+            })),
+            ...(res.ordersMore ? [more(t("palette.allOrders"), "/admin/orders")] : []),
+            ...(res.productsMore ? [more(t("palette.allProducts"), "/admin/products")] : []),
+            ...(res.customersMore ? [more(t("palette.allCustomers"), "/admin/customers")] : []),
+          ]
+        : [...actionItems, ...sectionItems, ...settingItems];
   // Вопрос словами (больше двух слов) — сначала помощник, короткий запрос — сначала поиск.
   const wordy = q.trim().split(/\s+/).length > 2;
   const items: Item[] = chat ? [] : wordy ? [...askItem, ...found] : [...found, ...askItem];
@@ -272,7 +339,7 @@ export function CommandPalette({
         )}
         <ul className="max-h-80 overflow-y-auto">
           {failed && <li className="px-4 py-3 text-sm text-danger">{t("palette.failed")}</li>}
-          {q.trim() && (res || !searchEntities) && items.length === 0 && (
+          {q.trim() && (res || res4 || !searchEntities) && items.length === 0 && (
             <li className="px-4 py-3 text-sm text-muted">{t("palette.empty")}</li>
           )}
           {items.map((it, i) => (

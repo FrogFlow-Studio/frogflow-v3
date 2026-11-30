@@ -529,6 +529,24 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "search_shop",
+    description:
+      "Поиск по магазину одной строкой: заказ по номеру («123» или «#123»), заказы по имени покупателя, товары по названию, покупатели по имени или контакту (телефон, @ник). До 5 каждого вида и флаг «есть ещё».",
+    input: {
+      type: "object",
+      properties: { q: { type: "string" } },
+      required: ["q"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const q = str(input.q);
+      if (!q || q.length > 100) return { ok: false, reason: "bad_input" };
+      const rows = await ctx.db.call("panel_search", { p_bot_id: ctx.botId, p_q: q, p_limit: 5 });
+      return { ok: true, data: rows[0]?.panel_search ?? {} };
+    },
+  },
+  {
     name: "buyer_card",
     description:
       "Карточка покупателя Telegram по его числовому id: сколько заказов, заблокирован ли, язык, канал.",
