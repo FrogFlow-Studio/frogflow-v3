@@ -4,8 +4,6 @@
  * ответ, потолок в день на клиента. ИИ-баланс пуст, любой сбой — «pass»:
  * сообщение идёт прежним путём, к продавцу.
  */
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { aiPaidCall } from "@/core/ai/balance";
 import { modelParams } from "@/core/ai/pure";
 import type { Customer } from "@/core/customers/customers";
@@ -38,6 +36,7 @@ import {
   type PostPayFacts,
   type PostPayStatus,
 } from "./postpay";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 const HISTORY = 8;
 
@@ -109,9 +108,9 @@ export type CallModel = (
 ) => Promise<{ input: unknown; usage?: { input_tokens?: number; output_tokens?: number } }>;
 
 const liveModel: CallModel = async (system, user) => {
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан");
-  const res = await new Anthropic({
+  const res = await aiClient({
     apiKey,
     maxRetries: 0,
     timeout: POSTPAY_TIMEOUT_MS,

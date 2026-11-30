@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { env } from "@/config/env";
 import { modelParams } from "@/core/ai/pure";
 import { updateSettingStamped } from "@/core/settings/settings";
@@ -7,6 +7,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { previewReadonly } from "@/lib/preview";
 import { serverFailure } from "@/lib/server-failure";
 import { pricelistMode } from "./mode";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /**
  * Прогрев кеша консультанта по прайсу (BOVI). Начало каждого запроса —
@@ -36,13 +37,12 @@ type WarmCall = (
 ) => Promise<Pick<Anthropic.Message, "usage">>;
 
 const liveCall: WarmCall = async (params) => {
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан");
   // Без повторов: вызов, который мог дойти, не дублируем.
-  return new Anthropic({ apiKey, maxRetries: 0, timeout: WARM_TIMEOUT_MS }).messages.create(
-    params,
-    { signal: AbortSignal.timeout(WARM_TIMEOUT_MS) },
-  );
+  return aiClient({ apiKey, maxRetries: 0, timeout: WARM_TIMEOUT_MS }).messages.create(params, {
+    signal: AbortSignal.timeout(WARM_TIMEOUT_MS),
+  });
 };
 
 /** Пора ли греть: с последнего вызова модели (ответ или прогрев) прошло не меньше `CACHE_WARM_IDLE_MS`. */

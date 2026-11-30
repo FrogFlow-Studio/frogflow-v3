@@ -1,6 +1,6 @@
 import { previewReadonly } from "@/lib/preview";
 import Anthropic from "@anthropic-ai/sdk";
-import { env, envPresence } from "@/config/env";
+import { env } from "@/config/env";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Customer, DialogState } from "@/core/customers/customers";
 import type { Locale } from "@/core/i18n/locale";
@@ -61,6 +61,7 @@ import {
   REMEMBER_TOOL,
   type CustomerProfile,
 } from "./memory";
+import { aiClient, platformAiConfigured, platformAiKey } from "@/core/ai/client.server";
 import {
   budgetBlock,
   limitsFor,
@@ -398,7 +399,7 @@ export type ConsultantResult = {
 };
 
 export function consultantConfigured(): boolean {
-  return envPresence().has("ANTHROPIC_API_KEY");
+  return platformAiConfigured();
 }
 
 /** Включён ли консультант у клиента: явный тумблер, а для ниш-консультантов — по умолчанию. */
@@ -941,7 +942,7 @@ export async function runConsultant(
   // Предпросмотр: до брони ИИ-баланса и до клиента — как «ИИ недоступен».
   if (previewReadonly()) return null;
   const bLocale = buyerLocale(ctx, customer);
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   const { pricelistMode } = await import("./pricelist/mode");
   const pricelist = pricelistMode(ctx.tenant);
   const photos = (opts.imageUrls?.length ?? 0) + (opts.images?.length ?? 0) > 0;
@@ -1321,7 +1322,7 @@ async function answerConsultant(
   }
   const { aiSettle, aiRelease } = balance;
 
-  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
+  const client = aiClient({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
   // Модель «по прайсу» читается из настроек уже внутри try ниже: её сбой закрывает
   // обе брони и уходит покупателю «сейчас не могу ответить» с передачей менеджеру.
   let model = env().CONSULTANT_MODEL?.trim() || DEFAULT_MODEL;

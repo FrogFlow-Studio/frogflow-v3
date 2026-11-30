@@ -1,4 +1,3 @@
-import { env } from "@/config/env";
 import { serviceDb } from "@/core/db/client.server";
 import { isConsultantVertical } from "@/core/verticals/registry";
 import type { Tenant } from "@/core/tenant/types";
@@ -15,6 +14,7 @@ import {
 } from "./consultant-alerts";
 import { inChunks } from "@/lib/in-chunks";
 import { serverFailure } from "@/lib/server-failure";
+import { platformAiKey } from "@/core/ai/client.server";
 
 /** Когда оператору писали о каждом виде сбоя модели — operator_settings, JSON. */
 export const MODEL_ALERTS_KEY = "operator_consultant_model_alerts";
@@ -117,7 +117,7 @@ async function modelFailureAlerts(
   now: number,
 ): Promise<{ sent: number; kinds: string[] }> {
   const state = await readMarks();
-  const alerts = modelAlerts(clients, state.marks, Boolean(env().ANTHROPIC_API_KEY?.trim()), now);
+  const alerts = modelAlerts(clients, state.marks, Boolean(platformAiKey()), now);
   if (!alerts.length) return { sent: 0, kinds: [] };
   const { alertChannelStatus, sendOperatorAlert } = await import("./health-alerts.server");
   // Канал не настроен — не отмечаем: сообщится, когда канал появится.
