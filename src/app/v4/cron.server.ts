@@ -80,6 +80,12 @@ export async function runV4CronJob(
       cartReminderHours: () => cartReminderHours(tenants),
       appUrl: env().APP_URL,
       operator: operatorSend,
+      inbound: async (botId, payload) => {
+        const t = tenants.find((x) => x.id === botId);
+        if (!t) return; // магазин ушёл с v4 — событие не наше
+        const { dispatchV4Zernio } = await import("@/v4/channels/dispatch.server");
+        await dispatchV4Zernio(botId, payload, t);
+      },
       ...over,
     });
   } catch (e) {

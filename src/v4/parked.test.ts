@@ -43,9 +43,10 @@ describe("отложенное до отдельного да", () => {
     const claimAt = tg.indexOf("claimTelegramUpdate");
     expect(v4At).toBeGreaterThan(-1);
     expect(v4At).toBeLessThan(claimAt);
-    expect(readFileSync("src/channels/zernio/intake.server.ts", "utf8")).toContain(
-      "dispatchV4Zernio",
-    );
+    // v4 ставит событие в очередь до строки журнала v3 (zernio_logs) и отвечает сразу.
+    const intake = readFileSync("src/channels/zernio/intake.server.ts", "utf8");
+    expect(intake).toContain("queueV4Zernio");
+    expect(intake.indexOf("queueV4Zernio")).toBeLessThan(intake.indexOf('from("zernio_logs")'));
     for (const f of [
       "src/routes/api/stripe.$botId.ts",
       "src/routes/api/kaspi.$botId.ts",

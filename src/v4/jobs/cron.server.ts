@@ -12,6 +12,7 @@ import {
 } from "../channels/senders.server";
 import type { SellerLang } from "../screens/screens";
 import { runDueWaits, type WaitPost } from "../channels/funnel-wait";
+import { ZERNIO_IN, zernioHandler } from "../channels/zernio-queue";
 import { deliverHandler } from "./deliver";
 import { runNotifications, type NotifyTarget } from "./notify";
 import { runJobs } from "./runner";
@@ -53,6 +54,11 @@ export type V4CronDeps = {
    * с модулем cart_reminder; грузится лениво, на шаге tick.
    */
   cartReminderHours?: () => Promise<ReadonlyMap<string, number>>;
+  /**
+   * Ход по событию Zernio, которое вебхук поставил в очередь, а фон не выполнил
+   * (zernio_in, v4/channels/zernio-queue). Нет — такие задачи ждут.
+   */
+  inbound?: (botId: string, payload: unknown) => Promise<unknown>;
   budgetMs?: number;
   now?: () => number;
 };
@@ -193,7 +199,10 @@ export async function runV4Cron(
     };
     const report = await runJobs(
       deps.db,
-      { deliver: (j, signal) => handler(j.botId)(j, signal) },
+      {
+        deliver: (j, signal) => handler(j.botId)(j, signal),
+        ...(deps.inbound ? { [ZERNIO_IN]: zernioHandler(deps.inbound) } : {}),
+      },
       { botIds: deps.botIds, budgetMs: deps.budgetMs, now: deps.now },
     );
     return { shops: shops.size, ...report };

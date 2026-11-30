@@ -271,6 +271,12 @@ async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return undefined;
+    // Размер — до чтения тела: большое фото не тянем в память целиком.
+    const size = Number(res.headers.get("content-length") ?? "0");
+    if (size > 10 * 1024 * 1024) {
+      await res.body?.cancel().catch(() => undefined);
+      return undefined;
+    }
     const buf = new Uint8Array(await res.arrayBuffer());
     return buf.byteLength > 0 && buf.byteLength <= 10 * 1024 * 1024 ? buf : undefined;
   } catch {
@@ -399,4 +405,30 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
     if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
     throw e;
   }
+}
+
+/**
+ * Вебхук Zernio для магазина v4: поставить событие в очередь и вернуть ход для фона.
+ * null — повтор доставки или событие без id (делать нечего). Схема v4 не открыта —
+ * «v4 not connected» (вебхук ответит 503, Zernio повторит).
+ */
+export async function queueV4Zernio(
+  tenant: Tenant,
+  payload: unknown,
+): Promise<{ run: () => Promise<void> } | null> {
+  const { enqueueZernio, drainZernio } = await import("./zernio-queue");
+  const jobs = walletDb();
+  let fresh: boolean | null;
+  try {
+    fresh = await enqueueZernio(jobs, tenant.id, payload);
+  } catch (e) {
+    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    throw e;
+  }
+  if (!fresh) return null;
+  return {
+    run: async () => {
+      await drainZernio(jobs, tenant.id, (botId, p) => dispatchV4Zernio(botId, p, tenant));
+    },
+  };
 }
