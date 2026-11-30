@@ -7,6 +7,9 @@ import { runShopHook, type ShopEvent } from "@/v4/channels/shop-hook";
 import type { CheckoutShop } from "@/v4/channels/checkout-card";
 import type { ShopTap } from "@/v4/channels/shop-turn";
 import type { CardChannel } from "@/v4/channels/card";
+import { setTracking } from "@/v4/core/tracking";
+import { runNotifications } from "@/v4/jobs/notify";
+import { recordPayment } from "@/v4/core/money/money";
 import { SCENARIOS } from "./scenarios";
 
 /**
@@ -97,14 +100,16 @@ const cases = (kind?: string) =>
 const orders = () => count("select count(*)::int n from v4.orders where bot_id = $1");
 
 /** Купить «Палитру» до карточки оплаты; номер заказа в памяти покупателя. */
-async function buy(r: ReturnType<typeof room>) {
+async function buy(r: ReturnType<typeof room>, lang?: "ru" | "kk" | "uz") {
   await r.say({ kind: "start" });
   await r.say({ kind: "button", data: `v4buy:${palitra}` });
   const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
   if (offer) await r.say({ kind: "button", data: offer });
   for (let i = 0; i < 4; i++) {
     const last = r.sent.at(-1)!;
-    const next = last.buttons.find((b) => /^(lang|country|pay):/.test(b));
+    const next =
+      (lang && last.buttons.find((b) => b === `lang:${lang}`)) ||
+      last.buttons.find((b) => /^(lang|country|pay):/.test(b));
     if (!next) break;
     await r.say({ kind: "button", data: next });
   }
@@ -117,10 +122,121 @@ const nextChat = () => String(++chat);
 type Probe = { title: string; run: () => Promise<boolean>; note: string };
 
 /**
+ * Трек-номер на настоящем пути: продавец вводит номер (setTracking, как экран
+ * заказа и помощник), очередь уведомлений v4 (runNotifications) шлёт покупателю
+ * на язык из его адреса (buyer_address). Номер вводится дважды — второй молчит.
+ */
+async function trackRun(
+  channel: CardChannel,
+  lang: "ru" | "kk" | "uz",
+  text: string,
+): Promise<string[]> {
+  const r = room(channel, nextChat());
+  await buy(r, lang);
+  const order = await pg.query<{ id: string }>(
+    "select id from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1",
+    [BOT],
+  );
+  const orderId = order.rows[0]!.id;
+  for (let i = 0; i < 2; i++) {
+    const t = await setTracking(db(), { botId: BOT, orderId, text, by: "seller" });
+    if (!t.ok) return [];
+  }
+  const before = r.sent.length;
+  const svc = pgliteV4(pg);
+  await runNotifications(
+    {
+      db: svc,
+      panelUrl: () => "https://app.test/admin/v4-today",
+      botIds: [BOT],
+      resolve: async (n) => {
+        if (n.audience !== "buyer" || typeof n.params.buyer_id !== "string") return null;
+        const addr = (
+          await svc.call("buyer_address", { p_bot_id: BOT, p_buyer_id: n.params.buyer_id })
+        )[0]?.buyer_address as { external_id?: string; language?: string } | null;
+        if (!addr || String(addr.external_id) !== r.event({ kind: "start" }).chatId) return null;
+        const l = addr.language === "kk" || addr.language === "uz" ? addr.language : "ru";
+        return {
+          lang: l,
+          send: async (body) => {
+            r.sent.push({ chatId: String(addr.external_id), text: body, buttons: [] });
+            return "sent";
+          },
+        };
+      },
+    },
+    "now",
+  );
+  return r.sent.slice(before).map((m) => m.text);
+}
+
+/** Оплатить последний заказ магазина по книге (как подтверждённый платёж). */
+async function payLast(): Promise<boolean> {
+  const o = await pg.query<{ id: string; total: string; currency: string }>(
+    "select id, total_minor::text total, currency from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1",
+    [BOT],
+  );
+  const row = o.rows[0];
+  if (!row) return false;
+  const paid = await recordPayment(pgliteV4(pg), {
+    botId: BOT,
+    orderId: row.id,
+    amountMinor: Number(row.total),
+    currency: row.currency,
+    method: "manual",
+    externalRef: `exam-${row.id}`,
+    by: "seller",
+  });
+  return paid.ok && paid.value.becamePaid;
+}
+
+const SHIPPED = { ru: "отправлен", kk: "жөнелтілді", uz: "joʻnatildi" } as const;
+const TRACK_CHANNELS = { tg: "telegram", ig: "instagram", wa: "whatsapp" } as const;
+
+const TRACK_PROBES: Record<string, Probe> = Object.fromEntries(
+  (Object.keys(TRACK_CHANNELS) as Array<keyof typeof TRACK_CHANNELS>).flatMap((ch) =>
+    (["ru", "kk", "uz"] as const).map((lang) => [
+      `track-${ch}-${lang}`,
+      {
+        title: "продавец ввёл трек-номер: покупателю одно сообщение на его языке, повтор молчит",
+        note: "v4: setTracking (044) и очередь уведомлений, ключ «один раз» — номер",
+        run: async () => {
+          const out = await trackRun(TRACK_CHANNELS[ch], lang, "1234567890");
+          return (
+            out.length === 1 && out[0]!.includes(SHIPPED[lang]) && out[0]!.includes("1234567890")
+          );
+        },
+      },
+    ]),
+  ),
+);
+
+/**
  * Проверки намерения. note — что именно требует v3 и чем ответил v4.
  * Возвращают true, если v4 сделал то же, что v3 по сути.
  */
 const PROBES: Record<string, Probe> = {
+  ...TRACK_PROBES,
+  "track-plain": {
+    title: "номер не СДЭК и не Казпочты — номер текстом, без ссылки и названия службы",
+    note: "v4: ссылка только для однозначного формата (СДЭК 10 цифр, Казпочта UPU)",
+    run: async () => {
+      for (const n of ["123456789", "12345678901", "LP00123456789CN"]) {
+        const out = await trackRun("instagram", "ru", n);
+        if (out.length !== 1 || !out[0]!.includes(n) || /http|СДЭК|Казпочта/.test(out[0]!))
+          return false;
+      }
+      return true;
+    },
+  },
+  "track-kazpost": {
+    title: "Казпочта строчными с пробелами — номер приведён, ссылка на сайт Казпочты",
+    note: "v4: normalizeTrackNumber и формат UPU",
+    run: async () => {
+      const out = await trackRun("whatsapp", "uz", "rr 123 456 785 kz");
+      return out.length === 1 && out[0]!.includes("RR123456785KZ") && out[0]!.includes("post.kz");
+    },
+  },
   start: {
     title: "/start открывает каталог одной карточкой",
     note: "v4: одна карточка с товаром",
@@ -161,14 +277,56 @@ const PROBES: Record<string, Probe> = {
       return (await cases("handoff")) === before;
     },
   },
-  reorder: {
-    title: "«как в прошлый раз» — повтор оплаченного заказа",
-    note: "в v4 повтора заказа словами нет: на текст без модели тишина",
+  ...Object.fromEntries(
+    (Object.keys(TRACK_CHANNELS) as Array<keyof typeof TRACK_CHANNELS>).flatMap((ch) =>
+      (["ru", "kk", "uz"] as const).map((lang) => [
+        `reorder-${ch}-${lang}`,
+        {
+          title:
+            "«как в прошлый раз» — товары оплаченного заказа одним предложением на языке покупателя",
+          note: "v4: last_paid_products (052) — последний оплаченный заказ, новое предложение с итогом",
+          run: async () => {
+            const r = room(TRACK_CHANNELS[ch], nextChat());
+            await r.say({ kind: "text", text: "каталог" });
+            await r.say({ kind: "text", text: "1, 2" });
+            const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+            if (!offer) return false;
+            await r.say({ kind: "button", data: offer });
+            for (let i = 0; i < 4; i++) {
+              const last = r.sent.at(-1)!;
+              const next =
+                last.buttons.find((b) => b === `lang:${lang}`) ||
+                last.buttons.find((b) => /^(country|pay):/.test(b));
+              if (!next) break;
+              await r.say({ kind: "button", data: next });
+            }
+            if (!(await payLast())) return false;
+            const words = { ru: "как в прошлый раз", kk: "өткендегідей", uz: "avvalgidek" }[lang];
+            const out = await r.say({ kind: "text", text: words });
+            const total = { ru: "Итого", kk: "Барлығы", uz: "Jami" }[lang];
+            return (
+              out.length === 1 &&
+              out[0]!.text.includes(total) &&
+              /Палитра/.test(out[0]!.text) &&
+              /Тетрадь/.test(out[0]!.text)
+            );
+          },
+        },
+      ]),
+    ),
+  ),
+  "reorder-none": {
+    title: "«как в прошлый раз» без оплаченных заказов — честный ответ и каталог",
+    note: "v4: неоплаченный заказ не служит повтором; ответ и каталог одним сообщением",
     run: async () => {
       const r = room("instagram", nextChat());
-      await r.say({ kind: "start" });
+      await buy(r);
       const out = await r.say({ kind: "text", text: "как в прошлый раз" });
-      return out.length === 1;
+      return (
+        out.length === 1 &&
+        out[0]!.text.includes("Оплаченных заказов") &&
+        /Палитра|Тетрадь/.test(out[0]!.text)
+      );
     },
   },
   phone: {
@@ -259,6 +417,17 @@ const PROBES: Record<string, Probe> = {
       await r.say({ kind: "text", text: "каталог" });
       const out = await r.say({ kind: "text", text: "1, 2" });
       return out.length === 1 && /\n2\. /.test(out[0]!.text) && out[0]!.text.includes("Итого");
+    },
+  },
+  "cart-lang": {
+    title: "корзина на языке покупателя, а не по-русски",
+    note: "v4: предложение по номерам на языке из памяти покупателя",
+    run: async () => {
+      const r = room("whatsapp", nextChat());
+      await buy(r, "uz");
+      await r.say({ kind: "text", text: "каталог" });
+      const out = await r.say({ kind: "text", text: "1, 2" });
+      return out.length === 1 && out[0]!.text.includes("Jami") && !out[0]!.text.includes("Итого");
     },
   },
   "repeat-buy": {
@@ -412,12 +581,21 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   if (p === "start") return { probe: s.channel === "telegram" ? "start-telegram" : "start" };
   if (p === "call-human") return { probe: "call-human" };
   if (p === "call-human-long-question") return { probe: "call-human-long" };
-  if (p.startsWith("reorder")) return { probe: "reorder" };
-  if (p.startsWith("track"))
-    return {
-      missing:
-        "трек-номера в v4 нет: продавец не может прислать номер отправки, покупатель его не получает (grep track в src/v4 — только остатки склада)",
-    };
+  if (p === "reorder") {
+    const ch = s.channel === "telegram" ? "tg" : s.channel === "whatsapp" ? "wa" : "ig";
+    const lang = /-kk$/.test(id) ? "kk" : /-uz$/.test(id) ? "uz" : "ru";
+    return { probe: `reorder-${ch}-${lang}` as keyof typeof PROBES };
+  }
+  if (p === "reorder-none" || p === "reorder-unpaid") return { probe: "reorder-none" };
+  if (p.startsWith("reorder")) return { missing: "вариант повтора заказа не разобран" };
+  if (/^track-(tg|ig|wa)$/.test(p) || /^track$/.test(p)) {
+    const ch = s.channel === "telegram" ? "tg" : s.channel === "whatsapp" ? "wa" : "ig";
+    const lang = /-kk$/.test(id) ? "kk" : /-uz$/.test(id) ? "uz" : "ru";
+    return { probe: `track-${ch}-${lang}` as keyof typeof PROBES };
+  }
+  if (/^track-(foreign-number|edge-9|edge-11)$/.test(p)) return { probe: "track-plain" };
+  if (p === "track-kazpost-spaces") return { probe: "track-kazpost" };
+  if (p.startsWith("track")) return { missing: "вариант трек-номера не разобран" };
   if (p === "reason") return { na: "причины ответов в «Чате» — экран v3; в v4 журнал хода свой" };
   if (/^(phone|phone-plus-spaces|phone-twice)$/.test(p)) return { probe: "phone" };
   if (p === "voice") return { probe: s.channel === "telegram" ? "voice-telegram" : "voice-direct" };
@@ -435,7 +613,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
       missing: "метки «#кпп» по ключевым словам товара в v4 нет (только ключ воронки целиком)",
     };
   if (p === "codes") return { probe: "cart-numbers" };
-  if (/^cancel-keeps-cart$|^cart-header$|^list-words-hint/.test(p))
+  if (p === "cart-header") return { probe: "cart-lang" };
+  if (/^cancel-keeps-cart$|^list-words-hint/.test(p))
     return {
       missing:
         "корзина v4 — одно предложение по двум и более номерам «1, 3»: один номер, копить товары по одному и подсказок списком нет",
@@ -480,8 +659,8 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   return { missing: "не разобран" };
 }
 
-/** Сдано на 29.11 после правок экзамена. Меньше — откат. */
-const PASSED_FLOOR = 76;
+/** Сдано на 30.11 (трек-номер, узбекский в Direct, повтор заказа). Меньше — откат. */
+const PASSED_FLOOR = 113;
 
 beforeAll(async () => {
   pg = await v4Db();
@@ -573,5 +752,31 @@ describe("экзамен: чек и голосовое из Instagram доход
     await hook(`ph-${chat}`);
     expect(loads).toBe(1);
     expect(await cases("receipt_review")).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("экзамен: узбекский в Direct (найдено на экзамене 30.11)", () => {
+  it("в Instagram кнопки языка — русский, казахский, узбекский; английский — словом", async () => {
+    const r = room("instagram", nextChat());
+    await r.say({ kind: "start" });
+    await r.say({ kind: "button", data: `v4buy:${palitra}` });
+    const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+    if (offer) await r.say({ kind: "button", data: offer });
+    expect(r.sent.at(-1)!.buttons).toEqual(["lang:ru", "lang:kk", "lang:uz"]);
+    const out = await r.say({ kind: "text", text: "English" });
+    expect(out).toHaveLength(1);
+    expect(out[0]!.buttons.some((b) => b.startsWith("lang:"))).toBe(false);
+    expect(out[0]!.text).toMatch(/[A-Za-z]{4}/);
+    expect(out[0]!.text).not.toMatch(/[а-яё]{4}/i);
+  });
+
+  it("слово языка вне оформления не меняет ничего", async () => {
+    const r = room("whatsapp", nextChat());
+    await r.say({ kind: "start" });
+    const before = r.sent.length;
+    await r.say({ kind: "text", text: "uzbek" });
+    expect(r.sent.slice(before).every((m) => !m.buttons.some((b) => b.startsWith("pay:")))).toBe(
+      true,
+    );
   });
 });

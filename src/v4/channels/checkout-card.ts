@@ -117,6 +117,8 @@ export type CheckoutView = {
   card: ShopCard;
   /** Единственное место, где покупатель печатает. */
   needText: boolean;
+  /** Шаг языка: язык можно написать словом (words.ts languageWord). */
+  needLang: boolean;
   done: boolean;
   handoff: boolean;
 };
@@ -342,6 +344,7 @@ export function checkoutView(given: CheckoutDraft, shop: CheckoutShop): Checkout
   return {
     draft,
     needText: step === "address",
+    needLang: step === "lang",
     done,
     handoff: false,
     card: {
