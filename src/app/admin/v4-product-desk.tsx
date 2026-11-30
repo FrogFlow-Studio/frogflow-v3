@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
 import {
   v4AddLessonFn,
   v4SaveProductFn,
@@ -146,6 +147,14 @@ export function V4ProductDesk({
         {note ? <span className="text-sm text-muted">{note}</span> : null}
         <ErrorBox error={act.error} />
       </form>
+      {current ? (
+        <LinksBox
+          key={current.id}
+          productId={current.id}
+          others={products.filter((p) => p.id !== current.id && p.status === "active")}
+          lang={lang}
+        />
+      ) : null}
       {current?.trackStock ? <StockBox productId={current.id} lang={lang} /> : null}
       {current?.kind === "club" ? (
         <LessonBox
@@ -288,5 +297,77 @@ function LessonBox({
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </form>
     </div>
+  );
+}
+
+/** «С этим берут» (064): до трёх других живых товаров; сохранение заменяет список. */
+function LinksBox({
+  productId,
+  others,
+  lang,
+}: {
+  productId: string;
+  others: ListedProduct[];
+  lang: SellerLang;
+}) {
+  const t = panelT(lang);
+  const [picked, setPicked] = useState<string[]>(["", "", ""]);
+  const [connected, setConnected] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductLinksFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      setPicked([0, 1, 2].map((i) => r.related[i]?.id ?? ""));
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async () => {
+    const related = [...new Set(picked.filter(Boolean))];
+    const r = await v4SetProductLinksFn({ data: { productId, related } });
+    setNote(r.ok ? t("saved") : r.code);
+  });
+  if (!connected || others.length === 0) return null;
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("linksTitle")}</p>
+      <p className="text-xs text-muted">{t("linksHint")}</p>
+      <div className="flex flex-wrap gap-2">
+        {picked.map((id, i) => (
+          <select
+            key={i}
+            className="input"
+            aria-label={`${t("linksTitle")} ${i + 1}`}
+            value={id}
+            onChange={(e) => {
+              const next = [...picked];
+              next[i] = e.target.value;
+              setPicked(next);
+            }}
+          >
+            <option value="">{t("linksNone")}</option>
+            {others.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        ))}
+      </div>
+      <button type="submit" className="btn-secondary" disabled={act.busy}>
+        {t("linksSave")}
+      </button>
+      {note ? <span className="ml-2 text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
   );
 }

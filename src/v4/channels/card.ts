@@ -260,6 +260,13 @@ export function afterEdit(outcome: "sent" | "failed" | "unknown"): "keep" | "sen
   return outcome === "failed" ? "send_new" : "keep";
 }
 
+const WITH_IT: L = {
+  ru: "С этим берут",
+  kk: "Мұнымен бірге алады",
+  en: "Often bought with it",
+  uz: "Bu bilan birga olishadi",
+};
+
 export function productCard(input: {
   title: string;
   totalMinor: number;
@@ -269,8 +276,11 @@ export function productCard(input: {
   photoUrl?: string;
   productId?: string;
   shopBase?: string;
+  /** «С этим берут» (064): до 3 товаров строкой и кнопками «+ товар». */
+  related?: { id: string; title: string }[];
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
+  const related = (input.related ?? []).slice(0, 3);
   const open =
     input.shopBase && input.productId
       ? {
@@ -281,11 +291,16 @@ export function productCard(input: {
       : null;
   return {
     screen: "product",
-    text: `${input.title}\n${money(input.totalMinor, input.currency)}`,
+    text: [
+      input.title,
+      money(input.totalMinor, input.currency),
+      ...(related.length ? ["", `${WITH_IT[l]}: ${related.map((r) => r.title).join(", ")}`] : []),
+    ].join("\n"),
     ...(input.photoUrl ? { photoUrl: input.photoUrl } : {}),
     buttons: [
       { label: BUY[l], data: `offer:${input.offerId}` },
       { label: BACK[l], data: "back" },
+      ...related.map((r) => ({ label: `+ ${r.title}`, data: `open:${r.id}` })),
       ...(open ? [open] : []),
     ],
   };

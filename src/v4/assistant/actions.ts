@@ -616,6 +616,69 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "product_links",
+    description:
+      "«С этим берут» у товара: до 3 связанных живых товаров (id, title) по порядку. Их покупатель видит в карточке товара с кнопками «+ товар».",
+    input: {
+      type: "object",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      if (!productId) return { ok: false, reason: "bad_input" };
+      const { productLinks } = await import("../seller/product-links");
+      return { ok: true, data: await productLinks(ctx.db, ctx.botId, productId) };
+    },
+  },
+  {
+    name: "set_product_links",
+    description:
+      "Задать «С этим берут» у товара: related — id до 3 других живых товаров магазина по порядку показа; пустой список убирает связи. Список заменяется целиком (откат вернёт прежний).",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string" },
+        related: { type: "array", items: { type: "string" }, maxItems: 3 },
+      },
+      required: ["product_id", "related"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      const related = Array.isArray(input.related) ? input.related.map((x) => str(x)) : null;
+      if (!productId || !related || related.some((x) => !x))
+        return { ok: false, reason: "bad_input" };
+      const { productLinks, setProductLinks } = await import("../seller/product-links");
+      const before = (await productLinks(ctx.db, ctx.botId, productId)).map((r) => r.id);
+      const r = await setProductLinks(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        related: related as string[],
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok
+        ? { ok: true, data: { saved: related.length }, before: { productId, related: before } }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { productId?: unknown; related?: unknown } | null;
+      const productId = str(b?.productId);
+      if (!productId || !Array.isArray(b?.related)) return false;
+      const { setProductLinks } = await import("../seller/product-links");
+      const r = await setProductLinks(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        related: b.related.map((x) => String(x)),
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "day_check",
     description:
       "Сверка дня по поясу магазина: по каждой валюте пришло, сколько ждали по заказам, разница и возвраты; строки расхождений (short — недоплата, over — переплата, other_currency, cancelled — оплата по отменённому, no_order — оплата без заказа). day — YYYY-MM-DD, без него — сегодня.",

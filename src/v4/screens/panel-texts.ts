@@ -678,6 +678,25 @@ export const PANEL_TEXTS = {
     en: "Save the count",
     uz: "Qoldiqni yozish",
   },
+  linksTitle: {
+    ru: "С этим берут (до 3 товаров)",
+    kk: "Бірге алады (3 тауарға дейін)",
+    en: "Bought together (up to 3 products)",
+    uz: "Birga olishadi (3 tagacha mahsulot)",
+  },
+  linksHint: {
+    ru: "Покупатель увидит их в карточке товара и кнопки «+ товар».",
+    kk: "Сатып алушы оларды тауар карточкасында және «+ тауар» батырмаларында көреді.",
+    en: "Buyers see them on the product card, with “+ product” buttons.",
+    uz: "Xaridor ularni mahsulot kartasida va «+ mahsulot» tugmalarida ko'radi.",
+  },
+  linksNone: { ru: "— нет —", kk: "— жоқ —", en: "— none —", uz: "— yo'q —" },
+  linksSave: {
+    ru: "Сохранить связи",
+    kk: "Байланыстарды сақтау",
+    en: "Save links",
+    uz: "Bog'lanishlarni saqlash",
+  },
   lessonLabel: { ru: "Урок", kk: "Сабақ", en: "Lesson", uz: "Dars" },
   lessonAdd: { ru: "Добавить урок", kk: "Сабақ қосу", en: "Add a lesson", uz: "Dars qo'shish" },
   methodTitle: {
