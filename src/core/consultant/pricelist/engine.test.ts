@@ -1,6 +1,6 @@
 import { forcedToolChoice } from "@/core/ai/pure";
 import { beforeEach, describe, expect, it } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import type { ConsultantProduct } from "./catalog";
 import {
   decidePricelistReply,
@@ -42,7 +42,7 @@ type Sent = {
   tool_choice?: unknown;
 };
 let requests: Sent[] = [];
-let responses: (Anthropic.ContentBlock[] | "late")[] = [];
+let responses: (Anthropic.ContentBlock[] | "late" | Error)[] = [];
 const knowledgeArticles: ConsultantKnowledgeArticle[] = [];
 const media: ProductMedia[] = [
   { id: "m1", match: "Uchino полотенце", path: "bot/t1.jpg", kind: "image", createdAt: "" },
@@ -122,6 +122,7 @@ async function decide(text: string, state: PricelistState = {}, o: Opts = {}) {
     call: async (req) => {
       requests.push(JSON.parse(JSON.stringify(req)) as Sent);
       const next = responses.shift();
+      if (next instanceof Error) throw next;
       if (next === "late" || next === undefined) return "late";
       return { content: next, stop_reason: "end_turn" } as unknown as Anthropic.Message;
     },
@@ -899,6 +900,44 @@ describe("консультант по прайсу", () => {
     const { turn } = await decide("Можно фото?");
     expect(lastMessage(1)).toContain('\\"found\\":false');
     expect(turn.attachments).toEqual([]);
+  });
+
+  const geminiQuota = () =>
+    Anthropic.APIError.generate(
+      429,
+      { error: { message: "Gemini: quota exceeded" } },
+      undefined,
+      new Headers(),
+    );
+
+  it("при исчерпании квоты уточняет, фото какого ещё товара показать", async () => {
+    responses.push(geminiQuota());
+    const { turn } = await decide("А фото чего ещё можете показать?");
+    expect(turn.reply).toBe(
+      "Фото какого ещё товара вам показать? Напишите название или категорию.",
+    );
+    expect(turn.handoff).toBeNull();
+    expect(turn.error).toContain("HTTP 429");
+    expect(turn.attachments).toEqual([]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("при исчерпании квоты сохраняет фото, выбранное инструментом", async () => {
+    responses.push(
+      reply([
+        { type: "tool_use", id: "p1", name: "send_product_photo", input: { product_id: "T1" } },
+      ]),
+      geminiQuota(),
+    );
+    const { turn } = await decide("Фото есть?");
+    expect(turn.handoff).toBeNull();
+    expect(turn.attachments).toHaveLength(1);
+    expect(turn.patch).toMatchObject({ media_sent: ["bot/t1.jpg"] });
+  });
+
+  it("передаёт ошибку квоты дальше, если вопрос не о дополнительных фото", async () => {
+    responses.push(geminiQuota());
+    await expect(decide("Сколько стоит доставка?")).rejects.toMatchObject({ status: 429 });
   });
 
   it("сбой модели — человек не остаётся без ответа: передача с причиной «ошибка»", async () => {
