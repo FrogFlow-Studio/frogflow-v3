@@ -261,10 +261,13 @@ export function geminiFetch(opts: {
   const id = geminiModelId(opts.model);
   return async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const json = (status: number, body: Json) =>
+    const json = (status: number, body: Json, retryAfter?: string) =>
       new Response(JSON.stringify(body), {
         status,
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(retryAfter ? { "retry-after": retryAfter } : {}),
+        },
       });
     if (!/\/v1\/messages(\?|$)/.test(url) || typeof init?.body !== "string")
       return json(404, {
@@ -292,7 +295,16 @@ export function geminiFetch(opts: {
       ]),
     });
     const text = await res.text();
-    if (!res.ok) return json(res.status, geminiError(res.status, text));
+    if (!res.ok) {
+      const error = geminiError(res.status, text);
+      const message = isObj(error.error) ? String(error.error.message) : "";
+      const retryAfter =
+        res.status === 429
+          ? (res.headers.get("retry-after") ??
+            /Please retry in (\d+(?:\.\d+)?)s\./i.exec(message)?.[1])
+          : undefined;
+      return json(res.status, error, retryAfter);
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);

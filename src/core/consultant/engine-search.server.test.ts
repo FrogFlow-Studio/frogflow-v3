@@ -315,6 +315,41 @@ describe("консультант с поиском по каталогу", () =>
     }
   });
 
+  it.each([
+    ["0", true],
+    ["34", false],
+  ])("повтор Gemini после 429 с Retry-After %s", async (retryAfter, shouldRetry) => {
+    setEnvForTests({
+      ANTHROPIC_API_KEY: "sk-test",
+      AI_GOOGLE_API_KEY: "google-test",
+      AI_MODEL_OVERRIDE: "google/gemini-3.6-flash",
+      CONSULTANT_MODEL: "claude-haiku-4-5",
+    });
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const error = Object.assign(Object.create(Anthropic.APIError.prototype), {
+      status: 429,
+      message: "Gemini quota",
+      headers: new Headers({ "retry-after": retryAfter }),
+    });
+    queue = [
+      () => {
+        throw error;
+      },
+      say("Есть."),
+    ];
+    const result = await runConsultant(
+      ctxOf({ consultant_search: true }),
+      customer(),
+      "полотенце",
+      {
+        platform: "instagram",
+      },
+    );
+    expect(create).toHaveBeenCalledTimes(shouldRetry ? 2 : 1);
+    if (shouldRetry) expect(result?.reply).toBe("Есть.");
+    else expect(result?.handoff?.kind).toBe("handoff");
+  });
+
   it("лимит частоты вызовов ИИ — модель не зовут, вопрос менеджеру", async () => {
     aiAllowed = false;
     const r = await runConsultant(ctxOf({ consultant_search: true }), customer(), "полотенце", {

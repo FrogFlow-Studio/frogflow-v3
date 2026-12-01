@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { previewReadonly } from "@/lib/preview";
 import Anthropic from "@anthropic-ai/sdk";
 import { env } from "@/config/env";
@@ -1353,19 +1354,38 @@ async function answerConsultant(
   const callModel = async (
     params: Anthropic.MessageCreateParamsNonStreaming,
   ): Promise<Anthropic.Message | "limited" | "late"> => {
-    const left = deadline - Date.now();
     const bounded = Boolean(loaded) || pricelist || directGemini;
-    if (bounded && left < MIN_CALL_MS) return "late";
-    if (!(await takeAiCall(ctx))) return "limited";
-    callInFlight = true;
-    const response = bounded
-      ? await client.messages.create(params, {
-          timeout: Math.min(timeout, left),
-          // Повтор может не уложиться в общий потолок.
-          maxRetries: 0,
-          signal: AbortSignal.timeout(left),
-        })
-      : await client.messages.create(params);
+    const attempt = async () => {
+      if (bounded && deadline - Date.now() < MIN_CALL_MS) return "late" as const;
+      if (!(await takeAiCall(ctx))) return "limited" as const;
+      const left = deadline - Date.now();
+      if (bounded && left < MIN_CALL_MS) return "late" as const;
+      callInFlight = true;
+      return bounded
+        ? client.messages.create(params, {
+            timeout: Math.min(timeout, left),
+            maxRetries: 0,
+            signal: AbortSignal.timeout(left),
+          })
+        : client.messages.create(params);
+    };
+    let response: Awaited<ReturnType<typeof attempt>>;
+    try {
+      response = await attempt();
+    } catch (error) {
+      if (!directGemini || !(error instanceof Anthropic.APIError) || error.status !== 429)
+        throw error;
+      callInFlight = false;
+      const retryAfter = error.headers?.get("retry-after")?.trim();
+      const delay =
+        retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter)
+          ? Math.ceil(Number(retryAfter) * 1000)
+          : NaN;
+      if (!Number.isFinite(delay) || delay + MIN_CALL_MS >= deadline - Date.now()) throw error;
+      await wait(delay);
+      response = await attempt();
+    }
+    if (typeof response === "string") return response;
     u.input_tokens += response.usage.input_tokens;
     u.output_tokens += response.usage.output_tokens;
     u.cacheWrite += response.usage.cache_creation_input_tokens ?? 0;
