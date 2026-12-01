@@ -18,7 +18,7 @@ import { platformAiKey } from "@/core/ai/client.server";
 
 /** Когда оператору писали о каждом виде сбоя модели — operator_settings, JSON. */
 export const MODEL_ALERTS_KEY = "operator_consultant_model_alerts";
-/** Эпизоды затяжного сбоя Anthropic по клиентам — operator_settings, JSON. */
+/** Эпизоды затяжного сбоя сервиса ИИ по клиентам — operator_settings, JSON. */
 export const OUTAGE_KEY = "operator_consultant_outage";
 
 type Scope = readonly Pick<Tenant, "id" | "name" | "vertical" | "settings" | "archived">[];
@@ -159,7 +159,7 @@ async function answeredSince(prev: OutageMarks, ids: readonly string[]): Promise
 }
 
 /**
- * Затяжной сбой Anthropic (5xx, 529, сеть, тайм-аут дольше OUTAGE_AFTER_MS):
+ * Затяжной сбой сервиса ИИ (5xx, 529, сеть, тайм-аут дольше OUTAGE_AFTER_MS):
  * эпизоды по клиентам в operator_settings, одно сообщение на эпизод. Отметка
  * «сообщено» — условной записью до отправки; не ушло — назад.
  */
