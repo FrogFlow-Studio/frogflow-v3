@@ -94,19 +94,16 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 export function modelAlertText(a: ModelAlert): string {
   const head: Record<ModelFailureKind, string> = {
-    billing: "⚠️ ИИ-консультант: на счёте Anthropic закончились деньги.",
-    auth: "⚠️ ИИ-консультант: Anthropic не принимает ключ (отозван или неверный).",
-    no_key:
-      "⚠️ ИИ-консультант: в окружении платформы не задан ни AI_GATEWAY_API_KEY, ни ANTHROPIC_API_KEY.",
-    limit: "⚠️ ИИ-консультант: Anthropic отклоняет запросы по лимиту (429).",
+    billing: "⚠️ ИИ-консультант: на счёте сервиса ИИ закончились деньги.",
+    auth: "⚠️ ИИ-консультант: сервис ИИ не принимает ключ платформы.",
+    no_key: "⚠️ ИИ-консультант: платформа не настроила подключение к сервису ИИ.",
+    limit: "⚠️ ИИ-консультант: сервис ИИ ограничил запросы (HTTP 429).",
   };
   const hint: Record<ModelFailureKind, string> = {
-    billing:
-      "Пополнить: console.anthropic.com → Billing (через шлюз — Vercel → AI Gateway → Credits).",
-    auth: "Проверьте AI_GATEWAY_API_KEY (или ANTHROPIC_API_KEY) и баланс в окружении Vercel.",
-    no_key:
-      "Задайте AI_GATEWAY_API_KEY (Vercel AI Gateway) или ANTHROPIC_API_KEY в окружении Vercel.",
-    limit: "Проверьте лимиты: console.anthropic.com → Limits.",
+    billing: "Проверьте баланс подключённого сервиса ИИ или шлюза.",
+    auth: "Проверьте ключ подключённого сервиса ИИ в окружении Vercel.",
+    no_key: "Проверьте настройки подключения к модели в окружении Vercel.",
+    limit: "Проверьте квоту и частоту запросов у подключённого сервиса ИИ.",
   };
   const tail =
     a.kind === "limit"
@@ -118,14 +115,14 @@ export function modelAlertText(a: ModelAlert): string {
 }
 
 /**
- * Затяжной сбой Anthropic: 5xx, 529 (перегрузка), обрыв связи или тайм-аут.
+ * Затяжной сбой сервиса ИИ: 5xx, 529 (перегрузка), обрыв связи или тайм-аут.
  * Каждый такой сбой проходит сам, но если он держится дольше OUTAGE_AFTER_MS
  * и всё это время приходят вопросы, консультант по сути выключен: каждый
  * диалог уходит менеджеру. Об этом — одно сообщение оператору на эпизод.
  */
 export const OUTAGE_AFTER_MS = 30 * 60 * 1000;
 
-/** Сбой временный (сервер Anthropic, перегрузка, сеть, тайм-аут)? */
+/** Сбой временный (сервер модели, перегрузка, сеть, тайм-аут)? */
 export function isTransientFailure(detail: string | null | undefined): boolean {
   if (!detail) return false;
   if (classifyModelFailure(detail)) return false;
@@ -178,9 +175,9 @@ export function outageAlertText(names: readonly string[], since: string): string
   const more = names.length > 10 ? ` и ещё ${names.length - 10}` : "";
   const at = new Date(since).toISOString().slice(11, 16);
   return [
-    "⚠️ ИИ-консультант: Anthropic не отвечает больше 30 минут (ошибки сервера, перегрузка 529 или тайм-ауты).",
-    `Сбой с ${at} UTC. Пока он идёт, вопросы покупателей уходят менеджеру.`,
+    "⚠️ ИИ-консультант: сбои ответов модели продолжаются больше 30 минут (ошибки сервера, перегрузка или тайм-ауты).",
+    `Сбой с ${at} UTC. При сбое отдельные вопросы покупателей могут передаваться менеджеру.`,
     `Клиенты: ${who}${more}.`,
-    "Статус Anthropic: status.anthropic.com. Когда ответы пойдут, сбой закроется сам.",
+    "Когда консультант снова ответит, эпизод закроется автоматически.",
   ].join("\n");
 }
