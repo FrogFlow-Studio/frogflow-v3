@@ -50,6 +50,7 @@ import {
   type MatchMode,
 } from "@/core/instagram/comment-rules";
 import {
+  isEducationalZernioProfile,
   listConversationMessages,
   normalizeDmButtons,
   sendInboxMessage,
@@ -290,7 +291,8 @@ function makeAutomationApi(routingProfileId?: string): AutomationApi {
 export const liveAutomationApi = makeAutomationApi();
 
 export function automationApiFor(ctx: TenantContext): AutomationApi {
-  return makeAutomationApi(ctx.tenant.settings.zernio?.profile_id);
+  const profileId = ctx.tenant.settings.zernio?.profile_id;
+  return isEducationalZernioProfile(profileId) ? makeAutomationApi(profileId) : liveAutomationApi;
 }
 
 /* ── мета правил в app_settings ──────────────────────────────────────── */
