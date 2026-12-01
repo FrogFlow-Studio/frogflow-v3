@@ -126,6 +126,34 @@ describe("выдача при закрытом окне 24 часа", () => {
   });
 });
 
+describe("выдача Instagram при паузе Zernio", () => {
+  const pausedTransport = () => ({
+    send: vi.fn(async () => ({
+      ok: false as const,
+      failure: { status: 402, code: "PAYMENT_REQUIRED" },
+    })),
+  });
+
+  it("публикует материалы на подписанной странице и сообщает продавцу один раз", async () => {
+    const transport = pausedTransport();
+    const delivery = await zernioDeliverySender(setup(), ig, order, { transport });
+    expect(await delivery.send(item, mats)).toBe("sent");
+    expect(await delivery.send({ id: "i2", name_snapshot: "Урок" } as never, mats)).toBe("sent");
+    expect(transport.send).toHaveBeenCalledTimes(1);
+    expect(delivery.notes).toEqual([expect.stringContaining("вручную")]);
+    expect(alerts).toEqual([expect.stringContaining(delivery.pageUrl!)]);
+  });
+
+  it("сохраняет ошибку, если подписанная страница недоступна", async () => {
+    const ctx = setup();
+    delete (ctx.tenant.settings as { slug?: string }).slug;
+    const delivery = await zernioDeliverySender(ctx, ig, order, { transport: pausedTransport() });
+    expect(await delivery.send(item, mats)).toBe("failed");
+    expect(alerts).toEqual([]);
+    expect(delivery.notes).toEqual([]);
+  });
+});
+
 describe("язык покупателя в выдаче после подтверждения чека", () => {
   const okTransport = () => {
     const texts: string[] = [];

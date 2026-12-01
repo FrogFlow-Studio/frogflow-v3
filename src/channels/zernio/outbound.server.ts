@@ -108,6 +108,16 @@ export async function zernioDeliverySender(
   const pageUrl = await orderPageUrl(ctx, order.id);
   const notes: string[] = [];
   const no = order.display_no ?? order.order_no;
+  const notifySeller = async (note: string) => {
+    notes.push(note);
+    const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
+    const { escapeHtml } = await import("@/channels/telegram/copy");
+    await notifyAdminsHtml(
+      ctx,
+      `⚠️ Заказ #${no}: ${escapeHtml(note)}\n\nСсылка на заказ:\n${escapeHtml(pageUrl ?? "")}`,
+      { orderId: order.id, kind: "delivery_failure" },
+    ).catch(() => 0);
+  };
   const onWindowClosed = async () => {
     const channel = target.platform === "whatsapp" ? "WhatsApp" : "Instagram";
     let how: string;
@@ -142,23 +152,20 @@ export async function zernioDeliverySender(
           ? `Копия файлов уйдёт письмом на ${email}.`
           : "Письмо не уйдёт: почта платформы не настроена.";
     }
-    notes.push(
+    await notifySeller(
       `${channel}: прошло больше 24 часов с последнего сообщения покупателя, файлы в переписку не ушли. ${how} Файлы ждут на странице заказа — отправьте покупателю ссылку на неё.`,
     );
-    const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
-    const { escapeHtml } = await import("@/channels/telegram/copy");
-    await notifyAdminsHtml(
-      ctx,
-      `⚠️ Заказ #${no}: ${escapeHtml(notes.at(-1)!)}\n\nСсылка на заказ:\n${escapeHtml(pageUrl ?? "")}`,
-      { orderId: order.id, kind: "delivery_failure" },
-    ).catch(() => 0);
   };
+  const onPaymentRequired = () =>
+    notifySeller(
+      "Zernio приостановил отправку. Файлы будут доступны на странице заказа. Передайте покупателю подписанную ссылку вручную, например в приложении Instagram.",
+    );
   const send = zernioMaterialSender(
     deps.transport ?? liveTransport,
     target.conversationId,
     target.accountId,
     target.platform,
-    { pageUrl, onWindowClosed, locale: target.locale },
+    { pageUrl, onWindowClosed, onPaymentRequired, locale: target.locale },
   );
   return { send, notes, pageUrl };
 }

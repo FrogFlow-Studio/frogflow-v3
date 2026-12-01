@@ -21,6 +21,8 @@ export type ZernioDeliveryOptions = {
    * Зовётся один раз на выдачу.
    */
   onWindowClosed?: () => Promise<void>;
+  /** Zernio приостановил аккаунт: сообщить продавцу о ручной передаче ссылки. */
+  onPaymentRequired?: () => Promise<void>;
   /** Язык покупателя для строк сообщения; по умолчанию русский. */
   locale?: Locale;
 };
@@ -51,6 +53,13 @@ export function zernioMaterialSender(
       console.warn(`[zernio] выдача при закрытом окне: ${String(e)}`),
     );
     await windowClosed;
+    return "sent";
+  };
+  let paymentNotice: Promise<void> | undefined;
+  const paymentRequired = async (): Promise<"sent" | "failed"> => {
+    if (!opts.pageUrl || !opts.onPaymentRequired) return "failed";
+    paymentNotice ??= opts.onPaymentRequired();
+    await paymentNotice;
     return "sent";
   };
   return async (item, materials) => {
@@ -86,6 +95,7 @@ export function zernioMaterialSender(
       links.push({ name: mat.name ?? null, url });
       lines.push(`${mat.name ? `${mat.name}: ` : ""}${url}`);
     }
+    if (paymentNotice) return paymentRequired();
     const tail: string[] = [];
     if (documents) tail.push(`\n${m.deliveryFilesAbove}`);
     if (expiring) tail.push(`\n${m.deliveryLinksExpire}`);
@@ -101,6 +111,13 @@ export function zernioMaterialSender(
         platform,
         idempotencyScope: k === 0 ? `deliver:${item.id}` : `deliver:${item.id}:${k}`,
       });
+      if (
+        platform === "instagram" &&
+        !r.ok &&
+        r.failure?.status === 402 &&
+        r.failure.code === "PAYMENT_REQUIRED"
+      )
+        return paymentRequired();
       // Первая часть ушла, следующая нет — позиция не выдана, продавец
       // повторит; часть ссылок у покупателя уже есть, это не вредно.
       if (!r.ok && k > 0) return "failed";
