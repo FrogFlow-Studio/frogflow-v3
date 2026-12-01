@@ -20,6 +20,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("uses the secondary key only for the configured Educational Bot account", async () => {
+  setEnvForTests({
+    ZERNIO_API_KEY: "primary",
+    ZERNIO_EDUCATIONAL_API_KEY: "educational",
+    ZERNIO_EDUCATIONAL_ACCOUNT_ID: "education-account",
+  });
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
+  vi.stubGlobal("fetch", fetchMock);
+  expect((await sendInboxMessage("c1", "education-account", "hello")).ok).toBe(true);
+  expect((await sendInboxMessage("c2", "other-account", "hello")).ok).toBe(true);
+  expect(
+    fetchMock.mock.calls.map(([, init]) => new Headers(init.headers).get("authorization")),
+  ).toEqual(["Bearer educational", "Bearer primary"]);
+});
+
 describe("downloadAttachment — чек из вложения Zernio", () => {
   it("медиа WhatsApp: ключ Zernio в заголовке, accountId из ссылки события не дублируется", async () => {
     setEnvForTests({ ZERNIO_API_KEY: "sk_test" });

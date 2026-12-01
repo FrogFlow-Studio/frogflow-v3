@@ -140,6 +140,7 @@ export async function publishPost(
     const r = await zernioRequest<{ post?: RawPost }>("/posts", {
       method: "POST",
       body: zernioPostBody(draft),
+      routingProfileId: ctx.tenant.settings.zernio?.profile_id,
       timeoutMs: 30_000,
     });
     post = r.post ?? {};
@@ -244,6 +245,7 @@ export async function listOwnPosts(ctx: TenantContext, limit = 20): Promise<Post
           `/posts/${encodeURIComponent(base.postId)}`,
           {
             timeoutMs: 8000,
+            routingProfileId: ctx.tenant.settings.zernio?.profile_id,
           },
         );
         const post = r.post ?? {};
@@ -270,7 +272,10 @@ export async function cancelScheduledPost(ctx: TenantContext, postId: string): P
     .maybeSingle();
   if (readErr) throw serverFailure(`[zernio] пост не найден из-за сбоя чтения: ${readErr.message}`);
   if (!data) return false;
-  await zernioRequest(`/posts/${encodeURIComponent(postId)}`, { method: "DELETE" });
+  await zernioRequest(`/posts/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    routingProfileId: ctx.tenant.settings.zernio?.profile_id,
+  });
   await ctx.db
     .from("zernio_logs")
     .update({ status: "deleted", error_message: "снят продавцом" })
