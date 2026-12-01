@@ -66,6 +66,10 @@ const schema = z.object({
   /** Zernio: один аккаунт платформы, профили клиентов — в базе. */
   ZERNIO_API_KEY: z.string().optional(),
   ZERNIO_WEBHOOK_SECRET: z.string().optional(),
+  ZERNIO_EDUCATIONAL_API_KEY: z.string().optional(),
+  ZERNIO_EDUCATIONAL_WEBHOOK_SECRET: z.string().optional(),
+  ZERNIO_EDUCATIONAL_PROFILE_ID: z.string().optional(),
+  ZERNIO_EDUCATIONAL_ACCOUNT_ID: z.string().optional(),
   ZERNIO_BASE_URL: z.string().url().optional(),
 
   /**

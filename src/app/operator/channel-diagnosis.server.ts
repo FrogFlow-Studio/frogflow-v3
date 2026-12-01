@@ -119,7 +119,11 @@ async function zernioFacts(botId: string, channel: "instagram" | "whatsapp"): Pr
   if (f.servedBy === "v2") {
     try {
       const url = `${env().APP_URL.replace(/\/$/, "")}/api/zernio/webhook`;
-      const own = ownWebhook(await readWebhookSettings(), url);
+      const { isEducationalZernioProfile } = await import("@/channels/zernio/api.server");
+      const webhookUrl = isEducationalZernioProfile(profileId)
+        ? `${url}?connection=educational`
+        : url;
+      const own = ownWebhook(await readWebhookSettings(profileId), webhookUrl);
       f.webhook = {
         own: own
           ? {

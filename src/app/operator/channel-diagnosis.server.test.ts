@@ -34,6 +34,7 @@ vi.mock("@/channels/telegram/api", () => ({
 }));
 vi.mock("@/channels/zernio/api.server", () => ({
   zernioConfigured: () => true,
+  isEducationalZernioProfile: () => false,
   listAccounts: async () => {
     zernioCalls.push("listAccounts");
     if (zernioFail) throw new Error("Zernio API: нет ответа");

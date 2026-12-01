@@ -1,3 +1,4 @@
+import { isEducationalZernioProfile } from "./api.server";
 import { env } from "@/config/env";
 import type { Tenant, ZernioAccountSnapshot } from "@/core/tenant/types";
 import {
@@ -239,7 +240,9 @@ async function planFor(): Promise<
       state: { ok: false, action: "error", url, error: e instanceof Error ? e.message : String(e) },
     };
   }
-  const profiles = v2ProfileIds(await tenantDirectory(true));
+  const profiles = v2ProfileIds(await tenantDirectory(true)).filter(
+    (id) => !isEducationalZernioProfile(id),
+  );
   const plan = planV2Webhook(webhooks, url, profiles);
   const foreign = foreignWebhooks(webhooks, url).map((w) => ({ name: w.name, url: w.url }));
   return {
