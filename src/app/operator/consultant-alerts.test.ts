@@ -29,7 +29,9 @@ describe("вид сбоя модели по ошибке движка", () => {
     expect(classifyModelFailure("HTTP 401: invalid x-api-key")).toBe("auth");
     expect(classifyModelFailure("HTTP 402: Insufficient funds")).toBe("billing");
     expect(classifyModelFailure("HTTP 403: forbidden")).toBe("auth");
-    expect(classifyModelFailure("HTTP 429: rate_limit_error")).toBe("limit");
+    expect(
+      classifyModelFailure("HTTP 429: Gemini quota exceeded; check plan and billing details"),
+    ).toBe("limit");
     expect(classifyModelFailure("HTTP 529: overloaded")).toBeNull();
     expect(classifyModelFailure("HTTP 500: internal")).toBeNull();
     expect(classifyModelFailure("fetch failed")).toBeNull();

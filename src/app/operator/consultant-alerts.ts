@@ -24,11 +24,11 @@ export function classifyModelFailure(detail: string | null | undefined): ModelFa
   if (!detail) return null;
   const status = /HTTP (\d{3})/.exec(detail)?.[1];
   if (!status) return null;
+  if (status === "429") return "limit";
   // 402 и «insufficient funds» — кончились кредиты Vercel AI Gateway.
   if (status === "402" || /credit balance|billing|payment|insufficient/i.test(detail))
     return "billing";
   if (status === "401" || status === "403") return "auth";
-  if (status === "429") return "limit";
   return null;
 }
 

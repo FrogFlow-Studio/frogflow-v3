@@ -229,10 +229,15 @@ describe("geminiFetch через Anthropic SDK", () => {
       "fetch",
       vi.fn(
         async () =>
-          new Response(JSON.stringify({ error: { message: "quota" } }), {
-            status: 429,
-            headers: { "content-type": "application/json" },
-          }),
+          new Response(
+            JSON.stringify({
+              error: { message: "Quota exceeded. Please retry in 13.425226954s." },
+            }),
+            {
+              status: 429,
+              headers: { "content-type": "application/json" },
+            },
+          ),
       ),
     );
     const client = new Anthropic({
@@ -247,6 +252,14 @@ describe("geminiFetch через Anthropic SDK", () => {
         max_tokens: 5,
         messages: [{ role: "user", content: "x" }],
       }),
-    ).rejects.toMatchObject({ status: 429 });
+    ).rejects.toMatchObject({
+      status: 429,
+      headers: expect.objectContaining({ get: expect.any(Function) }),
+    });
+    const response = await geminiFetch({ model: "gemini-3.5-flash", apiKey: "KEY" })(
+      "https://gemini.invalid/v1/messages",
+      { body: "{}" },
+    );
+    expect(response.headers.get("retry-after")).toBe("13.425226954");
   });
 });
