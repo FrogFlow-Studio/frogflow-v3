@@ -201,6 +201,17 @@ async function plusAfterCard(
 /** Сколько «+» ждёт вебхук комментария (тесты ставят 0). */
 export const PLUS_WAIT = { ms: 4000 };
 
+/**
+ * Лимит Zernio 429 (60 запросов в минуту на весь ключ, общий для всех
+ * магазинов): ответ консультанта ждёт Retry-After, если он не длиннее этого, и
+ * уходит ещё раз. 429 — «не принято», повтор не задвоит сообщение. 05.12 BOVI
+ * терял так ответы, пока кроны AATeach выбирали лимит. Тесты ставят sleep 0.
+ */
+export const RATE_LIMIT_RETRY = {
+  maxWaitSec: 20,
+  sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+};
+
 export async function handleZernioMessage(
   ctx: TenantContext,
   payload: ZernioWebhookMessagePayload,
@@ -822,13 +833,25 @@ export async function handleZernioMessage(
         )
       : null;
   const { conversationId, accountId } = m;
-  const sendReply = (photo: string | null) =>
+  const sendReply = (photo: string | null, idempotencyScope?: string) =>
     transport.send(conversationId, accountId, outboundReply, {
       platform: m.platform,
       ...(buyButton && buttonWithText ? { buttons: [buyButton] } : {}),
       ...(photo ? { attachmentUrl: photo, attachmentType: "image" as const } : {}),
+      ...(idempotencyScope ? { idempotencyScope } : {}),
     });
   let sent = await sendReply(cardPhoto);
+  const limitedSec =
+    sent.ok || sent.failure?.status !== 429 ? null : (sent.failure.retryAfterSec ?? 60);
+  if (limitedSec !== null && limitedSec <= RATE_LIMIT_RETRY.maxWaitSec) {
+    console.warn(`[zernio] лимит Zernio, ответ ${customer.userKey} повторим через ${limitedSec} с`);
+    await RATE_LIMIT_RETRY.sleep(Math.max(1, limitedSec) * 1000 + 500);
+    // Свой ключ идемпотентности: Zernio мог запомнить отказ под первым.
+    sent = await sendReply(
+      cardPhoto,
+      `${currentZernioEventId() ?? m.platformMessageId ?? conversationId}:429`,
+    );
+  }
   // Фото не приняли (формат, размер, ссылка) — ответ важнее картинки: без фото.
   // Иной отказ или обрыв не повторяем: ответ мог дойти.
   if (!sent.ok && cardPhoto && isAttachmentRejected(sent.failure)) {

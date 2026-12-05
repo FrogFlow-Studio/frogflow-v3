@@ -83,6 +83,20 @@ describe("резервный крон Comment-to-DM", () => {
     expect(t.privateReply).not.toHaveBeenCalled();
   });
 
+  it("комментарий старше правила (правило пересоздано при переносе) — не догоняем", async () => {
+    const { ctx, db } = shop();
+    const t = api({
+      comments: [comment("old", "u1", 5), comment("fresh", "u2", 0.5)],
+      pages: [[]],
+    });
+    const list = await (t.a.list as () => Promise<Record<string, unknown>[]>)();
+    (t.a as { list: unknown }).list = async () => [{ ...list[0], createdAt: hoursAgo(2) }];
+    await runCommentDmFallback(ctx, t.a, NOW);
+    const ids = t.privateReply.mock.calls.map((c) => (c as unknown as string[])[1]);
+    expect(ids).toEqual(["fresh"]);
+    expect(db.tables.comment_dm_fallback_sends!.map((r) => r.comment_id)).toEqual(["fresh"]);
+  });
+
   it("отказ Meta «уже отвечали» — без эскалации в открытый диалог", async () => {
     const { ctx, db } = shop();
     const t = api({
