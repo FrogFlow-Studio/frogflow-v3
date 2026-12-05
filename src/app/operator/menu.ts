@@ -1,6 +1,6 @@
 /**
- * Меню оператора: четыре рабочих места. Здоровье и кроны открываются из
- * «Внимания», журнал — из карточки клиента. Лиды не смешаны с застрявшим магазином.
+ * Меню оператора: шесть разделов пульта. Сигналы v4 живут внутри «Пульта»,
+ * второго входа с тем же списком нет. Переезд флаг не пишет.
  */
 import type { LinkProps } from "@tanstack/react-router";
 
@@ -14,57 +14,65 @@ export type OperatorMenuItem = {
 };
 
 export type OperatorMenuGroup = {
-  id: "attention" | "clients" | "money" | "leads";
+  id: "desk" | "shops" | "move" | "money" | "support" | "market";
   title: string;
   items: OperatorMenuItem[];
 };
 
 export const OPERATOR_MENU: OperatorMenuGroup[] = [
   {
-    id: "attention",
-    title: "Внимание",
+    id: "desk",
+    title: "Пульт",
     items: [
-      { to: "/operator/v4-attention", label: "Внимание" },
+      { to: "/operator/v4-attention", label: "Пульт" },
       { to: "/operator", label: "Сводка", exact: true },
-      { to: "/operator/support", label: "Поддержка" },
-      { to: "/operator/community", label: "Жалобы сообщества" },
-      { to: "/operator/market-reports", label: "Жалобы на магазины" },
       { to: "/operator/health", label: "Здоровье платформы" },
       { to: "/operator/crons", label: "Кроны" },
-      { to: "/operator/observer", label: "Наблюдатель" },
     ],
   },
   {
-    id: "clients",
-    title: "Клиенты",
+    id: "shops",
+    title: "Магазины",
     items: [
-      { to: "/operator/clients", label: "Все клиенты", exact: true },
+      { to: "/operator/clients", label: "Магазины", exact: true },
       { to: "/operator/clients/new", label: "Подключить клиента" },
-      { to: "/operator/bulk", label: "Массовые действия" },
-      { to: "/operator/migration", label: "Переезд на v2" },
       { to: "/operator/log", label: "Журнал действий" },
       { to: "/operator/settings", label: "Настройки платформы" },
     ],
   },
   {
+    id: "move",
+    title: "Переезд",
+    items: [{ to: "/operator/v4-move", label: "Переезд" }],
+  },
+  {
     id: "money",
-    title: "Продажи и деньги",
+    title: "Деньги платформы",
     items: [
+      { to: "/operator/v4-money", label: "Книги" },
       { to: "/operator/revenue", label: "Выручка" },
       { to: "/operator/renewals", label: "Продления" },
       { to: "/operator/partners", label: "Партнёры" },
     ],
   },
   {
-    id: "leads",
-    title: "Лиды и заявки",
+    id: "support",
+    title: "Поддержка и продажи",
     items: [
+      { to: "/operator/v4-support", label: "Очередь" },
       { to: "/operator/leads", label: "Лиды" },
       { to: "/operator/requests", label: "Заявки на модули", badge: "requests" },
-      { to: "/operator/news", label: "Новости платформы" },
+      { to: "/operator/support", label: "Поддержка" },
       { to: "/operator/broadcast", label: "Сообщение владельцам" },
-      { to: "/operator/market-collections", label: "Подборки площадки" },
-      { to: "/operator/market-stats", label: "Аналитика площадки" },
+    ],
+  },
+  {
+    id: "market",
+    title: "Маркет",
+    items: [
+      { to: "/operator/market-collections", label: "Подборки" },
+      { to: "/operator/market-stats", label: "Цифры витрины" },
+      { to: "/operator/market-reports", label: "Жалобы на магазины" },
     ],
   },
 ];

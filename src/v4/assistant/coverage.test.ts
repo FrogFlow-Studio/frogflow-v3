@@ -161,6 +161,8 @@ const OPERATOR_COVERED: Record<string, string> = {
   v4AttentionFn: "attention",
   v4AttentionCloseFn: "close_case",
   v4ClientCardFn: "client_card",
+  v4LookFn: "client_card",
+  v4MoveFn: "shop_check",
 };
 const OPERATOR_SELF = new Set(["v4OperatorAssistantFn"]);
 

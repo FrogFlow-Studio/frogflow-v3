@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { v4AttentionCloseFn, v4AttentionFn } from "@/app/operator/v4-attention.functions";
+import { v4LookFn } from "@/app/operator/v4-desk.functions";
 import { V4OperatorAssistantBox } from "@/app/operator/v4-assistant-box";
 import { Badge, Card, Empty, PageTitle } from "@/app/ui";
 import {
@@ -31,6 +33,27 @@ const TONE: Record<Light, "danger" | "warn" | "ok"> = {
   green: "ok",
 };
 
+function Look({ botId }: { botId: string }) {
+  const [href, setHref] = useState<string | null>(null);
+  if (href)
+    return (
+      <Link to="/operator/clients/$botId" params={{ botId }}>
+        Карточка
+      </Link>
+    );
+  return (
+    <button
+      type="button"
+      className="text-muted"
+      onClick={() => {
+        void v4LookFn({ data: { botId, servedBy: "read" } }).then((r) => setHref(r.href));
+      }}
+    >
+      Посмотреть глазами продавца
+    </button>
+  );
+}
+
 function CloseCase({ botId, caseId }: { botId: string; caseId: string }) {
   const router = useRouter();
   return (
@@ -53,7 +76,7 @@ function V4AttentionPage() {
   if (view.state === "not_connected")
     return (
       <>
-        <PageTitle title="Внимание (v4)" />
+        <PageTitle title="Пульт" />
         <Empty>
           Схема v4 не открыта в Supabase (Settings → API → Exposed schemas). Клиенты работают на v3,
           как раньше.
@@ -101,8 +124,8 @@ function V4AttentionPage() {
   return (
     <>
       <PageTitle
-        title="Внимание (v4)"
-        subtitle="Дела, поднятые оператору, и светофор магазинов новой версии"
+        title="Пульт"
+        subtitle="Светофор магазинов. Сигналы внимания здесь, второго списка нет"
       />
       <div className="mb-4">
         <V4OperatorAssistantBox />
@@ -168,7 +191,11 @@ function V4AttentionPage() {
                   return (
                     <tr key={s.botId}>
                       <td>
-                        <Badge tone={TONE[s.light]}>{DOT[s.light]}</Badge> {name(s.botId)}
+                        <Badge tone={TONE[s.light]}>{DOT[s.light]}</Badge>{" "}
+                        {s.light === "green"
+                          ? `${name(s.botId)}: всё хорошо`
+                          : `Что горит: ${name(s.botId)}`}
+                        <Look botId={s.botId} />
                         {check ? (
                           <div className="text-muted">
                             {check.blockers.length === 0

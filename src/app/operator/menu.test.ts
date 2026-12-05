@@ -4,10 +4,12 @@ import { OPERATOR_MENU, operatorMenuItems } from "./menu";
 describe("меню оператора", () => {
   it("группы отражают рабочие задачи оператора", () => {
     expect(OPERATOR_MENU.map((g) => g.title)).toEqual([
-      "Внимание",
-      "Клиенты",
-      "Продажи и деньги",
-      "Лиды и заявки",
+      "Пульт",
+      "Магазины",
+      "Переезд",
+      "Деньги платформы",
+      "Поддержка и продажи",
+      "Маркет",
     ]);
   });
 
@@ -22,7 +24,7 @@ describe("меню оператора", () => {
       "/operator/partners",
       "/operator/leads",
       "/operator/broadcast",
-      "/operator/migration",
+      "/operator/v4-move",
       "/operator/log",
       "/operator/crons",
       "/operator/v4-attention",

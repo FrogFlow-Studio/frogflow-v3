@@ -17,13 +17,19 @@ afterAll(async () => {
 });
 
 describe("помощник оператора в пульте", () => {
-  it("модель на стоянке — выключен", async () => {
+  it("модель на стоянке молчит, «что горит» читает строки и оплату не ставит", async () => {
     expect(
       await askV4OperatorAssistant(
-        { text: "Что горит?", actor: "operator:yakov" },
+        { text: "привет", actor: "operator:yakov" },
         { db: pgliteV4(pg), services: {} },
       ),
     ).toEqual({ state: "off" });
+    const burning = await askV4OperatorAssistant(
+      { text: "Что горит?", actor: "operator:yakov" },
+      { db: pgliteV4(pg), services: { names: async () => [{ id: A, name: "Лавка" }] } },
+    );
+    expect(burning.state).toBe("reply");
+    if (burning.state === "reply") expect(burning.text).toContain("Оплату не ставил");
   });
 
   it("ответ с действиями; карточка клиента — через тот же текст, что на странице клиента", async () => {
