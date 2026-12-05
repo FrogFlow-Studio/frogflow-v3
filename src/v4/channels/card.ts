@@ -250,7 +250,9 @@ export function deliverPlan(
   heldMessageId: string | null,
 ): Delivery {
   const fitted = { ...card, buttons: fitButtons(channel, card.buttons) };
-  if (channel === "telegram" && heldMessageId)
+  // Telegram правит любую карточку. Instagram и WhatsApp правят только карточку
+  // статуса и только если в ответе канала был id; иначе — новое сообщение.
+  if (heldMessageId && (channel === "telegram" || card.screen === "order"))
     return { op: "edit", messageId: heldMessageId, card: fitted };
   return { op: "send", card: fitted };
 }

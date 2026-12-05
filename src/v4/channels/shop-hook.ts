@@ -523,11 +523,9 @@ export async function runShopHook(
     if (saved.state !== "saved" || !card || !input.send)
       return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };
     const posted = await postCard(card, event.chatId, input.send);
-    if (
-      posted.outcome === "sent" &&
-      posted.messageId &&
-      posted.messageId !== turn.memory.messageId
-    ) {
+    // Id из ответа пишем в память. Пустой ответ стирает прежний id: следующее
+    // сообщение статуса будет одним новым, а не правкой чужой карточки.
+    if (posted.outcome === "sent" && posted.messageId !== turn.memory.messageId) {
       turn.memory.messageId = posted.messageId;
       await saveMemory(db, {
         botId: input.botId,

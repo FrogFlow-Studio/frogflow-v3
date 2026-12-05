@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TelegramApi, TgResult } from "@/channels/telegram/api";
 import type { SendResult } from "@/channels/zernio/api.server";
+import { setEnvForTests } from "@/config/env";
 import { CONNECT_FAILED } from "@/channels/zernio/errors";
+import { postCard } from "./shop-hook";
 import {
+  postZernioCard,
   sendTelegramCard,
   soleZernioAccount,
   telegramOutcome,
@@ -10,6 +13,11 @@ import {
   v4SellerTarget,
   zernioOutcome,
 } from "./senders.server";
+
+afterEach(() => {
+  setEnvForTests(undefined);
+  vi.unstubAllGlobals();
+});
 
 /**
  * Настоящие отправители v4: что сказал канал → sent / failed / unknown.
@@ -67,6 +75,63 @@ describe("карточка Telegram", () => {
       buttons: [],
     });
     expect(lostCalls).toEqual(["editMessageCaption"]);
+  });
+});
+
+describe("карточка Instagram и WhatsApp", () => {
+  const to = {
+    conversationId: "conv-1",
+    accountId: "acc-1",
+    channel: "instagram" as const,
+  };
+
+  it("id из ответа сохраняется; без id сообщение одно и номера нет", async () => {
+    setEnvForTests({ ZERNIO_API_KEY: "k" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: true, data: { messageId: "ig-1" } })),
+    );
+    const withId = await postZernioCard(to, {
+      text: "№1\nНе оплачено",
+      buttons: [{ label: "Я оплатил", data: "receipt" }],
+    });
+    expect(withId).toEqual({ outcome: "sent", messageId: "ig-1" });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: true })),
+    );
+    const bare = await postZernioCard(to, { text: "№1", buttons: [] });
+    expect(bare).toEqual({ outcome: "sent", messageId: null });
+  });
+
+  it("правку отвергли — ровно одно новое сообщение, пачки нет", async () => {
+    setEnvForTests({ ZERNIO_API_KEY: "k" });
+    const methods: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        methods.push(init?.method ?? "GET");
+        if (init?.method === "PATCH")
+          return new Response('{"error":"not supported"}', { status: 400 });
+        return Response.json({ success: true, data: { messageId: "ig-2" } });
+      }),
+    );
+    const posted = await postCard(
+      {
+        op: "edit",
+        messageId: "ig-1",
+        card: {
+          screen: "order",
+          text: "№1\nОплачено: 10.00 KZT",
+          buttons: [{ label: "Назад", data: "back" }],
+        },
+      },
+      "buyer",
+      (message) => postZernioCard(to, message),
+    );
+    expect(methods).toEqual(["PATCH", "POST"]);
+    expect(posted).toEqual({ outcome: "sent", messageId: "ig-2" });
   });
 });
 
