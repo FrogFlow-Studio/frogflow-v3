@@ -11,12 +11,15 @@ export const ru = {
   "aiBalance.empty": "закончился — ИИ остановлен",
   "aiBalance.topup.title": "Пополнить",
   "aiBalance.topup.amount": "Сумма, $",
-  "aiBalance.topup.rate": "≈ {kzt} ₸ по курсу {rate} ₸ за $",
-  "aiBalance.topup.noRate": "Счёт выставится в тенге по курсу на день выставления.",
+  "aiBalance.topup.rate":
+    "К оплате ≈ {kzt} ₸: сумма + комиссия {fee} % по курсу {rate} ₸ за $. На баланс зачисляется введённая сумма.",
+  "aiBalance.topup.noRate":
+    "Счёт выставится в тенге по курсу на день выставления, к сумме добавится комиссия {fee} %.",
   "aiBalance.topup.range": "От {min} до {max} $.",
   "aiBalance.topup.button": "Выставить счёт",
   "aiBalance.topup.ownerOnly": "Пополнить баланс может владелец магазина.",
   "aiBalance.pay.title": "Счёт на {amount} ₸ — пополнение на {usd} $",
+  "aiBalance.pay.titleFee": "Счёт на {amount} ₸ — пополнение на {usd} $ + комиссия {fee} %",
   "aiBalance.pay.open": "Оплатить в Kaspi",
   "aiBalance.pay.hint":
     "После оплаты пришлите чек в своего бота. Баланс пополнится, как только чек пройдёт проверку.",
@@ -49,12 +52,15 @@ export const kk: SectionDict<typeof ru> = {
   "aiBalance.empty": "таусылды — ЖИ тоқтады",
   "aiBalance.topup.title": "Толтыру",
   "aiBalance.topup.amount": "Сома, $",
-  "aiBalance.topup.rate": "≈ {kzt} ₸, бағам {rate} ₸ / $",
-  "aiBalance.topup.noRate": "Шот теңгемен шот шығарылған күнгі бағам бойынша шығады.",
+  "aiBalance.topup.rate":
+    "Төлеуге ≈ {kzt} ₸: сома + {fee} % комиссия, бағам {rate} ₸ / $. Балансқа енгізілген сома түседі.",
+  "aiBalance.topup.noRate":
+    "Шот теңгемен шот шығарылған күнгі бағам бойынша шығады, сомаға {fee} % комиссия қосылады.",
   "aiBalance.topup.range": "{min}-ден {max} $-ға дейін.",
   "aiBalance.topup.button": "Шот шығару",
   "aiBalance.topup.ownerOnly": "Балансты дүкен иесі толтыра алады.",
   "aiBalance.pay.title": "{amount} ₸ шот — {usd} $ толтыру",
+  "aiBalance.pay.titleFee": "{amount} ₸ шот — {usd} $ толтыру + {fee} % комиссия",
   "aiBalance.pay.open": "Kaspi-де төлеу",
   "aiBalance.pay.hint":
     "Төлегеннен кейін чекті өз ботыңызға жіберіңіз. Чек тексеруден өткенде баланс толады.",
@@ -87,12 +93,15 @@ export const en: SectionDict<typeof ru> = {
   "aiBalance.empty": "empty — AI stopped",
   "aiBalance.topup.title": "Top up",
   "aiBalance.topup.amount": "Amount, $",
-  "aiBalance.topup.rate": "≈ {kzt} ₸ at {rate} ₸ per $",
-  "aiBalance.topup.noRate": "The invoice is issued in tenge at the rate of the day.",
+  "aiBalance.topup.rate":
+    "To pay ≈ {kzt} ₸: amount + {fee} % fee at {rate} ₸ per $. The balance is credited with the amount you enter.",
+  "aiBalance.topup.noRate":
+    "The invoice is issued in tenge at the rate of the day, with a {fee} % fee added.",
   "aiBalance.topup.range": "From {min} to {max} $.",
   "aiBalance.topup.button": "Issue invoice",
   "aiBalance.topup.ownerOnly": "Only the shop owner can top up the balance.",
   "aiBalance.pay.title": "Invoice for {amount} ₸ — top-up of {usd} $",
+  "aiBalance.pay.titleFee": "Invoice for {amount} ₸ — top-up of {usd} $ + {fee} % fee",
   "aiBalance.pay.open": "Pay in Kaspi",
   "aiBalance.pay.hint":
     "After paying, send the receipt to your bot. The balance is topped up as soon as the receipt passes the check.",
@@ -125,12 +134,15 @@ export const uz: SectionDict<typeof ru> = {
   "aiBalance.empty": "tugadi — SI to‘xtadi",
   "aiBalance.topup.title": "To‘ldirish",
   "aiBalance.topup.amount": "Summa, $",
-  "aiBalance.topup.rate": "≈ {kzt} ₸, kurs {rate} ₸ / $",
-  "aiBalance.topup.noRate": "Hisob tengeda, chiqarilgan kundagi kurs bo‘yicha chiqadi.",
+  "aiBalance.topup.rate":
+    "To‘lovga ≈ {kzt} ₸: summa + {fee} % komissiya, kurs {rate} ₸ / $. Balansga kiritilgan summa tushadi.",
+  "aiBalance.topup.noRate":
+    "Hisob tengeda, chiqarilgan kundagi kurs bo‘yicha chiqadi, summaga {fee} % komissiya qo‘shiladi.",
   "aiBalance.topup.range": "{min} dan {max} $ gacha.",
   "aiBalance.topup.button": "Hisob chiqarish",
   "aiBalance.topup.ownerOnly": "Balansni do‘kon egasi to‘ldira oladi.",
   "aiBalance.pay.title": "{amount} ₸ hisob — {usd} $ to‘ldirish",
+  "aiBalance.pay.titleFee": "{amount} ₸ hisob — {usd} $ to‘ldirish + {fee} % komissiya",
   "aiBalance.pay.open": "Kaspi’da to‘lash",
   "aiBalance.pay.hint":
     "To‘lovdan keyin chekni o‘z botingizga yuboring. Chek tekshiruvdan o‘tishi bilan balans to‘ladi.",
