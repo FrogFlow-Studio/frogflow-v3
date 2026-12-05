@@ -4,6 +4,7 @@ import {
   adoptZernioProfileFn,
   clientZernioInboxFn,
   disconnectZernioAccountFn,
+  moveToSharedZernioFn,
   unmatchedZernioFn,
   setZernioAccountsFn,
   syncZernioFn,
@@ -121,6 +122,7 @@ export function ZernioCard({ c, onDone }: { c: C; onDone: () => Promise<void> })
         </p>
       )}
       <ErrorBox error={sync.error ?? off.error} />
+      {c.zernio.separate && <MoveToShared c={c} onDone={onDone} />}
       {c.zernio.seenProfileId && c.zernio.seenProfileId !== c.zernio.profileId && (
         <form
           className="mt-4 space-y-3 border-t border-line pt-4"
@@ -369,5 +371,89 @@ export function UnmatchedZernioCard() {
       )}
       <ErrorBox error={error} />
     </Card>
+  );
+}
+
+type MoveReport = Awaited<ReturnType<typeof moveToSharedZernioFn>>;
+
+/**
+ * Магазин на отдельном подключении Zernio (#304) → общий Zernio: профиль,
+ * Instagram в нём, перенос правил «комментарий → Direct» с метой.
+ */
+function MoveToShared({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
+  const [report, setReport] = useState<MoveReport | null>(null);
+  const adopt = useAction(async (profileId: string) => {
+    await adoptZernioProfileFn({ data: { botId: c.id, profileId } });
+    await onDone();
+  });
+  const move = useAction(async (dryRun: boolean) => {
+    setReport(await moveToSharedZernioFn({ data: { botId: c.id, dryRun } }));
+    await onDone();
+  });
+  return (
+    <div className="mt-4 space-y-3 border-t border-line pt-4">
+      <p className="text-sm font-medium">Вернуть в общий Zernio</p>
+      <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
+        <li>Привяжите профиль магазина в общем Zernio.</li>
+        <li>Подключите Instagram магазина в этот профиль (админка магазина → Instagram).</li>
+        <li>
+          «Проверить» покажет, что перенесётся. «Перенести правила» создаст правила на новом
+          аккаунте и выключит старые (не удалит). Потом отключите Instagram в отдельном аккаунте
+          Zernio.
+        </li>
+      </ol>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e: FormEvent<HTMLFormElement>) => {
+          e.preventDefault();
+          const id = String(new FormData(e.currentTarget).get("shared")).trim();
+          void adopt.run(id).catch(() => {});
+        }}
+      >
+        <Field label="Профиль в общем Zernio">
+          <input className="input font-mono" name="shared" required />
+        </Field>
+        <button className="btn-secondary" disabled={adopt.busy}>
+          {adopt.busy ? "Привязываем…" : "Привязать профиль"}
+        </button>
+      </form>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="btn-secondary"
+          disabled={move.busy}
+          onClick={() => void move.run(true).catch(() => {})}
+        >
+          Проверить
+        </button>
+        <button
+          className="btn-primary"
+          disabled={move.busy}
+          onClick={() => void move.run(false).catch(() => {})}
+        >
+          {move.busy ? "Переносим…" : "Перенести правила"}
+        </button>
+      </div>
+      <ErrorBox error={adopt.error ?? move.error} />
+      {report && (
+        <div className="text-xs">
+          <p>
+            {report.dryRun ? "Проверка" : "Перенос"} на @
+            {report.target.username ?? report.target.id}:{" "}
+            {report.dryRun ? "перенесётся" : "перенесено"} {report.moved.length}, уже есть{" "}
+            {report.duplicates.length}, не перенесено {report.failed.length}
+            {report.left ? `, осталось ${report.left} — нажмите ещё раз` : ""}.
+          </p>
+          {report.failed.length > 0 && (
+            <ul className="mt-1 list-disc pl-5 text-danger">
+              {report.failed.map((f) => (
+                <li key={f.id}>
+                  {f.name}: {f.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

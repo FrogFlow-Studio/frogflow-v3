@@ -182,7 +182,7 @@ export class CommentsStopped extends Error {
   }
 }
 
-function makeAutomationApi(routingProfileId?: string): AutomationApi {
+export function makeAutomationApi(routingProfileId?: string): AutomationApi {
   return {
     list: async (profileId) => {
       const r = await zernioRequest<{ automations?: CommentAutomation[] }>("/comment-automations", {
@@ -1433,7 +1433,7 @@ export async function runCommentDmFallback(
 }
 
 /** Секунды ожидания, если это 429 / лимит Zernio (Retry-After, иначе 60); иначе null. */
-function rateLimitOf(e: unknown): number | null {
+export function rateLimitOf(e: unknown): number | null {
   if (!(e instanceof ZernioApiError)) return null;
   // Только лимит на весь ключ (429): лимит одного получателя (131056) остальным не мешает.
   if (e.failure.status !== 429 || classifyZernioFailure(e.failure) !== "rate_limited") return null;
