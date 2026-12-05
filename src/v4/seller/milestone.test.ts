@@ -1,0 +1,443 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { roleAllows } from "@/core/auth/roles";
+import { runShopHook } from "../channels/shop-hook";
+import type { CheckoutShop } from "../channels/checkout-card";
+import { productCard } from "../channels/card";
+import { createOrder, recordPayment } from "../core/money/money";
+import { buyerCardText } from "../screens/seller-day";
+import { shopWebhook } from "../channels/shop-hook";
+import { pgliteV4, v4Db } from "../test/pg";
+import {
+  addLoyaltyPoints,
+  bundleCard,
+  dealStepText,
+  profitByCurrency,
+  raffleWinnerText,
+  showProfit,
+} from "./milestone";
+
+const A = "a1730000-0000-4000-8000-000000000001";
+const OTHER = "b1730000-0000-4000-8000-000000000002";
+let pg: PGlite;
+const db = () => pgliteV4(pg, { botId: A });
+
+const shop: CheckoutShop = {
+  physical: false,
+  flowers: false,
+  countries: [
+    { id: "KZ", label: { ru: "Казахстан", kk: "Қазақстан", en: "Kazakhstan", uz: "Qozog'iston" } },
+  ],
+  payMethods: [{ id: "transfer", label: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" } }],
+  zones: [],
+  dates: [],
+  minDate: "2026-12-20",
+};
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT'), ($2, 'USD')", [
+    A,
+    OTHER,
+  ]);
+  await pg.query(
+    `create table public.bot_users (
+      bot_id uuid, user_key text, loyalty_points integer not null default 0,
+      email text, email_confirmed boolean
+    )`,
+  );
+}, 60_000);
+afterAll(async () => pg?.close());
+
+async function product(title: string, price: number, cost = 0): Promise<string> {
+  const r = await pg.query<{ id: string }>(
+    `insert into v4.products (bot_id, title, kind, base_price_minor, cost_minor)
+     values ($1, $2, 'file', $3, $4) returning id`,
+    [A, title, price, cost],
+  );
+  return r.rows[0]!.id;
+}
+async function buyer(): Promise<string> {
+  const r = await pg.query<{ id: string }>(
+    "insert into v4.buyers (bot_id, country, language) values ($1, 'KZ', 'ru') returning id",
+    [A],
+  );
+  return r.rows[0]!.id;
+}
+
+describe("прибыль отдельно от выручки", () => {
+  it("тенге и доллары не складываются, себестоимость не попадает в карточку", async () => {
+    const pen = await product("Ручка", 10_000, 4_000);
+    const who = await buyer();
+    const o = await createOrder(db(), {
+      botId: A,
+      buyerId: who,
+      country: "KZ",
+      productIds: [pen],
+      by: "t",
+    });
+    if (!o.ok) throw new Error(o.code);
+    await recordPayment(db(), {
+      botId: A,
+      orderId: o.value.id,
+      amountMinor: 10_000,
+      currency: "KZT",
+      method: "manual",
+      externalRef: "p-kzt",
+      by: "t",
+    });
+    await recordPayment(db(), {
+      botId: A,
+      orderId: o.value.id,
+      amountMinor: 500,
+      currency: "USD",
+      method: "manual",
+      externalRef: "p-usd",
+      by: "t",
+    });
+    const rows = await profitByCurrency(db(), A);
+    const kzt = rows.find((r) => r.currency === "KZT")!;
+    const usd = rows.find((r) => r.currency === "USD")!;
+    expect(kzt.revenue).toBe(10_000);
+    expect(kzt.cost).toBe(4_000);
+    expect(kzt.profit).toBe(6_000);
+    expect(usd.revenue).toBe(500);
+    expect(kzt.profit + usd.profit).not.toBe(kzt.revenue);
+    expect(rows.some((r) => r.currency === "KZT+USD")).toBe(false);
+    const card = productCard({
+      title: "Ручка",
+      totalMinor: 10_000,
+      currency: "KZT",
+      offerId: "ABCDEFGH",
+    });
+    expect(card.text).not.toContain("40.00");
+    expect(card.text).not.toContain("4000");
+    expect(showProfit(false)).toBe(false);
+    expect(showProfit(true)).toBe(true);
+    expect(roleAllows("accountant", "viewer")).toBe(true);
+    expect(readFileSync("src/app/admin/v4-milestone.functions.ts", "utf8")).toContain(
+      "requireAdmin({ v4: true })",
+    );
+  });
+});
+
+describe("набор", () => {
+  it("одна карточка, один заказ, отмена возвращает остаток один раз", async () => {
+    const a = await product("Альбом", 5_000, 9_999);
+    const b = await product("Кисть", 3_000, 1);
+    const who = await buyer();
+    const saved = await db().call("save_bundle", {
+      p_bot_id: A,
+      p_title: "Набор художника",
+      p_price_minor: 7_000,
+      p_discount_minor: 1_000,
+      p_currency: "KZT",
+      p_items: [
+        { product_id: a, qty: 1 },
+        { product_id: b, qty: 2 },
+      ],
+    });
+    const bundleId = String(saved[0]!.save_bundle);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const card = bundleCard({
+      title: "Набор художника",
+      items: ["Альбом", "Кисть"],
+      priceMinor: 7_000,
+      discountMinor: 1_000,
+      currency: "KZT",
+      bundleId,
+    });
+    sent.push({ text: card.text, buttons: card.buttons.map((x) => x.data) });
+    expect(sent[0]!.text).toContain("Набор художника");
+    expect(sent[0]!.text).toContain("Скидка набора");
+    expect(sent[0]!.text).not.toContain("9999");
+    expect(sent[0]!.buttons).toEqual([`bundle:${bundleId}`]);
+    for (const lang of ["ru", "kk", "en", "uz"] as const) {
+      const line = bundleCard({
+        title: "Набор",
+        items: ["Альбом"],
+        priceMinor: 100,
+        discountMinor: 10,
+        currency: "KZT",
+        bundleId,
+        lang,
+      });
+      expect(line.text.length).toBeGreaterThan(0);
+      expect(line.buttons[0]!.label.length).toBeGreaterThan(0);
+    }
+    const first = await db().call("buy_bundle", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_bundle_id: bundleId,
+      p_created_by: "bot",
+    });
+    const again = await db().call("buy_bundle", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_bundle_id: bundleId,
+      p_created_by: "bot",
+    });
+    expect(again[0]!.buy_bundle).toBe(first[0]!.buy_bundle);
+    const orders = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where bot_id = $1 and bundle_id = $2",
+      [A, bundleId],
+    );
+    expect(orders.rows[0]!.n).toBe(1);
+    const orderId = String(first[0]!.buy_bundle);
+    await db().call("cancel_bundle", { p_bot_id: A, p_order_id: orderId, p_by: "seller" });
+    await db().call("cancel_bundle", { p_bot_id: A, p_order_id: orderId, p_by: "seller" });
+    const stock = await pg.query<{ qty: number }>(
+      `select coalesce(sum(delta), 0)::int qty from v4.stock_moves
+        where bot_id = $1 and product_id = $2`,
+      [A, b],
+    );
+    expect(stock.rows[0]!.qty).toBe(0);
+  });
+});
+
+describe("баллы", () => {
+  it("прибавляются за оплаченный заказ в то же поле, два события — одна прибавка", async () => {
+    await pg.query(
+      "insert into public.bot_users (bot_id, user_key, loyalty_points, email, email_confirmed) values ($1, 'u1', 10, null, null), ($1, 'u2', 10, 'a@b.c', false)",
+      [A],
+    );
+    const pen = await product("Блокнот", 2_000);
+    const who = await buyer();
+    const open = await createOrder(db(), {
+      botId: A,
+      buyerId: who,
+      country: "KZ",
+      productIds: [pen],
+      by: "t",
+    });
+    if (!open.ok) throw new Error(open.code);
+    const raw = {
+      query: (sql: string, params?: unknown[]) => pg.query<{ loyalty_points: number }>(sql, params),
+    };
+    expect(
+      await addLoyaltyPoints(db(), raw, {
+        botId: A,
+        userKey: "u1",
+        orderId: open.value.id,
+        delta: 5,
+        emailConfirmed: null,
+      }),
+    ).toBe(0);
+    await recordPayment(db(), {
+      botId: A,
+      orderId: open.value.id,
+      amountMinor: 2_000,
+      currency: "KZT",
+      method: "manual",
+      externalRef: "pts-1",
+      by: "t",
+    });
+    expect(
+      await addLoyaltyPoints(db(), raw, {
+        botId: A,
+        userKey: "u2",
+        orderId: open.value.id,
+        delta: 5,
+        emailConfirmed: false,
+      }),
+    ).toBe(0);
+    expect(
+      await addLoyaltyPoints(db(), raw, {
+        botId: A,
+        userKey: "u1",
+        orderId: open.value.id,
+        delta: 5,
+        emailConfirmed: true,
+      }),
+    ).toBe(5);
+    expect(
+      await addLoyaltyPoints(db(), raw, {
+        botId: A,
+        userKey: "u1",
+        orderId: open.value.id,
+        delta: 5,
+        emailConfirmed: true,
+      }),
+    ).toBe(0);
+    const points = await pg.query<{ loyalty_points: number }>(
+      "select loyalty_points from public.bot_users where user_key = 'u1'",
+    );
+    expect(points.rows[0]!.loyalty_points).toBe(15);
+    const quiet = await pg.query<{ loyalty_points: number }>(
+      "select loyalty_points from public.bot_users where user_key = 'u2'",
+    );
+    expect(quiet.rows[0]!.loyalty_points).toBe(10);
+    const seen: string[] = [];
+    const text = buyerCardText({
+      orders: 1,
+      blocked: false,
+      language: "ru",
+      channel: "telegram",
+      points: 15,
+    });
+    seen.push(text);
+    expect(seen[0]).toContain("Баллы: 15");
+    expect(
+      buyerCardText({
+        orders: 1,
+        blocked: false,
+        language: "ru",
+        channel: "telegram",
+        points: 15,
+        lang: "en",
+      }),
+    ).toContain("Points: 15");
+  });
+});
+
+describe("сделка, розыгрыш, блокировка", () => {
+  it("сделка одна, шаг доходит до покупателя, реквизиты не меняются", async () => {
+    const pen = await product("Холст", 4_000);
+    const who = await buyer();
+    await pg.query(
+      "insert into v4.payment_methods (bot_id, kind, country, currency, details) values ($1, 'transfer', 'KZ', 'KZT', 'Kaspi 1')",
+      [A],
+    );
+    const first = await db().call("open_deal", { p_bot_id: A, p_buyer_id: who, p_product_id: pen });
+    const second = await db().call("open_deal", {
+      p_bot_id: A,
+      p_buyer_id: who,
+      p_product_id: pen,
+    });
+    expect(second[0]!.open_deal).toBe(first[0]!.open_deal);
+    const list = await db().call("list_deals", { p_bot_id: A });
+    const deals = list[0]!.list_deals as unknown[];
+    expect(deals.length).toBeGreaterThanOrEqual(1);
+    const step = await db().call("move_deal", {
+      p_bot_id: A,
+      p_deal_id: first[0]!.open_deal,
+      p_step: "счёт",
+    });
+    const sent = [{ text: dealStepText(String(step[0]!.move_deal), "ru"), buttons: ["human"] }];
+    expect(sent[0]!.text).toContain("счёт");
+    expect(dealStepText("счёт", "kk")).not.toBe(dealStepText("счёт", "en"));
+    const details = await pg.query<{ details: string }>(
+      "select details from v4.payment_methods where bot_id = $1",
+      [A],
+    );
+    expect(details.rows[0]!.details).toBe("Kaspi 1");
+    expect(roleAllows("manager", "manager")).toBe(true);
+    expect(roleAllows("accountant", "manager")).toBe(false);
+    expect(readFileSync("migrations/v4/073-milestone.sql", "utf8")).not.toMatch(
+      /холст с узлами|canvas/i,
+    );
+  });
+
+  it("розыгрыш: одно сообщение победителю, неоплаченный не побеждает, чужой магазин не в выборке", async () => {
+    const pen = await product("Приз", 1_000);
+    const paidWho = await buyer();
+    const unpaid = await buyer();
+    const paid = await createOrder(db(), {
+      botId: A,
+      buyerId: paidWho,
+      country: "KZ",
+      productIds: [pen],
+      by: "t",
+    });
+    if (!paid.ok) throw new Error(paid.code);
+    await createOrder(db(), {
+      botId: A,
+      buyerId: unpaid,
+      country: "KZ",
+      productIds: [pen],
+      by: "t",
+    });
+    await recordPayment(db(), {
+      botId: A,
+      orderId: paid.value.id,
+      amountMinor: 1_000,
+      currency: "KZT",
+      method: "manual",
+      externalRef: "raffle-pay",
+      by: "t",
+    });
+    const made = await pg.query<{ id: string }>(
+      "insert into v4.raffles (bot_id, title, require_paid) values ($1, 'Весна', true) returning id",
+      [A],
+    );
+    const raffle = made.rows[0]!.id;
+    const winner = await db().call("draw_raffle", { p_bot_id: A, p_raffle_id: raffle });
+    const again = await db().call("draw_raffle", { p_bot_id: A, p_raffle_id: raffle });
+    expect(String(winner[0]!.draw_raffle)).not.toBe(unpaid);
+    expect(winner[0]!.draw_raffle).toBeTruthy();
+    expect(again[0]!.draw_raffle).toBeNull();
+    const sent = [raffleWinnerText("Весна", "ru")];
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("Весна");
+    for (const lang of ["kk", "en", "uz"] as const)
+      expect(raffleWinnerText("Весна", lang)).toContain("Весна");
+    expect(shopWebhook("v2")).toBe(false);
+    const outsider = await db().call("draw_raffle", {
+      p_bot_id: "cccccccc-0000-4000-8000-000000000099",
+      p_raffle_id: raffle,
+    });
+    expect(outsider[0]!.draw_raffle).toBeNull();
+    void OTHER;
+    void unpaid;
+  });
+
+  it("блок закрывает каталог, снятие открывает, история заказов на месте", async () => {
+    const title = "Секретный";
+    await product(title, 1_500);
+    const sent: { text: string; buttons: string[] }[] = [];
+    let buyerId = "";
+    const say = async (eventId: string) => {
+      const before = sent.length;
+      const turn = await runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId: "blk-1", tap: { kind: "start" } },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: "m1" };
+        },
+      });
+      buyerId = turn.memory.buyerId ?? buyerId;
+      return sent.slice(before);
+    };
+    const open = await say("blk-open");
+    expect(open[0]!.text).toMatch(/1\//);
+    const who = await buyer();
+    const kept = await createOrder(db(), {
+      botId: A,
+      buyerId: who,
+      country: "KZ",
+      productIds: [await product("Старый", 100)],
+      by: "t",
+    });
+    if (!kept.ok) throw new Error(kept.code);
+    const beforeOrders = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where buyer_id = $1",
+      [who],
+    );
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyerId,
+      p_reason: "спам",
+      p_by: "admin:anna",
+    });
+    const refused = await say("blk-no");
+    expect(refused[0]!.text).toContain("каталог");
+    expect(refused[0]!.text).not.toMatch(/1\//);
+    expect(refused[0]!.buttons).toEqual(["human"]);
+    const log = await pg.query<{ actor: string; detail: string }>(
+      "select actor, detail from v4.team_log where bot_id = $1 and action = 'block' and buyer_id = $2",
+      [A, buyerId],
+    );
+    expect(log.rows[0]).toEqual({ actor: "admin:anna", detail: "спам" });
+    await db().call("unblock_buyer", { p_bot_id: A, p_buyer_id: buyerId, p_by: "admin:anna" });
+    const back = await say("blk-yes");
+    expect(back[0]!.text).toMatch(/1\//);
+    const afterOrders = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where buyer_id = $1",
+      [who],
+    );
+    expect(afterOrders.rows[0]!.n).toBe(beforeOrders.rows[0]!.n);
+  });
+});

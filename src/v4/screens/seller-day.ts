@@ -33,6 +33,12 @@ const ORDERS: Record<SellerLang, string> = {
   en: "Orders",
   uz: "Buyurtmalar",
 };
+const POINTS_WORD: Record<SellerLang, string> = {
+  ru: "Баллы",
+  kk: "Ұпайлар",
+  en: "Points",
+  uz: "Ballar",
+};
 const OVER: Record<SellerLang, string> = {
   ru: "Переплата",
   kk: "Артық төлем",
@@ -173,6 +179,7 @@ export function buyerCardText(input: {
   language: string;
   channel: string;
   lang?: string;
+  points?: number;
 }): string {
   const lang = langOf(input.lang ?? "ru");
   return [
@@ -180,6 +187,7 @@ export function buyerCardText(input: {
     input.blocked ? BLOCKED[lang] : FREE[lang],
     input.language,
     input.channel,
+    ...(input.points === undefined ? [] : [`${POINTS_WORD[lang]}: ${input.points}`]),
   ].join("\n");
 }
 
