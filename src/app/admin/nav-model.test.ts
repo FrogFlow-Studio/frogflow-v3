@@ -120,6 +120,7 @@ describe("магазин на v4: старые адреса", () => {
     expect(v4PageOf(v4, "/admin/orders")).toBe("/admin/v4-orders");
     expect(v4PageOf(v4, "/admin/orders/123")).toBe("/admin/v4-orders");
     expect(v4PageOf(v4, "/admin/discounts")).toBe("/admin/v4-promos");
+    expect(v4PageOf(v4, "/admin/broadcasts")).toBe("/admin/v4-growth");
     expect(v4PageOf(v4, "/admin/customers/abc")).toBe("/admin/v4-buyers");
     expect(v4PageOf(v4, "/admin/chat")).toBe("/admin/v4-talks");
     expect(v4PageOf(v4, "/admin/products")).toBe("/admin/v4-catalog");

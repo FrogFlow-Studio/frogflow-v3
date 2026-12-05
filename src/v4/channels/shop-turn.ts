@@ -51,7 +51,9 @@ import {
 import {
   buyerLessons,
   completeFromChat,
+  earlierUndone,
   isLessonsWord,
+  lessonAheadCard,
   lessonChatCard,
   lessonMarked,
   lessonsCard,
@@ -796,6 +798,10 @@ async function lessonsTurn(
       memory,
       lessonsCard(await lessonsOf(db, input.botId, buyerId), lang),
     );
+  let lessons = await lessonsOf(db, input.botId, buyerId);
+  let lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
+  if (lesson?.open && earlierUndone(lessons, lesson))
+    return show(input.channel, memory, lessonAheadCard(lang));
   let note: string | undefined;
   if (action.kind === "done") {
     const r = await completeFromChat(db, {
@@ -804,9 +810,9 @@ async function lessonsTurn(
       lessonId: action.lessonId,
     });
     if (r === "ok" || r === "already") note = `✓ ${lessonMarked(lang)}`;
+    lessons = await lessonsOf(db, input.botId, buyerId);
+    lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
   }
-  const lesson =
-    (await lessonsOf(db, input.botId, buyerId)).find((l) => l.lessonId === action.lessonId) ?? null;
   return show(input.channel, memory, lessonChatCard(lesson, lang, input.channel, note));
 }
 

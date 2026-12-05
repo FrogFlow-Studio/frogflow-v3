@@ -40,10 +40,13 @@ export function V4ProductDesk({
   products,
   lessons,
   lang,
+  part = "all",
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
   lang: SellerLang;
+  /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
+  part?: "all" | "goods" | "courses" | "stock";
 }) {
   const t = panelT(lang);
   const router = useRouter();
@@ -114,56 +117,58 @@ export function V4ProductDesk({
           </button>
         </div>
       ) : null}
-      <form
-        className="grid gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act.run().catch(() => {});
-        }}
-      >
-        <input
-          className="input"
-          value={title}
-          maxLength={200}
-          placeholder={t("productTitle")}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
-          <select
-            className="input"
-            aria-label={t("productKind")}
-            value={kind}
-            onChange={(e) => setKind(e.target.value === "club" ? "club" : "file")}
-          >
-            <option value="file">{t("kindFile")}</option>
-            <option value="club">{t("kindClub")}</option>
-          </select>
+      {part === "all" || part === "goods" ? (
+        <form
+          className="grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act.run().catch(() => {});
+          }}
+        >
           <input
-            className="input w-32"
-            inputMode="decimal"
-            value={price}
-            placeholder={t("productPrice")}
-            onChange={(e) => setPrice(e.target.value)}
+            className="input"
+            value={title}
+            maxLength={200}
+            placeholder={t("productTitle")}
+            onChange={(e) => setTitle(e.target.value)}
           />
-        </div>
-        <textarea
-          className="input min-h-16"
-          value={about}
-          maxLength={4000}
-          placeholder={t("productAbout")}
-          onChange={(e) => setAbout(e.target.value)}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />
-          {t("productTrack")}
-        </label>
-        <button type="submit" className="btn-primary w-fit" disabled={act.busy || !title.trim()}>
-          {t("save")}
-        </button>
-        {note ? <span className="text-sm text-muted">{note}</span> : null}
-        <ErrorBox error={act.error} />
-      </form>
-      {current ? (
+          <div className="flex flex-wrap gap-2">
+            <select
+              className="input"
+              aria-label={t("productKind")}
+              value={kind}
+              onChange={(e) => setKind(e.target.value === "club" ? "club" : "file")}
+            >
+              <option value="file">{t("kindFile")}</option>
+              <option value="club">{t("kindClub")}</option>
+            </select>
+            <input
+              className="input w-32"
+              inputMode="decimal"
+              value={price}
+              placeholder={t("productPrice")}
+              onChange={(e) => setPrice(e.target.value)}
+            />
+          </div>
+          <textarea
+            className="input min-h-16"
+            value={about}
+            maxLength={4000}
+            placeholder={t("productAbout")}
+            onChange={(e) => setAbout(e.target.value)}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />
+            {t("productTrack")}
+          </label>
+          <button type="submit" className="btn-primary w-fit" disabled={act.busy || !title.trim()}>
+            {t("save")}
+          </button>
+          {note ? <span className="text-sm text-muted">{note}</span> : null}
+          <ErrorBox error={act.error} />
+        </form>
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
         <LinksBox
           key={current.id}
           productId={current.id}
@@ -171,12 +176,20 @@ export function V4ProductDesk({
           lang={lang}
         />
       ) : null}
-      {current ? <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} /> : null}
-      {current?.trackStock ? <StockBox productId={current.id} lang={lang} /> : null}
-      {current?.kind === "club" ? (
+      {current && (part === "all" || part === "goods") ? (
+        <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "stock") ? (
+        current.trackStock ? (
+          <StockBox productId={current.id} lang={lang} />
+        ) : (
+          <p className="text-sm text-muted">{t("stockOff")}</p>
+        )
+      ) : null}
+      {current?.kind === "club" && (part === "all" || part === "courses") ? (
         <StreamsBox key={`s-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
-      {current?.kind === "club" ? (
+      {current?.kind === "club" && (part === "all" || part === "courses") ? (
         <LessonBox
           lang={lang}
           productId={current.id}

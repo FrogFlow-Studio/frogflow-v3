@@ -20,6 +20,11 @@ export type V4FunnelList =
   | {
       state: "ready";
       funnels: { id: string; name: string; trigger: string; steps: string[] }[];
+      /** Продажи по валютам, без суммы между валютами. */
+      sales: { currency: string; amountMinor: number }[];
+      /** Кто написал и кто из них уже оплатил. */
+      wrote: number;
+      paid: number;
     };
 
 const SCHEMA = /schema must be one of|PGRST106/i;
@@ -28,7 +33,19 @@ export async function loadV4Funnels(
   ctx: Pick<TenantContext, "db" | "tenant">,
 ): Promise<V4FunnelList> {
   try {
-    const rows = await listFunnels(v4DbOf(ctx), ctx.tenant.id);
+    const db = v4DbOf(ctx);
+    const rows = await listFunnels(db, ctx.tenant.id);
+    const days = await db.call("sales_days", { p_bot_id: ctx.tenant.id });
+    const sales = new Map<string, number>();
+    for (const row of days) {
+      const currency = String(row.currency ?? "");
+      if (!currency) continue;
+      sales.set(currency, (sales.get(currency) ?? 0) + Number(row.amount_minor ?? 0));
+    }
+    const pulse = (await db.call("growth_pulse", { p_bot_id: ctx.tenant.id }))[0]?.growth_pulse as
+      { wrote?: number; paid?: number } | string | undefined;
+    const body =
+      typeof pulse === "string" ? (JSON.parse(pulse) as { wrote?: number; paid?: number }) : pulse;
     return {
       state: "ready",
       funnels: rows.map((f) => ({
@@ -37,6 +54,9 @@ export async function loadV4Funnels(
         trigger: f.triggerValue ? `${f.triggerKind}:${f.triggerValue}` : f.triggerKind,
         steps: f.steps.map((s) => s.kind),
       })),
+      sales: [...sales.entries()].map(([currency, amountMinor]) => ({ currency, amountMinor })),
+      wrote: Number(body?.wrote ?? 0),
+      paid: Number(body?.paid ?? 0),
     };
   } catch (e) {
     if (e instanceof Error && SCHEMA.test(e.message)) return { state: "not_connected" };
