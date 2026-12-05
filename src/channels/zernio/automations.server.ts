@@ -1197,6 +1197,10 @@ export async function runCommentDmFallback(
         )
           continue;
         if (commentAgeVerdict(comment.createdTime ?? "", now) !== "eligible") continue;
+        // Комментарий старше самого правила: Zernio по нему не отвечал и не мог,
+        // его логи пусты. 05.12 перенос правил AATeach в общий Zernio (новые id)
+        // так поднял 136 запасных отправок по старым комментариям и выбрал лимит ключа.
+        if (Date.parse(comment.createdTime ?? "") < automationFreshness(automation)) continue;
         if (commentPrivateReplyBlockReason(comment, now)) continue;
         // Комментарий старше прочитанных логов: был ли он обработан — не знаем.
         if (!commentCoveredByLogs(comment.createdTime ?? "", coverage)) continue;
