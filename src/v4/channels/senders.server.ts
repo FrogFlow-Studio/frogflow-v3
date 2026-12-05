@@ -1,5 +1,5 @@
 import { rejectedForSure, type TelegramApi, type TgResult } from "@/channels/telegram/api";
-import { sendInboxMessage, type SendResult } from "@/channels/zernio/api.server";
+import { editInboxMessage, sendInboxMessage, type SendResult } from "@/channels/zernio/api.server";
 import { classifyZernioFailure } from "@/channels/zernio/errors";
 import type { SendOutcome } from "../core/cases/cases";
 import type { BuyerSender } from "../jobs/deliver";
@@ -171,13 +171,29 @@ export function v4SellerTarget(deps: {
 
 /**
  * Карточка в Instagram или WhatsApp через Zernio: текст, фото и до трёх кнопок.
- * Номера сообщения Zernio не отдаёт, а карточку в Direct не правят: следующая — новым сообщением.
+ * Id из ответа (`data.messageId`) возвращается, чтобы карточка статуса правила
+ * то же сообщение. Правку канал отверг (у Instagram и WhatsApp это 400) —
+ * сами второе сообщение не шлём: это делает postCard, ровно одно.
+ * Ответа без id — новое сообщение, пачки нет.
  */
 export async function postZernioCard(
   to: { conversationId: string; accountId: string; channel: "instagram" | "whatsapp" },
-  message: Pick<Outbound, "text" | "buttons" | "photoUrl">,
+  message: Pick<Outbound, "text" | "buttons" | "photoUrl" | "editMessageId">,
   sendInbox: SendInbox = sendInboxMessage,
-): Promise<{ outcome: SendOutcome; messageId: null }> {
+): Promise<{ outcome: SendOutcome; messageId: string | null }> {
+  if (message.editMessageId) {
+    const edited = await editInboxMessage(
+      to.conversationId,
+      message.editMessageId,
+      to.accountId,
+      message.text,
+      to.channel,
+    );
+    const outcome = zernioOutcome(edited);
+    if (outcome !== "failed")
+      return { outcome, messageId: outcome === "sent" ? message.editMessageId : null };
+    return { outcome: "failed", messageId: null };
+  }
   const sent = await sendInbox(to.conversationId, to.accountId, message.text, {
     platform: to.channel,
     idempotencyScope: "v4",
@@ -189,5 +205,5 @@ export async function postZernioCard(
       .slice(0, 3)
       .map(zernioButton),
   });
-  return { outcome: zernioOutcome(sent), messageId: null };
+  return { outcome: zernioOutcome(sent), messageId: sent.ok ? (sent.messageId ?? null) : null };
 }

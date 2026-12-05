@@ -473,7 +473,7 @@ describe("диалог v4: магазин на кнопках", () => {
       ...shop,
       physical: true,
       zones: [{ id: "center", label: { ru: "Центр", kk: "Орталық", en: "Centre", uz: "Markaz" } }],
-      dates: ["2026-11-01", "2026-12-01"],
+      dates: ["2026-11-01", "2026-12-20"],
       minDate: "2026-12-01",
     };
     const before = await pg.query<{ n: number }>(
@@ -528,7 +528,7 @@ describe("диалог v4: магазин на кнопках", () => {
       [A],
     );
     expect(mid.rows[0]!.n).toBe(before.rows[0]!.n);
-    for (const data of ["date:2026-12-01", "zone:center"]) {
+    for (const data of ["date:2026-12-20", "zone:center"]) {
       step = await shopTurn(db(), {
         botId: A,
         channel: "telegram",
@@ -554,7 +554,7 @@ describe("диалог v4: магазин на кнопках", () => {
       [step.memory.orderId],
     );
     expect(row.rows[0]).toEqual({
-      on: "2026-12-01",
+      on: "2026-12-20",
       zone: "center",
       address: "Абая 1, открытка маме",
     });

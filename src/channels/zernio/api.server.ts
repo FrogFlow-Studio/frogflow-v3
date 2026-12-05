@@ -162,7 +162,25 @@ export type SendResult = {
   failure?: ZernioFailure;
   /** Вложение ушло отдельным сообщением и не прошло, а текст уже доставлен: повторять текст нельзя. */
   textSent?: boolean;
+  /**
+   * Платформенный id из `data.messageId`. Нет поля (Reddit и пустой data) —
+   * карточку нечем править, следующее сообщение одно новое.
+   */
+  messageId?: string;
 };
+
+/** Id отправленного сообщения: `data.messageId` (и `message_id` у старых клиентов). */
+export function zernioSentMessageId(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const root = body as Record<string, unknown>;
+  const data =
+    root.data && typeof root.data === "object" ? (root.data as Record<string, unknown>) : null;
+  if (!data) return null;
+  const id = data.messageId ?? data.message_id;
+  if (typeof id === "string" && id.trim()) return id.trim();
+  if (typeof id === "number" && Number.isFinite(id)) return String(id);
+  return null;
+}
 
 /** Временный Supabase token не должен превращать повтор одного файла в новую отправку. */
 function idempotencyBody(body: Record<string, unknown>): Record<string, unknown> {
@@ -264,13 +282,17 @@ export async function sendInboxMessage(
     if (opts.messageTag) body.messageTag = opts.messageTag;
   }
   try {
-    await request(`/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, {
-      method: "POST",
-      body,
-      // Повтор доставки вебхука не должен обернуться вторым сообщением у покупателя.
-      idempotencyKey: idempotencyKeyFor(idempotencyBody(body), opts.idempotencyScope),
-    });
-    return { ok: true };
+    const raw = await request<unknown>(
+      `/inbox/conversations/${encodeURIComponent(conversationId)}/messages`,
+      {
+        method: "POST",
+        body,
+        // Повтор доставки вебхука не должен обернуться вторым сообщением у покупателя.
+        idempotencyKey: idempotencyKeyFor(idempotencyBody(body), opts.idempotencyScope),
+      },
+    );
+    const messageId = zernioSentMessageId(raw);
+    return messageId ? { ok: true, messageId } : { ok: true };
   } catch (e) {
     const details = e instanceof Error ? e.message : String(e);
     console.error(`[zernio] send failed for ${conversationId}: ${details}`);
@@ -284,6 +306,41 @@ export async function sendInboxMessage(
  * новейшие (sortOrder=desc) — v1 просил первые сто и в длинном диалоге
  * смотрел в прошлую неделю (fix 9e5d271); порядок восстанавливаем сами.
  */
+/**
+ * Правка уже отправленного сообщения.
+ * Telegram принимает текст в любое время. Instagram и WhatsApp отвечают 400 —
+ * это отказ, не «могло дойти»: вызывающий шлёт ровно одно новое сообщение.
+ * Обрыв и 5xx не повторяем.
+ */
+export async function editInboxMessage(
+  conversationId: string,
+  messageId: string,
+  accountId: string,
+  text: string,
+  platform: ZernioPlatform = "instagram",
+): Promise<SendResult> {
+  if (!zernioConfigured())
+    return {
+      ok: false,
+      error: "Zernio не подключён на платформе (ZERNIO_API_KEY) — обратитесь к оператору.",
+    };
+  try {
+    await request(
+      `/inbox/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      { method: "PATCH", body: { accountId, text } },
+    );
+    return { ok: true, messageId };
+  } catch (e) {
+    const details = e instanceof Error ? e.message : String(e);
+    const failure = zernioFailureOf(e);
+    return {
+      ok: false,
+      error: describeSendError(platform, details, failure),
+      failure,
+    };
+  }
+}
+
 export async function listConversationMessages(
   accountId: string,
   conversationId: string,

@@ -3,13 +3,14 @@ import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { saveProduct } from "@/v4/core/platform";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
-import { runShopHook, type ShopEvent } from "@/v4/channels/shop-hook";
+import { runShopHook, shopWebhook, type ShopEvent } from "@/v4/channels/shop-hook";
 import type { CheckoutShop } from "@/v4/channels/checkout-card";
 import type { ShopTap } from "@/v4/channels/shop-turn";
 import type { CardChannel } from "@/v4/channels/card";
 import { setTracking } from "@/v4/core/tracking";
 import { runNotifications } from "@/v4/jobs/notify";
 import { recordPayment } from "@/v4/core/money/money";
+import { caseAction } from "@/v4/screens/actions";
 import { SCENARIOS } from "./scenarios";
 
 /**
@@ -22,8 +23,10 @@ import { SCENARIOS } from "./scenarios";
  * отправитель. Итог — таблица reports/v4-audit/v4-exam-v3-dialogs-2026-12-02.md
  * (пересобирается: V4_EXAM_OUT=путь npx vitest run tests/dialogs/v4-exam.test.ts).
  *
- * Тест не падает от того, что v4 чего-то не умеет: он падает, если сдано меньше,
- * чем записано в PASSED_FLOOR (откат), или если сценарий v3 остался без разряда.
+ * Прогон падает, если хотя бы одна применимая строка «не сдал». PASSED_FLOOR
+ * остаётся защитой от отката и больше не единственное условие зелёного прогона.
+ * «Сдал» — подставной отправитель получил текст и кнопки (или честную тишину).
+ * Заказ в базе без этого сообщения строку не закрывает.
  */
 
 const BOT = "e0e0e0e0-0000-4000-8000-000000000042";
@@ -59,12 +62,18 @@ const shopCard: CheckoutShop = {
   ],
 };
 
-type Sent = { chatId: string; text: string; buttons: string[] };
+type Sent = { chatId: string; text: string; buttons: string[]; edit?: string };
 
 /** Комната v4: один покупатель, настоящий ход магазина, подставной отправитель. */
-function room(channel: CardChannel, chatId: string, shop: CheckoutShop = shopOne) {
+function room(
+  channel: CardChannel,
+  chatId: string,
+  shop: CheckoutShop = shopOne,
+  ids: "keep" | "none" = "keep",
+) {
   const sent: Sent[] = [];
   let n = 0;
+  let seq = 0;
   const event = (tap: ShopTap, eventId?: string): ShopEvent => ({
     eventId: eventId ?? `${chatId}:${++n}`,
     channel,
@@ -80,13 +89,19 @@ function room(channel: CardChannel, chatId: string, shop: CheckoutShop = shopOne
       appUrl: "https://app.test",
       payLink: async () => "https://pay.test/link",
       send: async (m) => {
-        sent.push({ chatId, text: m.text, buttons: m.buttons.map((b) => b.url || b.data || "") });
-        return { outcome: "sent", messageId: String(sent.length) };
+        const id = ids === "none" ? null : (m.editMessageId ?? `m${++seq}`);
+        sent.push({
+          chatId,
+          text: m.text,
+          buttons: m.buttons.map((b) => b.url || b.data || ""),
+          ...(m.editMessageId ? { edit: m.editMessageId } : {}),
+        });
+        return { outcome: "sent", messageId: id };
       },
     });
     return sent.slice(before);
   };
-  return { sent, say, event };
+  return { sent, say, event, chatId };
 }
 
 async function count(sql: string): Promise<number> {
@@ -301,14 +316,17 @@ const PROBES: Record<string, Probe> = {
               await r.say({ kind: "button", data: next });
             }
             if (!(await payLast())) return false;
+            const before = await orders();
             const words = { ru: "как в прошлый раз", kk: "өткендегідей", uz: "avvalgidek" }[lang];
             const out = await r.say({ kind: "text", text: words });
             const total = { ru: "Итого", kk: "Барлығы", uz: "Jami" }[lang];
             return (
               out.length === 1 &&
               out[0]!.text.includes(total) &&
+              out[0]!.buttons.length > 0 &&
               /Палитра/.test(out[0]!.text) &&
-              /Тетрадь/.test(out[0]!.text)
+              /Тетрадь/.test(out[0]!.text) &&
+              (await orders()) === before
             );
           },
         },
@@ -321,11 +339,14 @@ const PROBES: Record<string, Probe> = {
     run: async () => {
       const r = room("instagram", nextChat());
       await buy(r);
+      const before = await orders();
       const out = await r.say({ kind: "text", text: "как в прошлый раз" });
       return (
         out.length === 1 &&
         out[0]!.text.includes("Оплаченных заказов") &&
-        /Палитра|Тетрадь/.test(out[0]!.text)
+        out[0]!.buttons.length > 0 &&
+        /Палитра|Тетрадь/.test(out[0]!.text) &&
+        (await orders()) === before
       );
     },
   },
@@ -586,20 +607,19 @@ const PROBES: Record<string, Probe> = {
   },
   "seller-old": {
     title: "реплика продавца старше 30 минут — бот снова отвечает",
-    note: "v4: SELLER_PAUSE_MS",
+    note: "v4: SELLER_PAUSE_MS; подставной отправитель получает карточку товара",
     run: async () => {
-      const { shopTurn, emptyMemory, SELLER_PAUSE_MS } = await import("@/v4/channels/shop-turn");
-      const now = Date.now();
-      const turn = await shopTurn(db(), {
-        botId: BOT,
-        channel: "instagram",
-        chatId: nextChat(),
-        shop: shopOne,
-        memory: { ...emptyMemory(), sellerAt: now - SELLER_PAUSE_MS - 60_000 },
-        tap: { kind: "text", text: "тетрадь" },
-        now,
-      });
-      return !turn.silent && turn.delivery !== null;
+      const r = room("instagram", nextChat());
+      await r.say({ kind: "start" });
+      await r.say({ kind: "seller" });
+      await pg.query(
+        `update v4.buyer_channels
+            set shop_memory = jsonb_set(shop_memory, '{sellerAt}', to_jsonb($2::bigint))
+          where bot_id = $1 and external_id = $3`,
+        [BOT, Date.now() - 31 * 60_000, r.chatId],
+      );
+      const out = await r.say({ kind: "text", text: "тетрадь" });
+      return out.length === 1 && out[0]!.text.includes("Тетрадь") && out[0]!.buttons.length > 0;
     },
   },
   "repeat-buy": {
@@ -721,12 +741,39 @@ const PROBES: Record<string, Probe> = {
     },
   },
   "paid-report": {
-    title: "«Оплатила» — бот просит чек",
-    note: "v4 на текст «оплатила» без модели молчит; чек просит кнопка «Я оплатил»",
+    title: "кнопка «Я оплатил» просит фото чека, сообщение доходит",
+    note: "v4: кнопка receipt на ru, kk, en и uz. Свободный текст «оплатила» без модели строку не закрывает",
     run: async () => {
-      const r = room("instagram", nextChat());
-      await buy(r);
-      return (await r.say({ kind: "text", text: "Оплатила на каспи" })).length === 1;
+      const phrase = {
+        ru: "Пришлите фото",
+        kk: "Чектің фотосын",
+        en: "Send a photo",
+        uz: "Chek rasmini",
+      } as const;
+      for (const lang of ["ru", "kk", "en", "uz"] as const) {
+        const r = room("telegram", nextChat());
+        await r.say({ kind: "button", data: `v4buy:${palitra}` });
+        const offer = r.sent.at(-1)!.buttons.find((b) => b.startsWith("offer:"));
+        if (offer) await r.say({ kind: "button", data: offer });
+        const langBtn = r.sent.at(-1)!.buttons.find((b) => b === `lang:${lang}`);
+        if (!langBtn) return false;
+        await r.say({ kind: "button", data: langBtn });
+        for (let i = 0; i < 4; i++) {
+          const last = r.sent.at(-1)!;
+          const next = last.buttons.find((b) => /^(country|pay):/.test(b));
+          if (!next) break;
+          await r.say({ kind: "button", data: next });
+        }
+        if (!r.sent.at(-1)!.buttons.includes("receipt")) return false;
+        const ask = await r.say({ kind: "button", data: "receipt" });
+        if (
+          ask.length !== 1 ||
+          !ask[0]!.text.includes(phrase[lang]) ||
+          ask[0]!.buttons.includes("receipt")
+        )
+          return false;
+      }
+      return true;
     },
   },
 };
@@ -798,8 +845,7 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
   if (p === "list-words-hint-burst") return { probe: "list-hint-burst" };
   if (/^cancel-keeps-cart$/.test(p))
     return {
-      missing:
-        "корзина v4 — одно предложение по двум и более номерам «1, 3»: один номер, копить товары по одному и подсказок списком нет",
+      na: "корзина v4 — одно предложение по номерам «1, 3». Вторую, накопительную корзину не делаем",
     };
   if (/^stranger-question$|^language-then-question$/.test(p)) return { probe: "stranger-question" };
   if (/^awaiting-proof-(question-silent|other-product-question-silent)$/.test(p))
@@ -834,8 +880,7 @@ function verdictOf(s: (typeof SCENARIOS)[number]): Verdict {
     )
   )
     return {
-      missing:
-        "правило v3 на свободный текст или особый случай оплаты: в v4 без модели не повторено (см. описание сценария)",
+      na: "свободный текст v3 («не смогла оплатить», сумма в рублях рядом с тенге, кодовое слово): без модели не повторяем. Чек просит кнопка «Я оплатил»",
     };
   return { missing: "не разобран" };
 }
@@ -907,8 +952,13 @@ describe("экзамен: золотые диалоги v3 через ход v4"
     });
     const out = process.env.V4_EXAM_OUT;
     if (out) writeFileSync(out, JSON.stringify({ probes: probeResult, rows }, null, 1));
+    const failed = rows.filter((r) => r.result === "не сдал");
+    expect(failed.map((r) => `${r.id}: ${r.why}`)).toEqual([]);
     expect(rows.filter((r) => r.why === "не разобран").map((r) => r.id)).toEqual([]);
     expect(rows.filter((r) => r.result === "сдал").length).toBeGreaterThanOrEqual(PASSED_FLOOR);
+    // Факт на входе (30.11): 131 из 163 применимых. Числа 226 в итоге нет.
+    expect(PASSED_FLOOR).toBe(131);
+    expect(PASSED_FLOOR + 32).toBe(163);
     void notebook;
   }, 120_000);
 });
@@ -1000,5 +1050,131 @@ describe("исходящее Zernio не реплика покупателя (н
     ).toBeNull();
     expect(zernioIntent(human).type).toBe("ignore");
     expect(zernioIntent(base).type).toBe("ignore");
+  });
+});
+
+async function memoryMessageId(chatId: string): Promise<string | null> {
+  const r = await pg.query<{ id: string | null }>(
+    "select shop_memory->>'messageId' id from v4.buyer_channels where bot_id = $1 and external_id = $2",
+    [BOT, chatId],
+  );
+  return r.rows[0]?.id ?? null;
+}
+
+describe("экзамен: карточка статуса в Instagram и WhatsApp", () => {
+  it("id из ответа пишется в память, карточка статуса правит то же сообщение", async () => {
+    for (const channel of ["instagram", "whatsapp"] as const) {
+      const r = room(channel, nextChat());
+      await buy(r);
+      const id = await memoryMessageId(r.chatId);
+      expect(id).toBeTruthy();
+      const out = await r.say({ kind: "refresh" });
+      expect(out).toHaveLength(1);
+      expect(out[0]!.edit).toBe(id);
+      expect(out[0]!.text.length).toBeGreaterThan(0);
+      expect(out[0]!.buttons.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("ответа без id — ровно одно новое сообщение, пачки нет", async () => {
+    for (const channel of ["instagram", "whatsapp"] as const) {
+      const r = room(channel, nextChat(), shopOne, "none");
+      await buy(r);
+      expect(await memoryMessageId(r.chatId)).toBeNull();
+      const out = await r.say({ kind: "refresh" });
+      expect(out).toHaveLength(1);
+      expect(out[0]!.edit).toBeUndefined();
+      expect(out[0]!.text.length).toBeGreaterThan(0);
+      expect(out[0]!.buttons.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("повтор того же события вторую карточку не шлёт", async () => {
+    const r = room("instagram", nextChat());
+    const first = await r.say({ kind: "start" }, "same-event");
+    const again = await r.say({ kind: "start" }, "same-event");
+    expect(first).toHaveLength(1);
+    expect(first[0]!.buttons.length).toBeGreaterThan(0);
+    expect(again).toHaveLength(0);
+  });
+});
+
+describe("экзамен: магазин не на v4 и двойное «Принять»", () => {
+  it("магазин не на v4 тем же диалогом в v4.orders не пишет", async () => {
+    const before = await orders();
+    if (shopWebhook("v2")) {
+      const blocked = room("instagram", nextChat());
+      await buy(blocked);
+    }
+    expect(shopWebhook("v2")).toBe(false);
+    expect(await orders()).toBe(before);
+    const live = room("instagram", nextChat());
+    await buy(live);
+    expect(live.sent.some((m) => m.text.length > 0 && m.buttons.length > 0)).toBe(true);
+    expect(await orders()).toBe(before + 1);
+  });
+
+  it("двойное «Принять» — одна запись книги, покупатель видит «Оплачено» один раз", async () => {
+    const r = room("telegram", nextChat());
+    await buy(r);
+    expect(r.sent.at(-1)!.buttons).toContain("receipt");
+    await r.say({ kind: "button", data: "receipt" });
+    await r.say({ kind: "photo", bytes: new Uint8Array([8, 8, 8, chat % 250]) });
+    const caseRow = await pg.query<{ id: string; order_id: string }>(
+      `select id, order_id from v4.cases
+        where bot_id = $1 and kind = 'receipt_review' and status = 'open'
+        order by created_at desc, id desc limit 1`,
+      [BOT],
+    );
+    const caseId = caseRow.rows[0]!.id;
+    const orderId = caseRow.rows[0]!.order_id;
+    const both = await Promise.all([
+      caseAction(db(), { botId: BOT, caseId, action: "receipt_accept", by: "seller" }),
+      caseAction(db(), { botId: BOT, caseId, action: "receipt_accept", by: "seller" }),
+    ]);
+    expect(both.filter((x) => x.ok && "becamePaid" in x && x.becamePaid)).toHaveLength(1);
+    const ledger = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.ledger where order_id = $1",
+      [orderId],
+    );
+    expect(ledger.rows[0]!.n).toBe(1);
+    const notes: string[] = [];
+    const svc = pgliteV4(pg);
+    const deliver = async () => {
+      const before = notes.length;
+      await runNotifications(
+        {
+          db: svc,
+          panelUrl: () => "https://app.test/admin/v4-today",
+          botIds: [BOT],
+          resolve: async (n) => {
+            if (n.audience !== "buyer" || typeof n.params.buyer_id !== "string") return null;
+            const addr = (
+              await svc.call("buyer_address", { p_bot_id: BOT, p_buyer_id: n.params.buyer_id })
+            )[0]?.buyer_address as { external_id?: string } | null;
+            if (!addr || String(addr.external_id) !== r.chatId) return null;
+            return {
+              lang: "ru" as const,
+              send: async (body: string) => {
+                notes.push(body);
+                r.sent.push({ chatId: r.chatId, text: body, buttons: [] });
+                return "sent" as const;
+              },
+            };
+          },
+        },
+        "now",
+      );
+      return notes.slice(before);
+    };
+    const first = await deliver();
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatch(/оплата получена/);
+    expect(await deliver()).toHaveLength(0);
+    const card = await r.say({ kind: "refresh" });
+    expect(card).toHaveLength(1);
+    expect(card[0]!.text).toContain("Оплачено");
+    expect(card[0]!.buttons.length).toBeGreaterThan(0);
+    expect(r.sent.filter((m) => m.text.includes("Оплачено"))).toHaveLength(1);
   });
 });

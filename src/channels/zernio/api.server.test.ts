@@ -11,7 +11,9 @@ import {
   listProfiles,
   readCapped,
   refreshAttachmentUrl,
+  editInboxMessage,
   sendInboxMessage,
+  zernioSentMessageId,
 } from "./api.server";
 import { isAttachmentRejected } from "./errors";
 
@@ -164,6 +166,56 @@ describe("отказ из-за вложения — повторяем без н
     });
     expect(r.ok).toBe(false);
     expect(isAttachmentRejected(r.failure)).toBe(false);
+  });
+});
+
+describe("id отправленного сообщения", () => {
+  it("берёт data.messageId и не выдумывает id из пустого ответа", () => {
+    expect(zernioSentMessageId({ success: true, data: { messageId: " mid-1 " } })).toBe("mid-1");
+    expect(zernioSentMessageId({ success: true, data: { message_id: 42 } })).toBe("42");
+    expect(zernioSentMessageId({ success: true })).toBeNull();
+    expect(zernioSentMessageId({ success: true, data: {} })).toBeNull();
+    expect(zernioSentMessageId(null)).toBeNull();
+  });
+
+  it("ответ с id возвращает его; ответ без id — успех без номера", async () => {
+    setEnvForTests({ ZERNIO_API_KEY: "k" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: true, data: { messageId: "mid-9" } })),
+    );
+    expect(await sendInboxMessage("conv", "acc", "Статус", { platform: "instagram" })).toEqual({
+      ok: true,
+      messageId: "mid-9",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: true, data: {} })),
+    );
+    expect(await sendInboxMessage("conv", "acc", "Статус", { platform: "whatsapp" })).toEqual({
+      ok: true,
+    });
+  });
+
+  it("правка: 200 тем же id; 400 Instagram — отказ и второго запроса нет", async () => {
+    setEnvForTests({ ZERNIO_API_KEY: "k" });
+    const ok = vi.fn(async () => Response.json({ success: true, data: { messageId: "mid-1" } }));
+    vi.stubGlobal("fetch", ok);
+    const edited = await editInboxMessage("conv", "mid-1", "acc", "Оплачено", "instagram");
+    expect(edited).toEqual({ ok: true, messageId: "mid-1" });
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/inbox/conversations/conv/messages/mid-1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ accountId: "acc", text: "Оплачено" });
+
+    const denied = vi.fn(
+      async () => new Response('{"error":"not supported","code":"not_supported"}', { status: 400 }),
+    );
+    vi.stubGlobal("fetch", denied);
+    const failed = await editInboxMessage("conv", "mid-1", "acc", "Оплачено", "whatsapp");
+    expect(failed.ok).toBe(false);
+    expect(failed.failure?.status).toBe(400);
+    expect(denied).toHaveBeenCalledTimes(1);
   });
 });
 

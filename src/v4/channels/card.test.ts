@@ -85,6 +85,24 @@ describe("карточка в чате", () => {
     expect(fitButtons("instagram", card.buttons).length).toBeLessThanOrEqual(3);
   });
 
+  it("карточка статуса с id правит то же сообщение в Instagram и WhatsApp", () => {
+    const order = orderCard({
+      no: 4,
+      state: "unpaid",
+      paidMinor: 0,
+      dueMinor: 1000,
+      currency: "KZT",
+    });
+    for (const channel of ["instagram", "whatsapp"] as const) {
+      expect(deliverPlan(channel, order, "mid-1")).toMatchObject({
+        op: "edit",
+        messageId: "mid-1",
+      });
+      expect(deliverPlan(channel, order, null).op).toBe("send");
+    }
+    expect(deliverPlan("telegram", order, "91")).toMatchObject({ op: "edit", messageId: "91" });
+  });
+
   it("задаток не называется оплачено, чужая валюта видна", () => {
     const partial = orderCard({
       no: 4,
