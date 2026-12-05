@@ -73,4 +73,12 @@ describe("ворота 12 декабря", () => {
     const parked = readFileSync("src/v4/agent/model.ts", "utf8");
     expect(parked).toContain("v4:live_model_parked");
   });
+
+  it("итог 13 декабря не выбирает магазин и не называет 226 сданным", () => {
+    const close = readFileSync("docs/v4-close-2026-12-13.md", "utf8");
+    expect(close).toContain("Магазин не выбран");
+    expect(close).toContain("Mini App — да или нет");
+    expect(close).not.toContain("сданы 226");
+    expect(close).toContain("В `master` не влито");
+  });
 });
