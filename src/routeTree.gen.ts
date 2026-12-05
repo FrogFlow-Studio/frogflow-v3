@@ -129,6 +129,9 @@ import { Route as OperatorAuthedRevenueRouteImport } from './routes/operator._au
 import { Route as OperatorAuthedSettingsRouteImport } from './routes/operator._authed.settings'
 import { Route as OperatorAuthedSupportRouteImport } from './routes/operator._authed.support'
 import { Route as OperatorAuthedV4AttentionRouteImport } from './routes/operator._authed.v4-attention'
+import { Route as OperatorAuthedV4MoneyRouteImport } from './routes/operator._authed.v4-money'
+import { Route as OperatorAuthedV4MoveRouteImport } from './routes/operator._authed.v4-move'
+import { Route as OperatorAuthedV4SupportRouteImport } from './routes/operator._authed.v4-support'
 import { Route as SSlugIndexRouteImport } from './routes/s.$slug.index'
 import { Route as SSlugAboutRouteImport } from './routes/s.$slug.about'
 import { Route as SSlugCartRouteImport } from './routes/s.$slug.cart'
@@ -782,6 +785,21 @@ const OperatorAuthedV4AttentionRoute =
     path: '/v4-attention',
     getParentRoute: () => OperatorAuthedRoute,
   } as any)
+const OperatorAuthedV4MoneyRoute = OperatorAuthedV4MoneyRouteImport.update({
+  id: '/v4-money',
+  path: '/v4-money',
+  getParentRoute: () => OperatorAuthedRoute,
+} as any)
+const OperatorAuthedV4MoveRoute = OperatorAuthedV4MoveRouteImport.update({
+  id: '/v4-move',
+  path: '/v4-move',
+  getParentRoute: () => OperatorAuthedRoute,
+} as any)
+const OperatorAuthedV4SupportRoute = OperatorAuthedV4SupportRouteImport.update({
+  id: '/v4-support',
+  path: '/v4-support',
+  getParentRoute: () => OperatorAuthedRoute,
+} as any)
 const SSlugIndexRoute = SSlugIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1159,6 +1177,9 @@ export interface FileRoutesByFullPath {
   '/operator/settings': typeof OperatorAuthedSettingsRoute
   '/operator/support': typeof OperatorAuthedSupportRoute
   '/operator/v4-attention': typeof OperatorAuthedV4AttentionRoute
+  '/operator/v4-money': typeof OperatorAuthedV4MoneyRoute
+  '/operator/v4-move': typeof OperatorAuthedV4MoveRoute
+  '/operator/v4-support': typeof OperatorAuthedV4SupportRoute
   '/s/$slug/about': typeof SSlugAboutRoute
   '/s/$slug/cart': typeof SSlugCartRoute
   '/s/$slug/checkout': typeof SSlugCheckoutRoute
@@ -1326,6 +1347,9 @@ export interface FileRoutesByTo {
   '/operator/settings': typeof OperatorAuthedSettingsRoute
   '/operator/support': typeof OperatorAuthedSupportRoute
   '/operator/v4-attention': typeof OperatorAuthedV4AttentionRoute
+  '/operator/v4-money': typeof OperatorAuthedV4MoneyRoute
+  '/operator/v4-move': typeof OperatorAuthedV4MoveRoute
+  '/operator/v4-support': typeof OperatorAuthedV4SupportRoute
   '/s/$slug/about': typeof SSlugAboutRoute
   '/s/$slug/cart': typeof SSlugCartRoute
   '/s/$slug/checkout': typeof SSlugCheckoutRoute
@@ -1496,6 +1520,9 @@ export interface FileRoutesById {
   '/operator/_authed/settings': typeof OperatorAuthedSettingsRoute
   '/operator/_authed/support': typeof OperatorAuthedSupportRoute
   '/operator/_authed/v4-attention': typeof OperatorAuthedV4AttentionRoute
+  '/operator/_authed/v4-money': typeof OperatorAuthedV4MoneyRoute
+  '/operator/_authed/v4-move': typeof OperatorAuthedV4MoveRoute
+  '/operator/_authed/v4-support': typeof OperatorAuthedV4SupportRoute
   '/s/$slug/about': typeof SSlugAboutRoute
   '/s/$slug/cart': typeof SSlugCartRoute
   '/s/$slug/checkout': typeof SSlugCheckoutRoute
@@ -1667,6 +1694,9 @@ export interface FileRouteTypes {
     | '/operator/settings'
     | '/operator/support'
     | '/operator/v4-attention'
+    | '/operator/v4-money'
+    | '/operator/v4-move'
+    | '/operator/v4-support'
     | '/s/$slug/about'
     | '/s/$slug/cart'
     | '/s/$slug/checkout'
@@ -1834,6 +1864,9 @@ export interface FileRouteTypes {
     | '/operator/settings'
     | '/operator/support'
     | '/operator/v4-attention'
+    | '/operator/v4-money'
+    | '/operator/v4-move'
+    | '/operator/v4-support'
     | '/s/$slug/about'
     | '/s/$slug/cart'
     | '/s/$slug/checkout'
@@ -2003,6 +2036,9 @@ export interface FileRouteTypes {
     | '/operator/_authed/settings'
     | '/operator/_authed/support'
     | '/operator/_authed/v4-attention'
+    | '/operator/_authed/v4-money'
+    | '/operator/_authed/v4-move'
+    | '/operator/_authed/v4-support'
     | '/s/$slug/about'
     | '/s/$slug/cart'
     | '/s/$slug/checkout'
@@ -2948,6 +2984,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OperatorAuthedV4AttentionRouteImport
       parentRoute: typeof OperatorAuthedRoute
     }
+    '/operator/_authed/v4-money': {
+      id: '/operator/_authed/v4-money'
+      path: '/v4-money'
+      fullPath: '/operator/v4-money'
+      preLoaderRoute: typeof OperatorAuthedV4MoneyRouteImport
+      parentRoute: typeof OperatorAuthedRoute
+    }
+    '/operator/_authed/v4-move': {
+      id: '/operator/_authed/v4-move'
+      path: '/v4-move'
+      fullPath: '/operator/v4-move'
+      preLoaderRoute: typeof OperatorAuthedV4MoveRouteImport
+      parentRoute: typeof OperatorAuthedRoute
+    }
+    '/operator/_authed/v4-support': {
+      id: '/operator/_authed/v4-support'
+      path: '/v4-support'
+      fullPath: '/operator/v4-support'
+      preLoaderRoute: typeof OperatorAuthedV4SupportRouteImport
+      parentRoute: typeof OperatorAuthedRoute
+    }
     '/s/$slug/': {
       id: '/s/$slug/'
       path: '/'
@@ -3509,6 +3566,9 @@ interface OperatorAuthedRouteChildren {
   OperatorAuthedSettingsRoute: typeof OperatorAuthedSettingsRoute
   OperatorAuthedSupportRoute: typeof OperatorAuthedSupportRoute
   OperatorAuthedV4AttentionRoute: typeof OperatorAuthedV4AttentionRoute
+  OperatorAuthedV4MoneyRoute: typeof OperatorAuthedV4MoneyRoute
+  OperatorAuthedV4MoveRoute: typeof OperatorAuthedV4MoveRoute
+  OperatorAuthedV4SupportRoute: typeof OperatorAuthedV4SupportRoute
   OperatorAuthedIndexRoute: typeof OperatorAuthedIndexRoute
   OperatorAuthedClientsBotIdRoute: typeof OperatorAuthedClientsBotIdRoute
   OperatorAuthedClientsNewRoute: typeof OperatorAuthedClientsNewRoute
@@ -3536,6 +3596,9 @@ const OperatorAuthedRouteChildren: OperatorAuthedRouteChildren = {
   OperatorAuthedSettingsRoute: OperatorAuthedSettingsRoute,
   OperatorAuthedSupportRoute: OperatorAuthedSupportRoute,
   OperatorAuthedV4AttentionRoute: OperatorAuthedV4AttentionRoute,
+  OperatorAuthedV4MoneyRoute: OperatorAuthedV4MoneyRoute,
+  OperatorAuthedV4MoveRoute: OperatorAuthedV4MoveRoute,
+  OperatorAuthedV4SupportRoute: OperatorAuthedV4SupportRoute,
   OperatorAuthedIndexRoute: OperatorAuthedIndexRoute,
   OperatorAuthedClientsBotIdRoute: OperatorAuthedClientsBotIdRoute,
   OperatorAuthedClientsNewRoute: OperatorAuthedClientsNewRoute,

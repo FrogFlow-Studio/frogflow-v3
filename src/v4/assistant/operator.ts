@@ -3,6 +3,7 @@ import { isParkedModel, type AgentModel, type ToolCall } from "../agent/model";
 import type { V4Db } from "../core/db";
 import { readValueReport } from "../core/depth";
 import { shopPreflight } from "../core/platform";
+import { burningAnswer, consoleRow, isBurningQuestion } from "../screens/console";
 import { loadOperatorDesk, moneyBoard, operatorPress, splitQueue } from "../screens/operator-desk";
 import { attention } from "../screens/screens";
 import type { ActionOutcome } from "./actions";
@@ -219,6 +220,24 @@ export async function runOperatorAssistant(input: {
   services?: OperatorServices;
   budgetMs?: number;
 }): Promise<OperatorResult> {
+  if (isBurningQuestion(input.text)) {
+    const screen = await attention(input.db);
+    const names: Record<string, string> = {};
+    if (input.services?.names) for (const t of await input.services.names()) names[t.id] = t.name;
+    const rows = screen.shops.map((s) =>
+      consoleRow({
+        botId: s.botId,
+        name: names[s.botId] ?? s.botId.slice(0, 8),
+        botOk: s.light !== "red",
+        errors24h: s.light === "red" ? 1 : 0,
+        aiMicroUsd: s.aiRoomMicroUsd,
+        subscriptionOk: s.light !== "red",
+        orders: s.orders2d,
+      }),
+    );
+    const answer = burningAnswer(rows);
+    return { kind: "reply", text: answer.text, actions: [], costMicroUsd: 0 };
+  }
   if (isParkedModel(input.model)) return { kind: "parked" };
   const ctx: OperatorCtx = { db: input.db, actor: input.actor, services: input.services ?? {} };
   const history = await input.db.call("operator_assistant_history", {

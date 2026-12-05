@@ -59,7 +59,7 @@ function Layout() {
           return (
             <Link key={g.id} to={first.to} data-active={group?.id === g.id}>
               {g.title}
-              {g.id === "leads" && (pendingRequests ?? 0) > 0 && <span>{pendingRequests}</span>}
+              {g.id === "support" && (pendingRequests ?? 0) > 0 && <span>{pendingRequests}</span>}
             </Link>
           );
         })}
