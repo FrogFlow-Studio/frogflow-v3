@@ -18,6 +18,8 @@ import type { Pulse } from "./pulse";
 import { serverFailure } from "@/lib/server-failure";
 import { zernioLastEvents } from "./client-events.server";
 
+const SEPARATE_ZERNIO_BOT = "0bac1f86-5231-4e57-838d-2faa44d427e7";
+
 /** Профиль или аккаунт магазина — на отдельном подключении Zernio. */
 function onSeparateZernio(t: Tenant): boolean {
   // Без отдельного подключения окружение не разбираем: список работает и без него.
@@ -32,7 +34,12 @@ function onSeparateZernio(t: Tenant): boolean {
   const account = e.ZERNIO_EDUCATIONAL_ACCOUNT_ID?.trim();
   const z = t.settings.zernio;
   return Boolean(
-    (profile && z?.profile_id === profile) || (account && z?.account_ids?.includes(account)),
+    // Educational Bot (AATeach) — единственный магазин отдельного подключения
+    // (тот же id в api/zernio/webhook.ts): блок переноса виден и после
+    // переподключения Instagram в общий профиль, пока правила не перенесены.
+    t.id === SEPARATE_ZERNIO_BOT ||
+    (profile && z?.profile_id === profile) ||
+    (account && z?.account_ids?.includes(account)),
   );
 }
 
