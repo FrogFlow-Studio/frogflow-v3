@@ -1919,6 +1919,146 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "profit_by_currency",
+    description:
+      "Прибыль магазина отдельно от выручки, по каждой валюте. Тенге и доллары не складываются. Себестоимость покупателю не показывается.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => ({
+      ok: true,
+      data: await ctx.db.call("profit_by_currency", { p_bot_id: ctx.botId }),
+    }),
+  },
+  {
+    name: "list_deals",
+    description: "Сделки из разговоров списком: покупатель, товар, шаг. Холста нет.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => ({
+      ok: true,
+      data: await ctx.db.call("list_deals", { p_bot_id: ctx.botId }),
+    }),
+  },
+  {
+    name: "block_buyer",
+    description: "Закрыть покупателю каталог: причина и кто нажал пишутся в журнал команды.",
+    input: {
+      type: "object",
+      properties: { buyer_id: { type: "string" }, reason: { type: "string" } },
+      required: ["buyer_id", "reason"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const buyer = uuid(input.buyer_id);
+      const reason = str(input.reason);
+      if (!buyer || !reason) return { ok: false, reason: "bad_input" };
+      await ctx.db.call("block_buyer", {
+        p_bot_id: ctx.botId,
+        p_buyer_id: buyer,
+        p_reason: reason,
+        p_by: ctx.actor,
+      });
+      return { ok: true, data: { blocked: true } };
+    },
+  },
+  {
+    name: "unblock_buyer",
+    description: "Снять блокировку: каталог снова открывается.",
+    input: {
+      type: "object",
+      properties: { buyer_id: { type: "string" } },
+      required: ["buyer_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const buyer = uuid(input.buyer_id);
+      if (!buyer) return { ok: false, reason: "bad_input" };
+      await ctx.db.call("unblock_buyer", {
+        p_bot_id: ctx.botId,
+        p_buyer_id: buyer,
+        p_by: ctx.actor,
+      });
+      return { ok: true, data: { blocked: false } };
+    },
+  },
+  {
+    name: "save_bundle",
+    description:
+      "Набор в каталоге: состав, цена и скидка набора. Покупатель получает одну карточку.",
+    input: { type: "object", properties: { title: { type: "string" } } },
+    minRole: "manager",
+    write: true,
+    run: async () => ({ ok: false, reason: "use_panel" }),
+  },
+  {
+    name: "open_deal",
+    description:
+      "Открыть сделку из разговора. Пока она открыта, повтор того же покупателя и товара вторую строку не пишет.",
+    input: {
+      type: "object",
+      properties: { buyer_id: { type: "string" }, product_id: { type: "string" } },
+      required: ["buyer_id", "product_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const buyer = uuid(input.buyer_id);
+      const product = uuid(input.product_id);
+      if (!buyer || !product) return { ok: false, reason: "bad_input" };
+      const rows = await ctx.db.call("open_deal", {
+        p_bot_id: ctx.botId,
+        p_buyer_id: buyer,
+        p_product_id: product,
+      });
+      return { ok: true, data: { id: rows[0]?.open_deal } };
+    },
+  },
+  {
+    name: "move_deal",
+    description: "Передвинуть шаг сделки. Реквизиты оплаты эта команда не меняет.",
+    input: {
+      type: "object",
+      properties: { deal_id: { type: "string" }, step: { type: "string" } },
+      required: ["deal_id", "step"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const deal = uuid(input.deal_id);
+      const step = str(input.step);
+      if (!deal || !step) return { ok: false, reason: "bad_input" };
+      const rows = await ctx.db.call("move_deal", {
+        p_bot_id: ctx.botId,
+        p_deal_id: deal,
+        p_step: step,
+      });
+      return { ok: true, data: { step: rows[0]?.move_deal ?? null } };
+    },
+  },
+  {
+    name: "draw_raffle",
+    description:
+      "Один победитель розыгрыша. Повтор то же сообщение не шлёт. Участник без оплаченного заказа не побеждает, если условие — оплата.",
+    input: {
+      type: "object",
+      properties: { raffle_id: { type: "string" } },
+      required: ["raffle_id"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const raffle = uuid(input.raffle_id);
+      if (!raffle) return { ok: false, reason: "bad_input" };
+      const rows = await ctx.db.call("draw_raffle", { p_bot_id: ctx.botId, p_raffle_id: raffle });
+      const winner = rows[0]?.draw_raffle;
+      return { ok: true, data: { winnerId: typeof winner === "string" ? winner : null } };
+    },
+  },
+  {
     name: "recent_actions",
     description:
       "Что помощник делал в магазине за 7 дней: номер записи, кто попросил, действие, вход, итог, откатано ли. Номер нужен для undo_action.",

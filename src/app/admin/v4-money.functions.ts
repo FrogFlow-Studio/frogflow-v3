@@ -20,6 +20,8 @@ export const v4DayCheckFn = createServerFn({ method: "GET" })
     const { ctx } = await (
       await import("@/app/auth/guards.server")
     ).requireAdminFinance({ v4: true });
+    const { sellsNow } = await import("@/core/tenant/sells.server");
     const { loadV4Money } = await import("./v4-money.server");
-    return loadV4Money(ctx, data.day);
+    const sells = await sellsNow(ctx).catch(() => true);
+    return loadV4Money(ctx, data.day, undefined, { sells });
   });

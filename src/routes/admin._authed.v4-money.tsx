@@ -88,6 +88,20 @@ function V4MoneyPage() {
                     <dd>{money(c.refunds, c.currency)}</dd>
                   </>
                 ) : null}
+                {view.profit
+                  ?.filter((p) => p.currency === c.currency)
+                  .map((p) => (
+                    <span key={p.currency} className="contents">
+                      <dt className="text-muted">{t("moneyRevenue")}</dt>
+                      <dd>{money(p.revenue, p.currency)}</dd>
+                      <dt className="text-muted">{t("moneyCost")}</dt>
+                      <dd>{money(p.cost, p.currency)}</dd>
+                      <dt className="text-muted">{t("moneyProfit")}</dt>
+                      <dd>
+                        <b>{money(p.profit, p.currency)}</b>
+                      </dd>
+                    </span>
+                  ))}
               </dl>
             </Card>
           ))}

@@ -448,6 +448,9 @@ export const PANEL_TEXTS = {
   },
   moneyDiff: { ru: "Разница", kk: "Айырма", en: "Difference", uz: "Farq" },
   moneyRefunds: { ru: "Возвраты", kk: "Қайтарулар", en: "Refunds", uz: "Qaytarishlar" },
+  moneyRevenue: { ru: "Выручка", kk: "Түсім", en: "Revenue", uz: "Tushum" },
+  moneyCost: { ru: "Себестоимость", kk: "Өзіндік құн", en: "Cost", uz: "Tannarx" },
+  moneyProfit: { ru: "Прибыль", kk: "Пайда", en: "Profit", uz: "Foyda" },
   moneyNothing: {
     ru: "За этот день оплат нет",
     kk: "Бұл күні төлемдер жоқ",

@@ -15,6 +15,7 @@ import { trackingOf } from "../core/tracking";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import { productLinks, type RelatedProduct } from "../seller/product-links";
 import { localTitles } from "../seller/product-texts";
+import { blockedButton, blockedText, buyerIsBlocked } from "../seller/milestone";
 import {
   cartCard,
   catalogCard,
@@ -849,8 +850,19 @@ export async function shopTurn(
   if (input.tap.kind === "refresh") return orderFace(db, input.botId, input.channel, memory);
   if (input.tap.kind === "start") {
     memory.handoff = false;
-    await buyerOf(db, input);
+    const buyerId = await buyerOf(db, input);
     const lang = await spokenLang(db, input);
+    if (await buyerIsBlocked(db, input.botId, buyerId)) {
+      return {
+        memory,
+        delivery: deliverPlan(
+          input.channel,
+          { screen: "catalog", text: blockedText(lang), buttons: [blockedButton(lang)] },
+          memory.messageId,
+        ),
+        silent: false,
+      };
+    }
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
