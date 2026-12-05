@@ -84,7 +84,7 @@ function setup(opts: {
       },
       deps,
     );
-  return { separate, shared, meta, run };
+  return { separate, shared, meta, run, deps };
 }
 
 describe("перенос правил в общий Zernio", () => {
@@ -232,6 +232,40 @@ describe("перенос правил в общий Zernio", () => {
     expect(r.failed).toHaveLength(0);
     // Правило, на котором упёрлись в лимит, не пропало.
     expect(s.separate.rules.find((x) => x.id === "b")!.isActive).toBe(true);
+  });
+
+  it("429 при бюджете — ждём Retry-After и переносим всё за одно нажатие", async () => {
+    let n = 0;
+    let clock = 0;
+    const slept: number[] = [];
+    const s = setup({
+      separate: [rule({ id: "a", keywords: ["a"] }), rule({ id: "b", keywords: ["b"] })],
+      create: () => {
+        if (++n === 2)
+          throw new ZernioApiError("Zernio API 429", { status: 429, retryAfterSec: 15 });
+      },
+    });
+    const r = await moveRulesToShared(
+      {
+        profileId: SHARED_PROFILE,
+        targetAccountId: TARGET,
+        separateProfileId: SEPARATE_PROFILE,
+        dryRun: false,
+      },
+      {
+        ...s.deps,
+        now: () => clock,
+        sleep: async (ms) => {
+          slept.push(ms);
+          clock += ms;
+        },
+      },
+    );
+    expect(r.moved.map((m) => m.id)).toEqual(["a", "b"]);
+    expect(r.left).toBe(0);
+    expect(slept).toEqual([15_500]);
+    expect(s.shared.rules.filter((x) => x.accountId === TARGET)).toHaveLength(2);
+    expect(s.separate.rules.every((x) => x.isActive === false)).toBe(true);
   });
 
   it("слот правила: пост и триггер; для всех постов — слова без регистра", () => {

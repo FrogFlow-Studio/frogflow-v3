@@ -56,7 +56,28 @@ export type MoveDeps = {
   meta: () => Promise<Record<string, AutomationMeta>>;
   setMeta: (id: string, meta: AutomationMeta) => Promise<void>;
   now: () => number;
+  /** Пауза перед повтором после 429 (по Retry-After). */
+  sleep?: (ms: number) => Promise<void>;
 };
+
+/**
+ * Лимит Zernio (60 запросов в минуту на ключ) общий с живыми событиями
+ * магазинов: 429 здесь обычен. Ждём Retry-After и повторяем, пока укладываемся
+ * в бюджет прогона; иначе отдаём ошибку дальше — остаток следующим нажатием.
+ * 429 значит «не принято», повтор не задвоит запись.
+ */
+async function patient<T>(deps: MoveDeps, started: number, fn: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await fn();
+    } catch (e) {
+      const sec = rateLimitOf(e);
+      const wait = sec === null ? null : Math.max(1, sec) * 1000 + 500;
+      if (wait === null || !deps.sleep || deps.now() + wait - started > MOVE_BUDGET_MS) throw e;
+      await deps.sleep(wait);
+    }
+  }
+}
 
 type Candidate = { rule: CommentAutomation; from: MoveItem["from"] };
 
@@ -111,10 +132,11 @@ export async function moveRulesToShared(
 ): Promise<MoveReport> {
   const started = deps.now();
   const { profileId, targetAccountId } = input;
-  const sharedRules = await deps.shared.list(profileId);
+  const wait = <T>(fn: () => Promise<T>) => patient(deps, started, fn);
+  const sharedRules = await wait(() => deps.shared.list(profileId));
   const separateRules =
     deps.separate && input.separateProfileId
-      ? await deps.separate.list(input.separateProfileId)
+      ? await wait(() => deps.separate!.list(input.separateProfileId!))
       : [];
   const onTarget = sharedRules.filter(
     (a) => a.accountId === targetAccountId && a.isActive !== false,
@@ -137,7 +159,7 @@ export async function moveRulesToShared(
     left: 0,
   };
   if (!candidates.length) return report;
-  const [posts, meta] = await Promise.all([deps.posts(), deps.meta()]);
+  const [posts, meta] = await Promise.all([wait(() => deps.posts()), deps.meta()]);
 
   let done = 0;
   for (let i = 0; i < candidates.length; i++) {
@@ -154,7 +176,7 @@ export async function moveRulesToShared(
       report.duplicates.push(item);
       if (!input.dryRun) {
         try {
-          await source.update(id, { isActive: false });
+          await wait(() => source.update(id, { isActive: false }));
           done++;
         } catch (e) {
           if (rateLimitOf(e) !== null) {
@@ -192,17 +214,17 @@ export async function moveRulesToShared(
     try {
       // Сначала выключаем исходное (Zernio держит одно активное правило на пост),
       // при неудаче создания включаем обратно: правило не должно пропасть.
-      await source.update(id, { isActive: false });
+      await wait(() => source.update(id, { isActive: false }));
       let created: CommentAutomation;
       try {
-        created = await deps.shared.create(body);
+        created = await wait(() => deps.shared.create(body));
       } catch (e) {
-        await source.update(id, { isActive: true }).catch(() => undefined);
+        await wait(() => source.update(id, { isActive: true })).catch(() => undefined);
         throw e;
       }
       const newId = automationId(created);
       if (!newId) {
-        await source.update(id, { isActive: true }).catch(() => undefined);
+        await wait(() => source.update(id, { isActive: true })).catch(() => undefined);
         throw new Error("Zernio не вернул id правила");
       }
       if (meta[id]) await deps.setMeta(newId, meta[id]);
@@ -244,6 +266,7 @@ export function liveMoveDeps(
     meta: () => getAutomationsMeta(ctx),
     setMeta: (id, m) => setAutomationMeta(ctx, id, m),
     now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   };
 }
 
