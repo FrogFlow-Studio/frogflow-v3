@@ -9,6 +9,20 @@ export type QuickReply = { id: string; title: string; body: string };
 export const QUICK_TITLE_MAX = 60;
 export const QUICK_BODY_MAX = 2000;
 
+/**
+ * Подставляет имя и номер заказа. Заготовка без скобок уходит как есть.
+ * Чужие скобки не трогаем.
+ */
+export function fillQuickReply(
+  body: string,
+  vars: { name?: string | null; orderNo?: number | null },
+): string {
+  if (!body.includes("{name}") && !body.includes("{order}")) return body;
+  const name = vars.name?.trim() ? vars.name.trim() : "—";
+  const order = vars.orderNo != null ? String(vars.orderNo) : "—";
+  return body.replaceAll("{name}", name).replaceAll("{order}", order);
+}
+
 export async function listQuickReplies(db: V4Db, botId: string): Promise<QuickReply[]> {
   const rows = await db.call("list_quick_replies", { p_bot_id: botId });
   return rows.map((r) => ({ id: String(r.id), title: String(r.title), body: String(r.body) }));

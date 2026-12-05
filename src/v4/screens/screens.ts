@@ -271,6 +271,8 @@ export type CaseCard = {
   openedAt: Date;
   dueAt: Date | null;
   orderId: string | null;
+  orderNo: number | null;
+  buyerName: string | null;
   buyerId: string | null;
   /** Чек на проверке (дело receipt_review). */
   receiptId: string | null;
@@ -312,6 +314,8 @@ function card(r: Row, lang: SellerLang): CaseCard {
     openedAt: new Date(r.created_at as string),
     dueAt: r.due_at ? new Date(r.due_at as string) : null,
     orderId: (r.order_id as string | null) ?? null,
+    orderNo: r.order_no != null ? Number(r.order_no) : null,
+    buyerName: typeof r.buyer_name === "string" && r.buyer_name ? r.buyer_name : null,
     buyerId: (r.buyer_id as string | null) ?? null,
     receiptId:
       r.detail && typeof (r.detail as Row).receipt_id === "string"

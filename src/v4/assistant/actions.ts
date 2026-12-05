@@ -1986,6 +1986,23 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "issue_invoice",
+    description:
+      "Выставить счёт в чат покупателя: сумма и кнопка «Оплатить». Товар этим не отправляется.",
+    input: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"] },
+    minRole: "manager",
+    write: true,
+    run: async () => ({ ok: false, reason: "use_panel" }),
+  },
+  {
+    name: "set_notify_prefs",
+    description: "Галочки уведомлений продавца: чеки, вопросы, новые заказы, остатки.",
+    input: { type: "object", properties: { receipts: { type: "boolean" } } },
+    minRole: "manager",
+    write: true,
+    run: async () => ({ ok: false, reason: "use_panel" }),
+  },
+  {
     name: "save_bundle",
     description:
       "Набор в каталоге: состав, цена и скидка набора. Покупатель получает одну карточку.",
