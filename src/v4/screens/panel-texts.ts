@@ -1126,6 +1126,15 @@ export const PANEL_TEXTS = {
     uz: "Ishga tushirish raqami",
   },
   promosStay: { ru: "Промокоды", kk: "Промокодтар", en: "Promo codes", uz: "Promokodlar" },
+  talksWaiting: { ru: "Ждут нас", kk: "Бізді күтеді", en: "Waiting for us", uz: "Bizni kutadi" },
+  talksMine: { ru: "У меня", kk: "Менде", en: "Mine", uz: "Menda" },
+  talksAi: { ru: "У ИИ", kk: "ЖИ-де", en: "With AI", uz: "SIda" },
+  talksAiOff: {
+    ru: "Модель выключена, дел у ИИ нет.",
+    kk: "Үлгі өшірулі, ЖИ-де іс жоқ.",
+    en: "The model is off, so AI has no cases.",
+    uz: "Model o'chirilgan, SIda ish yo'q.",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;
 
 export type PanelKey = keyof typeof PANEL_TEXTS;

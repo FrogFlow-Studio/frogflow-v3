@@ -16,6 +16,7 @@ import { panelT } from "@/v4/screens/panel-texts";
 import type { LostReport } from "@/v4/seller/lost-sales";
 import type { QuickReply } from "@/v4/seller/quick-replies";
 import { secondsText, type ReplySpeed } from "@/v4/seller/reply-speed";
+import { aiTalks } from "@/v4/screens/talk-filters";
 
 /**
  * «Разговоры (v4)» — раздел новой панели: дела, где покупатель ждёт ответа
@@ -39,6 +40,7 @@ function V4TalksPage() {
   const { view, quick, speed, lost } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
+  const [filter, setFilter] = useState<"waiting" | "mine" | "ai">("waiting");
   if (view.state !== "ready")
     return (
       <>
@@ -49,14 +51,40 @@ function V4TalksPage() {
   const talks = view.screen.cards.filter(
     (c) => c.primary.action === "reply_buyer" || c.secondary.action === "reply_buyer",
   );
+  const ai = aiTalks([], false);
+  const shown = filter === "ai" ? [] : talks;
   return (
     <>
       <PageTitle title={t("talksTitle")} subtitle={t("talksSubtitle")} />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={filter === "waiting" ? "btn-primary" : "btn-secondary"}
+          onClick={() => setFilter("waiting")}
+        >
+          {t("talksWaiting")}
+        </button>
+        <button
+          type="button"
+          className={filter === "mine" ? "btn-primary" : "btn-secondary"}
+          onClick={() => setFilter("mine")}
+        >
+          {t("talksMine")}
+        </button>
+        <button
+          type="button"
+          className={filter === "ai" ? "btn-primary" : "btn-secondary"}
+          onClick={() => setFilter("ai")}
+        >
+          {t("talksAi")}
+        </button>
+      </div>
       <div className="space-y-3">
-        {talks.length === 0 ? (
+        {filter === "ai" && ai.modelOff ? <Empty>{t("talksAiOff")}</Empty> : null}
+        {shown.length === 0 && filter !== "ai" ? (
           <Empty>{t("talksEmpty")}</Empty>
         ) : (
-          talks.map((c) => (
+          shown.map((c) => (
             <V4CaseRow
               key={c.id}
               card={c}

@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4CaseActionFn, v4OfferToCaseFn, v4ReplyFn } from "@/app/admin/v4-today.functions";
+import { fillQuickReply } from "@/v4/seller/quick-replies";
 import { intlLocale } from "@/app/i18n/admin";
 import { Badge, ErrorBox, useAction } from "@/app/ui";
 import { canEdit, type AdminRole } from "@/core/auth/roles";
@@ -74,7 +75,13 @@ export function V4CaseRow({
         ) : null}
       </div>
       {canEdit(shop.role) && card.primary.action === "reply_buyer" ? (
-        <ReplyBox caseId={card.id} locale={shop.locale} quick={quick ?? []} />
+        <ReplyBox
+          caseId={card.id}
+          locale={shop.locale}
+          quick={quick ?? []}
+          buyerName={card.buyerName}
+          orderNo={card.orderNo}
+        />
       ) : null}
       {canEdit(shop.role) && card.primary.action === "reply_buyer" && products?.length ? (
         <OfferBox caseId={card.id} locale={shop.locale} products={products} />
@@ -104,10 +111,14 @@ function ReplyBox({
   caseId,
   locale,
   quick,
+  buyerName,
+  orderNo,
 }: {
   caseId: string;
   locale: Locale;
   quick: { id: string; title: string; body: string }[];
+  buyerName: string | null;
+  orderNo: number | null;
 }) {
   const t = panelT(locale);
   const router = useRouter();
@@ -138,7 +149,7 @@ function ReplyBox({
           value=""
           onChange={(e) => {
             const q = quick.find((x) => x.id === e.target.value);
-            if (q) setText(q.body);
+            if (q) setText(fillQuickReply(q.body, { name: buyerName, orderNo }));
           }}
         >
           <option value="">{t("quickPick")}</option>

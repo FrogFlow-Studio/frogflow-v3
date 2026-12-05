@@ -228,6 +228,17 @@ export type NotifyReport = {
  * Разослать уведомления срочности `urgency`. Сводные группируются по
  * магазину и адресату (покупателю — по каждому отдельно) в одно сообщение.
  */
+/** Какая галочка закрывает это уведомление продавцу. null — галочки нет, шлём. */
+export function sellerNotifyKind(
+  kind: string,
+): "receipts" | "questions" | "orders" | "stock" | null {
+  if (kind.includes("receipt")) return "receipts";
+  if (kind.includes("stock")) return "stock";
+  if (kind.includes("question") || kind.includes("handoff")) return "questions";
+  if (kind.includes("order")) return "orders";
+  return null;
+}
+
 export async function runNotifications(
   deps: NotifyDeps,
   urgency: "now" | "digest",
@@ -257,6 +268,18 @@ export async function runNotifications(
       for (const n of group) await deps.db.call("release_notification", { p_id: n.id });
       report.released += group.length;
       continue;
+    }
+    if (first.audience === "seller") {
+      const pref = sellerNotifyKind(first.kind);
+      if (pref) {
+        const allowed = (
+          await deps.db.call("notify_allowed", { p_bot_id: first.botId, p_kind: pref })
+        )[0]?.notify_allowed;
+        if (allowed === false) {
+          await finishAll(group, "failed", "notify_off");
+          continue;
+        }
+      }
     }
     const target = await deps.resolve(first);
     if (!target) {

@@ -105,6 +105,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "attention",
   "buyer_address",
   "buyer_card",
+  "claim_day_summary",
   "claim_morning",
   "claim_offer",
   "club_chat_plan",
