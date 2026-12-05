@@ -15,6 +15,8 @@ const DIR = "src/app/admin";
  * спрашивать может и наблюдатель.
  */
 const ROLE_CHECKED_INSIDE = new Set(["v4-assistant.functions.ts:v4AssistantFn"]);
+/** Бухгалтер гасит сертификат, потому что видит деньги. Рассылку эта функция не запускает. */
+const FINANCE_POST = new Set(["v4-friday.functions.ts:v4RedeemGiftFn"]);
 
 function postFns(): { id: string; body: string }[] {
   const out: { id: string; body: string }[] = [];
@@ -35,6 +37,7 @@ describe("роли в панели v4", () => {
     const open = fns.filter(
       (f) =>
         !ROLE_CHECKED_INSIDE.has(f.id) &&
+        !FINANCE_POST.has(f.id) &&
         !/requireAdminRole\("(manager|admin|owner)", \{ v4: true \}\)/.test(f.body),
     );
     for (const id of ROLE_CHECKED_INSIDE) {
@@ -43,6 +46,11 @@ describe("роли в панели v4", () => {
       expect(f?.body).toContain("adminRole({ v4: true })");
     }
     expect(open.map((f) => f.id)).toEqual([]);
+    for (const id of FINANCE_POST) {
+      const f = fns.find((x) => x.id === id);
+      expect(f?.body).toContain("requireAdminFinance({ edit: true, v4: true })");
+      expect(f?.body).not.toContain("broadcast");
+    }
   });
 
   it("школа: продление, грамота, пауза, сброс теста и домашка — не ниже менеджера", () => {

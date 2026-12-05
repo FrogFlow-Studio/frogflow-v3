@@ -1986,6 +1986,30 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "issue_gift",
+    description: "Выпустить сертификат одному покупателю. Многим не рассылает.",
+    input: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
+    minRole: "manager",
+    write: true,
+    run: async () => ({ ok: false, reason: "use_panel" }),
+  },
+  {
+    name: "redeem_gift",
+    description: "Погасить сертификат один раз. Рассылку не запускает. Пишет панель, не помощник.",
+    input: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
+    minRole: "viewer",
+    write: false,
+    run: async () => ({ ok: false, reason: "use_panel" }),
+  },
+  {
+    name: "publish_example",
+    description: "Включить пример ниши. Пока выключен, покупатель его не видит.",
+    input: { type: "object", properties: { niche: { type: "string" } }, required: ["niche"] },
+    minRole: "manager",
+    write: true,
+    run: async () => ({ ok: false, reason: "use_panel" }),
+  },
+  {
     name: "issue_invoice",
     description:
       "Выставить счёт в чат покупателя: сумма и кнопка «Оплатить». Товар этим не отправляется.",
