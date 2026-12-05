@@ -119,6 +119,8 @@ alter table v4.shops
   add column if not exists notify_orders boolean not null default true,
   add column if not exists notify_stock boolean not null default true;
 
+grant update (notify_receipts, notify_questions, notify_orders, notify_stock) on v4.shops to service_role, tenant_bot;
+
 create or replace function v4.notify_allowed(p_bot_id uuid, p_kind text)
 returns boolean language sql stable security invoker set search_path = v4, pg_temp as $$
   select case p_kind
