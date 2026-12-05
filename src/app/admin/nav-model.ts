@@ -423,6 +423,7 @@ export function v4PageOf(
   if (path === "/admin") return "/admin/v4-today";
   if (under("/admin/orders")) return "/admin/v4-orders";
   if (under("/admin/discounts")) return "/admin/v4-promos";
+  if (under("/admin/broadcasts")) return "/admin/v4-growth";
   if (under("/admin/customers")) return "/admin/v4-buyers";
   if (under("/admin/chat") || under("/admin/tickets")) return "/admin/v4-talks";
   if (
@@ -492,6 +493,7 @@ function v4AdminNav(shop: NavShop): AdminNav {
   const money: NavItem = { to: "/admin/v4-money", label: "nav.v4Money" };
   const catalog: NavItem = { to: "/admin/v4-catalog", label: "nav.v4Catalog" };
   const buyers: NavItem = { to: "/admin/v4-buyers", label: "nav.v4Buyers" };
+  const growth: NavItem = { to: "/admin/v4-growth", label: "nav.v4Broadcasts" };
   const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
@@ -513,7 +515,7 @@ function v4AdminNav(shop: NavShop): AdminNav {
       { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
       { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
       { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
-      { id: "v4-growth", label: "nav.v4Growth", items: [promos] },
+      { id: "v4-growth", label: "nav.v4Growth", items: [growth, promos] },
       {
         id: "v4-settings",
         label: "nav.v4Settings",

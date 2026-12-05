@@ -59,6 +59,18 @@ const NO_ACCESS: L = {
   en: "You don't have access to this lesson. Write “lessons” to see yours.",
   uz: "Bu darsga ruxsat yoʻq. Oʻz darslaringizni koʻrish uchun «darslar» deb yozing.",
 };
+const OPENED: L = {
+  ru: "Урок открыт",
+  kk: "Сабақ ашылды",
+  en: "Lesson is open",
+  uz: "Dars ochildi",
+};
+const AHEAD: L = {
+  ru: "Сначала пройдите предыдущий урок. Этот пока закрыт.",
+  kk: "Алдымен алдыңғы сабақты өтіңіз. Бұл әзірге жабық.",
+  en: "Finish the previous lesson first. This one stays closed.",
+  uz: "Avval oldingi darsni o'ting. Bu hozircha yopiq.",
+};
 const NO_TEXT: L = {
   ru: "Материал урока пришлёт продавец.",
   kk: "Сабақ материалын сатушы жібереді.",
@@ -173,6 +185,19 @@ export function lessonsCard(lessons: BuyerLesson[], lang: CardLang): ShopCard {
   return { screen: "lesson", text: lines.join("\n"), buttons };
 }
 
+/** В том же курсе есть более ранний урок, который ещё не пройден. */
+export function earlierUndone(lessons: BuyerLesson[], lesson: BuyerLesson): boolean {
+  return lessons.some((l) => l.course === lesson.course && l.position < lesson.position && !l.done);
+}
+
+export function lessonAheadCard(lang: CardLang): ShopCard {
+  return {
+    screen: "lesson",
+    text: AHEAD[lang],
+    buttons: [{ label: ALL[lang], data: "lessons" }],
+  };
+}
+
 /** Один урок. null у lesson — доступа нет. */
 export function lessonChatCard(
   lesson: BuyerLesson | null,
@@ -196,7 +221,7 @@ export function lessonChatCard(
     : lesson.link
       ? ""
       : NO_TEXT[lang];
-  const text = [head, body, note ?? (lesson.done ? `✓ ${DONE_MARK[lang]}` : "")]
+  const text = [OPENED[lang], head, body, note ?? (lesson.done ? `✓ ${DONE_MARK[lang]}` : "")]
     .filter(Boolean)
     .join("\n\n");
   const buttons: CardButton[] = [];

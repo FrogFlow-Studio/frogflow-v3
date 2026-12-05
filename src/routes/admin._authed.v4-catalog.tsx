@@ -1,21 +1,27 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { v4StockForecastFn } from "@/app/admin/v4-forecast.functions";
+import { v4ExtendFn, v4StudentFn } from "@/app/admin/v4-school.functions";
 import { v4TodayFn } from "@/app/admin/v4-today.functions";
 import { V4ProductDesk } from "@/app/admin/v4-product-desk";
-import { Card, Empty, PageTitle } from "@/app/ui";
+import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
 import { panelT } from "@/v4/screens/panel-texts";
 import { catalogShelf } from "@/v4/screens/seller-day";
-import { stockLine } from "@/v4/screens/school-stock";
+import { stockLine, warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import { FORECAST_WARN_DAYS, forecastLine, type StockForecast } from "@/v4/seller/stock-forecast";
 
+type CatalogTab = "goods" | "courses" | "stock";
+
 /**
- * «Каталог (v4)» — раздел новой панели: товары магазина, правка, склад и уроки
- * клуба. Данные — тот же снимок, что у «Сегодня» (v4TodayFn), запись — те же
- * серверные функции (v4SaveProductFn и др.), роли проверяет сервер.
+ * «Каталог (v4)»: вкладки «Товары», «Курсы», «Склад». Курсы — только при
+ * включённом модуле. Потоки, уроки, склад и прогноз — те же функции, что уже
+ * пишут 066, 067, 069 и 072. Второй движок не заводим.
  */
 export const Route = createFileRoute("/admin/_authed/v4-catalog")({
+  validateSearch: (s: Record<string, unknown>): { tab?: CatalogTab } =>
+    s.tab === "goods" || s.tab === "courses" || s.tab === "stock" ? { tab: s.tab } : {},
   loader: async ({ context }) => {
     const [view, forecast] = await Promise.all([
       v4TodayFn({ data: { lang: context.shop.locale } }),
@@ -28,48 +34,205 @@ export const Route = createFileRoute("/admin/_authed/v4-catalog")({
 
 function V4CatalogPage() {
   const view = Route.useLoaderData();
+  const tab = Route.useSearch().tab ?? "goods";
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   const lang: SellerLang =
     shop.locale === "kk" || shop.locale === "en" || shop.locale === "uz" ? shop.locale : "ru";
+  const coursesOn = shop.modules.courses === true;
+  const shown: CatalogTab = tab === "courses" && !coursesOn ? "goods" : tab;
+  const currency =
+    view.state === "ready" ? (view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT") : "KZT";
   return (
     <>
       <PageTitle title={t("catalogTitle")} subtitle={t("catalogSubtitle")} />
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Tab to="goods" current={shown} label={t("tabGoods")} />
+        {coursesOn ? <Tab to="courses" current={shown} label={t("tabCourses")} /> : null}
+        <Tab to="stock" current={shown} label={t("tabStock")} />
+      </div>
       {view.state === "not_connected" ? (
         <Empty>{t("notConnected")}</Empty>
       ) : view.state === "no_shop" ? (
         <Empty>{t("noShop")}</Empty>
-      ) : (
+      ) : shown === "courses" ? (
+        <>
+          <Card title={t("tabCourses")}>
+            {view.lessons.length === 0 ? (
+              <Empty>{t("empty")}</Empty>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {view.lessons.map((l) => (
+                  <li key={l.id}>
+                    {l.position}. {l.title}
+                    {l.openDay != null ? ` · ${l.openDay}` : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <StudentCard lang={lang} />
+          {canEdit(shop.role) ? (
+            <V4ProductDesk
+              products={view.products}
+              lessons={view.lessons}
+              lang={lang}
+              part="courses"
+            />
+          ) : null}
+        </>
+      ) : shown === "stock" ? (
         <>
           {view.forecast ? <ForecastCard forecast={view.forecast} lang={lang} /> : null}
-          <Card title={t("deskCatalog")}>
+          <Card title={t("tabStock")}>
+            <p className="mb-2 text-sm text-muted">
+              {warehouseLine(
+                [{ reason: "receipt" }, { reason: "writeoff" }, { reason: "stocktake" }],
+                lang,
+              )}
+            </p>
             {view.products.length === 0 ? (
               <Empty>{t("empty")}</Empty>
             ) : (
               <ul className="space-y-1 text-sm">
                 {view.products.map((p) => (
-                  <li key={p.id} className="whitespace-pre-line">
-                    {catalogShelf({
-                      title: p.title,
-                      priceMinor: p.priceMinor,
-                      currency: view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT",
-                      lang: shop.locale,
-                      photo: view.photos[p.id] === true,
-                      productId: p.id,
-                      ...(view.shopUrl ? { shopBase: view.shopUrl } : {}),
-                    })}
-                    {p.trackStock ? `\n${stockLine(p.onHand, shop.locale)}` : ""}
+                  <li key={p.id}>
+                    {p.title}
+                    {p.trackStock ? ` · ${stockLine(p.onHand, shop.locale)}` : ""}
                   </li>
                 ))}
               </ul>
             )}
             {canEdit(shop.role) ? (
-              <V4ProductDesk products={view.products} lessons={view.lessons} lang={lang} />
+              <V4ProductDesk
+                products={view.products}
+                lessons={view.lessons}
+                lang={lang}
+                part="stock"
+              />
             ) : null}
           </Card>
         </>
+      ) : (
+        <Card title={t("deskCatalog")}>
+          {view.products.length === 0 ? (
+            <Empty>{t("empty")}</Empty>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {view.products.map((p) => (
+                <li key={p.id} className="whitespace-pre-line">
+                  {catalogShelf({
+                    title: p.title,
+                    priceMinor: p.priceMinor,
+                    currency,
+                    lang: shop.locale,
+                    photo: view.photos[p.id] === true,
+                    productId: p.id,
+                    ...(view.shopUrl ? { shopBase: view.shopUrl } : {}),
+                  })}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit(shop.role) ? (
+            <V4ProductDesk
+              products={view.products}
+              lessons={view.lessons}
+              lang={lang}
+              part="goods"
+            />
+          ) : null}
+        </Card>
       )}
     </>
+  );
+}
+
+function Tab({ to, current, label }: { to: CatalogTab; current: CatalogTab; label: string }) {
+  return (
+    <Link
+      to="/admin/v4-catalog"
+      search={{ tab: to }}
+      className={current === to ? "btn-primary" : "btn-secondary"}
+    >
+      {label}
+    </Link>
+  );
+}
+
+function StudentCard({ lang }: { lang: SellerLang }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const [buyerId, setBuyerId] = useState("");
+  const [accessId, setAccessId] = useState("");
+  const [until, setUntil] = useState("");
+  const [text, setText] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const show = useAction(async () => {
+    const r = await v4StudentFn({ data: { buyerId, lang } });
+    setText(r.state === "ready" ? r.text : t("noShop"));
+  });
+  const extend = useAction(async () => {
+    if (!until) return;
+    const r = await v4ExtendFn({
+      data: { accessId, endsAt: new Date(`${until}T12:00:00`).toISOString() },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+  });
+  return (
+    <div className="my-4">
+      <Card title={t("studentLookup")}>
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void show.run().catch(() => {});
+          }}
+        >
+          <input
+            className="input"
+            value={buyerId}
+            placeholder={t("studentId")}
+            aria-label={t("studentId")}
+            onChange={(e) => setBuyerId(e.target.value)}
+          />
+          <button type="submit" className="btn-secondary" disabled={show.busy}>
+            {t("studentShow")}
+          </button>
+        </form>
+        {text ? <p className="mt-2 whitespace-pre-line text-sm">{text}</p> : null}
+        <ErrorBox error={show.error} />
+        {canEdit(shop.role) ? (
+          <form
+            className="mt-3 flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void extend.run().catch(() => {});
+            }}
+          >
+            <input
+              className="input"
+              value={accessId}
+              placeholder={t("accessId")}
+              aria-label={t("accessId")}
+              onChange={(e) => setAccessId(e.target.value)}
+            />
+            <input
+              className="input"
+              type="date"
+              value={until}
+              aria-label={t("extendUntil")}
+              onChange={(e) => setUntil(e.target.value)}
+            />
+            <button type="submit" className="btn-secondary" disabled={extend.busy}>
+              {t("extendAccess")}
+            </button>
+            {note ? <span className="text-sm text-muted">{note}</span> : null}
+          </form>
+        ) : null}
+        <ErrorBox error={extend.error} />
+      </Card>
+    </div>
   );
 }
 

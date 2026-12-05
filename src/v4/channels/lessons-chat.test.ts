@@ -88,6 +88,7 @@ beforeAll(async () => {
   await student("9101", "telegram", "ru", course);
   await student("ig-9102", "instagram", "kk", course);
   await student("9103", "telegram", "ru", null);
+  await student("9104", "telegram", "ru", course);
 }, 60_000);
 afterAll(async () => pg?.close());
 
@@ -108,6 +109,7 @@ describe("уроки в боте", () => {
 
   it("кнопка урока — текст и ссылка; «Пройдено» дважды — одна отметка", async () => {
     const c = await card("9101", { kind: "button", data: `lesson:${L[0]}` });
+    expect(c.text).toContain("Урок открыт");
     expect(c.text).toContain("Пинцеты и клей.");
     expect(c.buttons.find((b) => b.url)?.url).toBe("https://youtu.be/one");
     expect(c.buttons.map((b) => b.data)).toContain(`ldone:${L[0]}`);
@@ -125,6 +127,24 @@ describe("уроки в боте", () => {
     const list = await card("9101", { kind: "text", text: "уроки" });
     expect(list.text).toContain("1. Инструменты ✓ пройден");
     expect(list.buttons[0]!.data).toBe(`lesson:${L[1]}`);
+  });
+
+  it("урок впереди без предыдущего не открывается", async () => {
+    const c = await card("9104", { kind: "button", data: `lesson:${L[1]}` });
+    expect(c.text).toContain("Сначала пройдите предыдущий урок");
+    expect(c.text).not.toContain("Урок открыт");
+    expect(c.buttons.map((b) => b.data)).toEqual(["lessons"]);
+    await card("9104", { kind: "button", data: `ldone:${L[1]}` });
+    expect(
+      (
+        await pg.query(
+          `select 1 from v4.lesson_progress p
+           join v4.buyer_channels c on c.buyer_id = p.buyer_id
+           where c.external_id = '9104' and p.lesson_id = $1`,
+          [L[1]],
+        )
+      ).rows,
+    ).toHaveLength(0);
   });
 
   it("урок без текста и ссылки — «пришлёт продавец»", async () => {
