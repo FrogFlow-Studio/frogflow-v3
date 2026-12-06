@@ -440,4 +440,37 @@ describe("сделка, розыгрыш, блокировка", () => {
     );
     expect(afterOrders.rows[0]!.n).toBe(beforeOrders.rows[0]!.n);
   });
+
+  it("блок действует на кнопках и словах, не только на /start; «написать продавцу» открыта", async () => {
+    await product("Кнопочный", 900);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const turn = async (eventId: string, tap: Parameters<typeof runShopHook>[1]["event"]["tap"]) => {
+      const before = sent.length;
+      const r = await runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId: "blk-2", tap },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: "m2" };
+        },
+      });
+      return { r, out: sent.slice(before) };
+    };
+    const first = await turn("blk2-open", { kind: "start" });
+    const buyerId = first.r.memory.buyerId!;
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyerId,
+      p_reason: "спам",
+      p_by: "admin:anna",
+    });
+    const next = await turn("blk2-next", { kind: "button", data: "next" });
+    expect(next.out[0]!.buttons).toEqual(["human"]);
+    expect(next.out[0]!.text).not.toMatch(/1\//);
+    const word = await turn("blk2-word", { kind: "text", text: "1" });
+    expect(word.out).toEqual([]);
+    const human = await turn("blk2-human", { kind: "button", data: "human" });
+    expect(human.out[0]?.buttons ?? []).not.toEqual(["human"]);
+  });
 });

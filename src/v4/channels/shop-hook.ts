@@ -318,6 +318,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(row.askReceipt === true ? { askReceipt: true } : {}),
     ...(row.askPromo === true ? { askPromo: true } : {}),
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
+    ...(typeof row.blockedAt === "number" ? { blockedAt: row.blockedAt } : {}),
     ...(typeof row.sellerAt === "number" ? { sellerAt: row.sellerAt } : {}),
     ...(typeof row.listedAt === "number" ? { listedAt: row.listedAt } : {}),
     ...(row.listHinted === true ? { listHinted: true } : {}),

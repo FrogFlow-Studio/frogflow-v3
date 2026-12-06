@@ -90,6 +90,8 @@ export type ShopMemory = {
   ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
   nonTextAt?: number;
+  /** Заблокированному покупателю ответ «вы заблокированы» показан (мс): на слова и фото — не чаще раза в 10 минут. */
+  blockedAt?: number;
 };
 
 /**
@@ -798,6 +800,47 @@ async function lessonsTurn(
   return show(input.channel, memory, lessonChatCard(lesson, lang, input.channel, note));
 }
 
+/**
+ * Заблокированный продавцом покупатель (055): на любом ходе — не только на /start —
+ * один ответ «вы заблокированы» с кнопкой «написать продавцу». Можно: эта кнопка
+ * («human»), обновление заказа и чек по уже открытому заказу (деньги не теряем).
+ * На слова и фото ответ не чаще раза в 10 минут, дальше тишина.
+ */
+async function blockedTurn(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    memory: ShopMemory;
+    tap: ShopTap;
+    now?: number;
+  },
+): Promise<ShopTurnResult | null> {
+  const { tap, memory } = input;
+  if (tap.kind === "button" && tap.data === "human") return null;
+  if (tap.kind === "photo" && memory.orderId) return null;
+  if (!["start", "button", "text", "photo", "story"].includes(tap.kind)) return null;
+  const buyerId = memory.buyerId ?? (await buyerOf(db, input));
+  if (!(await buyerIsBlocked(db, input.botId, buyerId))) return null;
+  const now = input.now ?? Date.now();
+  const typed = tap.kind === "text" || tap.kind === "photo";
+  if (typed && memory.blockedAt && now - memory.blockedAt < NON_TEXT_WINDOW_MS)
+    return quiet(memory);
+  memory.blockedAt = now;
+  if (tap.kind === "start") memory.handoff = false;
+  const lang = await spokenLang(db, input);
+  return {
+    memory,
+    delivery: deliverPlan(
+      input.channel,
+      { screen: "catalog", text: blockedText(lang), buttons: [blockedButton(lang)] },
+      memory.messageId,
+    ),
+    silent: false,
+  };
+}
+
 export async function shopTurn(
   db: V4Db,
   input: {
@@ -836,21 +879,11 @@ export async function shopTurn(
     };
   }
   if (input.tap.kind === "refresh") return orderFace(db, input.botId, input.channel, memory);
+  const blocked = await blockedTurn(db, input);
+  if (blocked) return blocked;
   if (input.tap.kind === "start") {
     memory.handoff = false;
-    const buyerId = await buyerOf(db, input);
     const lang = await spokenLang(db, input);
-    if (await buyerIsBlocked(db, input.botId, buyerId)) {
-      return {
-        memory,
-        delivery: deliverPlan(
-          input.channel,
-          { screen: "catalog", text: blockedText(lang), buttons: [blockedButton(lang)] },
-          memory.messageId,
-        ),
-        silent: false,
-      };
-    }
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
