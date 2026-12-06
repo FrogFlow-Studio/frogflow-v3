@@ -217,6 +217,26 @@ describe("пятница", () => {
     });
     expect(half.text).toContain("Left");
     expect(half.text).not.toContain("Paid");
+    // Ничего не оплачено и задаток не назначен — выдуманной половины нет (18.5).
+    const none = moneyFace({
+      paidMinor: 0,
+      totalMinor: 100000,
+      currency: "KZT",
+      paymentRef: null,
+      kind: "deposit",
+    });
+    expect(none.text).not.toMatch(/500(\s|\u00a0)?00|50 000|50000/);
+    const set = moneyFace({
+      paidMinor: 0,
+      totalMinor: 100000,
+      currency: "KZT",
+      paymentRef: null,
+      kind: "deposit",
+      depositMinor: 30000,
+    });
+    expect(set.text.split("\n")).toHaveLength(3);
+    expect(set.text.split("\n")[1]).toMatch(/300/);
+    expect(none.text.split("\n")).toHaveLength(2);
     const back = await refund(db(), {
       botId: A,
       orderId: order,
