@@ -426,6 +426,9 @@ export function memoryOf(raw: unknown): ShopMemory {
 
 type SaveState = "saved" | "lost" | "missing";
 
+/** Сколько раз ход повторяется от свежей памяти, если запись проиграла гонку. */
+const LOST_RETRIES = 3;
+
 async function loadMemory(
   db: V4Db,
   input: { botId: string; channel: CardChannel; chatId: string },
@@ -603,35 +606,47 @@ export async function runShopHook(
         };
       }
     }
-    const loaded = await loadMemory(db, {
-      botId: input.botId,
-      channel: event.channel,
-      chatId: event.chatId,
-    });
-    const before = structuredClone(loaded.memory);
-    const turn = await shopTurn(db, {
-      botId: input.botId,
-      channel: event.channel,
-      chatId: event.chatId,
-      shop: input.shop,
-      memory: loaded.memory,
-      tap: event.tap,
-      windowOpen: event.windowOpen,
-      eventId: event.eventId,
-      ...(input.shopBase ? { shopBase: input.shopBase } : {}),
-      ...(input.appUrl ? { appUrl: input.appUrl } : {}),
-      ...(input.payLink ? { payLink: input.payLink } : {}),
-      ...(input.secondStep ? { secondStep: input.secondStep } : {}),
-      ...(input.saveProof ? { saveProof: input.saveProof } : {}),
-      ...(input.referral ? { referral: input.referral } : {}),
-    });
-    const saved = await saveMemory(db, {
-      botId: input.botId,
-      channel: event.channel,
-      chatId: event.chatId,
-      memory: turn.memory,
-      rev: loaded.rev,
-    });
+    // Память пишется условием на rev. Проигравшая запись (второе нажатие в ту же
+    // секунду) раньше молча ничего не слала. Теперь ход перечитывает память и
+    // повторяется от свежего экрана: каждое нажатие получает ответ (8.11).
+    let loaded: { memory: ShopMemory; rev: number };
+    let before: ShopMemory;
+    let turn: Awaited<ReturnType<typeof shopTurn>>;
+    let saved: { rev: number; state: SaveState };
+    let attempt = 0;
+    for (;;) {
+      loaded = await loadMemory(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+      });
+      before = structuredClone(loaded.memory);
+      turn = await shopTurn(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+        shop: input.shop,
+        memory: loaded.memory,
+        tap: event.tap,
+        windowOpen: event.windowOpen,
+        eventId: event.eventId,
+        ...(input.shopBase ? { shopBase: input.shopBase } : {}),
+        ...(input.appUrl ? { appUrl: input.appUrl } : {}),
+        ...(input.payLink ? { payLink: input.payLink } : {}),
+        ...(input.secondStep ? { secondStep: input.secondStep } : {}),
+        ...(input.saveProof ? { saveProof: input.saveProof } : {}),
+        ...(input.referral ? { referral: input.referral } : {}),
+      });
+      saved = await saveMemory(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+        memory: turn.memory,
+        rev: loaded.rev,
+      });
+      attempt += 1;
+      if (saved.state !== "lost" || attempt >= LOST_RETRIES) break;
+    }
     const card = !turn.silent && turn.delivery ? turn.delivery : null;
     // «missing» после touch_buyer быть не должно; если строки всё же нет, память не легла —
     // карточку не шлём, как и проигравшая запись.
