@@ -226,7 +226,7 @@ export const CHECKOUT_TEXTS = {
     ru: "Русский",
     kk: "Қазақша",
     en: "English",
-    uz: "O‘zbekcha",
+    uz: "O'zbekcha",
   } satisfies Record<Lang, string>,
   TEXT: {
     ru: {
@@ -615,3 +615,19 @@ export const CABINET_TEXTS = {
     uz: "Fayllar yo'q — sotuvchi materiallarni yozishmada yuboradi.",
   },
 } satisfies Record<string, Record<Lang, string>>;
+
+/** Ответы на слова покупателя без модели (channels/words.ts, разбор 33.4). */
+export const WORD_TEXTS = {
+  PROMO_HOW: {
+    ru: "Промокод вводится в заказе: выберите товар, нажмите «Купить», потом «Промокод» на карточке заказа.",
+    kk: "Промокод тапсырыста енгізіледі: тауарды таңдап, «Сатып алу», сосын тапсырыс карточкасындағы «Промокод» түймесін басыңыз.",
+    en: "You enter a promo code in the order: pick an item, press “Buy”, then “Promo code” on the order card.",
+    uz: "Promokod buyurtmada kiritiladi: mahsulotni tanlang, «Sotib olish»ni, keyin buyurtma kartasidagi «Promokod»ni bosing.",
+  },
+  GIFT_TO_SELLER: {
+    ru: "🎁 Сертификат применяет продавец — передал ему, он ответит здесь.",
+    kk: "🎁 Сертификатты сатушы қолданады — оған жібердім, ол осында жауап береді.",
+    en: "🎁 The seller applies gift certificates — I've passed it on, they will reply here.",
+    uz: "🎁 Sertifikatni sotuvchi qo'llaydi — unga uzatdim, u shu yerda javob beradi.",
+  },
+} satisfies Record<string, L>;

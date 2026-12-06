@@ -4,6 +4,7 @@
  * становится. Голос и реакция заказ не создают.
  */
 
+import { WORD_TEXTS } from "./buyer-texts";
 import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
@@ -43,8 +44,10 @@ import {
   PHOTO_TO_SELLER,
   RECEIPT_REPEAT,
   isCatalogWord,
+  isGiftWord,
   isHumanCallWord,
   isPaidReport,
+  isPromoWord,
   isPlusReply,
   isReorderWord,
   hashTags,
@@ -1321,6 +1324,23 @@ export async function shopTurn(
       );
       if (promo) return promo;
     }
+    // «Есть промокод» словами (разбор 33.4): в открытом заказе — поле промокода,
+    // без заказа — как его ввести. Модуля coupons нет — слово идёт дальше.
+    if (isPromoWord(text) && moduleOn(input.shop.modules, "coupons")) {
+      if (memory.orderId) {
+        if ((await orderPromo(db, input.botId, memory.orderId)).can) {
+          memory.askPromo = true;
+          memory.askReceipt = false;
+          return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
+        }
+      } else {
+        return show(input.channel, memory, {
+          screen: "catalog",
+          text: WORD_TEXTS.PROMO_HOW[langKey(memory)],
+          buttons: [],
+        });
+      }
+    }
     if (memory.orderId && isPaidReport(text)) {
       memory.askReceipt = true;
       return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
@@ -1343,6 +1363,17 @@ export async function shopTurn(
     if (basket) return basket;
     const found = await search(db, input, memory, text);
     if (found) return found;
+    // «У меня сертификат» (33.4): товара с таким словом нет — сертификат применяет
+    // продавец (redeem_gift в панели), зовём его так же, как «позовите человека».
+    if (isGiftWord(text) && moduleOn(input.shop.modules, "gift_certificates")) {
+      await buyerOf(db, input);
+      await rememberHuman(db, input.botId, memory);
+      return show(input.channel, memory, {
+        screen: "catalog",
+        text: WORD_TEXTS.GIFT_TO_SELLER[langKey(memory)],
+        buttons: [],
+      });
+    }
     // Direct: список был недавно, а покупатель написал словами — одна подсказка про
     // номер; дальше слова — продавцу (v3: Копилка 09.10, AATeach 12.10).
     // Заказ уже открыт (ждём оплату или чек) — список устарел, слова идут продавцу.

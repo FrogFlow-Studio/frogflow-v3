@@ -92,7 +92,7 @@ export const CASES = {
     ru: "Ответить своим текстом",
     kk: "Өз сөзіңізбен жауап беру",
     en: "Reply in your own words",
-    uz: "O‘z so‘zingiz bilan javob bering",
+    uz: "O'z so'zingiz bilan javob bering",
   },
   deskSend: { ru: "Отправить", kk: "Жіберу", en: "Send", uz: "Yuborish" },
 } satisfies Record<string, Record<SellerLang, string>>;

@@ -137,3 +137,40 @@ describe("промокод на карточке заказа", () => {
     expect(used.rows[0]!.n).toBe(0);
   });
 });
+
+describe("слова покупателя без модели: промокод и сертификат (разбор 33.4)", () => {
+  it("«есть промокод» без заказа — как его ввести; в заказе — поле промокода и скидка", async () => {
+    const c = chat("telegram", "tg-promo-word");
+    await c.tap({ kind: "start", payload: "" });
+    await c.tap({ kind: "text", text: "У меня есть промокод!" });
+    expect(c.last().text).toContain("Промокод вводится в заказе");
+    expect(c.last().text).toContain("«Купить»");
+    await toOrder(c);
+    await c.tap({ kind: "text", text: "куда ввести промокод?" });
+    expect(c.last().text).toContain("Напишите промокод одним сообщением.");
+    await c.tap({ kind: "text", text: "VESNA20" });
+    expect(c.last().text).toContain("Промокод VESNA20: −1000.00 KZT");
+  });
+
+  it("без модуля промокодов слово «промокод» подсказку не даёт", async () => {
+    const c = chat("telegram", "tg-promo-word-off", { modules: { coupons: false } });
+    await c.tap({ kind: "start", payload: "" });
+    await c.tap({ kind: "text", text: "промокод" });
+    expect(c.calls.some((m) => m.text.includes("Промокод вводится"))).toBe(false);
+  });
+
+  it("«у меня подарочный сертификат» — продавцу: дело handoff и ответ покупателю", async () => {
+    const c = chat("telegram", "tg-gift-word");
+    await c.tap({ kind: "start", payload: "" });
+    await c.tap({ kind: "text", text: "у меня подарочный сертификат" });
+    expect(c.last().text).toContain("Сертификат применяет продавец");
+    const cases = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.cases k join v4.buyer_channels bc on bc.buyer_id = k.buyer_id where bc.external_id = 'tg-gift-word' and k.kind = 'handoff'",
+    );
+    expect(cases.rows[0]!.n).toBe(1);
+    const off = chat("telegram", "tg-gift-word-off", { modules: { gift_certificates: false } });
+    await off.tap({ kind: "start", payload: "" });
+    await off.tap({ kind: "text", text: "у меня подарочный сертификат" });
+    expect(off.calls.some((m) => m.text.includes("Сертификат применяет"))).toBe(false);
+  });
+});

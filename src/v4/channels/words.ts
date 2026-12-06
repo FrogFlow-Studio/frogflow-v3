@@ -116,6 +116,24 @@ export function isPaidReport(text: string): boolean {
   return t.length > 0 && t.length <= 120 && PAID.test(t);
 }
 
+const PROMO_WORD =
+  /(?:^|\s)(?:промокод\w*|промо код\w*|купон\w*|promo ?code\w*|promokod\w*|coupon\w*)(?:\s|$)/;
+
+/** «Есть промокод», «куда ввести промокод» (разбор 33.4): сам код ловит typedPromo. */
+export function isPromoWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 80 && PROMO_WORD.test(t);
+}
+
+const GIFT_WORD =
+  /(?:^|\s)(?:сертификат\w*|подарочн\w* карт\w*|gift ?card\w*|gift certificate\w*|certificate\w*|sertifikat\w*)(?:\s|$)/;
+
+/** «У меня сертификат» (33.4): сертификат применяет продавец — зовём его, а не ищем товар. */
+export function isGiftWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 80 && GIFT_WORD.test(t);
+}
+
 /** Слова для поиска товара: короткая реплика без шага оформления. */
 export function searchWords(text: string): string[] | null {
   const t = norm(text);
@@ -168,7 +186,7 @@ export const PHOTO_TO_SELLER: Record<CardLang, string> = {
   ru: "Передал ваше фото продавцу. Если нужен каталог — напишите «каталог».",
   kk: "Фотоңызды сатушыға жібердім. Каталог керек болса — «каталог» деп жазыңыз.",
   en: "I passed your photo to the seller. For the catalog, write “catalog”.",
-  uz: "Rasmingizni sotuvchiga uzatdim. Katalog kerak bo‘lsa — «katalog» deb yozing.",
+  uz: "Rasmingizni sotuvchiga uzatdim. Katalog kerak bo'lsa — «katalog» deb yozing.",
 };
 
 /** «Купить» по уже купленному: заказ выдан или чек на проверке (053, owned_order). */

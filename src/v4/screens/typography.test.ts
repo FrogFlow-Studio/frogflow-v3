@@ -30,7 +30,7 @@ describe("кавычки и апостроф в текстах v4 (33.1)", () =>
 
   it("в узбекских строках апостроф прямой", () => {
     const bad = all.flatMap(([f, s]) =>
-      [...s.matchAll(value("uz"))].filter((m) => /[ʻ’ʼ]/.test(m[1]!)).map((m) => `${f}: ${m[1]}`),
+      [...s.matchAll(value("uz"))].filter((m) => /[ʻ’ʼ‘]/.test(m[1]!)).map((m) => `${f}: ${m[1]}`),
     );
     expect(bad).toEqual([]);
   });
