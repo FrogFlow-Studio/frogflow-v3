@@ -45,7 +45,7 @@ const T = {
   open: {
     ru: "Открыть «Сегодня»",
     kk: "«Бүгін» ашу",
-    en: "Open «Today»",
+    en: "Open “Today”",
     uz: "«Bugun»ni ochish",
   },
   returned: {
@@ -94,31 +94,31 @@ const T = {
   receiptRejected: {
     ru: "Заказ №{no}: чек не принят. Причина: {reason}. Пришлите другой чек или нажмите «Человек».",
     kk: "№{no} тапсырыс: чек қабылданбады. Себебі: {reason}. Басқа чек жіберіңіз немесе «Адам» батырмасын басыңыз.",
-    en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press «Person».",
+    en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press “Person”.",
     uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
   },
   cartNudge: {
     ru: "🛒 Вы выбрали: {items} — на сумму {total}. Чтобы оформить заказ, нажмите «Купить» на карточке выше или напишите «каталог».",
     kk: "🛒 Сіз таңдадыңыз: {items} — сомасы {total}. Тапсырыс беру үшін жоғарыдағы карточкадағы «Сатып алу» батырмасын басыңыз немесе «каталог» деп жазыңыз.",
-    en: "🛒 You picked: {items} — {total} in total. To place the order, press «Buy» on the card above or type «catalog».",
+    en: "🛒 You picked: {items} — {total} in total. To place the order, press “Buy” on the card above or type “catalog”.",
     uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
   },
   studentIdle: {
     ru: "Давно вас не было на курсе «{course}». Следующий урок ждёт: «{lesson}». Продолжим? Если что-то мешает, напишите нам здесь.",
     kk: "«{course}» курсында сізді көптен бері көрмедік. Келесі сабақ күтіп тұр: «{lesson}». Жалғастырамыз ба? Бірдеңе кедергі болса, бізге осында жазыңыз.",
-    en: "We haven't seen you in «{course}» for a while. Your next lesson is waiting: «{lesson}». Shall we continue? If something is in the way, message us here.",
+    en: "We haven't seen you in “{course}” for a while. Your next lesson is waiting: “{lesson}”. Shall we continue? If something is in the way, message us here.",
     uz: "«{course}» kursida sizni ancha vaqtdan beri ko'rmadik. Keyingi dars kutmoqda: «{lesson}». Davom etamizmi? Biror narsa xalaqit bersa, bizga shu yerda yozing.",
   },
   studentIdleSeller: {
     ru: "Ученик не занимается {days} дн.: {name}, курс «{course}» (напоминание ему отправлено)",
     kk: "Оқушы {days} күн оқымай жүр: {name}, «{course}» курсы (оған еске салу жіберілді)",
-    en: "Student inactive for {days} days: {name}, course «{course}» (reminder sent to them)",
+    en: "Student inactive for {days} days: {name}, course “{course}” (reminder sent to them)",
     uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
   },
   lessonOpen: {
     ru: "Открылся урок «{lesson}» курса «{course}». Напишите «уроки», и бот откроет его здесь. Если будут вопросы, напишите нам.",
     kk: "«{course}» курсының «{lesson}» сабағы ашылды. «сабақтар» деп жазыңыз, бот оны осында ашады. Сұрақ болса, бізге жазыңыз.",
-    en: "Lesson «{lesson}» of «{course}» is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
+    en: "Lesson “{lesson}” of “{course}” is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
     uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
   },
   payRemind: {

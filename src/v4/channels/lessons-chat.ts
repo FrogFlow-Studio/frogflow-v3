@@ -30,23 +30,23 @@ const NONE: L = {
   ru: "Курсов с открытым доступом у вас пока нет. Вот каталог:",
   kk: "Сізде әзірге қолжетімді курс жоқ. Міне, каталог:",
   en: "You don't have any courses with access yet. Here is the catalog:",
-  uz: "Sizda hali ochiq kurs yoʻq. Mana katalog:",
+  uz: "Sizda hali ochiq kurs yo'q. Mana katalog:",
 };
 const OPENS: L = { ru: "откроется", kk: "ашылады", en: "opens", uz: "ochiladi" };
-const DONE_MARK: L = { ru: "пройден", kk: "өтілді", en: "done", uz: "oʻtildi" };
+const DONE_MARK: L = { ru: "пройден", kk: "өтілді", en: "done", uz: "o'tildi" };
 const MATERIAL: L = {
   ru: "Открыть материал",
   kk: "Материалды ашу",
   en: "Open material",
   uz: "Materialni ochish",
 };
-const DONE_BTN: L = { ru: "Пройдено", kk: "Өттім", en: "Done", uz: "Oʻtdim" };
+const DONE_BTN: L = { ru: "Пройдено", kk: "Өттім", en: "Done", uz: "O'tdim" };
 const ALL: L = { ru: "Все уроки", kk: "Барлық сабақтар", en: "All lessons", uz: "Barcha darslar" };
 const MARKED: L = {
   ru: "Отметили: урок пройден.",
   kk: "Белгіледік: сабақ өтілді.",
   en: "Marked: lesson done.",
-  uz: "Belgiladik: dars oʻtildi.",
+  uz: "Belgiladik: dars o'tildi.",
 };
 const CLOSED_YET: L = {
   ru: "Урок ещё не открылся, откроется {date}.",
@@ -58,7 +58,7 @@ const NO_ACCESS: L = {
   ru: "Доступа к этому уроку нет. Напишите «уроки», чтобы увидеть свои.",
   kk: "Бұл сабаққа қолжетімділік жоқ. Өз сабақтарыңызды көру үшін «сабақтар» деп жазыңыз.",
   en: "You don't have access to this lesson. Write “lessons” to see yours.",
-  uz: "Bu darsga ruxsat yoʻq. Oʻz darslaringizni koʻrish uchun «darslar» deb yozing.",
+  uz: "Bu darsga ruxsat yo'q. O'z darslaringizni ko'rish uchun «darslar» deb yozing.",
 };
 const OPENED: L = {
   ru: "Урок открыт",
@@ -82,13 +82,13 @@ const REST: L = {
   ru: "Текст длиннее сообщения. Полностью урок — в кабинете.",
   kk: "Мәтін хабарламадан ұзын. Сабақтың толық нұсқасы — кабинетте.",
   en: "The text is longer than a message. The full lesson is in your cabinet.",
-  uz: "Matn xabardan uzun. Darsning toʻliq matni — kabinetda.",
+  uz: "Matn xabardan uzun. Darsning to'liq matni — kabinetda.",
 };
 const FULL: L = {
   ru: "Полный текст",
   kk: "Толық мәтін",
   en: "Full text",
-  uz: "Toʻliq matn",
+  uz: "To'liq matn",
 };
 
 const WORDS = new Set([

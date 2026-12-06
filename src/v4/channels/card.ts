@@ -164,7 +164,7 @@ export type OrderPromoView = {
 const LINK_FAILED: L = {
   ru: "Ссылку на оплату сейчас выдать не получилось. Нажмите «Человек» — продавец поможет.",
   kk: "Төлем сілтемесін қазір беру мүмкін болмады. «Адам» батырмасын басыңыз — сатушы көмектеседі.",
-  en: "Couldn't get a payment link right now. Press «Person» and the seller will help.",
+  en: "Couldn't get a payment link right now. Press “Person” and the seller will help.",
   uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
 };
 

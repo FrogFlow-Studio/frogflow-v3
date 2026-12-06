@@ -23,7 +23,7 @@ export const SELLER_CHAT_TEXTS = {
   already: {
     ru: "По этому делу ответ уже отправлен. Дальше — в панели «Сегодня».",
     kk: "Бұл іс бойынша жауап жіберілген. Әрі қарай — «Бүгін» панелінде.",
-    en: "A reply for this case was already sent. Continue in the «Today» panel.",
+    en: "A reply for this case was already sent. Continue in the “Today” panel.",
     uz: "Bu ish bo'yicha javob allaqachon yuborilgan. Davomi — «Bugun» panelida.",
   },
   closed: {
@@ -35,7 +35,7 @@ export const SELLER_CHAT_TEXTS = {
   hint: {
     ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, напишите одной строкой: reply:<номер дела> ваш текст (номер — в уведомлении). Все дела — в панели «Сегодня».",
     kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз (нөмір хабарламада). Барлық істер — «Бүгін» панелінде.",
-    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, write one line: reply:<case number> your text (the number is in the notification). All cases are in the «Today» panel.",
+    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, write one line: reply:<case number> your text (the number is in the notification). All cases are in the “Today” panel.",
     uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun bir qatorda yozing: reply:<ish raqami> matningiz (raqam bildirishnomada). Barcha ishlar — «Bugun» panelida.",
   },
 } satisfies Record<string, L>;

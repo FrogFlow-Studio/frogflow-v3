@@ -257,7 +257,7 @@ export const PANEL_TEXTS = {
   offerQueued: {
     ru: "Карточка с «Купить» уйдёт покупателю в течение минуты.",
     kk: "«Сатып алу» батырмасы бар карточка сатып алушыға бір минут ішінде жіберіледі.",
-    en: "The card with «Buy» will reach the buyer within a minute.",
+    en: "The card with “Buy” will reach the buyer within a minute.",
     uz: "«Sotib olish» tugmali kartochka xaridorga bir daqiqa ichida yuboriladi.",
   },
   offerClosed: {
@@ -882,7 +882,7 @@ export const PANEL_TEXTS = {
     ru: "Прогноз по продажам за 28 дней: закажите заранее, чтобы не терять покупателей.",
     kk: "28 күндік сатылым бойынша болжам: сатып алушыларды жоғалтпау үшін алдын ала тапсырыс беріңіз.",
     en: "Forecast from the last 28 days of sales: reorder early so you don't lose buyers.",
-    uz: "28 kunlik sotuv boʻyicha prognoz: xaridorlarni yoʻqotmaslik uchun oldindan buyurtma bering.",
+    uz: "28 kunlik sotuv bo'yicha prognoz: xaridorlarni yo'qotmaslik uchun oldindan buyurtma bering.",
   },
   firstTitle: {
     ru: "Первые 7 дней · день {day}",
@@ -907,7 +907,7 @@ export const PANEL_TEXTS = {
     ru: "По кнопке ИИ читает разговоры без оплаты за 7 дней и называет до трёх причин с советом. Разбор недели один, деньги списываются с баланса ИИ один раз. Имена покупателей ИИ не видит.",
     kk: "Батырма бойынша ЖИ 7 күндегі төлемсіз сөйлесулерді оқып, кеңесімен бірге үш себепке дейін атайды. Апталық талдау біреу, ақша ЖИ балансынан бір рет алынады. ЖИ сатып алушылардың атын көрмейді.",
     en: "On request the AI reads the last 7 days of chats that ended without payment and names up to three reasons with a fix. One report per week, charged to the AI balance once. The AI doesn't see buyer names.",
-    uz: "Tugma bosilganda SI 7 kunlik toʻlovsiz suhbatlarni oʻqib, maslahat bilan uchtagacha sababni aytadi. Haftalik tahlil bitta, pul SI balansidan bir marta yechiladi. SI xaridorlar ismini koʻrmaydi.",
+    uz: "Tugma bosilganda SI 7 kunlik to'lovsiz suhbatlarni o'qib, maslahat bilan uchtagacha sababni aytadi. Haftalik tahlil bitta, pul SI balansidan bir marta yechiladi. SI xaridorlar ismini ko'rmaydi.",
   },
   lostRun: {
     ru: "Разобрать неделю",
@@ -919,7 +919,7 @@ export const PANEL_TEXTS = {
     ru: "Неделя с {week}: разговоров без оплаты — {n}.",
     kk: "{week} бастап апта: төлемсіз сөйлесулер — {n}.",
     en: "Week of {week}: {n} chats without payment.",
-    uz: "{week} dan hafta: toʻlovsiz suhbatlar — {n}.",
+    uz: "{week} dan hafta: to'lovsiz suhbatlar — {n}.",
   },
   lostFix: { ru: "что сделать", kk: "не істеу керек", en: "fix", uz: "nima qilish kerak" },
   lostNone: {
@@ -932,7 +932,7 @@ export const PANEL_TEXTS = {
     ru: "За 7 дней разговоров без оплаты нет.",
     kk: "7 күнде төлемсіз сөйлесу жоқ.",
     en: "No chats without payment in the last 7 days.",
-    uz: "7 kunda toʻlovsiz suhbat yoʻq.",
+    uz: "7 kunda to'lovsiz suhbat yo'q.",
   },
   lostWallet: {
     ru: "На балансе ИИ не хватает денег.",
@@ -944,7 +944,7 @@ export const PANEL_TEXTS = {
     ru: "ИИ-разбор пока выключен: модель не подключена.",
     kk: "ЖИ талдауы әзірге өшірулі: модель қосылмаған.",
     en: "AI analysis is off for now: the model isn't connected.",
-    uz: "SI tahlili hozircha oʻchirilgan: model ulanmagan.",
+    uz: "SI tahlili hozircha o'chirilgan: model ulanmagan.",
   },
   badChat: {
     ru: "Нужен id группы «-100…» или @имя",

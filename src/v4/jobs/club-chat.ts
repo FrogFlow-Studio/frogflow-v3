@@ -18,7 +18,7 @@ type Lang = "ru" | "kk" | "en" | "uz";
 const INVITE_TEXT: Record<Lang, string> = {
   ru: "Ваша ссылка в закрытый чат «{title}»: {link}\nСсылка одноразовая, действует 7 дней. Не пересылайте её.",
   kk: "«{title}» жабық чатына сілтемеңіз: {link}\nСілтеме бір реттік, 7 күн жарамды. Оны ешкімге жібермеңіз.",
-  en: "Your link to the private chat «{title}»: {link}\nThe link works once and for 7 days. Please don't forward it.",
+  en: "Your link to the private chat “{title}”: {link}\nThe link works once and for 7 days. Please don't forward it.",
   uz: "«{title}» yopiq chatiga havolangiz: {link}\nHavola bir martalik, 7 kun amal qiladi. Uni hech kimga yubormang.",
 };
 export const clubInviteText = (lang: Lang, title: string, link: string) =>

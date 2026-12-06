@@ -80,7 +80,7 @@ export const NO_REORDER: Record<CardLang, string> = {
   ru: "Оплаченных заказов у вас пока нет, повторять нечего. Вот каталог:",
   kk: "Сізде әзірге төленген тапсырыс жоқ, қайталайтын ештеңе жоқ. Міне, каталог:",
   en: "You have no paid orders yet, so there is nothing to repeat. Here is the catalog:",
-  uz: "Sizda hali toʻlangan buyurtma yoʻq, takrorlash uchun hech narsa yoʻq. Mana katalog:",
+  uz: "Sizda hali to'langan buyurtma yo'q, takrorlash uchun hech narsa yo'q. Mana katalog:",
 };
 
 /** Весь текст — просьба позвать человека. Слово внутри длинного вопроса не считается. */
@@ -177,7 +177,7 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
     ru: "Заказ №{no} уже оплачен — материал придёт сюда, второй раз платить не нужно.",
     kk: "№{no} тапсырыс төленген — материал осында келеді, қайта төлеудің қажеті жоқ.",
     en: "Order №{no} is already paid — the material will arrive here, no need to pay again.",
-    uz: "№{no} buyurtma toʻlangan — material shu yerga keladi, qayta toʻlash shart emas.",
+    uz: "№{no} buyurtma to'langan — material shu yerga keladi, qayta to'lash shart emas.",
   },
   fulfilled: {
     ru: "Этот материал у вас уже есть: заказ №{no} выдан — ссылка в сообщениях выше.",
@@ -212,5 +212,5 @@ export const RECEIPT_REPEAT: Record<CardLang, string> = {
   ru: "Этот чек уже получен. Если он за этот заказ — ждём проверки. Если за другой — продавец посмотрит и ответит.",
   kk: "Бұл чек бұрын келген. Осы тапсырыс үшін болса — тексеруді күтеміз. Басқа тапсырыс үшін болса — сатушы қарап, жауап береді.",
   en: "We already have this receipt. If it's for this order, it's being checked. If it's for another order, the seller will look and reply.",
-  uz: "Bu chek avval kelgan. Shu buyurtma uchun boʻlsa — tekshiruvni kutamiz. Boshqa buyurtma uchun boʻlsa — sotuvchi koʻrib, javob beradi.",
+  uz: "Bu chek avval kelgan. Shu buyurtma uchun bo'lsa — tekshiruvni kutamiz. Boshqa buyurtma uchun bo'lsa — sotuvchi ko'rib, javob beradi.",
 };
