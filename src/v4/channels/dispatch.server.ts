@@ -270,11 +270,17 @@ function chatOf(update: unknown): string | null {
   return id == null ? null : String(id);
 }
 
-/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
-async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
+/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, картинка не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
+export async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return undefined;
+    // Только картинка: страница ошибки или файл другого вида чеком не становится.
+    const type = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (type && !type.startsWith("image/")) {
+      await res.body?.cancel().catch(() => undefined);
+      return undefined;
+    }
     // Размер — до чтения тела: большое фото не тянем в память целиком.
     const size = Number(res.headers.get("content-length") ?? "0");
     if (size > 10 * 1024 * 1024) {
