@@ -64,6 +64,7 @@ const UNWIRED: Record<string, string> = {
   "src/app/admin/v4-notify-prefs.functions.ts": "этап 5",
   // розыгрыш (092): пересчёт выбора по зерну — сверка с v3 в тестах; страница итогов показывает зерно и хеш
   "src/v4/channels/buyer-texts.ts:PHRASES": "тест",
+  "src/v4/screens/panel-texts.ts:PANEL_PAGES": "тест",
   "src/v4/core/giveaways.ts:listHashOf": "тест",
   "src/v4/core/giveaways.ts:rankBuyers": "тест",
   // площадка: общий каталог магазинов — решение после выхода v4

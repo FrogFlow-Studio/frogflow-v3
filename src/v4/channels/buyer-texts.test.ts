@@ -28,7 +28,7 @@ describe("общие слова покупателя v4", () => {
         (f) =>
           !f.endsWith(".test.ts") &&
           !f.endsWith("buyer-texts.ts") &&
-          !f.endsWith(join("screens", "panel-texts.ts")),
+          !f.includes(join("screens", "panel-texts")),
       )
       .flatMap((f) => {
         const src = readFileSync(f, "utf8");
