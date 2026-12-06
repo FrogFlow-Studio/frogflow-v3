@@ -21,9 +21,15 @@ describe("отложенное до отдельного да", () => {
     }
   });
 
-  it("расписание Vercel без крона v4, ветка v4 не собирается, флаг не записывается", () => {
+  it("кроны v4 в расписании, ветка v4 не собирается, флаг не записывается", () => {
     const vercel = readFileSync("vercel.json", "utf8");
-    expect(vercel).not.toContain("/api/v4/cron");
+    // Кроны v4 в расписании: без магазинов served_by = "v4" они в базу не ходят (runV4Cron).
+    const v4Crons = (JSON.parse(vercel).crons as { path: string }[])
+      .map((c) => c.path)
+      .filter((p) => p.startsWith("/api/v4/cron/"))
+      .map((p) => p.slice("/api/v4/cron/".length))
+      .sort();
+    expect(v4Crons).toEqual(["jobs", "morning", "notify-digest", "notify-now", "tick", "vip-count"]);
     const git = JSON.parse(vercel).git.deploymentEnabled as Record<string, boolean>;
     expect(git["**"]).toBe(false);
     expect(git.master).toBe(true);

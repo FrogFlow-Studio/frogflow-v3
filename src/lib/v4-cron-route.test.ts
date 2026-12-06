@@ -28,6 +28,13 @@ vi.mock("@/config/env", () => ({
 vi.mock("@/lib/cron-auth", () => ({ isCronAuthorized: () => authorized }));
 vi.mock("@/lib/errors", () => ({ reportError: async () => undefined }));
 vi.mock("@/core/db/client.server", () => ({ serviceDb: () => ({}) }));
+const recorded: Array<{ job: string; ok: boolean; tenants: number }> = [];
+vi.mock("@/app/operator/cron-status.server", () => ({
+  recordCronRun: async (job: string, run: { ok: boolean; tenants: number }) => {
+    recorded.push({ job, ok: run.ok, tenants: run.tenants });
+  },
+  summarizeResults: (r: Record<string, unknown>) => JSON.stringify(r),
+}));
 vi.mock("@/core/tenant/resolve.server", () => ({
   tenantDirectory: async () => TENANTS,
   tenantContext: (t: unknown) => ({ tenant: t }),
@@ -50,6 +57,7 @@ const call = (job: string) =>
 beforeEach(() => {
   authorized = true;
   runs.length = 0;
+  recorded.length = 0;
 });
 
 describe("крон v4", () => {
@@ -71,5 +79,22 @@ describe("крон v4", () => {
   it("неизвестная задача — 404", async () => {
     expect((await call("vip")).status).toBe(404);
     expect(runs).toEqual([]);
+  });
+
+  it("запуск с магазинами v4 пишется в журнал кронов как v4-<задание>", async () => {
+    await call("tick");
+    expect(recorded).toEqual([{ job: "v4-tick", ok: true, tenants: 1 }]);
+  });
+});
+
+describe("магазины прохода крона v4", () => {
+  it("сбой настроек одного магазина не валит остальных", async () => {
+    const { shopsOf } = await import("@/app/v4/cron.server");
+    const t = (id: string) => tenant(id, "v4") as never;
+    const shops = await shopsOf([t("a"), t("b"), t("c")], async (x: { id: string }) => {
+      if (x.id === "b") throw new Error("settings down");
+      return { botId: x.id } as never;
+    });
+    expect(shops.map((s: { botId: string }) => s.botId)).toEqual(["a", "c"]);
   });
 });
