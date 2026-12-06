@@ -114,17 +114,6 @@ export function bundleCard(input: {
   };
 }
 
-const WON: Record<CardLang, string> = {
-  ru: "Вы выиграли розыгрыш «{title}». Напишите нам, и мы отправим приз.",
-  kk: "Сіз «{title}» ұтыс ойынында жеңімпаз атандыңыз. Бізге жазыңыз, жүлдені жібереміз.",
-  en: "You won the draw “{title}”. Message us and we will send the prize.",
-  uz: "Siz «{title}» o'yinida g'olib bo'ldingiz. Bizga yozing, sovg'ani yuboramiz.",
-};
-
-export function raffleWinnerText(title: string, lang?: string): string {
-  return WON[langOf(lang ?? "ru")].replace("{title}", title);
-}
-
 const STEP: Record<CardLang, string> = {
   ru: "Сделка перешла на шаг «{step}».",
   kk: "Мәміле «{step}» қадамына өтті.",

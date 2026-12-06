@@ -58,12 +58,12 @@ const UNWIRED: Record<string, string> = {
   // этап 5
   "src/app/admin/v4-friday.functions.ts": "этап 5",
   "src/app/admin/v4-wednesday.functions.ts": "этап 5",
-  // розыгрыш: в v4 не завести и не провести (073 выбирает первый заказ) — переносим систему v3
+  // розыгрыш (092): проверка выбора для страницы итогов покупателя — следующий шаг
+  "src/v4/core/giveaways.ts:listHashOf": "страница итогов",
+  "src/v4/core/giveaways.ts:rankBuyers": "страница итогов",
   // площадка: общий каталог магазинов — решение после выхода v4
-  "src/v4/core/platform.ts:enterGiveaway": "розыгрыш",
   "src/v4/core/platform.ts:marketProducts": "площадка",
   "src/v4/core/platform.ts:setMarketListing": "площадка",
-  "src/v4/seller/milestone.ts:raffleWinnerText": "розыгрыш",
   // ИИ
   "src/v4/seller/milestone.ts:dealStepText": "ИИ",
   "src/v4/agent/anthropic.server.ts": "ИИ",

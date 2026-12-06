@@ -502,6 +502,10 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
     to: "/admin/v4-promos",
     label: "nav.v4Promos",
   };
+  const giveaways: NavItem | false = shop.modules.giveaways === true && {
+    to: "/admin/v4-giveaways",
+    label: "nav.giveaways",
+  };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
   // Правила комментариев Instagram: DM шлёт автоматизация Zernio, вторую ступень — v4.
@@ -532,7 +536,11 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
         { id: "v4-today", label: "nav.today", items: [today] },
         { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
         { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
-        { id: "v4-growth", label: "nav.v4Growth", items: compact<NavItem>([growth, instagram]) },
+        {
+          id: "v4-growth",
+          label: "nav.v4Growth",
+          items: compact<NavItem>([growth, giveaways, instagram]),
+        },
         {
           id: "v4-settings",
           label: "nav.v4Settings",
@@ -554,7 +562,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
       {
         id: "v4-growth",
         label: "nav.v4Growth",
-        items: compact<NavItem>([growth, promos, instagram]),
+        items: compact<NavItem>([growth, promos, giveaways, instagram]),
       },
       {
         id: "v4-settings",

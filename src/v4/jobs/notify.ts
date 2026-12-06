@@ -127,6 +127,18 @@ const T = {
     en: "Order №{no} is awaiting payment: {due} left. If you have a question or changed your mind, message us here.",
     uz: "№{no} buyurtma to'lovni kutmoqda: qolgani {due}. Savolingiz bo'lsa yoki fikringiz o'zgargan bo'lsa, bizga shu yerda yozing.",
   },
+  giveawayWon: {
+    ru: "🎉 Вы выиграли розыгрыш «{title}»! Приз: {prize}. Напишите нам здесь, и мы договоримся о получении.",
+    kk: "🎉 Сіз «{title}» ұтыс ойынында жеңдіңіз! Жүлде: {prize}. Бізге осында жазыңыз, алу жолын келісеміз.",
+    en: "🎉 You won the giveaway “{title}”! Prize: {prize}. Message us here and we'll arrange how you get it.",
+    uz: "🎉 Siz «{title}» o'yinida g'olib bo'ldingiz! Sovg'a: {prize}. Bizga shu yerda yozing, olish tartibini kelishamiz.",
+  },
+  giveawayCode: {
+    ru: "Ваш промокод: {code} — скидка {percent}% на один заказ до {until}.",
+    kk: "Сіздің промокодыңыз: {code} — {until} дейін бір тапсырысқа {percent}% жеңілдік.",
+    en: "Your promo code: {code} — {percent}% off one order until {until}.",
+    uz: "Promokodingiz: {code} — {until} gacha bitta buyurtmaga {percent}% chegirma.",
+  },
 } satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
 
@@ -201,6 +213,22 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const due =
       `${(Number(n.params.due_minor ?? 0) / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
     return no ? T.payRemind[lang].replace("{no}", no).replace("{due}", due) : null;
+  }
+  if (n.kind === "giveaway_won") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    if (!title) return null;
+    const prize = typeof n.params.prize === "string" ? n.params.prize : "";
+    const won = T.giveawayWon[lang].replace("{title}", title).replace("{prize}", prize);
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    if (!code) return won;
+    const until =
+      typeof n.params.until === "string"
+        ? new Date(n.params.until).toLocaleDateString(LOCALE[lang])
+        : "";
+    return `${won}\n${T.giveawayCode[lang]
+      .replace("{code}", code)
+      .replace("{percent}", String(n.params.percent ?? ""))
+      .replace("{until}", until)}`;
   }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";

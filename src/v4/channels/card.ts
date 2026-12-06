@@ -482,3 +482,58 @@ export function lessonCard(input: { title: string; lessonId: string; lang?: stri
 export function voiceCard(lang?: string): ShopCard {
   return { screen: "catalog", text: VOICE[langOf(lang ?? "ru")], buttons: [] };
 }
+
+const GW: Record<"entered" | "already" | "closed" | "blocked" | "not_found", L> = {
+  entered: {
+    ru: "Вы участвуете в розыгрыше «{title}». Приз: {prize}. Итоги — после {date}, победителю придёт сообщение здесь.",
+    kk: "Сіз «{title}» ұтыс ойынына қатысып жатырсыз. Жүлде: {prize}. Қорытынды — {date} кейін, жеңімпазға осында хабарлама келеді.",
+    en: "You're in the giveaway “{title}”. Prize: {prize}. Results after {date}; the winner will get a message here.",
+    uz: "Siz «{title}» o'yinida qatnashyapsiz. Sovg'a: {prize}. Natijalar {date} dan keyin, g'olibga shu yerda xabar keladi.",
+  },
+  already: {
+    ru: "Вы уже участвуете в розыгрыше «{title}». Итоги — после {date}.",
+    kk: "Сіз «{title}» ұтыс ойынына қатысып жатырсыз. Қорытынды — {date} кейін.",
+    en: "You're already in the giveaway “{title}”. Results after {date}.",
+    uz: "Siz «{title}» o'yinida allaqachon qatnashyapsiz. Natijalar {date} dan keyin.",
+  },
+  closed: {
+    ru: "Приём участников в розыгрыше «{title}» закрыт.",
+    kk: "«{title}» ұтыс ойынына қатысушыларды қабылдау жабық.",
+    en: "Entries for the giveaway “{title}” are closed.",
+    uz: "«{title}» o'yiniga qatnashchilarni qabul qilish yopilgan.",
+  },
+  blocked: {
+    ru: "Участие в этом розыгрыше вам недоступно.",
+    kk: "Бұл ұтыс ойынына қатысу сізге қолжетімсіз.",
+    en: "You can't enter this giveaway.",
+    uz: "Bu o'yinda qatnashish siz uchun mavjud emas.",
+  },
+  not_found: {
+    ru: "Такого розыгрыша нет. Проверьте ссылку.",
+    kk: "Мұндай ұтыс ойыны жоқ. Сілтемені тексеріңіз.",
+    en: "There's no such giveaway. Check the link.",
+    uz: "Bunday o'yin yo'q. Havolani tekshiring.",
+  },
+};
+const GW_TERMS: L = { ru: "Условия", kk: "Шарттар", en: "Conditions", uz: "Shartlar" };
+const GW_LOCALE: L = { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" };
+
+/** Ответ на ссылку розыгрыша (t.me/<бот>?start=gw_<id>), 092. */
+export function giveawayCard(input: {
+  outcome: keyof typeof GW;
+  title?: string;
+  prize?: string;
+  conditions?: string;
+  endsAt?: string;
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  const date = input.endsAt ? new Date(input.endsAt).toLocaleDateString(GW_LOCALE[l]) : "";
+  let text = GW[input.outcome][l]
+    .replace("{title}", input.title ?? "")
+    .replace("{prize}", input.prize ?? "")
+    .replace("{date}", date);
+  if (input.outcome === "entered" && input.conditions)
+    text += `\n\n${GW_TERMS[l]}: ${input.conditions}`;
+  return { screen: "catalog", text, buttons: [] };
+}

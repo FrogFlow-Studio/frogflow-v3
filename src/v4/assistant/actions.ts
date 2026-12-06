@@ -24,6 +24,13 @@ import { createPromo, listPromos, setPromoActive } from "../core/promo";
 import { saveSellerSettings, sellerSettings } from "../seller/settings";
 import type { SellerProfile } from "../seller/prompt";
 import { setTracking } from "../core/tracking";
+import {
+  closeGiveaway,
+  drawGiveaway,
+  listGiveaways,
+  rerollGiveaway,
+  saveGiveaway,
+} from "../core/giveaways";
 
 /**
  * Действия помощника продавца (план 2А.4). Каждое — та же функция домена, что
@@ -37,6 +44,8 @@ import { setTracking } from "../core/tracking";
 /** То, что живёт за пределами базы (Telegram), подставляет вызывающий. */
 export type AssistantServices = {
   broadcast?: (input: { funnelId: string; runId: string }) => Promise<unknown>;
+  /** Telegram id сотрудников магазина: в розыгрыше они не побеждают. */
+  giveawayStaff?: () => Promise<string[]>;
 };
 
 export type ActionCtx = {
@@ -2119,22 +2128,129 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
-    name: "draw_raffle",
+    name: "list_giveaways",
     description:
-      "Один победитель розыгрыша. Повтор то же сообщение не шлёт. Участник без оплаченного заказа не побеждает, если условие — оплата.",
+      "Розыгрыши магазина: название, приз, срок, сколько участников, статус (open — идёт приём, closed — приём закрыт, drawn — победители выбраны) и победители. Ссылка участия: t.me/<бот>?start=gw_<id>.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    module: "giveaways",
+    run: async (ctx) => ({ ok: true, data: await listGiveaways(ctx.db, ctx.botId) }),
+  },
+  {
+    name: "create_giveaway",
+    description:
+      "Завести розыгрыш: название, приз, условия текстом, дата окончания приёма (ISO), число победителей 1–50. require_paid — участвует только покупатель с оплаченным заказом после старта. prize_promo_percent — победителю одноразовый промокод на столько процентов (0 — продавец свяжется сам).",
     input: {
       type: "object",
-      properties: { raffle_id: { type: "string" } },
-      required: ["raffle_id"],
+      properties: {
+        title: { type: "string" },
+        prize: { type: "string" },
+        conditions: { type: "string" },
+        ends_at: { type: "string" },
+        winners: { type: "integer" },
+        require_paid: { type: "boolean" },
+        prize_promo_percent: { type: "integer" },
+      },
+      required: ["title", "prize", "ends_at", "winners"],
     },
     minRole: "manager",
     write: true,
+    module: "giveaways",
     run: async (ctx, input) => {
-      const raffle = uuid(input.raffle_id);
-      if (!raffle) return { ok: false, reason: "bad_input" };
-      const rows = await ctx.db.call("draw_raffle", { p_bot_id: ctx.botId, p_raffle_id: raffle });
-      const winner = rows[0]?.draw_raffle;
-      return { ok: true, data: { winnerId: typeof winner === "string" ? winner : null } };
+      const title = str(input.title);
+      const prize = str(input.prize);
+      const endsAt = str(input.ends_at);
+      const winners = num(input.winners);
+      if (!title || !prize || !endsAt || winners == null || Number.isNaN(Date.parse(endsAt)))
+        return { ok: false, reason: "bad_input" };
+      const r = await saveGiveaway(
+        ctx.db,
+        ctx.botId,
+        {
+          title,
+          prize,
+          conditions: str(input.conditions) ?? "",
+          endsAt: new Date(endsAt).toISOString(),
+          winners,
+          requirePaid: input.require_paid === true,
+          prizePromoPercent: num(input.prize_promo_percent) ?? 0,
+        },
+        ctx.actor,
+      );
+      return r.ok ? { ok: true, data: { id: r.id } } : { ok: false, reason: r.reason };
+    },
+  },
+  {
+    name: "close_giveaway",
+    description: "Закрыть приём участников досрочно. Участие уже записанных остаётся.",
+    input: {
+      type: "object",
+      properties: { giveaway_id: { type: "string" } },
+      required: ["giveaway_id"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "giveaways",
+    run: async (ctx, input) => {
+      const id = uuid(input.giveaway_id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      return (await closeGiveaway(ctx.db, ctx.botId, id))
+        ? { ok: true, data: { closed: true } }
+        : { ok: false, reason: "not_open" };
+    },
+  },
+  {
+    name: "draw_giveaway",
+    description:
+      "Выбрать победителей, когда приём закрыт. Выбор честный и проверяемый (зерно и хеш списка в итоге), повтор итог не меняет. Победителям уходит сообщение и промокод, если он задан. Сотрудники и заблокированные не побеждают.",
+    input: {
+      type: "object",
+      properties: { giveaway_id: { type: "string" } },
+      required: ["giveaway_id"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "giveaways",
+    run: async (ctx, input) => {
+      const id = uuid(input.giveaway_id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      const staff = (await ctx.services?.giveawayStaff?.()) ?? [];
+      const r = await drawGiveaway(ctx.db, { botId: ctx.botId, id, staff });
+      return r.ok ? { ok: true, data: r.value } : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "reroll_giveaway",
+    description:
+      "Заменить победителя следующим по месту того же выбора (например, не вышел на связь). Причина обязательна и видна в итоге. Новому победителю уходит сообщение.",
+    input: {
+      type: "object",
+      properties: {
+        giveaway_id: { type: "string" },
+        buyer_id: { type: "string" },
+        reason: { type: "string" },
+      },
+      required: ["giveaway_id", "buyer_id", "reason"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "giveaways",
+    run: async (ctx, input) => {
+      const id = uuid(input.giveaway_id);
+      const buyer = uuid(input.buyer_id);
+      const reason = str(input.reason);
+      if (!id || !buyer || !reason) return { ok: false, reason: "bad_input" };
+      const staff = (await ctx.services?.giveawayStaff?.()) ?? [];
+      const r = await rerollGiveaway(ctx.db, {
+        botId: ctx.botId,
+        id,
+        buyerId: buyer,
+        reason,
+        staff,
+        by: ctx.actor,
+      });
+      return r.ok ? { ok: true, data: { replacement: r.value } } : { ok: false, reason: r.code };
     },
   },
   {

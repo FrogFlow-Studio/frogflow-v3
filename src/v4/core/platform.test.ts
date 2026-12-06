@@ -12,7 +12,6 @@ import {
   advanceFulfillment,
   completeLesson,
   cutoverDecision,
-  enterGiveaway,
   joinWaitlist,
   listProducts,
   marketProducts,
@@ -31,7 +30,6 @@ import {
 } from "./platform";
 
 const A = "aaaaaaaa-0000-4000-8000-0000000000a1";
-const GIVEAWAY = "cccccccc-0000-4000-8000-0000000000c3";
 
 let pg: PGlite;
 const svc = () => pgliteV4(pg);
@@ -214,8 +212,6 @@ describe("покупка, склад, школа, площадка и предп
     if (!listed.ok) throw new Error(listed.code);
     const found = await marketProducts(svc(), "Курс");
     expect(found.some((p) => p.productId === course.value)).toBe(true);
-    expect(await enterGiveaway(svc(), { botId: A, giveawayId: GIVEAWAY, buyerId })).toBe(true);
-    expect(await enterGiveaway(svc(), { botId: A, giveawayId: GIVEAWAY, buyerId })).toBe(false);
     const wait = await joinWaitlist(svc(), { botId: A, productId: course.value, buyerId });
     if (!wait.ok) throw new Error(wait.code);
     expect(wait.value).toBe(true);

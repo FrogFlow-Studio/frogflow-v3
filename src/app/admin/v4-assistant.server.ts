@@ -52,7 +52,10 @@ export async function askV4Assistant(
     text: input.text,
     lang: input.lang,
     modules: ctx.tenant.modules,
-    services: { broadcast: (b) => runV4Broadcast(ctx, b, { db }) },
+    services: {
+      broadcast: (b) => runV4Broadcast(ctx, b, { db }),
+      giveawayStaff: async () => (await import("./v4-giveaways.server")).giveawayStaff(ctx),
+    },
   });
   if (r.kind === "parked") return { state: "off" };
   if (r.kind === "no_access") return { state: "no_access" };

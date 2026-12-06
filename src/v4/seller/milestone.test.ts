@@ -9,14 +9,9 @@ import { createOrder, recordPayment } from "../core/money/money";
 import { buyerCardText } from "../screens/seller-day";
 import { laneOf } from "@/core/tenant/directory";
 import { pgliteV4, v4Db } from "../test/pg";
-import {
-  earnPoints,
-  bundleCard,
-  dealStepText,
-  profitByCurrency,
-  raffleWinnerText,
-  showProfit,
-} from "./milestone";
+import { NOTIFY_TEXTS, notificationLine } from "../jobs/notify";
+import { closeGiveaway, drawGiveaway, enterGiveaway, saveGiveaway } from "../core/giveaways";
+import { earnPoints, bundleCard, dealStepText, profitByCurrency, showProfit } from "./milestone";
 
 const A = "a1730000-0000-4000-8000-000000000001";
 const OTHER = "b1730000-0000-4000-8000-000000000002";
@@ -392,10 +387,27 @@ describe("сделка, розыгрыш, блокировка", () => {
     );
   });
 
-  it("розыгрыш: одно сообщение победителю, неоплаченный не побеждает, чужой магазин не в выборке", async () => {
+  it("розыгрыш: одно сообщение победителю, неоплаченный не побеждает, чужой магазин не видит", async () => {
     const pen = await product("Приз", 1_000);
     const paidWho = await buyer();
     const unpaid = await buyer();
+    const g = await saveGiveaway(
+      db(),
+      A,
+      {
+        title: "Весна",
+        prize: "Ручка",
+        endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        winners: 2,
+        requirePaid: true,
+      },
+      "seller",
+    );
+    if (!g.ok) throw new Error(g.reason);
+    for (const who of [paidWho, unpaid])
+      expect(await enterGiveaway(db(), { botId: A, giveawayId: g.id, buyerId: who })).toBe(
+        "entered",
+      );
     const paid = await createOrder(db(), {
       botId: A,
       buyerId: paidWho,
@@ -420,29 +432,94 @@ describe("сделка, розыгрыш, блокировка", () => {
       externalRef: "raffle-pay",
       by: "t",
     });
-    const made = await pg.query<{ id: string }>(
-      "insert into v4.raffles (bot_id, title, require_paid) values ($1, 'Весна', true) returning id",
+    expect(await closeGiveaway(db(), A, g.id)).toBe(true);
+    const [first, again] = await Promise.all([
+      drawGiveaway(db(), { botId: A, id: g.id, staff: [] }),
+      drawGiveaway(db(), { botId: A, id: g.id, staff: [] }),
+    ]);
+    if (!first.ok || !again.ok) throw new Error("draw");
+    expect(first.value.result.winners).toEqual([paidWho]);
+    expect(again.value.result.winners).toEqual([paidWho]);
+    const sent = await pg.query<{ n: string }>(
+      "select count(*)::text n from v4.notifications where bot_id = $1 and kind = 'giveaway_won'",
       [A],
     );
-    const raffle = made.rows[0]!.id;
-    const winner = await db().call("draw_raffle", { p_bot_id: A, p_raffle_id: raffle });
-    const again = await db().call("draw_raffle", { p_bot_id: A, p_raffle_id: raffle });
-    expect(String(winner[0]!.draw_raffle)).not.toBe(unpaid);
-    expect(winner[0]!.draw_raffle).toBeTruthy();
-    expect(again[0]!.draw_raffle).toBeNull();
-    const sent = [raffleWinnerText("Весна", "ru")];
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain("Весна");
-    for (const lang of ["kk", "en", "uz"] as const)
-      expect(raffleWinnerText("Весна", lang)).toContain("Весна");
+    expect(sent.rows[0]!.n).toBe("1");
     expect(laneOf("v2") === "v4").toBe(false);
-    const outsider = await db().call("draw_raffle", {
-      p_bot_id: "cccccccc-0000-4000-8000-000000000099",
-      p_raffle_id: raffle,
+    const outsider = await drawGiveaway(pgliteV4(pg, { botId: OTHER }), {
+      botId: OTHER,
+      id: g.id,
+      staff: [],
     });
-    expect(outsider[0]!.draw_raffle).toBeNull();
-    void OTHER;
-    void unpaid;
+    expect(outsider).toEqual({ ok: false, code: "bad_status" });
+  });
+
+  it("ссылка розыгрыша в боте: участие один раз, ответ на языке покупателя, без модуля — обычный /start", async () => {
+    const g = await saveGiveaway(
+      db(),
+      A,
+      {
+        title: "Лето",
+        prize: "Сертификат",
+        conditions: "Подписка на канал",
+        endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        winners: 1,
+      },
+      "seller",
+    );
+    if (!g.ok) throw new Error(g.reason);
+    const sent: string[] = [];
+    const start = (eventId: string, chatId: string, mods?: CheckoutShop["modules"]) =>
+      runShopHook(db(), {
+        botId: A,
+        shop: { ...shop, ...(mods ? { modules: mods } : {}) },
+        event: {
+          eventId,
+          channel: "telegram",
+          chatId,
+          tap: { kind: "start", payload: `gw_${g.id}` },
+        },
+        send: async (m) => {
+          sent.push(m.text);
+          return { outcome: "sent", messageId: "m1" };
+        },
+      });
+    await start("gw-1", "gw-chat", { giveaways: true });
+    expect(sent.at(-1)).toContain("Вы участвуете в розыгрыше «Лето»");
+    expect(sent.at(-1)).toContain("Подписка на канал");
+    await start("gw-2", "gw-chat", { giveaways: true });
+    expect(sent.at(-1)).toContain("уже участвуете");
+    await start("gw-3", "gw-other", { shop: true });
+    expect(sent.at(-1)).not.toContain("розыгрыш");
+    const entries = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.giveaway_entries where giveaway_id = $1",
+      [g.id],
+    );
+    expect(entries.rows[0]!.n).toBe(1);
+    const won = notificationLine(
+      {
+        id: 1,
+        botId: A,
+        audience: "buyer",
+        urgency: "now",
+        kind: "giveaway_won",
+        caseId: null,
+        orderId: null,
+        params: {
+          title: "Лето",
+          prize: "Сертификат",
+          code: "GW12AB34CD",
+          percent: 20,
+          until: "2026-12-31T00:00:00Z",
+        },
+      } as unknown as Parameters<typeof notificationLine>[0],
+      "ru",
+    );
+    expect(won).toContain("Вы выиграли розыгрыш «Лето»");
+    expect(won).toContain("GW12AB34CD");
+    expect(won).toContain("20%");
+    for (const lang of ["kk", "en", "uz"] as const)
+      expect(NOTIFY_TEXTS.giveawayWon[lang]).not.toBe(NOTIFY_TEXTS.giveawayWon.ru);
   });
 
   it("блок закрывает каталог, снятие открывает, история заказов на месте", async () => {

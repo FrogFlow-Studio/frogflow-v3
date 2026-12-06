@@ -374,19 +374,6 @@ export async function marketProducts(db: V4Db, query = ""): Promise<MarketProduc
   }));
 }
 
-export function enterGiveaway(
-  db: V4Db,
-  input: { botId: string; giveawayId: string; buyerId: string },
-): Promise<boolean> {
-  return db
-    .call("enter_giveaway", {
-      p_bot_id: input.botId,
-      p_giveaway_id: input.giveawayId,
-      p_buyer_id: input.buyerId,
-    })
-    .then((rows) => Boolean(cell(one(rows, "enter_giveaway"), "enter_giveaway")));
-}
-
 export function joinWaitlist(
   db: V4Db,
   input: { botId: string; productId: string; buyerId: string },

@@ -13,6 +13,7 @@ import { orderMoney, submitReceipt } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
 import { trackingOf } from "../core/tracking";
+import { enterGiveaway, giveawayFromStart, publicGiveaway } from "../core/giveaways";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
 import { productLinks, type RelatedProduct } from "../seller/product-links";
 import { localTitles } from "../seller/product-texts";
@@ -21,6 +22,7 @@ import {
   cartCard,
   catalogCard,
   foundCard,
+  giveawayCard,
   offerHeadLine,
   deliverPlan,
   orderCard,
@@ -1025,6 +1027,30 @@ async function startPayload(
       p_external_id: ref[1],
     });
     return null;
+  }
+  const giveawayId = giveawayFromStart(input.payload);
+  if (giveawayId) {
+    // Розыгрыш — модуль giveaways: без него метка только источник, обычный /start.
+    if (!moduleOn(input.shop.modules, "giveaways")) return null;
+    const outcome = await enterGiveaway(db, {
+      botId: input.botId,
+      giveawayId,
+      buyerId,
+      channel: input.channel,
+    });
+    const g = outcome === "not_found" ? null : await publicGiveaway(db, input.botId, giveawayId);
+    const lang = await spokenLang(db, input);
+    return show(
+      input.channel,
+      input.memory,
+      giveawayCard({
+        outcome,
+        lang,
+        ...(g
+          ? { title: g.title, prize: g.prize, conditions: g.conditions, endsAt: g.endsAt }
+          : {}),
+      }),
+    );
   }
   const product = /^p_([0-9a-f-]{36})$/i.exec(input.payload);
   if (product) return openProduct(db, { ...input, productId: product[1]!.toLowerCase() });
