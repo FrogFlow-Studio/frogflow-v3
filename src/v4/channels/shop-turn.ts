@@ -333,7 +333,10 @@ async function catalog(
   botId: string,
   channel: CardChannel,
   memory: ShopMemory,
+  /** Язык, если покупатель его ещё не выбрал: его язык или язык магазина (085, 9.11). */
+  spoken?: string,
 ): Promise<ShopTurnResult> {
+  const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
   const page = Math.min(memory.page, Math.max(products.length - 1, 0));
   memory.page = page;
@@ -346,7 +349,7 @@ async function catalog(
     db,
     botId,
     products.map((p) => p.id),
-    memory.draft.lang,
+    lang,
   );
   return show(
     channel,
@@ -354,7 +357,7 @@ async function catalog(
     catalogCard({
       items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
       page,
-      lang: memory.draft.lang ?? "ru",
+      lang: lang ?? "ru",
     }),
   );
 }
@@ -1101,7 +1104,7 @@ export async function shopTurn(
       const shown = fromLaunch(memory, run);
       if (shown) return shown;
     }
-    return catalog(db, input.botId, input.channel, memory);
+    return catalog(db, input.botId, input.channel, memory, lang);
   }
   if (input.tap.kind === "story") {
     const lang = await spokenLang(db, input);
@@ -1234,8 +1237,10 @@ export async function shopTurn(
     if (found) return found;
     // Direct: список был недавно, а покупатель написал словами — одна подсказка про
     // номер; дальше слова — продавцу (v3: Копилка 09.10, AATeach 12.10).
+    // Заказ уже открыт (ждём оплату или чек) — список устарел, слова идут продавцу.
     if (
       input.channel !== "telegram" &&
+      !memory.orderId &&
       memory.listedAt !== undefined &&
       !memory.listHinted &&
       (input.now ?? Date.now()) - memory.listedAt < LIST_HINT_MS

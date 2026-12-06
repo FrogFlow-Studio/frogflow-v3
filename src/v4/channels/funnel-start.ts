@@ -170,18 +170,9 @@ export async function startFunnel(
     : match(funnels, input.triggerKind, value);
   const lang = input.lang ?? "ru";
   const messageId = input.messageId ?? null;
-  if (!funnel) {
-    if (input.triggerKind !== "start") return none;
-    const card = await shopCard(db, {
-      botId: input.botId,
-      channel: input.channel,
-      chatId: input.chatId,
-      lang,
-      messageId,
-      productId: "",
-    });
-    return { taken: true, repeat: false, delivery: card?.delivery ?? null, offerId: null };
-  }
+  // Воронки на /start нет — каталог рисует ход магазина (catalog в shopTurn): там
+  // локальные названия, страница и отметка списка, по которой в Direct читается номер (9.1).
+  if (!funnel) return none;
   const closed =
     (input.channel === "instagram" || input.channel === "whatsapp") && !input.windowOpen;
   const action = stepAction({
