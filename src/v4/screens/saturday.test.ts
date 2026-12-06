@@ -68,8 +68,9 @@ describe("ворота 12 декабря", () => {
     expect(vercel.git.deploymentEnabled["**"]).toBe(false);
     expect((vercel.crons ?? []).some((c) => c.path === "/api/v4/cron/tick")).toBe(true);
     const points = readFileSync("src/v4/seller/milestone.ts", "utf8");
-    expect(points).toContain("loyalty_points = loyalty_points + $3");
-    expect(points).not.toContain("loyalty_points = $");
+    // Баллы — только прибавкой в книге баллов v4; public v4 не пишет (2.13).
+    expect(points).toContain("earn_order_points");
+    expect(points).not.toMatch(/update public\./i);
     const parked = readFileSync("src/v4/agent/model.ts", "utf8");
     expect(parked).toContain("v4:live_model_parked");
   });

@@ -221,7 +221,10 @@ describe("набор", () => {
 
   it("набор с товаром, снятым с продажи, или в чужой валюте заказа не создаёт (087)", async () => {
     const off = await product("Снятый", 1_000, 5);
-    await pg.query("update v4.products set status = 'archived', archived_at = now() where id = $1", [off]);
+    await pg.query(
+      "update v4.products set status = 'archived', archived_at = now() where id = $1",
+      [off],
+    );
     const who = await buyer();
     const saved = await db().call("save_bundle", {
       p_bot_id: A,

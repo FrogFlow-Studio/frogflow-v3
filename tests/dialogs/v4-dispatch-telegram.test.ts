@@ -96,7 +96,10 @@ vi.mock("@/v4/channels/shop-config.server", async (orig) => {
     }),
   };
 });
-vi.mock("@/v4/channels/pay-link.server", () => ({ v4PayLinker: async () => async () => null }));
+vi.mock("@/v4/channels/pay-link.server", () => ({
+  v4PayLinker: async () => async () => null,
+  v4GatewayReady: () => async () => false,
+}));
 vi.mock("@/core/tenant/resolve.server", () => ({
   tenantContext: (tenant: Tenant) => ({
     tenant,
