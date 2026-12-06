@@ -3,11 +3,12 @@ import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import type { Gateway } from "../core/platform";
-import { v4PaidFacts, type V4Paid } from "./gateway-facts";
+import { refersToV4Order, v4PaidFacts, type V4Paid } from "./gateway-facts";
 
 /**
- * Оплата магазина v4 после той же проверки подписи, что у v2. Фактов заказа
- * v4 нет — 200 без записи (числовой заказ v3 сюда не попадает). Схема не
+ * Оплата магазина v4 после той же проверки подписи, что у v2. Уведомление не
+ * о заказе v4 (числовой заказ v3, открытый до переезда) — "legacy": маршрут
+ * отдаёт его пути v3 с копией запроса, деньги доходят до заказа v3. Схема не
  * открыта — 503, шлюз повторит. Флаг обслуживания отсюда не пишется.
  */
 
@@ -18,11 +19,12 @@ export async function handleV4Gateway(
   request: Request,
   botId: string,
   tenant: Tenant,
-): Promise<Response> {
+): Promise<Response | "legacy"> {
   const { tenantContext } = await import("@/core/tenant/resolve.server");
   const ctx = tenantContext(tenant);
   const verified = await readVerified(kind, request, ctx);
   if (verified instanceof Response) return verified;
+  if (!refersToV4Order(kind, verified)) return "legacy";
   const { v4DbOf } = await import("@/app/admin/v4-today.server");
   try {
     await applyVerifiedGateway(v4DbOf(ctx), botId, kind, verified);

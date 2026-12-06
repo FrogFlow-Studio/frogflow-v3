@@ -215,3 +215,23 @@ describe("книга не получает неоплаченное", () => {
     expect((await ledger()).rows[0]!.n).toBeGreaterThanOrEqual(before + 2);
   });
 });
+
+describe("уведомление о заказе v4 или о старом заказе v3", () => {
+  const V4 = "0b6c5f9e-6a1d-4c39-9c61-2f1f0d3e5a10";
+  it("uuid заказа v4 — книга v4; числовой заказ v3 — путь v3", async () => {
+    const { refersToV4Order } = await import("./gateway-facts");
+    expect(refersToV4Order("prodamus", { order_num: V4, order_id: "123" })).toBe(true);
+    expect(refersToV4Order("prodamus", { order_num: "273", order_id: "991" })).toBe(false);
+    expect(refersToV4Order("kaspi", { invoice: { external_order_id: V4 } })).toBe(true);
+    expect(refersToV4Order("kaspi", { invoice: { external_order_id: "274" } })).toBe(false);
+    expect(refersToV4Order("stripe", { data: { object: { metadata: { v4_order_id: V4 } } } })).toBe(
+      true,
+    );
+    expect(refersToV4Order("stripe", { data: { object: { metadata: { order_id: "5" } } } })).toBe(
+      false,
+    );
+    expect(refersToV4Order("nowpayments", { order_id: "77" })).toBe(false);
+    expect(refersToV4Order("robokassa", { v4_order_id: null })).toBe(false);
+    expect(refersToV4Order("robokassa", { v4_order_id: V4 })).toBe(true);
+  });
+});

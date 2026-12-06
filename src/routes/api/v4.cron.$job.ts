@@ -23,7 +23,8 @@ export const Route = createFileRoute("/api/v4/cron/$job")({
         if (!isV4CronJob(params.job))
           return withNoStore(new Response("not found", { status: 404 }));
         const startedAt = Date.now();
-        const { recordCronRun, summarizeResults } = await import("@/app/operator/cron-status.server");
+        const { recordCronRun, summarizeResults } =
+          await import("@/app/operator/cron-status.server");
         const record = (ok: boolean, results: Record<string, unknown>, error: string | null) =>
           recordCronRun(`v4-${params.job}`, {
             at: new Date().toISOString(),

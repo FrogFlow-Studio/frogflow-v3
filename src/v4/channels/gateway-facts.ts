@@ -140,3 +140,27 @@ export function v4PaidFacts(kind: Gateway, payload: unknown): V4Paid | null {
   if (kind === "robokassa") return robokassa(payload);
   return null;
 }
+
+/**
+ * Уведомление относится к заказу v4 (в нём uuid заказа v4), независимо от статуса
+ * оплаты. Нет — это заказ v3, открытый до переезда магазина: его оплату принимает
+ * путь v3 (маршрут шлюза), а не книга v4 — иначе деньги покупателя не дошли бы до
+ * заказа (разбор 06.12, дыра 9).
+ */
+export function refersToV4Order(kind: Gateway, payload: unknown): boolean {
+  if (!payload || typeof payload !== "object") return false;
+  const p = payload as Record<string, unknown>;
+  if (kind === "stripe") {
+    const s = (p.data as { object?: { metadata?: { v4_order_id?: unknown } | null } } | undefined)
+      ?.object;
+    return uuid(s?.metadata?.v4_order_id) !== null;
+  }
+  if (kind === "prodamus") return [p.v4_order_id, p.order_num, p.order_id].some((v) => uuid(v));
+  if (kind === "kaspi" || kind === "apipay") {
+    const inv = (p.invoice ?? {}) as Record<string, unknown>;
+    return uuid(inv.v4_order_id) !== null || uuid(inv.external_order_id) !== null;
+  }
+  if (kind === "nowpayments") return uuid(p.order_id) !== null;
+  if (kind === "robokassa") return uuid(p.v4_order_id) !== null;
+  return false;
+}
