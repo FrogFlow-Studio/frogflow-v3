@@ -589,9 +589,13 @@ async function place(
   return orderFace(db, input.botId, input.channel, input.memory);
 }
 
+/** Сколько отмена закрыта, пока шлюз ещё не ответил. Дольше — только живая ссылка. */
+const PAY_LINK_HOLD_MS = 2 * 60_000;
+const ORDER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Ссылка шлюза по нажатию «Оплатить». Заказ закрыт, долга нет или способ —
- * перевод: ссылки нет. Каждое выданное — строка pay_links на сутки
+ * перевод: ссылки нет. Выданная ссылка — строка pay_links на сутки
  * (пока она живёт, покупатель сам заказ не отменит: деньги могут прийти).
  */
 async function payLinkFor(
@@ -607,13 +611,14 @@ async function payLinkFor(
   if (!money || !linker || !kind || kind === "transfer" || !(money.dueMinor > 0)) return null;
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
   if (status[0]?.order_status !== "open") return null;
-  // Ссылка держит отмену до выдачи URL (оплата не разойдётся с отменой). Шлюз ссылку
-  // не дал — снимаем её, иначе сутки нельзя отменить заказ и ввести промокод (054).
-  const linkId = (
+  // Пока шлюз отвечает, отмену держит короткий замок (2 минуты): обрыв между
+  // выдачей и снятием не запирает заказ на сутки (054, разбор 12.2). Сутки —
+  // только когда ссылка уже есть и покупатель её получит.
+  const holdId = (
     await db.call("issue_pay_link", {
       p_bot_id: botId,
       p_order_id: orderId,
-      p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      p_expires_at: new Date(Date.now() + PAY_LINK_HOLD_MS).toISOString(),
     })
   )[0]?.issue_pay_link;
   let url: string | null = null;
@@ -628,10 +633,21 @@ async function payLinkFor(
   } catch {
     url = null;
   }
-  if (!url && typeof linkId === "string") {
-    await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: linkId });
+  if (!url) {
+    if (typeof holdId === "string")
+      await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: holdId });
+    return null;
   }
-  return url;
+  const dayId = (
+    await db.call("issue_pay_link", {
+      p_bot_id: botId,
+      p_order_id: orderId,
+      p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    })
+  )[0]?.issue_pay_link;
+  if (typeof holdId === "string")
+    await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: holdId });
+  return typeof dayId === "string" ? url : null;
 }
 
 /**
@@ -1303,13 +1319,27 @@ export async function shopTurn(
     memory.askReceipt = true;
     return orderFace(db, input.botId, input.channel, memory);
   }
-  if (data === "paynow" && memory.orderId) {
+  const payOrder =
+    data === "paynow" ? memory.orderId : data.startsWith("paynow:") ? data.slice(7) : null;
+  if (payOrder && ORDER_UUID.test(payOrder)) {
+    // Счёт из чата несёт id заказа. Чужой id не переключает память и не держит отмену.
+    const buyerId = await buyerOf(db, input);
+    const own = await db.call("order_for_buyer", {
+      p_bot_id: input.botId,
+      p_order_id: payOrder,
+      p_buyer_id: buyerId,
+    });
+    if (own[0]?.order_for_buyer !== true)
+      return memory.orderId
+        ? orderFace(db, input.botId, input.channel, memory)
+        : catalog(db, input.botId, input.channel, memory);
+    memory.orderId = payOrder;
     return orderFace(
       db,
       input.botId,
       input.channel,
       memory,
-      await payLinkFor(db, input.botId, memory.orderId, input.payLink),
+      await payLinkFor(db, input.botId, payOrder, input.payLink),
     );
   }
   if (data === "human") {

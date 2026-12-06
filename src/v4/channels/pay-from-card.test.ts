@@ -6,6 +6,7 @@ import { verifyResultSignature } from "@/core/payments/robokassa";
 import type { RobokassaConfig } from "@/core/payments/robokassa";
 import { todayInTz } from "@/core/fulfillment/pure";
 import type { Tenant } from "@/core/tenant/types";
+import { createOrder } from "../core/money/money";
 import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
 import { NOTIFY_TEXTS } from "../jobs/notify";
 import { caseAction } from "../screens/actions";
@@ -482,5 +483,156 @@ describe("шлюз: кнопка «Оплатить» со ссылкой, оп�
       title: "Оплатить",
       url: "https://pay.example/1",
     });
+  });
+});
+
+describe("Stripe и NOWPayments: покупатель получает ссылку своего заказа", () => {
+  const S = "c7c7c7c7-0000-4000-8000-000000000413";
+  let product = "";
+
+  beforeAll(async () => {
+    await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [S]);
+    await pg.query(
+      `insert into v4.payment_methods (bot_id, kind, country, currency, details)
+       values ($1, 'stripe', 'KZ', 'KZT', ''), ($1, 'nowpayments', 'KZ', 'KZT', '')`,
+      [S],
+    );
+    product = (
+      await pg.query<{ id: string }>(
+        `insert into v4.products (bot_id, title, kind, base_price_minor, physical)
+         values ($1, 'Карта', 'file', 1500000, false) returning id`,
+        [S],
+      )
+    ).rows[0]!.id;
+  });
+
+  function gateway(which: "stripe" | "nowpayments", seen: { holdMs: number | null; body: string }) {
+    return payLinker(
+      { appUrl: "https://frogflow.tech", tenant: { id: S } },
+      {
+        robokassa: async () => ({ ready: false }),
+        prodamus: async () => ({ ready: false }),
+        kaspi: async () => ({ ready: false }),
+        stripe: async () =>
+          which === "stripe"
+            ? { ready: true, secretKey: "sk", webhookSecret: "wh" }
+            : { ready: false },
+        nowpayments: async () =>
+          which === "nowpayments" ? { ready: true, apiKey: "k", ipnSecret: "s" } : { ready: false },
+        fetch: (async (url: string, init?: RequestInit) => {
+          seen.body = String(init?.body ?? "");
+          const orderId =
+            which === "stripe"
+              ? new URLSearchParams(seen.body).get("metadata[v4_order_id]")
+              : (JSON.parse(seen.body) as { order_id?: string }).order_id;
+          const row = await pg.query<{ left_ms: number }>(
+            `select (extract(epoch from (expires_at - now())) * 1000)::int left_ms
+               from v4.pay_links where order_id = $1`,
+            [orderId],
+          );
+          seen.holdMs = row.rows[0]?.left_ms ?? null;
+          if (String(url).includes("stripe.com"))
+            return new Response(
+              JSON.stringify({ id: "cs_1", url: "https://checkout.stripe.com/c/cs_1" }),
+            );
+          return new Response(
+            JSON.stringify({ id: 77, invoice_url: "https://nowpayments.io/p/77" }),
+          );
+        }) as typeof fetch,
+      },
+    );
+  }
+
+  it("Stripe: в сообщении ссылка, пока шлюз думает замок короткий, потом на сутки", async () => {
+    const seen = { holdMs: null as number | null, body: "" };
+    const c = chat(S, await shopOf(S), "tg-stripe", gateway("stripe", seen));
+    await c.tap({ kind: "start" });
+    await c.press(`open:${product}`);
+    await c.press("lang:ru");
+    await c.press("country:KZ");
+    await c.press("pay:stripe");
+    const no = c.last().text.match(/№(\d+)/)![1]!;
+    await c.press("paynow");
+    expect(c.last().text).toContain(`№${no}`);
+    expect(c.last().urls[0]).toBe("https://checkout.stripe.com/c/cs_1");
+    expect(seen.holdMs).not.toBeNull();
+    expect(seen.holdMs!).toBeLessThan(3 * 60_000);
+    const orderId = new URLSearchParams(seen.body).get("metadata[v4_order_id]")!;
+    const left = await pg.query<{ n: number; left_h: number }>(
+      `select count(*)::int n,
+              (extract(epoch from (max(expires_at) - now())) / 3600)::int left_h
+         from v4.pay_links where order_id = $1`,
+      [orderId],
+    );
+    expect(left.rows[0]!.n).toBe(1);
+    expect(left.rows[0]!.left_h).toBeGreaterThanOrEqual(23);
+    expect(c.last().data).not.toContain("cancel");
+  });
+
+  it("NOWPayments: в сообщении ссылка, в счёте uuid заказа v4", async () => {
+    const seen = { holdMs: null as number | null, body: "" };
+    const c = chat(S, await shopOf(S), "tg-crypto", gateway("nowpayments", seen));
+    await c.tap({ kind: "start" });
+    await c.press(`open:${product}`);
+    await c.press("lang:ru");
+    await c.press("country:KZ");
+    await c.press("pay:nowpayments");
+    await c.press("paynow");
+    expect(c.last().text).toMatch(/№\d+/);
+    expect(c.last().urls[0]).toBe("https://nowpayments.io/p/77");
+    const orderId = (JSON.parse(seen.body) as { order_id: string }).order_id;
+    expect(orderId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(c.last().text).toContain("№");
+    const row = await pg.query<{ id: string }>("select id from v4.orders where id = $1", [orderId]);
+    expect(row.rows).toHaveLength(1);
+  });
+
+  it("кнопка счёта с id другого своего заказа платит его; чужой заказ не запирает", async () => {
+    const seen = { holdMs: null as number | null, body: "" };
+    const c = chat(S, await shopOf(S), "tg-invoice", gateway("stripe", seen));
+    await c.tap({ kind: "start" });
+    await c.press(`open:${product}`);
+    await c.press("lang:ru");
+    await c.press("country:KZ");
+    await c.press("pay:stripe");
+    const buyer = (
+      await pg.query<{ id: string }>(
+        "select buyer_id id from v4.buyer_channels where bot_id = $1 and external_id = 'tg-invoice'",
+        [S],
+      )
+    ).rows[0]!.id;
+    const second = await createOrder(pgliteV4(pg, { botId: S }), {
+      botId: S,
+      buyerId: buyer,
+      country: "KZ",
+      productIds: [product],
+      by: "seller",
+    });
+    if (!second.ok) throw new Error(second.code);
+    await pg.query("update v4.orders set pay_kind = 'stripe' where id = $1", [second.value.id]);
+    await c.press(`paynow:${second.value.id}`);
+    expect(c.last().text).toContain(`№${second.value.no}`);
+    expect(c.last().urls[0]).toBe("https://checkout.stripe.com/c/cs_1");
+    expect(new URLSearchParams(seen.body).get("metadata[v4_order_id]")).toBe(second.value.id);
+
+    const other = (
+      await pg.query<{ id: string }>("insert into v4.buyers (bot_id) values ($1) returning id", [S])
+    ).rows[0]!.id;
+    const foreign = await createOrder(pgliteV4(pg, { botId: S }), {
+      botId: S,
+      buyerId: other,
+      country: "KZ",
+      productIds: [product],
+      by: "seller",
+    });
+    if (!foreign.ok) throw new Error(foreign.code);
+    await c.press(`paynow:${foreign.value.id}`);
+    expect(c.last().text).toContain(`№${second.value.no}`);
+    expect(c.last().text).not.toContain(`№${foreign.value.no}`);
+    const locked = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.pay_links where order_id = $1",
+      [foreign.value.id],
+    );
+    expect(locked.rows[0]!.n).toBe(0);
   });
 });

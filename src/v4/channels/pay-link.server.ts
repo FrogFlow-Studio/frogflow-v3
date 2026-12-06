@@ -1,7 +1,9 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { KaspiApipayConfig } from "@/core/payments/kaspi-apipay";
+import type { NowPaymentsConfig } from "@/core/payments/nowpayments";
 import type { ProdamusConfig } from "@/core/payments/prodamus";
 import type { RobokassaConfig } from "@/core/payments/robokassa";
+import type { StripeConfig } from "@/core/payments/stripe";
 import type { PayLinker } from "./shop-turn";
 
 /**
@@ -23,6 +25,8 @@ export type PayLinkDeps = {
   robokassa: (currency: string) => Promise<Ready<RobokassaConfig>>;
   prodamus: (currency: string) => Promise<Ready<ProdamusConfig>>;
   kaspi: (currency: string) => Promise<Ready<KaspiApipayConfig>>;
+  stripe?: () => Promise<Ready<StripeConfig>>;
+  nowpayments?: () => Promise<Ready<NowPaymentsConfig>>;
   fetch?: typeof fetch;
 };
 
@@ -76,6 +80,45 @@ export function payLinker(
       );
       return link.ok ? link.url : null;
     }
+    if (order.kind === "stripe") {
+      const cfg = await deps.stripe?.();
+      if (!cfg?.ready) return null;
+      const { createCheckoutSession } = await import("@/core/payments/stripe");
+      const session = await createCheckoutSession(
+        cfg,
+        {
+          amount,
+          currency: order.currency,
+          orderId: order.no,
+          botId,
+          description,
+          successUrl: ctx.appUrl,
+          cancelUrl: ctx.appUrl,
+          v4OrderId: order.orderId,
+        },
+        deps.fetch,
+      );
+      return session.ok ? session.url : null;
+    }
+    if (order.kind === "nowpayments") {
+      const cfg = await deps.nowpayments?.();
+      if (!cfg?.ready) return null;
+      const { createInvoice } = await import("@/core/payments/nowpayments");
+      const invoice = await createInvoice(
+        cfg,
+        {
+          amount,
+          currency: order.currency,
+          orderId: order.orderId,
+          description,
+          ipnUrl: `${ctx.appUrl}/api/nowpayments/${botId}`,
+          successUrl: ctx.appUrl,
+          cancelUrl: ctx.appUrl,
+        },
+        deps.fetch,
+      );
+      return invoice.ok ? invoice.url : null;
+    }
     return null;
   };
 }
@@ -87,5 +130,7 @@ export async function v4PayLinker(ctx: TenantContext): Promise<PayLinker> {
     robokassa: (c) => pay.robokassaFor(ctx, c) as Promise<Ready<RobokassaConfig>>,
     prodamus: (c) => pay.prodamusFor(ctx, c) as Promise<Ready<ProdamusConfig>>,
     kaspi: (c) => pay.kaspiApipayFor(ctx, c) as Promise<Ready<KaspiApipayConfig>>,
+    stripe: () => pay.stripeFor(ctx) as Promise<Ready<StripeConfig>>,
+    nowpayments: () => pay.nowpaymentsFor(ctx) as Promise<Ready<NowPaymentsConfig>>,
   });
 }

@@ -165,9 +165,9 @@ describe("счёт в чат", () => {
     expect(rows.rows[0]!.n).toBe(1);
     for (const lang of ["kk", "en", "uz"] as const)
       expect(
-        invoiceCard({ amountMinor: 100, currency: "KZT", orderId: order.value.id, lang }).buttons[0]
-          ?.label,
-      ).toBeTruthy();
+        invoiceCard({ amountMinor: 100, currency: "KZT", orderId: order.value.id, lang })
+          .buttons[0],
+      ).toMatchObject({ label: expect.any(String), data: `paynow:${order.value.id}` });
     await pg.query(
       "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, 'telegram', '+77001112233', $2), ($1, 'instagram', '@anna', $2)",
       [A, buyer],

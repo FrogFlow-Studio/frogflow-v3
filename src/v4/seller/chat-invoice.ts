@@ -34,7 +34,7 @@ export function invoiceCard(input: {
   return {
     screen: "order",
     text: `${TITLE[l]}\n${money}`,
-    buttons: [{ label: PAY[l], data: "paynow" }],
+    buttons: [{ label: PAY[l], data: `paynow:${input.orderId}` }],
   };
 }
 
