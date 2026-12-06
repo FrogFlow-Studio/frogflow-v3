@@ -1,5 +1,6 @@
 import type { V4Db } from "../core/db";
 import type { CardLang } from "../channels/card";
+import { BUY } from "../channels/phrases";
 
 /**
  * Дыры вехи 1. Прибыль не складывает валюты и не попадает в карточку покупателя.
@@ -61,12 +62,6 @@ export async function buyerIsBlocked(db: V4Db, botId: string, buyerId: string): 
   return typeof reason === "string" && reason.length > 0;
 }
 
-const BUY: Record<CardLang, string> = {
-  ru: "Купить",
-  kk: "Сатып алу",
-  en: "Buy",
-  uz: "Sotib olish",
-};
 const PRICE: Record<CardLang, string> = {
   ru: "Цена набора",
   kk: "Жинақ бағасы",

@@ -7,6 +7,7 @@ import type { ModuleKey } from "@/core/modules/registry";
 
 import type { CardButton, CardLang, ShopCard } from "./card";
 import { CARD_LANGS } from "./card";
+import { BACK, HUMAN } from "./phrases";
 
 export type CheckoutDraft = {
   lang: CardLang | null;
@@ -180,8 +181,8 @@ const TEXT: Record<CardLang, Phrase> = {
     morning: "Утро",
     day: "День",
     evening: "Вечер",
-    human: "Человек",
-    back: "Назад",
+    human: HUMAN.ru,
+    back: BACK.ru,
     done: "Дальше к оплате",
   },
   kk: {
@@ -201,8 +202,8 @@ const TEXT: Record<CardLang, Phrase> = {
     morning: "Таң",
     day: "Күн",
     evening: "Кеш",
-    human: "Адам",
-    back: "Артқа",
+    human: HUMAN.kk,
+    back: BACK.kk,
     done: "Төлемге",
   },
   en: {
@@ -222,8 +223,8 @@ const TEXT: Record<CardLang, Phrase> = {
     morning: "Morning",
     day: "Day",
     evening: "Evening",
-    human: "Person",
-    back: "Back",
+    human: HUMAN.en,
+    back: BACK.en,
     done: "Continue to payment",
   },
   uz: {
@@ -243,8 +244,8 @@ const TEXT: Record<CardLang, Phrase> = {
     morning: "Ertalab",
     day: "Kun",
     evening: "Kechqurun",
-    human: "Odam",
-    back: "Orqaga",
+    human: HUMAN.uz,
+    back: BACK.uz,
     done: "To'lovga",
   },
 };

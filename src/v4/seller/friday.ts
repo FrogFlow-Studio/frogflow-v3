@@ -1,6 +1,7 @@
 import type { V4Db } from "../core/db";
 import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
+import { DEPOSIT, PAID } from "../channels/phrases";
 
 /**
  * Пятница: сертификат, реферал, задаток, рассрочка, фото упаковки, видео,
@@ -17,8 +18,6 @@ const GIFT: L = {
   en: "Certificate {code}: face {face}, balance {left}",
   uz: "Sertifikat {code}: nominal {face}, qoldiq {left}",
 };
-const DEPOSIT: L = { ru: "Задаток", kk: "Депозит", en: "Deposit", uz: "Depozit" };
-const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
 const LEFT: L = { ru: "Остаток", kk: "Қалдық", en: "Left", uz: "Qoldiq" };
 
 const money = (minor: number, currency: string) => `${(minor / 100).toFixed(2)} ${currency}`;

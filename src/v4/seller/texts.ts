@@ -1,3 +1,4 @@
+import { BUY } from "../channels/phrases";
 /** Строки покупателю, которые бот говорит без модели. 4 языка (CLAUDE.md). */
 
 export const BUYER_LANGS = ["ru", "kk", "en", "uz"] as const;
@@ -56,7 +57,7 @@ export const TEXTS = {
     en: "I couldn’t make out the voice message. Could you please type it?",
     uz: "Ovozli xabarni tushunib bo'lmadi. Iltimos, matn bilan yozing.",
   },
-  buy: { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" },
+  buy: BUY,
   /** Кнопка одного предложения на несколько товаров. */
   buyAll: {
     ru: "Купить всё",

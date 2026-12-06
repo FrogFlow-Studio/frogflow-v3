@@ -1,4 +1,5 @@
 import type { AdaptResult } from "./adapt";
+import { BUY, OPEN } from "./phrases";
 
 /**
  * Что отправить покупателю после разбора. Одна отправка: обрыв и «неизвестно»
@@ -48,20 +49,6 @@ export type Outbound = {
   editMessageId?: string;
 };
 
-const BUY: Record<string, string> = {
-  ru: "Купить",
-  kk: "Сатып алу",
-  en: "Buy",
-  uz: "Sotib olish",
-};
-
-const OPEN: Record<string, string> = {
-  ru: "Открыть",
-  kk: "Ашу",
-  en: "Open",
-  uz: "Ochish",
-};
-
 const TAKEN: Record<string, string> = {
   ru: "Заказ принят",
   kk: "Тапсырыс қабылданды",
@@ -81,14 +68,15 @@ export function outboundOf(
   lang = "ru",
   shopBase?: string,
 ): Outbound | null {
-  const buy = BUY[lang] ?? "Купить";
+  const l = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
+  const buy = BUY[l];
   const taken = TAKEN[lang] ?? "Заказ принят";
   if (result.kind === "offer") {
     const title = result.title || buy;
     const open =
       shopBase && result.productId
         ? {
-            label: OPEN[lang] ?? "Открыть",
+            label: OPEN[l],
             data: `offer:${result.offerId}`,
             webAppUrl: `${shopBase.replace(/\/$/, "")}/p/${result.productId}?offer=${result.offerId}`,
           }

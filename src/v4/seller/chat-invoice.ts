@@ -4,6 +4,7 @@ import { recordPayment } from "../core/money/money";
 import type { LedgerMethod } from "../core/money/money";
 import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
+import { PAID } from "../channels/phrases";
 
 /**
  * Счёт в чат (среда): карточка с суммой и «Оплатить». Это не «отправить товар».
@@ -18,7 +19,6 @@ const TITLE: L = {
   uz: "To'lov hisobi",
 };
 const PAY: L = { ru: "Оплатить", kk: "Төлеу", en: "Pay", uz: "To'lash" };
-const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
 
 const langOf = (lang?: string): CardLang =>
   lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";

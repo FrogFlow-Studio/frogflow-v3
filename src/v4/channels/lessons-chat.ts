@@ -1,5 +1,6 @@
 import type { V4Db } from "../core/db";
 import type { CardButton, CardChannel, CardLang, ShopCard } from "./card";
+import { CATALOG } from "./phrases";
 
 /**
  * Уроки в чате бота (069): «уроки» — список уроков ученика по живым доступам,
@@ -89,7 +90,6 @@ const FULL: L = {
   en: "Full text",
   uz: "Toʻliq matn",
 };
-const CART: L = { ru: "Каталог", kk: "Каталог", en: "Catalog", uz: "Katalog" };
 
 const WORDS = new Set([
   "уроки",
@@ -176,7 +176,11 @@ export async function completeFromChat(
 /** Список: по курсам, у каждого урока отметка; кнопки — открытые непройденные сначала. */
 export function lessonsCard(lessons: BuyerLesson[], lang: CardLang, tz?: string): ShopCard {
   if (!lessons.length)
-    return { screen: "catalog", text: NONE[lang], buttons: [{ label: CART[lang], data: "cart" }] };
+    return {
+      screen: "catalog",
+      text: NONE[lang],
+      buttons: [{ label: CATALOG[lang], data: "cart" }],
+    };
   const lines = [MINE[lang]];
   let course = "";
   for (const l of lessons) {

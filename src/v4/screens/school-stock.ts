@@ -1,5 +1,6 @@
 import type { CardButton, CardLang, Delivery, ShopCard } from "../channels/card";
 import { CARD_LANGS, lessonCard, orderCard } from "../channels/card";
+import { BUY } from "../channels/phrases";
 
 /**
  * Школа и склад: карточки, которые видят ученик и продавец.
@@ -42,7 +43,6 @@ const BACK: L = {
   en: "Back in stock",
   uz: "Yana bor",
 };
-const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
 const PHOTO: L = { ru: "Фото", kk: "Сурет", en: "Photo", uz: "Foto" };
 const AGREE: L = { ru: "Подходит", kk: "Сәйкес", en: "Looks right", uz: "To'g'ri" };
 const REDO: L = { ru: "Переснять", kk: "Қайта түсіру", en: "Retake", uz: "Qayta" };

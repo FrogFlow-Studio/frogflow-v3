@@ -6,6 +6,7 @@
 
 import type { PromoRefusal } from "../core/promo";
 import { trackingLines, type Tracking } from "../core/tracking";
+import { BACK, BUY, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./phrases";
 
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
 export type CardLang = (typeof CARD_LANGS)[number];
@@ -33,9 +34,6 @@ export type Delivery =
 
 type L = Record<CardLang, string>;
 
-const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
-const BACK: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
-const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
 const TOTAL: L = { ru: "Итого", kk: "Барлығы", en: "Total", uz: "Jami" };
 const MANY: L = {
   ru: "Несколько товаров — напишите номера через запятую: 1, 3",
@@ -44,8 +42,6 @@ const MANY: L = {
   uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
 };
 const NEXT: L = { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" };
-const PREV: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
-const HUMAN: L = { ru: "Человек", kk: "Адам", en: "Person", uz: "Odam" };
 const VOICE: L = {
   ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
   kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",
@@ -172,9 +168,6 @@ const LINK_FAILED: L = {
   uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
 };
 
-const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
-const DEPOSIT: L = { ru: "Задаток", kk: "Алдын ала төлем", en: "Deposit", uz: "Oldindan to'lov" };
-const UNPAID: L = { ru: "Не оплачено", kk: "Төленбеген", en: "Unpaid", uz: "To'lanmagan" };
 const OVER: L = { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" };
 const DUE: L = {
   ru: "Осталось оплатить",
@@ -326,7 +319,7 @@ export function catalogCard(input: {
   const page = Math.max(0, input.page);
   const item = input.items[page];
   const buttons: CardButton[] = [];
-  if (page > 0) buttons.push({ label: PREV[l], data: `nav:${page - 1}` });
+  if (page > 0) buttons.push({ label: BACK[l], data: `nav:${page - 1}` });
   if (item) buttons.push({ label: item.title, data: `open:${item.id}` });
   if (page + 1 < input.items.length) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
   const title = item ? item.title : "—";
