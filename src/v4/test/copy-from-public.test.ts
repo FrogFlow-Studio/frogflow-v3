@@ -16,6 +16,8 @@ const P1 = "11111111-0000-4000-8000-000000000001";
 const P2 = "11111111-0000-4000-8000-000000000002";
 const V1 = "22222222-0000-4000-8000-000000000001";
 const T1 = "33333333-0000-4000-8000-000000000001";
+const P3 = "11111111-0000-4000-8000-000000000003";
+const P4 = "11111111-0000-4000-8000-000000000004";
 let pg: PGlite;
 type Report = {
   copied: Record<string, number>;
@@ -34,7 +36,11 @@ beforeAll(async () => {
       first_name text, last_name text, language_code text, email text, loyalty_points integer,
       zernio_conversation_id text, zernio_account_id text, created_at timestamptz default now());
     create table public.products (id uuid primary key, bot_id uuid, name text, price numeric, currency text,
-      is_active boolean, country_prices jsonb, created_at timestamptz default now());
+      is_active boolean, country_prices jsonb, created_at timestamptz default now(), description text,
+      fulfillment_kind text default 'digital', stock_quantity integer);
+    create table public.product_images (id uuid primary key default gen_random_uuid(), bot_id uuid,
+      product_id uuid, image_path text, sort_order integer, created_at timestamptz default now());
+    create table public.categories (id uuid primary key default gen_random_uuid(), bot_id uuid, name text);
     create table public.product_variants (id uuid primary key, bot_id uuid, product_id uuid, name text,
       price numeric, sort_order integer);
     create table public.product_material_files (id uuid primary key default gen_random_uuid(), bot_id uuid,
@@ -74,6 +80,18 @@ beforeAll(async () => {
       ($2, $3, 'Старый курс', 900, 'KZT', false, null)`,
     [P1, P2, BOT],
   );
+  await pg.query(
+    `insert into public.products (id, bot_id, name, price, currency, is_active, description, fulfillment_kind, stock_quantity) values
+      ($1, $3, 'Свеча', 4000, 'KZT', true, 'Соевый воск, 40 часов', 'physical', 7),
+      ($2, $3, 'Курс в долларах', 20, 'USD', true, null, 'digital', null)`,
+    [P3, P4, BOT],
+  );
+  await pg.query(
+    `insert into public.product_images (bot_id, product_id, image_path, sort_order) values
+      ($1, $2, 'candle-2.jpg', 2), ($1, $2, 'candle-1.jpg', 1)`,
+    [BOT, P3],
+  );
+  await pg.query("insert into public.categories (bot_id, name) values ($1, 'Свечи')", [BOT]);
   await pg.query(
     "insert into public.product_variants values ($1, $2, $3, '5 класс', 1700, 1), (gen_random_uuid(), $2, $3, ' ', 1, 2)",
     [V1, BOT, P1],
@@ -124,7 +142,7 @@ describe("copy_from_public", () => {
       buyers: 3,
       channels: 3,
       points_balances: 1,
-      products: 2,
+      products: 3,
       variants: 1,
       country_prices: 1,
       files: 3,
@@ -132,13 +150,15 @@ describe("copy_from_public", () => {
       clubs: 1,
       club_access: 2,
       file_access: 2,
+      stock: 1,
     });
     expect(r.order_counter).toBe(274);
     expect(r.not_copied).toEqual({
       open_orders: 1,
       vip_not_active: 2,
       items_without_product: 1,
-      products_not_kzt: 0,
+      products_other_currency: 1,
+      categories: 1,
       users_without_key: 1,
     });
     expect(r.v4_totals.points_migrated).toBe(r.v4_totals.points_in_v3);
@@ -147,7 +167,41 @@ describe("copy_from_public", () => {
   it("повторный запуск ничего не дублирует", async () => {
     const r = await copy();
     expect(Object.values(r.copied).every((n) => n === 0)).toBe(true);
-    expect(r.v4_totals).toMatchObject({ buyers: 4, products: 4, access: 4 });
+    expect(r.v4_totals).toMatchObject({ buyers: 4, products: 5, access: 4 });
+  });
+
+  it("описание, фото по порядку, физический товар и остаток склада", async () => {
+    const rows = (
+      await pg.query<{
+        description: string;
+        photo_paths: string[];
+        physical: boolean;
+        track_stock: boolean;
+      }>("select description, photo_paths, physical, track_stock from v4.products where id = $1", [
+        P3,
+      ])
+    ).rows;
+    expect(rows).toEqual([
+      {
+        description: "Соевый воск, 40 часов",
+        photo_paths: ["candle-1.jpg", "candle-2.jpg"],
+        physical: true,
+        track_stock: true,
+      },
+    ]);
+    const stock = (
+      await pg.query<{ n: number }>(
+        "select sum(delta)::int n from v4.stock_moves where bot_id = $1 and product_id = $2",
+        [BOT, P3],
+      )
+    ).rows[0]!.n;
+    expect(stock).toBe(7);
+    const digital = (
+      await pg.query<{ physical: boolean }>("select physical from v4.products where id = $1", [P1])
+    ).rows[0]!;
+    expect(digital.physical).toBe(false);
+    const usd = await pg.query("select 1 from v4.products where id = $1", [P4]);
+    expect(usd.rows).toEqual([]);
   });
 
   it("цены, файлы по языку, вариант и часовой пояс как в v3", async () => {
