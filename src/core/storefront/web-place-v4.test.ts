@@ -20,7 +20,7 @@ describe("корзина сайта → заказ v4", () => {
  * Промокод и подарок с сайта для магазина v4 (разбор 06.12, дыра 16): раньше
  * они молча терялись. Настоящий Postgres, роль магазина.
  */
-const A = "aaaaaaaa-0000-4000-8000-0000000000we";
+const A = "aaaaaaaa-0000-4000-8000-0000000000ee";
 let pg: PGlite;
 const db = () => pgliteV4(pg, { botId: A });
 let product: string;
