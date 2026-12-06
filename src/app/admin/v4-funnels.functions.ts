@@ -24,7 +24,7 @@ export const v4BroadcastFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await (
       await import("@/app/auth/guards.server")
-    ).requireAdminRole("manager", { v4: true });
+    ).requireAdminModule("broadcasts", "manager", { v4: true });
     const { runV4Broadcast } = await import("./v4-funnels.server");
     return runV4Broadcast(ctx, data);
   });

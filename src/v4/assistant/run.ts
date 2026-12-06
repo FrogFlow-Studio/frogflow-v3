@@ -1,3 +1,4 @@
+import type { ModuleKey } from "@/core/modules/registry";
 import type { AdminRole } from "@/core/auth/roles";
 import type { V4Db } from "../core/db";
 import { isParkedModel, type AgentModel, type ToolCall } from "../agent/model";
@@ -8,6 +9,7 @@ import {
   type ActionCtx,
   type AssistantAction,
   type AssistantServices,
+  moduleClosed,
 } from "./actions";
 import { historyMessages, refusalOf, toolLoop } from "./loop";
 
@@ -43,7 +45,7 @@ export type AssistantInput = {
   sleep?: (ms: number) => Promise<void>;
   services?: AssistantServices;
   /** Модули магазина (школа — только с модулем курсов). */
-  modules?: { courses?: boolean };
+  modules?: Partial<Record<ModuleKey, boolean>>;
 };
 
 export type AssistantResult =
@@ -225,7 +227,9 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
         done.push({ name: action.name, ok: false });
         return { ok: false, reason: "needs_confirmation" };
       }
-      const out = await action.run(ctx, tc.input ?? {}).catch(refusalOf);
+      const out = moduleClosed(action, ctx)
+        ? { ok: false as const, reason: "module_off" }
+        : await action.run(ctx, tc.input ?? {}).catch(refusalOf);
       done.push({ name: action.name, ok: out.ok });
       if (action.write) {
         await db.call("assistant_note", {
@@ -313,12 +317,16 @@ async function runConfirmed(
   p: { id: number; request: string; action: string; input: Record<string, unknown> },
 ): Promise<AssistantResult> {
   const action = actions.find((a) => a.name === p.action && a.confirm);
-  const out = action
-    ? await action.run({ ...ctx, confirmId: Number(p.id) }, p.input ?? {}).catch((e: unknown) => ({
-        ok: false as const,
-        reason: e instanceof Error && /^v4:/.test(e.message) ? e.message.slice(3) : "failed",
-      }))
-    : { ok: false as const, reason: "not_allowed" };
+  const out = !action
+    ? { ok: false as const, reason: "not_allowed" }
+    : moduleClosed(action, ctx)
+      ? { ok: false as const, reason: "module_off" }
+      : await action
+          .run({ ...ctx, confirmId: Number(p.id) }, p.input ?? {})
+          .catch((e: unknown) => ({
+            ok: false as const,
+            reason: e instanceof Error && /^v4:/.test(e.message) ? e.message.slice(3) : "failed",
+          }));
   await ctx.db.call("assistant_note", {
     p_bot_id: ctx.botId,
     p_actor: input.actor,

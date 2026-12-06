@@ -495,8 +495,13 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   const money: NavItem = { to: "/admin/v4-money", label: "nav.v4Money" };
   const catalog: NavItem = { to: "/admin/v4-catalog", label: "nav.v4Catalog" };
   const buyers: NavItem = { to: "/admin/v4-buyers", label: "nav.v4Buyers" };
-  const growth: NavItem = { to: "/admin/v4-growth", label: "nav.v4Broadcasts" };
-  const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
+  // Модули тарифа: рассылки и воронки, промокоды. Нет модуля — нет пункта.
+  const growth: NavItem | false = (shop.modules.broadcasts === true ||
+    shop.modules.funnel === true) && { to: "/admin/v4-growth", label: "nav.v4Broadcasts" };
+  const promos: NavItem | false = shop.modules.coupons === true && {
+    to: "/admin/v4-promos",
+    label: "nav.v4Promos",
+  };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
   // Правила комментариев Instagram: DM шлёт автоматизация Zernio, вторую ступень — v4.
@@ -557,7 +562,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
         items: compact<NavItem>([seller, settings, billing, log, help]),
       },
     ],
-    primary: [today, orders, catalog, promos],
+    primary: compact<NavItem>([today, orders, catalog, promos]),
     pinned: ["/admin/v4-orders", "/admin/v4-catalog"],
   };
 }

@@ -44,3 +44,14 @@ describe("подписи способов оплаты (33.3)", () => {
       for (const label of Object.values(m.label)) expect(kinds).not.toContain(label);
   });
 });
+
+describe("модули тарифа доходят до хода покупателя", () => {
+  it("buttonShop несёт модули магазина: ход по ним закрывает промокод, трек, воронки", () => {
+    const facts: V4ShopFacts = { methods: [], home: "KZ", physical: false };
+    const handover = { pickup: false, delivery: false, zones: [], dates: [], today: "2026-12-07" };
+    const modules = { coupons: false, order_status: true } as const;
+    expect(buttonShop({ vertical: "shop", modules } as never, facts, handover).modules).toEqual(
+      modules,
+    );
+  });
+});

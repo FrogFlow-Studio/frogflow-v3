@@ -56,7 +56,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => pg.close());
 
-function chat(channel: "telegram" | "instagram", chatId: string) {
+function chat(channel: "telegram" | "instagram", chatId: string, over: Partial<CheckoutShop> = {}) {
   const calls: { text: string; buttons: { label: string; data: string }[] }[] = [];
   const send = async (m: { text: string; buttons: { label: string; data: string }[] }) => {
     calls.push({ text: m.text, buttons: m.buttons });
@@ -66,7 +66,7 @@ function chat(channel: "telegram" | "instagram", chatId: string) {
   const tap = (t: Parameters<typeof runShopHook>[1]["event"]["tap"]) =>
     runShopHook(db(), {
       botId: A,
-      shop,
+      shop: { ...shop, ...over },
       send,
       event: { eventId: `${chatId}-${++n}`, channel, chatId, windowOpen: true, tap: t },
     });
@@ -116,5 +116,24 @@ describe("промокод на карточке заказа", () => {
     expect(c.calls.slice(before).some((m) => m.text.includes("промокода нет"))).toBe(false);
     await c.tap({ kind: "text", text: "VESNA20" });
     expect(c.last().text).toContain("Промокод VESNA20: −1000.00 KZT");
+  });
+
+  it("без модуля «Скидки и промокоды» кнопки нет и написанный код не применяется", async () => {
+    const off = { modules: { coupons: false } };
+    const c = chat("telegram", "tg-promo-off", off);
+    await toOrder(c);
+    expect(c.last().buttons.some((b) => b.data === "promo")).toBe(false);
+    await c.tap({ kind: "button", data: "promo" });
+    expect(c.last().text).not.toContain("Напишите промокод");
+    await c.tap({ kind: "text", text: "VESNA20" });
+    expect(c.calls.some((m) => m.text.includes("Промокод VESNA20"))).toBe(false);
+    const d = chat("instagram", "ig-promo-off", off);
+    await toOrder(d);
+    await d.tap({ kind: "text", text: "VESNA20" });
+    expect(d.calls.some((m) => m.text.includes("Промокод VESNA20"))).toBe(false);
+    const used = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders o join v4.buyer_channels bc on bc.buyer_id = o.buyer_id where bc.external_id in ('tg-promo-off', 'ig-promo-off') and o.promo_discount_minor > 0",
+    );
+    expect(used.rows[0]!.n).toBe(0);
   });
 });

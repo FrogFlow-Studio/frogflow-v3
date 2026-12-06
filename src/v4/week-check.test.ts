@@ -647,7 +647,7 @@ describe("проверка недели", () => {
       for (let i = 1; i < parts.length; i += 2) {
         const name = parts[i]!;
         const body = parts[i + 1]!.split(/^export const /m)[0]!;
-        expect(body, `${file}:${name}`).toMatch(/requireAdmin(?:Role)?\(/);
+        expect(body, `${file}:${name}`).toMatch(/requireAdmin(?:Role|Module)?\(/);
       }
     }
     const operator = readFileSync("src/app/operator/v4-attention.functions.ts", "utf8");

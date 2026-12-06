@@ -36,7 +36,7 @@ const shop: CheckoutShop = {
   minDate: "2026-12-11",
 };
 const ctx = {
-  tenant: { id: A, modules: { courses: true } },
+  tenant: { id: A, modules: { courses: true, profit: true } },
 } as unknown as Parameters<typeof resetV4Quiz>[0];
 
 let pg: PGlite;
@@ -308,7 +308,7 @@ describe("пятница: школа и склад на экране", () => {
     ).toEqual([{ label: back.buttons[0]!.label, data: `open:${lamp}` }]);
     const school = readFileSync("src/app/admin/v4-school.functions.ts", "utf8");
     expect(school).not.toMatch(/by:\s*z\./);
-    expect(school).toMatch(/requireAdmin\(\{ v4: true \}\)/);
+    expect(school).toMatch(/requireAdminModule\("courses", undefined, \{ v4: true \}\)/);
     for (const file of [
       "src/app/operator/v4-attention.functions.ts",
       "src/app/operator/v4-client.functions.ts",

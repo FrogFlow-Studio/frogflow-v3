@@ -29,6 +29,8 @@ function input(
     role: "owner",
     channel: "telegram",
     lang: "ru",
+    // Модули тарифа, нужные действиям этих тестов (промокоды, рассылка); курсов нет.
+    modules: { coupons: true, broadcasts: true },
     ...over,
   };
 }

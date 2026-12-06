@@ -234,6 +234,7 @@ const SHARED: Record<string, string> = {
   "@/lib/read-capped": "платформа: чтение с потолком",
   "@/core/tenant/resolve.server": "платформа: контекст магазина",
   "@/core/tenant/types": "платформа: типы магазина",
+  "@/core/modules/registry": "платформа: модули тарифа (что включено магазину)",
   "@/core/tenant/custom-domain": "платформа: адрес витрины",
   "@/core/tenant/directory": "платформа: какая платформа отвечает за магазин (laneOf)",
   "@/core/db/client.server": "платформа: клиент базы",

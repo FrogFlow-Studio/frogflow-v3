@@ -34,6 +34,7 @@ import {
   type ShopCard,
 } from "./card";
 import { startFunnel, type FunnelStart } from "./funnel-start";
+import type { ModuleKey } from "@/core/modules/registry";
 import {
   HUMAN_REPLY,
   LIST_HINT,
@@ -72,6 +73,22 @@ import {
   type CheckoutDraft,
   type CheckoutShop,
 } from "./checkout-card";
+
+/** Модули тарифа магазина (tenant.modules). Нет объекта — всё включено (тесты хода). */
+export type ShopModules = Partial<Record<ModuleKey, boolean>> | undefined;
+export function moduleOn(mods: ShopModules, key: ModuleKey): boolean {
+  return mods === undefined || mods[key] === true;
+}
+
+const NO_FUNNEL: FunnelStart = { taken: false, repeat: false, delivery: null, offerId: null };
+
+/** Автоворонка — модуль funnel: без него пуск не идёт, ход продолжается обычным путём. */
+function funnelIf(
+  mods: ShopModules,
+  ...args: Parameters<typeof startFunnel>
+): Promise<FunnelStart> {
+  return moduleOn(mods, "funnel") ? startFunnel(...args) : Promise.resolve(NO_FUNNEL);
+}
 
 export type ShopMemory = {
   messageId: string | null;
@@ -477,6 +494,7 @@ async function orderFace(
   botId: string,
   channel: CardChannel,
   memory: ShopMemory,
+  mods: ShopModules,
   link?: string | null,
   refused?: PromoRefusal,
 ): Promise<ShopTurnResult> {
@@ -489,9 +507,14 @@ async function orderFace(
   const can = await db.call("buyer_can_cancel", { p_bot_id: botId, p_order_id: memory.orderId });
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: memory.orderId });
   const pay = await orderPay(db, botId, memory.orderId, memory, link);
-  const track = await db.call("order_tracking", { p_bot_id: botId, p_order_id: memory.orderId });
+  // «Где мой заказ» и ввод промокода — модули тарифа (order_status, coupons):
+  // без модуля строки трека и кнопки «Промокод» нет, уже применённый код виден.
+  const track = moduleOn(mods, "order_status")
+    ? await db.call("order_tracking", { p_bot_id: botId, p_order_id: memory.orderId })
+    : [];
   const tracking = trackingOf(track[0]?.order_tracking);
-  const promo = await orderPromo(db, botId, memory.orderId);
+  const found = await orderPromo(db, botId, memory.orderId);
+  const promo = moduleOn(mods, "coupons") ? found : { ...found, can: false };
   if (!promo.can) memory.askPromo = false;
   const others = lines
     .filter((r) => r.order_currency !== true)
@@ -599,7 +622,7 @@ async function place(
         : null,
     });
   }
-  return orderFace(db, input.botId, input.channel, input.memory);
+  return orderFace(db, input.botId, input.channel, input.memory, input.shop.modules);
 }
 
 /** Сколько отмена закрыта, пока шлюз ещё не ответил. Дольше — только живая ссылка. */
@@ -675,15 +698,18 @@ async function typedPromo(
   memory: ShopMemory,
   text: string,
   channel: CardChannel,
+  mods: ShopModules,
 ): Promise<ShopTurnResult | null> {
   const asked = memory.askPromo === true;
   memory.askPromo = false;
+  // Без модуля coupons код не применяется: текст идёт обычным путём.
+  if (!moduleOn(mods, "coupons")) return null;
   if (!memory.orderId || !normalizePromoCode(text)) return null;
   if (!asked && !(await orderPromo(db, botId, memory.orderId)).can) return null;
   const r = await applyPromo(db, { botId, orderId: memory.orderId, code: text, by: channel });
-  if (r.ok) return orderFace(db, botId, channel, memory);
+  if (r.ok) return orderFace(db, botId, channel, memory, mods);
   if (!asked && r.reason === "not_found") return null;
-  return orderFace(db, botId, channel, memory, undefined, r.reason);
+  return orderFace(db, botId, channel, memory, mods, undefined, r.reason);
 }
 
 async function rememberHuman(db: V4Db, botId: string, memory: ShopMemory): Promise<void> {
@@ -979,6 +1005,7 @@ async function startPayload(
     appUrl?: string;
     memory: ShopMemory;
     payload: string;
+    shop: Pick<CheckoutShop, "modules">;
   },
 ): Promise<ShopTurnResult | null> {
   const buyerId = input.memory.buyerId ?? (await buyerOf(db, input));
@@ -989,6 +1016,8 @@ async function startPayload(
   });
   const ref = /^ref_(\d{1,20})$/.exec(input.payload);
   if (ref && input.channel === "telegram" && ref[1] !== input.chatId) {
+    // Реферальная программа — модуль referral: без него метка только источник.
+    if (!moduleOn(input.shop.modules, "referral")) return null;
     await db.call("save_referral_by_channel", {
       p_bot_id: input.botId,
       p_friend_id: buyerId,
@@ -1088,7 +1117,8 @@ export async function shopTurn(
       silent: false,
     };
   }
-  if (input.tap.kind === "refresh") return orderFace(db, input.botId, input.channel, memory);
+  if (input.tap.kind === "refresh")
+    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
   const blocked = await blockedTurn(db, input);
   if (blocked) return blocked;
   if (input.tap.kind === "start") {
@@ -1099,7 +1129,7 @@ export async function shopTurn(
       if (opened) return opened;
     }
     const lang = await spokenLang(db, input);
-    const run = await startFunnel(db, {
+    const run = await funnelIf(input.shop.modules, db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
@@ -1117,7 +1147,7 @@ export async function shopTurn(
   }
   if (input.tap.kind === "story") {
     const lang = await spokenLang(db, input);
-    const run = await startFunnel(db, {
+    const run = await funnelIf(input.shop.modules, db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
@@ -1180,7 +1210,7 @@ export async function shopTurn(
         orderId: memory.orderId,
         detail: { reason: "receipt_repeat", channel: input.channel, storagePath: proof.path },
       });
-      const face = await orderFace(db, input.botId, input.channel, memory);
+      const face = await orderFace(db, input.botId, input.channel, memory, input.shop.modules);
       if (!face.delivery) return face;
       const card = face.delivery.card;
       return {
@@ -1199,7 +1229,7 @@ export async function shopTurn(
       by: input.channel,
     });
     if (saved.ok) memory.askReceipt = false;
-    return orderFace(db, input.botId, input.channel, memory);
+    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
   }
   if (input.tap.kind === "text") {
     if (memory.handoff) return quiet(memory);
@@ -1241,15 +1271,22 @@ export async function shopTurn(
     const tagged = await byTag(db, input, memory, text);
     if (tagged) return tagged;
     if (memory.orderId) {
-      const promo = await typedPromo(db, input.botId, memory, text, input.channel);
+      const promo = await typedPromo(
+        db,
+        input.botId,
+        memory,
+        text,
+        input.channel,
+        input.shop.modules,
+      );
       if (promo) return promo;
     }
     if (memory.orderId && isPaidReport(text)) {
       memory.askReceipt = true;
-      return orderFace(db, input.botId, input.channel, memory);
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
     }
     const lang = await spokenLang(db, input);
-    const run = await startFunnel(db, {
+    const run = await funnelIf(input.shop.modules, db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,
@@ -1354,16 +1391,16 @@ export async function shopTurn(
         p_order_no: money.no,
       });
     }
-    return orderFace(db, input.botId, input.channel, memory);
+    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
   }
-  if (data === "promo" && memory.orderId) {
+  if (data === "promo" && memory.orderId && moduleOn(input.shop.modules, "coupons")) {
     memory.askPromo = true;
     memory.askReceipt = false;
-    return orderFace(db, input.botId, input.channel, memory);
+    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
   }
   if (data === "receipt" && memory.orderId) {
     memory.askReceipt = true;
-    return orderFace(db, input.botId, input.channel, memory);
+    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
   }
   const payOrder =
     data === "paynow" ? memory.orderId : data.startsWith("paynow:") ? data.slice(7) : null;
@@ -1377,7 +1414,7 @@ export async function shopTurn(
     });
     if (own[0]?.order_for_buyer !== true)
       return memory.orderId
-        ? orderFace(db, input.botId, input.channel, memory)
+        ? orderFace(db, input.botId, input.channel, memory, input.shop.modules)
         : catalog(db, input.botId, input.channel, memory);
     memory.orderId = payOrder;
     return orderFace(
@@ -1385,13 +1422,15 @@ export async function shopTurn(
       input.botId,
       input.channel,
       memory,
+      input.shop.modules,
       await payLinkFor(db, input.botId, payOrder, input.payLink),
     );
   }
   if (data === "human") {
     await buyerOf(db, input);
     await rememberHuman(db, input.botId, memory);
-    if (memory.orderId) return orderFace(db, input.botId, input.channel, memory);
+    if (memory.orderId)
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
     return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
   }
   if (data.startsWith("offer:")) {
@@ -1414,7 +1453,7 @@ export async function shopTurn(
   }
   if (data.startsWith("f:")) {
     const lang = await spokenLang(db, input);
-    const run = await startFunnel(db, {
+    const run = await funnelIf(input.shop.modules, db, {
       botId: input.botId,
       channel: input.channel,
       chatId: input.chatId,

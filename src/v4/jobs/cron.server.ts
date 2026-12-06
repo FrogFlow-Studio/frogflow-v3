@@ -1,4 +1,5 @@
 import { serverFailure } from "@/lib/server-failure";
+import type { ModuleKey } from "@/core/modules/registry";
 import type { TelegramApi } from "@/channels/telegram/api";
 import type { sendInboxMessage } from "@/channels/zernio/api.server";
 import type { DeliveryChannel } from "../core/access/access";
@@ -70,6 +71,11 @@ export type V4CronDeps = {
    */
   cartReminderHours?: () => Promise<ReadonlyMap<string, number>>;
   /**
+   * Модуль тарифа включён у магазина (tenant.modules). Работа модуля без него
+   * не идёт: лист ожидания, курсы, воронки. Нет — всё включено (тесты).
+   */
+  moduleOn?: (botId: string, key: ModuleKey) => boolean;
+  /**
    * Ход по событию Zernio, которое вебхук поставил в очередь, а фон не выполнил
    * (zernio_in, v4/channels/zernio-queue). Нет — такие задачи ждут.
    */
@@ -140,13 +146,17 @@ export async function runV4Cron(
     let waitlist = 0;
     let studentsNudged = 0;
     let lessonsOpened = 0;
+    const on = deps.moduleOn ?? (() => true);
     for (const botId of deps.botIds) {
       const n = (await deps.db.call("remind_physical", { p_bot_id: botId }))[0]?.remind_physical;
       if (n === undefined) throw serverFailure("v4.remind_physical: пустой ответ");
       reminded += Number(n);
-      const w = (await deps.db.call("ping_waitlist", { p_bot_id: botId }))[0]?.ping_waitlist;
-      if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
-      waitlist += Number(w);
+      if (on(botId, "waitlist")) {
+        const w = (await deps.db.call("ping_waitlist", { p_bot_id: botId }))[0]?.ping_waitlist;
+        if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
+        waitlist += Number(w);
+      }
+      if (!on(botId, "courses")) continue;
       // «Ученик пропал 5 дней» (063): одно напоминание за перерыв, куратору — в сводку.
       const st = (
         await deps.db.call("nudge_idle_students", {
@@ -184,7 +194,7 @@ export async function runV4Cron(
     }
     const waits = await runDueWaits(
       deps.db,
-      deps.botIds,
+      deps.botIds.filter((b) => on(b, "funnel")),
       new Date(deps.now ? deps.now() : Date.now()),
       waitPoster(deps),
     );
@@ -211,8 +221,9 @@ export async function runV4Cron(
     const { vipSummary } = await import("../core/platform");
     let counted = 0;
     let missed = 0;
+    const on = deps.moduleOn ?? (() => true);
     for (const shop of await deps.shops()) {
-      if (!shop.telegram) continue;
+      if (!shop.telegram || !on(shop.botId, "vip")) continue;
       const vip = await vipSummary(deps.db, shop.botId);
       if (!vip) continue;
       const n = await refreshVipCount(deps.db, shop.telegram, {

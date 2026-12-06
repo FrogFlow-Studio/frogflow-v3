@@ -136,6 +136,35 @@ describe("крон v4", () => {
       expect(await runV4Cron(job, deps({ db, botIds: [] }))).toEqual({ shops: 0 });
   });
 
+  it("tick: без модулей лист ожидания, курсы и воронки не трогаются", async () => {
+    const real = pgliteV4(pg);
+    const calls: string[] = [];
+    const db: V4Db = {
+      call: (fn, args) => {
+        calls.push(fn);
+        return real.call(fn, args);
+      },
+    };
+    await runV4Cron("tick", deps({ db, moduleOn: () => false }));
+    for (const fn of [
+      "ping_waitlist",
+      "nudge_idle_students",
+      "notify_opened_lessons",
+      "claim_funnel_waits",
+    ])
+      expect(calls, fn).not.toContain(fn);
+    expect(calls).toContain("remind_physical");
+    calls.length = 0;
+    await runV4Cron("tick", deps({ db, moduleOn: () => true }));
+    for (const fn of [
+      "ping_waitlist",
+      "nudge_idle_students",
+      "notify_opened_lessons",
+      "claim_funnel_waits",
+    ])
+      expect(calls, fn).toContain(fn);
+  });
+
   it("выдача: покупатель A получает ссылку в Direct через Zernio; у B задание ждёт", async () => {
     await paid(A, ["instagram", "ig-a", "conv-a"]);
     await paid(B, ["instagram", "ig-b", "conv-b"]);

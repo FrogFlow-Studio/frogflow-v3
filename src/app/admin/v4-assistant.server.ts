@@ -51,7 +51,7 @@ export async function askV4Assistant(
     channel: "panel",
     text: input.text,
     lang: input.lang,
-    modules: { courses: Boolean(ctx.tenant.modules?.courses) },
+    modules: ctx.tenant.modules,
     services: { broadcast: (b) => runV4Broadcast(ctx, b, { db }) },
   });
   if (r.kind === "parked") return { state: "off" };

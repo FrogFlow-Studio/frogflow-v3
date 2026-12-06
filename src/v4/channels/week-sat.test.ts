@@ -118,7 +118,7 @@ describe("суббота: гонки", () => {
     const selling = {
       platform: "v4" as const,
       role: "viewer",
-      modules: { manager_chat: true },
+      modules: { manager_chat: true, coupons: true },
       vertical: "courses",
       ticketsOpen: 0,
       homeworkWaiting: 0,

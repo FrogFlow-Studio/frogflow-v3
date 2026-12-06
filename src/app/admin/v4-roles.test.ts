@@ -38,7 +38,9 @@ describe("роли в панели v4", () => {
       (f) =>
         !ROLE_CHECKED_INSIDE.has(f.id) &&
         !FINANCE_POST.has(f.id) &&
-        !/requireAdminRole\("(manager|admin|owner)", \{ v4: true \}\)/.test(f.body),
+        !/requireAdmin(?:Role\(|Module\("\w+", )"(manager|admin|owner)", \{ v4: true \}\)/.test(
+          f.body,
+        ),
     );
     for (const id of ROLE_CHECKED_INSIDE) {
       const f = fns.find((x) => x.id === id);
@@ -62,7 +64,9 @@ describe("роли в панели v4", () => {
       "v4PauseFn",
       "v4QuizFn",
     ]);
-    for (const f of school) expect(f.body).toContain('requireAdminRole("manager", { v4: true })');
+    // Школа — модуль courses: без него функция закрыта, роль та же.
+    for (const f of school)
+      expect(f.body).toContain('requireAdminModule("courses", "manager", { v4: true })');
   });
 
   it("магазин на v4 пускается только в функции с { v4: true }", () => {

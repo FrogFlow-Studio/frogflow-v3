@@ -1,3 +1,4 @@
+import type { ModuleKey } from "@/core/modules/registry";
 /**
  * Оформление нажатиями. Язык, страна, оплата, получение, дата и зона — кнопки
  * на той же карточке. Печатает покупатель один раз: адрес и пожелание.
@@ -43,6 +44,11 @@ export type CheckoutShop = {
   legal?: { offer?: string | null; privacy?: string | null };
   /** Часовой пояс магазина (IANA). Нет — Алматы, как раньше. */
   timezone?: string;
+  /**
+   * Модули тарифа (tenant.modules): промокод, «где мой заказ», воронки, рефералы
+   * работают только с включённым модулем. Нет — всё включено (тесты хода).
+   */
+  modules?: Partial<Record<ModuleKey, boolean>>;
 };
 
 const CONSENT: Record<

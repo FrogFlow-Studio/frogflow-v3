@@ -21,10 +21,12 @@ export async function loadV4Money(
   try {
     const check = await dayCheck(db, ctx.tenant.id, day);
     if (!check) return { state: "no_shop" };
-    // Консультант без продаж прибыль не видит. Валюты между собой не складываются.
-    const profit = showProfit(opts.sells !== false)
-      ? await profitByCurrency(db, ctx.tenant.id)
-      : null;
+    // Консультант без продаж прибыль не видит; без модуля profit — тоже.
+    // Валюты между собой не складываются.
+    const profit =
+      showProfit(opts.sells !== false) && ctx.tenant.modules.profit === true
+        ? await profitByCurrency(db, ctx.tenant.id)
+        : null;
     return { state: "ready", check, profit };
   } catch (e) {
     if (e instanceof Error && NOT_THERE.test(e.message)) return { state: "not_connected" };

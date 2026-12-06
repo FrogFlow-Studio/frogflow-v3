@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
+import type { ModuleKey } from "@/core/modules/registry";
 import { attempt, type V4Db } from "../core/db";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "../core/depth";
 import { caseAction, PANEL_ACTIONS, type PanelAction } from "../screens/actions";
@@ -45,8 +46,8 @@ export type ActionCtx = {
   services?: AssistantServices;
   /** Номер подтверждённого предложения: ключ «один раз» для рассылки. */
   confirmId?: number;
-  /** Модули магазина: школа без модуля курсов закрыта, как в панели. */
-  modules?: { courses?: boolean };
+  /** Модули тарифа магазина: действие модуля без него закрыто, как в панели. */
+  modules?: Partial<Record<ModuleKey, boolean>>;
   /** Роль собеседника: откат чужого действия — только если роль разрешает само действие. */
   role?: AdminRole;
 };
@@ -61,6 +62,8 @@ export type AssistantAction = {
   minRole: AdminRole;
   write: boolean;
   confirm?: boolean;
+  /** Модуль тарифа, без которого действие закрыто (module_off), как кнопка в панели. */
+  module?: ModuleKey;
   run: (ctx: ActionCtx, input: Record<string, unknown>) => Promise<ActionOutcome>;
   /**
    * Откат из журнала (2А.8 п.2): вернуть «было». Нет — действие не откатывается
@@ -180,6 +183,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     name: "list_promos",
     description: "Промокоды магазина: код, скидка, лимит, сколько раз использован, включён ли.",
     input: { type: "object", properties: {} },
+    module: "coupons",
     minRole: "viewer",
     write: false,
     run: async (ctx) => ({ ok: true, data: await listPromos(ctx.db, ctx.botId) }),
@@ -200,6 +204,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       },
       required: ["code", "kind", "value"],
     },
+    module: "coupons",
     minRole: "manager",
     write: true,
     run: async (ctx, input) => {
@@ -238,6 +243,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       properties: { code: { type: "string" }, active: { type: "boolean" } },
       required: ["code", "active"],
     },
+    module: "coupons",
     minRole: "manager",
     write: true,
     run: async (ctx, input) => {
@@ -275,6 +281,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       properties: { order_no: { type: "integer", minimum: 1 }, text: { type: "string" } },
       required: ["order_no", "text"],
     },
+    module: "order_status",
     minRole: "manager",
     write: true,
     run: async (ctx, input) => {
@@ -1661,6 +1668,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       properties: { funnel_id: { type: "string" } },
       required: ["funnel_id"],
     },
+    module: "broadcasts",
     minRole: "manager",
     write: true,
     confirm: true,
@@ -1923,6 +1931,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     description:
       "Прибыль магазина отдельно от выручки, по каждой валюте. Тенге и доллары не складываются. Себестоимость покупателю не показывается.",
     input: { type: "object", properties: {} },
+    module: "profit",
     minRole: "viewer",
     write: false,
     run: async (ctx) => ({
@@ -2192,6 +2201,11 @@ export async function undoAssistantAction(
 }
 
 /** Действия, доступные этой роли (бухгалтеру помощник магазина закрыт, как панель v4). */
+/** Действие модуля без модуля закрыто: и в вызове, и при «Да» на предложение. */
+export function moduleClosed(action: AssistantAction, ctx: ActionCtx): boolean {
+  return action.module !== undefined && ctx.modules?.[action.module] !== true;
+}
+
 export function actionsFor(role: AdminRole): AssistantAction[] {
   if (role === "accountant") return [];
   return ASSISTANT_ACTIONS.filter((a) => roleAllows(role, a.minRole));

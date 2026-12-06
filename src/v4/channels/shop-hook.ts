@@ -170,7 +170,7 @@ function payLabel(kind: string): Record<CardLang, string> {
  * Физический товар — шаг получения: только включённые виды, зоны и рабочие даты магазина.
  */
 export function buttonShop(
-  tenant: Pick<Tenant, "vertical">,
+  tenant: Pick<Tenant, "vertical"> & Partial<Pick<Tenant, "modules">>,
   v4: V4ShopFacts,
   handover: HandoverFacts,
 ): CheckoutShop {
@@ -206,6 +206,7 @@ export function buttonShop(
     dates: handover.dates,
     minDate: handover.today,
     ...(handover.timezone ? { timezone: handover.timezone } : {}),
+    ...(tenant.modules ? { modules: tenant.modules } : {}),
   };
 }
 

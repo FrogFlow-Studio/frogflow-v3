@@ -36,6 +36,7 @@ describe("меню магазина v4", () => {
           broadcasts: true,
           courses: true,
           instagram: true,
+          coupons: true,
         },
         vertical: "courses",
       }),
@@ -72,6 +73,12 @@ describe("меню магазина v4", () => {
       ).toBe(true);
     expect(paths).toContain("/admin/billing");
     expect(paths).toContain("/admin/settings");
+    // Модули тарифа: без промокодов и рассылок/воронок этих пунктов нет.
+    const bare = buildAdminNav(shop({ platform: "v4", modules: {}, vertical: "courses" }));
+    const barePaths = bare.groups.flatMap((g) => g.items.map((i) => i.to));
+    expect(barePaths).not.toContain("/admin/v4-promos");
+    expect(barePaths).not.toContain("/admin/v4-growth");
+    expect(bare.primary.map((i) => i.to)).not.toContain("/admin/v4-promos");
     const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
     // Журнал команды (данные платформы) — владельцу и администратору, не менеджеру.
