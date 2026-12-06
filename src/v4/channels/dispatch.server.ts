@@ -1,3 +1,4 @@
+import { readCapped } from "@/lib/read-capped";
 import { telegramApi } from "@/channels/telegram/api";
 import { serverFailure } from "@/lib/server-failure";
 import { sendInboxMessage } from "@/channels/zernio/api.server";
@@ -287,14 +288,10 @@ export async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
       await res.body?.cancel().catch(() => undefined);
       return undefined;
     }
-    // Размер — до чтения тела: большое фото не тянем в память целиком.
-    const size = Number(res.headers.get("content-length") ?? "0");
-    if (size > 10 * 1024 * 1024) {
-      await res.body?.cancel().catch(() => undefined);
-      return undefined;
-    }
-    const buf = new Uint8Array(await res.arrayBuffer());
-    return buf.byteLength > 0 && buf.byteLength <= 10 * 1024 * 1024 ? buf : undefined;
+    // Размер — по Content-Length и по счётчику при чтении (без длины тоже): большое
+    // фото не ложится в память целиком (разбор 06.12, 5.3).
+    const buf = await readCapped(res, 10 * 1024 * 1024);
+    return buf && buf.byteLength > 0 ? buf : undefined;
   } catch {
     return undefined;
   }

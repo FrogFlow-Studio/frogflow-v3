@@ -17,4 +17,23 @@ describe("фото чека из Direct", () => {
     respond("%PDF", "application/pdf");
     expect(await fetchPhoto("https://cdn.example/a.pdf")).toBeUndefined();
   });
+
+  it("без Content-Length большое фото отсекается при чтении (5.3)", async () => {
+    const { fetchPhoto } = await import("./dispatch.server");
+    let pulled = 0;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled++;
+        if (pulled > 50) c.close();
+        else c.enqueue(chunk);
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body, { headers: { "content-type": "image/jpeg" } })),
+    );
+    expect(await fetchPhoto("https://cdn.example/big.jpg")).toBeUndefined();
+    expect(pulled).toBeLessThan(15);
+  });
 });
