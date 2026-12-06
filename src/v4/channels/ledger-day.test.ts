@@ -326,6 +326,7 @@ describe("книга: одна сумма у покупателя и прода�
     });
     if (!made.ok) throw new Error(made.code);
     const bytes = new Uint8Array([9, 8, 7, 6]);
+    const stored = new Map<string, Uint8Array>();
     const sent = await shopTurn(db(), {
       botId: A,
       channel: "telegram",
@@ -333,20 +334,24 @@ describe("книга: одна сумма у покупателя и прода�
       shop,
       memory: { ...emptyMemory(), orderId: made.value.id },
       tap: { kind: "photo", bytes },
+      saveProof: async (path, body) => {
+        stored.set(path, body);
+      },
     });
     const waiting = sent.delivery && "card" in sent.delivery ? sent.delivery.card.text : "";
     expect(waiting).toContain("Не оплачено");
     expect(waiting).not.toContain("Оплачено");
     expect(receiptHint({}, "похоже на 50")).toBeNull();
     const fingerprint = sha256Hex(bytes);
-    const receipt = await pg.query<{ fingerprint: string; path: string; n: number; hex: string }>(
-      "select fingerprint, storage_path path, octet_length(body)::int n, encode(body, 'hex') hex from v4.receipts where order_id = $1",
+    const path = `${A}/receipt-${fingerprint}`;
+    expect(Array.from(stored.get(path) ?? [])).toEqual(Array.from(bytes));
+    const receipt = await pg.query<{ fingerprint: string; path: string; n: number | null }>(
+      "select fingerprint, storage_path path, octet_length(body)::int n from v4.receipts where order_id = $1",
       [made.value.id],
     );
     expect(receipt.rows[0]?.fingerprint).toBe(fingerprint);
-    expect(receipt.rows[0]?.path).toBe(`${A}/receipt-${fingerprint}`);
-    expect(receipt.rows[0]!.n).toBe(bytes.byteLength);
-    expect(receipt.rows[0]!.hex).toBe("09080706");
+    expect(receipt.rows[0]?.path).toBe(path);
+    expect(receipt.rows[0]!.n).toBeNull();
     const decided = await decideReceipt(db(), {
       botId: A,
       receiptId: (

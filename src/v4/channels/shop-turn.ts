@@ -8,7 +8,7 @@ import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { orderMoney, submitReceiptFile } from "../core/money/money";
+import { orderMoney, submitReceipt } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
 import { trackingOf } from "../core/tracking";
@@ -144,6 +144,12 @@ export type PayLinker = (order: {
   dueMinor: number;
   currency: string;
 }) => Promise<string | null>;
+
+/**
+ * Кладёт байты чека в бакет payment-proofs. Путь — ключ объекта.
+ * Ход сам в хранилище не ходит: без этой функции в базе остаётся только путь и хеш.
+ */
+export type SaveProof = (path: string, bytes: Uint8Array) => Promise<void>;
 
 export type ShopTap =
   /** payload — метка из t.me/<бот>?start=<метка> (shop-hook, startTap). */
@@ -669,6 +675,19 @@ function langKey(memory: ShopMemory): CardLang {
   return l === "kk" || l === "en" || l === "uz" ? l : "ru";
 }
 
+/** Путь чека в бакете. Пустые байты не пишем. Сбой хранения — исключение, строка чека не создаётся. */
+async function keepProof(
+  save: SaveProof | undefined,
+  botId: string,
+  bytes: Uint8Array,
+): Promise<{ path: string; fingerprint: string } | null> {
+  if (bytes.byteLength === 0) return null;
+  const fingerprint = sha256Hex(bytes);
+  const path = `${botId}/receipt-${fingerprint}`;
+  if (save) await save(path, bytes);
+  return { path, fingerprint };
+}
+
 /** Короткая реплика — поиск по названию: один товар открывается, несколько — списком. */
 /**
  * «Хочу приобрести #кпп»: товар, у которого метка в ключевых словах. Один —
@@ -1008,6 +1027,8 @@ export async function shopTurn(
     now?: number;
     /** Вторая ступень правила Zernio (Instagram). */
     secondStep?: SecondStep;
+    /** Файл чека в Storage. В книгу пишется путь и хеш, не hex байтов. */
+    saveProof?: SaveProof;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
@@ -1075,8 +1096,12 @@ export async function shopTurn(
     return fromLaunch(memory, run) ?? quiet(memory);
   }
   if (input.tap.kind === "photo") {
+    // Сначала файл в Storage, потом путь в деле или в чеке. Hex в RPC не кладём:
+    // большое фото удваивалось и роняло запрос, а путь без бакета был пустой полкой.
+    const proof = await keepProof(input.saveProof, input.botId, input.tap.bytes);
     if (!memory.orderId) {
       // Фото вне оплаты: продавцу дело (одно на покупателя), покупателю «передал продавцу».
+      // Файл уже в бакете; повтор в те же 10 минут молчит, но байты и путь в событии дела остаются.
       const now = input.now ?? Date.now();
       const buyerId = await buyerOf(db, input);
       await openCase(db, {
@@ -1085,7 +1110,11 @@ export async function shopTurn(
         dedupeKey: `photo:${buyerId}`,
         by: input.channel,
         buyerId,
-        detail: { reason: "photo_no_order", channel: input.channel },
+        detail: {
+          reason: "photo_no_order",
+          channel: input.channel,
+          ...(proof ? { storagePath: proof.path } : {}),
+        },
       });
       if (memory.nonTextAt && now - memory.nonTextAt < NON_TEXT_WINDOW_MS) return quiet(memory);
       memory.nonTextAt = now;
@@ -1099,19 +1128,17 @@ export async function shopTurn(
         silent: false,
       };
     }
-    if (input.tap.bytes.byteLength === 0) return quiet(memory);
-    const fingerprint = sha256Hex(input.tap.bytes);
+    if (!proof) return quiet(memory);
     const seen = await db.call("receipt_seen", {
       p_bot_id: input.botId,
-      p_fingerprint: fingerprint,
+      p_fingerprint: proof.fingerprint,
     });
     if (seen[0]?.receipt_seen === true) return orderFace(db, input.botId, input.channel, memory);
-    const saved = await submitReceiptFile(db, {
+    const saved = await submitReceipt(db, {
       botId: input.botId,
       orderId: memory.orderId,
-      storagePath: `${input.botId}/receipt-${fingerprint}`,
-      fingerprint,
-      bytes: input.tap.bytes,
+      storagePath: proof.path,
+      fingerprint: proof.fingerprint,
       by: input.channel,
     });
     if (saved.ok) memory.askReceipt = false;

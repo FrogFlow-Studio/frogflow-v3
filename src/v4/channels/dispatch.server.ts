@@ -161,6 +161,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         appUrl: ctx.appUrl,
         payLink: await v4PayLinker(ctx),
         ...(loadPhoto ? { loadPhoto } : {}),
+        saveProof: savePaymentProof,
         ...(api
           ? {
               send: (message: CardPost) =>
@@ -188,12 +189,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         ? {
             loadFile: async (fileId: string) =>
               (await downloadTelegramFile(api, fileId))?.bytes ?? null,
-            saveFile: async (path: string, bytes: Uint8Array) => {
-              const up = await serviceDb()
-                .storage.from("payment-proofs")
-                .upload(path, bytes, { contentType: "application/octet-stream", upsert: false });
-              if (up.error) throw serverFailure(up.error.message);
-            },
+            saveFile: savePaymentProof,
           }
         : {}),
     });
@@ -244,6 +240,14 @@ async function sellerAssistant(a: {
   });
   if (r.kind === "parked" || r.kind === "no_access") return null;
   return { text: r.text, confirm: r.kind === "reply" && Boolean(r.confirm) };
+}
+
+/** Чек в общий бакет payment-proofs. Повтор того же файла перезаписывает ключ, не плодит второй. */
+async function savePaymentProof(path: string, bytes: Uint8Array): Promise<void> {
+  const up = await serviceDb()
+    .storage.from("payment-proofs")
+    .upload(path, bytes, { contentType: "application/octet-stream", upsert: true });
+  if (up.error) throw serverFailure(up.error.message);
 }
 
 const ASSISTANT_YES = "v4a:yes";
@@ -352,6 +356,7 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         payLink: await v4PayLinker(ctx),
         conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
         ...(photoUrl ? { loadPhoto: () => fetchPhoto(photoUrl) } : {}),
+        saveProof: savePaymentProof,
         ...(shopEvent.channel === "instagram" && accountId
           ? { direct: zernioInstagram(accountId) }
           : {}),

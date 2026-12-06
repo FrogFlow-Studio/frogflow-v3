@@ -19,6 +19,7 @@ import {
   emptyMemory,
   shopTurn,
   type PayLinker,
+  type SaveProof,
   type SecondStep,
   type ShopMemory,
   type ShopTap,
@@ -479,6 +480,8 @@ export async function runShopHook(
     secondStep?: SecondStep;
     /** Фото покупателя (чек): качается только после отметки события, повтор не качает. */
     loadPhoto?: () => Promise<Uint8Array | undefined>;
+    /** Куда положить байты чека. Без этого в базе остаётся путь, файла в бакете нет. */
+    saveProof?: SaveProof;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   let { event } = input;
@@ -559,6 +562,7 @@ export async function runShopHook(
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
       ...(input.payLink ? { payLink: input.payLink } : {}),
       ...(input.secondStep ? { secondStep: input.secondStep } : {}),
+      ...(input.saveProof ? { saveProof: input.saveProof } : {}),
     });
     const saved = await saveMemory(db, {
       botId: input.botId,
