@@ -17,7 +17,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/channels/funnel.ts:funnelScreen": "этап 2",
   // этап 3
   "src/v4/core/money/money.ts:createOrder": "этап 3",
-  "src/v4/core/money/money.ts:expireOrders": "этап 3",
   "src/v4/core/money/money.ts:recordChargeback": "этап 3",
   "src/v4/core/platform.ts:recordPlatformPayment": "этап 3",
   "src/v4/seller/chat-invoice.ts": "этап 3",
@@ -107,6 +106,8 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/depth.ts:readWalletDrift": "ИИ",
   "src/v4/seller/offers.ts:attachOffers": "ИИ",
   // тест
+  // Истечение заказов делает v4.tick (крон «tick»); обёртка — для тестов.
+  "src/v4/core/money/money.ts:expireOrders": "тест",
   "src/v4/core/db.ts:resetV4SchemaCheck": "тест",
   "src/v4/jobs/morning.ts:MORNING_TEXTS": "тест",
   "src/v4/jobs/notify.ts:NOTIFY_TEXTS": "тест",
