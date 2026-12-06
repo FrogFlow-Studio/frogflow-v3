@@ -1,3 +1,4 @@
+import { servedByV4 } from "@/core/tenant/directory";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export const courseViewFn = createServerFn({ method: "GET" })
     const { ctx, p } = await purchase(data);
     const { courseView, v4CourseCabinet } = await import("./course.server");
     // Магазин на v4: курс — в кабинете v4 (решение 06.12); страница сама уводит туда.
-    if (ctx.tenant.settings.served_by === "v4") {
+    if (servedByV4(ctx.tenant)) {
       const cabinet = await v4CourseCabinet(ctx, p);
       if (cabinet) return { v4Cabinet: cabinet } as const;
     }

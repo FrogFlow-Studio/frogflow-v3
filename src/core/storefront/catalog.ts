@@ -1,3 +1,4 @@
+import { servedByV4 } from "@/core/tenant/directory";
 import { aboutFilled, parseAbout } from "@/core/storefront/about";
 import { parseDesign, type StoreDesign } from "@/core/storefront/design";
 import { preordersFor, type Preorder } from "@/core/preorder/preorder";
@@ -44,7 +45,7 @@ import {
 } from "./categories";
 
 /** Магазин на v4: каталог витрины — из схемы v4 (v4-catalog, решение 06.12). */
-const onV4 = (ctx: TenantContext) => ctx.tenant.settings.served_by === "v4";
+const onV4 = (ctx: TenantContext) => servedByV4(ctx.tenant);
 
 /** Публичное представление товара для витрины и Mini App — без серверных полей. */
 export type StoreProduct = {

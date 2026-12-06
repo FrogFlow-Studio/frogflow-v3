@@ -9,6 +9,7 @@
  * своим доменом — свою карту через robots.txt своего домена (карта может
  * ссылаться только на свой хост).
  */
+import { servedByV4 } from "@/core/tenant/directory";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { listAllCategories } from "@/core/catalog/admin";
 import { PRODUCT_SELECT, type Product } from "@/core/catalog/catalog";
@@ -42,7 +43,7 @@ export function listedOnStorefront(
 
 /** Адреса витрины магазина; `base` — `https://host/s/<slug>` без «/» в конце. */
 export async function storefrontSitemap(ctx: TenantContext, base: string): Promise<SitemapEntry[]> {
-  if (ctx.tenant.settings.served_by === "v4") return v4Sitemap(ctx, base);
+  if (servedByV4(ctx.tenant)) return v4Sitemap(ctx, base);
   const [products, cats, legal] = await Promise.all([
     ctx.db
       .from("products")

@@ -330,3 +330,15 @@ describe("один создатель заказа (2.1, 2.7)", () => {
     expect([...makers].sort()).toEqual(["v4.buy_bundle", "v4.create_order"]);
   });
 });
+
+describe("флаг v4 читается одной функцией (1.12, 1.13)", () => {
+  it('нигде, кроме directory.ts, нет сравнения served_by с "v4" руками', () => {
+    const hits = [...text]
+      .filter(
+        ([f, s]) =>
+          !rel(f).endsWith("core/tenant/directory.ts") && /served_by\s*[!=]==\s*"v4"/.test(s),
+      )
+      .map(([f]) => rel(f));
+    expect(hits).toEqual([]);
+  });
+});
