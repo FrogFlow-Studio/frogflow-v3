@@ -444,7 +444,10 @@ describe("сделка, розыгрыш, блокировка", () => {
   it("блок действует на кнопках и словах, не только на /start; «написать продавцу» открыта", async () => {
     await product("Кнопочный", 900);
     const sent: { text: string; buttons: string[] }[] = [];
-    const turn = async (eventId: string, tap: Parameters<typeof runShopHook>[1]["event"]["tap"]) => {
+    const turn = async (
+      eventId: string,
+      tap: Parameters<typeof runShopHook>[1]["event"]["tap"],
+    ) => {
       const before = sent.length;
       const r = await runShopHook(db(), {
         botId: A,
@@ -472,5 +475,48 @@ describe("сделка, розыгрыш, блокировка", () => {
     expect(word.out).toEqual([]);
     const human = await turn("blk2-human", { kind: "button", data: "human" });
     expect(human.out[0]?.buttons ?? []).not.toEqual(["human"]);
+  });
+
+  it("/start с меткой: источник один раз, ref_ — приглашение, p_<товар> — карточка", async () => {
+    const id = await product("По ссылке", 2_500);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const start = async (chatId: string, eventId: string, text: string) => {
+      const before = sent.length;
+      const { startTap } = await import("../channels/shop-hook");
+      const r = await runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId, tap: startTap(text) },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: `m-${eventId}` };
+        },
+      });
+      return { buyerId: r.memory.buyerId!, out: sent.slice(before) };
+    };
+    const inviter = await start("7001", "st-1", "/start src_vesna");
+    await start("7001", "st-2", "/start src_leto");
+    const src = await pg.query<{ first_source: string }>(
+      "select first_source from v4.buyers where id = $1",
+      [inviter.buyerId],
+    );
+    expect(src.rows[0]!.first_source).toBe("src_vesna");
+
+    const friend = await start("7002", "st-3", "/start ref_7001");
+    const self = await start("7001", "st-4", "/start ref_7001");
+    const refs = await pg.query<{ friend_id: string; referrer_id: string }>(
+      "select friend_id, referrer_id from v4.referrals where bot_id = $1",
+      [A],
+    );
+    expect(refs.rows).toEqual([{ friend_id: friend.buyerId, referrer_id: inviter.buyerId }]);
+    expect(self.out.length).toBeGreaterThan(0);
+
+    const card = await start("7003", "st-5", `/start p_${id}`);
+    expect(card.out[0]!.text).toContain("По ссылке");
+    expect(card.out[0]!.buttons[0]).toMatch(/^offer:/);
+
+    const { startTap } = await import("../channels/shop-hook");
+    expect(startTap("/start")).toEqual({ kind: "start" });
+    expect(startTap("/start весна")).toEqual({ kind: "start" });
   });
 });

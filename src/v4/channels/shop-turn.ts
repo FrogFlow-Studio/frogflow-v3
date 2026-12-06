@@ -120,7 +120,8 @@ export type PayLinker = (order: {
 }) => Promise<string | null>;
 
 export type ShopTap =
-  | { kind: "start" }
+  /** payload — метка из t.me/<бот>?start=<метка> (shop-hook, startTap). */
+  | { kind: "start"; payload?: string }
   | { kind: "button"; data: string }
   | { kind: "text"; text: string }
   | { kind: "voice" }
@@ -801,6 +802,45 @@ async function lessonsTurn(
 }
 
 /**
+ * Метка /start (как v3, channels/telegram/update/start.ts): первая метка — источник
+ * покупателя (одна запись, повтор не затирает); `ref_<telegram id>` — приглашение
+ * друга (бонус потом только за оплаченный заказ, 077); `p_<товар>` — сразу карточка
+ * товара. Возвращает ход, если метка сама его определила, иначе null (обычный /start).
+ */
+async function startPayload(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    shopBase?: string;
+    appUrl?: string;
+    memory: ShopMemory;
+    payload: string;
+  },
+): Promise<ShopTurnResult | null> {
+  const buyerId = input.memory.buyerId ?? (await buyerOf(db, input));
+  await db.call("note_first_source", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+    p_source: input.payload,
+  });
+  const ref = /^ref_(\d{1,20})$/.exec(input.payload);
+  if (ref && input.channel === "telegram" && ref[1] !== input.chatId) {
+    await db.call("save_referral_by_channel", {
+      p_bot_id: input.botId,
+      p_friend_id: buyerId,
+      p_channel: "telegram",
+      p_external_id: ref[1],
+    });
+    return null;
+  }
+  const product = /^p_([0-9a-f-]{36})$/i.exec(input.payload);
+  if (product) return openProduct(db, { ...input, productId: product[1]!.toLowerCase() });
+  return null;
+}
+
+/**
  * Заблокированный продавцом покупатель (055): на любом ходе — не только на /start —
  * один ответ «вы заблокированы» с кнопкой «написать продавцу». Можно: эта кнопка
  * («human»), обновление заказа и чек по уже открытому заказу (деньги не теряем).
@@ -883,6 +923,11 @@ export async function shopTurn(
   if (blocked) return blocked;
   if (input.tap.kind === "start") {
     memory.handoff = false;
+    const payload = input.tap.payload;
+    if (payload) {
+      const opened = await startPayload(db, { ...input, payload });
+      if (opened) return opened;
+    }
     const lang = await spokenLang(db, input);
     const run = await startFunnel(db, {
       botId: input.botId,

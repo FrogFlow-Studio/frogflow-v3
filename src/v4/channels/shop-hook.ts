@@ -207,7 +207,7 @@ export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEve
   const text = message.text?.trim();
   if (!text) return null;
   if (text === "/start" || text.startsWith("/start "))
-    return { eventId, channel: "telegram", chatId: chat, tap: { kind: "start" } };
+    return { eventId, channel: "telegram", chatId: chat, tap: startTap(text) };
   return { eventId, channel: "telegram", chatId: chat, tap: { kind: "text", text } };
 }
 
@@ -291,7 +291,7 @@ export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (button) return { eventId, channel, chatId, tap: { kind: "button", data: button } };
   const text = payload.message?.text?.trim() ?? "";
   if (text === "/start" || text.startsWith("/start "))
-    return { eventId, channel, chatId, tap: { kind: "start" } };
+    return { eventId, channel, chatId, tap: startTap(text) };
   // Голосовое и фото в Direct/WhatsApp приходят вложением без текста: раньше они
   // становились «реакцией» и тонули — чек из Instagram не доходил до заказа (экзамен 02.12).
   const att = zernioAttachment(payload.message?.attachments);
@@ -300,6 +300,16 @@ export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
     return { eventId, channel, chatId, tap: { kind: "photo", bytes: new Uint8Array() } };
   if (!text) return { eventId, channel, chatId, tap: { kind: "reaction" } };
   return { eventId, channel, chatId, tap: { kind: "text", text } };
+}
+
+/**
+ * /start с меткой: `src_весна`, `ref_<telegram id>`, `p_<товар>` и прочее, что
+ * Telegram пропускает в start (латиница, цифры, `_`, `-`, до 64 знаков). Чужие
+ * знаки и длинное — без метки, как голый /start.
+ */
+export function startTap(text: string): Extract<ShopTap, { kind: "start" }> {
+  const payload = text.slice("/start".length).trim();
+  return /^[A-Za-z0-9_-]{1,64}$/.test(payload) ? { kind: "start", payload } : { kind: "start" };
 }
 
 export function memoryOf(raw: unknown): ShopMemory {
