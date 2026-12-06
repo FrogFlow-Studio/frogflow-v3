@@ -1,5 +1,5 @@
 import type { AdaptResult } from "./adapt";
-import { BUY, OPEN } from "./phrases";
+import { BUY, OPEN } from "./buyer-texts";
 
 /**
  * Что отправить покупателю после разбора. Одна отправка: обрыв и «неизвестно»

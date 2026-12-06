@@ -1,6 +1,24 @@
 import type { V4Db } from "../core/db";
 import type { CardButton, CardChannel, CardLang, ShopCard } from "./card";
-import { CATALOG } from "./phrases";
+import { CATALOG, LESSON_CHAT_TEXTS } from "./buyer-texts";
+
+const {
+  MINE,
+  NONE,
+  OPENS,
+  DONE_MARK,
+  MATERIAL,
+  DONE_BTN,
+  ALL,
+  MARKED,
+  CLOSED_YET,
+  NO_ACCESS,
+  OPENED,
+  AHEAD,
+  NO_TEXT,
+  REST,
+  FULL,
+} = LESSON_CHAT_TEXTS;
 
 /**
  * Уроки в чате бота (069): «уроки» — список уроков ученика по живым доступам,
@@ -17,78 +35,6 @@ export type BuyerLesson = {
   done: boolean;
   body: string | null;
   link: string | null;
-};
-
-type L = Record<CardLang, string>;
-const MINE: L = {
-  ru: "Ваши уроки",
-  kk: "Сіздің сабақтарыңыз",
-  en: "Your lessons",
-  uz: "Darslaringiz",
-};
-const NONE: L = {
-  ru: "Курсов с открытым доступом у вас пока нет. Вот каталог:",
-  kk: "Сізде әзірге қолжетімді курс жоқ. Міне, каталог:",
-  en: "You don't have any courses with access yet. Here is the catalog:",
-  uz: "Sizda hali ochiq kurs yo'q. Mana katalog:",
-};
-const OPENS: L = { ru: "откроется", kk: "ашылады", en: "opens", uz: "ochiladi" };
-const DONE_MARK: L = { ru: "пройден", kk: "өтілді", en: "done", uz: "o'tildi" };
-const MATERIAL: L = {
-  ru: "Открыть материал",
-  kk: "Материалды ашу",
-  en: "Open material",
-  uz: "Materialni ochish",
-};
-const DONE_BTN: L = { ru: "Пройдено", kk: "Өттім", en: "Done", uz: "O'tdim" };
-const ALL: L = { ru: "Все уроки", kk: "Барлық сабақтар", en: "All lessons", uz: "Barcha darslar" };
-const MARKED: L = {
-  ru: "Отметили: урок пройден.",
-  kk: "Белгіледік: сабақ өтілді.",
-  en: "Marked: lesson done.",
-  uz: "Belgiladik: dars o'tildi.",
-};
-const CLOSED_YET: L = {
-  ru: "Урок ещё не открылся, откроется {date}.",
-  kk: "Сабақ әлі ашылмады, {date} ашылады.",
-  en: "This lesson isn't open yet, it opens on {date}.",
-  uz: "Dars hali ochilmagan, {date} ochiladi.",
-};
-const NO_ACCESS: L = {
-  ru: "Доступа к этому уроку нет. Напишите «уроки», чтобы увидеть свои.",
-  kk: "Бұл сабаққа қолжетімділік жоқ. Өз сабақтарыңызды көру үшін «сабақтар» деп жазыңыз.",
-  en: "You don't have access to this lesson. Write “lessons” to see yours.",
-  uz: "Bu darsga ruxsat yo'q. O'z darslaringizni ko'rish uchun «darslar» deb yozing.",
-};
-const OPENED: L = {
-  ru: "Урок открыт",
-  kk: "Сабақ ашылды",
-  en: "Lesson is open",
-  uz: "Dars ochildi",
-};
-const AHEAD: L = {
-  ru: "Сначала пройдите предыдущий урок. Этот пока закрыт.",
-  kk: "Алдымен алдыңғы сабақты өтіңіз. Бұл әзірге жабық.",
-  en: "Finish the previous lesson first. This one stays closed.",
-  uz: "Avval oldingi darsni o'ting. Bu hozircha yopiq.",
-};
-const NO_TEXT: L = {
-  ru: "Материал урока пришлёт продавец.",
-  kk: "Сабақ материалын сатушы жібереді.",
-  en: "The seller will send the lesson material.",
-  uz: "Dars materialini sotuvchi yuboradi.",
-};
-const REST: L = {
-  ru: "Текст длиннее сообщения. Полностью урок — в кабинете.",
-  kk: "Мәтін хабарламадан ұзын. Сабақтың толық нұсқасы — кабинетте.",
-  en: "The text is longer than a message. The full lesson is in your cabinet.",
-  uz: "Matn xabardan uzun. Darsning to'liq matni — kabinetda.",
-};
-const FULL: L = {
-  ru: "Полный текст",
-  kk: "Толық мәтін",
-  en: "Full text",
-  uz: "To'liq matn",
 };
 
 const WORDS = new Set([

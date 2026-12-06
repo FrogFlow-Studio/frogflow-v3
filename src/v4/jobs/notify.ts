@@ -1,3 +1,4 @@
+import { NOTIFY_JOB_TEXTS } from "../channels/buyer-texts";
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
 import { claimNotifications, finishNotification } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
@@ -5,6 +6,8 @@ import { trackingMessage, trackingOf } from "../core/tracking";
 import { backInStockCard, remindCard } from "../screens/school-stock";
 import type { SendButton } from "./deliver";
 import { CASE_CARDS, type SellerLang } from "../screens/screens";
+
+const { T, LOCALE } = NOTIFY_JOB_TEXTS;
 
 /**
  * Отправка уведомлений v4 (v4.notifications, migrations/v4/003): срочные —
@@ -38,111 +41,7 @@ export type NotifyDeps = {
   botIds?: readonly string[];
 };
 
-type L = Record<SellerLang, string>;
-const T = {
-  reminder: { ru: "Напоминание", kk: "Еске салу", en: "Reminder", uz: "Eslatma" },
-  order: { ru: "Заказ", kk: "Тапсырыс", en: "Order", uz: "Buyurtma" },
-  open: {
-    ru: "Открыть «Сегодня»",
-    kk: "«Бүгін» ашу",
-    en: "Open “Today”",
-    uz: "«Bugun»ni ochish",
-  },
-  returned: {
-    ru: "Вы не ответили покупателю вовремя — диалог снова ведёт бот",
-    kk: "Сатып алушыға уақытында жауап бермедіңіз — диалогты қайтадан бот жүргізеді",
-    en: "You didn't reply to the buyer in time — the bot is handling the chat again",
-    uz: "Xaridorga o'z vaqtida javob bermadingiz — suhbatni yana bot olib boradi",
-  },
-  digest: {
-    ru: "Сводка за ночь",
-    kk: "Түнгі қорытынды",
-    en: "Overnight summary",
-    uz: "Tungi xulosa",
-  },
-  clubEnds: {
-    ru: "Ваш доступ в клуб заканчивается {date}. Чтобы продлить, напишите нам здесь.",
-    kk: "Клубқа қолжетімділігіңіз {date} аяқталады. Ұзарту үшін бізге осында жазыңыз.",
-    en: "Your club access ends on {date}. To renew, message us here.",
-    uz: "Klubga kirishingiz {date} da tugaydi. Uzaytirish uchun bizga shu yerda yozing.",
-  },
-  escalated: {
-    ru: "Поднято оператору",
-    kk: "Операторға жіберілді",
-    en: "Escalated to the operator",
-    uz: "Operatorga yuborildi",
-  },
-  sellerSays: { ru: "Продавец", kk: "Сатушы", en: "Seller", uz: "Sotuvchi" },
-  windowClosed: {
-    ru: "Окно 24 часа закрыто — покупателю не написали. Напишите ему сами.",
-    kk: "24 сағаттық терезе жабық — сатып алушыға жазбадық. Өзіңіз жазыңыз.",
-    en: "The 24-hour window is closed — we didn't message the buyer. Write to them yourself.",
-    uz: "24 soatlik oyna yopiq — xaridorga yozmadik. O'zingiz yozing.",
-  },
-  replyHint: {
-    ru: "Ответить покупателю одной строкой: reply:{case} ваш текст",
-    kk: "Сатып алушыға бір жолмен жауап беру: reply:{case} мәтініңіз",
-    en: "Reply to the buyer in one line: reply:{case} your text",
-    uz: "Xaridorga bir qatorda javob berish: reply:{case} matningiz",
-  },
-  receiptAccepted: {
-    ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",
-    kk: "№{no} тапсырыс: чек қабылданды, төлем алынды. Рақмет!",
-    en: "Order №{no}: receipt accepted, payment received. Thank you!",
-    uz: "№{no} buyurtma: chek qabul qilindi, to'lov olindi. Rahmat!",
-  },
-  receiptRejected: {
-    ru: "Заказ №{no}: чек не принят. Причина: {reason}. Пришлите другой чек или нажмите «Человек».",
-    kk: "№{no} тапсырыс: чек қабылданбады. Себебі: {reason}. Басқа чек жіберіңіз немесе «Адам» батырмасын басыңыз.",
-    en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press “Person”.",
-    uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
-  },
-  cartNudge: {
-    ru: "🛒 Вы выбрали: {items} — на сумму {total}. Чтобы оформить заказ, нажмите «Купить» на карточке выше или напишите «каталог».",
-    kk: "🛒 Сіз таңдадыңыз: {items} — сомасы {total}. Тапсырыс беру үшін жоғарыдағы карточкадағы «Сатып алу» батырмасын басыңыз немесе «каталог» деп жазыңыз.",
-    en: "🛒 You picked: {items} — {total} in total. To place the order, press “Buy” on the card above or type “catalog”.",
-    uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
-  },
-  studentIdle: {
-    ru: "Давно вас не было на курсе «{course}». Следующий урок ждёт: «{lesson}». Продолжим? Если что-то мешает, напишите нам здесь.",
-    kk: "«{course}» курсында сізді көптен бері көрмедік. Келесі сабақ күтіп тұр: «{lesson}». Жалғастырамыз ба? Бірдеңе кедергі болса, бізге осында жазыңыз.",
-    en: "We haven't seen you in “{course}” for a while. Your next lesson is waiting: “{lesson}”. Shall we continue? If something is in the way, message us here.",
-    uz: "«{course}» kursida sizni ancha vaqtdan beri ko'rmadik. Keyingi dars kutmoqda: «{lesson}». Davom etamizmi? Biror narsa xalaqit bersa, bizga shu yerda yozing.",
-  },
-  studentIdleSeller: {
-    ru: "Ученик не занимается {days} дн.: {name}, курс «{course}» (напоминание ему отправлено)",
-    kk: "Оқушы {days} күн оқымай жүр: {name}, «{course}» курсы (оған еске салу жіберілді)",
-    en: "Student inactive for {days} days: {name}, course “{course}” (reminder sent to them)",
-    uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
-  },
-  lessonOpen: {
-    ru: "Открылся урок «{lesson}» курса «{course}». Напишите «уроки», и бот откроет его здесь. Если будут вопросы, напишите нам.",
-    kk: "«{course}» курсының «{lesson}» сабағы ашылды. «сабақтар» деп жазыңыз, бот оны осында ашады. Сұрақ болса, бізге жазыңыз.",
-    en: "Lesson “{lesson}” of “{course}” is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
-    uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
-  },
-  payRemind: {
-    ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
-    kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
-    en: "Order №{no} is awaiting payment: {due} left. If you have a question or changed your mind, message us here.",
-    uz: "№{no} buyurtma to'lovni kutmoqda: qolgani {due}. Savolingiz bo'lsa yoki fikringiz o'zgargan bo'lsa, bizga shu yerda yozing.",
-  },
-  giveawayWon: {
-    ru: "🎉 Вы выиграли розыгрыш «{title}»! Приз: {prize}. Напишите нам здесь, и мы договоримся о получении.",
-    kk: "🎉 Сіз «{title}» ұтыс ойынында жеңдіңіз! Жүлде: {prize}. Бізге осында жазыңыз, алу жолын келісеміз.",
-    en: "🎉 You won the giveaway “{title}”! Prize: {prize}. Message us here and we'll arrange how you get it.",
-    uz: "🎉 Siz «{title}» o'yinida g'olib bo'ldingiz! Sovg'a: {prize}. Bizga shu yerda yozing, olish tartibini kelishamiz.",
-  },
-  giveawayCode: {
-    ru: "Ваш промокод: {code} — скидка {percent}% на один заказ до {until}.",
-    kk: "Сіздің промокодыңыз: {code} — {until} дейін бір тапсырысқа {percent}% жеңілдік.",
-    en: "Your promo code: {code} — {percent}% off one order until {until}.",
-    uz: "Promokodingiz: {code} — {until} gacha bitta buyurtmaga {percent}% chegirma.",
-  },
-} satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
-
-const LOCALE: L = { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" };
 
 /**
  * Кнопки одиночного уведомления покупателю: «снова в наличии» — «Купить»

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PHRASES } from "./phrases";
+import { PHRASES } from "./buyer-texts";
 
 /**
  * Общие слова покупателя объявлены один раз (разбор 06.12, 33.1). Панель продавца
@@ -27,7 +27,7 @@ describe("общие слова покупателя v4", () => {
       .filter(
         (f) =>
           !f.endsWith(".test.ts") &&
-          !f.endsWith("phrases.ts") &&
+          !f.endsWith("buyer-texts.ts") &&
           !f.endsWith(join("screens", "panel-texts.ts")),
       )
       .flatMap((f) => {
@@ -35,5 +35,24 @@ describe("общие слова покупателя v4", () => {
         return ru.filter((w) => src.includes(`ru: "${w}"`)).map((w) => `${f}: ${w}`);
       });
     expect(twice).toEqual([]);
+    const dict = readFileSync("src/v4/channels/buyer-texts.ts", "utf8");
+    for (const w of ru) expect(dict.split(`ru: "${w}"`).length - 1, w).toBe(1);
+  });
+});
+
+describe("один словарь покупателя (22.2, 33.5, 33.6)", () => {
+  // Экраны покупателя, чьи строки уже в buyer-texts.ts: свои фразы им заводить нельзя.
+  const SCREENS = [
+    "src/v4/channels/card.ts",
+    "src/v4/channels/checkout-card.ts",
+    "src/v4/channels/lessons-chat.ts",
+    "src/v4/seller/texts.ts",
+    "src/v4/jobs/notify.ts",
+    "src/v4/cabinet/cabinet.ts",
+  ];
+
+  it("экраны покупателя не держат своих переводов", () => {
+    const own = SCREENS.filter((f) => /\bkk:\s*["`]/.test(readFileSync(f, "utf8")));
+    expect(own).toEqual([]);
   });
 });

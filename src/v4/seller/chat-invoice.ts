@@ -4,7 +4,7 @@ import { recordPayment } from "../core/money/money";
 import type { LedgerMethod } from "../core/money/money";
 import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
-import { PAID } from "../channels/phrases";
+import { PAID } from "../channels/buyer-texts";
 
 /**
  * Счёт в чат (среда): карточка с суммой и «Оплатить». Это не «отправить товар».

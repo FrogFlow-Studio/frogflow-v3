@@ -6,7 +6,38 @@
 
 import type { PromoRefusal } from "../core/promo";
 import { trackingLines, type Tracking } from "../core/tracking";
-import { BACK, BUY, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./phrases";
+import { BACK, BUY, CARD_TEXTS, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./buyer-texts";
+
+const {
+  TOTAL,
+  MANY,
+  NEXT,
+  VOICE,
+  CART,
+  CANCEL,
+  CANCELLED,
+  RECEIPT,
+  PAY_NOW,
+  DETAILS,
+  SEND_PHOTO,
+  CHECKING,
+  REJECTED,
+  PROMO_BTN,
+  PROMO_ASK,
+  PROMO_LINE,
+  PROMO_REFUSED,
+  LINK_FAILED,
+  OVER,
+  DUE,
+  OTHER,
+  STEP,
+  LESSON,
+  WITH_IT,
+  FOUND,
+  GW,
+  GW_TERMS,
+  GW_LOCALE,
+} = CARD_TEXTS;
 
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
 export type CardLang = (typeof CARD_LANGS)[number];
@@ -32,126 +63,6 @@ export type ShopCard = {
 export type Delivery =
   { op: "send"; card: ShopCard } | { op: "edit"; messageId: string; card: ShopCard };
 
-type L = Record<CardLang, string>;
-
-const TOTAL: L = { ru: "Итого", kk: "Барлығы", en: "Total", uz: "Jami" };
-const MANY: L = {
-  ru: "Несколько товаров — напишите номера через запятую: 1, 3",
-  kk: "Бірнеше тауар — нөмірлерін үтір арқылы жазыңыз: 1, 3",
-  en: "Several items — write their numbers separated by commas: 1, 3",
-  uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
-};
-const NEXT: L = { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" };
-const VOICE: L = {
-  ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
-  kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",
-  en: "A voice note does not place an order. Press a button or write the address.",
-  uz: "Ovozli xabar buyurtma qilmaydi. Tugmani bosing yoki manzil yozing.",
-};
-const CART: L = { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" };
-const CANCEL: L = {
-  ru: "Отменить заказ",
-  kk: "Тапсырысты болдырмау",
-  en: "Cancel order",
-  uz: "Buyurtmani bekor qilish",
-};
-const CANCELLED: L = {
-  ru: "Заказ отменён",
-  kk: "Тапсырыс болдырылмады",
-  en: "Order cancelled",
-  uz: "Buyurtma bekor qilindi",
-};
-
-const RECEIPT: L = {
-  ru: "Я оплатил — прислать чек",
-  kk: "Мен төледім — чек жіберу",
-  en: "I paid — send receipt",
-  uz: "To'ladim — chek yuborish",
-};
-const PAY_NOW: L = { ru: "Оплатить", kk: "Төлеу", en: "Pay", uz: "To'lash" };
-const DETAILS: L = {
-  ru: "Реквизиты для перевода",
-  kk: "Аударым деректемелері",
-  en: "Transfer details",
-  uz: "O'tkazma rekvizitlari",
-};
-const SEND_PHOTO: L = {
-  ru: "Пришлите фото или скриншот чека сюда, в этот чат.",
-  kk: "Чектің фотосын немесе скриншотын осы чатқа жіберіңіз.",
-  en: "Send a photo or screenshot of the receipt here, in this chat.",
-  uz: "Chek rasmini yoki skrinshotini shu chatga yuboring.",
-};
-const CHECKING: L = {
-  ru: "Чек у продавца на проверке. Напишем, как только он решит.",
-  kk: "Чек сатушыда тексерілуде. Шешім шыққанда жазамыз.",
-  en: "The seller is checking your receipt. We'll write as soon as they decide.",
-  uz: "Chek sotuvchida tekshirilmoqda. Qaror chiqishi bilan yozamiz.",
-};
-const REJECTED: L = {
-  ru: "Чек не принят",
-  kk: "Чек қабылданбады",
-  en: "Receipt not accepted",
-  uz: "Chek qabul qilinmadi",
-};
-const PROMO_BTN: L = { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" };
-const PROMO_ASK: L = {
-  ru: "Напишите промокод одним сообщением.",
-  kk: "Промокодты бір хабарламамен жазыңыз.",
-  en: "Type the promo code in one message.",
-  uz: "Promokodni bitta xabarda yozing.",
-};
-const PROMO_LINE: L = { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" };
-const PROMO_REFUSED: Record<PromoRefusal, L> = {
-  not_found: {
-    ru: "Такого промокода нет.",
-    kk: "Мұндай промокод жоқ.",
-    en: "There is no such promo code.",
-    uz: "Bunday promokod yo'q.",
-  },
-  expired: {
-    ru: "Срок промокода закончился.",
-    kk: "Промокодтың мерзімі аяқталды.",
-    en: "This promo code has expired.",
-    uz: "Promokod muddati tugagan.",
-  },
-  exhausted: {
-    ru: "Промокод уже использован максимальное число раз.",
-    kk: "Промокод ең көп рет қолданылып қойған.",
-    en: "This promo code has reached its usage limit.",
-    uz: "Promokod eng ko'p marta ishlatib bo'lingan.",
-  },
-  used: {
-    ru: "Вы уже использовали этот промокод.",
-    kk: "Сіз бұл промокодты қолданып қойғансыз.",
-    en: "You have already used this promo code.",
-    uz: "Siz bu promokodni allaqachon ishlatgansiz.",
-  },
-  currency: {
-    ru: "Промокод не подходит к валюте заказа.",
-    kk: "Промокод тапсырыс валютасына сәйкес келмейді.",
-    en: "This promo code doesn't match the order currency.",
-    uz: "Promokod buyurtma valyutasiga mos emas.",
-  },
-  already: {
-    ru: "К заказу уже применён промокод.",
-    kk: "Тапсырысқа промокод қолданылып қойған.",
-    en: "A promo code is already applied to this order.",
-    uz: "Buyurtmaga promokod allaqachon qo'llangan.",
-  },
-  locked: {
-    ru: "Промокод можно ввести только до оплаты.",
-    kk: "Промокодты тек төлемге дейін енгізуге болады.",
-    en: "A promo code can only be entered before payment.",
-    uz: "Promokodni faqat to'lovdan oldin kiritish mumkin.",
-  },
-  zero: {
-    ru: "Промокод не даёт скидки на этот заказ.",
-    kk: "Промокод бұл тапсырысқа жеңілдік бермейді.",
-    en: "This promo code gives no discount on this order.",
-    uz: "Promokod bu buyurtmaga chegirma bermaydi.",
-  },
-};
-
 /** Промокод на карточке заказа (047): какой стоит, можно ли ввести, ждём ли код, почему отказ. */
 export type OrderPromoView = {
   code: string | null;
@@ -159,41 +70,6 @@ export type OrderPromoView = {
   can: boolean;
   ask?: boolean;
   refused?: PromoRefusal;
-};
-
-const LINK_FAILED: L = {
-  ru: "Ссылку на оплату сейчас выдать не получилось. Нажмите «Человек» — продавец поможет.",
-  kk: "Төлем сілтемесін қазір беру мүмкін болмады. «Адам» батырмасын басыңыз — сатушы көмектеседі.",
-  en: "Couldn't get a payment link right now. Press “Person” and the seller will help.",
-  uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
-};
-
-const OVER: L = { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" };
-const DUE: L = {
-  ru: "Осталось оплатить",
-  kk: "Төлеуге қалды",
-  en: "Left to pay",
-  uz: "To'lash qoldi",
-};
-const OTHER: L = {
-  ru: "Пришло в другой валюте",
-  kk: "Басқа валютада келді",
-  en: "Arrived in another currency",
-  uz: "Boshqa valyutada keldi",
-};
-
-const STEP: Record<string, L> = {
-  accepted: { ru: "Принят", kk: "Қабылданды", en: "Accepted", uz: "Qabul qilindi" },
-  working: { ru: "В работе", kk: "Жұмыста", en: "In progress", uz: "Ishlanmoqda" },
-  ready: { ru: "Готов", kk: "Дайын", en: "Ready", uz: "Tayyor" },
-  handed: { ru: "Передан", kk: "Тапсырылды", en: "Handed over", uz: "Topshirildi" },
-};
-
-const LESSON: L = {
-  ru: "Урок открыт",
-  kk: "Сабақ ашылды",
-  en: "Lesson is open",
-  uz: "Dars ochildi",
 };
 
 function langOf(lang: string): CardLang {
@@ -260,13 +136,6 @@ export function afterEdit(outcome: "sent" | "failed" | "unknown"): "keep" | "sen
   return outcome === "failed" ? "send_new" : "keep";
 }
 
-const WITH_IT: L = {
-  ru: "С этим берут",
-  kk: "Мұнымен бірге алады",
-  en: "Often bought with it",
-  uz: "Bu bilan birga olishadi",
-};
-
 export function productCard(input: {
   title: string;
   totalMinor: number;
@@ -328,8 +197,6 @@ export function catalogCard(input: {
   if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
   return { screen: "catalog", text: lines.join("\n"), buttons };
 }
-
-const FOUND: L = { ru: "Нашлось:", kk: "Табылды:", en: "Found:", uz: "Topildi:" };
 
 /**
  * Выдача поиска или метки «#кпп»: все найденные списком с номерами и кнопка на
@@ -475,41 +342,6 @@ export function lessonCard(input: { title: string; lessonId: string; lang?: stri
 export function voiceCard(lang?: string): ShopCard {
   return { screen: "catalog", text: VOICE[langOf(lang ?? "ru")], buttons: [] };
 }
-
-const GW: Record<"entered" | "already" | "closed" | "blocked" | "not_found", L> = {
-  entered: {
-    ru: "Вы участвуете в розыгрыше «{title}». Приз: {prize}. Итоги — после {date}, победителю придёт сообщение здесь.",
-    kk: "Сіз «{title}» ұтыс ойынына қатысып жатырсыз. Жүлде: {prize}. Қорытынды — {date} кейін, жеңімпазға осында хабарлама келеді.",
-    en: "You're in the giveaway “{title}”. Prize: {prize}. Results after {date}; the winner will get a message here.",
-    uz: "Siz «{title}» o'yinida qatnashyapsiz. Sovg'a: {prize}. Natijalar {date} dan keyin, g'olibga shu yerda xabar keladi.",
-  },
-  already: {
-    ru: "Вы уже участвуете в розыгрыше «{title}». Итоги — после {date}.",
-    kk: "Сіз «{title}» ұтыс ойынына қатысып жатырсыз. Қорытынды — {date} кейін.",
-    en: "You're already in the giveaway “{title}”. Results after {date}.",
-    uz: "Siz «{title}» o'yinida allaqachon qatnashyapsiz. Natijalar {date} dan keyin.",
-  },
-  closed: {
-    ru: "Приём участников в розыгрыше «{title}» закрыт.",
-    kk: "«{title}» ұтыс ойынына қатысушыларды қабылдау жабық.",
-    en: "Entries for the giveaway “{title}” are closed.",
-    uz: "«{title}» o'yiniga qatnashchilarni qabul qilish yopilgan.",
-  },
-  blocked: {
-    ru: "Участие в этом розыгрыше вам недоступно.",
-    kk: "Бұл ұтыс ойынына қатысу сізге қолжетімсіз.",
-    en: "You can't enter this giveaway.",
-    uz: "Bu o'yinda qatnashish siz uchun mavjud emas.",
-  },
-  not_found: {
-    ru: "Такого розыгрыша нет. Проверьте ссылку.",
-    kk: "Мұндай ұтыс ойыны жоқ. Сілтемені тексеріңіз.",
-    en: "There's no such giveaway. Check the link.",
-    uz: "Bunday o'yin yo'q. Havolani tekshiring.",
-  },
-};
-const GW_TERMS: L = { ru: "Условия", kk: "Шарттар", en: "Conditions", uz: "Shartlar" };
-const GW_LOCALE: L = { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" };
 
 /** Ответ на ссылку розыгрыша (t.me/<бот>?start=gw_<id>), 092. */
 export function giveawayCard(input: {

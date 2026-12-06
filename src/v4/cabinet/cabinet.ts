@@ -1,5 +1,8 @@
+import { CABINET_TEXTS } from "../channels/buyer-texts";
 import { sha256 } from "../core/access/access";
 import type { V4Db } from "../core/db";
+
+export { CABINET_TEXTS };
 
 /**
  * Кабинет покупателя по ссылке (решение 12, migrations/v4/013): купленное и
@@ -127,50 +130,3 @@ export async function cabinetFile(
     ? { storagePath: String(r.storage_path), fileName: String(r.file_name) }
     : null;
 }
-
-export const CABINET_TEXTS = {
-  title: {
-    ru: "Мои покупки",
-    kk: "Менің сатып алғандарым",
-    en: "My purchases",
-    uz: "Mening xaridlarim",
-  },
-  invalid: {
-    ru: "Ссылка устарела или неверна. Напишите продавцу — он пришлёт новую.",
-    kk: "Сілтеме ескірген немесе қате. Сатушыға жазыңыз — ол жаңасын жібереді.",
-    en: "This link has expired or is wrong. Message the seller and they'll send a new one.",
-    uz: "Havola eskirgan yoki noto'g'ri. Sotuvchiga yozing — u yangisini yuboradi.",
-  },
-  until: {
-    ru: "Доступ до",
-    kk: "Қолжетімділік мерзімі",
-    en: "Access until",
-    uz: "Kirish muddati",
-  },
-  lessons: { ru: "Уроки", kk: "Сабақтар", en: "Lessons", uz: "Darslar" },
-  opensOn: {
-    ru: "Откроется",
-    kk: "Ашылады",
-    en: "Opens on",
-    uz: "Ochiladi",
-  },
-  done: { ru: "Пройдено", kk: "Өтілді", en: "Done", uz: "O'tildi" },
-  markDone: {
-    ru: "Отметить пройденным",
-    kk: "Өтілді деп белгілеу",
-    en: "Mark as done",
-    uz: "O'tildi deb belgilash",
-  },
-  openLink: {
-    ru: "Открыть материал",
-    kk: "Материалды ашу",
-    en: "Open material",
-    uz: "Materialni ochish",
-  },
-  noFiles: {
-    ru: "Файлов нет — продавец пришлёт материалы в переписке.",
-    kk: "Файлдар жоқ — сатушы материалдарды хат алмасуда жібереді.",
-    en: "No files here — the seller will send the materials in the chat.",
-    uz: "Fayllar yo'q — sotuvchi materiallarni yozishmada yuboradi.",
-  },
-} satisfies Record<string, Record<CabinetLang, string>>;

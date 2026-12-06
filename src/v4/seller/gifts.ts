@@ -1,7 +1,7 @@
 import type { V4Db } from "../core/db";
 import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
-import { DEPOSIT, PAID } from "../channels/phrases";
+import { DEPOSIT, PAID } from "../channels/buyer-texts";
 
 /**
  * Сертификаты и лицо оплаты заказа (задаток, рассрочка): «Оплачено» только когда

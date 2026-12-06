@@ -7,7 +7,9 @@ import type { ModuleKey } from "@/core/modules/registry";
 
 import type { CardButton, CardLang, ShopCard } from "./card";
 import { CARD_LANGS } from "./card";
-import { BACK, HUMAN } from "./phrases";
+import { CHECKOUT_TEXTS } from "./buyer-texts";
+
+const { LANG_LABEL, TEXT } = CHECKOUT_TEXTS;
 
 export type CheckoutDraft = {
   lang: CardLang | null;
@@ -134,14 +136,7 @@ export type CheckoutView = {
   handoff: boolean;
 };
 
-const LANG_LABEL: Record<CardLang, string> = {
-  ru: "Русский",
-  kk: "Қазақша",
-  en: "English",
-  uz: "O‘zbekcha",
-};
-
-type Phrase = {
+export type Phrase = {
   lang: string;
   country: string;
   pay: string;
@@ -161,93 +156,6 @@ type Phrase = {
   human: string;
   back: string;
   done: string;
-};
-
-const TEXT: Record<CardLang, Phrase> = {
-  ru: {
-    lang: "Язык",
-    country: "Страна",
-    pay: "Оплата",
-    get: "Получение",
-    pickup: "Самовывоз",
-    delivery: "Доставка",
-    date: "Дата",
-    zone: "Зона",
-    address: "Напишите адрес и пожелание одним сообщением.",
-    urgent: "Когда",
-    today: "Сегодня",
-    later: "К дате",
-    slot: "Время",
-    morning: "Утро",
-    day: "День",
-    evening: "Вечер",
-    human: HUMAN.ru,
-    back: BACK.ru,
-    done: "Дальше к оплате",
-  },
-  kk: {
-    lang: "Тіл",
-    country: "Ел",
-    pay: "Төлем",
-    get: "Алу",
-    pickup: "Алып кету",
-    delivery: "Жеткізу",
-    date: "Күні",
-    zone: "Аймақ",
-    address: "Мекенжай мен тілекті бір хабарламамен жазыңыз.",
-    urgent: "Қашан",
-    today: "Бүгін",
-    later: "Күнге",
-    slot: "Уақыт",
-    morning: "Таң",
-    day: "Күн",
-    evening: "Кеш",
-    human: HUMAN.kk,
-    back: BACK.kk,
-    done: "Төлемге",
-  },
-  en: {
-    lang: "Language",
-    country: "Country",
-    pay: "Payment",
-    get: "Handover",
-    pickup: "Pickup",
-    delivery: "Delivery",
-    date: "Date",
-    zone: "Zone",
-    address: "Send the address and a note in one message.",
-    urgent: "When",
-    today: "Today",
-    later: "On a date",
-    slot: "Time",
-    morning: "Morning",
-    day: "Day",
-    evening: "Evening",
-    human: HUMAN.en,
-    back: BACK.en,
-    done: "Continue to payment",
-  },
-  uz: {
-    lang: "Til",
-    country: "Mamlakat",
-    pay: "To'lov",
-    get: "Olish",
-    pickup: "Olib ketish",
-    delivery: "Yetkazish",
-    date: "Sana",
-    zone: "Hudud",
-    address: "Manzil va tilakni bitta xabarda yozing.",
-    urgent: "Qachon",
-    today: "Bugun",
-    later: "Sanaga",
-    slot: "Vaqt",
-    morning: "Ertalab",
-    day: "Kun",
-    evening: "Kechqurun",
-    human: HUMAN.uz,
-    back: BACK.uz,
-    done: "To'lovga",
-  },
 };
 
 export function emptyDraft(): CheckoutDraft {

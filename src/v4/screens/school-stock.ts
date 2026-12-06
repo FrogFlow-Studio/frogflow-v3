@@ -1,6 +1,6 @@
 import type { CardButton, CardLang, Delivery, ShopCard } from "../channels/card";
 import { CARD_LANGS, lessonCard, orderCard } from "../channels/card";
-import { BUY } from "../channels/phrases";
+import { BUY } from "../channels/buyer-texts";
 
 /**
  * Школа и склад: карточки, которые видят ученик и продавец.

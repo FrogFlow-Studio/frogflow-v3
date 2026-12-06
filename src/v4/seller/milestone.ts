@@ -1,6 +1,6 @@
 import type { V4Db } from "../core/db";
 import type { CardLang } from "../channels/card";
-import { BUY } from "../channels/phrases";
+import { BUY } from "../channels/buyer-texts";
 
 /**
  * Дыры вехи 1. Прибыль не складывает валюты и не попадает в карточку покупателя.
