@@ -56,17 +56,22 @@ describe("меню магазина v4", () => {
       "nav.v4Growth",
       "nav.v4Settings",
     ]);
-    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи и тарифа: данные платформы).
+    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи, тарифа, журнала и
+    // настроек: данные платформы; страница настроек показывает ему только общие разделы).
     const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
     for (const p of paths)
       expect(
         p === "/admin/help/start" ||
           p === "/admin/billing" ||
           p === "/admin/log" ||
+          p === "/admin/settings" ||
+          // Правила комментариев: DM шлёт Zernio, «+» отвечает v4 (решение 06.12).
+          p === "/admin/instagram" ||
           p.startsWith("/admin/v4-"),
         p,
       ).toBe(true);
     expect(paths).toContain("/admin/billing");
+    expect(paths).toContain("/admin/settings");
     const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
     // Журнал команды (данные платформы) — владельцу и администратору, не менеджеру.
@@ -79,6 +84,30 @@ describe("меню магазина v4", () => {
     for (const path of ["/admin/orders", "/admin/products", "/admin/customers", "/admin/settings"])
       expect(v3, path).toContain(path);
     expect(buildAdminNav(shop()).overview.to).not.toBe("/admin/v4-today");
+  });
+
+  it("консультант без продаж на v4 — меню v4 без заказов, денег и каталога, страниц v3 нет (22.8)", () => {
+    for (const extra of [{}, { pricelist: {} }]) {
+      const n = buildAdminNav(
+        shop({ platform: "v4", vertical: "consultant", sells: false, ...extra }),
+      );
+      expect(n.overview.to).toBe("/admin/v4-today");
+      const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
+      for (const p of [
+        "/admin/v4-orders",
+        "/admin/v4-money",
+        "/admin/v4-catalog",
+        "/admin/v4-promos",
+      ])
+        expect(paths, p).not.toContain(p);
+      expect(paths).toContain("/admin/v4-talks");
+      for (const p of paths)
+        expect(
+          p.startsWith("/admin/v4-") ||
+            ["/admin/help/start", "/admin/billing", "/admin/log", "/admin/settings"].includes(p),
+          p,
+        ).toBe(true);
+    }
   });
 
   it("бухгалтер v4 видит «Заказы (v4)» и тариф; начало — заказы, не «Сегодня»", () => {
@@ -98,17 +127,15 @@ describe("меню магазина v4", () => {
     expect(v4PageOf({ platform: "v4", role: "owner" }, "/admin")).toBe("/admin/v4-today");
   });
 
-  it("консультант без продаж остаётся при своём меню", () => {
+  it("консультант без продаж на v4 не получает меню v3: его страницы магазину v4 закрыты (22.8)", () => {
     const base = shop({
       sells: false,
       pricelist: { rows: 1 },
       modules: { manager_chat: true, courses: true },
     });
-    expect(labels({ ...base, platform: "v4" })).toEqual(labels(base));
-    expect(buildAdminNav({ ...base, platform: "v4" }).overview.to).toBe("/admin");
-    expect(buildAdminNav({ ...base, platform: "v4" }).primary.map((i) => i.to)).not.toContain(
-      "/admin/v4-today",
-    );
+    expect(buildAdminNav({ ...base, platform: "v4" }).overview.to).toBe("/admin/v4-today");
+    // На v3 — своё рабочее место, как было.
+    expect(buildAdminNav(base).overview.to).not.toBe("/admin/v4-today");
   });
 });
 

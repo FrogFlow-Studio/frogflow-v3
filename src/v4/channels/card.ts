@@ -231,7 +231,12 @@ export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardBut
       .slice(0, 3);
   // Оплата важнее всего остального на карточке заказа.
   const buy = rest.find(
-    (b) => b.data.startsWith("offer:") || b.url || b.data === "paynow" || b.data === "receipt",
+    (b) =>
+      b.data.startsWith("offer:") ||
+      b.url ||
+      b.data === "paynow" ||
+      b.data.startsWith("paynow:") ||
+      b.data === "receipt",
   );
   const back = rest.find((b) => b.data === "back" || b.data.startsWith("nav:"));
   const picked: CardButton[] = [];
@@ -476,9 +481,4 @@ export function lessonCard(input: { title: string; lessonId: string; lang?: stri
 /** Голосовое без модели просит кнопку. Заказа в ответе нет. */
 export function voiceCard(lang?: string): ShopCard {
   return { screen: "catalog", text: VOICE[langOf(lang ?? "ru")], buttons: [] };
-}
-
-/** Реакция на сообщение покупкой не считается. */
-export function reactionOrder(): null {
-  return null;
 }

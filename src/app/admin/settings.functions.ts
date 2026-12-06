@@ -19,25 +19,37 @@ import {
  * арендатора берётся из сессии, подключение к базе — под его ролью.
  */
 
-const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
-
 const adminOwner = async () => (await import("@/app/auth/guards.server")).requireAdminRole("owner");
 
 /** Настройки магазина — владельцу и администратору; тариф, платежи, команда и удаление — только владельцу. */
+const adminOwnerV4 = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("owner", { v4: true });
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
+
+/**
+ * Общие настройки обеих версий (название, чат уведомлений, часовой пояс, юр.
+ * документы, ключи шлюзов, выдача): ими пользуется и магазин на v4, поэтому эти
+ * функции открыты и ему. Реквизиты v3, курс в боте, водяной знак — только v3.
+ */
+const adminV4 = async () => (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+const adminLevelV4 = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("admin", { v4: true });
 
 const uuid = z.string().uuid();
 
 /* ── настройки ───────────────────────────────────────────────────── */
 
 export const settingsFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await admin();
-  const role = await (await import("@/app/auth/guards.server")).adminRole();
+  const ctx = await adminV4();
+  const role = await (await import("@/app/auth/guards.server")).adminRole({ v4: true });
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  // Реквизиты магазина на v4 — в его книге (v4.payment_methods, «Сегодня»), не в v3.
+  const v4 = servedByV4(ctx.tenant);
   const { getSettings } = await import("@/core/settings/settings");
   const { listPaymentMethods } = await import("@/core/settings/payment-methods");
   const [raw, methods] = await Promise.all([
     getSettings(ctx, SETTING_KEYS),
-    ctx.tenant.vertical === "print3d" ? [] : listPaymentMethods(ctx),
+    ctx.tenant.vertical === "print3d" || v4 ? [] : listPaymentMethods(ctx),
   ]);
   const settings = settingsForRole(raw, role);
   const { recentSettingKeys } = await import("@/core/settings/settings");
@@ -68,7 +80,7 @@ export const settingsFn = createServerFn({ method: "GET" }).handler(async () => 
 export const setShopTimezoneFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ timezone: z.string().max(64) }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await adminLevel();
+    const ctx = await adminLevelV4();
     const { validTimezone } = await import("@/core/tenant/directory");
     const tz = validTimezone(data.timezone.trim() || undefined);
     if (data.timezone.trim() && !tz)
@@ -122,10 +134,10 @@ export const saveSettingsFn = createServerFn({ method: "POST" })
     z.record(z.enum(WRITABLE_SETTING_KEYS), z.string().max(LEGAL_TEXT_MAX)).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await adminLevel();
+    const ctx = await adminLevelV4();
     // Платежи — только владельцу: администратору их ключи и режимы записывать нельзя.
     const { adminRole } = await import("@/app/auth/guards.server");
-    if ((await adminRole()) !== "owner") {
+    if ((await adminRole({ v4: true })) !== "owner") {
       const { PAYMENT_SETTING_KEYS } = await import("./setting-keys");
       if (Object.keys(data).some((k) => PAYMENT_SETTING_KEYS.has(k)))
         throw new UserError("err.auth.ownerOnly", "Это может изменить только владелец магазина.");
@@ -222,7 +234,8 @@ export const requestModuleFn = createServerFn({ method: "POST" })
  * в архиве контакты покупателей. Сам архив собирает /api/takeout/<магазин>.
  */
 export const takeoutLinkFn = createServerFn({ method: "POST" }).handler(async () => {
-  const ctx = await adminOwner();
+  // Магазин v4 тоже забирает свои данные: архив кладёт и заказы v4 (v4/*.csv).
+  const ctx = await adminOwnerV4();
   const [{ env }, { takeoutLink }] = await Promise.all([
     import("@/config/env"),
     import("@/core/export/takeout"),

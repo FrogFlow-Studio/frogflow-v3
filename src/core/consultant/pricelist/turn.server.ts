@@ -107,6 +107,26 @@ export async function runPricelistTurn(
   };
 }
 
+const PHOTO_QUOTA_REPLY: Record<Locale, { attached: string; clarify: string }> = {
+  ru: {
+    attached: "Вот материалы по товару.",
+    clarify: "Фото какого ещё товара вам показать? Напишите название или категорию.",
+  },
+  kk: {
+    attached: "Міне, тауардың материалдары.",
+    clarify: "Тағы қай тауардың фотосын көрсетейін? Атауын немесе санатын жазыңыз.",
+  },
+  en: {
+    attached: "Here is the media for the product.",
+    clarify: "Which other product would you like to see photos of? Send its name or category.",
+  },
+  uz: {
+    attached: "Mana, mahsulotga oid materiallar.",
+    clarify:
+      "Yana qaysi mahsulotning rasmini ko‘rsatishimni xohlaysiz? Nomi yoki toifasini yozing.",
+  },
+};
+
 /** Решение модели → общий результат консультанта. */
 export function toTurn(
   decision: PricelistDecision,
@@ -120,6 +140,16 @@ export function toTurn(
       : decision;
   const patch: Partial<ConsultantState> = { ...d.statePatch };
   const base = { patch, tools: [...d.tools], attachments: d.attachments };
+  if (d.stopped === "photo_quota" && !d.handoff) {
+    const copy = PHOTO_QUOTA_REPLY[opts.locale ?? "ru"];
+    return {
+      ...base,
+      reply: d.attachments.length ? copy.attached : copy.clarify,
+      clearError: false,
+      error: "HTTP 429: Gemini rate limit; отправлены материалы или запрошено уточнение товара",
+      handoff: null,
+    };
+  }
   const handoffText = pricelistHandoffReply(opts.locale ?? "ru");
   // Модель не ответила (лимит частоты, потолок времени, пустой ответ) — в
   // последнюю ошибку: по ней оператор видит, что консультант сбоит.

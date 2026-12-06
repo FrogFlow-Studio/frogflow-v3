@@ -157,8 +157,10 @@ export function buildAdminNav(shop: NavShop): AdminNav {
     };
   }
 
-  if (shop.platform === "v4" && sells && !consultantWorkspace(shop)) {
-    return v4AdminNav(shop);
+  // Магазин на v4 — всегда меню v4: страницы v3 у него закрыты. Консультант без
+  // продаж получает его без заказов, денег, каталога и промокодов (разбор 22.8).
+  if (shop.platform === "v4") {
+    return v4AdminNav(shop, sells && !consultantWorkspace(shop));
   }
 
   if (shop.role === "accountant") {
@@ -486,7 +488,7 @@ export function v4ScreenOf(pathname: string): V4Screen | null {
  * только страницы, которые магазин v4 действительно открывает: страницы v3 для
  * served_by=v4 закрыты (guards, `{ v4: true }`) и ведут на «Сегодня».
  */
-function v4AdminNav(shop: NavShop): AdminNav {
+function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   const today: NavItem = { to: "/admin/v4-today", label: "nav.today", exact: true };
   const talks: NavItem = { to: "/admin/v4-talks", label: "nav.v4Talks" };
   const orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
@@ -497,6 +499,11 @@ function v4AdminNav(shop: NavShop): AdminNav {
   const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
+  // Правила комментариев Instagram: DM шлёт автоматизация Zernio, вторую ступень — v4.
+  const instagram: NavItem | false = shop.modules.instagram === true && {
+    to: "/admin/instagram",
+    label: "nav.instagram",
+  };
   // Оплата тарифа — данные платформы, открыта и магазину на v4; видит только владелец.
   const billing: NavItem | false = shop.role === "owner" && {
     to: "/admin/billing",
@@ -507,6 +514,30 @@ function v4AdminNav(shop: NavShop): AdminNav {
     to: "/admin/log",
     label: "audit.nav",
   };
+  // Настройки магазина (каналы, команда, выдача, юр. документы, ключи шлюзов) — общие
+  // для обеих версий: страница v3 показывает магазину на v4 только их (settings/registry).
+  const settings: NavItem | false = (shop.role === "owner" || shop.role === "admin") && {
+    to: "/admin/settings",
+    label: "nav.groupSettings",
+  };
+  if (!sells) {
+    return {
+      overview: today,
+      groups: [
+        { id: "v4-today", label: "nav.today", items: [today] },
+        { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
+        { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
+        { id: "v4-growth", label: "nav.v4Growth", items: compact<NavItem>([growth, instagram]) },
+        {
+          id: "v4-settings",
+          label: "nav.v4Settings",
+          items: compact<NavItem>([seller, settings, billing, log, help]),
+        },
+      ],
+      primary: [today, talks, buyers, seller],
+      pinned: ["/admin/v4-talks"],
+    };
+  }
   return {
     overview: today,
     groups: [
@@ -515,11 +546,15 @@ function v4AdminNav(shop: NavShop): AdminNav {
       { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
       { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
       { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
-      { id: "v4-growth", label: "nav.v4Growth", items: [growth, promos] },
+      {
+        id: "v4-growth",
+        label: "nav.v4Growth",
+        items: compact<NavItem>([growth, promos, instagram]),
+      },
       {
         id: "v4-settings",
         label: "nav.v4Settings",
-        items: compact<NavItem>([seller, billing, log, help]),
+        items: compact<NavItem>([seller, settings, billing, log, help]),
       },
     ],
     primary: [today, orders, catalog, promos],

@@ -1,6 +1,7 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { previewReadonly } from "@/lib/preview";
 import Anthropic from "@anthropic-ai/sdk";
-import { env, envPresence } from "@/config/env";
+import { env } from "@/config/env";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Customer, DialogState } from "@/core/customers/customers";
 import type { Locale } from "@/core/i18n/locale";
@@ -62,6 +63,12 @@ import {
   type CustomerProfile,
 } from "./memory";
 import {
+  aiClient,
+  geminiDirect,
+  platformAiConfigured,
+  platformAiKey,
+} from "@/core/ai/client.server";
+import {
   budgetBlock,
   limitsFor,
   parseDaily,
@@ -94,6 +101,7 @@ export const KEYS = {
  */
 export const DEFAULT_MODEL = "claude-sonnet-5";
 const TIMEOUT_MS = 20_000;
+const GEMINI_TIMEOUT_MS = 30_000;
 export const HISTORY_TURNS = 16;
 /** Раундов с инструментами каталога на одно сообщение (v1: 4). */
 export const MAX_ROUNDS = 4;
@@ -398,7 +406,7 @@ export type ConsultantResult = {
 };
 
 export function consultantConfigured(): boolean {
-  return envPresence().has("ANTHROPIC_API_KEY");
+  return platformAiConfigured();
 }
 
 /** Включён ли консультант у клиента: явный тумблер, а для ниш-консультантов — по умолчанию. */
@@ -941,7 +949,7 @@ export async function runConsultant(
   // Предпросмотр: до брони ИИ-баланса и до клиента — как «ИИ недоступен».
   if (previewReadonly()) return null;
   const bLocale = buyerLocale(ctx, customer);
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   const { pricelistMode } = await import("./pricelist/mode");
   const pricelist = pricelistMode(ctx.tenant);
   const photos = (opts.imageUrls?.length ?? 0) + (opts.images?.length ?? 0) > 0;
@@ -1321,7 +1329,9 @@ async function answerConsultant(
   }
   const { aiSettle, aiRelease } = balance;
 
-  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
+  const directGemini = Boolean(geminiDirect() && apiKey === platformAiKey());
+  const timeout = directGemini ? GEMINI_TIMEOUT_MS : TIMEOUT_MS;
+  const client = aiClient({ apiKey, maxRetries: 1, timeout });
   // Модель «по прайсу» читается из настроек уже внутри try ниже: её сбой закрывает
   // обе брони и уходит покупателю «сейчас не могу ответить» с передачей менеджеру.
   let model = env().CONSULTANT_MODEL?.trim() || DEFAULT_MODEL;
@@ -1344,19 +1354,38 @@ async function answerConsultant(
   const callModel = async (
     params: Anthropic.MessageCreateParamsNonStreaming,
   ): Promise<Anthropic.Message | "limited" | "late"> => {
-    const left = deadline - Date.now();
-    const bounded = Boolean(loaded) || pricelist;
-    if (bounded && left < MIN_CALL_MS) return "late";
-    if (!(await takeAiCall(ctx))) return "limited";
-    callInFlight = true;
-    const response = bounded
-      ? await client.messages.create(params, {
-          timeout: Math.min(TIMEOUT_MS, left),
-          // Повтор не уложится в потолок: таймаут вызова — до 20 с из 35.
-          maxRetries: 0,
-          signal: AbortSignal.timeout(left),
-        })
-      : await client.messages.create(params);
+    const bounded = Boolean(loaded) || pricelist || directGemini;
+    const attempt = async () => {
+      if (bounded && deadline - Date.now() < MIN_CALL_MS) return "late" as const;
+      if (!(await takeAiCall(ctx))) return "limited" as const;
+      const left = deadline - Date.now();
+      if (bounded && left < MIN_CALL_MS) return "late" as const;
+      callInFlight = true;
+      return bounded
+        ? client.messages.create(params, {
+            timeout: Math.min(timeout, left),
+            maxRetries: 0,
+            signal: AbortSignal.timeout(left),
+          })
+        : client.messages.create(params);
+    };
+    let response: Awaited<ReturnType<typeof attempt>>;
+    try {
+      response = await attempt();
+    } catch (error) {
+      if (!directGemini || !(error instanceof Anthropic.APIError) || error.status !== 429)
+        throw error;
+      callInFlight = false;
+      const retryAfter = error.headers?.get("retry-after")?.trim();
+      const delay =
+        retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter)
+          ? Math.ceil(Number(retryAfter) * 1000)
+          : NaN;
+      if (!Number.isFinite(delay) || delay + MIN_CALL_MS >= deadline - Date.now()) throw error;
+      await wait(delay);
+      response = await attempt();
+    }
+    if (typeof response === "string") return response;
     u.input_tokens += response.usage.input_tokens;
     u.output_tokens += response.usage.output_tokens;
     u.cacheWrite += response.usage.cache_creation_input_tokens ?? 0;

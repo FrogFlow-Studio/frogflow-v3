@@ -5,7 +5,7 @@ import type { SendResult } from "@/channels/zernio/api.server";
 import { openCase, closeCase } from "../core/cases/cases";
 import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
 import { pgliteV4, v4Db } from "../test/pg";
-import { SELLER_CHAT_TEXTS, sellerChatTurn } from "./seller-chat";
+import { SELLER_CHAT_TEXTS, sellerChatTurn, sellerOnce } from "./seller-chat";
 
 /**
  * Продавец пишет боту: не каталог, а ответ покупателю одной строкой.
@@ -155,5 +155,27 @@ describe("помощник в чате продавца (2А)", () => {
       },
     });
     expect(asked).toEqual(["Расскажи о магазине"]);
+  });
+});
+
+describe("ход продавца один раз на апдейт (4.11)", () => {
+  it("повтор update_id — без второй подсказки; упавший ход можно повторить", async () => {
+    const db = pgliteV4(pg);
+    const hints: string[] = [];
+    const turn = () =>
+      sellerChatTurn(db, { botId: S, text: "привет", lang: "ru" }).then((t) => {
+        hints.push(t);
+        return t;
+      });
+    expect((await sellerOnce(db, S, "501", turn)).ran).toBe(true);
+    expect((await sellerOnce(db, S, "501", turn)).ran).toBe(false);
+    expect(hints).toHaveLength(1);
+    await expect(
+      sellerOnce(db, S, "502", async () => {
+        throw new Error("обрыв");
+      }),
+    ).rejects.toThrow("обрыв");
+    expect((await sellerOnce(db, S, "502", turn)).ran).toBe(true);
+    expect(hints).toHaveLength(2);
   });
 });

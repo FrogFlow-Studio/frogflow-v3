@@ -1,3 +1,4 @@
+import { servedByV4 } from "@/core/tenant/directory";
 import { moduleOf, shortTitle } from "./course-format";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
@@ -70,7 +71,7 @@ export function mainMenu(tenant: Tenant, locale: Locale, appUrl: string, sells =
   if (sells && tenant.modules.telegram_mini_app && tenant.modules.shop) {
     // Короткое меню окна — только у магазина на v4. Клиент v3 (served_by = v2)
     // по-прежнему получает кнопку витрины сверху и каталог, поиск, корзину внизу.
-    if (tenant.settings.served_by === "v4") return shopAppMenu(tenant, locale, appUrl, keyboard);
+    if (servedByV4(tenant)) return shopAppMenu(tenant, locale, appUrl, keyboard);
     keyboard.unshift([{ text: m.shopAppBtn, web_app: { url: storefrontBase(tenant, appUrl) } }]);
   }
   return { keyboard, resize_keyboard: true };

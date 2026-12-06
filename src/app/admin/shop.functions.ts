@@ -1,3 +1,4 @@
+import { servedByV4 } from "@/core/tenant/directory";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { serverFailure } from "@/lib/server-failure";
@@ -84,7 +85,7 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
       username: s.data.admin.username,
       vertical: ctx.tenant.vertical,
       /** v4 — короткое меню. Запись флага этот ответ не делает. */
-      platform: ctx.tenant.settings.served_by === "v4" ? ("v4" as const) : ("v3" as const),
+      platform: servedByV4(ctx.tenant) ? ("v4" as const) : ("v3" as const),
       verticalTitle: VERTICALS[ctx.tenant.vertical].title,
       modules: ctx.tenant.modules,
       /** Работы учеников на проверке (модуль «Курсы») — бейдж «Домашние задания». */

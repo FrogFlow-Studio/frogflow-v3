@@ -2,7 +2,7 @@ import { serviceDb } from "@/core/db/client.server";
 import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { parkedAgentModel, type AgentModel } from "@/v4/agent/model";
 import { runOperatorAssistant, type OperatorServices } from "@/v4/assistant/operator";
-import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
+import { postgrestV4Db, type V4Db } from "@/v4/core/db";
 import { clientCard } from "@/v4/screens/operator-desk";
 
 /**
@@ -41,7 +41,7 @@ export async function askV4OperatorAssistant(
   deps: { db?: V4Db; model?: AgentModel; services?: OperatorServices } = {},
 ): Promise<V4OperatorAssistantView> {
   const r = await runOperatorAssistant({
-    db: deps.db ?? postgrestV4Db(serviceDb() as unknown as RpcClient),
+    db: deps.db ?? postgrestV4Db(serviceDb()),
     model: deps.model ?? parkedAgentModel,
     actor: input.actor,
     text: input.text,

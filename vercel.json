@@ -69,6 +69,30 @@
     {
       "path": "/api/cron/leads",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/v4/cron/tick",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/v4/cron/jobs",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/v4/cron/notify-now",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/v4/cron/notify-digest",
+      "schedule": "5 * * * *"
+    },
+    {
+      "path": "/api/v4/cron/morning",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/v4/cron/vip-count",
+      "schedule": "40 2 * * *"
     }
   ]
 }

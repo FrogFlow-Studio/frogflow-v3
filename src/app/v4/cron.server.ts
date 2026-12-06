@@ -1,6 +1,7 @@
 import { telegramApi } from "@/channels/telegram/api";
 import { escapeHtml } from "@/channels/telegram/copy";
 import { env } from "@/config/env";
+import { reportError } from "@/lib/errors";
 import { serviceDb } from "@/core/db/client.server";
 import { isLocale } from "@/core/i18n/locale";
 import { sellerIds } from "@/core/notify/recipients";
@@ -9,14 +10,14 @@ import { servedByV4 } from "@/core/tenant/directory";
 import { tenantContext, tenantDirectory } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { soleZernioAccount } from "@/v4/channels/senders.server";
-import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
+import { postgrestV4Db, type V4Db } from "@/v4/core/db";
 import { runV4Cron, type V4CronDeps, type V4CronJob, type V4Shop } from "@/v4/jobs/cron.server";
 import type { SendOutcome } from "@/v4/core/cases/cases";
 
 /**
  * Крон v4 поверх инфраструктуры v3: справочник арендаторов, токены ботов,
  * Zernio, чат оператора. Обслуживает только магазины с served_by = "v4";
- * таких пока нет, и крон не стоит в расписании — включается в день переезда.
+ * пока таких нет, крон в базу не ходит (runV4Cron при пустом списке сразу выходит).
  */
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
@@ -46,6 +47,23 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
   };
 }
 
+/**
+ * Магазины прохода. Сбой настроек одного магазина не валит проход остальным:
+ * он уходит в учёт ошибок и в этот раз пропускается.
+ */
+export async function shopsOf(
+  tenants: Tenant[],
+  load: (t: Tenant) => Promise<V4Shop> = shopOf,
+): Promise<V4Shop[]> {
+  const settled = await Promise.allSettled(tenants.map(load));
+  const out: V4Shop[] = [];
+  for (const [i, r] of settled.entries()) {
+    if (r.status === "fulfilled") out.push(r.value);
+    else await reportError(r.reason, { where: "cron:v4:shop", botId: tenants[i]?.id });
+  }
+  return out;
+}
+
 /** Порог напоминания о корзине: модуль cart_reminder и cart_reminder_hours (по умолчанию 6, как v3). */
 async function cartReminderHours(tenants: Tenant[]): Promise<Map<string, number>> {
   const { parseReminderHours } = await import("@/core/reminders/pure");
@@ -71,12 +89,12 @@ export async function runV4CronJob(
   over: Partial<V4CronDeps> & { tenants?: Tenant[] } = {},
 ): Promise<Record<string, unknown>> {
   const tenants = (over.tenants ?? (await tenantDirectory(true))).filter(servedByV4);
-  const db: V4Db = over.db ?? postgrestV4Db(serviceDb() as unknown as RpcClient);
+  const db: V4Db = over.db ?? postgrestV4Db(serviceDb());
   try {
     return await runV4Cron(job, {
       db,
       botIds: tenants.map((t) => t.id),
-      shops: () => Promise.all(tenants.map(shopOf)),
+      shops: () => shopsOf(tenants),
       cartReminderHours: () => cartReminderHours(tenants),
       appUrl: env().APP_URL,
       operator: operatorSend,

@@ -18,7 +18,7 @@ export const v4IssueGiftFn = createServerFn({ method: "POST" })
       await import("@/app/auth/guards.server")
     ).requireAdminRole("manager", { v4: true });
     const { issueGift } = await import("@/v4/seller/friday");
-    const { v4DbOf } = await import("./v4-today.server");
+    const { v4DbOf } = await import("@/v4/core/db");
     return issueGift(v4DbOf(ctx), {
       botId: ctx.tenant.id,
       code: data.code,
@@ -48,7 +48,7 @@ export const v4RedeemGiftFn = createServerFn({ method: "POST" })
       await import("@/app/auth/guards.server")
     ).requireAdminFinance({ edit: true, v4: true });
     const { redeemGift } = await import("@/v4/seller/friday");
-    const { v4DbOf } = await import("./v4-today.server");
+    const { v4DbOf } = await import("@/v4/core/db");
     return redeemGift(v4DbOf(ctx), {
       botId: ctx.tenant.id,
       code: data.code,

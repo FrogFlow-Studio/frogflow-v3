@@ -1,5 +1,5 @@
 import { PREVIEW_AI_OFF, previewReadonly } from "@/lib/preview";
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { env } from "@/config/env";
 import { limitsFor, parseDaily, RESERVE_USD, settleRaw, today } from "@/core/consultant/budget";
 import {
@@ -24,6 +24,7 @@ import {
   salesPrompt,
   type SalesDigest,
 } from "./prompts";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 const TIMEOUT_MS = 40_000;
 const DAILY_KEY = "seller_assist_daily";
@@ -84,7 +85,7 @@ async function callAssist(
   ctx: TenantContext,
   req: { system: string; user: string; maxTokens: number; sales?: boolean },
 ): Promise<string> {
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey)
     throw new UserError("err.assist.noKey", "ИИ-помощник недоступен: на платформе не задан ключ.");
 
@@ -156,7 +157,7 @@ async function callAssist(
     );
   }
 
-  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
+  const client = aiClient({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
   // Модель та же, что у консультанта (CONSULTANT_MODEL или модель платформы).
   const model = env().CONSULTANT_MODEL?.trim() || DEFAULT_MODEL;
   const price = modelPrice(model);

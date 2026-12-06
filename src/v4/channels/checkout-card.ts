@@ -17,6 +17,8 @@ export type CheckoutDraft = {
   address: string | null;
   urgency: "today" | "later" | null;
   slot: "morning" | "day" | "evening" | null;
+  /** «Назад» с оплаты: страну показать, даже если она одна. Иначе язык сбрасывается сразу. */
+  showCountry?: boolean;
 };
 
 export type Choice = { id: string; label: Record<CardLang, string> };
@@ -39,6 +41,8 @@ export type CheckoutShop = {
    * обработку данных. Нет ссылок — строки нет.
    */
   legal?: { offer?: string | null; privacy?: string | null };
+  /** Часовой пояс магазина (IANA). Нет — Алматы, как раньше. */
+  timezone?: string;
 };
 
 const CONSENT: Record<
@@ -104,7 +108,7 @@ function paysFor(shop: CheckoutShop, country: string | null): Choice[] {
 function settle(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
   // Страна оплаты одна — не спрашиваем её (золотой диалог v3 sole-country-tg-ru, экзамен 02.12).
   const draft =
-    given.lang && !given.country && shop.countries.length === 1
+    given.lang && !given.country && shop.countries.length === 1 && !given.showCountry
       ? { ...given, country: shop.countries[0]!.id }
       : given;
   if (!shop.physical || !draft.payMethod || draft.fulfillment) return draft;
@@ -360,11 +364,13 @@ function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
   const step = stepOf(draft, shop);
   const next = { ...draft };
   const single = handoverOf(shop).length === 1;
-  if (step === "country") next.lang = null;
-  else if (step === "pay") {
+  if (step === "country") {
+    next.lang = null;
+    next.showCountry = false;
+  } else if (step === "pay") {
+    // Одна страна не спрашивалась. «Назад» показывает её, язык остаётся.
     next.country = null;
-    // Страну выбрал не покупатель, а единственный вариант: «Назад» ведёт к языку.
-    if (shop.countries.length === 1) next.lang = null;
+    if (shop.countries.length === 1) next.showCountry = true;
   } else if (step === "get" || (step === "done" && !shop.physical)) next.payMethod = null;
   else if (step === "urgent") {
     next.fulfillment = null;
@@ -377,12 +383,20 @@ function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
       next.fulfillment = null;
       if (single) next.payMethod = null;
     }
-  } else if (step === "zone") next.date = null;
-  else if (step === "address") {
+  } else if (step === "zone") {
+    next.date = null;
+    if (shop.flowers && draft.urgency === "today") next.urgency = null;
+  } else if (step === "address") {
     if (shop.zones.length > 0) next.zone = null;
-    else next.date = null;
+    else if (shop.flowers && draft.urgency === "today") {
+      next.date = null;
+      next.urgency = null;
+    } else next.date = null;
   } else if (step === "done" && draft.fulfillment === "delivery") next.address = null;
-  else if (step === "done") next.date = null;
+  else if (step === "done") {
+    next.date = null;
+    if (shop.flowers && draft.urgency === "today") next.urgency = null;
+  }
   return next;
 }
 
@@ -413,6 +427,11 @@ export function pressCheckout(
     next.fulfillment = data.slice(4) as "pickup" | "delivery";
   } else if (data === "urgent:today" || data === "urgent:later") {
     next.urgency = data.slice(7) as "today" | "later";
+    // «Сегодня» — день магазина, даже если его нет в списке рабочих дат.
+    if (next.urgency === "today") {
+      next.date = shop.minDate;
+      next.slot = null;
+    } else next.date = null;
   } else if (data === "slot:morning" || data === "slot:day" || data === "slot:evening") {
     next.slot = data.slice(5) as CheckoutDraft["slot"];
   } else if (data.startsWith("date:")) {

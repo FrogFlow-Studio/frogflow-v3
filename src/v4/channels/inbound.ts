@@ -6,7 +6,8 @@ import type { Order } from "../core/money/money";
 
 /**
  * Входящие Telegram, WhatsApp и витрины. Один и тот же заказ: touch_buyer и
- * place_order. Окно 24 часа проверяется только у WhatsApp.
+ * place_order. Окно 24 часа проверяется у WhatsApp и Instagram: вне суток
+ * заказ из этих каналов не создаётся. Telegram и витрина окно не закрывают.
  */
 
 export type BuyerChannel = "telegram" | "instagram" | "whatsapp" | "web";

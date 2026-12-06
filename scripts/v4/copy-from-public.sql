@@ -1,5 +1,5 @@
 -- Перенос одного клиента из public (v3) в v4. Запускает Яков в SQL-редакторе Supabase
--- в день переезда, ПОСЛЕ миграций v4 001–009 и только по своему «да»:
+-- в день переезда, ПОСЛЕ всех миграций v4 и только по своему «да»:
 --
 --   1) выполнить этот файл целиком (создаёт функцию v4.copy_from_public);
 --   2) select v4.copy_from_public('<bot_id>');  -- вернёт отчёт: сколько перенесено и что осталось;
@@ -11,28 +11,45 @@
 -- Что переносится:
 --   магазин; покупатели и их аккаунты в каналах; баллы — одной записью «migrated»
 --   (баланс на момент переноса; после переезда баллы ведёт только v4);
---   товары и варианты (id те же), цены по странам, файлы по языкам; реквизиты оплаты;
---   VIP-тариф — товар-клуб, активные подписки — доступ до их срока;
+--   товары и варианты (id те же) с описанием, фото, видом (физический / цифровой) и
+--   остатком склада; цены по странам, файлы по языкам; реквизиты оплаты;
+--   VIP-тариф — товар-клуб с чатом группы VIP, активные подписки — доступ до их срока
+--   (основной бот магазина должен быть админом группы: он выдаёт ссылки и выводит);
 --   выданные заказы — доступ к купленному (для кабинета «потерял файл»);
 --   счётчик номеров заказов — с последнего номера v3, чтобы номера не повторились.
+-- Валюта магазина — валюта большинства его товаров (у Копилки KZT); товары и тарифы в
+--   другой валюте не переносятся (в отчёте products_other_currency): у v4 одна базовая
+--   цена на товар, а курса для пересчёта нет.
 -- Что НЕ переносится (в отчёте — сколько): открытые заказы (закрыть в v3 до переезда),
---   VIP-заявки без оплаты и истёкшие подписки, строки заказов без товара.
+--   VIP-заявки без оплаты и истёкшие подписки, строки заказов без товара, категории
+--   (в v4 их нет: поиск по названию и метки #тег).
 
 create or replace function v4.copy_from_public(p_bot_id uuid) returns jsonb
 language plpgsql as $$
 declare
   s jsonb;
   tz text;
+  cur text;
+  n_stock integer;
   n_buyers integer; n_channels integer; n_points integer; n_products integer; n_variants integer;
-  n_prices integer; n_files integer; n_methods integer; n_clubs integer; n_club_access integer;
+  n_prices integer; n_files integer; n_methods integer; n_gateways integer; n_clubs integer; n_club_access integer;
   n_file_access integer;
 begin
   select settings into s from public.bots where id = p_bot_id;
   if s is null then raise exception 'v4:not_found'; end if;
   tz := coalesce(nullif(s ->> 'timezone', ''), 'Asia/Almaty');
+  -- Магазин уже перенесён — его валюта; иначе валюта большинства товаров (ничья — KZT).
+  select base_currency into cur from v4.shops where bot_id = p_bot_id;
+  if cur is null then
+    select c into cur from (
+      select upper(coalesce(nullif(p.currency, ''), 'KZT')) c, count(*) n
+      from public.products p where p.bot_id = p_bot_id group by 1
+    ) x where c ~ '^[A-Z]{3}$' order by n desc, (c = 'KZT') desc, c limit 1;
+    cur := coalesce(cur, 'KZT');
+  end if;
 
   insert into v4.shops (bot_id, base_currency, timezone)
-  values (p_bot_id, 'KZT', tz)
+  values (p_bot_id, cur, tz)
   on conflict (bot_id) do nothing;
 
   -- Покупатели: один на ключ v3 (ig_…, tg_…, wa_…); id выводится из ключа — повтор не дублирует.
@@ -81,18 +98,38 @@ begin
     returning 1
   ) select count(*) into n_points from ins;
 
-  -- Товары: id те же, что в v3. Цена v3 — в тенге (у Копилки все товары KZT).
+  -- Товары: id те же, что в v3, в валюте магазина. Описание, фото (те же ключи
+  -- хранилища product-images: /api/img узнаёт их по public.product_images), физический
+  -- товар (fulfillment_kind = physical) и учёт склада (stock_quantity не null).
   with ins as (
-    insert into v4.products (id, bot_id, title, kind, status, archived_at, base_price_minor, created_at)
+    insert into v4.products (id, bot_id, title, kind, status, archived_at, base_price_minor, created_at,
+                             description, photo_paths, physical, track_stock)
     select p.id, p_bot_id, p.name, 'file',
       case when p.is_active then 'active' else 'archived' end,
       case when p.is_active then null else now() end,
-      round(coalesce(p.price, 0) * 100)::bigint, p.created_at
+      round(coalesce(p.price, 0) * 100)::bigint, p.created_at,
+      left(nullif(btrim(coalesce(p.description, '')), ''), 4000),
+      coalesce(array(select i.image_path from public.product_images i
+                     where i.bot_id = p_bot_id and i.product_id = p.id and coalesce(i.image_path, '') <> ''
+                     order by i.sort_order nulls last, i.created_at, i.id), '{}'),
+      coalesce(p.fulfillment_kind = 'physical', false) or p.stock_quantity is not null,
+      p.stock_quantity is not null
     from public.products p
-    where p.bot_id = p_bot_id and coalesce(p.currency, 'KZT') = 'KZT'
+    where p.bot_id = p_bot_id and upper(coalesce(nullif(p.currency, ''), 'KZT')) = cur
     on conflict (id) do nothing
     returning 1
   ) select count(*) into n_products from ins;
+
+  -- Остаток склада — одной записью «пересчёт» на перенесённый товар; повтор не дублирует.
+  with ins as (
+    insert into v4.stock_moves (bot_id, product_id, delta, reason, external_ref, created_by)
+    select p_bot_id, p.id, p.stock_quantity, 'stocktake', 'copy_from_public:' || p.id, 'copy_from_public'
+    from public.products p
+    where p.bot_id = p_bot_id and coalesce(p.stock_quantity, 0) > 0
+      and exists (select 1 from v4.products v where v.bot_id = p_bot_id and v.id = p.id and v.track_stock)
+    on conflict (bot_id, external_ref) do nothing
+    returning 1
+  ) select count(*) into n_stock from ins;
 
   with ins as (
     insert into v4.products (id, bot_id, parent_id, title, variant_label, kind, status, archived_at, base_price_minor)
@@ -112,7 +149,7 @@ begin
     from public.products p
     cross join lateral jsonb_each_text(coalesce(p.country_prices, '{}'::jsonb)) e
     join v4.country_currency cc on cc.country = e.key
-    where p.bot_id = p_bot_id and cc.currency <> 'KZT' and e.value ~ '^[0-9]+(\.[0-9]+)?$'
+    where p.bot_id = p_bot_id and cc.currency <> cur and e.value ~ '^[0-9]+(\.[0-9]+)?$'
       and exists (select 1 from v4.products v where v.bot_id = p_bot_id and v.id = p.id)
     on conflict (product_id, currency) do nothing
     returning 1
@@ -130,16 +167,31 @@ begin
     returning 1
   ) select count(*) into n_files from ins;
 
-  -- Реквизиты: перевод по стране. Автооплаты (Prodamus) подключает оператор отдельно.
+  -- Реквизиты: перевод по стране.
   with ins as (
     insert into v4.payment_methods (id, bot_id, kind, country, currency, details, active)
-    select m.id, p_bot_id, 'transfer', m.country_code, coalesce(nullif(m.currency, ''), 'KZT'),
+    select m.id, p_bot_id, 'transfer', m.country_code, coalesce(nullif(m.currency, ''), cur),
       coalesce(m.instructions, ''), m.is_active
     from public.payment_methods m
     where m.bot_id = p_bot_id and m.country_code ~ '^[A-Z]{2}$'
     on conflict (id) do nothing
     returning 1
   ) select count(*) into n_methods from ins;
+
+  -- Автооплаты (разбор 12.11): способ шлюза на каждый включённый модуль магазина
+  -- (prodamus, robokassa, kaspi_pay → apipay), для всех стран, в валюте магазина.
+  -- Ключи шлюза остаются в настройках магазина; кнопку бот покажет, только если
+  -- ключи на месте (liveMethods в src/v4/channels/shop-hook.ts). Комиссия
+  -- платформы (fee_bp) — 0, её ставит оператор.
+  with ins as (
+    insert into v4.payment_methods (id, bot_id, kind, country, currency, details, active)
+    select md5('v4pm:' || p_bot_id::text || ':' || g.kind)::uuid, p_bot_id, g.kind, null, cur, '', true
+    from (values ('prodamus', 'prodamus'), ('robokassa', 'robokassa'), ('kaspi_pay', 'apipay'))
+      as g(module, kind)
+    where coalesce((select b.modules from public.bots b where b.id = p_bot_id) ->> g.module, '') = 'true'
+    on conflict (id) do nothing
+    returning 1
+  ) select count(*) into n_gateways from ins;
 
   -- VIP: тариф — товар-клуб с id тарифа.
   with ins as (
@@ -150,11 +202,21 @@ begin
       round(coalesce(t.price, 0) * 100)::bigint,
       coalesce(make_interval(mins => t.duration_minutes), make_interval(days => t.duration_days))
     from public.vip_tariffs t
-    where t.bot_id = p_bot_id and coalesce(t.currency, 'KZT') = 'KZT'
+    where t.bot_id = p_bot_id and upper(coalesce(nullif(t.currency, ''), 'KZT')) = cur
       and coalesce(t.duration_minutes, t.duration_days, 0) > 0
     on conflict (id) do nothing
     returning 1
   ) select count(*) into n_clubs from ins;
+
+  -- Группа VIP — чат клуба (решение Якова 06.12: подписчиков VIP переносим в клуб v4).
+  -- Дальше ссылки и выход из группы ведёт основной бот магазина: его нужно сделать
+  -- админом этой группы (в отчёте club_chat — что проверить).
+  update v4.products v set club_chat_id = g.value
+  from (select btrim(a.value) as value from public.app_settings a
+        where a.bot_id = p_bot_id and a.key = 'vip_group_id' and btrim(coalesce(a.value, '')) <> '') g
+  where v.bot_id = p_bot_id and v.kind = 'club' and v.parent_id is null
+    and coalesce(v.club_chat_id, '') = ''
+    and v.id in (select t.id from public.vip_tariffs t where t.bot_id = p_bot_id);
 
   -- Участники VIP живут в отдельном боте и часто не покупатели основного: заводим покупателя по Telegram.
   insert into v4.buyers (id, bot_id, name)
@@ -207,8 +269,11 @@ begin
     'copied', jsonb_build_object(
       'buyers', n_buyers, 'channels', n_channels, 'points_balances', n_points,
       'products', n_products, 'variants', n_variants, 'country_prices', n_prices, 'files', n_files,
-      'payment_methods', n_methods, 'clubs', n_clubs, 'club_access', n_club_access,
-      'file_access', n_file_access),
+      'payment_methods', n_methods, 'gateway_methods', n_gateways, 'clubs', n_clubs, 'club_access', n_club_access,
+      'file_access', n_file_access, 'stock', n_stock),
+    'currency', cur,
+    'club_chat', (select max(v.club_chat_id) from v4.products v
+                  where v.bot_id = p_bot_id and v.kind = 'club' and v.club_chat_id is not null),
     'order_counter', (select last_no from v4.order_counters where bot_id = p_bot_id),
     'not_copied', jsonb_build_object(
       'open_orders', (select count(*) from public.orders o where o.bot_id = p_bot_id
@@ -217,8 +282,9 @@ begin
                          and not (s2.status = 'active' and s2.expires_at > now())),
       'items_without_product', (select count(*) from public.order_items i join public.orders o on o.id = i.order_id
                                 where o.bot_id = p_bot_id and o.status = 'delivered' and i.product_id is null),
-      'products_not_kzt', (select count(*) from public.products p where p.bot_id = p_bot_id
-                           and coalesce(p.currency, 'KZT') <> 'KZT'),
+      'products_other_currency', (select count(*) from public.products p where p.bot_id = p_bot_id
+                           and upper(coalesce(nullif(p.currency, ''), 'KZT')) <> cur),
+      'categories', (select count(*) from public.categories c where c.bot_id = p_bot_id),
       'users_without_key', (select count(*) from public.bot_users u where u.bot_id = p_bot_id
                             and coalesce(u.user_key, '') !~ '^(ig|tg|wa)_.+')),
     'v4_totals', jsonb_build_object(

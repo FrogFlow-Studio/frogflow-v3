@@ -193,3 +193,40 @@ describe("поиск и «изменено недавно»", () => {
     ]);
   });
 });
+
+describe("настройки магазина на v4", () => {
+  it("только общие для обеих версий разделы: каналы, команда, выдача, документы, шлюзы, архив данных", async () => {
+    const { entryVisible: visible, SETTINGS_REGISTRY: all } = await import("./registry");
+    const modules = new Proxy({}, { get: () => true }) as Record<string, boolean>;
+    const shown = all
+      .filter((e) => !e.vertical && visible(e, { role: "owner", modules, platform: "v4" }))
+      .map((e) => e.id)
+      .sort();
+    expect(shown).toEqual(
+      [
+        "billing",
+        "channel-wizard",
+        "crypto",
+        "fulfillment",
+        "instagram-whatsapp",
+        "kaspi",
+        "legal",
+        "prodamus",
+        "robokassa",
+        "shop",
+        "stripe",
+        "takeout",
+        "team",
+        "telegram",
+        "zones",
+      ].sort(),
+    );
+    // Тот же магазин на v3 видит и разделы v3 (реквизиты, оформление).
+    expect(
+      visible(
+        all.find((e) => e.id === "payment-methods")!,
+        { role: "owner", modules },
+      ),
+    ).toBe(true);
+  });
+});

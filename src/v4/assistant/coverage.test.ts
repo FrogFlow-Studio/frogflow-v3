@@ -88,7 +88,17 @@ const COVERED: Record<string, string> = {
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
-const PENDING = new Set<string>([]);
+const PENDING = new Set<string>([
+  // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —
+  // помощнику нечего передать в чат. Курс — в очередь действий помощника.
+  "v4ProductFilesFn",
+  "v4AddProductFileFn",
+  "v4RemoveProductFileFn",
+  "v4ProductPhotosFn",
+  "v4SetProductPhotosFn",
+  "v4RatesFn",
+  "v4SaveRateFn",
+]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */
 const SELF = new Set(["v4AssistantFn"]);

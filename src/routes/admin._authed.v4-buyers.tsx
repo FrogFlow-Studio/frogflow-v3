@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4BuyersFn } from "@/app/admin/v4-buyer.functions";
+import { v4BlockBuyerFn, v4UnblockBuyerFn } from "@/app/admin/v4-milestone.functions";
+import { canEdit, type AdminRole } from "@/core/auth/roles";
 import type { V4BuyerRow } from "@/app/admin/v4-buyer.server";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
@@ -52,6 +54,23 @@ function V4BuyersPage() {
                 <div className="text-muted">
                   {[b.contacts, b.country, b.language].filter(Boolean).join(" · ")}
                 </div>
+                {b.blocked ? <div className="text-danger">{t("buyerBlocked")}</div> : null}
+                {canEdit(shop.role as AdminRole) ? (
+                  <BlockButton
+                    buyerId={b.buyerId}
+                    blocked={b.blocked}
+                    labels={{
+                      block: t("buyerBlock"),
+                      unblock: t("buyerUnblock"),
+                      reason: t("buyerBlockReason"),
+                    }}
+                    onDone={(blocked) =>
+                      setMore((m) =>
+                        m.map((x) => (x.buyerId === b.buyerId ? { ...x, blocked } : x)),
+                      )
+                    }
+                  />
+                ) : null}
                 <div>
                   {t("buyerOrders")
                     .replace("{n}", String(b.orders))
@@ -74,6 +93,46 @@ function V4BuyersPage() {
         ) : null}
         <ErrorBox error={act.error} />
       </Card>
+    </>
+  );
+}
+
+/** Блок покупателя: каталог закрыт, «написать продавцу» открыта. Причина обязательна. */
+function BlockButton({
+  buyerId,
+  blocked,
+  labels,
+  onDone,
+}: {
+  buyerId: string;
+  blocked: boolean;
+  labels: { block: string; unblock: string; reason: string };
+  onDone: (blocked: boolean) => void;
+}) {
+  const router = useRouter();
+  const act = useAction(async () => {
+    if (blocked) {
+      await v4UnblockBuyerFn({ data: { buyerId } });
+      onDone(false);
+    } else {
+      const reason = prompt(labels.reason)?.trim();
+      if (!reason) return;
+      await v4BlockBuyerFn({ data: { buyerId, reason: reason.slice(0, 200) } });
+      onDone(true);
+    }
+    await router.invalidate();
+  });
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary mt-1"
+        disabled={act.busy}
+        onClick={() => void act.run().catch(() => {})}
+      >
+        {blocked ? labels.unblock : labels.block}
+      </button>
+      <ErrorBox error={act.error} />
     </>
   );
 }

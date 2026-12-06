@@ -1,3 +1,5 @@
+import { reportError } from "@/lib/errors";
+import { readCapped } from "@/lib/read-capped";
 import { telegramApi } from "@/channels/telegram/api";
 import { serverFailure } from "@/lib/server-failure";
 import { sendInboxMessage } from "@/channels/zernio/api.server";
@@ -8,19 +10,21 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
-import { postgrestV4Db, type RpcClient } from "../core/db";
+import { postgrestV4Db, V4_NOT_READY } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
-import { sellerChatTurn } from "./seller-chat";
+import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
+import { secondStepOf } from "./zernio-second-step";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
 import {
   buttonShop,
   runShopHook,
-  sellerCommand,
   telegramShopEvent,
+  liveMethods,
   v4ShopFacts,
   zernioAttachment,
+  zernioAutomationEvent,
   zernioOutgoing,
   zernioSellerEvent,
   zernioShopEvent,
@@ -41,28 +45,29 @@ import {
  * файл не ставит. Отправка одна: unknown не повторяется.
  */
 
-const SCHEMA = /schema must be one of|PGRST106/i;
+const SCHEMA = V4_NOT_READY;
 
 function db(botId: string) {
-  return postgrestV4Db(tenantDb(botId) as unknown as RpcClient);
+  return postgrestV4Db(tenantDb(botId));
 }
 
 function walletDb() {
-  return postgrestV4Db(serviceDb() as unknown as RpcClient);
+  return postgrestV4Db(serviceDb());
 }
 
-async function sellerChats(ctx: TenantContext): Promise<string[]> {
-  try {
-    return await adminRecipients(ctx);
-  } catch {
-    return [];
-  }
+/**
+ * Чаты продавца. Сбой чтения — сбой хода (Telegram повторит), а не «продавцов нет»:
+ * иначе продавец стал бы покупателем и получил каталог в чате уведомлений.
+ */
+function sellerChats(ctx: TenantContext): Promise<string[]> {
+  return adminRecipients(ctx);
 }
 
 /** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
 async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
+  const { v4GatewayReady } = await import("./pay-link.server");
   const [v4, handover, legal] = await Promise.all([
-    v4ShopFacts(db(botId), botId),
+    v4ShopFacts(db(botId), botId).then((f) => liveMethods(f, v4GatewayReady(ctx))),
     handoverFacts(ctx),
     legalLinks(ctx),
   ]);
@@ -119,34 +124,39 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       const text =
         tap === ASSISTANT_YES ? "yes" : tap === ASSISTANT_NO ? "no" : (u.message?.text ?? null);
       const lang = String(st.admin_locale ?? "ru");
-      let confirm = false;
-      const answer = await sellerChatTurn(db(botId), {
-        botId,
-        text,
-        lang,
-        assistant: (asked) =>
-          sellerAssistant({
-            botId,
-            text: asked,
-            lang,
-            chat: from,
-            owner: String(tenant.ownerTelegramId ?? "") === from,
-            courses: Boolean(tenant.modules?.courses),
-          }).then((r) => {
-            confirm = Boolean(r?.confirm);
-            return r?.text ?? null;
-          }),
-      });
-      if (send)
-        await sendOnce(send, {
-          chatId: from,
-          text: answer,
-          buttons: confirm ? assistantButtons(lang) : [],
+      // Повтор того же апдейта — ни второй подсказки, ни второго вызова помощника (4.11).
+      await sellerOnce(db(botId), botId, String(id), async () => {
+        let confirm = false;
+        const answer = await sellerChatTurn(db(botId), {
+          botId,
+          text,
+          lang,
+          assistant: (asked) =>
+            sellerAssistant({
+              botId,
+              text: asked,
+              lang,
+              chat: from,
+              owner: String(tenant.ownerTelegramId ?? "") === from,
+              courses: Boolean(tenant.modules?.courses),
+            }).then((r) => {
+              confirm = Boolean(r?.confirm);
+              return r?.text ?? null;
+            }),
         });
+        // Обрыв отправки мог дойти: отметку апдейта не снимаем, только в журнал.
+        if (send)
+          await sendOnce(send, {
+            chatId: from,
+            text: answer,
+            buttons: confirm ? assistantButtons(lang) : [],
+          }).catch((e: unknown) => reportError(e, { where: "v4:seller-chat:send", botId }));
+      });
       return { kind: "silent" as const, reason: "seller" };
     }
     const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0]);
-    if (event && chatOf(update) && !sellerCommand(event.chatId, event.tap, new Set(chats))) {
+    // Чат продавца вернулся выше (sellerChatTurn): сюда приходят только покупатели (2.6).
+    if (event && chatOf(update)) {
       const shopBase =
         tenant.modules.telegram_mini_app && tenant.modules.shop
           ? storefrontBase(tenant, ctx.appUrl)
@@ -159,6 +169,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         appUrl: ctx.appUrl,
         payLink: await v4PayLinker(ctx),
         ...(loadPhoto ? { loadPhoto } : {}),
+        saveProof: savePaymentProof,
         ...(api
           ? {
               send: (message: CardPost) =>
@@ -186,12 +197,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         ? {
             loadFile: async (fileId: string) =>
               (await downloadTelegramFile(api, fileId))?.bytes ?? null,
-            saveFile: async (path: string, bytes: Uint8Array) => {
-              const up = await serviceDb()
-                .storage.from("payment-proofs")
-                .upload(path, bytes, { contentType: "application/octet-stream", upsert: false });
-              if (up.error) throw serverFailure(up.error.message);
-            },
+            saveFile: savePaymentProof,
           }
         : {}),
     });
@@ -200,10 +206,14 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       tenant.modules.telegram_mini_app && tenant.modules.shop
         ? storefrontBase(tenant, ctx.appUrl)
         : undefined;
-    if (send && chat) await sendOnce(send, outboundOf(result, chat, "ru", shop));
+    // Запасной ответ — на языке магазина по умолчанию, не всегда по-русски.
+    const fallbackLang =
+      (["ru", "kk", "en", "uz"] as const).find((l) => l === tenant.settings.default_locale) ?? "ru";
+    if (send && chat) await sendOnce(send, outboundOf(result, chat, fallbackLang, shop));
     return result;
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
 }
@@ -240,6 +250,14 @@ async function sellerAssistant(a: {
   return { text: r.text, confirm: r.kind === "reply" && Boolean(r.confirm) };
 }
 
+/** Чек в общий бакет payment-proofs. Повтор того же файла перезаписывает ключ, не плодит второй. */
+async function savePaymentProof(path: string, bytes: Uint8Array): Promise<void> {
+  const up = await serviceDb()
+    .storage.from("payment-proofs")
+    .upload(path, bytes, { contentType: "application/octet-stream", upsert: true });
+  if (up.error) throw serverFailure(up.error.message);
+}
+
 const ASSISTANT_YES = "v4a:yes";
 const ASSISTANT_NO = "v4a:no";
 const YES_NO: Record<string, [string, string]> = {
@@ -266,19 +284,21 @@ function chatOf(update: unknown): string | null {
   return id == null ? null : String(id);
 }
 
-/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
-async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
+/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, картинка не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
+export async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return undefined;
-    // Размер — до чтения тела: большое фото не тянем в память целиком.
-    const size = Number(res.headers.get("content-length") ?? "0");
-    if (size > 10 * 1024 * 1024) {
+    // Только картинка: страница ошибки или файл другого вида чеком не становится.
+    const type = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (type && !type.startsWith("image/")) {
       await res.body?.cancel().catch(() => undefined);
       return undefined;
     }
-    const buf = new Uint8Array(await res.arrayBuffer());
-    return buf.byteLength > 0 && buf.byteLength <= 10 * 1024 * 1024 ? buf : undefined;
+    // Размер — по Content-Length и по счётчику при чтении (без длины тоже): большое
+    // фото не ложится в память целиком (разбор 06.12, 5.3).
+    const buf = await readCapped(res, 10 * 1024 * 1024);
+    return buf && buf.byteLength > 0 ? buf : undefined;
   } catch {
     return undefined;
   }
@@ -292,7 +312,9 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
   // Продавец ответил руками: бот этого покупателя на время замолкает (ничего не шлёт).
   // Остальное исходящее (наши ответы, сценарии Zernio) пропускаем.
   if (zernioOutgoing(body)) {
-    const seller = zernioSellerEvent(body);
+    // Сообщение правила Zernio по комментарию — запоминаем правило («+» получит
+    // его вторую ступень); ответ продавца руками — бот замолкает.
+    const seller = zernioAutomationEvent(body) ?? zernioSellerEvent(body);
     if (!seller) return { kind: "ignore" as const };
     if (tenant.id !== botId) throw new Error("v4 not connected");
     const { tenantContext } = await import("@/core/tenant/resolve.server");
@@ -304,7 +326,8 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         shop: await shopOf(ctx, tenant, botId),
       });
     } catch (e) {
-      if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+      if (e instanceof Error && SCHEMA.test(e.message))
+        throw new Error("v4 not connected", { cause: e });
       throw e;
     }
     return { kind: "silent" as const, reason: "seller" };
@@ -337,8 +360,17 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         payLink: await v4PayLinker(ctx),
         conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
         ...(photoUrl ? { loadPhoto: () => fetchPhoto(photoUrl) } : {}),
+        saveProof: savePaymentProof,
         ...(shopEvent.channel === "instagram" && accountId
           ? { direct: zernioInstagram(accountId) }
+          : {}),
+        ...(shopEvent.channel === "instagram"
+          ? {
+              secondStep: async (automationId: string) => {
+                const { getAutomationsMeta } = await import("@/channels/zernio/automations.server");
+                return secondStepOf((await getAutomationsMeta(ctx))[automationId]);
+              },
+            }
           : {}),
         ...(conversationId && accountId
           ? {
@@ -402,7 +434,8 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
     }
     return result;
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
 }
@@ -422,7 +455,8 @@ export async function queueV4Zernio(
   try {
     fresh = await enqueueZernio(jobs, tenant.id, payload);
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
   if (!fresh) return null;

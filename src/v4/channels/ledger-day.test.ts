@@ -326,6 +326,7 @@ describe("книга: одна сумма у покупателя и прода�
     });
     if (!made.ok) throw new Error(made.code);
     const bytes = new Uint8Array([9, 8, 7, 6]);
+    const stored = new Map<string, Uint8Array>();
     const sent = await shopTurn(db(), {
       botId: A,
       channel: "telegram",
@@ -333,20 +334,24 @@ describe("книга: одна сумма у покупателя и прода�
       shop,
       memory: { ...emptyMemory(), orderId: made.value.id },
       tap: { kind: "photo", bytes },
+      saveProof: async (path, body) => {
+        stored.set(path, body);
+      },
     });
     const waiting = sent.delivery && "card" in sent.delivery ? sent.delivery.card.text : "";
     expect(waiting).toContain("Не оплачено");
     expect(waiting).not.toContain("Оплачено");
     expect(receiptHint({}, "похоже на 50")).toBeNull();
     const fingerprint = sha256Hex(bytes);
-    const receipt = await pg.query<{ fingerprint: string; path: string; n: number; hex: string }>(
-      "select fingerprint, storage_path path, octet_length(body)::int n, encode(body, 'hex') hex from v4.receipts where order_id = $1",
+    const path = `${A}/receipt-${fingerprint}`;
+    expect(Array.from(stored.get(path) ?? [])).toEqual(Array.from(bytes));
+    const receipt = await pg.query<{ fingerprint: string; path: string; n: number | null }>(
+      "select fingerprint, storage_path path, octet_length(body)::int n from v4.receipts where order_id = $1",
       [made.value.id],
     );
     expect(receipt.rows[0]?.fingerprint).toBe(fingerprint);
-    expect(receipt.rows[0]?.path).toBe(`${A}/receipt-${fingerprint}`);
-    expect(receipt.rows[0]!.n).toBe(bytes.byteLength);
-    expect(receipt.rows[0]!.hex).toBe("09080706");
+    expect(receipt.rows[0]?.path).toBe(path);
+    expect(receipt.rows[0]!.n).toBeNull();
     const decided = await decideReceipt(db(), {
       botId: A,
       receiptId: (
@@ -366,6 +371,56 @@ describe("книга: одна сумма у покупателя и прода�
     );
     expect(paidEvent.rows[0]!.ref.startsWith("receipt:")).toBe(true);
     expect(await face(made.value.id)).toContain("Оплачено");
+  });
+
+  it("тот же чек на второй заказ — не тишина: покупателю пояснение, продавцу дело (14.4)", async () => {
+    const buyer = (
+      await pg.query<{ id: string }>("insert into v4.buyers (bot_id) values ($1) returning id", [A])
+    ).rows[0]!.id;
+    const order = async () => {
+      const m = await createOrder(db(), {
+        botId: A,
+        buyerId: buyer,
+        country: "KZ",
+        productIds: [productId],
+        by: "bot",
+      });
+      if (!m.ok) throw new Error(m.code);
+      return m.value.id;
+    };
+    const first = await order();
+    const second = await order();
+    const bytes = new Uint8Array([4, 4, 1, 4]);
+    const send = (orderId: string) =>
+      shopTurn(db(), {
+        botId: A,
+        channel: "telegram",
+        chatId: "repeat-buyer",
+        shop,
+        memory: { ...emptyMemory(), orderId, messageId: "77" },
+        tap: { kind: "photo", bytes },
+        saveProof: async () => {},
+      });
+    await send(first);
+    const again = await send(second);
+    expect(again.delivery?.op).toBe("send");
+    const text = again.delivery && "card" in again.delivery ? again.delivery.card.text : "";
+    expect(text).toContain("Этот чек уже получен");
+    const onSecond = await pg.query("select 1 from v4.receipts where order_id = $1", [second]);
+    expect(onSecond.rows).toHaveLength(0);
+    const cases = await pg.query<{ n: number }>(
+      `select count(*)::int n from v4.cases
+       where bot_id = $1 and order_id = $2 and detail->>'reason' = 'receipt_repeat'`,
+      [A, second],
+    );
+    expect(cases.rows[0]!.n).toBe(1);
+    await send(second);
+    const twice = await pg.query<{ n: number }>(
+      `select count(*)::int n from v4.cases
+       where bot_id = $1 and order_id = $2 and detail->>'reason' = 'receipt_repeat'`,
+      [A, second],
+    );
+    expect(twice.rows[0]!.n).toBe(1);
   });
 
   it("счёт платформы не входит в деньги дня магазина", async () => {

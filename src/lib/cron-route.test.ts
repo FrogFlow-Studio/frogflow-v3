@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { V4_CRON_JOBS } from "@/v4/jobs/cron.server";
 
 /**
  * Маршрут /api/cron/<job> сам отбирает клиентов v2 — одной строкой фильтра
@@ -236,6 +237,12 @@ describe("новый крон не проскакивает мимо прове�
       crons: Array<{ path: string }>;
     };
     for (const c of vercel.crons) {
+      // Кроны v4 — свой маршрут и свой список (V4_CRON_JOBS, v4-cron-route.test).
+      const v4 = /^\/api\/v4\/cron\/([a-z-]+)$/.exec(c.path)?.[1];
+      if (v4) {
+        expect(V4_CRON_JOBS as readonly string[], c.path).toContain(v4);
+        continue;
+      }
       const job = /^\/api\/cron\/([a-z-]+)$/.exec(c.path)?.[1];
       expect(covered, c.path).toContain(job);
     }

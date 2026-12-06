@@ -72,7 +72,7 @@ beforeAll(async () => {
     )
   ).rows[0]!.id;
   const lessons: [string, number, string | null, string | null][] = [
-    ["Инструменты", 0, "Пинцеты и клей. ".repeat(100), "https://youtu.be/one"],
+    ["Инструменты", 0, "Пинцеты и клей. ".repeat(250), "https://youtu.be/one"],
     ["Изгибы", 2, null, null],
     ["Объёмы", 30, "Секрет объёма", "https://youtu.be/three"],
   ];
@@ -172,6 +172,55 @@ describe("уроки в боте", () => {
     expect(none.buttons.map((b) => b.data)).toEqual(["cart"]);
   });
 
+  it("Direct: урок за третьей кнопкой открывается номером, покупатель видит текст", async () => {
+    const course = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Четыре шага', 'club', 100) returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    const titles = ["Раз", "Два", "Три", "Четыре"];
+    for (const [i, title] of titles.entries())
+      await pg.query(
+        "insert into v4.lessons (bot_id, product_id, title, position, open_day, body) values ($1, $2, $3, $4, 0, $5)",
+        [A, course, title, i + 1, `Текст ${title}`],
+      );
+    await student("ig-four", "instagram", "ru", course);
+    const list = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-four",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "text", text: "уроки" },
+    });
+    if (list.delivery?.op !== "send") throw new Error("нет списка");
+    expect(list.delivery.card.buttons.length).toBeLessThanOrEqual(3);
+    expect(list.delivery.card.text).toContain("Или напишите номер:");
+    expect(list.delivery.card.text).toContain("4. 4. Четыре");
+    expect(list.memory.choices?.data).toHaveLength(4);
+    const first = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-four",
+      shop,
+      memory: structuredClone(list.memory),
+      tap: { kind: "text", text: "1" },
+    });
+    if (first.delivery?.op !== "send") throw new Error("нет первого");
+    expect(first.delivery.card.text).toContain("Текст Раз");
+    const fourth = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-four",
+      shop,
+      memory: structuredClone(list.memory),
+      tap: { kind: "text", text: "4" },
+    });
+    if (fourth.delivery?.op !== "send") throw new Error("нет четвёртого");
+    expect(fourth.delivery.card.text).toContain("Сначала пройдите предыдущий урок");
+  });
+
   it("Direct: на казахском, не больше трёх кнопок, длинный текст обрезан", async () => {
     const list = await card("ig-9102", { kind: "text", text: "сабақтар" }, "instagram");
     expect(list.text).toContain("Сіздің сабақтарыңыз");
@@ -180,5 +229,50 @@ describe("уроки в боте", () => {
     expect(c.buttons.some((b) => b.url === "https://youtu.be/one")).toBe(true);
     expect(c.text.length).toBeLessThan(1000);
     expect(c.text).toContain("…");
+  });
+
+  it("обрезанный урок говорит, что продолжение в кабинете, и даёт ссылку туда (17.2)", async () => {
+    const r = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "telegram",
+      chatId: "9104",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: `lesson:${L[0]}` },
+      appUrl: "https://frogflow.tech/",
+    });
+    if (r.delivery?.op !== "send") throw new Error("нет урока");
+    const c = r.delivery.card;
+    expect(c.text).toContain("Полностью урок — в кабинете.");
+    const full = c.buttons.find((b) => b.label === "Полный текст");
+    expect(full?.url).toMatch(new RegExp(`^https://frogflow\\.tech/c/${A}/[\\w-]{20,}$`));
+    const token = full!.url!.split("/").pop()!;
+    const items = await pg.query(
+      "select * from v4.cabinet_items($1, encode(sha256(convert_to($2, 'utf8')), 'hex'))",
+      [A, token],
+    );
+    expect(items.rows.length).toBeGreaterThan(0);
+    // Короткий урок ссылку не выпускает.
+    const short = await card("9101", { kind: "button", data: `lesson:${L[1]}` });
+    expect(short.buttons.some((b) => b.label === "Полный текст")).toBe(false);
+    expect(short.text).not.toContain("в кабинете");
+  });
+
+  it("Direct: обрезанный урок на казахском — приписка про кабинет, текст в пределах", async () => {
+    const r = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-9102",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: `lesson:${L[0]}` },
+      appUrl: "https://frogflow.tech",
+    });
+    if (r.delivery?.op !== "send") throw new Error("нет урока");
+    const c = r.delivery.card;
+    expect(c.text).toContain("кабинетте");
+    expect(c.text.length).toBeLessThan(1000);
+    expect(c.buttons.length).toBeLessThanOrEqual(3);
+    expect(c.buttons.some((b) => b.url?.startsWith(`https://frogflow.tech/c/${A}/`))).toBe(true);
   });
 });

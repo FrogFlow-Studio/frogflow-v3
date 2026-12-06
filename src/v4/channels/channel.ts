@@ -7,7 +7,7 @@ import type { SendOutcome } from "../core/cases/cases";
  * Каждый вызов — со своим тайм-аутом через signal.
  */
 
-export type CardButton = { kind: "buy"; productId: string; label: string };
+export type BuyButton = { kind: "buy"; productId: string; label: string };
 
 export interface InstagramChannel {
   /** Публичный ответ под комментарием. */
@@ -28,7 +28,7 @@ export interface InstagramChannel {
   sendCard(
     conversationId: string,
     text: string,
-    buttons: CardButton[],
+    buttons: BuyButton[],
     signal: AbortSignal,
   ): Promise<SendOutcome>;
 }

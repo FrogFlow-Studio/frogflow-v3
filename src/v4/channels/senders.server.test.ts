@@ -5,6 +5,8 @@ import { setEnvForTests } from "@/config/env";
 import { CONNECT_FAILED } from "@/channels/zernio/errors";
 import { postCard } from "./shop-hook";
 import {
+  keyboardRows,
+  postTelegramCard,
   postZernioCard,
   sendTelegramCard,
   soleZernioAccount,
@@ -75,6 +77,59 @@ describe("карточка Telegram", () => {
       buttons: [],
     });
     expect(lostCalls).toEqual(["editMessageCaption"]);
+  });
+
+  it("кнопки рядами по две, длинная подпись — своим рядом", async () => {
+    const t = fakeTelegram({});
+    await sendTelegramCard(t.api, {
+      chatId: "1",
+      text: "Палитра",
+      buttons: [
+        { label: "Купить", data: "offer:A" },
+        { label: "Назад", data: "back" },
+        { label: "Очень длинная подпись кнопки", data: "x" },
+        { label: "Ещё", data: "y" },
+      ],
+    });
+    const keys = t.calls[0]!.payload.reply_markup as { inline_keyboard: { text: string }[][] };
+    expect(keys.inline_keyboard.map((r) => r.map((b) => b.text))).toEqual([
+      ["Купить", "Назад"],
+      ["Очень длинная подпись кнопки"],
+      ["Ещё"],
+    ]);
+    expect(keyboardRows([], String)).toEqual([]);
+  });
+
+  it("фото точно отвергнуто — та же карточка текстом; обрыв фото не дублируем", async () => {
+    const t = fakeTelegram({});
+    t.api.call = async <T>(method: string, payload?: unknown) => {
+      t.calls.push({ method, payload: payload as Record<string, unknown> });
+      return (
+        method === "sendPhoto"
+          ? { ok: false, error_code: 400, description: "wrong type of the web page content" }
+          : { ok: true, result: { message_id: 77 } }
+      ) as TgResult<T>;
+    };
+    const card = {
+      chatId: "1",
+      text: "Палитра",
+      photoUrl: "https://cdn.test/p.jpg",
+      buttons: [{ label: "Купить", data: "offer:A" }],
+    };
+    const r = await postTelegramCard(t.api, card);
+    expect(t.calls.map((c) => c.method)).toEqual(["sendPhoto", "sendMessage"]);
+    expect(t.calls[1]!.payload.text).toBe("Палитра");
+    expect(t.calls[1]!.payload.reply_markup).toEqual(t.calls[0]!.payload.reply_markup);
+    expect(r).toEqual({ outcome: "sent", messageId: "77" });
+
+    const lost = fakeTelegram({});
+    lost.api.call = async <T>(method: string, payload?: unknown) => {
+      lost.calls.push({ method, payload: payload as Record<string, unknown> });
+      return { ok: false, error_code: 502 } as TgResult<T>;
+    };
+    const r2 = await postTelegramCard(lost.api, card);
+    expect(lost.calls.map((c) => c.method)).toEqual(["sendPhoto"]);
+    expect(r2.outcome).toBe("unknown");
   });
 });
 
@@ -174,6 +229,17 @@ describe("отправитель покупателю", () => {
         payload: { chat_id: "777", text: "Ваш заказ", link_preview_options: { is_disabled: true } },
       },
     ]);
+    // С кнопкой: «Купить» уходит под тем же сообщением.
+    await send(
+      "telegram",
+      { externalId: "777", conversationId: null, accountId: null },
+      "Снова в наличии",
+      signal,
+      [{ label: "Купить", data: "open:p1" }],
+    );
+    expect(tg.calls[1]!.payload.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "Купить", callback_data: "open:p1" }]],
+    });
   });
 
   it("Telegram отказал (бот заблокирован) — failed; бота нет — failed", async () => {

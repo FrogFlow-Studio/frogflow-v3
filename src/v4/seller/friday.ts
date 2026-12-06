@@ -1,6 +1,6 @@
 import type { SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { payLane } from "../core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
 
 /**
@@ -63,16 +63,19 @@ export function moneyFace(input: {
   currency: string;
   paymentRef: string | null;
   kind: "deposit" | "installment";
+  /** Задаток, который назначил продавец; без него и без оплат сумму задатка не показываем. */
+  depositMinor?: number | null;
   lang?: string;
 }): ShopCard {
   const l = langOf(input.lang);
   const due = input.totalMinor - input.paidMinor;
   const closed = due <= 0 && input.paymentRef;
   const head = closed ? PAID[l] : input.kind === "deposit" ? DEPOSIT[l] : LEFT[l];
-  const lines = [
-    head,
-    money(closed ? input.paidMinor : input.paidMinor || input.totalMinor / 2, input.currency),
-  ];
+  // Сумма — только настоящая: оплачено или назначенный задаток. Половину итога
+  // больше не выдумываем (разбор 18.5).
+  const shown = input.paidMinor > 0 ? input.paidMinor : (input.depositMinor ?? null);
+  const lines = [head];
+  if (shown != null && shown > 0) lines.push(money(shown, input.currency));
   if (!closed) lines.push(`${LEFT[l]} ${money(Math.max(due, 0), input.currency)}`);
   if (closed) lines.push(input.paymentRef!);
   return { screen: "order", text: lines.join("\n"), buttons: [] };
@@ -130,7 +133,7 @@ export function needsTemplateConfirm(count: number): boolean {
 type Gate = { ok: false; code: "not_v4" } | { ok: true };
 
 function gate(servedBy: string | null | undefined): Gate {
-  return payLane(servedBy ?? undefined) === "v4" ? { ok: true } : { ok: false, code: "not_v4" };
+  return laneOf(servedBy ?? undefined) === "v4" ? { ok: true } : { ok: false, code: "not_v4" };
 }
 
 export async function issueGift(

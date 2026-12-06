@@ -22,9 +22,28 @@ export function telegramOutcome(r: TgResult): SendOutcome {
   return rejectedForSure(r) ? "failed" : "unknown";
 }
 
-function markup(message: Outbound) {
+/**
+ * Кнопки рядами: по две, длинная подпись — одна в ряду. Все в одной строке
+ * Telegram обрезает подписи уже при четырёх кнопках.
+ */
+export function keyboardRows<T>(buttons: readonly T[], label: (b: T) => string): T[][] {
+  const rows: T[][] = [];
+  for (const b of buttons) {
+    const last = rows.at(-1);
+    const long = label(b).length > 18;
+    if (last && last.length === 1 && !long && label(last[0]!).length <= 18) last.push(b);
+    else rows.push([b]);
+  }
+  return rows;
+}
+
+function keyboardOf(message: Pick<Outbound, "buttons">) {
   if (!message.buttons.length) return undefined;
-  return { inline_keyboard: [message.buttons.map(telegramButton)] };
+  return {
+    inline_keyboard: keyboardRows(message.buttons, (b) => b.label).map((row) =>
+      row.map(telegramButton),
+    ),
+  };
 }
 
 function messageIdOf(r: TgResult): string | null {
@@ -41,7 +60,7 @@ export async function postTelegramCard(
   api: TelegramApi,
   message: Outbound,
 ): Promise<{ outcome: SendOutcome; messageId: string | null }> {
-  const keys = markup(message);
+  const keys = keyboardOf(message);
   const fresh = async (): Promise<{ outcome: SendOutcome; messageId: string | null }> => {
     const sent = message.photoUrl
       ? await api.call("sendPhoto", {
@@ -56,7 +75,19 @@ export async function postTelegramCard(
           ...(keys ? { reply_markup: keys } : {}),
           link_preview_options: { is_disabled: true },
         });
-    const outcome = telegramOutcome(sent);
+    let outcome = telegramOutcome(sent);
+    // Фото Telegram точно не принял (битая ссылка, не картинка) — та же карточка
+    // текстом. Только при «failed»: «unknown» могло дойти, его не дублируем.
+    if (message.photoUrl && outcome === "failed") {
+      const text = await api.call("sendMessage", {
+        chat_id: message.chatId,
+        text: message.text,
+        ...(keys ? { reply_markup: keys } : {}),
+        link_preview_options: { is_disabled: true },
+      });
+      outcome = telegramOutcome(text);
+      return { outcome, messageId: outcome === "sent" ? messageIdOf(text) : null };
+    }
     return { outcome, messageId: outcome === "sent" ? messageIdOf(sent) : null };
   };
   if (!message.editMessageId) return fresh();
@@ -101,13 +132,16 @@ export function v4BuyerSender(deps: {
   sendInbox?: SendInbox;
 }): BuyerSender {
   const sendInbox = deps.sendInbox ?? sendInboxMessage;
-  return async (channel, to, text) => {
+  return async (channel, to, text, _signal, buttons = []) => {
+    const keys = buttons.map((b) => ({ label: b.label, data: b.data }));
     if (channel === "telegram") {
       if (!deps.telegram) return "failed";
+      const markup = keyboardOf({ buttons: keys });
       return telegramOutcome(
         await deps.telegram.call("sendMessage", {
           chat_id: to.externalId,
           text,
+          ...(markup ? { reply_markup: markup } : {}),
           link_preview_options: { is_disabled: true },
         }),
       );
@@ -119,6 +153,7 @@ export function v4BuyerSender(deps: {
       await sendInbox(to.conversationId, account, text, {
         platform: channel,
         idempotencyScope: "v4",
+        ...(keys.length ? { buttons: keys.slice(0, 3).map(zernioButton) } : {}),
       }),
     );
   };

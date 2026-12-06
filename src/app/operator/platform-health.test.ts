@@ -75,7 +75,11 @@ describe("новый крон без строки здесь — красный 
     const vercel = JSON.parse(readFileSync("vercel.json", "utf8")) as {
       crons: Array<{ path: string }>;
     };
-    const paths = vercel.crons.map((c) => /^\/api\/cron\/([a-z-]+)$/.exec(c.path)?.[1]).sort();
+    // Кроны v4 (`/api/v4/cron/*`) сверяет свой тест (src/lib/v4-cron-route.test.ts).
+    const paths = vercel.crons
+      .filter((c) => !c.path.startsWith("/api/v4/"))
+      .map((c) => /^\/api\/cron\/([a-z-]+)$/.exec(c.path)?.[1])
+      .sort();
     expect(paths).toEqual(cases);
   });
 });

@@ -1,5 +1,5 @@
 import { pageAll } from "@/core/db/page";
-import { env } from "@/config/env";
+import { env, envPresence } from "@/config/env";
 import { signupOriginLabel } from "@/core/signup/origin";
 import {
   computeState,
@@ -17,6 +17,31 @@ import type { Tenant } from "@/core/tenant/types";
 import type { Pulse } from "./pulse";
 import { serverFailure } from "@/lib/server-failure";
 import { zernioLastEvents } from "./client-events.server";
+
+const SEPARATE_ZERNIO_BOT = "0bac1f86-5231-4e57-838d-2faa44d427e7";
+
+/** Профиль или аккаунт магазина — на отдельном подключении Zernio. */
+function onSeparateZernio(t: Tenant): boolean {
+  // Без отдельного подключения окружение не разбираем: список работает и без него.
+  const present = envPresence();
+  if (
+    !present.has("ZERNIO_EDUCATIONAL_PROFILE_ID") &&
+    !present.has("ZERNIO_EDUCATIONAL_ACCOUNT_ID")
+  )
+    return false;
+  const e = env();
+  const profile = e.ZERNIO_EDUCATIONAL_PROFILE_ID?.trim();
+  const account = e.ZERNIO_EDUCATIONAL_ACCOUNT_ID?.trim();
+  const z = t.settings.zernio;
+  return Boolean(
+    // Educational Bot (AATeach) — единственный магазин отдельного подключения
+    // (тот же id в api/zernio/webhook.ts): блок переноса виден и после
+    // переподключения Instagram в общий профиль, пока правила не перенесены.
+    t.id === SEPARATE_ZERNIO_BOT ||
+    (profile && z?.profile_id === profile) ||
+    (account && z?.account_ids?.includes(account)),
+  );
+}
 
 /** Список клиентов и карточка клиента. */
 
@@ -81,6 +106,8 @@ export type ClientView = {
     lastEventAt: string | null;
     /** Профиль Zernio из последнего события в журнале (у клиента v1 — профиль деплоя v1). */
     seenProfileId: string | null;
+    /** Магазин на отдельном подключении Zernio (ZERNIO_EDUCATIONAL_*, #304). */
+    separate: boolean;
   };
   adminUsername: string | null;
   modules: Record<ModuleKey, boolean>;
@@ -173,6 +200,7 @@ function toView(
         })),
       lastEventAt: zernioEvents.get("*") ?? null,
       seenProfileId: zernioEvents.get(PROFILE_KEY) ?? null,
+      separate: onSeparateZernio(t),
     },
     adminUsername: t.settings.admin?.username ?? null,
     modules: t.modules,

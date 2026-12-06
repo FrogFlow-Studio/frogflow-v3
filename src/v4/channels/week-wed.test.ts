@@ -1,5 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sha256Hex } from "@/lib/hash";
 import { loadV4BuyerCard } from "@/app/admin/v4-buyer.server";
 import { loadV4School, submitV4Homework } from "@/app/admin/v4-school.server";
 import { loadV4Money } from "@/app/operator/v4-attention.server";
@@ -10,6 +11,7 @@ import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { runShopHook } from "./shop-hook";
 import type { ShopTap } from "./shop-turn";
+import { PHOTO_TO_SELLER } from "./words";
 import { clientCard } from "../screens/operator-desk";
 
 /**
@@ -58,6 +60,7 @@ afterAll(async () => pg.close());
 
 function session(chatId: string, shop: CheckoutShop) {
   const calls: { text: string; edit?: string }[] = [];
+  const proofs = new Map<string, Uint8Array>();
   let n = 0;
   const send = async (message: { text: string; editMessageId?: string }) => {
     calls.push({
@@ -71,6 +74,9 @@ function session(chatId: string, shop: CheckoutShop) {
       botId: A,
       shop,
       send,
+      saveProof: async (path, bytes) => {
+        proofs.set(path, bytes);
+      },
       event: {
         eventId: `${chatId}-${tap.kind}-${++n}-${Math.random().toString(16).slice(2)}`,
         channel: "telegram",
@@ -78,7 +84,7 @@ function session(chatId: string, shop: CheckoutShop) {
         tap,
       },
     });
-  return { calls, tap };
+  return { calls, tap, proofs };
 }
 
 async function orders(): Promise<number> {
@@ -128,6 +134,49 @@ describe("среда: заказ из вебхука", () => {
     expect(step.rows.some((r) => String(r.on).startsWith("2026-12-20"))).toBe(true);
   });
 
+  it("сбой между заказом и доставкой: повтор того же события дописывает, второго заказа нет (3.3)", async () => {
+    const s = session("p3", physical);
+    await s.tap({ kind: "button", data: `open:${productId}` });
+    await s.tap({ kind: "button", data: "lang:ru" });
+    await s.tap({ kind: "button", data: "country:KZ" });
+    await s.tap({ kind: "button", data: "pay:transfer" });
+    await s.tap({ kind: "button", data: "get:delivery" });
+    await s.tap({ kind: "button", data: "date:2026-12-20" });
+    await s.tap({ kind: "button", data: "zone:center" });
+    const before = await orders();
+    const real = db();
+    let broke = false;
+    const flaky = {
+      call: async (fn: string, args: Record<string, unknown>) => {
+        if (fn === "set_fulfillment" && !broke) {
+          broke = true;
+          throw new Error("обрыв базы");
+        }
+        return real.call(fn, args);
+      },
+    };
+    const event = {
+      eventId: "p3-address-retry",
+      channel: "telegram" as const,
+      chatId: "p3",
+      tap: { kind: "text" as const, text: "Абая 3" },
+    };
+    const send = async () => ({ outcome: "sent" as const, messageId: "m1" });
+    await expect(runShopHook(flaky, { botId: A, shop: physical, send, event })).rejects.toThrow(
+      "обрыв базы",
+    );
+    await runShopHook(real, { botId: A, shop: physical, send, event });
+    expect(await orders()).toBe(before + 1);
+    const row = await pg.query<{ on: string | null; kind: string | null; address: string | null }>(
+      `select fulfill_on::text as on, pay_kind as kind, fulfill_address as address
+         from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1`,
+      [A],
+    );
+    expect(row.rows[0]?.on?.startsWith("2026-12-20")).toBe(true);
+    expect(row.rows[0]?.kind).toBe("transfer");
+    expect(row.rows[0]?.address).toBe("Абая 3");
+  });
+
   it("цифровой и складской товар в одной корзине не собираются", async () => {
     const thing = (
       await pg.query<{ id: string }>(
@@ -155,7 +204,7 @@ describe("среда: заказ из вебхука", () => {
     expect(await orders()).toBe(before);
   });
 
-  it("чек пишет байты, оплачено не ставится, карточка статуса правит то же сообщение", async () => {
+  it("чек кладёт файл в хранилище, оплачено не ставится, карточка статуса правит то же сообщение", async () => {
     const order = (
       await pg.query<{ id: string }>(
         "select id from v4.orders where bot_id = $1 order by no limit 1",
@@ -168,14 +217,19 @@ describe("среда: заказ из вебхука", () => {
     );
     expect(mem.rows[0]?.memory.orderId).toBe(order);
     const s = session("d1", digital);
-    const posted = await s.tap({ kind: "photo", bytes: new Uint8Array([1, 2, 3, 4]) });
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    const posted = await s.tap({ kind: "photo", bytes });
     expect(posted.sent).toBe(true);
     expect(s.calls[0]?.text).toContain("Не оплачено");
-    const body = await pg.query<{ n: number; status: string }>(
-      "select octet_length(body)::int n, status from v4.receipts where order_id = $1",
+    const fingerprint = sha256Hex(bytes);
+    const path = `${A}/receipt-${fingerprint}`;
+    expect(Array.from(s.proofs.get(path) ?? [])).toEqual(Array.from(bytes));
+    const body = await pg.query<{ n: number | null; status: string; path: string }>(
+      "select octet_length(body)::int n, status, storage_path path from v4.receipts where order_id = $1",
       [order],
     );
-    expect(body.rows[0]!.n).toBe(4);
+    expect(body.rows[0]!.n).toBeNull();
+    expect(body.rows[0]!.path).toBe(path);
     expect(body.rows[0]!.status).toBe("waiting");
     const paid = await pg.query<{ status: string }>("select status from v4.orders where id = $1", [
       order,
@@ -195,6 +249,37 @@ describe("среда: заказ из вебхука", () => {
     expect(s.calls[0]?.edit).toBe("m1");
     expect(s.calls[0]?.text).toContain("Задаток");
     expect(s.calls[0]?.text).not.toMatch(/^0\.00/);
+  });
+
+  it("фото без заказа остаётся файлом, покупатель слышит, что его передали продавцу", async () => {
+    const s = session("stranger", digital);
+    const bytes = new Uint8Array([5, 5, 5, 5]);
+    const posted = await s.tap({ kind: "photo", bytes });
+    expect(posted.sent).toBe(true);
+    expect(s.calls.map((c) => c.text)).toEqual([PHOTO_TO_SELLER.ru]);
+    const path = `${A}/receipt-${sha256Hex(bytes)}`;
+    expect(Array.from(s.proofs.get(path) ?? [])).toEqual(Array.from(bytes));
+    const row = await pg.query<{ path: string | null }>(
+      `select detail->>'storagePath' path from v4.cases
+        where bot_id = $1 and kind = 'seller_request' and detail->>'reason' = 'photo_no_order'`,
+      [A],
+    );
+    expect(row.rows).toEqual([{ path }]);
+    // Повтор в те же десять минут покупателю не отвечает, файл второго фото всё равно лежит.
+    s.calls.length = 0;
+    const again = new Uint8Array([6, 6, 6]);
+    const quiet = await s.tap({ kind: "photo", bytes: again });
+    expect(quiet.sent).toBe(false);
+    expect(s.calls).toEqual([]);
+    const againPath = `${A}/receipt-${sha256Hex(again)}`;
+    expect(Array.from(s.proofs.get(againPath) ?? [])).toEqual(Array.from(again));
+    const repeated = await pg.query<{ path: string | null }>(
+      `select e.detail->>'storagePath' path from v4.case_events e
+        join v4.cases c on c.id = e.case_id
+        where c.bot_id = $1 and c.kind = 'seller_request' and e.kind = 'repeated'`,
+      [A],
+    );
+    expect(repeated.rows).toEqual([{ path: againPath }]);
   });
 
   it("человек — одно дело, текст молчит, старт снимает флаг", async () => {
@@ -233,7 +318,12 @@ describe("среда: заказ из вебхука", () => {
     expect(card.state).toBe("ready");
     if (card.state !== "ready") return;
     expect(card.text).toContain(`Заказы: ${mine.rows[0]!.n}`);
-    await db().call("block_buyer", { p_bot_id: A, p_buyer_id: buyerId, p_by: "karim" });
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyerId,
+      p_reason: "спам",
+      p_by: "karim",
+    });
     const blocked = await loadV4BuyerCard(ctx, { telegramId: "d1", lang: "ru" }, db());
     expect(blocked.state).toBe("ready");
     if (blocked.state === "ready") expect(blocked.text).toContain(`Заказы: ${mine.rows[0]!.n}`);

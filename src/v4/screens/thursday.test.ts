@@ -130,8 +130,7 @@ describe("пульт", () => {
   });
 
   it("глазами продавца пишет журнал и не трогает флаг", async () => {
-    const seen = await lookAsSeller(db(), { botId: A, by: "operator", servedBy: "v2" });
-    expect(seen.servedBy).toBe("v2");
+    const seen = await lookAsSeller(db(), { botId: A, by: "operator" });
     expect(seen.wroteOrder).toBe(false);
     expect(seen.href).toBe(`/operator/clients/${A}`);
     const log = await pg.query(
@@ -146,7 +145,7 @@ describe("пульт", () => {
       crons?: { path: string }[];
       git?: { deploymentEnabled?: Record<string, boolean> };
     };
-    expect((vercel.crons ?? []).some((c) => c.path.includes("/api/v4/cron"))).toBe(false);
+    expect((vercel.crons ?? []).some((c) => c.path === "/api/v4/cron/tick")).toBe(true);
     expect(vercel.git?.deploymentEnabled?.v4).toBe(false);
   });
 });

@@ -7,8 +7,9 @@
 import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
+import { issueCabinetLink } from "../core/access/access";
 import type { V4Db } from "../core/db";
-import { orderMoney, submitReceiptFile } from "../core/money/money";
+import { orderMoney, submitReceipt } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
 import { trackingOf } from "../core/tracking";
@@ -25,6 +26,7 @@ import {
   orderCard,
   productCard,
   voiceCard,
+  type CardButton,
   type CardChannel,
   type CardLang,
   type Delivery,
@@ -36,9 +38,11 @@ import {
   HUMAN_REPLY,
   LIST_HINT,
   PHOTO_TO_SELLER,
+  RECEIPT_REPEAT,
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  isPlusReply,
   isReorderWord,
   hashTags,
   languageWord,
@@ -55,6 +59,7 @@ import {
   isLessonsWord,
   lessonAheadCard,
   lessonChatCard,
+  lessonCut,
   lessonMarked,
   lessonsCard,
   type BuyerLesson,
@@ -86,11 +91,34 @@ export type ShopMemory = {
   listedAt?: number;
   /** Подсказку про номер после этого списка уже дали. */
   listHinted?: boolean;
+  /**
+   * Товары последней выдачи поиска или метки (#тег) по порядку номеров в ней.
+   * Пока список свежий, «1» значит первый товар выдачи, а не каталога.
+   */
+  found?: string[];
   /** «Купить» по купленному: о каком заказе уже сказали (товар:номер:состояние) — повтор молчит. */
   ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
   nonTextAt?: number;
+  /** Заблокированному покупателю ответ «вы заблокированы» показан (мс): на слова и фото — не чаще раза в 10 минут. */
+  blockedAt?: number;
+  /**
+   * Direct показывает три кнопки. Шаг оформления с большим числом вариантов
+   * (даты, зоны, языки, способы) перечисляет их номерами в тексте; здесь —
+   * данные кнопок по порядку номеров и когда показали (разбор 06.12, 11.1, 11.2).
+   */
+  choices?: { data: string[]; at: number };
+  /** Какое правило Zernio последним написало покупателю и когда (мс): «+» — его вторая ступень. */
+  automation?: { id: string; at: number };
 };
+
+/** Вторая ступень правила Zernio: текст и кнопки из меты правила; null — у правила её нет. */
+export type SecondStep = (
+  automationId: string,
+) => Promise<{ text: string; buttons: CardButton[] } | null>;
+
+/** Сколько после сообщения автоматизации «+» считается ответом на него (окно Instagram). */
+export const AUTOMATION_MS = 24 * 60 * 60_000;
 
 /**
  * Продавец ответил покупателю руками — бот 30 минут не отвечает на свободный
@@ -100,6 +128,9 @@ export type ShopMemory = {
 export const SELLER_PAUSE_MS = 30 * 60_000;
 /** Сколько после списка в Direct слова считаются ответом на него. */
 export const LIST_HINT_MS = 30 * 60_000;
+
+/** Сколько товаров выдачи поиска показываем и помним по номерам. */
+export const FOUND_MAX = 20;
 
 /** Один ответ на «не текст» (голосовое, фото вне оплаты) не чаще, чем раз в это время (как v3, Б6). */
 export const NON_TEXT_WINDOW_MS = 10 * 60_000;
@@ -117,8 +148,15 @@ export type PayLinker = (order: {
   currency: string;
 }) => Promise<string | null>;
 
+/**
+ * Кладёт байты чека в бакет payment-proofs. Путь — ключ объекта.
+ * Ход сам в хранилище не ходит: без этой функции в базе остаётся только путь и хеш.
+ */
+export type SaveProof = (path: string, bytes: Uint8Array) => Promise<void>;
+
 export type ShopTap =
-  | { kind: "start" }
+  /** payload — метка из t.me/<бот>?start=<метка> (shop-hook, startTap). */
+  | { kind: "start"; payload?: string }
   | { kind: "button"; data: string }
   | { kind: "text"; text: string }
   | { kind: "voice" }
@@ -127,7 +165,13 @@ export type ShopTap =
   | { kind: "story"; productId: string }
   | { kind: "refresh" }
   /** Продавец ответил покупателю руками (исходящее Zernio): бот замолкает на время. */
-  | { kind: "seller" };
+  | { kind: "seller" }
+  /**
+   * Автоматизация Zernio написала покупателю в Direct по комментарию (решение
+   * Якова 06.12: comment-to-DM шлёт Zernio, v4 сам не шлёт). Запоминаем правило:
+   * «+» покупателя получит его вторую ступень.
+   */
+  | { kind: "automation"; automationId: string };
 
 export type ShopTurnResult = {
   memory: ShopMemory;
@@ -187,16 +231,82 @@ function fromLaunch(memory: ShopMemory, run: FunnelStart): ShopTurnResult | null
   return null;
 }
 
+/**
+ * «+» после сообщения правила Zernio: вторая ступень этого правила (текст и
+ * кнопки из его меты); без ступени «+» идёт обычным путём. Один раз: память правила
+ * стирается, следующий «+» — обычное слово.
+ */
+async function automationStep(
+  input: {
+    botId: string;
+    channel: CardChannel;
+    tap: ShopTap;
+    secondStep?: SecondStep;
+    now?: number;
+  },
+  memory: ShopMemory,
+): Promise<ShopTurnResult | null> {
+  const auto = memory.automation;
+  if (!auto || input.channel !== "instagram" || input.tap.kind !== "text") return null;
+  const now = input.now ?? Date.now();
+  if (now - auto.at > AUTOMATION_MS) {
+    delete memory.automation;
+    return null;
+  }
+  if (!isPlusReply(input.tap.text)) return null;
+  delete memory.automation;
+  const step = input.secondStep ? await input.secondStep(auto.id) : null;
+  if (!step) return null;
+  return show(input.channel, memory, {
+    screen: "product",
+    text: step.text,
+    buttons: step.buttons.slice(0, 3),
+  });
+}
+
+/** Кнопки просмотра: не снимают разговор с человеком. */
+const BROWSE_TAP = /^(?:nav:|open:|lesson:|lessons$|cart$|back$)/;
+
 function quiet(memory: ShopMemory): ShopTurnResult {
   return { memory, delivery: null, silent: true };
 }
 
+const CHOICE_HEAD: Record<CardLang, string> = {
+  ru: "Или напишите номер:",
+  kk: "Немесе нөмірін жазыңыз:",
+  en: "Or reply with a number:",
+  uz: "Yoki raqamini yozing:",
+};
+/** Сколько номера шага оформления в Direct считаются ответом на него. */
+export const CHOICE_MS = 30 * 60_000;
+
 function show(channel: CardChannel, memory: ShopMemory, card: ShopCard): ShopTurnResult {
+  const options = card.buttons.filter((b) => !b.webAppUrl && !b.url);
+  if (
+    channel !== "telegram" &&
+    (card.screen === "checkout" || card.screen === "lesson") &&
+    options.length > 3
+  ) {
+    memory.choices = { data: options.map((b) => b.data), at: Date.now() };
+    const list = options.map((b, i) => `${i + 1}. ${b.label}`).join("\n");
+    card = { ...card, text: `${card.text}\n\n${CHOICE_HEAD[langKey(memory)]}\n${list}` };
+  } else {
+    delete memory.choices;
+  }
   return {
     memory,
     delivery: deliverPlan(channel, card, memory.messageId),
     silent: false,
   };
+}
+
+/** Номер варианта шага оформления, пока список свежий; иначе null. */
+function pickedChoice(memory: ShopMemory, text: string, now: number): string | null {
+  const c = memory.choices;
+  if (!c || now - c.at > CHOICE_MS) return null;
+  const m = /^\s*(\d{1,2})\s*[.)]?\s*$/.exec(text);
+  if (!m) return null;
+  return c.data[Number(m[1]) - 1] ?? null;
 }
 
 async function buyerOf(
@@ -226,10 +336,14 @@ async function catalog(
   botId: string,
   channel: CardChannel,
   memory: ShopMemory,
+  /** Язык, если покупатель его ещё не выбрал: его язык или язык магазина (085, 9.11). */
+  spoken?: string,
 ): Promise<ShopTurnResult> {
+  const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
   const page = Math.min(memory.page, Math.max(products.length - 1, 0));
   memory.page = page;
+  delete memory.found;
   if (channel !== "telegram") {
     memory.listedAt = Date.now();
     delete memory.listHinted;
@@ -238,7 +352,7 @@ async function catalog(
     db,
     botId,
     products.map((p) => p.id),
-    memory.draft.lang,
+    lang,
   );
   return show(
     channel,
@@ -246,27 +360,19 @@ async function catalog(
     catalogCard({
       items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
       page,
-      lang: memory.draft.lang ?? "ru",
+      lang: lang ?? "ru",
     }),
   );
 }
 
-const NO_FN = /PGRST202|Could not find the function/i;
-
-/** «С этим берут» (064) на языке покупателя. Функции ещё нет в базе — без допродажи, не сбой. */
+/** «С этим берут» (064) на языке покупателя. Нет функции в базе — сбой «v4 не подключён» (db.ts). */
 async function relatedOf(
   db: V4Db,
   botId: string,
   productId: string,
   lang: string | null | undefined,
 ): Promise<RelatedProduct[]> {
-  let related: RelatedProduct[];
-  try {
-    related = await productLinks(db, botId, productId);
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return [];
-    throw e;
-  }
+  const related = await productLinks(db, botId, productId);
   const names = await localNames(
     db,
     botId,
@@ -276,7 +382,7 @@ async function relatedOf(
   return related.map((r) => ({ id: r.id, title: names.get(r.id) ?? r.title }));
 }
 
-/** Названия на языке покупателя (065). Языка нет или функции ещё нет — исходные. */
+/** Названия на языке покупателя (065). Языка нет — исходные. */
 async function localNames(
   db: V4Db,
   botId: string,
@@ -284,12 +390,7 @@ async function localNames(
   lang: string | null | undefined,
 ): Promise<Map<string, string>> {
   if (!lang || ids.length === 0) return new Map();
-  try {
-    return await localTitles(db, botId, ids, lang);
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return new Map();
-    throw e;
-  }
+  return localTitles(db, botId, ids, lang);
 }
 
 async function photoUrl(
@@ -501,9 +602,13 @@ async function place(
   return orderFace(db, input.botId, input.channel, input.memory);
 }
 
+/** Сколько отмена закрыта, пока шлюз ещё не ответил. Дольше — только живая ссылка. */
+const PAY_LINK_HOLD_MS = 2 * 60_000;
+const ORDER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Ссылка шлюза по нажатию «Оплатить». Заказ закрыт, долга нет или способ —
- * перевод: ссылки нет. Каждое выданное — строка pay_links на сутки
+ * перевод: ссылки нет. Выданная ссылка — строка pay_links на сутки
  * (пока она живёт, покупатель сам заказ не отменит: деньги могут прийти).
  */
 async function payLinkFor(
@@ -519,13 +624,14 @@ async function payLinkFor(
   if (!money || !linker || !kind || kind === "transfer" || !(money.dueMinor > 0)) return null;
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
   if (status[0]?.order_status !== "open") return null;
-  // Ссылка держит отмену до выдачи URL (оплата не разойдётся с отменой). Шлюз ссылку
-  // не дал — снимаем её, иначе сутки нельзя отменить заказ и ввести промокод (054).
-  const linkId = (
+  // Пока шлюз отвечает, отмену держит короткий замок (2 минуты): обрыв между
+  // выдачей и снятием не запирает заказ на сутки (054, разбор 12.2). Сутки —
+  // только когда ссылка уже есть и покупатель её получит.
+  const holdId = (
     await db.call("issue_pay_link", {
       p_bot_id: botId,
       p_order_id: orderId,
-      p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      p_expires_at: new Date(Date.now() + PAY_LINK_HOLD_MS).toISOString(),
     })
   )[0]?.issue_pay_link;
   let url: string | null = null;
@@ -540,10 +646,21 @@ async function payLinkFor(
   } catch {
     url = null;
   }
-  if (!url && typeof linkId === "string") {
-    await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: linkId });
+  if (!url) {
+    if (typeof holdId === "string")
+      await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: holdId });
+    return null;
   }
-  return url;
+  const dayId = (
+    await db.call("issue_pay_link", {
+      p_bot_id: botId,
+      p_order_id: orderId,
+      p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    })
+  )[0]?.issue_pay_link;
+  if (typeof holdId === "string")
+    await db.call("drop_pay_link", { p_bot_id: botId, p_link_id: holdId });
+  return typeof dayId === "string" ? url : null;
 }
 
 /**
@@ -587,6 +704,19 @@ function langKey(memory: ShopMemory): CardLang {
   return l === "kk" || l === "en" || l === "uz" ? l : "ru";
 }
 
+/** Путь чека в бакете. Пустые байты не пишем. Сбой хранения — исключение, строка чека не создаётся. */
+async function keepProof(
+  save: SaveProof | undefined,
+  botId: string,
+  bytes: Uint8Array,
+): Promise<{ path: string; fingerprint: string } | null> {
+  if (bytes.byteLength === 0) return null;
+  const fingerprint = sha256Hex(bytes);
+  const path = `${botId}/receipt-${fingerprint}`;
+  if (save) await save(path, bytes);
+  return { path, fingerprint };
+}
+
 /** Короткая реплика — поиск по названию: один товар открывается, несколько — списком. */
 /**
  * «Хочу приобрести #кпп»: товар, у которого метка в ключевых словах. Один —
@@ -608,13 +738,26 @@ async function byTag(
   }
   if (found.size === 0) return null;
   if (found.size === 1) return openProduct(db, { ...input, productId: [...found.keys()][0]! });
-  return show(
+  return showFound(
     input.channel,
     memory,
-    foundCard({
-      items: [...found].map(([id, title]) => ({ id, title })),
-      lang: memory.draft.lang ?? "ru",
-    }),
+    [...found].map(([id, title]) => ({ id, title })),
+  );
+}
+
+/** Выдача поиска или метки: номера в ней потом читаются как номера этой выдачи (cart). */
+function showFound(
+  channel: CardChannel,
+  memory: ShopMemory,
+  items: { id: string; title: string }[],
+): ShopTurnResult {
+  memory.found = items.slice(0, FOUND_MAX).map((it) => it.id);
+  memory.listedAt = Date.now();
+  delete memory.listHinted;
+  return show(
+    channel,
+    memory,
+    foundCard({ items: items.slice(0, FOUND_MAX), lang: memory.draft.lang ?? "ru" }),
   );
 }
 
@@ -631,13 +774,10 @@ async function search(
   );
   if (hits.length === 0) return null;
   if (hits.length === 1) return openProduct(db, { ...input, productId: hits[0]!.id });
-  return show(
+  return showFound(
     input.channel,
     memory,
-    foundCard({
-      items: hits.map((p) => ({ id: p.id, title: p.title })),
-      lang: memory.draft.lang ?? "ru",
-    }),
+    hits.map((p) => ({ id: p.id, title: p.title })),
   );
 }
 
@@ -664,15 +804,17 @@ async function cart(
   text: string,
 ): Promise<ShopTurnResult | null> {
   if (!/\d/.test(text)) return null;
-  const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  const active = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  // После выдачи поиска номера — номера этой выдачи (одна функция «что значит номер»).
+  const fresh = memory.listedAt !== undefined && Date.now() - memory.listedAt < LIST_HINT_MS;
+  const byId = new Map(active.map((p) => [p.id, p]));
+  const products =
+    fresh && memory.found?.length
+      ? memory.found.map((id) => byId.get(id)).filter((p): p is (typeof active)[number] => !!p)
+      : active;
   // Direct: после списка один номер — карточка этого товара (как v3 «напишите номер»).
   const single = /^\s*(\d{1,3})\s*$/.exec(text);
-  if (
-    single &&
-    input.channel !== "telegram" &&
-    memory.listedAt !== undefined &&
-    Date.now() - memory.listedAt < LIST_HINT_MS
-  ) {
+  if (single && fresh && (input.channel !== "telegram" || memory.found?.length)) {
     const n = Number(single[1]);
     const product = products[n - 1];
     if (product) return openProduct(db, { ...input, productId: product.id });
@@ -772,14 +914,9 @@ async function offerOf(
   );
 }
 
-/** Уроки ученика в чате (069). Функции в базе ещё нет — как будто уроков нет. */
-async function lessonsOf(db: V4Db, botId: string, buyerId: string): Promise<BuyerLesson[]> {
-  try {
-    return await buyerLessons(db, botId, buyerId);
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return [];
-    throw e;
-  }
+/** Уроки ученика в чате (069). */
+function lessonsOf(db: V4Db, botId: string, buyerId: string): Promise<BuyerLesson[]> {
+  return buyerLessons(db, botId, buyerId);
 }
 
 async function lessonsTurn(
@@ -796,7 +933,7 @@ async function lessonsTurn(
     return show(
       input.channel,
       memory,
-      lessonsCard(await lessonsOf(db, input.botId, buyerId), lang),
+      lessonsCard(await lessonsOf(db, input.botId, buyerId), lang, input.shop.timezone),
     );
   let lessons = await lessonsOf(db, input.botId, buyerId);
   let lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
@@ -813,7 +950,97 @@ async function lessonsTurn(
     lessons = await lessonsOf(db, input.botId, buyerId);
     lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
   }
-  return show(input.channel, memory, lessonChatCard(lesson, lang, input.channel, note));
+  // Длинный конспект обрывается в пузыре: свежая ссылка в кабинет, где он целиком (17.2).
+  let fullUrl: string | undefined;
+  if (lesson?.open && input.appUrl && lessonCut(lesson, input.channel)) {
+    const link = await issueCabinetLink(db, input.botId, buyerId);
+    fullUrl = `${input.appUrl.replace(/\/$/, "")}/c/${input.botId}/${link.token}`;
+  }
+  return show(
+    input.channel,
+    memory,
+    lessonChatCard(lesson, lang, input.channel, note, input.shop.timezone, fullUrl),
+  );
+}
+
+/**
+ * Метка /start (как v3, channels/telegram/update/start.ts): первая метка — источник
+ * покупателя (одна запись, повтор не затирает); `ref_<telegram id>` — приглашение
+ * друга (бонус потом только за оплаченный заказ, 077); `p_<товар>` — сразу карточка
+ * товара. Возвращает ход, если метка сама его определила, иначе null (обычный /start).
+ */
+async function startPayload(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    shopBase?: string;
+    appUrl?: string;
+    memory: ShopMemory;
+    payload: string;
+  },
+): Promise<ShopTurnResult | null> {
+  const buyerId = input.memory.buyerId ?? (await buyerOf(db, input));
+  await db.call("note_first_source", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+    p_source: input.payload,
+  });
+  const ref = /^ref_(\d{1,20})$/.exec(input.payload);
+  if (ref && input.channel === "telegram" && ref[1] !== input.chatId) {
+    await db.call("save_referral_by_channel", {
+      p_bot_id: input.botId,
+      p_friend_id: buyerId,
+      p_channel: "telegram",
+      p_external_id: ref[1],
+    });
+    return null;
+  }
+  const product = /^p_([0-9a-f-]{36})$/i.exec(input.payload);
+  if (product) return openProduct(db, { ...input, productId: product[1]!.toLowerCase() });
+  return null;
+}
+
+/**
+ * Заблокированный продавцом покупатель (055): на любом ходе — не только на /start —
+ * один ответ «вы заблокированы» с кнопкой «написать продавцу». Можно: эта кнопка
+ * («human»), обновление заказа и чек по уже открытому заказу (деньги не теряем).
+ * На слова и фото ответ не чаще раза в 10 минут, дальше тишина.
+ */
+async function blockedTurn(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    memory: ShopMemory;
+    tap: ShopTap;
+    now?: number;
+  },
+): Promise<ShopTurnResult | null> {
+  const { tap, memory } = input;
+  if (tap.kind === "button" && tap.data === "human") return null;
+  if (tap.kind === "photo" && memory.orderId) return null;
+  if (!["start", "button", "text", "photo", "story"].includes(tap.kind)) return null;
+  const buyerId = memory.buyerId ?? (await buyerOf(db, input));
+  if (!(await buyerIsBlocked(db, input.botId, buyerId))) return null;
+  const now = input.now ?? Date.now();
+  const typed = tap.kind === "text" || tap.kind === "photo";
+  if (typed && memory.blockedAt && now - memory.blockedAt < NON_TEXT_WINDOW_MS)
+    return quiet(memory);
+  memory.blockedAt = now;
+  if (tap.kind === "start") memory.handoff = false;
+  const lang = await spokenLang(db, input);
+  return {
+    memory,
+    delivery: deliverPlan(
+      input.channel,
+      { screen: "catalog", text: blockedText(lang), buttons: [blockedButton(lang)] },
+      memory.messageId,
+    ),
+    silent: false,
+  };
 }
 
 export async function shopTurn(
@@ -833,10 +1060,18 @@ export async function shopTurn(
     eventId?: string;
     /** Часы для окна «не текст» (тесты). */
     now?: number;
+    /** Вторая ступень правила Zernio (Instagram). */
+    secondStep?: SecondStep;
+    /** Файл чека в Storage. В книгу пишется путь и хеш, не hex байтов. */
+    saveProof?: SaveProof;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
   if (input.tap.kind === "reaction") return quiet(memory);
+  if (input.tap.kind === "automation") {
+    memory.automation = { id: input.tap.automationId, at: input.now ?? Date.now() };
+    return quiet(memory);
+  }
   if (input.tap.kind === "seller") {
     memory.sellerAt = input.now ?? Date.now();
     return quiet(memory);
@@ -854,21 +1089,16 @@ export async function shopTurn(
     };
   }
   if (input.tap.kind === "refresh") return orderFace(db, input.botId, input.channel, memory);
+  const blocked = await blockedTurn(db, input);
+  if (blocked) return blocked;
   if (input.tap.kind === "start") {
     memory.handoff = false;
-    const buyerId = await buyerOf(db, input);
-    const lang = await spokenLang(db, input);
-    if (await buyerIsBlocked(db, input.botId, buyerId)) {
-      return {
-        memory,
-        delivery: deliverPlan(
-          input.channel,
-          { screen: "catalog", text: blockedText(lang), buttons: [blockedButton(lang)] },
-          memory.messageId,
-        ),
-        silent: false,
-      };
+    const payload = input.tap.payload;
+    if (payload) {
+      const opened = await startPayload(db, { ...input, payload });
+      if (opened) return opened;
     }
+    const lang = await spokenLang(db, input);
     const run = await startFunnel(db, {
       botId: input.botId,
       channel: input.channel,
@@ -883,7 +1113,7 @@ export async function shopTurn(
       const shown = fromLaunch(memory, run);
       if (shown) return shown;
     }
-    return catalog(db, input.botId, input.channel, memory);
+    return catalog(db, input.botId, input.channel, memory, lang);
   }
   if (input.tap.kind === "story") {
     const lang = await spokenLang(db, input);
@@ -901,8 +1131,12 @@ export async function shopTurn(
     return fromLaunch(memory, run) ?? quiet(memory);
   }
   if (input.tap.kind === "photo") {
+    // Сначала файл в Storage, потом путь в деле или в чеке. Hex в RPC не кладём:
+    // большое фото удваивалось и роняло запрос, а путь без бакета был пустой полкой.
+    const proof = await keepProof(input.saveProof, input.botId, input.tap.bytes);
     if (!memory.orderId) {
       // Фото вне оплаты: продавцу дело (одно на покупателя), покупателю «передал продавцу».
+      // Файл уже в бакете; повтор в те же 10 минут молчит, но байты и путь в событии дела остаются.
       const now = input.now ?? Date.now();
       const buyerId = await buyerOf(db, input);
       await openCase(db, {
@@ -911,7 +1145,11 @@ export async function shopTurn(
         dedupeKey: `photo:${buyerId}`,
         by: input.channel,
         buyerId,
-        detail: { reason: "photo_no_order", channel: input.channel },
+        detail: {
+          reason: "photo_no_order",
+          channel: input.channel,
+          ...(proof ? { storagePath: proof.path } : {}),
+        },
       });
       if (memory.nonTextAt && now - memory.nonTextAt < NON_TEXT_WINDOW_MS) return quiet(memory);
       memory.nonTextAt = now;
@@ -925,19 +1163,39 @@ export async function shopTurn(
         silent: false,
       };
     }
-    if (input.tap.bytes.byteLength === 0) return quiet(memory);
-    const fingerprint = sha256Hex(input.tap.bytes);
+    if (!proof) return quiet(memory);
     const seen = await db.call("receipt_seen", {
       p_bot_id: input.botId,
-      p_fingerprint: fingerprint,
+      p_fingerprint: proof.fingerprint,
     });
-    if (seen[0]?.receipt_seen === true) return orderFace(db, input.botId, input.channel, memory);
-    const saved = await submitReceiptFile(db, {
+    if (seen[0]?.receipt_seen === true) {
+      // Тот же файл: пересланный чужой чек или скрин на второй заказ. Книгу не трогаем,
+      // но и не молчим: покупателю — что чек уже есть, продавцу — дело (14.4).
+      await openCase(db, {
+        botId: input.botId,
+        kind: "seller_request",
+        dedupeKey: `receipt-repeat:${memory.orderId}:${proof.fingerprint}`,
+        by: input.channel,
+        buyerId: await buyerOf(db, input),
+        orderId: memory.orderId,
+        detail: { reason: "receipt_repeat", channel: input.channel, storagePath: proof.path },
+      });
+      const face = await orderFace(db, input.botId, input.channel, memory);
+      if (!face.delivery) return face;
+      const card = face.delivery.card;
+      return {
+        ...face,
+        delivery: {
+          op: "send",
+          card: { ...card, text: `${RECEIPT_REPEAT[langKey(memory)]}\n\n${card.text}` },
+        },
+      };
+    }
+    const saved = await submitReceipt(db, {
       botId: input.botId,
       orderId: memory.orderId,
-      storagePath: `${input.botId}/receipt-${fingerprint}`,
-      fingerprint,
-      bytes: input.tap.bytes,
+      storagePath: proof.path,
+      fingerprint: proof.fingerprint,
       by: input.channel,
     });
     if (saved.ok) memory.askReceipt = false;
@@ -945,6 +1203,10 @@ export async function shopTurn(
   }
   if (input.tap.kind === "text") {
     if (memory.handoff) return quiet(memory);
+    const step = await automationStep(input, memory);
+    if (step) return step;
+    const choice = pickedChoice(memory, input.tap.text, input.now ?? Date.now());
+    if (choice) return shopTurn(db, { ...input, tap: { kind: "button", data: choice } });
     const view = checkoutView(memory.draft, input.shop);
     if (view.needText) {
       const next = typeCheckout(memory.draft, input.tap.text, input.shop);
@@ -1006,8 +1268,10 @@ export async function shopTurn(
     if (found) return found;
     // Direct: список был недавно, а покупатель написал словами — одна подсказка про
     // номер; дальше слова — продавцу (v3: Копилка 09.10, AATeach 12.10).
+    // Заказ уже открыт (ждём оплату или чек) — список устарел, слова идут продавцу.
     if (
       input.channel !== "telegram" &&
+      !memory.orderId &&
       memory.listedAt !== undefined &&
       !memory.listHinted &&
       (input.now ?? Date.now()) - memory.listedAt < LIST_HINT_MS
@@ -1037,7 +1301,10 @@ export async function shopTurn(
     return quiet(memory);
   }
   const data = input.tap.data;
-  if (data !== "human") memory.handoff = false;
+  // Разговор с человеком снимает только шаг к покупке (купить, оформление, оплата).
+  // Листание каталога, карточка, уроки со старого сообщения отвечают, но слова
+  // покупателя по-прежнему идут продавцу (разбор 06.12, 8.5).
+  if (data !== "human" && !BROWSE_TAP.test(data)) memory.handoff = false;
   if (data.startsWith("nav:")) {
     memory.page = Number(data.slice(4)) || 0;
     return catalog(db, input.botId, input.channel, memory);
@@ -1098,13 +1365,27 @@ export async function shopTurn(
     memory.askReceipt = true;
     return orderFace(db, input.botId, input.channel, memory);
   }
-  if (data === "paynow" && memory.orderId) {
+  const payOrder =
+    data === "paynow" ? memory.orderId : data.startsWith("paynow:") ? data.slice(7) : null;
+  if (payOrder && ORDER_UUID.test(payOrder)) {
+    // Счёт из чата несёт id заказа. Чужой id не переключает память и не держит отмену.
+    const buyerId = await buyerOf(db, input);
+    const own = await db.call("order_for_buyer", {
+      p_bot_id: input.botId,
+      p_order_id: payOrder,
+      p_buyer_id: buyerId,
+    });
+    if (own[0]?.order_for_buyer !== true)
+      return memory.orderId
+        ? orderFace(db, input.botId, input.channel, memory)
+        : catalog(db, input.botId, input.channel, memory);
+    memory.orderId = payOrder;
     return orderFace(
       db,
       input.botId,
       input.channel,
       memory,
-      await payLinkFor(db, input.botId, memory.orderId, input.payLink),
+      await payLinkFor(db, input.botId, payOrder, input.payLink),
     );
   }
   if (data === "human") {

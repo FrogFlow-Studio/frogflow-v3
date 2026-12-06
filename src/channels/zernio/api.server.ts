@@ -28,6 +28,18 @@ export function zernioConfigured(): boolean {
   return Boolean(env().ZERNIO_API_KEY?.trim());
 }
 
+export function isEducationalZernioProfile(profileId?: string | null): boolean {
+  return Boolean(profileId && profileId === env().ZERNIO_EDUCATIONAL_PROFILE_ID?.trim());
+}
+
+function zernioKey(profileId?: unknown, accountId?: unknown): string | undefined {
+  const e = env();
+  const educational =
+    (typeof profileId === "string" && isEducationalZernioProfile(profileId)) ||
+    (typeof accountId === "string" && accountId === e.ZERNIO_EDUCATIONAL_ACCOUNT_ID?.trim());
+  return (educational ? e.ZERNIO_EDUCATIONAL_API_KEY : e.ZERNIO_API_KEY)?.trim();
+}
+
 async function request<T>(
   endpoint: string,
   options: {
@@ -37,9 +49,15 @@ async function request<T>(
     /** Zernio хранит ключ сутки: тот же ключ с тем же телом возвращает исходный ответ. */
     idempotencyKey?: string;
     timeoutMs?: number;
+    routingProfileId?: string;
   } = {},
 ): Promise<T> {
-  const apiKey = env().ZERNIO_API_KEY?.trim();
+  const body = options.body as { profileId?: unknown; accountId?: unknown } | undefined;
+  const accountPath = /^\/accounts\/([^/]+)/.exec(endpoint)?.[1];
+  const apiKey = zernioKey(
+    options.routingProfileId ?? options.query?.profileId ?? body?.profileId,
+    options.query?.accountId ?? body?.accountId ?? accountPath,
+  );
   if (!apiKey) throw new Error("ZERNIO_API_KEY не задан");
   let url = `${normalizeZernioBaseUrl(env().ZERNIO_BASE_URL)}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
   if (options.query) url += `?${new URLSearchParams(options.query).toString()}`;
@@ -450,8 +468,12 @@ export async function deleteAccount(accountId: string): Promise<void> {
   await request(`/accounts/${encodeURIComponent(accountId)}`, { method: "DELETE" });
 }
 
-export async function readWebhookSettings(): Promise<ZernioWebhookRecord[]> {
-  const r = await request<{ webhooks?: ZernioWebhookRecord[] }>("/webhooks/settings");
+export async function readWebhookSettings(
+  routingProfileId?: string,
+): Promise<ZernioWebhookRecord[]> {
+  const r = await request<{ webhooks?: ZernioWebhookRecord[] }>("/webhooks/settings", {
+    routingProfileId,
+  });
   return r.webhooks ?? [];
 }
 
@@ -695,7 +717,7 @@ export async function downloadAttachment(
     const url = withReceivingAccount(rawUrl, accountId, e.ZERNIO_BASE_URL);
     const u = new URL(url);
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-    const key = e.ZERNIO_API_KEY?.trim();
+    const key = zernioKey(undefined, accountId);
     const headers: Record<string, string> =
       key && attachmentNeedsZernioKey(url, e.ZERNIO_BASE_URL)
         ? { Authorization: `Bearer ${key}` }

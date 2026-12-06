@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { serverFailure } from "@/lib/server-failure";
 import { videoEmbed } from "@/core/courses/video";
 import { liveSchedule, type LiveView } from "@/core/courses/live-view";
 import { nextOpening } from "@/core/courses/access";
@@ -257,4 +259,44 @@ async function homeworkView(
     last: last ? { at: last.at, text: last.text, files } : null,
     canSubmit,
   };
+}
+
+/**
+ * id покупателя v4, которого перенос (scripts/v4/copy-from-public.sql) завёл
+ * по ключу покупателя v3: md5('v4buyer:' || bot || ':' || user_key)::uuid.
+ */
+export function v4BuyerIdOf(botId: string, userKey: string): string {
+  const h = createHash("md5").update(`v4buyer:${botId}:${userKey}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Магазин переехал на v4 (решение Якова 06.12): уроки, файлы и прогресс живут
+ * в кабинете v4. Старая ссылка на курс из сообщения v3 (подпись проверена в
+ * openCourse) ведёт в кабинет этого покупателя — свежая ссылка, без входа.
+ * null — в v4 у покупателя ничего нет (не перенесён): страница курса v3 как была.
+ */
+export async function v4CourseCabinet(
+  ctx: TenantContext,
+  p: Pick<CoursePurchase, "orderId">,
+): Promise<string | null> {
+  const { data, error } = await ctx.db
+    .from("orders")
+    .select("user_key")
+    .eq("id", p.orderId)
+    .maybeSingle();
+  if (error) throw serverFailure(`Курс → кабинет v4: ${error.message}`);
+  const userKey = (data as { user_key?: string | null } | null)?.user_key;
+  if (!userKey) return null;
+  const [{ postgrestV4Db }, { issueCabinetLink }] = await Promise.all([
+    import("@/v4/core/db"),
+    import("@/v4/core/access/access"),
+  ]);
+  const db = postgrestV4Db(ctx.db);
+  const { token } = await issueCabinetLink(db, ctx.tenant.id, v4BuyerIdOf(ctx.tenant.id, userKey));
+  const items = await db.call("cabinet_items", {
+    p_bot_id: ctx.tenant.id,
+    p_token_sha256: createHash("sha256").update(token).digest("hex"),
+  });
+  return items.length > 0 ? `/c/${ctx.tenant.id}/${token}` : null;
 }

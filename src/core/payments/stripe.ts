@@ -153,6 +153,8 @@ export async function createCheckoutSession(
     successUrl: string;
     cancelUrl: string;
     email?: string | null;
+    /** Заказ v4: uuid в metadata.v4_order_id. Книга v4 читает его, не числовой order_id. */
+    v4OrderId?: string;
   },
   fetchImpl: Fetch = fetch,
 ): Promise<{ ok: true; url: string; id: string } | { ok: false; error: string }> {
@@ -170,6 +172,10 @@ export async function createCheckoutSession(
     cancel_url: p.cancelUrl,
   });
   if (p.email) form.set("customer_email", p.email);
+  if (p.v4OrderId) {
+    form.set("metadata[v4_order_id]", p.v4OrderId);
+    form.set("payment_intent_data[metadata][v4_order_id]", p.v4OrderId);
+  }
   try {
     const res = await fetchImpl("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",

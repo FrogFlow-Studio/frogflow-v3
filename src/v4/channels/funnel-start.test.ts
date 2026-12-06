@@ -306,6 +306,36 @@ describe("пуски воронки", () => {
     expect(again.silent).toBe(false);
   });
 
+  it("после человека листание каталога отвечает, но слова по-прежнему идут продавцу (8.5)", async () => {
+    const asked = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "human-2",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: "human" },
+    });
+    const browse = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "human-2",
+      shop,
+      memory: asked.memory,
+      tap: { kind: "button", data: "nav:0" },
+    });
+    expect(browse.silent).toBe(false);
+    expect(browse.memory.handoff).toBe(true);
+    const text = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "human-2",
+      shop,
+      memory: browse.memory,
+      tap: { kind: "text", text: "так что с заказом?" },
+    });
+    expect(text.silent).toBe(true);
+  });
+
   it("окно Direct по умолчанию открыто, явное false по-прежнему закрывает", async () => {
     const open = await shopTurn(db(), {
       botId: A,

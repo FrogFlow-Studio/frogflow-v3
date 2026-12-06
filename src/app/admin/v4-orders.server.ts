@@ -8,7 +8,7 @@ import {
   type PagedOrder,
 } from "@/v4/core/platform";
 import { shopReady } from "@/v4/screens/actions";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Экран «Заказы» v4: все заказы магазина постранично (045) с фильтром и поиском по

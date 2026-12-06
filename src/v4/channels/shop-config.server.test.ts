@@ -33,12 +33,14 @@ describe("legalLinks: юр. документы для шага оплаты v4",
     expect(links?.privacy).toBeNull();
   });
 
-  it("модуль выключен, нет витрины или сбой чтения — ссылок нет", async () => {
+  it("модуль выключен или нет витрины — ссылок нет; сбой чтения — согласие спрашиваем", async () => {
     settings.value = { legal_offer: "Текст", legal_privacy: "Текст" };
     expect(await legalLinks(ctx({ legal_docs: false }))).toBeUndefined();
     expect(await legalLinks(ctx({ legal_docs: true }, null))).toBeUndefined();
     settings.fail = true;
-    expect(await legalLinks(ctx({ legal_docs: true }))).toBeUndefined();
+    const onFailure = await legalLinks(ctx({ legal_docs: true }));
+    expect(onFailure?.offer).toMatch(/\/legal\/offer$/);
+    expect(onFailure?.privacy).toMatch(/\/legal\/privacy$/);
     settings.fail = false;
   });
 });

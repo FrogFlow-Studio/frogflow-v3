@@ -1,5 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { serviceDb } from "@/core/db/client.server";
 import type { Database } from "@/core/db-types";
 import { pageAll } from "@/core/db/page";
@@ -28,6 +26,7 @@ import {
 import { serverFailure } from "@/lib/server-failure";
 import { PREVIEW_AI_OFF, previewReadonly } from "@/lib/preview";
 import { parseLeadsCsv, type CsvRowError } from "@/core/leads/csv";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /**
  * Воронка лидов оператора (core/leads): таблицы `sales_leads` и
@@ -250,9 +249,9 @@ export async function listLeadEvents(leadId: string): Promise<LeadEventRow[]> {
   }
 }
 
-/** Ключ ИИ платформенный (ANTHROPIC_API_KEY): без него кнопка «Оценить» скрыта. */
+/** Ключ ИИ платформенный (AI_GATEWAY_API_KEY или ANTHROPIC_API_KEY): без него кнопка «Оценить» скрыта. */
 export function leadsAiAvailable(): boolean {
-  return Boolean(env().ANTHROPIC_API_KEY?.trim());
+  return Boolean(platformAiKey());
 }
 
 const PIPELINE_KEY = "lead_pipeline";
@@ -273,7 +272,7 @@ const SCORE_TIMEOUT_MS = 30_000;
 function requireLeadsAi(): string {
   // Каждый вызов модели — деньги платформы; в предпросмотре кнопка отвечает понятной причиной.
   if (previewReadonly()) throw new Error(PREVIEW_AI_OFF);
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан — ИИ для лидов недоступен");
   return apiKey;
 }
@@ -282,7 +281,7 @@ function requireLeadsAi(): string {
 async function askLeadModel(prompt: string, maxTokens: number, what: string): Promise<string> {
   const apiKey = requireLeadsAi();
   try {
-    const response = await new Anthropic({
+    const response = await aiClient({
       apiKey,
       maxRetries: 1,
       timeout: SCORE_TIMEOUT_MS,

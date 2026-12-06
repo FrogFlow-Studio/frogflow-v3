@@ -8,7 +8,7 @@ import {
   type PromoRow,
 } from "@/v4/core/promo";
 import { shopReady } from "@/v4/screens/actions";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * «Промокоды (v4)» (047): коды магазина с числом живых использований, новый код,

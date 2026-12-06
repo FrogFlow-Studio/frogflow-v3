@@ -1,4 +1,4 @@
-import { sellerReply } from "../core/depth";
+import { claimInbound, sellerReply } from "../core/depth";
 import type { V4Db } from "../core/db";
 
 /**
@@ -76,4 +76,33 @@ export async function sellerChatTurn(
   });
   if (!wrote.ok) return SELLER_CHAT_TEXTS.closed[lang];
   return wrote.value ? SELLER_CHAT_TEXTS.sent[lang] : SELLER_CHAT_TEXTS.already[lang];
+}
+
+/**
+ * Один апдейт Telegram — один ход продавца (разбор 06.12, 4.11): повтор того же
+ * update_id не даёт второй подсказки и второго вызова помощника. Упал ход — отметка
+ * снимается, Telegram повторит.
+ */
+export async function sellerOnce<T>(
+  db: V4Db,
+  botId: string,
+  updateId: string,
+  run: () => Promise<T>,
+): Promise<{ ran: true; value: T } | { ran: false }> {
+  const claimed = await claimInbound(db, {
+    botId,
+    channel: "seller:telegram",
+    externalId: updateId,
+  });
+  if (!claimed) return { ran: false };
+  try {
+    return { ran: true, value: await run() };
+  } catch (e) {
+    await db.call("release_inbound", {
+      p_bot_id: botId,
+      p_channel: "seller:telegram",
+      p_external_id: updateId,
+    });
+    throw e;
+  }
 }

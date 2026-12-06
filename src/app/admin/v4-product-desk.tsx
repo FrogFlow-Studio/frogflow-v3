@@ -21,6 +21,15 @@ import {
   v4StockFn,
   v4StocktakeFn,
 } from "@/app/admin/v4-today.functions";
+import {
+  v4AddProductFileFn,
+  v4ProductFilesFn,
+  v4ProductPhotosFn,
+  v4RemoveProductFileFn,
+  v4SetProductPhotosFn,
+} from "@/app/admin/v4-media.functions";
+import { uploadFile } from "@/app/admin/upload-client";
+import { adminT } from "@/app/i18n/admin";
 import { ErrorBox, useAction } from "@/app/ui";
 import { panelT } from "@/v4/screens/panel-texts";
 import { warehouseLine } from "@/v4/screens/school-stock";
@@ -178,6 +187,12 @@ export function V4ProductDesk({
       ) : null}
       {current && (part === "all" || part === "goods") ? (
         <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
+        <PhotosBox key={`p-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && current.kind !== "physical" && (part === "all" || part === "goods") ? (
+        <FilesBox key={`f-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "stock") ? (
         current.trackStock ? (
@@ -818,5 +833,185 @@ function LessonContent({ lesson, lang }: { lesson: LessonRow; lang: SellerLang }
       </div>
       <ErrorBox error={act.error} />
     </form>
+  );
+}
+
+/**
+ * Фото товара (079): файл уходит прямо в хранилище по подписанной ссылке,
+ * затем ключи пишутся товару. Новое фото добавляется в конец списка.
+ */
+function PhotosBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const router = useRouter();
+  const [keys, setKeys] = useState<string[]>([]);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductPhotosFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      setKeys(r.keys);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const save = async (next: string[]) => {
+    const r = await v4SetProductPhotosFn({ data: { productId, keys: next } });
+    if (r.ok) setKeys(next);
+    setNote(r.ok ? t("saved") : r.code);
+    await router.invalidate();
+  };
+  const act = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const key = await uploadFile("image", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    await save([...keys, key].slice(-10));
+  });
+  const clear = useAction(async () => save([]));
+  // Пока старые фото не прочитаны, новое не пишем: оно заменило бы их.
+  if (!connected) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("photosTitle")}</p>
+      {keys.length ? (
+        <p className="text-xs text-muted">{t("photosCount").replace("{n}", String(keys.length))}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="btn-secondary cursor-pointer">
+          {t("photosAdd")}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={act.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void act.run(file).catch(() => {});
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn-ghost text-sm"
+          disabled={clear.busy}
+          onClick={() => void clear.run().catch(() => {})}
+        >
+          {t("photosClear")}
+        </button>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={act.error ?? clear.error} />
+    </div>
+  );
+}
+
+/** Файлы цифрового товара (079): выдаются в кабинете покупателя по языку. */
+function FilesBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [files, setFiles] = useState<
+    { id: string; language: TextLang | null; fileName: string; fileBytes: number | null }[]
+  >([]);
+  const [connected, setConnected] = useState(true);
+  const [fileLang, setFileLang] = useState<TextLang | "">("");
+  const [note, setNote] = useState<string | null>(null);
+  const reload = async () => {
+    const r = await v4ProductFilesFn({ data: { productId } });
+    setConnected(r.connected);
+    setFiles(r.files);
+  };
+  useEffect(() => {
+    let live = true;
+    void v4ProductFilesFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      setFiles(r.files);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const add = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const key = await uploadFile("file", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    const r = await v4AddProductFileFn({
+      data: {
+        productId,
+        key,
+        fileName: file.name.slice(0, 200) || "file",
+        fileBytes: file.size,
+        language: fileLang || null,
+      },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+    await reload();
+  });
+  const remove = useAction(async (fileId: string) => {
+    await v4RemoveProductFileFn({ data: { fileId } });
+    await reload();
+  });
+  if (!connected) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("filesTitle")}</p>
+      <p className="text-xs text-muted">{t("filesHint")}</p>
+      {files.length === 0 ? (
+        <p className="text-sm text-muted">{t("filesNone")}</p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {files.map((f) => (
+            <li key={f.id} className="flex items-center gap-2">
+              <span>
+                {f.fileName}
+                {f.language ? ` · ${LANG_NAME[f.language]}` : ""}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                disabled={remove.busy}
+                onClick={() => void remove.run(f.id).catch(() => {})}
+              >
+                {t("filesRemove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className="input"
+          aria-label={t("filesAnyLang")}
+          value={fileLang}
+          onChange={(e) => setFileLang(e.target.value as TextLang | "")}
+        >
+          <option value="">{t("filesAnyLang")}</option>
+          {TEXT_LANGS.map((l) => (
+            <option key={l} value={l}>
+              {LANG_NAME[l]}
+            </option>
+          ))}
+        </select>
+        <label className="btn-secondary cursor-pointer">
+          {t("filesAdd")}
+          <input
+            type="file"
+            className="sr-only"
+            disabled={add.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void add.run(file).catch(() => {});
+            }}
+          />
+        </label>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={add.error ?? remove.error} />
+    </div>
   );
 }

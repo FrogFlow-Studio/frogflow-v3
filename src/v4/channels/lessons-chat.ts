@@ -77,6 +77,18 @@ const NO_TEXT: L = {
   en: "The seller will send the lesson material.",
   uz: "Dars materialini sotuvchi yuboradi.",
 };
+const REST: L = {
+  ru: "Текст длиннее сообщения. Полностью урок — в кабинете.",
+  kk: "Мәтін хабарламадан ұзын. Сабақтың толық нұсқасы — кабинетте.",
+  en: "The text is longer than a message. The full lesson is in your cabinet.",
+  uz: "Matn xabardan uzun. Darsning toʻliq matni — kabinetda.",
+};
+const FULL: L = {
+  ru: "Полный текст",
+  kk: "Толық мәтін",
+  en: "Full text",
+  uz: "Toʻliq matn",
+};
 const CART: L = { ru: "Каталог", kk: "Каталог", en: "Catalog", uz: "Katalog" };
 
 const WORDS = new Set([
@@ -109,15 +121,18 @@ export function isLessonsWord(text: string): boolean {
 }
 
 /** Telegram держит 4096 знаков, Direct — около 1000: длинный текст урока режем честно. */
-const TEXT_MAX: Record<CardChannel, number> = { telegram: 3500, instagram: 900, whatsapp: 900 };
+const TEXT_MAX: Record<CardChannel, number> = { telegram: 3500, instagram: 800, whatsapp: 800 };
 
-const day = (iso: string, lang: CardLang) =>
-  new Date(iso).toLocaleDateString(lang === "uz" ? "uz-UZ" : lang, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "Asia/Almaty",
-  });
+/** Дата «откроется» в днях магазина (разбор 06.12, 17.7); пояс неизвестен — Алматы. */
+const day = (iso: string, lang: CardLang, tz = "Asia/Almaty") => {
+  const opts = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
+  const locale = lang === "uz" ? "uz-UZ" : lang;
+  try {
+    return new Date(iso).toLocaleDateString(locale, { ...opts, timeZone: tz });
+  } catch {
+    return new Date(iso).toLocaleDateString(locale, { ...opts, timeZone: "Asia/Almaty" });
+  }
+};
 
 export async function buyerLessons(
   db: V4Db,
@@ -159,7 +174,7 @@ export async function completeFromChat(
 }
 
 /** Список: по курсам, у каждого урока отметка; кнопки — открытые непройденные сначала. */
-export function lessonsCard(lessons: BuyerLesson[], lang: CardLang): ShopCard {
+export function lessonsCard(lessons: BuyerLesson[], lang: CardLang, tz?: string): ShopCard {
   if (!lessons.length)
     return { screen: "catalog", text: NONE[lang], buttons: [{ label: CART[lang], data: "cart" }] };
   const lines = [MINE[lang]];
@@ -173,7 +188,7 @@ export function lessonsCard(lessons: BuyerLesson[], lang: CardLang): ShopCard {
       ? ` ✓ ${DONE_MARK[lang]}`
       : l.open
         ? ""
-        : ` · ${OPENS[lang]} ${day(l.opensAt, lang)}`;
+        : ` · ${OPENS[lang]} ${day(l.opensAt, lang, tz)}`;
     lines.push(`${l.position}. ${l.title}${mark}`);
   }
   const open = lessons.filter((l) => l.open);
@@ -198,25 +213,31 @@ export function lessonAheadCard(lang: CardLang): ShopCard {
   };
 }
 
-/** Один урок. null у lesson — доступа нет. */
+/** Текст урока не влезает в одно сообщение канала (разбор 06.12, 17.2). */
+export const lessonCut = (lesson: BuyerLesson, channel: CardChannel): boolean =>
+  !!lesson.body && lesson.body.length > TEXT_MAX[channel];
+
+/** Один урок. null у lesson — доступа нет. fullUrl — ссылка в кабинет, если текст обрезан. */
 export function lessonChatCard(
   lesson: BuyerLesson | null,
   lang: CardLang,
   channel: CardChannel,
   note?: string,
+  tz?: string,
+  fullUrl?: string,
 ): ShopCard {
   if (!lesson) return { screen: "lesson", text: NO_ACCESS[lang], buttons: [] };
   const head = `«${lesson.course}»\n${lesson.position}. ${lesson.title}`;
   if (!lesson.open)
     return {
       screen: "lesson",
-      text: `${head}\n\n${CLOSED_YET[lang].replace("{date}", day(lesson.opensAt, lang))}`,
+      text: `${head}\n\n${CLOSED_YET[lang].replace("{date}", day(lesson.opensAt, lang, tz))}`,
       buttons: [{ label: ALL[lang], data: "lessons" }],
     };
   const max = TEXT_MAX[channel];
   const body = lesson.body
     ? lesson.body.length > max
-      ? `${lesson.body.slice(0, max)}…`
+      ? `${lesson.body.slice(0, max)}…\n\n${REST[lang]}`
       : lesson.body
     : lesson.link
       ? ""
@@ -227,6 +248,8 @@ export function lessonChatCard(
   const buttons: CardButton[] = [];
   if (lesson.link)
     buttons.push({ label: MATERIAL[lang], data: `lesson:${lesson.lessonId}`, url: lesson.link });
+  if (fullUrl && lessonCut(lesson, channel))
+    buttons.push({ label: FULL[lang], data: `lesson:${lesson.lessonId}`, url: fullUrl });
   if (!lesson.done) buttons.push({ label: DONE_BTN[lang], data: `ldone:${lesson.lessonId}` });
   buttons.push({ label: ALL[lang], data: "lessons" });
   return { screen: "lesson", text, buttons };

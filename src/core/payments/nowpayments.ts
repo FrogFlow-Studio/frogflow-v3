@@ -98,7 +98,8 @@ export async function createInvoice(
   p: {
     amount: number;
     currency: string;
-    orderId: number;
+    /** Число — заказ v3. Строка-uuid — заказ v4: IPN кладёт её в order_id, книга v4 её узнаёт. */
+    orderId: number | string;
     description: string;
     ipnUrl: string;
     successUrl: string;

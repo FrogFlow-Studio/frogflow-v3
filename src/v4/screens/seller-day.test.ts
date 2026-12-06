@@ -146,7 +146,12 @@ describe("день продавца", () => {
       "select count(*)::text n from v4.orders where buyer_id = $1",
       [buyer],
     );
-    await db().call("block_buyer", { p_bot_id: A, p_buyer_id: buyer, p_by: "karim" });
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyer,
+      p_reason: "спам",
+      p_by: "karim",
+    });
     const card = (await db().call("buyer_card", { p_bot_id: A, p_buyer_id: buyer }))[0]
       ?.buyer_card as { orders: number; blocked: boolean; language: string; channel: string };
     const face = buyerCardText({ ...card, lang: "ru" });

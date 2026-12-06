@@ -9,6 +9,7 @@
  * своим доменом — свою карту через robots.txt своего домена (карта может
  * ссылаться только на свой хост).
  */
+import { servedByV4 } from "@/core/tenant/directory";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { listAllCategories } from "@/core/catalog/admin";
 import { PRODUCT_SELECT, type Product } from "@/core/catalog/catalog";
@@ -42,6 +43,7 @@ export function listedOnStorefront(
 
 /** Адреса витрины магазина; `base` — `https://host/s/<slug>` без «/» в конце. */
 export async function storefrontSitemap(ctx: TenantContext, base: string): Promise<SitemapEntry[]> {
+  if (servedByV4(ctx.tenant)) return v4Sitemap(ctx, base);
   const [products, cats, legal] = await Promise.all([
     ctx.db
       .from("products")
@@ -94,6 +96,27 @@ export async function storefrontSitemap(ctx: TenantContext, base: string): Promi
   for (const p of listed) {
     out.push({ loc: `${base}/p/${encodeURIComponent(p.id)}`, priority: 0.8 });
   }
+  if (aboutFilled(parseAbout(ctx.tenant.settings.storefront_about)))
+    out.push({ loc: `${base}/about`, priority: 0.4 });
+  const legalSettings = legal as Record<string, string | null | undefined>;
+  for (const doc of LEGAL_DOCS)
+    if (legalSettings[`legal_${doc}`]?.trim())
+      out.push({ loc: `${base}/legal/${doc}`, priority: 0.2 });
+  return out;
+}
+
+/** Магазин на v4: товары карты — из каталога v4 (решение 06.12), категорий в v4 нет. */
+async function v4Sitemap(ctx: TenantContext, base: string): Promise<SitemapEntry[]> {
+  const { v4Rows, v4StoreProducts } = await import("./v4-catalog");
+  const [rows, legal] = await Promise.all([
+    v4Rows(ctx),
+    ctx.tenant.modules.legal_docs
+      ? getSettings(ctx, ["legal_offer", "legal_privacy", "legal_requisites", "legal_about"])
+      : Promise.resolve({} as Record<string, string | null | undefined>),
+  ]);
+  const out: SitemapEntry[] = [{ loc: `${base}`, priority: 1 }];
+  for (const p of v4StoreProducts(rows, ctx.tenant.id).slice(0, SITEMAP_MAX_PRODUCTS))
+    out.push({ loc: `${base}/p/${encodeURIComponent(p.id)}`, priority: 0.8 });
   if (aboutFilled(parseAbout(ctx.tenant.settings.storefront_about)))
     out.push({ loc: `${base}/about`, priority: 0.4 });
   const legalSettings = legal as Record<string, string | null | undefined>;

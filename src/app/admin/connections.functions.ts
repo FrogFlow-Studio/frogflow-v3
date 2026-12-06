@@ -8,10 +8,12 @@ import { UserError } from "@/core/i18n/user-error";
  * арендатора берётся из сессии, подключение к базе — под его ролью.
  */
 
-const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
+// Подключения и зоны доставки — общие настройки обеих версий: открыты и магазину на v4.
+const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
 
 /** Настройки магазина — владельцу и администратору; тариф, платежи, команда и удаление — только владельцу. */
-const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
+const adminLevel = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("admin", { v4: true });
 
 /* ── Telegram из админки ─────────────────────────────────────────── */
 

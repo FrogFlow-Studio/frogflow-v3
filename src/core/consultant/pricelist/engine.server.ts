@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { getSettings } from "@/core/settings/settings";
 import { startsNewDialog } from "../budget";
@@ -304,7 +304,7 @@ export type PricelistDecision = {
     last_product_ids?: string[];
   };
   /** Вызов модели не состоялся: лимит частоты или потолок времени. */
-  stopped: "limited" | "late" | null;
+  stopped: "limited" | "late" | "photo_quota" | null;
   /** Покупателю нужны рубли, а курса нет совсем: цены остались в тенге. */
   rateMissing: boolean;
   /**
@@ -583,7 +583,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     ...(aboutModels ? ["kb_models"] : []),
   ];
   let lastText = "";
-  let stopped: "limited" | "late" | null = null;
+  let stopped: PricelistDecision["stopped"] = null;
   let maxRounds = PRICELIST_MAX_ROUNDS;
   let rublesRetried = false;
   let markupRetried = false;
@@ -600,17 +600,34 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   const mediaSent: string[] = [];
   let mediaList: ProductMedia[] | undefined;
   const call = async (extra: Partial<ModelRequest> = {}) => {
-    const got = await input.call({
-      system: systemBlocks,
-      tools,
-      // Хвост — в пятиминутный кеш: он читается раундами этого хода (секунды),
-      // а следующий ход собирает сообщения заново (пометки к реплике, сдвиг
-      // окна истории) и часовую запись хвоста уже не читает. Инструменты и
-      // система с прайсом — в часовом (ttl): они одинаковы от хода к ходу.
-      messages: withTailCache(messages, TAIL_CACHE_TTL),
-      max_tokens: PRICELIST_MAX_TOKENS,
-      ...extra,
-    });
+    const got = await input
+      .call({
+        system: systemBlocks,
+        tools,
+        // Хвост — в пятиминутный кеш: он читается раундами этого хода (секунды),
+        // а следующий ход собирает сообщения заново (пометки к реплике, сдвиг
+        // окна истории) и часовую запись хвоста уже не читает. Инструменты и
+        // система с прайсом — в часовом (ttl): они одинаковы от хода к ходу.
+        messages: withTailCache(messages, TAIL_CACHE_TTL),
+        max_tokens: PRICELIST_MAX_TOKENS,
+        ...extra,
+      })
+      .catch((error: unknown) => {
+        // Фото уже выбрано инструментом или покупатель просит фото других товаров.
+        const morePhotos =
+          /^(?:а\s+)?(?:фото|фотографии)\s+чего\s+ещ[её]\s+можете\s+(?:показать|прислать|отправить)\s*[?!.]*$/iu.test(
+            text.trim(),
+          );
+        if (
+          error instanceof Anthropic.APIError &&
+          error.status === 429 &&
+          error.message.includes("Gemini:") &&
+          !handoff &&
+          (attachments.length > 0 || morePhotos)
+        )
+          return "photo_quota" as const;
+        throw error;
+      });
     if (typeof got === "string") stopped = got;
     return typeof got === "string" ? null : got;
   };

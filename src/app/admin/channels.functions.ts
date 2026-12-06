@@ -7,6 +7,10 @@ import { z } from "zod";
  */
 const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
+// Проверка и починка вебхука Telegram — общие для обеих версий (адрес вебхука один).
+const adminV4 = async () => (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+const adminLevelV4 = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("admin", { v4: true });
 const platform = z.enum(["instagram", "whatsapp"]);
 
 export const directBotSettingsFn = createServerFn({ method: "GET" })
@@ -113,13 +117,13 @@ export const saveIceBreakersFn = createServerFn({ method: "POST" })
  * делает владелец.
  */
 export const checkBotFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await admin();
+  const ctx = await adminV4();
   const { checkBot } = await import("@/channels/telegram/bot-check.server");
   return checkBot(ctx.tenant);
 });
 
 export const repairBotFn = createServerFn({ method: "POST" }).handler(async () => {
-  const ctx = await adminLevel();
+  const ctx = await adminLevelV4();
   const { repairBot } = await import("@/channels/telegram/bot-check.server");
   return repairBot(ctx.tenant.id, "admin");
 });

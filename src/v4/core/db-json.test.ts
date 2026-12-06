@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { postgrestV4Db, V4_JSON_FUNCTIONS, type RpcClient } from "./db";
+import { rawPostgrestV4Db as postgrestV4Db, V4_JSON_FUNCTIONS, type RpcClient } from "./db";
 
 /** Функции v4 с `returns jsonb` (или json) во всех файлах миграций «вперёд». */
 function jsonFunctions(): string[] {

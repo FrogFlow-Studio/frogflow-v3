@@ -5,7 +5,7 @@ import type { DispatchOutcome } from "./dispatch.server";
 import { runNotingEffects } from "@/lib/external-effects";
 import { scrubForLog } from "@/lib/log-mask";
 import type { InboundVerdict } from "@/core/customers/inbound-rate";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 
 export type IntakeDeps = {
   resolve: (
@@ -116,7 +116,7 @@ export async function intakeZernioEvent(
   if (eventTooOld(payload)) return { status: 202, body: "accepted" };
 
   const found = await deps.resolve(accountId, profileId);
-  if (found && payLane(found.tenant.settings.served_by) === "v4") {
+  if (found && laneOf(found.tenant.settings.served_by) === "v4") {
     // v4: только поставить событие в очередь (одна вставка) и ответить; ход — в фоне,
     // недожитое добирает крон v4 (v4/channels/zernio-queue).
     const { queueV4Zernio } = await import("@/v4/channels/dispatch.server");
@@ -126,6 +126,8 @@ export async function intakeZernioEvent(
       queued = await queueV4Zernio(tenant, payload);
     } catch (e) {
       if (e instanceof Error && e.message === "v4 not connected") {
+        const { reportError } = await import("@/lib/errors");
+        await reportError(e, { where: "zernio:v4", botId: tenant.id });
         return { status: 503, body: "v4 not connected" };
       }
       throw e;

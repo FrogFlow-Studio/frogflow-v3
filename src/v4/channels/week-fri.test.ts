@@ -9,7 +9,7 @@ import {
 } from "@/app/admin/v4-school.server";
 import { moveV4Stock } from "@/app/admin/v4-today.server";
 import { createOrder, recordPayment, refund } from "@/v4/core/money/money";
-import { notificationLine } from "@/v4/jobs/notify";
+import { notificationButtons, notificationLine } from "@/v4/jobs/notify";
 import { placeOrder, touchBuyer } from "@/v4/core/platform";
 import { backInStockCard, flowerCard, studentCardText } from "../screens/school-stock";
 import { pgliteV4, v4Db } from "../test/pg";
@@ -291,6 +291,21 @@ describe("пятница: школа и склад на экране", () => {
         "ru",
       ),
     ).toBe(back.text);
+    // «Купить» под уведомлением открывает товар в чате (open:), а не теряется.
+    expect(
+      notificationButtons(
+        {
+          id: 1,
+          botId: A,
+          audience: "buyer",
+          kind: "waitlist_back",
+          caseId: null,
+          orderId: null,
+          params: { title: "Лампа", product_id: lamp },
+        },
+        "ru",
+      ),
+    ).toEqual([{ label: back.buttons[0]!.label, data: `open:${lamp}` }]);
     const school = readFileSync("src/app/admin/v4-school.functions.ts", "utf8");
     expect(school).not.toMatch(/by:\s*z\./);
     expect(school).toMatch(/requireAdmin\(\{ v4: true \}\)/);

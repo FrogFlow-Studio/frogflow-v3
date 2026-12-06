@@ -8,15 +8,21 @@ import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
 import { claimInbound } from "../core/depth";
 import type { V4Db } from "../core/db";
-import { payLane } from "../core/served-by";
 import { touchBuyer } from "../core/platform";
 import type { InstagramChannel } from "./channel";
 import { onDirectMessage } from "./comments";
+import { isPlusReply } from "./words";
 import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./card";
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
-import { emptyMemory, shopTurn, type PayLinker, type ShopMemory, type ShopTap } from "./shop-turn";
-
-const SELLER_REPLY = /^reply:[0-9a-f-]{36}\s+/i;
+import {
+  emptyMemory,
+  shopTurn,
+  type PayLinker,
+  type SaveProof,
+  type SecondStep,
+  type ShopMemory,
+  type ShopTap,
+} from "./shop-turn";
 
 export type ShopEvent = {
   eventId: string;
@@ -45,17 +51,40 @@ type TgUpdate = {
   chat_member?: unknown;
 };
 
-/** Вебхук карточки только у магазина, который уже обслуживает v4. */
-export function shopWebhook(servedBy: string | undefined): boolean {
-  return payLane(servedBy) === "v4";
-}
-
 /** Что о магазине знает схема v4: способы оплаты по странам, страна базовой валюты, физический товар. */
 export type V4ShopFacts = {
   methods: { kind: string; country: string | null }[];
   home: string | null;
   physical: boolean;
 };
+
+/**
+ * Способы оплаты, которые сейчас работают. Строка способа — в схеме v4, ключи
+ * шлюза — в настройках магазина (v3). Шлюз выключили или не дописали ключи —
+ * кнопки этого способа нет: иначе покупатель жмёт «Оплатить» и получает
+ * «нажмите Человек» (разбор 36.1). Перевод ключей не требует. Сбой проверки —
+ * способ скрыт, а не показан вслепую.
+ */
+export async function liveMethods(
+  facts: V4ShopFacts,
+  ready: (kind: string) => Promise<boolean>,
+): Promise<V4ShopFacts> {
+  const kinds = [...new Set(facts.methods.map((m) => m.kind).filter((k) => k !== "transfer"))];
+  const ok = new Map<string, boolean>();
+  await Promise.all(
+    kinds.map(async (k) => {
+      try {
+        ok.set(k, await ready(k));
+      } catch {
+        ok.set(k, false);
+      }
+    }),
+  );
+  return {
+    ...facts,
+    methods: facts.methods.filter((m) => m.kind === "transfer" || ok.get(m.kind) === true),
+  };
+}
 
 /** Что о выдаче магазина записано в его настройках (v3): виды получения, зоны, рабочие даты. */
 export type HandoverFacts = {
@@ -65,6 +94,8 @@ export type HandoverFacts = {
   /** Ближайшие рабочие даты, по возрастанию. */
   dates: string[];
   today: string;
+  /** Часовой пояс магазина: даты уроков и «откроется» в его днях. */
+  timezone?: string;
 };
 
 export async function v4ShopFacts(db: V4Db, botId: string): Promise<V4ShopFacts> {
@@ -95,6 +126,13 @@ const CARD_WORD: Record<CardLang, string> = {
 
 const PAY_LABEL: Record<string, Record<CardLang, string>> = {
   transfer: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" },
+  stripe: {
+    ru: `${CARD_WORD.ru} · Stripe`,
+    kk: `${CARD_WORD.kk} · Stripe`,
+    en: `${CARD_WORD.en} · Stripe`,
+    uz: `${CARD_WORD.uz} · Stripe`,
+  },
+  nowpayments: { ru: "Криптовалюта", kk: "Криптовалюта", en: "Crypto", uz: "Kriptovalyuta" },
   apipay: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
   prodamus: {
     ru: `${CARD_WORD.ru} · Prodamus`,
@@ -167,12 +205,8 @@ export function buttonShop(
     })),
     dates: handover.dates,
     minDate: handover.today,
+    ...(handover.timezone ? { timezone: handover.timezone } : {}),
   };
-}
-
-/** Команда продавца `reply:` остаётся прежним путём, не ходом покупателя. */
-export function sellerCommand(chatId: string, tap: ShopTap, sellers: ReadonlySet<string>): boolean {
-  return tap.kind === "text" && sellers.has(chatId) && SELLER_REPLY.test(tap.text);
 }
 
 export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEvent | null {
@@ -207,7 +241,7 @@ export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEve
   const text = message.text?.trim();
   if (!text) return null;
   if (text === "/start" || text.startsWith("/start "))
-    return { eventId, channel: "telegram", chatId: chat, tap: { kind: "start" } };
+    return { eventId, channel: "telegram", chatId: chat, tap: startTap(text) };
   return { eventId, channel: "telegram", chatId: chat, tap: { kind: "text", text } };
 }
 
@@ -276,9 +310,43 @@ export function zernioSellerEvent(payload: ZernioShopPayload): ShopEvent | null 
   return { eventId: payload.id, channel, chatId, tap: { kind: "seller" } };
 }
 
+/**
+ * Сообщение автоматизации Zernio в Direct (comment-to-DM шлёт Zernio, решение
+ * Якова 06.12). v4 только запоминает правило: «+» покупателя — его вторая ступень.
+ */
+export function zernioAutomationEvent(payload: ZernioShopPayload): ShopEvent | null {
+  const m = payload.message;
+  if (!m || m.direction !== "outgoing" || m.platform !== "instagram") return null;
+  const automationId = typeof m.automationId === "string" ? m.automationId.trim() : "";
+  const chatId = payload.conversation?.participantId;
+  if (!automationId || automationId.length > 64 || !chatId || !payload.id) return null;
+  return {
+    eventId: payload.id,
+    channel: "instagram",
+    chatId,
+    tap: { kind: "automation", automationId },
+  };
+}
+
+/**
+ * Кнопки правил Zernio сделаны под v3: `BUY:<товар>`, `PROD:<товар>`,
+ * `product:<товар>`, `CATALOG`. В v4 это «купить», «открыть товар» и
+ * «каталог» (перенос сохраняет id товаров) — иначе нажатие в Direct уходило
+ * бы в пустоту после переезда.
+ */
+export function legacyPayload(payload: string): string {
+  const p = payload.trim();
+  const buy = /^BUY:([0-9a-f-]{36})$/i.exec(p);
+  if (buy) return `v4buy:${buy[1]!.toLowerCase()}`;
+  const open = /^(?:PROD|product):([0-9a-f-]{36})$/i.exec(p);
+  if (open) return `open:${open[1]!.toLowerCase()}`;
+  if (p === "CATALOG" || p === "/start") return "cart";
+  return payload;
+}
+
 export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (payload.event === "comment.received") return null;
-  if (zernioOutgoing(payload)) return zernioSellerEvent(payload);
+  if (zernioOutgoing(payload)) return zernioAutomationEvent(payload) ?? zernioSellerEvent(payload);
   const platform = payload.message?.platform;
   const channel = platform === "whatsapp" || platform === "instagram" ? platform : null;
   const chatId = payload.message?.sender?.id;
@@ -288,10 +356,11 @@ export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (story) return { eventId, channel, chatId, tap: { kind: "story", productId: story } };
   const button =
     payload.message?.metadata?.postbackPayload ?? payload.message?.metadata?.buttonPayload ?? "";
-  if (button) return { eventId, channel, chatId, tap: { kind: "button", data: button } };
+  if (button)
+    return { eventId, channel, chatId, tap: { kind: "button", data: legacyPayload(button) } };
   const text = payload.message?.text?.trim() ?? "";
   if (text === "/start" || text.startsWith("/start "))
-    return { eventId, channel, chatId, tap: { kind: "start" } };
+    return { eventId, channel, chatId, tap: startTap(text) };
   // Голосовое и фото в Direct/WhatsApp приходят вложением без текста: раньше они
   // становились «реакцией» и тонули — чек из Instagram не доходил до заказа (экзамен 02.12).
   const att = zernioAttachment(payload.message?.attachments);
@@ -300,6 +369,16 @@ export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
     return { eventId, channel, chatId, tap: { kind: "photo", bytes: new Uint8Array() } };
   if (!text) return { eventId, channel, chatId, tap: { kind: "reaction" } };
   return { eventId, channel, chatId, tap: { kind: "text", text } };
+}
+
+/**
+ * /start с меткой: `src_весна`, `ref_<telegram id>`, `p_<товар>` и прочее, что
+ * Telegram пропускает в start (латиница, цифры, `_`, `-`, до 64 знаков). Чужие
+ * знаки и длинное — без метки, как голый /start.
+ */
+export function startTap(text: string): Extract<ShopTap, { kind: "start" }> {
+  const payload = text.slice("/start".length).trim();
+  return /^[A-Za-z0-9_-]{1,64}$/.test(payload) ? { kind: "start", payload } : { kind: "start" };
 }
 
 export function memoryOf(raw: unknown): ShopMemory {
@@ -318,9 +397,17 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(row.askReceipt === true ? { askReceipt: true } : {}),
     ...(row.askPromo === true ? { askPromo: true } : {}),
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
+    ...(typeof row.blockedAt === "number" ? { blockedAt: row.blockedAt } : {}),
+    ...(choicesOf(row.choices) ? { choices: choicesOf(row.choices)! } : {}),
+    ...(automationOf(row.automation) ? { automation: automationOf(row.automation)! } : {}),
     ...(typeof row.sellerAt === "number" ? { sellerAt: row.sellerAt } : {}),
     ...(typeof row.listedAt === "number" ? { listedAt: row.listedAt } : {}),
     ...(row.listHinted === true ? { listHinted: true } : {}),
+    ...(Array.isArray(row.found) &&
+    row.found.length <= 20 &&
+    row.found.every((x) => typeof x === "string" && x.length <= 40)
+      ? { found: row.found }
+      : {}),
     ...(typeof row.ownedKey === "string" && row.ownedKey.length <= 200
       ? { ownedKey: row.ownedKey }
       : {}),
@@ -411,8 +498,12 @@ export async function runShopHook(
     payLink?: PayLinker;
     /** Instagram: вторая ступень после комментария (карточка с кнопкой после ответа «+»). */
     direct?: InstagramChannel;
+    /** Instagram: вторая ступень правила Zernio по «+» (текст и кнопки из меты правила). */
+    secondStep?: SecondStep;
     /** Фото покупателя (чек): качается только после отметки события, повтор не качает. */
     loadPhoto?: () => Promise<Uint8Array | undefined>;
+    /** Куда положить байты чека. Без этого в базе остаётся путь, файла в бакете нет. */
+    saveProof?: SaveProof;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   let { event } = input;
@@ -421,7 +512,14 @@ export async function runShopHook(
     channel: `card:${event.channel}`,
     externalId: event.eventId,
   });
-  if (!claimed) return { sent: false, duplicate: true, lost: false, memory: emptyMemory() };
+  if (!claimed) {
+    const kept = await loadMemory(db, {
+      botId: input.botId,
+      channel: event.channel,
+      chatId: event.chatId,
+    });
+    return { sent: false, duplicate: true, lost: false, memory: kept.memory };
+  }
   try {
     if (event.tap.kind === "photo" && event.tap.bytes.length === 0 && input.loadPhoto)
       event = {
@@ -429,12 +527,25 @@ export async function runShopHook(
         tap: { kind: "photo", bytes: (await input.loadPhoto()) ?? new Uint8Array() },
       };
     // Строка канала до памяти: первое слово в Instagram или WhatsApp приходит без /start,
-    // и без строки память (страница, номер сообщения) не сохранилась бы. Заодно окно 24 часа.
-    const buyerId = await touchBuyer(db, {
-      botId: input.botId,
-      channel: event.channel,
-      externalId: event.chatId,
-    });
+    // и без строки память (страница, номер сообщения) не сохранилась бы.
+    // Входящее двигает окно 24 часа. Исходящее (продавец, автоматизация) строку
+    // заводит, но окно не открывает: иначе своё сообщение продлевало бы сутки.
+    const outgoing = event.tap.kind === "seller" || event.tap.kind === "automation";
+    const buyerId = outgoing
+      ? String(
+          (
+            await db.call("ensure_buyer_channel", {
+              p_bot_id: input.botId,
+              p_channel: event.channel,
+              p_external_id: event.chatId,
+            })
+          )[0]?.ensure_buyer_channel,
+        )
+      : await touchBuyer(db, {
+          botId: input.botId,
+          channel: event.channel,
+          externalId: event.chatId,
+        });
     if (input.conversation && (input.conversation.conversationId || input.conversation.accountId))
       await db.call("remember_conversation", {
         p_bot_id: input.botId,
@@ -449,6 +560,7 @@ export async function runShopHook(
     if (
       event.channel === "instagram" &&
       event.tap.kind === "text" &&
+      isPlusReply(event.tap.text) &&
       input.direct &&
       conversationId
     ) {
@@ -465,19 +577,26 @@ export async function runShopHook(
         conversationId,
         ...(typeof lang === "string" && lang ? { lang } : {}),
       });
-      if (card.handled)
+      if (card.handled) {
+        const kept = await loadMemory(db, {
+          botId: input.botId,
+          channel: event.channel,
+          chatId: event.chatId,
+        });
         return {
           sent: card.outcome !== "failed",
           duplicate: false,
           lost: false,
-          memory: emptyMemory(),
+          memory: kept.memory,
         };
+      }
     }
     const loaded = await loadMemory(db, {
       botId: input.botId,
       channel: event.channel,
       chatId: event.chatId,
     });
+    const before = structuredClone(loaded.memory);
     const turn = await shopTurn(db, {
       botId: input.botId,
       channel: event.channel,
@@ -490,6 +609,8 @@ export async function runShopHook(
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
       ...(input.payLink ? { payLink: input.payLink } : {}),
+      ...(input.secondStep ? { secondStep: input.secondStep } : {}),
+      ...(input.saveProof ? { saveProof: input.saveProof } : {}),
     });
     const saved = await saveMemory(db, {
       botId: input.botId,
@@ -516,13 +637,50 @@ export async function runShopHook(
           text: card.card.text.slice(0, 500),
         },
       });
-      // Повторять ход из-за дела нельзя (память уже записана): только в журнал.
       if (!opened.ok)
         console.error(`[v4:shop] дело «некуда ответить» не открылось: ${opened.code}`);
+      // Карточку покупатель не видел. Шаг памяти возвращаем, как при failed:
+      // следующее нажатие читается от экрана, который у него на самом деле.
+      // Предложение и заказ остаются, повтор не создаст вторые.
+      const back: ShopMemory = {
+        ...before,
+        buyerId: turn.memory.buyerId,
+        offerId: turn.memory.offerId,
+        orderId: turn.memory.orderId,
+      };
+      await saveMemory(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+        memory: back,
+        rev: saved.rev,
+      });
+      return { sent: false, duplicate: false, lost: false, memory: back };
     }
     if (saved.state !== "saved" || !card || !input.send)
       return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };
     const posted = await postCard(card, event.chatId, input.send);
+    // Память записана до отправки (выигравший шлёт один раз). Отправка точно не дошла
+    // («failed», не «unknown») — возвращаем прежний шаг тем же условием на rev: на
+    // экране у покупателя старое сообщение, и следующее нажатие читается от него.
+    // Покупатель, предложение и заказ, созданные ходом, остаются: они уже в книге,
+    // и повтор нажатия должен найти их, а не создать второй заказ.
+    if (posted.outcome === "failed") {
+      const back: ShopMemory = {
+        ...before,
+        buyerId: turn.memory.buyerId,
+        offerId: turn.memory.offerId,
+        orderId: turn.memory.orderId,
+      };
+      await saveMemory(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+        memory: back,
+        rev: saved.rev,
+      });
+      return { sent: false, duplicate: false, lost: false, memory: back };
+    }
     // Id из ответа пишем в память. Пустой ответ стирает прежний id: следующее
     // сообщение статуса будет одним новым, а не правкой чужой карточки.
     if (posted.outcome === "sent" && posted.messageId !== turn.memory.messageId) {
@@ -549,4 +707,20 @@ export async function runShopHook(
     });
     throw e;
   }
+}
+
+function automationOf(v: unknown): { id: string; at: number } | null {
+  if (!v || typeof v !== "object") return null;
+  const a = v as { id?: unknown; at?: unknown };
+  if (typeof a.id !== "string" || a.id.length > 64 || typeof a.at !== "number") return null;
+  return { id: a.id, at: a.at };
+}
+
+/** Варианты шага оформления по номерам (Direct): только строки и не больше 30. */
+function choicesOf(v: unknown): { data: string[]; at: number } | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as { data?: unknown; at?: unknown };
+  if (!Array.isArray(c.data) || c.data.length > 30 || typeof c.at !== "number") return null;
+  if (!c.data.every((d) => typeof d === "string" && d.length <= 64)) return null;
+  return { data: c.data as string[], at: c.at };
 }

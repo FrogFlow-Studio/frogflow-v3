@@ -18,12 +18,23 @@ const SELLER = "700441";
 const BUYER = "900441";
 type Call = { method: string; chat: string; text: string; data: string[] };
 const calls: Call[] = [];
+const proofs = new Map<string, Uint8Array>();
 let downloads = 0;
 
 vi.mock("@/config/env", () => ({ env: () => ({ TELEGRAM_API_BASE: undefined }) }));
 vi.mock("@/core/db/client.server", () => ({
   tenantDb: (botId: string) => ({ __bot: botId }),
-  serviceDb: () => ({ __svc: true }),
+  serviceDb: () => ({
+    __svc: true,
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (path: string, bytes: Uint8Array) => {
+          proofs.set(`${bucket}/${path}`, bytes);
+          return { error: null };
+        },
+      }),
+    },
+  }),
 }));
 vi.mock("@/v4/core/db", async (orig) => {
   const real = await orig<typeof import("@/v4/core/db")>();
@@ -85,7 +96,10 @@ vi.mock("@/v4/channels/shop-config.server", async (orig) => {
     }),
   };
 });
-vi.mock("@/v4/channels/pay-link.server", () => ({ v4PayLinker: async () => async () => null }));
+vi.mock("@/v4/channels/pay-link.server", () => ({
+  v4PayLinker: async () => async () => null,
+  v4GatewayReady: () => async () => false,
+}));
 vi.mock("@/core/tenant/resolve.server", () => ({
   tenantContext: (tenant: Tenant) => ({
     tenant,
@@ -171,6 +185,15 @@ describe("диалог v4 через вебхук Telegram", () => {
     await dispatchV4Telegram(BOT, shot, tenant);
     expect(downloads).toBe(1);
     expect(last().text).toContain("Чек сатушыда тексерілуде");
+    const receipt = await pg.query<{ path: string; n: number | null }>(
+      "select storage_path path, octet_length(body)::int n from v4.receipts where bot_id = $1",
+      [BOT],
+    );
+    expect(receipt.rows).toHaveLength(1);
+    expect(receipt.rows[0]!.n).toBeNull();
+    expect(Array.from(proofs.get(`payment-proofs/${receipt.rows[0]!.path}`) ?? [])).toEqual([
+      3, 1, 4, 1, 5,
+    ]);
 
     // Продавец пишет боту — подсказка, а не каталог.
     await dispatchV4Telegram(BOT, msg(SELLER, "/start"), tenant);

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { profitByCurrency } from "@/v4/seller/milestone";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** Прибыль по валютам. Вход requireAdmin: бухгалтер открывает ту же цифру на сверке дня. */
 export const v4ProfitFn = createServerFn({ method: "GET" }).handler(async () => {

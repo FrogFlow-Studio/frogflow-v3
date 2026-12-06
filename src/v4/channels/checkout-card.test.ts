@@ -36,13 +36,42 @@ describe("оформление кнопками", () => {
     expect(ignored.draft.address).toBeNull();
   });
 
-  it("страна оплаты одна — шаг страны пропускается, «Назад» с оплаты ведёт к языку", () => {
-    let view = pressCheckout(emptyDraft(), "lang:ru", shop());
-    expect(view.card.text).toBe("Оплата");
+  it("страна оплаты одна — шаг страны пропускается, «Назад» с оплаты оставляет язык", () => {
+    let view = pressCheckout(emptyDraft(), "lang:kk", shop());
+    expect(view.card.text).toBe("Төлем");
     expect(view.draft.country).toBe("KZ");
+    expect(view.draft.lang).toBe("kk");
+    view = pressCheckout(view.draft, "back", shop());
+    expect(view.draft.lang).toBe("kk");
+    expect(view.card.text).toBe("Ел");
+    expect(view.card.buttons.map((b) => b.data)).toContain("country:KZ");
+    expect(view.card.buttons.some((b) => b.data.startsWith("lang:"))).toBe(false);
     view = pressCheckout(view.draft, "back", shop());
     expect(view.draft.lang).toBeNull();
     expect(view.card.buttons.some((b) => b.data.startsWith("lang:"))).toBe(true);
+  });
+
+  it("цветы «сегодня»: дата — день магазина, даже если его нет в рабочих", () => {
+    const flowers = shop({
+      physical: true,
+      flowers: true,
+      dates: ["2026-12-20"],
+      minDate: "2026-12-09",
+      zones: [],
+      handover: ["delivery"],
+    });
+    let view = pressCheckout(emptyDraft(), "lang:ru", flowers);
+    view = pressCheckout(view.draft, "pay:kaspi", flowers);
+    expect(view.card.text).toBe("Когда");
+    view = pressCheckout(view.draft, "urgent:today", flowers);
+    expect(view.draft.urgency).toBe("today");
+    expect(view.draft.date).toBe("2026-12-09");
+    expect(view.card.text).toBe("Напишите адрес и пожелание одним сообщением.");
+    expect(view.card.buttons.some((b) => b.data.startsWith("date:"))).toBe(false);
+    view = pressCheckout(view.draft, "back", flowers);
+    expect(view.card.text).toBe("Когда");
+    expect(view.draft.lang).toBe("ru");
+    expect(view.draft.urgency).toBeNull();
   });
 
   it("доставка: дата не раньше срока, адрес — одно сообщение, цветы держат свои поля", () => {

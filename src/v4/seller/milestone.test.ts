@@ -7,10 +7,10 @@ import type { CheckoutShop } from "../channels/checkout-card";
 import { productCard } from "../channels/card";
 import { createOrder, recordPayment } from "../core/money/money";
 import { buyerCardText } from "../screens/seller-day";
-import { shopWebhook } from "../channels/shop-hook";
+import { laneOf } from "@/core/tenant/directory";
 import { pgliteV4, v4Db } from "../test/pg";
 import {
-  addLoyaltyPoints,
+  earnPoints,
   bundleCard,
   dealStepText,
   profitByCurrency,
@@ -185,6 +185,30 @@ describe("набор", () => {
     );
     expect(orders.rows[0]!.n).toBe(1);
     const orderId = String(first[0]!.buy_bundle);
+    // Через общий создатель заказа (087): номер, страна покупателя, цена набора.
+    const made = await pg.query<{
+      no: number;
+      country: string;
+      subtotal_minor: string;
+      promo_discount_minor: string;
+      total_minor: string;
+      currency: string;
+    }>(
+      "select no, country, subtotal_minor::text, promo_discount_minor::text, total_minor::text, currency from v4.orders where id = $1",
+      [orderId],
+    );
+    expect(made.rows[0]).toMatchObject({
+      country: "KZ",
+      subtotal_minor: "7000",
+      promo_discount_minor: "1000",
+      total_minor: "6000",
+      currency: "KZT",
+    });
+    const events = await pg.query<{ kind: string }>(
+      "select kind from v4.order_events where order_id = $1 order by id",
+      [orderId],
+    );
+    expect(events.rows.map((e) => e.kind)).toEqual(["created", "promo"]);
     await db().call("cancel_bundle", { p_bot_id: A, p_order_id: orderId, p_by: "seller" });
     await db().call("cancel_bundle", { p_bot_id: A, p_order_id: orderId, p_by: "seller" });
     const stock = await pg.query<{ qty: number }>(
@@ -194,12 +218,59 @@ describe("набор", () => {
     );
     expect(stock.rows[0]!.qty).toBe(0);
   });
+
+  it("набор с товаром, снятым с продажи, или в чужой валюте заказа не создаёт (087)", async () => {
+    const off = await product("Снятый", 1_000, 5);
+    await pg.query(
+      "update v4.products set status = 'archived', archived_at = now() where id = $1",
+      [off],
+    );
+    const who = await buyer();
+    const saved = await db().call("save_bundle", {
+      p_bot_id: A,
+      p_title: "Со снятым",
+      p_price_minor: 1_000,
+      p_discount_minor: 0,
+      p_currency: "KZT",
+      p_items: [{ product_id: off, qty: 1 }],
+    });
+    await expect(
+      db().call("buy_bundle", {
+        p_bot_id: A,
+        p_buyer_id: who,
+        p_bundle_id: String(saved[0]!.save_bundle),
+        p_created_by: "bot",
+      }),
+    ).rejects.toThrow(/product_unavailable/);
+    const ok = await product("Живой", 1_000, 5);
+    const usd = await db().call("save_bundle", {
+      p_bot_id: A,
+      p_title: "В долларах",
+      p_price_minor: 1_000,
+      p_discount_minor: 0,
+      p_currency: "USD",
+      p_items: [{ product_id: ok, qty: 1 }],
+    });
+    await expect(
+      db().call("buy_bundle", {
+        p_bot_id: A,
+        p_buyer_id: who,
+        p_bundle_id: String(usd[0]!.save_bundle),
+        p_created_by: "bot",
+      }),
+    ).rejects.toThrow(/bundle_currency/);
+    const left = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where bot_id = $1 and buyer_id = $2",
+      [A, who],
+    );
+    expect(left.rows[0]!.n).toBe(0);
+  });
 });
 
 describe("баллы", () => {
-  it("прибавляются за оплаченный заказ в то же поле, два события — одна прибавка", async () => {
+  it("прибавляются за оплаченный заказ в книгу баллов v4, public не трогают, два события — одна прибавка", async () => {
     await pg.query(
-      "insert into public.bot_users (bot_id, user_key, loyalty_points, email, email_confirmed) values ($1, 'u1', 10, null, null), ($1, 'u2', 10, 'a@b.c', false)",
+      "insert into public.bot_users (bot_id, user_key, loyalty_points, email, email_confirmed) values ($1, 'u1', 10, null, null)",
       [A],
     );
     const pen = await product("Блокнот", 2_000);
@@ -212,13 +283,9 @@ describe("баллы", () => {
       by: "t",
     });
     if (!open.ok) throw new Error(open.code);
-    const raw = {
-      query: (sql: string, params?: unknown[]) => pg.query<{ loyalty_points: number }>(sql, params),
-    };
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u1",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: null,
@@ -234,40 +301,36 @@ describe("баллы", () => {
       by: "t",
     });
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u2",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: false,
       }),
     ).toBe(0);
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u1",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: true,
       }),
     ).toBe(5);
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u1",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: true,
       }),
     ).toBe(0);
-    const points = await pg.query<{ loyalty_points: number }>(
+    const balance = await pg.query<{ b: number }>("select v4.points_balance($1, $2) b", [A, who]);
+    expect(balance.rows[0]!.b).toBe(5);
+    // v4 схему v3 не пишет: поле v1 осталось как было (2.13).
+    const untouched = await pg.query<{ loyalty_points: number }>(
       "select loyalty_points from public.bot_users where user_key = 'u1'",
     );
-    expect(points.rows[0]!.loyalty_points).toBe(15);
-    const quiet = await pg.query<{ loyalty_points: number }>(
-      "select loyalty_points from public.bot_users where user_key = 'u2'",
-    );
-    expect(quiet.rows[0]!.loyalty_points).toBe(10);
+    expect(untouched.rows[0]!.loyalty_points).toBe(10);
     const seen: string[] = [];
     const text = buyerCardText({
       orders: 1,
@@ -372,7 +435,7 @@ describe("сделка, розыгрыш, блокировка", () => {
     expect(sent[0]).toContain("Весна");
     for (const lang of ["kk", "en", "uz"] as const)
       expect(raffleWinnerText("Весна", lang)).toContain("Весна");
-    expect(shopWebhook("v2")).toBe(false);
+    expect(laneOf("v2") === "v4").toBe(false);
     const outsider = await db().call("draw_raffle", {
       p_bot_id: "cccccccc-0000-4000-8000-000000000099",
       p_raffle_id: raffle,
@@ -439,5 +502,123 @@ describe("сделка, розыгрыш, блокировка", () => {
       [who],
     );
     expect(afterOrders.rows[0]!.n).toBe(beforeOrders.rows[0]!.n);
+  });
+
+  it("один блок: заблокированный при переносе из v3 не видит каталог, блок панели видит ИИ, снятие снимает оба (090)", async () => {
+    await product("Для переноса", 700);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const turn = (eventId: string, chatId: string) =>
+      runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId, tap: { kind: "start" } },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: "m3" };
+        },
+      });
+    const first = await turn("mv-1", "moved-1");
+    const moved = first.memory.buyerId!;
+    // Так перенос (022) переносит блок v3: только поле buyers.blocked_at.
+    await pg.query("update v4.buyers set blocked_at = now(), blocked_by = 'v3' where id = $1", [
+      moved,
+    ]);
+    await turn("mv-2", "moved-1");
+    expect(sent.at(-1)!.buttons).toEqual(["human"]);
+    expect(sent.at(-1)!.text).not.toMatch(/1\//);
+    await db().call("unblock_buyer", { p_bot_id: A, p_buyer_id: moved, p_by: "admin:anna" });
+    await turn("mv-3", "moved-1");
+    expect(sent.at(-1)!.text).toMatch(/1\//);
+    // Блок из панели виден и ИИ-продавцу (agent_buyer_state смотрит buyers.blocked_at).
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: moved,
+      p_reason: "спам",
+      p_by: "admin:anna",
+    });
+    const state = await pg.query<{ s: { blocked: boolean } }>(
+      "select v4.agent_buyer_state($1, $2) s",
+      [A, moved],
+    );
+    expect(state.rows[0]!.s.blocked).toBe(true);
+  });
+
+  it("блок действует на кнопках и словах, не только на /start; «написать продавцу» открыта", async () => {
+    await product("Кнопочный", 900);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const turn = async (
+      eventId: string,
+      tap: Parameters<typeof runShopHook>[1]["event"]["tap"],
+    ) => {
+      const before = sent.length;
+      const r = await runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId: "blk-2", tap },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: "m2" };
+        },
+      });
+      return { r, out: sent.slice(before) };
+    };
+    const first = await turn("blk2-open", { kind: "start" });
+    const buyerId = first.r.memory.buyerId!;
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyerId,
+      p_reason: "спам",
+      p_by: "admin:anna",
+    });
+    const next = await turn("blk2-next", { kind: "button", data: "next" });
+    expect(next.out[0]!.buttons).toEqual(["human"]);
+    expect(next.out[0]!.text).not.toMatch(/1\//);
+    const word = await turn("blk2-word", { kind: "text", text: "1" });
+    expect(word.out).toEqual([]);
+    const human = await turn("blk2-human", { kind: "button", data: "human" });
+    expect(human.out[0]?.buttons ?? []).not.toEqual(["human"]);
+  });
+
+  it("/start с меткой: источник один раз, ref_ — приглашение, p_<товар> — карточка", async () => {
+    const id = await product("По ссылке", 2_500);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const start = async (chatId: string, eventId: string, text: string) => {
+      const before = sent.length;
+      const { startTap } = await import("../channels/shop-hook");
+      const r = await runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId, tap: startTap(text) },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: `m-${eventId}` };
+        },
+      });
+      return { buyerId: r.memory.buyerId!, out: sent.slice(before) };
+    };
+    const inviter = await start("7001", "st-1", "/start src_vesna");
+    await start("7001", "st-2", "/start src_leto");
+    const src = await pg.query<{ first_source: string }>(
+      "select first_source from v4.buyers where id = $1",
+      [inviter.buyerId],
+    );
+    expect(src.rows[0]!.first_source).toBe("src_vesna");
+
+    const friend = await start("7002", "st-3", "/start ref_7001");
+    const self = await start("7001", "st-4", "/start ref_7001");
+    const refs = await pg.query<{ friend_id: string; referrer_id: string }>(
+      "select friend_id, referrer_id from v4.referrals where bot_id = $1",
+      [A],
+    );
+    expect(refs.rows).toEqual([{ friend_id: friend.buyerId, referrer_id: inviter.buyerId }]);
+    expect(self.out.length).toBeGreaterThan(0);
+
+    const card = await start("7003", "st-5", `/start p_${id}`);
+    expect(card.out[0]!.text).toContain("По ссылке");
+    expect(card.out[0]!.buttons[0]).toMatch(/^offer:/);
+
+    const { startTap } = await import("../channels/shop-hook");
+    expect(startTap("/start")).toEqual({ kind: "start" });
+    expect(startTap("/start весна")).toEqual({ kind: "start" });
   });
 });

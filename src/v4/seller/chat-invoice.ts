@@ -2,7 +2,7 @@ import type { SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { recordPayment } from "../core/money/money";
 import type { LedgerMethod } from "../core/money/money";
-import { payLane } from "../core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
 
 /**
@@ -34,7 +34,7 @@ export function invoiceCard(input: {
   return {
     screen: "order",
     text: `${TITLE[l]}\n${money}`,
-    buttons: [{ label: PAY[l], data: "paynow" }],
+    buttons: [{ label: PAY[l], data: `paynow:${input.orderId}` }],
   };
 }
 
@@ -65,7 +65,7 @@ export async function issueChatInvoice(
 ): Promise<
   { ok: true; sent: boolean; repeat: boolean } | { ok: false; code: "not_v4" | "bad_input" }
 > {
-  if (payLane(input.servedBy ?? undefined) !== "v4") return { ok: false, code: "not_v4" };
+  if (laneOf(input.servedBy ?? undefined) !== "v4") return { ok: false, code: "not_v4" };
   if (!input.chatId || input.amountMinor <= 0) return { ok: false, code: "bad_input" };
   const claimed = (
     await db.call("claim_inbound", {
@@ -83,6 +83,14 @@ export async function issueChatInvoice(
       ...(input.lang ? { lang: input.lang } : {}),
     }),
   );
+  // Точно не ушло — заявку снимаем, следующий счёт по этому заказу уйдёт (разбор 06.12,
+  // 12.7). «Неизвестно» не снимаем: могло дойти, второй карточки не шлём.
+  if (outcome === "failed")
+    await db.call("release_inbound", {
+      p_bot_id: input.botId,
+      p_channel: "invoice",
+      p_external_id: `${input.orderId}:${input.chatId}`,
+    });
   return { ok: true, sent: outcome === "sent", repeat: false };
 }
 

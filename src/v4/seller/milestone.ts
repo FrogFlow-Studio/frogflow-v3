@@ -3,8 +3,7 @@ import type { CardLang } from "../channels/card";
 
 /**
  * Дыры вехи 1. Прибыль не складывает валюты и не попадает в карточку покупателя.
- * Баллы только прибавляются в то же поле, что у v1 (loyalty_points), один раз
- * на оплаченный заказ. Неподтверждённая почта и неоплаченный заказ баллы не двигают.
+ * Баллы — в книге баллов v4, один раз на оплаченный заказ. Неподтверждённая почта и неоплаченный заказ баллы не двигают.
  */
 
 export type CurrencyProfit = {
@@ -149,18 +148,16 @@ export function pointsLine(points: number, lang?: string): string {
 }
 
 /**
- * Прибавка в public.bot_users.loyalty_points. Всю сумму не переписываем.
- * Неоплаченный заказ и неподтверждённая почта возвращают 0 и поле не трогают.
- * Два вызова с одним заказом дают одну прибавку.
+ * Баллы за оплаченный заказ — в книге баллов v4 (`v4.points`), не в
+ * `public.bot_users`: v4 схему v3 не пишет (разбор 2.13). Баллы v1/v3 приходят
+ * в v4 одной записью `migrated` при переносе, дальше баланс — `points_balance`.
+ * Неоплаченный заказ и неподтверждённая почта возвращают 0. Два вызова с одним
+ * заказом дают одну прибавку.
  */
-export async function addLoyaltyPoints(
+export async function earnPoints(
   db: V4Db,
-  raw: {
-    query: (sql: string, params?: unknown[]) => Promise<{ rows: { loyalty_points: number }[] }>;
-  },
   input: {
     botId: string;
-    userKey: string;
     orderId: string;
     delta: number;
     emailConfirmed: boolean | null;
@@ -173,12 +170,5 @@ export async function addLoyaltyPoints(
     p_delta: input.delta,
     p_by: "shop",
   });
-  const added = n(rows[0]?.earn_order_points);
-  if (added <= 0) return 0;
-  await raw.query(
-    `update public.bot_users set loyalty_points = loyalty_points + $3
-      where bot_id = $1 and user_key = $2`,
-    [input.botId, input.userKey, added],
-  );
-  return added;
+  return n(rows[0]?.earn_order_points);
 }

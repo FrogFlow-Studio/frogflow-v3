@@ -258,31 +258,6 @@ export async function rememberFact(
   );
 }
 
-export async function blockBuyer(
-  db: V4Db,
-  a: { botId: string; buyerId: string; by: string; now?: Date },
-): Promise<boolean> {
-  return one<boolean>(
-    await db.call("block_buyer", {
-      p_bot_id: a.botId,
-      p_buyer_id: a.buyerId,
-      p_by: a.by,
-      ...iso(a.now),
-    }),
-    "block_buyer",
-  );
-}
-
-export async function unblockBuyer(
-  db: V4Db,
-  a: { botId: string; buyerId: string },
-): Promise<boolean> {
-  return one<boolean>(
-    await db.call("unblock_buyer", { p_bot_id: a.botId, p_buyer_id: a.buyerId }),
-    "unblock_buyer",
-  );
-}
-
 /**
  * Телефон и почта покупателя — в журнале как есть (продавцу нужно), а в
  * историю для модели уходят замаскированными: `+7 7** *** ** 51`, `a***@mail.ru`.
