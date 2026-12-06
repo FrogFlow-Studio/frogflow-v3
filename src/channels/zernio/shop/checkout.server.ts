@@ -47,6 +47,7 @@ import {
   manualPayBtn,
   minOrderText,
   prodamusCopy,
+  prodamusHintText,
   prodamusAnyCardLine,
   prodamusSum,
 } from "@/channels/telegram/copy";
@@ -1188,8 +1189,10 @@ export async function choosePayment(
     const url = link.url;
     const copy = prodamusCopy(s.m, link.currency, order.currency);
     // Форма в тенге, покупатель из России: карта РФ подходит, банк спишет рубли.
-    const hint =
-      opts.ruCard && link.currency.toUpperCase() !== "RUB" ? s.m.prodamusRubViaKztHint : copy.hint;
+    const hint = prodamusHintText(
+      opts.ruCard && link.currency.toUpperCase() !== "RUB" ? s.m.prodamusRubViaKztHint : copy.hint,
+      cfg.payHint,
+    );
     await setMode(s, {
       mode: "awaiting_payment",
       pending_order_id: order.id,

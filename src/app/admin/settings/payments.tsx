@@ -757,6 +757,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
         prodamus_secret_key: String(f.get("secretKey")).trim(),
         prodamus_currency: String(f.get("currency")),
         prodamus_rate: String(f.get("rate")).trim().replace(",", "."),
+        prodamus_pay_hint: String(f.get("payHint") ?? "").trim(),
       },
     });
     setSaved(true);
@@ -832,6 +833,18 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
           />
         </Field>
         <p className="text-xs text-muted sm:col-span-2">{t("settings.prodamus.currencyHint")}</p>
+        <div className="sm:col-span-2">
+          <Field label={t("settings.prodamus.payHint")}>
+            <textarea
+              className="input min-h-28"
+              name="payHint"
+              maxLength={2000}
+              placeholder={t("settings.prodamus.payHintPlaceholder")}
+              defaultValue={settings.prodamus_pay_hint ?? ""}
+            />
+          </Field>
+          <p className="mt-1 text-xs text-muted">{t("settings.prodamus.payHintHelp")}</p>
+        </div>
         <div className="flex items-center gap-3 sm:col-span-2">
           <button className="btn-primary" disabled={save.busy}>
             {t("common.save")}

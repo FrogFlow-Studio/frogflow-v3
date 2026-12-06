@@ -3751,6 +3751,102 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
+  {
+    id: "prodamus-rub-by-seller-rate-ig-ru",
+    title:
+      "покупатель из России, товар 800 ₸ без цены для России, курс Продамуса 3,75 — «К оплате: 213 ₽ (в форме оплаты — 799 ₸)», а не 145 ₽ по биржевому курсу и 544 ₸ в форме; в форме — название материала",
+    origin:
+      "AATeach 06.12, заказ #4242: базовая цена 800 ₸, курс 3,75, бот показал «К оплате: 145 ₽ (в форме оплаты — 544 ₸)», продавец недополучил 256 ₸",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    modules: { helpdesk: true, manager_chat: true, prodamus: true, multi_currency: true },
+    products: [{ id: P1, name: "571. Новогодние брелки", price: 800 }],
+    state: { country_code: "RU", country_name: "🇷🇺 Россия" },
+    arrange: (r) => {
+      twoCountries(r);
+      r.db.tables.app_settings!.push(
+        { key: "prodamus_enabled", value: "true" },
+        { key: "prodamus_form_url", value: "https://aa-teach.proeducation.kz/" },
+        { key: "prodamus_secret_key", value: "k".repeat(64) },
+        { key: "prodamus_currency", value: "RUB" },
+        { key: "prodamus_rate", value: "3.75" },
+      );
+      for (const p of r.db.tables.products!) p.country_prices = { KZ: 600 };
+    },
+    steps: [
+      {
+        say: { button: `PROD:${P1}`, title: "Купить" },
+        expect: { says: ["213 ₽"], notSays: ["145 ₽"] },
+      },
+      {
+        say: { button: "PAY:pdm" },
+        expect: {
+          count: 1,
+          says: ["К оплате: 213 ₽ (в форме оплаты — 799 ₸)"],
+          state: { mode: "awaiting_payment" },
+        },
+      },
+    ],
+  },
+  {
+    id: "prodamus-own-pay-hint-ig-ru",
+    title: "своя инструкция продавца для Продамуса — под суммой её текст вместо нашей подсказки",
+    origin:
+      "AATeach 06.12: «измените пожалуйста этот текст на этот: Инструкция по оплате: 1 Укажите ваш номер телефона…»",
+    channel: "instagram",
+    locale: "ru",
+    modules: { prodamus: true },
+    state: { mode: "choose_pay", pending_order_id: 15, pending_display_no: 15 },
+    arrange: (r) => {
+      prodamusOrder(r);
+      r.db.tables.app_settings!.push({
+        key: "prodamus_pay_hint",
+        value:
+          "👇 Инструкция по оплате:\n1️⃣ Укажите ваш номер телефона\n⚠️ Сумму в тенге менять НЕ НУЖНО",
+      });
+    },
+    steps: [
+      {
+        say: { button: "PAY:pdm" },
+        expect: {
+          count: 1,
+          says: ["К оплате: 150 ₸", "👇 Инструкция по оплате:\n1️⃣ Укажите ваш номер телефона"],
+          notSays: ["Откройте ссылку и оплатите"],
+          state: { mode: "awaiting_payment" },
+        },
+      },
+    ],
+  },
+  {
+    id: "prodamus-own-pay-hint-tg-ru",
+    title:
+      "своя инструкция продавца в Telegram — её текст под суммой, знаки «<» не ломают HTML сообщения",
+    origin: "AATeach 06.12: своя инструкция по оплате Продамусом",
+    channel: "telegram",
+    locale: "ru",
+    modules: { prodamus: true },
+    state: { mode: "choose_pay", pending_order_id: 15, pending_display_no: 15 },
+    arrange: (r) => {
+      prodamusOrder(r);
+      r.db.tables.app_settings!.push({
+        key: "prodamus_pay_hint",
+        value: "Сумму в тенге менять НЕ НУЖНО <3",
+      });
+    },
+    steps: [
+      {
+        say: { button: "pay:pdm:15" },
+        expect: {
+          count: 1,
+          says: ["150 ₸", "Сумму в тенге менять НЕ НУЖНО &lt;3"],
+          notSays: ["Откройте ссылку и оплатите"],
+          state: { mode: "awaiting_payment" },
+        },
+      },
+    ],
+  },
   // ───── «Карта РФ / СБП» в Instagram: бот молчал (заказ #15 Копилки Русоведа, 09.10) ─────
   {
     id: "prodamus-link-rub-ig-ru",

@@ -27,6 +27,7 @@ export const PRODAMUS_KEYS = [
   "prodamus_secret_key",
   "prodamus_currency",
   "prodamus_rate",
+  "prodamus_pay_hint",
 ] as const;
 
 /** Валюта цен, которую пересчитывает курс: тенге. */
@@ -48,6 +49,12 @@ export type ProdamusConfig = {
    * без пересчёта.
    */
   rate: number | null;
+  /**
+   * Своя инструкция продавца под суммой в сообщении «Заказ оформлен» вместо
+   * нашей подсказки (AATeach 06.12: «Сумму в тенге менять НЕ НУЖНО…»). Пусто —
+   * наша подсказка на языке покупателя.
+   */
+  payHint?: string | null;
 };
 
 /** Адрес формы из настройки: https://*.payform.ru, *.proeducation.kz или свой домен формы. */
@@ -90,6 +97,7 @@ export function prodamusConfig(
     secretKey,
     currency,
     rate: Number.isFinite(rate) && rate > 0 ? rate : null,
+    payHint: s.prodamus_pay_hint?.trim() || null,
   };
 }
 

@@ -80,6 +80,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     defaultFulfillment,
     topics: shopTopics,
     fxRates,
+    tengePerRub,
   } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
@@ -318,8 +319,14 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
             isManual: false,
           };
         }
-        if (fxRates) {
-          const converted = convertViaUsd(basePrice, baseCur, c.currency, fxRates);
+        // Рубли у Продамуса с формой в тенге — по курсу продавца, как считает бот.
+        const byShopRate =
+          tengePerRub && baseCur.toUpperCase() === "KZT" && c.currency.toUpperCase() === "RUB"
+            ? Math.round(basePrice / tengePerRub)
+            : null;
+        if (byShopRate !== null || fxRates) {
+          const converted =
+            byShopRate ?? (fxRates ? convertViaUsd(basePrice, baseCur, c.currency, fxRates) : null);
           if (converted !== null) {
             return {
               code: c.code,
@@ -344,7 +351,16 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
         isManual: false,
       };
     });
-  }, [targetCountries, live.price, live.currency, live.countryPrices, shop.currency, fxRates, t]);
+  }, [
+    targetCountries,
+    live.price,
+    live.currency,
+    live.countryPrices,
+    shop.currency,
+    fxRates,
+    tengePerRub,
+    t,
+  ]);
   // Новый вид: все разделы идут подряд в порядке работы над карточкой, вкладок нет.
   const newOrder: ProductTab[] = [
     "main",

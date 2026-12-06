@@ -2,7 +2,7 @@ import { serverFailure } from "@/lib/server-failure";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Customer } from "@/core/customers/customers";
 import { getSettingsStrict } from "@/core/settings/settings";
-import { currencyForCountry, defaultCountryCode, convertForTenant } from "@/core/pricing/pricing";
+import { currencyForCountry, defaultCountryCode, convertForShop } from "@/core/pricing/pricing";
 import type { Money } from "@/core/money/money";
 import { amountDue, todayInTz, type PaymentMode } from "./pure";
 import {
@@ -119,7 +119,7 @@ export async function zoneFee(
   const code = (countryCode || (await defaultCountryCode(ctx)) || "").toUpperCase();
   const currency = (code && (await currencyForCountry(ctx, code))) || home;
   if (currency === home) return { amount: Math.round(zonePrice) || 0, currency: home };
-  const converted = await convertForTenant(zonePrice, home, currency);
+  const converted = await convertForShop(ctx, zonePrice, home, currency);
   return converted === null
     ? { amount: Math.round(zonePrice) || 0, currency: home }
     : { amount: converted, currency };

@@ -2216,6 +2216,12 @@ export function prodamusCopy(
   return { btn: m.payByCardBtn, hint: m.prodamusCardHint };
 }
 
+/** Подсказка под суммой Продамуса: своя инструкция продавца (экранирована) или наша. */
+export function prodamusHintText(ours: string, payHint: string | null | undefined): string {
+  const own = (payHint ?? "").trim();
+  return own ? escapeHtml(own) : ours;
+}
+
 /**
  * Сумма к оплате Продамусом. Касса в рублях, заказ в тенге — «259 ₽ (1500 ₸)»;
  * заказ в рублях через форму в тенге — «490 ₽ (в форме оплаты — 1750 ₸)».
