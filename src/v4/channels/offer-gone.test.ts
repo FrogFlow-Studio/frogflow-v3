@@ -114,7 +114,10 @@ describe("устаревшее предложение (10.3)", () => {
       "update v4.offers set expires_at = now() - interval '1 hour' where bot_id = $1",
       [A],
     );
-    await pg.query("update v4.products set status = 'archived', archived_at = now() where id = $1", [extra.value]);
+    await pg.query(
+      "update v4.products set status = 'archived', archived_at = now() where id = $1",
+      [extra.value],
+    );
     await toOrder(c);
     let text = c.last().text;
     for (let i = 0; i < 6 && !text.includes("сейчас нет"); i++) {

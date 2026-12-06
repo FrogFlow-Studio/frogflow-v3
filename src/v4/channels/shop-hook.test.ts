@@ -177,7 +177,7 @@ describe("вебхук карточки", () => {
     expect(out.calls.filter((c) => c.text.includes("Голос"))).toHaveLength(1);
   });
 
-  it("две записи одной версии: вторая карточку не шлёт", async () => {
+  it("две записи одной версии: вторая проигрывает, ход повторяется от свежей памяти и шлёт одну карточку (8.11)", async () => {
     await db().call("touch_buyer", {
       p_bot_id: A,
       p_channel: "telegram",
@@ -232,8 +232,9 @@ describe("вебхук карточки", () => {
       event: { eventId: "race", channel: "telegram", chatId: "8", tap: { kind: "start" } },
       send: out.send,
     });
-    expect(turn.lost).toBe(true);
-    expect(out.calls).toHaveLength(0);
+    // Раньше проигравший ход молчал. Теперь он перечитывает память и отвечает один раз.
+    expect(turn.lost).toBe(false);
+    expect(out.calls).toHaveLength(1);
   });
 
   it("некуда отправить: покупатель молчит, продавец видит текст карточки, шаг памяти старый", async () => {
