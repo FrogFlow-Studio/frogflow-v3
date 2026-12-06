@@ -333,6 +333,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(row.askPromo === true ? { askPromo: true } : {}),
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
     ...(typeof row.blockedAt === "number" ? { blockedAt: row.blockedAt } : {}),
+    ...(choicesOf(row.choices) ? { choices: choicesOf(row.choices)! } : {}),
     ...(typeof row.sellerAt === "number" ? { sellerAt: row.sellerAt } : {}),
     ...(typeof row.listedAt === "number" ? { listedAt: row.listedAt } : {}),
     ...(row.listHinted === true ? { listHinted: true } : {}),
@@ -592,4 +593,13 @@ export async function runShopHook(
     });
     throw e;
   }
+}
+
+/** Варианты шага оформления по номерам (Direct): только строки и не больше 30. */
+function choicesOf(v: unknown): { data: string[]; at: number } | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as { data?: unknown; at?: unknown };
+  if (!Array.isArray(c.data) || c.data.length > 30 || typeof c.at !== "number") return null;
+  if (!c.data.every((d) => typeof d === "string" && d.length <= 64)) return null;
+  return { data: c.data as string[], at: c.at };
 }

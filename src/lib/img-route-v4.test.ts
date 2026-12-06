@@ -26,7 +26,10 @@ vi.mock("@/core/db/client.server", () => ({
 }));
 
 const { Route } = await import("@/routes/api/img.$botId.$");
-type Get = (a: { request: Request; params: { botId: string; _splat: string } }) => Promise<Response>;
+type Get = (a: {
+  request: Request;
+  params: { botId: string; _splat: string };
+}) => Promise<Response>;
 const GET = (Route.options as unknown as { server: { handlers: { GET: Get } } }).server.handlers
   .GET;
 const { imagePath } = await import("@/core/catalog/image-url");

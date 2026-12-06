@@ -97,6 +97,12 @@ export type ShopMemory = {
   nonTextAt?: number;
   /** Заблокированному покупателю ответ «вы заблокированы» показан (мс): на слова и фото — не чаще раза в 10 минут. */
   blockedAt?: number;
+  /**
+   * Direct показывает три кнопки. Шаг оформления с большим числом вариантов
+   * (даты, зоны, языки, способы) перечисляет их номерами в тексте; здесь —
+   * данные кнопок по порядку номеров и когда показали (разбор 06.12, 11.1, 11.2).
+   */
+  choices?: { data: string[]; at: number };
 };
 
 /**
@@ -202,12 +208,38 @@ function quiet(memory: ShopMemory): ShopTurnResult {
   return { memory, delivery: null, silent: true };
 }
 
+const CHOICE_HEAD: Record<CardLang, string> = {
+  ru: "Или напишите номер:",
+  kk: "Немесе нөмірін жазыңыз:",
+  en: "Or reply with a number:",
+  uz: "Yoki raqamini yozing:",
+};
+/** Сколько номера шага оформления в Direct считаются ответом на него. */
+export const CHOICE_MS = 30 * 60_000;
+
 function show(channel: CardChannel, memory: ShopMemory, card: ShopCard): ShopTurnResult {
+  const options = card.buttons.filter((b) => !b.webAppUrl && !b.url);
+  if (channel !== "telegram" && card.screen === "checkout" && options.length > 3) {
+    memory.choices = { data: options.map((b) => b.data), at: Date.now() };
+    const list = options.map((b, i) => `${i + 1}. ${b.label}`).join("\n");
+    card = { ...card, text: `${card.text}\n\n${CHOICE_HEAD[langKey(memory)]}\n${list}` };
+  } else {
+    delete memory.choices;
+  }
   return {
     memory,
     delivery: deliverPlan(channel, card, memory.messageId),
     silent: false,
   };
+}
+
+/** Номер варианта шага оформления, пока список свежий; иначе null. */
+function pickedChoice(memory: ShopMemory, text: string, now: number): string | null {
+  const c = memory.choices;
+  if (!c || now - c.at > CHOICE_MS) return null;
+  const m = /^\s*(\d{1,2})\s*[.)]?\s*$/.exec(text);
+  if (!m) return null;
+  return c.data[Number(m[1]) - 1] ?? null;
 }
 
 async function buyerOf(
@@ -1030,6 +1062,8 @@ export async function shopTurn(
   }
   if (input.tap.kind === "text") {
     if (memory.handoff) return quiet(memory);
+    const choice = pickedChoice(memory, input.tap.text, input.now ?? Date.now());
+    if (choice) return shopTurn(db, { ...input, tap: { kind: "button", data: choice } });
     const view = checkoutView(memory.draft, input.shop);
     if (view.needText) {
       const next = typeCheckout(memory.draft, input.tap.text, input.shop);
