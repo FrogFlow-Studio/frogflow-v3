@@ -8,7 +8,9 @@ import { STAFF_ROLES } from "@/core/auth/roles";
  * арендатора берётся из сессии, подключение к базе — под его ролью.
  */
 
-const adminOwner = async () => (await import("@/app/auth/guards.server")).requireAdminRole("owner");
+// Команда — данные платформы (bots.settings.admin): открыта и магазину на v4.
+const adminOwner = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("owner", { v4: true });
 
 /* ── команда ─────────────────────────────────────────────────────── */
 
@@ -31,7 +33,7 @@ export const saveTeamMemberFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await (
       await import("@/app/auth/guards.server")
-    ).requireAdminModule("admin_roles", "owner");
+    ).requireAdminModule("admin_roles", "owner", { v4: true });
     await (await import("./admin.server")).saveTeamMember(ctx, data);
     return { ok: true };
   });

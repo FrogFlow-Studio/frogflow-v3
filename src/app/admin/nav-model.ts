@@ -507,6 +507,12 @@ function v4AdminNav(shop: NavShop): AdminNav {
     to: "/admin/log",
     label: "audit.nav",
   };
+  // Настройки магазина (каналы, команда, выдача, юр. документы, ключи шлюзов) — общие
+  // для обеих версий: страница v3 показывает магазину на v4 только их (settings/registry).
+  const settings: NavItem | false = (shop.role === "owner" || shop.role === "admin") && {
+    to: "/admin/settings",
+    label: "nav.groupSettings",
+  };
   return {
     overview: today,
     groups: [
@@ -519,7 +525,7 @@ function v4AdminNav(shop: NavShop): AdminNav {
       {
         id: "v4-settings",
         label: "nav.v4Settings",
-        items: compact<NavItem>([seller, billing, log, help]),
+        items: compact<NavItem>([seller, settings, billing, log, help]),
       },
     ],
     primary: [today, orders, catalog, promos],

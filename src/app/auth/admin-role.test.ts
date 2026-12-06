@@ -135,6 +135,7 @@ const OWNER_ONLY = new Set([
   "settings.functions.ts:savePaymentMethodFn",
   "settings.functions.ts:deletePaymentMethodFn",
   "settings.functions.ts:requestModuleFn",
+  "v4-today.functions.ts:v4SaveMethodFn",
   "plan.functions.ts:commissionPageFn",
   "plan.functions.ts:requestPlanFn",
   "plan.functions.ts:payPlanFn",
@@ -146,9 +147,10 @@ const OWNER_ONLY = new Set([
   "api-key.functions.ts:createApiKeyFn",
   "api-key.functions.ts:revokeApiKeyFn",
 ]);
-const OWNER_GATE = /requireAdminRole\("owner"\)|adminOwner\(\)|, "owner"\)|\bowner\(\)/;
+const OWNER_GATE =
+  /requireAdminRole\("owner"(?:\)|, \{ v4: true \}\))|adminOwner\(\)|, "owner"(?:\)|, \{ v4: true \}\))|\bowner\(\)/;
 const ADMIN_GATE =
-  /requireAdminRole\("admin"(?:\)|, \{ v4: true \}\))|adminLevel\(\)|, "admin"\)|moduleAdmin\("admin"\)/;
+  /requireAdminRole\("admin"(?:\)|, \{ v4: true \}\))|adminLevel(?:V4)?\(\)|, "admin"\)|moduleAdmin\("admin"\)/;
 
 function guardedFns() {
   const dir = "src/app/admin";
@@ -192,7 +194,7 @@ describe("что закрыто администратору на сервере
     const fn = readFileSync("src/app/admin/settings.functions.ts", "utf8");
     const body = fn.split(/^export const saveSettingsFn/m)[1]!.split(/^export const /m)[0]!;
     expect(body).toContain("PAYMENT_SETTING_KEYS.has(k)");
-    expect(body).toContain('(await adminRole()) !== "owner"');
+    expect(body).toContain('(await adminRole({ v4: true })) !== "owner"');
     for (const k of PAYMENT_SETTING_KEYS) expect(SETTING_KEYS as readonly string[]).toContain(k);
     const secrets = { robokassa_pass1: "p", stripe_secret_key: "s", shop_name: "x" };
     expect(settingsForRole(secrets, "admin")).toEqual({ shop_name: "x" });

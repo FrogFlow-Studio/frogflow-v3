@@ -150,6 +150,9 @@ function SettingsPage() {
   // Консультант без продаж (BOVI): витрины, баллов и выдачи материалов у него нет —
   // эти поля не рисуются и не сохраняются (их значения не трогаем).
   const sells = shop.sells !== false;
+  // Магазин на v4: только общие для обеих версий разделы (registry, `v4: true`); валюта
+  // у него своя — в книге v4 (v4.shops.base_currency), поле валюты v3 не показываем.
+  const v4 = shop.platform === "v4";
   const router = useRouter();
   const [saved, setSaved] = useState(false);
   // Темы слева, открыта одна («Магазин»); «Все» — отдельный пункт.
@@ -163,7 +166,9 @@ function SettingsPage() {
   const filter: SettingsFilter = {
     shown: new Set(visibleEntries.map((e) => e.id)),
     recent: recentEntries(recentKeys),
-    available: studio ? new Set(availableEntries.map((e) => e.id)) : undefined,
+    // Студия и магазин на v4: недоступные разделы не рисуются вовсе (их карточки
+    // при открытии зовут функции, которых у них нет).
+    available: studio || v4 ? new Set(availableEntries.map((e) => e.id)) : undefined,
   };
   // Якорь `#id` открывает тему своей карточки и прокручивает к ней — и при заходе,
   // и когда адрес меняется на этой же странице (Ctrl K, ссылка из текста).
@@ -190,7 +195,7 @@ function SettingsPage() {
     await saveSettingsFn({
       data: {
         shop_name: String(f.get("shop_name")),
-        shop_currency: String(f.get("shop_currency") || "KZT").toUpperCase(),
+        ...(v4 ? {} : { shop_currency: String(f.get("shop_currency") || "KZT").toUpperCase() }),
         ...(sells
           ? {
               shop_tagline: String(f.get("shop_tagline") ?? ""),
@@ -349,23 +354,25 @@ function SettingsPage() {
                       />
                     </Field>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Field
-                        label={t("settings.shop.currency")}
-                        help={<HelpTip article="settings-shop" anchor="shop-currency" />}
-                        hint={t("settings.shop.currencyHint")}
-                      >
-                        <select
-                          className="input"
-                          name="shop_currency"
-                          defaultValue={(settings.shop_currency ?? "KZT").toUpperCase()}
+                      {!v4 && (
+                        <Field
+                          label={t("settings.shop.currency")}
+                          help={<HelpTip article="settings-shop" anchor="shop-currency" />}
+                          hint={t("settings.shop.currencyHint")}
                         >
-                          {CURRENCIES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
+                          <select
+                            className="input"
+                            name="shop_currency"
+                            defaultValue={(settings.shop_currency ?? "KZT").toUpperCase()}
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                      )}
                       <Field
                         label={t("settings.shop.timezone")}
                         help={<HelpTip article="settings-shop" anchor="shop-currency" />}

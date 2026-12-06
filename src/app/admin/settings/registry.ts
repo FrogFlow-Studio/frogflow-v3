@@ -48,6 +48,11 @@ export type SettingsEntry = {
   sellsOnly?: boolean;
   /** Раздел только для этой ниши (bots.vertical), например студии 3D-печати. */
   vertical?: string;
+  /**
+   * Раздел правит общие настройки обеих версий (ими пользуется и магазин на v4):
+   * магазину на v4 видны только такие разделы, остальные читают и пишут данные v3.
+   */
+  v4?: boolean;
 };
 
 /** Что о магазине нужно, чтобы решить, виден ли раздел. Нет `sells` — продаёт. */
@@ -56,6 +61,8 @@ export type SettingsShop = {
   modules: Partial<Record<string, boolean>>;
   sells?: boolean;
   vertical?: string;
+  /** "v4" — магазин переехал на v4: видны только разделы с `v4: true`. */
+  platform?: string;
 };
 
 const E = (e: SettingsEntry) => e;
@@ -71,6 +78,7 @@ const PRINT3D_SETTINGS = new Set([
 
 export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
   E({
+    v4: true,
     id: "shop",
     theme: "shop",
     title: "settings.shop.title",
@@ -99,6 +107,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     ],
   }),
   E({
+    v4: true,
     id: "legal",
     theme: "shop",
     title: "settings.legal.title",
@@ -175,7 +184,14 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     to: "/admin/commission",
     ownerOnly: true,
   }),
-  E({ id: "billing", theme: "money", title: "billing.nav", to: "/admin/billing", ownerOnly: true }),
+  E({
+    v4: true,
+    id: "billing",
+    theme: "money",
+    title: "billing.nav",
+    to: "/admin/billing",
+    ownerOnly: true,
+  }),
   E({
     id: "ai-balance",
     theme: "money",
@@ -184,6 +200,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     ownerOnly: true,
   }),
   E({
+    v4: true,
     id: "fulfillment",
     sellsOnly: true,
     theme: "payment",
@@ -200,7 +217,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
       "fulfillment_slot_limit",
     ],
   }),
-  E({ id: "zones", sellsOnly: true, theme: "payment", title: "settings.zones.title" }),
+  E({ v4: true, id: "zones", sellsOnly: true, theme: "payment", title: "settings.zones.title" }),
   E({
     id: "free-delivery",
     sellsOnly: true,
@@ -274,6 +291,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     keys: ["stars_rate"],
   }),
   E({
+    v4: true,
     id: "robokassa",
     sellsOnly: true,
     theme: "payment",
@@ -304,6 +322,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     keys: ["receipt_ocr_auto", "receipt_ocr_deliver", "receipt_ocr_usage"],
   }),
   E({
+    v4: true,
     id: "crypto",
     sellsOnly: true,
     theme: "payment",
@@ -314,6 +333,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     keys: ["crypto_enabled", "nowpayments_api_key", "nowpayments_ipn_secret"],
   }),
   E({
+    v4: true,
     id: "stripe",
     sellsOnly: true,
     theme: "payment",
@@ -324,6 +344,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     keys: ["stripe_enabled", "stripe_secret_key", "stripe_webhook_secret"],
   }),
   E({
+    v4: true,
     id: "prodamus",
     sellsOnly: true,
     theme: "payment",
@@ -340,6 +361,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     ],
   }),
   E({
+    v4: true,
     id: "kaspi",
     sellsOnly: true,
     theme: "payment",
@@ -354,8 +376,9 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
       "kaspi_apipay_test_mode",
     ],
   }),
-  E({ id: "telegram", theme: "channels", title: "settings.tg.title" }),
+  E({ v4: true, id: "telegram", theme: "channels", title: "settings.tg.title" }),
   E({
+    v4: true,
     id: "channel-wizard",
     theme: "channels",
     title: "settings.ch.title",
@@ -363,6 +386,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     wide: true,
   }),
   E({
+    v4: true,
     id: "instagram-whatsapp",
     theme: "channels",
     title: "settings.ch.title",
@@ -468,6 +492,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     keys: ["referral_discount_percent"],
   }),
   E({
+    v4: true,
     id: "team",
     theme: "team",
     title: "settings.team.title",
@@ -526,6 +551,7 @@ export function recentEntries(recentKeys: readonly string[]): Set<string> {
 
 /** Раздел виден роли, набору модулей и тому, продаёт ли клиент. */
 export function entryVisible(e: SettingsEntry, shop: SettingsShop): boolean {
+  if (shop.platform === "v4" && !e.v4) return false;
   if (
     shop.vertical === "print3d" &&
     (!roleAllows(shop.role as AdminRole, "admin") || !PRINT3D_SETTINGS.has(e.id))

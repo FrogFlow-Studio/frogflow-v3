@@ -56,17 +56,20 @@ describe("меню магазина v4", () => {
       "nav.v4Growth",
       "nav.v4Settings",
     ]);
-    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи и тарифа: данные платформы).
+    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи, тарифа, журнала и
+    // настроек: данные платформы; страница настроек показывает ему только общие разделы).
     const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
     for (const p of paths)
       expect(
         p === "/admin/help/start" ||
           p === "/admin/billing" ||
           p === "/admin/log" ||
+          p === "/admin/settings" ||
           p.startsWith("/admin/v4-"),
         p,
       ).toBe(true);
     expect(paths).toContain("/admin/billing");
+    expect(paths).toContain("/admin/settings");
     const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
     // Журнал команды (данные платформы) — владельцу и администратору, не менеджеру.
