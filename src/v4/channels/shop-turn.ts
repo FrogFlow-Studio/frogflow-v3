@@ -4,7 +4,7 @@
  * становится. Голос и реакция заказ не создают.
  */
 
-import { WORD_TEXTS } from "./buyer-texts";
+import { CATALOG, WORD_TEXTS } from "./buyer-texts";
 import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
@@ -46,6 +46,7 @@ import {
   isCatalogWord,
   isGiftWord,
   isHumanCallWord,
+  isInviteWord,
   isPaidReport,
   isPromoWord,
   isPlusReply,
@@ -81,6 +82,12 @@ import {
 
 /** Модули тарифа магазина (tenant.modules). Нет объекта — всё включено (тесты хода). */
 export type ShopModules = Partial<Record<ModuleKey, boolean>> | undefined;
+
+/**
+ * «Пригласи друга» (095): имя бота для ссылки ref_<id> и процент скидки продавца
+ * (настройка v3 referral_discount_percent). Читается только когда нужен.
+ */
+export type ShopReferral = { botUsername?: string; percent: () => Promise<number> };
 export function moduleOn(mods: ShopModules, key: ModuleKey): boolean {
   return mods === undefined || mods[key] === true;
 }
@@ -744,6 +751,46 @@ async function rememberHuman(db: V4Db, botId: string, memory: ShopMemory): Promi
   });
 }
 
+function cardLang(lang: string): CardLang {
+  return lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
+}
+
+/** Процент скидки за приглашение: настройка продавца 1–100, иначе 10 (как v3). */
+async function referralPercent(referral: ShopReferral | undefined): Promise<number> {
+  const n = referral ? await referral.percent() : 10;
+  return Number.isInteger(n) && n >= 1 && n <= 100 ? n : 10;
+}
+
+/** «Пригласить друга» словами: своя ссылка ref_<telegram id> и сколько друзей пришло. */
+async function inviteTurn(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    memory: ShopMemory;
+    referral?: ShopReferral;
+  },
+): Promise<ShopTurnResult | null> {
+  const bot = input.referral?.botUsername?.replace(/^@/, "");
+  if (input.channel !== "telegram" || !bot || !/^\d{1,20}$/.test(input.chatId)) return null;
+  const buyerId = await buyerOf(db, input);
+  const stats = (
+    await db.call("referral_stats", { p_bot_id: input.botId, p_buyer_id: buyerId })
+  )[0];
+  const percent = await referralPercent(input.referral);
+  const l = cardLang(await spokenLang(db, input));
+  return show(input.channel, input.memory, {
+    screen: "catalog",
+    text: WORD_TEXTS.REF_LINK[l]
+      .replace("{link}", `https://t.me/${bot}?start=ref_${input.chatId}`)
+      .replace("{percent}", String(percent))
+      .replace("{came}", String(Number(stats?.came ?? 0)))
+      .replace("{bought}", String(Number(stats?.bought ?? 0))),
+    buttons: [],
+  });
+}
+
 function langKey(memory: ShopMemory): CardLang {
   const l = memory.draft.lang;
   return l === "kk" || l === "en" || l === "uz" ? l : "ru";
@@ -1025,6 +1072,7 @@ async function startPayload(
     memory: ShopMemory;
     payload: string;
     shop: Pick<CheckoutShop, "modules">;
+    referral?: ShopReferral;
   },
 ): Promise<ShopTurnResult | null> {
   const buyerId = input.memory.buyerId ?? (await buyerOf(db, input));
@@ -1037,13 +1085,23 @@ async function startPayload(
   if (ref && input.channel === "telegram" && ref[1] !== input.chatId) {
     // Реферальная программа — модуль referral: без него метка только источник.
     if (!moduleOn(input.shop.modules, "referral")) return null;
-    await db.call("save_referral_by_channel", {
+    const percent = await referralPercent(input.referral);
+    const rows = await db.call("referral_join", {
       p_bot_id: input.botId,
       p_friend_id: buyerId,
       p_channel: "telegram",
       p_external_id: ref[1],
+      p_percent: percent,
     });
-    return null;
+    const code = rows[0]?.referral_join;
+    // Не новый покупатель, своя ссылка или повтор — обычный /start.
+    if (typeof code !== "string" || !code) return null;
+    const l = cardLang(await spokenLang(db, input));
+    return show(input.channel, input.memory, {
+      screen: "catalog",
+      text: WORD_TEXTS.REF_WELCOME[l].replace("{code}", code).replace("{percent}", String(percent)),
+      buttons: [{ label: CATALOG[l], data: "cart" }],
+    });
   }
   const giveawayId = giveawayFromStart(input.payload);
   if (giveawayId) {
@@ -1136,6 +1194,8 @@ export async function shopTurn(
     secondStep?: SecondStep;
     /** Файл чека в Storage. В книгу пишется путь и хеш, не hex байтов. */
     saveProof?: SaveProof;
+    /** «Пригласи друга» (095): имя бота и процент продавца. */
+    referral?: ShopReferral;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
@@ -1311,6 +1371,10 @@ export async function shopTurn(
     if (isCatalogWord(text)) return catalog(db, input.botId, input.channel, memory);
     if (isLessonsWord(text)) return lessonsTurn(db, input, memory, { kind: "list" });
     if (isReorderWord(text)) return reorder(db, input, memory);
+    if (isInviteWord(text) && moduleOn(input.shop.modules, "referral")) {
+      const invite = await inviteTurn(db, input);
+      if (invite) return invite;
+    }
     const tagged = await byTag(db, input, memory, text);
     if (tagged) return tagged;
     if (memory.orderId) {

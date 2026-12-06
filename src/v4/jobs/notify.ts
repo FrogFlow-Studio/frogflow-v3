@@ -129,6 +129,13 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       .replace("{percent}", String(n.params.percent ?? ""))
       .replace("{until}", until)}`;
   }
+  if (n.kind === "referral_reward") {
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    if (!code) return null;
+    return T.referralReward[lang]
+      .replace("{code}", code)
+      .replace("{percent}", String(n.params.percent ?? ""));
+  }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
     return text ? `${T.sellerSays[lang]}: ${text}` : null;

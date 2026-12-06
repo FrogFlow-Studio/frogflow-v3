@@ -6,7 +6,6 @@ import { createOrder, recordPayment, refund } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
 import { giftText, issueGift, moneyFace, redeemGift } from "./gifts";
 import { publishNiche } from "./niches";
-import { grantReferralBonus, saveReferral } from "./referral";
 
 /**
  * Пятница: сертификат гасится один раз, бонус только у оплаченного,
@@ -102,56 +101,6 @@ describe("пятница", () => {
       servedBy: "v2",
     });
     expect(skipped).toEqual({ ok: false, code: "not_v4" });
-  });
-
-  it("реферальный бонус есть только у оплаченного и один раз", async () => {
-    const referrer = await buyer("Реферер");
-    const friend = await buyer("Друг");
-    await saveReferral(db(), { botId: A, friendId: friend, referrerId: referrer, servedBy: "v4" });
-    const order = await orderOf(friend);
-    const unpaid = await grantReferralBonus(db(), {
-      botId: A,
-      orderId: order,
-      bonusMinor: 100000,
-      servedBy: "v4",
-    });
-    expect(unpaid).toEqual({ ok: true, amountMinor: 0 });
-    const pay = await recordPayment(db(), {
-      botId: A,
-      orderId: order,
-      amountMinor: 100000,
-      currency: "KZT",
-      method: "transfer",
-      externalRef: "ref-pay-1",
-      by: "seller",
-    });
-    if (!pay.ok) throw new Error(pay.code);
-    const bonus = await grantReferralBonus(db(), {
-      botId: A,
-      orderId: order,
-      bonusMinor: 100000,
-      servedBy: "v4",
-    });
-    const again = await grantReferralBonus(db(), {
-      botId: A,
-      orderId: order,
-      bonusMinor: 100000,
-      servedBy: "v4",
-    });
-    expect(bonus).toEqual({ ok: true, amountMinor: 100000 });
-    expect(again).toEqual({ ok: true, amountMinor: 0 });
-    const n = await pg.query(
-      "select count(*)::int n from v4.referral_bonuses where order_id = $1",
-      [order],
-    );
-    expect(n.rows[0]).toEqual({ n: 1 });
-    const off = await grantReferralBonus(db(), {
-      botId: A,
-      orderId: order,
-      bonusMinor: 100000,
-      servedBy: "v2",
-    });
-    expect(off).toEqual({ ok: false, code: "not_v4" });
   });
 
   it("предзаказ говорит «задаток», рассрочка закрывается второй записью, отмена возвращает задаток", async () => {

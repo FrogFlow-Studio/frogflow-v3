@@ -21,6 +21,7 @@ import {
   type SaveProof,
   type SecondStep,
   type ShopMemory,
+  type ShopReferral,
   type ShopTap,
 } from "./shop-turn";
 
@@ -505,6 +506,8 @@ export async function runShopHook(
     loadPhoto?: () => Promise<Uint8Array | undefined>;
     /** Куда положить байты чека. Без этого в базе остаётся путь, файла в бакете нет. */
     saveProof?: SaveProof;
+    /** «Пригласи друга» (095): имя бота и процент продавца. */
+    referral?: ShopReferral;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   let { event } = input;
@@ -612,6 +615,7 @@ export async function runShopHook(
       ...(input.payLink ? { payLink: input.payLink } : {}),
       ...(input.secondStep ? { secondStep: input.secondStep } : {}),
       ...(input.saveProof ? { saveProof: input.saveProof } : {}),
+      ...(input.referral ? { referral: input.referral } : {}),
     });
     const saved = await saveMemory(db, {
       botId: input.botId,

@@ -18,6 +18,7 @@ import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
 import { secondStepOf } from "./zernio-second-step";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
+import type { ShopReferral } from "./shop-turn";
 import {
   buttonShop,
   runShopHook,
@@ -74,6 +75,18 @@ async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
   ]);
   const shop = buttonShop(tenant, v4, handover);
   return legal ? { ...shop, legal } : shop;
+}
+
+/** «Пригласи друга»: имя бота для ссылки и процент продавца (как v3, core/referrals). */
+function referralOf(ctx: TenantContext, tenant: Tenant): ShopReferral {
+  const botUsername = tenant.settings.telegram?.username;
+  return {
+    ...(botUsername ? { botUsername } : {}),
+    percent: async () => {
+      const { getSettingStrict } = await import("@/core/settings/settings");
+      return Number(await getSettingStrict(ctx, "referral_discount_percent"));
+    },
+  };
 }
 
 function telegramSend(
@@ -171,6 +184,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         payLink: await v4PayLinker(ctx),
         ...(loadPhoto ? { loadPhoto } : {}),
         saveProof: savePaymentProof,
+        ...(tenant.modules.referral ? { referral: referralOf(ctx, tenant) } : {}),
         ...(api
           ? {
               send: (message: CardPost) =>

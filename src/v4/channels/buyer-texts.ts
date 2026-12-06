@@ -564,6 +564,12 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Your promo code: {code} — {percent}% off one order until {until}.",
       uz: "Promokodingiz: {code} — {until} gacha bitta buyurtmaga {percent}% chegirma.",
     },
+    referralReward: {
+      ru: "🎁 Ваш друг получил свою покупку — спасибо, что пригласили! Ваш промокод: {code}, скидка {percent}% на один заказ.",
+      kk: "🎁 Досыңыз сатып алғанын алды — шақырғаныңызға рахмет! Промокодыңыз: {code}, бір тапсырысқа {percent}% жеңілдік.",
+      en: "🎁 Your friend has received their purchase — thanks for inviting them! Your promo code: {code}, {percent}% off one order.",
+      uz: "🎁 Do'stingiz xaridini oldi — taklif qilganingiz uchun rahmat! Promokodingiz: {code}, bitta buyurtmaga {percent}% chegirma.",
+    },
   } satisfies Record<string, L>,
   LOCALE: { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" } satisfies L,
 };
@@ -629,5 +635,17 @@ export const WORD_TEXTS = {
     kk: "🎁 Сертификатты сатушы қолданады — оған жібердім, ол осында жауап береді.",
     en: "🎁 The seller applies gift certificates — I've passed it on, they will reply here.",
     uz: "🎁 Sertifikatni sotuvchi qo'llaydi — unga uzatdim, u shu yerda javob beradi.",
+  },
+  REF_WELCOME: {
+    ru: "🎁 Вас пригласил друг. Ваш промокод {code} — скидка {percent}% на первый заказ: введите его на карточке заказа (кнопка «Промокод»).",
+    kk: "🎁 Сізді досыңыз шақырды. Промокодыңыз {code} — алғашқы тапсырысқа {percent}% жеңілдік: оны тапсырыс карточкасында енгізіңіз («Промокод» түймесі).",
+    en: "🎁 A friend invited you. Your promo code {code} gives {percent}% off your first order: enter it on the order card (the “Promo code” button).",
+    uz: "🎁 Sizni do'stingiz taklif qildi. Promokodingiz {code} — birinchi buyurtmaga {percent}% chegirma: uni buyurtma kartasida kiriting («Promokod» tugmasi).",
+  },
+  REF_LINK: {
+    ru: "Ваша ссылка для друзей: {link}\nДруг получит скидку {percent}% на первый заказ, а вы — промокод, когда он получит покупку.\nПо ссылке пришло: {came}, купили: {bought}.",
+    kk: "Достарыңызға арналған сілтеме: {link}\nДосыңыз алғашқы тапсырысқа {percent}% жеңілдік алады, ал сіз ол тапсырысын алған соң промокод аласыз.\nСілтемемен келгені: {came}, сатып алғаны: {bought}.",
+    en: "Your link for friends: {link}\nYour friend gets {percent}% off the first order, and you get a promo code once they receive their purchase.\nCame via your link: {came}, bought: {bought}.",
+    uz: "Do'stlaringiz uchun havola: {link}\nDo'stingiz birinchi buyurtmaga {percent}% chegirma oladi, siz esa u xaridini olganda promokod olasiz.\nHavola orqali keldi: {came}, sotib oldi: {bought}.",
   },
 } satisfies Record<string, L>;

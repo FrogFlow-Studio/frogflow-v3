@@ -134,6 +134,15 @@ export function isGiftWord(text: string): boolean {
   return t.length > 0 && t.length <= 80 && GIFT_WORD.test(t);
 }
 
+const INVITE_WORD =
+  /(?:^|\s)(?:реферал\w*|пригласить друга|пригласи друга|пригласить друзей|позвать друга|ссылка для друзей|досымды шақыру|достарды шақыру|invite (?:a )?friends?|referral\w*|do ?st\w* taklif\w*|taklif havola\w*)(?:\s|$)/;
+
+/** «Пригласить друга», «реферальная ссылка» (33.4): своя ссылка ref_<id> и сводка. */
+export function isInviteWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 80 && INVITE_WORD.test(t);
+}
+
 /** Слова для поиска товара: короткая реплика без шага оформления. */
 export function searchWords(text: string): string[] | null {
   const t = norm(text);
