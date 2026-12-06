@@ -16,7 +16,7 @@ The form accepts only cards of Russian banks. It will not accept a card from Kaz
 
 If the form charges in tenge (a .kz address) and a rate is set, the ruble price of a product without its own "Price for Russia" is calculated at that rate: the tenge price divided by the rate. The form then charges almost exactly the tenge price. Use Prodamus's rate, not the exchange rate.
 
-Under the amount the bot shows our hint on how to pay. You can set your own text in the "Your own payment instructions" field in the same Prodamus settings. In the form the buyer sees the product name and the order number. To stop buyers from changing the amount in the form, open "Settings" in your Prodamus cabinet, turn on "Payment only by direct link" and turn off the "Clear" button.
+Under the amount the bot shows our hint on how to pay. You can set your own text in the "Your own payment instructions" field in the same Prodamus settings. To stop buyers from changing the amount in the form, open "Settings" in your Prodamus cabinet, turn on "Payment only by direct link" and turn off the "Clear" button.
 
 ## Price in rubles for a product {#price}
 
