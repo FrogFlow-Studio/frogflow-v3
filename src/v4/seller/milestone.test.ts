@@ -504,6 +504,45 @@ describe("сделка, розыгрыш, блокировка", () => {
     expect(afterOrders.rows[0]!.n).toBe(beforeOrders.rows[0]!.n);
   });
 
+  it("один блок: заблокированный при переносе из v3 не видит каталог, блок панели видит ИИ, снятие снимает оба (090)", async () => {
+    await product("Для переноса", 700);
+    const sent: { text: string; buttons: string[] }[] = [];
+    const turn = (eventId: string, chatId: string) =>
+      runShopHook(db(), {
+        botId: A,
+        shop,
+        event: { eventId, channel: "telegram", chatId, tap: { kind: "start" } },
+        send: async (m) => {
+          sent.push({ text: m.text, buttons: m.buttons.map((b) => b.data) });
+          return { outcome: "sent", messageId: "m3" };
+        },
+      });
+    const first = await turn("mv-1", "moved-1");
+    const moved = first.memory.buyerId!;
+    // Так перенос (022) переносит блок v3: только поле buyers.blocked_at.
+    await pg.query("update v4.buyers set blocked_at = now(), blocked_by = 'v3' where id = $1", [
+      moved,
+    ]);
+    await turn("mv-2", "moved-1");
+    expect(sent.at(-1)!.buttons).toEqual(["human"]);
+    expect(sent.at(-1)!.text).not.toMatch(/1\//);
+    await db().call("unblock_buyer", { p_bot_id: A, p_buyer_id: moved, p_by: "admin:anna" });
+    await turn("mv-3", "moved-1");
+    expect(sent.at(-1)!.text).toMatch(/1\//);
+    // Блок из панели виден и ИИ-продавцу (agent_buyer_state смотрит buyers.blocked_at).
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: moved,
+      p_reason: "спам",
+      p_by: "admin:anna",
+    });
+    const state = await pg.query<{ s: { blocked: boolean } }>(
+      "select v4.agent_buyer_state($1, $2) s",
+      [A, moved],
+    );
+    expect(state.rows[0]!.s.blocked).toBe(true);
+  });
+
   it("блок действует на кнопках и словах, не только на /start; «написать продавцу» открыта", async () => {
     await product("Кнопочный", 900);
     const sent: { text: string; buttons: string[] }[] = [];

@@ -318,7 +318,12 @@ describe("среда: заказ из вебхука", () => {
     expect(card.state).toBe("ready");
     if (card.state !== "ready") return;
     expect(card.text).toContain(`Заказы: ${mine.rows[0]!.n}`);
-    await db().call("block_buyer", { p_bot_id: A, p_buyer_id: buyerId, p_by: "karim" });
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyerId,
+      p_reason: "спам",
+      p_by: "karim",
+    });
     const blocked = await loadV4BuyerCard(ctx, { telegramId: "d1", lang: "ru" }, db());
     expect(blocked.state).toBe("ready");
     if (blocked.state === "ready") expect(blocked.text).toContain(`Заказы: ${mine.rows[0]!.n}`);

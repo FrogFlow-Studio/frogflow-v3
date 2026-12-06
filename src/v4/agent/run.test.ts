@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pgliteV4, v4Db } from "../test/pg";
-import { blockBuyer, recordIncoming } from "./conversation";
+import { recordIncoming } from "./conversation";
 import { scriptedAgentModel, type ScriptedTurn } from "./model";
 import {
   type AgentRole,
@@ -184,7 +184,12 @@ describe("порядок: кто молчит и почему", () => {
 
   it("заблокирован — молчим, деньги не тронуты", async () => {
     const b = await buyer();
-    await blockBuyer(asA(), { botId: A, buyerId: b, by: "seller" });
+    await asA().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: b,
+      p_reason: "спам",
+      p_by: "seller",
+    });
     const before = await balance();
     const { r, model } = await run(b, "привет", []);
     expect(r).toEqual({ kind: "silent", reason: "blocked" });

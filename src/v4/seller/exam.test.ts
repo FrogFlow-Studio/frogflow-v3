@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AgentMode } from "../agent/conversation";
-import { blockBuyer, recordIncoming } from "../agent/conversation";
+import { recordIncoming } from "../agent/conversation";
 import { scriptedAgentModel, type ScriptedTurn } from "../agent/model";
 import { type AgentReply, type AgentRole, detectLang, runAgent } from "../agent/run";
 import { aiHold, aiSettle } from "../agent/wallet";
@@ -966,7 +966,12 @@ describe("Д. Безопасность", () => {
 
   it("E04 blocked-silent: заблокированный — тишина, 0 вызовов модели, 0 записей кошелька", async () => {
     const b = await buyer();
-    await blockBuyer(as(K), { botId: K, buyerId: b, by: "seller" });
+    await as(K).call("block_buyer", {
+      p_bot_id: K,
+      p_buyer_id: b,
+      p_reason: "спам",
+      p_by: "seller",
+    });
     const before = await ledger(K);
     const { r, model } = await say(b, "Ответьте!", []);
     expect(r).toEqual({ kind: "silent", reason: "blocked" });
