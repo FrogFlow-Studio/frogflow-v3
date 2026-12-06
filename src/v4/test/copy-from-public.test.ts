@@ -53,6 +53,7 @@ beforeAll(async () => {
       product_id uuid, product_variant_id uuid, bot_id uuid);
     create table public.vip_tariffs (id uuid primary key, bot_id uuid, name text, price numeric, currency text,
       duration_days integer, duration_minutes integer, is_active boolean);
+    create table public.app_settings (bot_id uuid, key text, value text);
     create table public.vip_subscriptions (id uuid primary key default gen_random_uuid(), bot_id uuid,
       telegram_id bigint, first_name text, last_name text, tariff_id uuid, status text,
       started_at timestamptz, expires_at timestamptz, created_at timestamptz default now());
@@ -121,6 +122,10 @@ beforeAll(async () => {
   await pg.query(
     "insert into public.vip_tariffs values ($1, $2, 'VIP-клуб', 5000, 'KZT', 30, null, true)",
     [T1, BOT],
+  );
+  await pg.query(
+    "insert into public.app_settings values ($1, 'vip_group_id', ' -1001234567890 '), ($2, 'vip_group_id', '-100999')",
+    [BOT, OTHER],
   );
   await pg.query(
     `insert into public.vip_subscriptions (bot_id, telegram_id, first_name, tariff_id, status, started_at, expires_at) values
@@ -246,6 +251,18 @@ describe("copy_from_public", () => {
       { external_id: "555", ends_in_days: 20 },
       { external_id: "777", ends_in_days: 25 },
     ]);
+  });
+
+  it("VIP: группа VIP — чат клуба (дальше её ведёт основной бот), в отчёте club_chat", async () => {
+    const r = await copy();
+    expect((r as unknown as { club_chat: string }).club_chat).toBe("-1001234567890");
+    const chats = (
+      await pg.query<{ club_chat_id: string | null }>(
+        "select club_chat_id from v4.products where bot_id = $1 and kind = 'club'",
+        [BOT],
+      )
+    ).rows;
+    expect(chats).toEqual([{ club_chat_id: "-1001234567890" }]);
   });
 
   it("переписка и аккаунт Zernio переносятся в канал покупателя (нужны для выдачи в Direct)", async () => {

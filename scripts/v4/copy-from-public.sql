@@ -13,7 +13,8 @@
 --   (баланс на момент переноса; после переезда баллы ведёт только v4);
 --   товары и варианты (id те же) с описанием, фото, видом (физический / цифровой) и
 --   остатком склада; цены по странам, файлы по языкам; реквизиты оплаты;
---   VIP-тариф — товар-клуб, активные подписки — доступ до их срока;
+--   VIP-тариф — товар-клуб с чатом группы VIP, активные подписки — доступ до их срока
+--   (основной бот магазина должен быть админом группы: он выдаёт ссылки и выводит);
 --   выданные заказы — доступ к купленному (для кабинета «потерял файл»);
 --   счётчик номеров заказов — с последнего номера v3, чтобы номера не повторились.
 -- Валюта магазина — валюта большинства его товаров (у Копилки KZT); товары и тарифы в
@@ -192,6 +193,16 @@ begin
     returning 1
   ) select count(*) into n_clubs from ins;
 
+  -- Группа VIP — чат клуба (решение Якова 06.12: подписчиков VIP переносим в клуб v4).
+  -- Дальше ссылки и выход из группы ведёт основной бот магазина: его нужно сделать
+  -- админом этой группы (в отчёте club_chat — что проверить).
+  update v4.products v set club_chat_id = g.value
+  from (select btrim(a.value) as value from public.app_settings a
+        where a.bot_id = p_bot_id and a.key = 'vip_group_id' and btrim(coalesce(a.value, '')) <> '') g
+  where v.bot_id = p_bot_id and v.kind = 'club' and v.parent_id is null
+    and coalesce(v.club_chat_id, '') = ''
+    and v.id in (select t.id from public.vip_tariffs t where t.bot_id = p_bot_id);
+
   -- Участники VIP живут в отдельном боте и часто не покупатели основного: заводим покупателя по Telegram.
   insert into v4.buyers (id, bot_id, name)
   select distinct on (s2.telegram_id) (md5('v4buyer:' || p_bot_id || ':tg_' || s2.telegram_id))::uuid, p_bot_id,
@@ -246,6 +257,8 @@ begin
       'payment_methods', n_methods, 'clubs', n_clubs, 'club_access', n_club_access,
       'file_access', n_file_access, 'stock', n_stock),
     'currency', cur,
+    'club_chat', (select max(v.club_chat_id) from v4.products v
+                  where v.bot_id = p_bot_id and v.kind = 'club' and v.club_chat_id is not null),
     'order_counter', (select last_no from v4.order_counters where bot_id = p_bot_id),
     'not_copied', jsonb_build_object(
       'open_orders', (select count(*) from public.orders o where o.bot_id = p_bot_id
