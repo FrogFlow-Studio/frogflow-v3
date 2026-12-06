@@ -286,7 +286,6 @@ export function submitReceipt(
   });
 }
 
-
 export function decideReceipt(
   db: V4Db,
   input: {
