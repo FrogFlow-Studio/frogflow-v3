@@ -10,26 +10,26 @@ test("меню оператора: рабочие области и контек
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/operator$/);
   const nav = page.getByRole("navigation", { name: "Рабочие области" });
-  await nav.getByRole("link", { name: "Продажи и деньги", exact: true }).click();
+  await nav.getByRole("link", { name: "Деньги платформы", exact: true }).click();
   if (info.project.name === "phone") {
     await page
       .getByRole("combobox", { name: "Раздел рабочей области", exact: true })
       .selectOption("/operator/revenue");
   } else {
     await page
-      .getByRole("navigation", { name: "Продажи и деньги" })
+      .getByRole("navigation", { name: "Деньги платформы" })
       .getByRole("link", { name: "Выручка", exact: true })
       .click();
   }
   await expect(page).toHaveURL(/\/operator\/revenue$/);
-  await nav.getByRole("link", { name: "Внимание", exact: true }).click();
+  await nav.getByRole("link", { name: "Пульт", exact: true }).click();
   if (info.project.name === "phone") {
     await page
       .getByRole("combobox", { name: "Раздел рабочей области", exact: true })
       .selectOption("/operator/crons");
   } else {
     await page
-      .getByRole("navigation", { name: "Внимание" })
+      .getByRole("navigation", { name: "Пульт" })
       .getByRole("link", { name: "Кроны", exact: true })
       .click();
   }
