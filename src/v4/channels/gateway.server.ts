@@ -62,6 +62,7 @@ export async function applyVerifiedGateway(
     amountMinor: facts.amountMinor,
     currency: facts.currency,
     externalRef: facts.externalRef,
+    ...(facts.note ? { note: facts.note } : {}),
     by: kind,
   });
   if (!result.ok) {

@@ -88,6 +88,7 @@ export function recordGatewayPayment(
     amountMinor: number;
     currency: string;
     externalRef: string;
+    note?: string;
     by: string;
   },
 ): Promise<V4Result<PaymentOutcome>> {
@@ -98,6 +99,7 @@ export function recordGatewayPayment(
     currency: input.currency,
     method: input.gateway,
     externalRef: input.externalRef,
+    ...(input.note ? { note: input.note } : {}),
     by: input.by,
   });
 }

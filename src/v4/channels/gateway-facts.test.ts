@@ -272,7 +272,8 @@ describe("книга не получает неоплаченное", () => {
     expect(facts).toMatchObject({
       currency: "KZT",
       amountMinor: 50_000,
-      externalRef: "511700 картой RUB",
+      externalRef: "511700",
+      note: "картой RUB",
     });
     expect(
       await applyVerifiedGateway(db(), SHOP, "prodamus", {
@@ -289,6 +290,11 @@ describe("книга не получает неоплаченное", () => {
       [SHOP],
     );
     expect(mismatch.rows[0]!.n).toBe(0);
+    const row = await pg.query<{ currency: string; note: string }>(
+      "select currency, note from v4.ledger where bot_id = $1 and method = 'prodamus' and external_ref = '511700'",
+      [SHOP],
+    );
+    expect(row.rows).toEqual([{ currency: "KZT", note: "картой RUB" }]);
   });
 
   it("Продамус без номера платежа не сливается с прошлой оплатой: книга пуста, дело продавцу (12.4)", async () => {

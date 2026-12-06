@@ -13,6 +13,8 @@ export type V4Paid = {
   amountMinor: number;
   currency: string;
   externalRef: string;
+  /** Пометка в книгу: валюта карты, если она не валюта формы (Продамус). */
+  note?: string;
 };
 
 function uuid(v: unknown): string | null {
@@ -91,19 +93,14 @@ function prodamus(payload: unknown): V4Paid | null {
   // карта РФ: currency=rub). Валюта платежа — валюта формы, карта — пометкой (13.7).
   const form = String(n.form_currency ?? "").toUpperCase();
   const card = String(n.currency ?? "").toUpperCase();
-  const ref =
-    paymentNo == null
-      ? null
-      : card && form && card !== form
-        ? `${paymentNo} картой ${card}`
-        : paymentNo;
-  return paid(
+  const facts = paid(
     // Свой order_id формы Продамус возвращает как order_num; у заказа v4 это uuid.
     uuid(n.v4_order_id) ?? uuid(n.order_num),
     minorFromMajor(n.sum),
     form || card,
-    ref,
+    paymentNo,
   );
+  return facts && card && form && card !== form ? { ...facts, note: `картой ${card}` } : facts;
 }
 
 function kaspi(payload: unknown): V4Paid | null {
