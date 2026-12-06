@@ -4,6 +4,9 @@ import type { SendOutcome } from "../core/cases/cases";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CardButton, InstagramChannel } from "./channel";
 import { acceptComment, noteExternalDm, onDirectMessage, runCommentSends } from "./comments";
+import type { CheckoutShop } from "./checkout-card";
+import { runShopHook } from "./shop-hook";
+import { isPlusReply } from "./words";
 
 /**
  * Comment-to-DM v4 на настоящем Postgres (PGlite) и подставном канале.
@@ -274,6 +277,43 @@ describe("«+» в Direct → карточка с кнопкой, один ра�
     ]);
     expect(await onDirectMessage(asA(), ch, input)).toEqual({ handled: false });
     expect(sent).toHaveLength(1);
+  });
+
+  it("карточку забирает только согласие: вопрос в Direct идёт в обычный ход", async () => {
+    const c = await dmSent();
+    const commenter = `u${seq}`;
+    await pg.query("update v4.comments set dm_sent_at = now() where id = $1", [c.commentId]);
+    const { ch, sent } = fakeChannel();
+    const shop: CheckoutShop = {
+      physical: false,
+      flowers: false,
+      countries: [],
+      payMethods: [],
+      zones: [],
+      dates: [],
+      minDate: "2026-12-20",
+    };
+    const say = (eventId: string, text: string) =>
+      runShopHook(asA(), {
+        botId: A,
+        shop,
+        direct: ch,
+        conversation: { conversationId: "igsid", accountId: "acc" },
+        event: { eventId, channel: "instagram", chatId: commenter, tap: { kind: "text", text } },
+      });
+    await say("plus-q", "а сколько стоит доставка?");
+    expect(sent.filter((s) => s.kind === "card")).toEqual([]);
+    expect((await statusOf(c.commentId)).card_status).toBe("awaiting_plus");
+    await say("plus-yes", "+");
+    expect(sent.filter((s) => s.kind === "card")).toHaveLength(1);
+    expect((await statusOf(c.commentId)).card_status).toBe("sent");
+  });
+
+  it("согласие на четырёх языках — да; вопрос и длинный текст — нет", () => {
+    for (const t of ["+", "++", "+ хочу", "да", "Хочу!", "иә", "yes please", "ha", "xohlayman"])
+      expect(isPlusReply(t), t).toBe(true);
+    for (const t of ["сколько стоит?", "нет", "не надо", "а доставка есть", "1", "-"])
+      expect(isPlusReply(t), t).toBe(false);
   });
 
   it("два «+» одновременно — карточка одна", async () => {

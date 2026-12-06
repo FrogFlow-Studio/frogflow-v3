@@ -91,6 +91,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/v4/cron/comments",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/v4/cron/vip-count",
       "schedule": "40 2 * * *"
     }

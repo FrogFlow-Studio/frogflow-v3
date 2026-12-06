@@ -12,6 +12,7 @@ import { payLane } from "../core/served-by";
 import { touchBuyer } from "../core/platform";
 import type { InstagramChannel } from "./channel";
 import { onDirectMessage } from "./comments";
+import { isPlusReply } from "./words";
 import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./card";
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
 import { emptyMemory, shopTurn, type PayLinker, type ShopMemory, type ShopTap } from "./shop-turn";
@@ -465,6 +466,7 @@ export async function runShopHook(
     if (
       event.channel === "instagram" &&
       event.tap.kind === "text" &&
+      isPlusReply(event.tap.text) &&
       input.direct &&
       conversationId
     ) {

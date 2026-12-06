@@ -34,6 +34,7 @@ export const V4_CRON_JOBS = [
   "notify-digest",
   "vip-count",
   "morning",
+  "comments",
 ] as const;
 export type V4CronJob = (typeof V4_CRON_JOBS)[number];
 export const isV4CronJob = (j: string): j is V4CronJob =>
@@ -68,6 +69,8 @@ export type V4CronDeps = {
    * (zernio_in, v4/channels/zernio-queue). Нет — такие задачи ждут.
    */
   inbound?: (botId: string, payload: unknown) => Promise<unknown>;
+  /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
+  instagram?: (accountId: string) => import("../channels/channel").InstagramChannel;
   budgetMs?: number;
   now?: () => number;
 };
@@ -215,6 +218,23 @@ export async function runV4Cron(
       else counted++;
     }
     return { shops: deps.botIds.length, counted, missed };
+  }
+  if (job === "comments") {
+    // Comment-to-DM (006/008): ответ под комментарием и первое сообщение в Direct.
+    // Магазин не в списке v4 или без единственного аккаунта Instagram — отправки
+    // нет («failed»), а не «могло дойти».
+    const { runCommentSends } = await import("../channels/comments");
+    const { zernioInstagram } = await import("../channels/zernio.server");
+    const stats = await runCommentSends(
+      deps.db,
+      (botId) => {
+        const account = shops.get(botId)?.zernio.instagram;
+        if (!account) return null;
+        return deps.instagram ? deps.instagram(account) : zernioInstagram(account);
+      },
+      { ...(deps.now ? { now: () => new Date(deps.now!()) } : {}), budgetMs: deps.budgetMs },
+    );
+    return { shops: shops.size, ...stats };
   }
   if (job === "morning") {
     // Утренняя сводка продавцу (056): после 9:00 по поясу магазина, раз в день.

@@ -192,3 +192,17 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
     uz: "№{no} buyurtma cheki sotuvchida tekshirilmoqda — tasdiqlangandan keyin material shu yerga keladi.",
   },
 };
+
+/**
+ * Согласие на карточку после комментария (вторая ступень Direct): «+», «да»,
+ * «хочу», «давай» и такие же короткие ответы на четырёх языках. Карточку забирает
+ * только согласие: вопрос, жалоба или другая реплика уходит в обычный ход магазина.
+ */
+const PLUS_WORDS =
+  /^(?:да|ага|хочу|давай|давайте|можно|конечно|ок|окей|иә|ия|әрине|қалаймын|болады|yes|yeah|yep|ok|okay|sure|please|ha|xa|mayli|albatta|xohlayman)(?:\s+(?:пожалуйста|please|рахмет|спасибо))?$/;
+export function isPlusReply(text: string): boolean {
+  const raw = text.trim();
+  if (/^\+{1,5}$/.test(raw)) return true;
+  if (/^\+\s*\S{0,12}$/u.test(raw) && raw.length <= 14) return true;
+  return PLUS_WORDS.test(norm(raw));
+}

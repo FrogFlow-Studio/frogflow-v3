@@ -29,7 +29,15 @@ describe("отложенное до отдельного да", () => {
       .filter((p) => p.startsWith("/api/v4/cron/"))
       .map((p) => p.slice("/api/v4/cron/".length))
       .sort();
-    expect(v4Crons).toEqual(["jobs", "morning", "notify-digest", "notify-now", "tick", "vip-count"]);
+    expect(v4Crons).toEqual([
+      "comments",
+      "jobs",
+      "morning",
+      "notify-digest",
+      "notify-now",
+      "tick",
+      "vip-count",
+    ]);
     const git = JSON.parse(vercel).git.deploymentEnabled as Record<string, boolean>;
     expect(git["**"]).toBe(false);
     expect(git.master).toBe(true);

@@ -718,7 +718,15 @@ describe("проверка недели", () => {
       .filter((p) => p.startsWith("/api/v4/cron/"))
       .map((p) => p.slice("/api/v4/cron/".length))
       .sort();
-    expect(v4Crons).toEqual(["jobs", "morning", "notify-digest", "notify-now", "tick", "vip-count"]);
+    expect(v4Crons).toEqual([
+      "comments",
+      "jobs",
+      "morning",
+      "notify-digest",
+      "notify-now",
+      "tick",
+      "vip-count",
+    ]);
     expect(vercel).toContain('"/api/cron/broadcast"');
     expect(servedByWritable("v4")).toBe(false);
     expect(servedByWritable("v2")).toBe(true);
