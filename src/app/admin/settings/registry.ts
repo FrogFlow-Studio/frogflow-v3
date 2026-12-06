@@ -515,7 +515,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     ownerOnly: true,
     wide: true,
   }),
-  E({ id: "takeout", theme: "advanced", title: "takeout.title", ownerOnly: true }),
+  E({ id: "takeout", theme: "advanced", title: "takeout.title", ownerOnly: true, v4: true }),
   E({ id: "delete", theme: "advanced", title: "deletion.title", ownerOnly: true, wide: true }),
 ];
 

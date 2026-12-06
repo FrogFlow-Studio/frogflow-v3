@@ -22,6 +22,8 @@ import {
 const adminOwner = async () => (await import("@/app/auth/guards.server")).requireAdminRole("owner");
 
 /** Настройки магазина — владельцу и администратору; тариф, платежи, команда и удаление — только владельцу. */
+const adminOwnerV4 = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("owner", { v4: true });
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
 
 /**
@@ -232,7 +234,8 @@ export const requestModuleFn = createServerFn({ method: "POST" })
  * в архиве контакты покупателей. Сам архив собирает /api/takeout/<магазин>.
  */
 export const takeoutLinkFn = createServerFn({ method: "POST" }).handler(async () => {
-  const ctx = await adminOwner();
+  // Магазин v4 тоже забирает свои данные: архив кладёт и заказы v4 (v4/*.csv).
+  const ctx = await adminOwnerV4();
   const [{ env }, { takeoutLink }] = await Promise.all([
     import("@/config/env"),
     import("@/core/export/takeout"),

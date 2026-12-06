@@ -148,7 +148,7 @@ const OWNER_ONLY = new Set([
   "api-key.functions.ts:revokeApiKeyFn",
 ]);
 const OWNER_GATE =
-  /requireAdminRole\("owner"(?:\)|, \{ v4: true \}\))|adminOwner\(\)|, "owner"(?:\)|, \{ v4: true \}\))|\bowner\(\)/;
+  /requireAdminRole\("owner"(?:\)|, \{ v4: true \}\))|adminOwner(?:V4)?\(\)|, "owner"(?:\)|, \{ v4: true \}\))|\bowner\(\)/;
 const ADMIN_GATE =
   /requireAdminRole\("admin"(?:\)|, \{ v4: true \}\))|adminLevel(?:V4)?\(\)|, "admin"\)|moduleAdmin\("admin"\)/;
 

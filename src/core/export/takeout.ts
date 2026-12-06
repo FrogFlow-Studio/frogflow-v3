@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { allDataZip } from "./export";
+import type { ZipEntry } from "./zip";
 
 /**
  * «Забрать мои данные»: архив магазина по подписанной ссылке на 24 часа.
@@ -77,10 +78,18 @@ export const TAKEOUT_README = [
   "В архиве только данные вашего магазина.",
 ].join("\n");
 
+export const TAKEOUT_README_V4 = [
+  "",
+  "v4/orders.csv, v4/buyers.csv — заказы и покупатели новой версии платформы (v4).",
+  "Файлы в корне — данные магазина до перехода на v4.",
+].join("\n");
+
 /** Архив: CSV заказов, позиций, покупателей, каталога (постранично) и настройки. */
 export async function takeoutZip(
   ctx: TenantContext,
   now = new Date(),
+  /** Файлы новой платформы (магазин v4): v4/orders.csv, v4/buyers.csv. */
+  v4Files: ZipEntry[] = [],
 ): Promise<{ zip: Buffer; counts: Record<string, number> }> {
   const settings = {
     name: ctx.tenant.name,
@@ -90,6 +99,10 @@ export async function takeoutZip(
   };
   return allDataZip(ctx, now, [
     { name: "settings.json", data: JSON.stringify(settings, null, 2) },
-    { name: "README.txt", data: TAKEOUT_README },
+    {
+      name: "README.txt",
+      data: v4Files.length ? `${TAKEOUT_README}\n${TAKEOUT_README_V4}` : TAKEOUT_README,
+    },
+    ...v4Files,
   ]);
 }

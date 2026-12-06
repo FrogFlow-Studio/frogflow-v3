@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordPayment } from "@/v4/core/money/money";
 import { placeOrder, saveProduct, touchBuyer } from "@/v4/core/platform";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
-import { v4BuyersCsv, v4OrdersCsv } from "./v4-export.server";
+import { v4BuyersCsv, v4OrdersCsv, v4TakeoutFiles } from "./v4-export.server";
 
 /**
  * Выгрузка v4 в Excel (046): все заказы по страницам без потерь и повторов (страница 2
@@ -114,5 +114,19 @@ describe("выгрузка v4 в Excel", () => {
       to: null,
     });
     expect(other.count).toBe(0);
+  });
+
+  it("«Забрать мои данные»: заказы и покупатели v4 в архиве; нет магазина в v4 — пусто", async () => {
+    const files = await v4TakeoutFiles(pgliteV4(pg, { botId: A }), {
+      botId: A,
+      tz: TZ,
+      lang: "ru",
+    });
+    expect(files.map((f) => f.name)).toEqual(["v4/orders.csv", "v4/buyers.csv"]);
+    expect(files[0]!.data.split("\n").filter(Boolean)).toHaveLength(6);
+    const none = "cccccccc-0000-4000-8000-0000000046c1";
+    expect(
+      await v4TakeoutFiles(pgliteV4(pg, { botId: none }), { botId: none, tz: TZ, lang: "ru" }),
+    ).toEqual([]);
   });
 });

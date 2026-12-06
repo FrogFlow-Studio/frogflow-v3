@@ -195,7 +195,7 @@ describe("поиск и «изменено недавно»", () => {
 });
 
 describe("настройки магазина на v4", () => {
-  it("только общие для обеих версий разделы: каналы, команда, выдача, документы, шлюзы", async () => {
+  it("только общие для обеих версий разделы: каналы, команда, выдача, документы, шлюзы, архив данных", async () => {
     const { entryVisible: visible, SETTINGS_REGISTRY: all } = await import("./registry");
     const modules = new Proxy({}, { get: () => true }) as Record<string, boolean>;
     const shown = all
@@ -215,6 +215,7 @@ describe("настройки магазина на v4", () => {
         "robokassa",
         "shop",
         "stripe",
+        "takeout",
         "team",
         "telegram",
         "zones",
