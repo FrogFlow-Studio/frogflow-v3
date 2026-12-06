@@ -15,7 +15,11 @@ import { serverFailure } from "@/lib/server-failure";
  * подключён»: вебхук отвечает 503 (площадка повторит позже), оператор видит сбой.
  * Пустотой («допродаж нет», «уроков нет») это не маскируется.
  */
-export const V4_NOT_READY = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
+export const V4_NOT_READY =
+  /schema must be one of|PGRST106|PGRST202|Could not find the function|v4:shop_not_ready/i;
+
+/** Магазина нет в схеме v4 (не перенесён), а флаг уже стоит (097, разбор 4.9): как «не подключена». */
+export const V4_SHOP_NOT_READY = "v4:shop_not_ready";
 
 export const v4NotReady = (e: unknown): boolean =>
   e instanceof Error && V4_NOT_READY.test(e.message);
@@ -180,7 +184,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
  * «v4 не подключена» (503 у вебхука, сбой у оператора), а не 500 посреди хода покупателя.
  * Новая миграция: номер здесь и `select v4.bump_schema(<номер>);` в её конце.
  */
-export const V4_SCHEMA = 96;
+export const V4_SCHEMA = 97;
 
 const SCHEMA_TTL_MS = 5 * 60_000;
 let schemaOkUntil = 0;

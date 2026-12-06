@@ -7,7 +7,7 @@
 import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
 import { claimInbound } from "../core/depth";
-import type { V4Db } from "../core/db";
+import { V4_SHOP_NOT_READY, type V4Db } from "../core/db";
 import { touchBuyer } from "../core/platform";
 import type { InstagramChannel } from "./channel";
 import { onDirectMessage } from "./comments";
@@ -102,10 +102,13 @@ export type HandoverFacts = {
 export async function v4ShopFacts(db: V4Db, botId: string): Promise<V4ShopFacts> {
   const rows = await db.call("shop_checkout", { p_bot_id: botId });
   const raw = (rows[0]?.shop_checkout ?? {}) as {
+    ready?: unknown;
     methods?: { kind?: unknown; country?: unknown }[];
     home?: unknown;
     physical?: unknown;
   };
+  // Строки магазина в v4 нет: до первой записи покупателя — «не подключена» (097, 4.9).
+  if (raw.ready === false) throw new Error(V4_SHOP_NOT_READY);
   return {
     methods: (raw.methods ?? [])
       .filter((m) => typeof m.kind === "string")
