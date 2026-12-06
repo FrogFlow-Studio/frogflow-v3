@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/errors";
 import { readCapped } from "@/lib/read-capped";
 import { telegramApi } from "@/channels/telegram/api";
 import { serverFailure } from "@/lib/server-failure";
@@ -12,7 +13,7 @@ import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, V4_NOT_READY, type RpcClient } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
-import { sellerChatTurn } from "./seller-chat";
+import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
 import { secondStepOf } from "./zernio-second-step";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
@@ -122,30 +123,34 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       const text =
         tap === ASSISTANT_YES ? "yes" : tap === ASSISTANT_NO ? "no" : (u.message?.text ?? null);
       const lang = String(st.admin_locale ?? "ru");
-      let confirm = false;
-      const answer = await sellerChatTurn(db(botId), {
-        botId,
-        text,
-        lang,
-        assistant: (asked) =>
-          sellerAssistant({
-            botId,
-            text: asked,
-            lang,
-            chat: from,
-            owner: String(tenant.ownerTelegramId ?? "") === from,
-            courses: Boolean(tenant.modules?.courses),
-          }).then((r) => {
-            confirm = Boolean(r?.confirm);
-            return r?.text ?? null;
-          }),
-      });
-      if (send)
-        await sendOnce(send, {
-          chatId: from,
-          text: answer,
-          buttons: confirm ? assistantButtons(lang) : [],
+      // Повтор того же апдейта — ни второй подсказки, ни второго вызова помощника (4.11).
+      await sellerOnce(db(botId), botId, String(id), async () => {
+        let confirm = false;
+        const answer = await sellerChatTurn(db(botId), {
+          botId,
+          text,
+          lang,
+          assistant: (asked) =>
+            sellerAssistant({
+              botId,
+              text: asked,
+              lang,
+              chat: from,
+              owner: String(tenant.ownerTelegramId ?? "") === from,
+              courses: Boolean(tenant.modules?.courses),
+            }).then((r) => {
+              confirm = Boolean(r?.confirm);
+              return r?.text ?? null;
+            }),
         });
+        // Обрыв отправки мог дойти: отметку апдейта не снимаем, только в журнал.
+        if (send)
+          await sendOnce(send, {
+            chatId: from,
+            text: answer,
+            buttons: confirm ? assistantButtons(lang) : [],
+          }).catch((e: unknown) => reportError(e, { where: "v4:seller-chat:send", botId }));
+      });
       return { kind: "silent" as const, reason: "seller" };
     }
     const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0]);
