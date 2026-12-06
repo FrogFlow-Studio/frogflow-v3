@@ -13,6 +13,7 @@ import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt"
 import { v4PayLinker } from "./pay-link.server";
 import { sellerChatTurn } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
+import { secondStepOf } from "./zernio-second-step";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
 import {
   buttonShop,
@@ -21,6 +22,7 @@ import {
   telegramShopEvent,
   v4ShopFacts,
   zernioAttachment,
+  zernioAutomationEvent,
   zernioOutgoing,
   zernioSellerEvent,
   zernioShopEvent,
@@ -302,7 +304,9 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
   // Продавец ответил руками: бот этого покупателя на время замолкает (ничего не шлёт).
   // Остальное исходящее (наши ответы, сценарии Zernio) пропускаем.
   if (zernioOutgoing(body)) {
-    const seller = zernioSellerEvent(body);
+    // Сообщение правила Zernio по комментарию — запоминаем правило («+» получит
+    // его вторую ступень); ответ продавца руками — бот замолкает.
+    const seller = zernioAutomationEvent(body) ?? zernioSellerEvent(body);
     if (!seller) return { kind: "ignore" as const };
     if (tenant.id !== botId) throw new Error("v4 not connected");
     const { tenantContext } = await import("@/core/tenant/resolve.server");
@@ -350,6 +354,14 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         ...(photoUrl ? { loadPhoto: () => fetchPhoto(photoUrl) } : {}),
         ...(shopEvent.channel === "instagram" && accountId
           ? { direct: zernioInstagram(accountId) }
+          : {}),
+        ...(shopEvent.channel === "instagram"
+          ? {
+              secondStep: async (automationId: string) => {
+                const { getAutomationsMeta } = await import("@/channels/zernio/automations.server");
+                return secondStepOf((await getAutomationsMeta(ctx))[automationId]);
+              },
+            }
           : {}),
         ...(conversationId && accountId
           ? {

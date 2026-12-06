@@ -497,6 +497,11 @@ function v4AdminNav(shop: NavShop): AdminNav {
   const promos: NavItem = { to: "/admin/v4-promos", label: "nav.v4Promos" };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
+  // Правила комментариев Instagram: DM шлёт автоматизация Zernio, вторую ступень — v4.
+  const instagram: NavItem | false = shop.modules.instagram === true && {
+    to: "/admin/instagram",
+    label: "nav.instagram",
+  };
   // Оплата тарифа — данные платформы, открыта и магазину на v4; видит только владелец.
   const billing: NavItem | false = shop.role === "owner" && {
     to: "/admin/billing",
@@ -521,7 +526,11 @@ function v4AdminNav(shop: NavShop): AdminNav {
       { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
       { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
       { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
-      { id: "v4-growth", label: "nav.v4Growth", items: [growth, promos] },
+      {
+        id: "v4-growth",
+        label: "nav.v4Growth",
+        items: compact<NavItem>([growth, promos, instagram]),
+      },
       {
         id: "v4-settings",
         label: "nav.v4Settings",

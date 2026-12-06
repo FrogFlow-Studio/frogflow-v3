@@ -65,6 +65,8 @@ describe("меню магазина v4", () => {
           p === "/admin/billing" ||
           p === "/admin/log" ||
           p === "/admin/settings" ||
+          // Правила комментариев: DM шлёт Zernio, «+» отвечает v4 (решение 06.12).
+          p === "/admin/instagram" ||
           p.startsWith("/admin/v4-"),
         p,
       ).toBe(true);

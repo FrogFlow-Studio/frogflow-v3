@@ -9,9 +9,22 @@ import { buttonSchema, postTitleSchema } from "./instagram-input";
  * Раздел «Instagram»: правила Comment-to-DM через Zernio. Каждая функция
  * начинается с проверки модуля `instagram` — пункт меню лишь UX.
  */
-const ig = async () => (await import("@/app/auth/guards.server")).requireAdminModule("instagram");
+// Магазин v4 тоже ведёт правила комментариев здесь: DM по комментарию шлёт автоматизация Zernio.
+const ig = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminModule("instagram", undefined, {
+    v4: true,
+  });
 /** Изменения — с роли менеджера (core/auth/roles). */
 const igWrite = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminModule("instagram", "manager", {
+    v4: true,
+  });
+/**
+ * Дослать DM руками и запасная отправка — путь v3 (очередь второй ступени в
+ * bot_users). Магазину v4 в Direct пишет только автоматизация Zernio, а «+»
+ * отвечает v4 (решение Якова 06.12) — эти кнопки ему закрыты.
+ */
+const igWriteV3 = async () =>
   (await import("@/app/auth/guards.server")).requireAdminModule("instagram", "manager");
 const accountId = z.string().min(1).max(100);
 
@@ -309,7 +322,7 @@ export const catchupPrivateFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await igWrite();
+    const ctx = await igWriteV3();
     const { sendCatchupPrivateReplies } = await import("@/channels/zernio/automations.server");
     return { results: await sendCatchupPrivateReplies(ctx, data) };
   });
@@ -323,7 +336,7 @@ export const catchupPublicFn = createServerFn({ method: "POST" })
   });
 
 export const triggerCommentFallbackFn = createServerFn({ method: "POST" }).handler(async () => {
-  const ctx = await igWrite();
+  const ctx = await igWriteV3();
   const { runCommentDmFallback } = await import("@/channels/zernio/automations.server");
   return await runCommentDmFallback(ctx);
 });

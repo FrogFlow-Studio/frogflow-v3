@@ -9,7 +9,7 @@
  */
 import type { Json } from "@/core/db-types";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { inChunks } from "@/lib/in-chunks";
 import { getSetting, setSetting } from "@/core/settings/settings";
 import {
@@ -398,7 +398,8 @@ async function upgradeLegacyButtons(
   meta: Record<string, AutomationMeta>,
   api: AutomationApi,
 ): Promise<void> {
-  if (!servedByV2(ctx.tenant)) return;
+  // Правила Zernio — и у магазина v4: comment-to-DM v4 шлёт автоматизация Zernio (решение Якова 06.12).
+  if (!servedHere(ctx.tenant)) return;
   for (const a of rules) {
     const id = automationId(a);
     if (!id || a.trigger === "story_reply" || !a.buttons?.length) continue;
@@ -447,7 +448,8 @@ async function upgradeReplyPrompt(
   meta: Record<string, AutomationMeta>,
   api: AutomationApi,
 ): Promise<void> {
-  if (!servedByV2(ctx.tenant)) return;
+  // Правила Zernio — и у магазина v4: comment-to-DM v4 шлёт автоматизация Zernio (решение Якова 06.12).
+  if (!servedHere(ctx.tenant)) return;
   const legacy: readonly string[] = LEGACY_REPLY_PROMPTS;
   for (const a of rules) {
     const id = automationId(a);
@@ -498,7 +500,8 @@ async function upgradeRepeatPolicy(
   api: AutomationApi,
   now: () => Date = () => new Date(),
 ): Promise<void> {
-  if (!servedByV2(ctx.tenant)) return;
+  // Правила Zernio — и у магазина v4: comment-to-DM v4 шлёт автоматизация Zernio (решение Якова 06.12).
+  if (!servedHere(ctx.tenant)) return;
   for (const a of rules) {
     const id = automationId(a);
     if (!id || a.trigger === "story_reply" || repeatPolicyOk(a.repeatPolicy)) continue;

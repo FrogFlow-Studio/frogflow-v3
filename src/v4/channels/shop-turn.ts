@@ -25,6 +25,7 @@ import {
   orderCard,
   productCard,
   voiceCard,
+  type CardButton,
   type CardChannel,
   type CardLang,
   type Delivery,
@@ -39,6 +40,7 @@ import {
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
+  isPlusReply,
   isReorderWord,
   hashTags,
   languageWord,
@@ -103,7 +105,17 @@ export type ShopMemory = {
    * данные кнопок по порядку номеров и когда показали (разбор 06.12, 11.1, 11.2).
    */
   choices?: { data: string[]; at: number };
+  /** Какое правило Zernio последним написало покупателю и когда (мс): «+» — его вторая ступень. */
+  automation?: { id: string; at: number };
 };
+
+/** Вторая ступень правила Zernio: текст и кнопки из меты правила; null — у правила её нет. */
+export type SecondStep = (
+  automationId: string,
+) => Promise<{ text: string; buttons: CardButton[] } | null>;
+
+/** Сколько после сообщения автоматизации «+» считается ответом на него (окно Instagram). */
+export const AUTOMATION_MS = 24 * 60 * 60_000;
 
 /**
  * Продавец ответил покупателю руками — бот 30 минут не отвечает на свободный
@@ -144,7 +156,13 @@ export type ShopTap =
   | { kind: "story"; productId: string }
   | { kind: "refresh" }
   /** Продавец ответил покупателю руками (исходящее Zernio): бот замолкает на время. */
-  | { kind: "seller" };
+  | { kind: "seller" }
+  /**
+   * Автоматизация Zernio написала покупателю в Direct по комментарию (решение
+   * Якова 06.12: comment-to-DM шлёт Zernio, v4 сам не шлёт). Запоминаем правило:
+   * «+» покупателя получит его вторую ступень.
+   */
+  | { kind: "automation"; automationId: string };
 
 export type ShopTurnResult = {
   memory: ShopMemory;
@@ -202,6 +220,39 @@ function fromLaunch(memory: ShopMemory, run: FunnelStart): ShopTurnResult | null
   }
   if (run.repeat) return quiet(memory);
   return null;
+}
+
+/**
+ * «+» после сообщения правила Zernio: вторая ступень этого правила (текст и
+ * кнопки из его меты); без ступени «+» идёт обычным путём. Один раз: память правила
+ * стирается, следующий «+» — обычное слово.
+ */
+async function automationStep(
+  input: {
+    botId: string;
+    channel: CardChannel;
+    tap: ShopTap;
+    secondStep?: SecondStep;
+    now?: number;
+  },
+  memory: ShopMemory,
+): Promise<ShopTurnResult | null> {
+  const auto = memory.automation;
+  if (!auto || input.channel !== "instagram" || input.tap.kind !== "text") return null;
+  const now = input.now ?? Date.now();
+  if (now - auto.at > AUTOMATION_MS) {
+    delete memory.automation;
+    return null;
+  }
+  if (!isPlusReply(input.tap.text)) return null;
+  delete memory.automation;
+  const step = input.secondStep ? await input.secondStep(auto.id) : null;
+  if (!step) return null;
+  return show(input.channel, memory, {
+    screen: "product",
+    text: step.text,
+    buttons: step.buttons.slice(0, 3),
+  });
 }
 
 function quiet(memory: ShopMemory): ShopTurnResult {
@@ -955,10 +1006,16 @@ export async function shopTurn(
     eventId?: string;
     /** Часы для окна «не текст» (тесты). */
     now?: number;
+    /** Вторая ступень правила Zernio (Instagram). */
+    secondStep?: SecondStep;
   },
 ): Promise<ShopTurnResult> {
   const memory = input.memory;
   if (input.tap.kind === "reaction") return quiet(memory);
+  if (input.tap.kind === "automation") {
+    memory.automation = { id: input.tap.automationId, at: input.now ?? Date.now() };
+    return quiet(memory);
+  }
   if (input.tap.kind === "seller") {
     memory.sellerAt = input.now ?? Date.now();
     return quiet(memory);
@@ -1062,6 +1119,8 @@ export async function shopTurn(
   }
   if (input.tap.kind === "text") {
     if (memory.handoff) return quiet(memory);
+    const step = await automationStep(input, memory);
+    if (step) return step;
     const choice = pickedChoice(memory, input.tap.text, input.now ?? Date.now());
     if (choice) return shopTurn(db, { ...input, tap: { kind: "button", data: choice } });
     const view = checkoutView(memory.draft, input.shop);

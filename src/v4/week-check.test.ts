@@ -718,8 +718,8 @@ describe("проверка недели", () => {
       .filter((p) => p.startsWith("/api/v4/cron/"))
       .map((p) => p.slice("/api/v4/cron/".length))
       .sort();
+    // comments не по расписанию: в Direct по комментарию пишет Zernio (решение 06.12).
     expect(v4Crons).toEqual([
-      "comments",
       "jobs",
       "morning",
       "notify-digest",

@@ -34,6 +34,11 @@ export const V4_CRON_JOBS = [
   "notify-digest",
   "vip-count",
   "morning",
+  /**
+   * Свой comment-to-DM v4 не по расписанию (нет в vercel.json): решение Якова
+   * 06.12 — в Direct по комментарию пишет автоматизация Zernio, v4 отвечает
+   * на «+» второй ступенью её правила (shop-turn, automationStep).
+   */
   "comments",
 ] as const;
 export type V4CronJob = (typeof V4_CRON_JOBS)[number];

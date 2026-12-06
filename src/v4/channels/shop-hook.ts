@@ -15,7 +15,14 @@ import { onDirectMessage } from "./comments";
 import { isPlusReply } from "./words";
 import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./card";
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
-import { emptyMemory, shopTurn, type PayLinker, type ShopMemory, type ShopTap } from "./shop-turn";
+import {
+  emptyMemory,
+  shopTurn,
+  type PayLinker,
+  type SecondStep,
+  type ShopMemory,
+  type ShopTap,
+} from "./shop-turn";
 
 const SELLER_REPLY = /^reply:[0-9a-f-]{36}\s+/i;
 
@@ -280,9 +287,43 @@ export function zernioSellerEvent(payload: ZernioShopPayload): ShopEvent | null 
   return { eventId: payload.id, channel, chatId, tap: { kind: "seller" } };
 }
 
+/**
+ * Сообщение автоматизации Zernio в Direct (comment-to-DM шлёт Zernio, решение
+ * Якова 06.12). v4 только запоминает правило: «+» покупателя — его вторая ступень.
+ */
+export function zernioAutomationEvent(payload: ZernioShopPayload): ShopEvent | null {
+  const m = payload.message;
+  if (!m || m.direction !== "outgoing" || m.platform !== "instagram") return null;
+  const automationId = typeof m.automationId === "string" ? m.automationId.trim() : "";
+  const chatId = payload.conversation?.participantId;
+  if (!automationId || automationId.length > 64 || !chatId || !payload.id) return null;
+  return {
+    eventId: payload.id,
+    channel: "instagram",
+    chatId,
+    tap: { kind: "automation", automationId },
+  };
+}
+
+/**
+ * Кнопки правил Zernio сделаны под v3: `BUY:<товар>`, `PROD:<товар>`,
+ * `product:<товар>`, `CATALOG`. В v4 это «купить», «открыть товар» и
+ * «каталог» (перенос сохраняет id товаров) — иначе нажатие в Direct уходило
+ * бы в пустоту после переезда.
+ */
+export function legacyPayload(payload: string): string {
+  const p = payload.trim();
+  const buy = /^BUY:([0-9a-f-]{36})$/i.exec(p);
+  if (buy) return `v4buy:${buy[1]!.toLowerCase()}`;
+  const open = /^(?:PROD|product):([0-9a-f-]{36})$/i.exec(p);
+  if (open) return `open:${open[1]!.toLowerCase()}`;
+  if (p === "CATALOG" || p === "/start") return "cart";
+  return payload;
+}
+
 export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (payload.event === "comment.received") return null;
-  if (zernioOutgoing(payload)) return zernioSellerEvent(payload);
+  if (zernioOutgoing(payload)) return zernioAutomationEvent(payload) ?? zernioSellerEvent(payload);
   const platform = payload.message?.platform;
   const channel = platform === "whatsapp" || platform === "instagram" ? platform : null;
   const chatId = payload.message?.sender?.id;
@@ -292,7 +333,8 @@ export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (story) return { eventId, channel, chatId, tap: { kind: "story", productId: story } };
   const button =
     payload.message?.metadata?.postbackPayload ?? payload.message?.metadata?.buttonPayload ?? "";
-  if (button) return { eventId, channel, chatId, tap: { kind: "button", data: button } };
+  if (button)
+    return { eventId, channel, chatId, tap: { kind: "button", data: legacyPayload(button) } };
   const text = payload.message?.text?.trim() ?? "";
   if (text === "/start" || text.startsWith("/start "))
     return { eventId, channel, chatId, tap: startTap(text) };
@@ -334,6 +376,7 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(typeof row.nonTextAt === "number" ? { nonTextAt: row.nonTextAt } : {}),
     ...(typeof row.blockedAt === "number" ? { blockedAt: row.blockedAt } : {}),
     ...(choicesOf(row.choices) ? { choices: choicesOf(row.choices)! } : {}),
+    ...(automationOf(row.automation) ? { automation: automationOf(row.automation)! } : {}),
     ...(typeof row.sellerAt === "number" ? { sellerAt: row.sellerAt } : {}),
     ...(typeof row.listedAt === "number" ? { listedAt: row.listedAt } : {}),
     ...(row.listHinted === true ? { listHinted: true } : {}),
@@ -432,6 +475,8 @@ export async function runShopHook(
     payLink?: PayLinker;
     /** Instagram: вторая ступень после комментария (карточка с кнопкой после ответа «+»). */
     direct?: InstagramChannel;
+    /** Instagram: вторая ступень правила Zernio по «+» (текст и кнопки из меты правила). */
+    secondStep?: SecondStep;
     /** Фото покупателя (чек): качается только после отметки события, повтор не качает. */
     loadPhoto?: () => Promise<Uint8Array | undefined>;
   },
@@ -513,6 +558,7 @@ export async function runShopHook(
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
       ...(input.payLink ? { payLink: input.payLink } : {}),
+      ...(input.secondStep ? { secondStep: input.secondStep } : {}),
     });
     const saved = await saveMemory(db, {
       botId: input.botId,
@@ -593,6 +639,13 @@ export async function runShopHook(
     });
     throw e;
   }
+}
+
+function automationOf(v: unknown): { id: string; at: number } | null {
+  if (!v || typeof v !== "object") return null;
+  const a = v as { id?: unknown; at?: unknown };
+  if (typeof a.id !== "string" || a.id.length > 64 || typeof a.at !== "number") return null;
+  return { id: a.id, at: a.at };
 }
 
 /** Варианты шага оформления по номерам (Direct): только строки и не больше 30. */
