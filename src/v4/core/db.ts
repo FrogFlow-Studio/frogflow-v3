@@ -168,6 +168,11 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "vip_summary",
 ]);
 
+/** База v4 магазина из контекста арендатора (роль магазина). Каналы и панель — одна функция (2.10). */
+export function v4DbOf(ctx: { db: unknown }): V4Db {
+  return postgrestV4Db(ctx.db as RpcClient);
+}
+
 /** PostgREST: нужна схема v4 в Supabase → Settings → API → Exposed schemas. */
 export function postgrestV4Db(client: RpcClient): V4Db {
   return {

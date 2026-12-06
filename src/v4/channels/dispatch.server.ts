@@ -20,7 +20,6 @@ import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
 import {
   buttonShop,
   runShopHook,
-  sellerCommand,
   telegramShopEvent,
   v4ShopFacts,
   zernioAttachment,
@@ -154,7 +153,8 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       return { kind: "silent" as const, reason: "seller" };
     }
     const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0]);
-    if (event && chatOf(update) && !sellerCommand(event.chatId, event.tap, new Set(chats))) {
+    // Чат продавца вернулся выше (sellerChatTurn): сюда приходят только покупатели (2.6).
+    if (event && chatOf(update)) {
       const shopBase =
         tenant.modules.telegram_mini_app && tenant.modules.shop
           ? storefrontBase(tenant, ctx.appUrl)

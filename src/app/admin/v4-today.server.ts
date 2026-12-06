@@ -1,13 +1,6 @@
 import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import {
-  attempt,
-  postgrestV4Db,
-  type RpcClient,
-  type V4Db,
-  type V4Refusal,
-  type V4Result,
-} from "@/v4/core/db";
+import { attempt, v4DbOf, type V4Db, type V4Refusal, type V4Result } from "@/v4/core/db";
 import { setTracking, trackingOf, type TrackOutcome } from "@/v4/core/tracking";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
@@ -106,9 +99,7 @@ function moneyState(s: string): DeskOrder["moneyState"] {
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
 
-export function v4DbOf(ctx: Pick<TenantContext, "db">): V4Db {
-  return postgrestV4Db(ctx.db as unknown as RpcClient);
-}
+export { v4DbOf };
 
 export async function loadV4Today(
   ctx: Pick<TenantContext, "db" | "tenant"> & { appUrl?: string },

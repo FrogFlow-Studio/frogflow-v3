@@ -1,7 +1,7 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
-import type { V4Db } from "../core/db";
+import { v4DbOf, type V4Db } from "../core/db";
 import type { Gateway } from "../core/platform";
 import { refersToV4Order, v4PaidFacts, type V4Paid } from "./gateway-facts";
 
@@ -25,7 +25,6 @@ export async function handleV4Gateway(
   const verified = await readVerified(kind, request, ctx);
   if (verified instanceof Response) return verified;
   if (!refersToV4Order(kind, verified)) return "legacy";
-  const { v4DbOf } = await import("@/app/admin/v4-today.server");
   try {
     await applyVerifiedGateway(v4DbOf(ctx), botId, kind, verified);
   } catch (e) {
@@ -203,7 +202,6 @@ async function readRobokassa(request: Request, ctx: TenantContext): Promise<unkn
   if (!verifyResultSignature({ outSum, invId, signature, pass2: rk.pass2, shp }))
     return new Response("bad sign", { status: 400 });
   const order = shp.find(([k]) => k.toLowerCase() === "shp_v4order")?.[1] ?? null;
-  const { v4DbOf } = await import("@/app/admin/v4-today.server");
   const region = rk.region === "ru" ? "ru" : "kz";
   let currency = ROBOKASSA_CURRENCY[region];
   if (order && /^[0-9a-f-]{36}$/i.test(order)) {

@@ -482,8 +482,3 @@ export function lessonCard(input: { title: string; lessonId: string; lang?: stri
 export function voiceCard(lang?: string): ShopCard {
   return { screen: "catalog", text: VOICE[langOf(lang ?? "ru")], buttons: [] };
 }
-
-/** Реакция на сообщение покупкой не считается. */
-export function reactionOrder(): null {
-  return null;
-}

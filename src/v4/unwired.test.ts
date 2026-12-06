@@ -13,8 +13,6 @@ import { describe, expect, it } from "vitest";
  */
 const UNWIRED: Record<string, string> = {
   // этап 2
-  "src/v4/channels/adapt.ts:marketingOpen": "этап 2",
-  "src/v4/channels/card.ts:reactionOrder": "этап 2",
   "src/v4/channels/comments.ts:noteExternalDm": "этап 2",
   "src/v4/channels/funnel.ts:funnelScreen": "этап 2",
   "src/v4/channels/shop-hook.ts:shopWebhook": "этап 2",
@@ -241,5 +239,71 @@ describe("v4 не тянет копии v3 (35.4–35.10)", () => {
       }
     }
     expect(hits).toEqual([]);
+  });
+});
+
+/**
+ * Граница v4 и остального дерева (разбор 06.12, 2.10, 2.11). v4 берёт из общего кода
+ * только то, что в списке, с причиной. Админку (`@/app/*`) код v4 не импортирует:
+ * каналы и ядро v4 не зависят от страниц.
+ */
+const SHARED: Record<string, string> = {
+  "@/config/env": "платформа: окружение",
+  "@/lib/server-failure": "платформа: ошибки наружу",
+  "@/lib/errors": "платформа: журнал ошибок",
+  "@/lib/hash": "платформа: хеш",
+  "@/lib/preview": "платформа: превью только на чтение",
+  "@/lib/read-capped": "платформа: чтение с потолком",
+  "@/core/tenant/resolve.server": "платформа: контекст магазина",
+  "@/core/tenant/types": "платформа: типы магазина",
+  "@/core/tenant/custom-domain": "платформа: адрес витрины",
+  "@/core/db/client.server": "платформа: клиент базы",
+  "@/core/db/page": "платформа: постраничное чтение",
+  "@/core/auth/roles": "платформа: роли",
+  "@/core/settings/settings": "платформа: настройки магазина",
+  "@/core/notify/recipients": "платформа: кому уведомлять",
+  "@/core/catalog/image-url": "платформа: адрес картинки",
+  "@/core/storefront/consent": "платформа: согласие покупателя",
+  "@/channels/telegram/api": "клиент Telegram",
+  "@/channels/telegram/update/payments": "клиент Telegram: скачать файл",
+  "@/channels/telegram/vip/group": "клиент Telegram: число участников группы",
+  "@/channels/zernio/api.server": "клиент Zernio",
+  "@/channels/zernio/errors": "клиент Zernio: разбор ошибок",
+  "@/channels/zernio/automations.server": "Zernio: мета правил комментариев (решение 06.12)",
+  "@/core/instagram/comment-rules": "Zernio: вторая ступень и пауза резерва",
+  "@/core/payments/payment": "шлюзы: ключи магазина",
+  "@/core/payments/stripe": "шлюз Stripe",
+  "@/core/payments/robokassa": "шлюз Robokassa",
+  "@/core/payments/prodamus": "шлюз Продамус",
+  "@/core/payments/nowpayments": "шлюз NOWPayments",
+  "@/core/payments/kaspi-apipay": "шлюз Kaspi",
+  "@/core/fulfillment/fulfillment": "доставка: зоны и настройки магазина",
+  "@/core/fulfillment/pure": "доставка: даты в поясе магазина",
+  "@/core/fulfillment/closed-days": "доставка: выходные дни",
+  "@/core/consultant/profile": "перенос: анкета v3",
+  "@/core/consultant/knowledge": "перенос: знания v3",
+  "@/core/discounts/promo-once": "перенос: промокоды v3",
+  "@/core/consultant/engine.server": "ИИ: цена вызова",
+  "@/core/ai/pure": "ИИ: параметры модели",
+};
+
+describe("граница v4 (2.10, 2.11)", () => {
+  const imports = new Map<string, string[]>();
+  for (const [f, s] of text) {
+    if (!rel(f).startsWith("src/v4/") || rel(f).startsWith("src/v4/test/")) continue;
+    for (const m of s.matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? "";
+      if (!spec.startsWith("@/") || spec.startsWith("@/v4/")) continue;
+      imports.set(spec, [...(imports.get(spec) ?? []), rel(f)]);
+    }
+  }
+
+  it("v4 не импортирует админку и страницы", () => {
+    expect([...imports.keys()].filter((s) => s.startsWith("@/app/"))).toEqual([]);
+  });
+
+  it("всё общее, что берёт v4, в списке с причиной; лишнее из списка убрано", () => {
+    expect([...imports.keys()].filter((s) => !(s in SHARED)).sort()).toEqual([]);
+    expect(Object.keys(SHARED).filter((s) => !imports.has(s))).toEqual([]);
   });
 });

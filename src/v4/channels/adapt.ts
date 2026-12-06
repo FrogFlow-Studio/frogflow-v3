@@ -10,12 +10,7 @@ import { touchBuyer } from "../core/platform";
 import { createOffer, pressBuy } from "../seller/offers";
 import { sellerRole } from "../seller/role";
 import { acceptComment } from "./comments";
-import {
-  handleTelegramUpdate,
-  marketingAllowed,
-  parseTelegramUpdate,
-  type BuyerChannel,
-} from "./inbound";
+import { handleTelegramUpdate, parseTelegramUpdate, type BuyerChannel } from "./inbound";
 
 /**
  * Тонкий адаптер каналов. Разбирает сообщение и зовёт ядро.
@@ -400,14 +395,6 @@ async function adaptDirectBody(
   });
   if (result.kind === "silent") return { kind: "silent", reason: result.reason };
   return { kind: "reply", buyerId, text: result.replies[0]?.text ?? "" };
-}
-
-/** Маркетинг вне ответа. У WhatsApp закрыто, если покупатель молчит дольше 24 часов. */
-export function marketingOpen(
-  db: V4Db,
-  input: { botId: string; channel: BuyerChannel; externalId: string; now?: Date },
-): Promise<boolean> {
-  return marketingAllowed(db, input);
 }
 
 export type ZernioIntent =

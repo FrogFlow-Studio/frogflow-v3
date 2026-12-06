@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SendOutcome } from "../core/cases/cases";
 import { pgliteV4, v4Db } from "../test/pg";
-import type { CardButton, InstagramChannel } from "./channel";
+import type { BuyButton, InstagramChannel } from "./channel";
 import { acceptComment, noteExternalDm, onDirectMessage, runCommentSends } from "./comments";
 import type { CheckoutShop } from "./checkout-card";
 import { runShopHook } from "./shop-hook";
@@ -30,7 +30,7 @@ type Sent = {
   to: string;
   text: string;
   post?: string;
-  buttons?: CardButton[];
+  buttons?: BuyButton[];
 };
 function fakeChannel(outcome: SendOutcome | "throw" = "sent") {
   const sent: Sent[] = [];

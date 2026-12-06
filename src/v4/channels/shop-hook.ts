@@ -25,8 +25,6 @@ import {
   type ShopTap,
 } from "./shop-turn";
 
-const SELLER_REPLY = /^reply:[0-9a-f-]{36}\s+/i;
-
 export type ShopEvent = {
   eventId: string;
   channel: CardChannel;
@@ -180,11 +178,6 @@ export function buttonShop(
     minDate: handover.today,
     ...(handover.timezone ? { timezone: handover.timezone } : {}),
   };
-}
-
-/** Команда продавца `reply:` остаётся прежним путём, не ходом покупателя. */
-export function sellerCommand(chatId: string, tap: ShopTap, sellers: ReadonlySet<string>): boolean {
-  return tap.kind === "text" && sellers.has(chatId) && SELLER_REPLY.test(tap.text);
 }
 
 export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEvent | null {
