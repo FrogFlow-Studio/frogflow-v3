@@ -221,6 +221,64 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
 };
 
 /**
+ * Почему вместо карточки товара открылся каталог (разбор 10.1, 10.3): раньше
+ * покупатель видел «вернулись в каталог» без объяснения.
+ */
+export const OFFER_GONE: Record<
+  "unavailable" | "mixed" | "too_many" | "gone",
+  Record<CardLang, string>
+> = {
+  unavailable: {
+    ru: "Этого товара сейчас нет — выберите другой.",
+    kk: "Бұл тауар қазір жоқ — басқасын таңдаңыз.",
+    en: "This item is not available right now — please choose another one.",
+    uz: "Bu mahsulot hozir yo'q — boshqasini tanlang.",
+  },
+  mixed: {
+    ru: "Товары с доставкой и цифровые оформляются отдельными заказами — выберите что-то одно.",
+    kk: "Жеткізілетін және цифрлық тауарлар бөлек тапсырыспен рәсімделеді — біреуін таңдаңыз.",
+    en: "Delivered and digital items are ordered separately — please choose one kind.",
+    uz: "Yetkaziladigan va raqamli mahsulotlar alohida buyurtma qilinadi — bittasini tanlang.",
+  },
+  too_many: {
+    ru: "Слишком много товаров в одном заказе — выберите поменьше.",
+    kk: "Бір тапсырыста тауар тым көп — азырақ таңдаңыз.",
+    en: "Too many items in one order — please choose fewer.",
+    uz: "Bitta buyurtmada mahsulot juda ko'p — kamroq tanlang.",
+  },
+  gone: {
+    ru: "Это предложение больше не действует — выберите товар заново.",
+    kk: "Бұл ұсыныс енді жарамсыз — тауарды қайта таңдаңыз.",
+    en: "This offer is no longer valid — please choose the item again.",
+    uz: "Bu taklif endi amal qilmaydi — mahsulotni qaytadan tanlang.",
+  },
+};
+
+/** «Купить» по устаревшему предложению: новая карточка и строка, почему цена другая (10.3). */
+export const OFFER_RENEWED: Record<"expired" | "price_changed", Record<CardLang, string>> = {
+  expired: {
+    ru: "Прежнее предложение истекло — вот актуальное. Нажмите «Купить» ещё раз.",
+    kk: "Бұрынғы ұсыныстың мерзімі өтті — міне, жаңасы. «Сатып алу» батырмасын қайта басыңыз.",
+    en: "The previous offer has expired — here is the current one. Tap “Buy” again.",
+    uz: "Avvalgi taklif muddati tugadi — mana amaldagisi. “Sotib olish”ni yana bosing.",
+  },
+  price_changed: {
+    ru: "Цена изменилась — вот актуальная. Нажмите «Купить» ещё раз.",
+    kk: "Баға өзгерді — міне, жаңасы. «Сатып алу» батырмасын қайта басыңыз.",
+    en: "The price has changed — here is the current one. Tap “Buy” again.",
+    uz: "Narx o'zgardi — mana amaldagisi. “Sotib olish”ni yana bosing.",
+  },
+};
+
+/** Отказ предложения → строка покупателю. */
+export function offerGoneKey(reason: string): keyof typeof OFFER_GONE {
+  if (reason === "product_unavailable") return "unavailable";
+  if (reason === "mixed_cart") return "mixed";
+  if (reason === "too_many") return "too_many";
+  return "gone";
+}
+
+/**
  * Согласие на карточку после комментария (вторая ступень Direct): «+», «да»,
  * «хочу», «давай» и такие же короткие ответы на четырёх языках. Карточку забирает
  * только согласие: вопрос, жалоба или другая реплика уходит в обычный ход магазина.

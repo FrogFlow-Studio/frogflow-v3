@@ -56,6 +56,9 @@ import {
   hashTags,
   languageWord,
   NO_REORDER,
+  OFFER_GONE,
+  OFFER_RENEWED,
+  offerGoneKey,
   OWNED,
   pickNumbers,
   searchWords,
@@ -374,6 +377,8 @@ async function catalog(
   memory: ShopMemory,
   /** Язык, если покупатель его ещё не выбрал: его язык или язык магазина (085, 9.11). */
   spoken?: string,
+  /** Почему каталог вместо карточки (10.1, 10.3) — строка над списком. */
+  notice?: keyof typeof OFFER_GONE,
 ): Promise<ShopTurnResult> {
   const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
@@ -390,15 +395,14 @@ async function catalog(
     products.map((p) => p.id),
     lang,
   );
-  return show(
-    channel,
-    memory,
-    catalogCard({
-      items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
-      page,
-      lang: lang ?? "ru",
-    }),
-  );
+  const card = catalogCard({
+    items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
+    page,
+    lang: lang ?? "ru",
+  });
+  const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
+  const head = notice ? OFFER_GONE[notice][key] : "";
+  return show(channel, memory, head ? { ...card, text: `${head}\n\n${card.text}` } : card);
 }
 
 /**
@@ -468,7 +472,15 @@ async function openProduct(
     mode: "live",
   });
   if (!made.ok && made.reason === "choose_variant") return chooseVariant(db, input);
-  if (!made.ok) return catalog(db, input.botId, input.channel, input.memory);
+  if (!made.ok)
+    return catalog(
+      db,
+      input.botId,
+      input.channel,
+      input.memory,
+      undefined,
+      offerGoneKey(made.reason),
+    );
   delete input.memory.variants;
   const lang = input.memory.draft.lang ?? "ru";
   input.memory.offerId = made.offer.offerId;
@@ -652,23 +664,30 @@ async function place(
     const local = item
       ? await localNames(db, input.botId, [item.productId], lang)
       : new Map<string, string>();
-    return show(
+    const fresh = productCard({
+      title: (item && local.get(item.productId)) ?? item?.title ?? "",
+      totalMinor: pressed.offer.totalMinor,
+      currency: pressed.offer.currency,
+      offerId: pressed.offer.offerId,
+      lang,
+      related,
+      ...(item ? { productId: item.productId } : {}),
+      ...(photo ? { photoUrl: photo } : {}),
+      ...(input.shopBase ? { shopBase: input.shopBase } : {}),
+    });
+    // Покупатель нажал «Купить», а заказ не создан: строка, почему карточка новая (10.3).
+    const why = OFFER_RENEWED[pressed.was][langKey(input.memory)];
+    return show(input.channel, input.memory, { ...fresh, text: `${why}\n\n${fresh.text}` });
+  }
+  if (pressed.kind === "refused")
+    return catalog(
+      db,
+      input.botId,
       input.channel,
       input.memory,
-      productCard({
-        title: (item && local.get(item.productId)) ?? item?.title ?? "",
-        totalMinor: pressed.offer.totalMinor,
-        currency: pressed.offer.currency,
-        offerId: pressed.offer.offerId,
-        lang,
-        related,
-        ...(item ? { productId: item.productId } : {}),
-        ...(photo ? { photoUrl: photo } : {}),
-        ...(input.shopBase ? { shopBase: input.shopBase } : {}),
-      }),
+      undefined,
+      offerGoneKey(pressed.reason),
     );
-  }
-  if (pressed.kind === "refused") return catalog(db, input.botId, input.channel, input.memory);
   input.memory.orderId = pressed.orderId;
   input.memory.askReceipt = false;
   input.memory.askPromo = false;
@@ -1037,7 +1056,8 @@ async function offerOf(
     productIds,
     mode: "live",
   });
-  if (!made.ok) return catalog(db, input.botId, input.channel, memory);
+  if (!made.ok)
+    return catalog(db, input.botId, input.channel, memory, undefined, offerGoneKey(made.reason));
   memory.offerId = made.offer.offerId;
   memory.orderId = null;
   memory.draft = { ...emptyDraft(), lang: memory.draft.lang };

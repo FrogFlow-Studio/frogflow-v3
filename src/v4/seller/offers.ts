@@ -12,13 +12,16 @@ import type { V4Db } from "../core/db";
 export type OfferItem = { productId: string; title: string; amountMinor: number };
 export type Offer = { offerId: string; currency: string; totalMinor: number; items: OfferItem[] };
 
-export type OfferRefusal = "choose_variant" | "product_unavailable" | "empty_order" | "too_many";
+export type OfferRefusal =
+  "choose_variant" | "product_unavailable" | "empty_order" | "too_many" | "mixed_cart";
 
 const REFUSALS: Record<string, OfferRefusal> = {
   "v4:choose_variant": "choose_variant",
   "v4:product_unavailable": "product_unavailable",
   "v4:empty_order": "empty_order",
   "v4:bad_status": "too_many",
+  // Физическое и цифровое в одном списке (033/035): раньше сбой хода и тишина.
+  "v4:mixed_cart": "mixed_cart",
 };
 
 export async function createOffer(
@@ -75,7 +78,7 @@ export async function createOffer(
 
 export type ClaimResult =
   | { ok: true; orderId: string; orderNo: number; reused: boolean; status: string }
-  | { ok: false; reason: "not_found" | "expired" | "price_changed" | "shadow" };
+  | { ok: false; reason: "not_found" | "expired" | "price_changed" | "shadow" | "mixed_cart" };
 
 export type PeekOffer =
   | {
@@ -130,14 +133,22 @@ export async function claimOffer(
   db: V4Db,
   a: { botId: string; buyerId: string; offerId: string; now?: Date },
 ): Promise<ClaimResult> {
-  const r = (
-    await db.call("claim_offer", {
+  let rows: Record<string, unknown>[];
+  try {
+    rows = await db.call("claim_offer", {
       p_bot_id: a.botId,
       p_buyer_id: a.buyerId,
       p_offer_id: a.offerId,
       ...(a.now ? { p_now: a.now.toISOString() } : {}),
-    })
-  )[0]?.claim_offer as Record<string, unknown> | undefined;
+    });
+  } catch (e) {
+    // Физическое и цифровое в одном заказе режет триггер строк заказа (033/035);
+    // заказ откатывается целиком. Раньше это был сбой хода и тишина (10.1).
+    if (e instanceof Error && e.message.includes("v4:mixed_cart"))
+      return { ok: false, reason: "mixed_cart" };
+    throw e;
+  }
+  const r = rows[0]?.claim_offer as Record<string, unknown> | undefined;
   if (!r) throw serverFailure("v4.claim_offer: пустой ответ");
   if (r.ok === true)
     return {
@@ -165,7 +176,7 @@ export async function pressBuy(
 > {
   const c = await claimOffer(db, a);
   if (c.ok) return { kind: "order", orderId: c.orderId, orderNo: c.orderNo, reused: c.reused };
-  if (c.reason === "not_found" || c.reason === "shadow")
+  if (c.reason === "not_found" || c.reason === "shadow" || c.reason === "mixed_cart")
     return { kind: "refused", reason: c.reason };
   const prev = (
     await db.call("offer_products", {

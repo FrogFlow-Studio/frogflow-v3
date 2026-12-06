@@ -355,6 +355,7 @@ export async function runSellerTool(
           product_unavailable: "Товар не продаётся — найди через find_products.",
           empty_order: "Нужен хотя бы один товар.",
           too_many: "Не больше 10 товаров в одном предложении.",
+          mixed_cart: "Товары с доставкой и цифровые — отдельными предложениями.",
         }[r.reason];
         return { ok: false, error: why };
       }
