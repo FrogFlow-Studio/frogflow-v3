@@ -26,7 +26,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/friday.ts:grantReferralBonus": "этап 3",
   "src/v4/seller/friday.ts:moneyFace": "этап 3",
   "src/v4/seller/friday.ts:saveReferral": "этап 3",
-  "src/v4/seller/milestone.ts:addLoyaltyPoints": "этап 3",
+  "src/v4/seller/milestone.ts:earnPoints": "этап 3",
   "src/v4/seller/milestone.ts:pointsLine": "этап 3",
   // этап 4
   "src/v4/core/access/access.ts:cabinetItems": "этап 4",
@@ -340,5 +340,19 @@ describe("флаг v4 читается одной функцией (1.12, 1.13)"
       )
       .map(([f]) => rel(f));
     expect(hits).toEqual([]);
+  });
+});
+
+describe("v4 не пишет схему v3 (2.13)", () => {
+  it("ни код v4, ни его миграции не меняют таблицы public", () => {
+    const WRITE = /\b(update|insert\s+into|delete\s+from)\s+public\./i;
+    const code = [...text]
+      .filter(([f, s]) => rel(f).startsWith("src/v4/") && !/\.test\.ts$/.test(f) && WRITE.test(s))
+      .map(([f]) => rel(f));
+    const dir = join(ROOT, "migrations/v4");
+    const sql = readdirSync(dir)
+      .filter((n) => n.endsWith(".sql") && !n.endsWith(".down.sql"))
+      .filter((n) => WRITE.test(readFileSync(join(dir, n), "utf8")));
+    expect([...code, ...sql]).toEqual([]);
   });
 });

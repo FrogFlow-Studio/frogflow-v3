@@ -10,7 +10,7 @@ import { buyerCardText } from "../screens/seller-day";
 import { laneOf } from "@/core/tenant/directory";
 import { pgliteV4, v4Db } from "../test/pg";
 import {
-  addLoyaltyPoints,
+  earnPoints,
   bundleCard,
   dealStepText,
   profitByCurrency,
@@ -197,9 +197,9 @@ describe("набор", () => {
 });
 
 describe("баллы", () => {
-  it("прибавляются за оплаченный заказ в то же поле, два события — одна прибавка", async () => {
+  it("прибавляются за оплаченный заказ в книгу баллов v4, public не трогают, два события — одна прибавка", async () => {
     await pg.query(
-      "insert into public.bot_users (bot_id, user_key, loyalty_points, email, email_confirmed) values ($1, 'u1', 10, null, null), ($1, 'u2', 10, 'a@b.c', false)",
+      "insert into public.bot_users (bot_id, user_key, loyalty_points, email, email_confirmed) values ($1, 'u1', 10, null, null)",
       [A],
     );
     const pen = await product("Блокнот", 2_000);
@@ -212,13 +212,9 @@ describe("баллы", () => {
       by: "t",
     });
     if (!open.ok) throw new Error(open.code);
-    const raw = {
-      query: (sql: string, params?: unknown[]) => pg.query<{ loyalty_points: number }>(sql, params),
-    };
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u1",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: null,
@@ -234,40 +230,36 @@ describe("баллы", () => {
       by: "t",
     });
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u2",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: false,
       }),
     ).toBe(0);
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u1",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: true,
       }),
     ).toBe(5);
     expect(
-      await addLoyaltyPoints(db(), raw, {
+      await earnPoints(db(), {
         botId: A,
-        userKey: "u1",
         orderId: open.value.id,
         delta: 5,
         emailConfirmed: true,
       }),
     ).toBe(0);
-    const points = await pg.query<{ loyalty_points: number }>(
+    const balance = await pg.query<{ b: number }>("select v4.points_balance($1, $2) b", [A, who]);
+    expect(balance.rows[0]!.b).toBe(5);
+    // v4 схему v3 не пишет: поле v1 осталось как было (2.13).
+    const untouched = await pg.query<{ loyalty_points: number }>(
       "select loyalty_points from public.bot_users where user_key = 'u1'",
     );
-    expect(points.rows[0]!.loyalty_points).toBe(15);
-    const quiet = await pg.query<{ loyalty_points: number }>(
-      "select loyalty_points from public.bot_users where user_key = 'u2'",
-    );
-    expect(quiet.rows[0]!.loyalty_points).toBe(10);
+    expect(untouched.rows[0]!.loyalty_points).toBe(10);
     const seen: string[] = [];
     const text = buyerCardText({
       orders: 1,
