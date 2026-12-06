@@ -10,9 +10,7 @@ import { today, type SellerLang, type TodayScreen } from "../screens/screens";
  * магазин, флаг served_by ставит оператор отдельным решением.
  */
 
-const GATEWAYS = ["robokassa", "stripe", "kaspi", "prodamus", "nowpayments", "apipay"] as const;
-export type Gateway = (typeof GATEWAYS)[number];
-export const isGateway = (m: string): m is Gateway => (GATEWAYS as readonly string[]).includes(m);
+export type Gateway = "robokassa" | "stripe" | "kaspi" | "prodamus" | "nowpayments" | "apipay";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => Number(v);
