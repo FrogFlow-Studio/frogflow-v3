@@ -51,12 +51,12 @@ function walletDb() {
   return postgrestV4Db(serviceDb() as unknown as RpcClient);
 }
 
-async function sellerChats(ctx: TenantContext): Promise<string[]> {
-  try {
-    return await adminRecipients(ctx);
-  } catch {
-    return [];
-  }
+/**
+ * Чаты продавца. Сбой чтения — сбой хода (Telegram повторит), а не «продавцов нет»:
+ * иначе продавец стал бы покупателем и получил каталог в чате уведомлений.
+ */
+function sellerChats(ctx: TenantContext): Promise<string[]> {
+  return adminRecipients(ctx);
 }
 
 /** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
@@ -200,7 +200,10 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       tenant.modules.telegram_mini_app && tenant.modules.shop
         ? storefrontBase(tenant, ctx.appUrl)
         : undefined;
-    if (send && chat) await sendOnce(send, outboundOf(result, chat, "ru", shop));
+    // Запасной ответ — на языке магазина по умолчанию, не всегда по-русски.
+    const fallbackLang =
+      (["ru", "kk", "en", "uz"] as const).find((l) => l === tenant.settings.default_locale) ?? "ru";
+    if (send && chat) await sendOnce(send, outboundOf(result, chat, fallbackLang, shop));
     return result;
   } catch (e) {
     if (e instanceof Error && SCHEMA.test(e.message))

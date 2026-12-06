@@ -44,11 +44,12 @@ export async function handoverFacts(ctx: TenantContext, now = new Date()): Promi
 /**
  * Ссылки на опубликованные юр. документы для шага оплаты: модуль legal_docs,
  * непустой текст документа и адрес витрины (slug). Иначе — нет ссылок.
- * Сбой чтения настроек — без строки согласия, оформление не падает.
+ * Сбой чтения настроек — строка согласия с обеими ссылками: покупатель не
+ * оформит заказ без согласия из-за временного сбоя (оформление не падает).
  */
 export async function legalLinks(ctx: TenantContext): Promise<CheckoutShop["legal"]> {
   if (!ctx.tenant.modules.legal_docs || !ctx.tenant.settings.slug) return undefined;
-  const c = await legalConsentNeeded(ctx).catch(() => ({ offer: false, privacy: false }));
+  const c = await legalConsentNeeded(ctx).catch(() => ({ offer: true, privacy: true }));
   if (!c.offer && !c.privacy) return undefined;
   const base = `${storefrontBase(ctx.tenant, ctx.appUrl)}/legal`;
   return {
