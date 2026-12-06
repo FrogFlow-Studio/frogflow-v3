@@ -10,9 +10,11 @@ import { describe, expect, it } from "vitest";
  * подключат или удалят (studio-exchange claude/v4/fix-plan-2026-12-06.md).
  * Новый неподключённый код тест не пускает; подключённый — требует убрать из списка.
  * «ИИ» — ждёт конца всех работ (решение Якова 06.12); «тест» — нужен только тестам.
+ * Сделки и наборы в панели — действия помощника (`assistant/actions.ts`), отдельной страницы нет.
  */
 const UNWIRED: Record<string, string> = {
   // этап 2
+  "src/v4/seller/milestone.ts:bundleCard": "этап 2",
   "src/v4/channels/comments.ts:noteExternalDm": "этап 2",
   "src/v4/channels/funnel.ts:funnelScreen": "этап 2",
   // этап 3
@@ -54,38 +56,16 @@ const UNWIRED: Record<string, string> = {
   "src/v4/transfer/shop-carry.ts": "этап 4",
   "src/v4/transfer/shop-carry.ts:applyShopCarry": "этап 4",
   // этап 5
-  "src/app/admin/v4-milestone.functions.ts:v4DealsFn": "этап 5",
-  "src/app/admin/v4-milestone.functions.ts:v4ProfitFn": "этап 5",
   "src/app/admin/v4-friday.functions.ts": "этап 5",
   "src/app/admin/v4-wednesday.functions.ts": "этап 5",
-  "src/v4/agent/conversation.ts:forgetBuyer": "этап 5",
-  "src/v4/core/platform.ts:addLesson": "этап 5",
-  "src/v4/core/platform.ts:enqueueBroadcast": "этап 5",
-  "src/v4/core/platform.ts:enterGiveaway": "этап 5",
-  "src/v4/core/platform.ts:marketProducts": "этап 5",
-  "src/v4/core/platform.ts:setMarketListing": "этап 5",
-  "src/v4/screens/console.ts:admitV4Shop": "этап 5",
-  "src/v4/screens/console.ts:claimOperatorDigest": "этап 5",
-  "src/v4/screens/school-stock.ts:SCHOOL_OPEN": "этап 5",
-  "src/v4/screens/school-stock.ts:revenueText": "этап 5",
-  "src/v4/screens/school-stock.ts:staleText": "этап 5",
-  "src/v4/screens/seller-day.ts:SETTINGS_LINKS": "этап 5",
-  "src/v4/screens/talk-filters.ts:mineTalks": "этап 5",
-  "src/v4/screens/talk-filters.ts:needsRemindConfirm": "этап 5",
-  "src/v4/screens/talk-filters.ts:staffDesk": "этап 5",
-  "src/v4/screens/talk-filters.ts:waitingTalks": "этап 5",
-  "src/v4/seller/day-check.ts:shopToday": "этап 5",
-  "src/v4/seller/friday.ts:channelQuietText": "этап 5",
-  "src/v4/seller/friday.ts:documentText": "этап 5",
-  "src/v4/seller/friday.ts:needsTemplateConfirm": "этап 5",
-  "src/v4/seller/friday.ts:nicheExample": "этап 5",
-  "src/v4/seller/friday.ts:packingCard": "этап 5",
-  "src/v4/seller/friday.ts:sendPackingPhoto": "этап 5",
-  "src/v4/seller/friday.ts:videoCard": "этап 5",
-  "src/v4/seller/milestone.ts:bundleCard": "этап 5",
-  "src/v4/seller/milestone.ts:dealStepText": "этап 5",
-  "src/v4/seller/milestone.ts:raffleWinnerText": "этап 5",
+  // розыгрыш: в v4 не завести и не провести (073 выбирает первый заказ) — переносим систему v3
+  // площадка: общий каталог магазинов — решение после выхода v4
+  "src/v4/core/platform.ts:enterGiveaway": "розыгрыш",
+  "src/v4/core/platform.ts:marketProducts": "площадка",
+  "src/v4/core/platform.ts:setMarketListing": "площадка",
+  "src/v4/seller/milestone.ts:raffleWinnerText": "розыгрыш",
   // ИИ
+  "src/v4/seller/milestone.ts:dealStepText": "ИИ",
   "src/v4/agent/anthropic.server.ts": "ИИ",
   "src/v4/agent/anthropic.server.ts:FAST_AGENT_MODEL": "ИИ",
   "src/v4/agent/anthropic.server.ts:anthropicAgentModel": "ИИ",
@@ -103,6 +83,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/depth.ts:readWalletDrift": "ИИ",
   "src/v4/seller/offers.ts:attachOffers": "ИИ",
   // тест
+  "src/v4/core/platform.ts:addLesson": "тест",
   // Истечение заказов делает v4.tick (крон «tick»); обёртка — для тестов.
   "src/v4/core/money/money.ts:expireOrders": "тест",
   "src/v4/core/db.ts:resetV4SchemaCheck": "тест",

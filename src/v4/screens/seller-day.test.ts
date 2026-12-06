@@ -14,7 +14,6 @@ import {
   moneyBoardText,
   noteCase,
   orderSheetText,
-  SETTINGS_LINKS,
 } from "./seller-day";
 
 /**
@@ -225,14 +224,6 @@ describe("день продавца", () => {
     expect(channels).toContain("посты");
     expect(channelDesk("https://shop.test/s/palette", "kk")).toContain("жазбалар");
     expect(channels).not.toContain(secret);
-    expect(SETTINGS_LINKS.map((l) => l.to)).toEqual([
-      "/admin/settings",
-      "/admin/bot-texts",
-      "/admin/modules",
-      "/admin/billing",
-      "/admin/log",
-      "/admin/help/start",
-    ]);
     const broadcasts = readFileSync("src/routes/admin._authed.broadcasts.tsx", "utf8");
     expect(broadcasts).toContain("CartReminderCard");
     expect(broadcasts).toContain("WinbackCard");

@@ -5,19 +5,13 @@ import { openCase } from "../core/cases/cases";
 import { createOrder, recordPayment, refund } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
 import {
-  channelQuietText,
-  documentText,
   giftText,
   grantReferralBonus,
   issueGift,
   moneyFace,
-  needsTemplateConfirm,
-  packingCard,
   publishNiche,
   redeemGift,
   saveReferral,
-  sendPackingPhoto,
-  videoCard,
 } from "./friday";
 
 /**
@@ -252,57 +246,9 @@ describe("пятница", () => {
     );
     expect(ledger.rows.find((r) => r.kind === "payment")?.n).toBe(2);
     expect(ledger.rows.find((r) => r.kind === "refund")?.n).toBe(1);
-    for (const lang of ["ru", "kk", "en", "uz"] as const)
-      expect(channelQuietText(lang).length).toBeGreaterThan(5);
-    expect(channelQuietText("ru")).not.toContain("починим");
   });
 
-  it("фото упаковки одно, обрыв не дублируется, видео одно, шаблон скрыт, счёт сумму не пишет", async () => {
-    const who = await buyer("Упаковка");
-    const order = await orderOf(who);
-    const seen: string[] = [];
-    const first = await sendPackingPhoto(
-      db(),
-      { botId: A, orderId: order, photoId: "ph1", servedBy: "v4" },
-      async () => {
-        seen.push(packingCard().text);
-        return "sent";
-      },
-    );
-    const again = await sendPackingPhoto(
-      db(),
-      { botId: A, orderId: order, photoId: "ph1", servedBy: "v4" },
-      async () => {
-        seen.push("second");
-        return "sent";
-      },
-    );
-    expect(first).toEqual({ ok: true, sent: true });
-    expect(again).toEqual({ ok: true, sent: false });
-    let extra = 0;
-    await sendPackingPhoto(
-      db(),
-      { botId: A, orderId: order, photoId: "ph2", servedBy: "v4" },
-      async () => {
-        extra += 1;
-        return "unknown";
-      },
-    );
-    await sendPackingPhoto(
-      db(),
-      { botId: A, orderId: order, photoId: "ph2", servedBy: "v4" },
-      async () => {
-        extra += 1;
-        return "sent";
-      },
-    );
-    expect(extra).toBe(1);
-    expect(seen).toEqual(["Фото упаковки"]);
-    const posted: string[] = [];
-    posted.push(videoCard("instagram").text);
-    expect(posted).toHaveLength(1);
-    expect(posted[0]).toContain("video");
-    expect(videoCard("telegram").text).toContain("circle");
+  it("шаблон ниши скрыт, пока продавец его не включил; дело канала одно", async () => {
     expect(publishNiche({ sells: false, niche: "beauty" }).ok).toBe(false);
     const draft = publishNiche({ sells: true, niche: "courses" });
     expect(draft.visible).toBe(false);
@@ -324,15 +270,6 @@ describe("пятница", () => {
       [A, draft.title],
     );
     expect(shown.rows).toHaveLength(1);
-    const before = await pg.query("select count(*)::int n from v4.ledger");
-    expect(documentText({ kind: "invoice", amountMinor: 100000, currency: "KZT" })).toContain(
-      "1000.00 KZT",
-    );
-    expect(
-      documentText({ kind: "act", amountMinor: 100000, currency: "KZT", lang: "en" }),
-    ).toContain("Act");
-    const after = await pg.query("select count(*)::int n from v4.ledger");
-    expect(after.rows[0]).toEqual(before.rows[0]);
     const opened = await openCase(db(), {
       botId: A,
       kind: "channel_down",
@@ -348,8 +285,6 @@ describe("пятница", () => {
     if (!opened.ok || !twice.ok) throw new Error("case");
     expect(twice.value.created).toBe(false);
     expect(twice.value.caseId).toBe(opened.value.caseId);
-    expect(needsTemplateConfirm(1)).toBe(false);
-    expect(needsTemplateConfirm(3)).toBe(true);
     expect(readFileSync("src/v4/seller/first-week.ts", "utf8")).not.toContain("friday");
     const vercel = JSON.parse(readFileSync("vercel.json", "utf8")) as {
       crons?: { path: string }[];

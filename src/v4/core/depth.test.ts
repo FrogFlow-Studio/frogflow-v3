@@ -19,7 +19,6 @@ import {
   addLesson,
   advanceFulfillment,
   completeLesson,
-  enqueueBroadcast,
   enterGiveaway,
   moveStock,
   placeOrder,
@@ -152,12 +151,6 @@ describe("глубина", () => {
     const give = () => enterGiveaway(svc(), { botId: A, giveawayId: GIVEAWAY, buyerId });
     const [g1, g2] = await Promise.all([give(), give()]);
     expect([g1, g2].sort()).toEqual([false, true]);
-
-    const cast = () =>
-      enqueueBroadcast(svc(), { botId: A, dedupeKey: "news-1", text: "привет", by: "seller" });
-    const [b1, b2] = await Promise.all([cast(), cast()]);
-    if (!b1.ok || !b2.ok) throw new Error("broadcast");
-    expect([b1.value, b2.value].sort()).toEqual([false, true]);
 
     const turn = "eeeeeeee-0000-4000-8000-0000000000e1";
     const [t1, t2] = await Promise.all([

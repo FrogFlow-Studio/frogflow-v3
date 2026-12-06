@@ -408,28 +408,6 @@ export function joinWaitlist(
   );
 }
 
-export function enqueueBroadcast(
-  db: V4Db,
-  input: { botId: string; dedupeKey: string; text: string; by: string },
-): Promise<V4Result<boolean>> {
-  return attempt(async () =>
-    Boolean(
-      cell(
-        one(
-          await db.call("enqueue_broadcast", {
-            p_bot_id: input.botId,
-            p_dedupe_key: input.dedupeKey,
-            p_text: input.text,
-            p_created_by: input.by,
-          }),
-          "enqueue_broadcast",
-        ),
-        "enqueue_broadcast",
-      ),
-    ),
-  );
-}
-
 export type ListedOrder = {
   orderId: string;
   no: number;

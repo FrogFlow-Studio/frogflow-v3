@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
-import type { V4Db } from "../core/db";
+import { attempt, type V4Db } from "../core/db";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "../core/depth";
 import { caseAction, PANEL_ACTIONS, type PanelAction } from "../screens/actions";
 import { today } from "../screens/screens";
@@ -1983,6 +1983,35 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         p_by: ctx.actor,
       });
       return { ok: true, data: { blocked: false } };
+    },
+  },
+  {
+    name: "forget_buyer",
+    description:
+      "Обезличить покупателя по его просьбе: имя, почта, его тексты и адрес доставки стираются, суммы и номера заказов остаются. Не откатывается. Нужен ответ «Да»: сначала скажи, кого и что будет стёрто. При открытом заказе — отказ, сначала закрыть заказ.",
+    input: {
+      type: "object",
+      properties: { buyer_id: { type: "string" } },
+      required: ["buyer_id"],
+    },
+    minRole: "admin",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const buyer = uuid(input.buyer_id);
+      if (!buyer) return { ok: false, reason: "bad_input" };
+      if (!ctx.confirmId) return { ok: false, reason: "needs_confirmation" };
+      const r = await attempt(() =>
+        ctx.db.call("forget_buyer", {
+          p_bot_id: ctx.botId,
+          p_buyer_id: buyer,
+          p_by: ctx.actor,
+        }),
+      );
+      if (!r.ok) return { ok: false, reason: r.code };
+      return r.value[0]?.forget_buyer === true
+        ? { ok: true, data: { forgotten: true } }
+        : { ok: false, reason: "not_found" };
     },
   },
   {

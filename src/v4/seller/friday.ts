@@ -1,4 +1,3 @@
-import type { SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
@@ -21,25 +20,6 @@ const GIFT: L = {
 const DEPOSIT: L = { ru: "Задаток", kk: "Депозит", en: "Deposit", uz: "Depozit" };
 const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
 const LEFT: L = { ru: "Остаток", kk: "Қалдық", en: "Left", uz: "Qoldiq" };
-const QUIET: L = {
-  ru: "Канал молчит. Починка отсюда не обещается.",
-  kk: "Арна үнсіз. Жөндеу мұнда уәде етілмейді.",
-  en: "The channel is quiet. This screen does not promise a repair.",
-  uz: "Kanal jim. Bu yerda tuzatish va'da qilinmaydi.",
-};
-const PACK: L = {
-  ru: "Фото упаковки",
-  kk: "Қаптама фотосы",
-  en: "Packing photo",
-  uz: "Qadoq fotosi",
-};
-const VIDEO: L = { ru: "Видео", kk: "Бейне", en: "Video", uz: "Video" };
-const DOC: Record<CardLang, { invoice: string; act: string }> = {
-  ru: { invoice: "Счёт", act: "Акт" },
-  kk: { invoice: "Шот", act: "Акт" },
-  en: { invoice: "Invoice", act: "Act" },
-  uz: { invoice: "Hisob", act: "Dalolatnoma" },
-};
 
 const money = (minor: number, currency: string) => `${(minor / 100).toFixed(2)} ${currency}`;
 
@@ -81,31 +61,6 @@ export function moneyFace(input: {
   return { screen: "order", text: lines.join("\n"), buttons: [] };
 }
 
-export function channelQuietText(lang?: string): string {
-  return QUIET[langOf(lang)];
-}
-
-export function packingCard(lang?: string): ShopCard {
-  return { screen: "order", text: PACK[langOf(lang)], buttons: [] };
-}
-
-/** Telegram несёт кружок. Instagram и WhatsApp — обычное видео, одно сообщение. */
-export function videoCard(channel: "telegram" | "instagram" | "whatsapp", lang?: string): ShopCard {
-  const l = langOf(lang);
-  const kind = channel === "telegram" ? "circle" : "video";
-  return { screen: "catalog", text: `${VIDEO[l]}\n${kind}`, buttons: [] };
-}
-
-export function documentText(input: {
-  kind: "invoice" | "act";
-  amountMinor: number;
-  currency: string;
-  lang?: string;
-}): string {
-  const l = langOf(input.lang);
-  return `${DOC[l][input.kind]}\n${money(input.amountMinor, input.currency)}`;
-}
-
 export const NICHES = ["courses", "study", "beauty", "3d"] as const;
 const EXAMPLES: Record<(typeof NICHES)[number], string> = {
   courses: "Пример курса",
@@ -113,22 +68,6 @@ const EXAMPLES: Record<(typeof NICHES)[number], string> = {
   beauty: "Пример ухода",
   "3d": "Пример модели",
 };
-
-/** Примеры шаблона покупатель не видит, пока продавец их не включил. */
-export function nicheExample(
-  niche: (typeof NICHES)[number],
-  active: boolean,
-): {
-  title: string;
-  visible: boolean;
-} {
-  return { title: EXAMPLES[niche], visible: active };
-}
-
-/** Рассылка шаблона многим спрашивает «да». Один сертификат одному — нет. */
-export function needsTemplateConfirm(count: number): boolean {
-  return count > 1;
-}
 
 type Gate = { ok: false; code: "not_v4" } | { ok: true };
 
@@ -216,25 +155,6 @@ export async function grantReferralBonus(
     )[0]?.grant_referral_bonus ?? 0,
   );
   return { ok: true, amountMinor: amount };
-}
-
-export async function sendPackingPhoto(
-  db: V4Db,
-  input: { botId: string; orderId: string; photoId: string; servedBy?: string | null },
-  post: () => Promise<SendOutcome>,
-): Promise<{ ok: true; sent: boolean } | { ok: false; code: "not_v4" }> {
-  const g = gate(input.servedBy);
-  if (!g.ok) return g;
-  const claimed = (
-    await db.call("claim_inbound", {
-      p_bot_id: input.botId,
-      p_channel: "packing",
-      p_external_id: `${input.orderId}:${input.photoId}`,
-    })
-  )[0]?.claim_inbound;
-  if (claimed !== true) return { ok: true, sent: false };
-  const outcome = await post();
-  return { ok: true, sent: outcome === "sent" };
 }
 
 /** Консультант без продаж пример не публикует. Пока выключен — покупатель его не видит. */

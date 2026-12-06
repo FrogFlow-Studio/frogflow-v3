@@ -3,13 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ShopCard } from "../channels/card";
 import { createOrder } from "../core/money/money";
 import { sellerNotifyKind } from "../jobs/notify";
-import {
-  aiTalks,
-  mineTalks,
-  needsRemindConfirm,
-  staffDesk,
-  waitingTalks,
-} from "../screens/talk-filters";
+import { aiTalks } from "../screens/talk-filters";
 import { pgliteV4, v4Db } from "../test/pg";
 import { invoiceCard, issueChatInvoice, payChatInvoice } from "./chat-invoice";
 import { claimDaySummary } from "./day-summary";
@@ -234,19 +228,7 @@ describe("итог дня и фильтры", () => {
       { id: "anna:1", owner: "seller" as const, waiting: true },
       { id: "bot:1", owner: "bot" as const, waiting: false },
     ];
-    expect(waitingTalks(rows).map((r) => r.id)).toEqual(["anna:1"]);
-    expect(mineTalks(rows, "anna").map((r) => r.id)).toEqual(["anna:1"]);
     expect(aiTalks(rows, false)).toEqual({ rows: [], modelOff: true });
-    expect(needsRemindConfirm(1)).toBe(false);
-    expect(needsRemindConfirm(3)).toBe(true);
-    expect(staffDesk("manager")).toMatchObject({
-      talks: true,
-      billing: false,
-      paymentDetails: false,
-    });
-    expect(staffDesk("curator").money).toBe(false);
-    expect(staffDesk("warehouse").broadcast).toBe(false);
-    expect(staffDesk("accountant").buyerNames).toBe(false);
     expect(sellerNotifyKind("receipt_decided")).toBe("receipts");
     expect(sellerNotifyKind("lesson_open")).toBeNull();
   });

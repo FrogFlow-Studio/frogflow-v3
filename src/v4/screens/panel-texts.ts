@@ -345,6 +345,30 @@ export const PANEL_TEXTS = {
     en: "Reason for blocking (only you will see it)",
     uz: "Bloklash sababi (faqat siz ko'rasiz)",
   },
+  buyerForget: {
+    ru: "Удалить данные по просьбе",
+    kk: "Өтініш бойынша деректерді жою",
+    en: "Erase data on request",
+    uz: "So'rov bo'yicha ma'lumotlarni o'chirish",
+  },
+  buyerForgetConfirm: {
+    ru: "Стереть имя, почту, сообщения и адрес доставки этого покупателя? Суммы и номера заказов останутся. Отменить нельзя.",
+    kk: "Осы сатып алушының атын, поштасын, хабарламаларын және жеткізу мекенжайын өшіру керек пе? Тапсырыс сомалары мен нөмірлері қалады. Қайтару мүмкін емес.",
+    en: "Erase this buyer's name, email, messages and delivery address? Order amounts and numbers stay. This cannot be undone.",
+    uz: "Bu xaridorning ismi, pochtasi, xabarlari va yetkazish manzili o'chirilsinmi? Buyurtma summalari va raqamlari qoladi. Qaytarib bo'lmaydi.",
+  },
+  buyerForgotten: {
+    ru: "Данные покупателя удалены",
+    kk: "Сатып алушы деректері жойылды",
+    en: "Buyer's data erased",
+    uz: "Xaridor ma'lumotlari o'chirildi",
+  },
+  buyerHasOpenOrders: {
+    ru: "У покупателя есть открытый заказ: сначала выдайте или отмените его",
+    kk: "Сатып алушының ашық тапсырысы бар: алдымен оны беріңіз немесе болдырмаңыз",
+    en: "The buyer has an open order: fulfil or cancel it first",
+    uz: "Xaridorda ochiq buyurtma bor: avval uni topshiring yoki bekor qiling",
+  },
   buyerOrders: {
     ru: "заказов: {n}, оплачено: {p}",
     kk: "тапсырыс: {n}, төленді: {p}",

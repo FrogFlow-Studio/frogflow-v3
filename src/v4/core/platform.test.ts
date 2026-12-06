@@ -12,7 +12,6 @@ import {
   advanceFulfillment,
   completeLesson,
   cutoverDecision,
-  enqueueBroadcast,
   enterGiveaway,
   joinWaitlist,
   listProducts,
@@ -220,21 +219,6 @@ describe("покупка, склад, школа, площадка и предп
     const wait = await joinWaitlist(svc(), { botId: A, productId: course.value, buyerId });
     if (!wait.ok) throw new Error(wait.code);
     expect(wait.value).toBe(true);
-    const broadcast = await enqueueBroadcast(svc(), {
-      botId: A,
-      dedupeKey: "week",
-      text: "привет",
-      by: "seller",
-    });
-    const repeat = await enqueueBroadcast(svc(), {
-      botId: A,
-      dedupeKey: "week",
-      text: "привет",
-      by: "seller",
-    });
-    if (!broadcast.ok || !repeat.ok) throw new Error("broadcast");
-    expect(broadcast.value).toBe(true);
-    expect(repeat.value).toBe(false);
   });
 
   it("счёт платформы пишется в книгу billing один раз", async () => {

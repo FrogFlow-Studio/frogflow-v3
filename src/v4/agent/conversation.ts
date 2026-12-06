@@ -278,27 +278,6 @@ export function maskContacts(text: string): string {
     });
 }
 
-/**
- * Обезличить покупателя по его просьбе (В4): имя, почта, тексты сообщений,
- * факты и внешние id стираются; заказы и деньги остаются. false — нет такого.
- */
-export async function forgetBuyer(
-  db: V4Db,
-  a: { botId: string; buyerId: string; by: string; now?: Date },
-): Promise<boolean> {
-  return Boolean(
-    one<boolean>(
-      await db.call("forget_buyer", {
-        p_bot_id: a.botId,
-        p_buyer_id: a.buyerId,
-        p_by: a.by,
-        ...iso(a.now),
-      }),
-      "forget_buyer",
-    ),
-  );
-}
-
 export type AiValueReport = {
   repliesModel: number;
   repliesSimple: number;

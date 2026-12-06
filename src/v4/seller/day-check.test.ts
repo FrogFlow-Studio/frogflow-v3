@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordPayment } from "../core/money/money";
 import { placeOrder, saveProduct, touchBuyer } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
-import { dayCheck, shopToday } from "./day-check";
+import { dayCheck } from "./day-check";
 
 /**
  * Сверка дня (061): пришло / по заказам / разница по валюте; недоплата, переплата и
@@ -14,7 +14,7 @@ const A = "a7a7a7a7-0000-4000-8000-000000006101";
 const B = "b7b7b7b7-0000-4000-8000-000000006102";
 let pg: PGlite;
 const orders: { id: string; no: number }[] = [];
-const today = shopToday("Asia/Almaty");
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty" }).format(new Date());
 
 beforeAll(async () => {
   pg = await v4Db();

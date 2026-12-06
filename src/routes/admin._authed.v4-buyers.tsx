@@ -1,8 +1,12 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4BuyersFn } from "@/app/admin/v4-buyer.functions";
-import { v4BlockBuyerFn, v4UnblockBuyerFn } from "@/app/admin/v4-milestone.functions";
-import { canEdit, type AdminRole } from "@/core/auth/roles";
+import {
+  v4BlockBuyerFn,
+  v4ForgetBuyerFn,
+  v4UnblockBuyerFn,
+} from "@/app/admin/v4-milestone.functions";
+import { canEdit, roleAllows, type AdminRole } from "@/core/auth/roles";
 import type { V4BuyerRow } from "@/app/admin/v4-buyer.server";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
@@ -71,6 +75,22 @@ function V4BuyersPage() {
                     }
                   />
                 ) : null}
+                {roleAllows(shop.role as AdminRole, "admin") ? (
+                  <ForgetButton
+                    buyerId={b.buyerId}
+                    labels={{
+                      forget: t("buyerForget"),
+                      confirm: t("buyerForgetConfirm"),
+                      done: t("buyerForgotten"),
+                      open: t("buyerHasOpenOrders"),
+                    }}
+                    onDone={() =>
+                      setMore((m) =>
+                        m.map((x) => (x.buyerId === b.buyerId ? { ...x, name: null } : x)),
+                      )
+                    }
+                  />
+                ) : null}
                 <div>
                   {t("buyerOrders")
                     .replace("{n}", String(b.orders))
@@ -132,6 +152,48 @@ function BlockButton({
       >
         {blocked ? labels.unblock : labels.block}
       </button>
+      <ErrorBox error={act.error} />
+    </>
+  );
+}
+
+/**
+ * Обезличить по просьбе покупателя: имя, почта, его тексты и адрес стираются,
+ * суммы и номера заказов остаются. Не откатывается — сначала подтверждение.
+ */
+function ForgetButton({
+  buyerId,
+  labels,
+  onDone,
+}: {
+  buyerId: string;
+  labels: { forget: string; confirm: string; done: string; open: string };
+  onDone: () => void;
+}) {
+  const router = useRouter();
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    if (!confirm(labels.confirm)) return;
+    const r = await v4ForgetBuyerFn({ data: { buyerId } });
+    if (!r.ok) {
+      setNote(r.code === "buyer_has_open_orders" ? labels.open : r.code);
+      return;
+    }
+    setNote(labels.done);
+    onDone();
+    await router.invalidate();
+  });
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary mt-1 ml-2"
+        disabled={act.busy}
+        onClick={() => void act.run().catch(() => {})}
+      >
+        {labels.forget}
+      </button>
+      {note ? <div className="text-muted">{note}</div> : null}
       <ErrorBox error={act.error} />
     </>
   );

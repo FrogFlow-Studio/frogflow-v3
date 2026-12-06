@@ -1648,11 +1648,34 @@ describe("И. Расширение этапа: источник ответа, у
     await expect(
       as(K).call("forget_buyer", { p_bot_id: X, p_buyer_id: b, p_by: "seller" }),
     ).rejects.toThrow(/foreign_bot/);
+    // Открытый заказ: адрес нужен для выдачи — сначала закрыть заказ (091).
+    await pg.query("update v4.orders set fulfill_address = 'Абая 1, кв. 5' where buyer_id = $1", [
+      b,
+    ]);
+    await expect(
+      asX().call("forget_buyer", { p_bot_id: X, p_buyer_id: b, p_by: "seller" }),
+    ).rejects.toThrow(/buyer_has_open_orders/);
+    expect(
+      await count1("select count(*) c from v4.buyers where id = $1 and forgotten_at is not null", [
+        b,
+      ]),
+    ).toBe(0);
+    await pg.query(
+      "update v4.orders set status = 'fulfilled', closed_at = now() where buyer_id = $1 and status = 'open'",
+      [b],
+    );
     expect(
       await asX()
         .call("forget_buyer", { p_bot_id: X, p_buyer_id: b, p_by: "seller" })
         .then((r) => r[0]?.forget_buyer),
     ).toBe(true);
+    // Адрес доставки стёрт, сумма и номер заказа остались.
+    expect(
+      await count1(
+        "select count(*) c from v4.orders where buyer_id = $1 and fulfill_address is not null",
+        [b],
+      ),
+    ).toBe(0);
     expect(
       await count1("select count(*) c from v4.messages where buyer_id = $1 and text <> ''", [b]),
     ).toBe(0);

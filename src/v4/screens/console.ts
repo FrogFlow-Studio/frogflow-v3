@@ -37,31 +37,7 @@ export function isBurningQuestion(text: string): boolean {
   return text.trim().toLowerCase().replace(/[?!.]/g, "") === "что горит";
 }
 
-/** Магазин не на v4 в схему этим экраном не попадает. */
-export function admitV4Shop(servedBy: string | null | undefined): boolean {
-  return servedBy === "v4";
-}
-
 export const MOVE_OFF = "Перевод выключен. Флаг обслуживания отсюда не пишется.";
-
-/**
- * Утренняя сводка оператору, по-русски, одно сообщение. Покупателю не уходит.
- * Пустые строки никому не пишем. Повтор того же дня молчит.
- */
-export async function claimOperatorDigest(
-  db: V4Db,
-  input: { day: string; rows: ConsoleLine[] },
-): Promise<{ audience: "operator"; text: string | null }> {
-  const red = input.rows.filter((r) => r.light === "red");
-  if (!red.length) return { audience: "operator", text: null };
-  const won = (await db.call("claim_operator_digest", { p_day: input.day }))[0]
-    ?.claim_operator_digest;
-  if (won !== true) return { audience: "operator", text: null };
-  return {
-    audience: "operator",
-    text: `Что горит: ${red.map((r) => r.name).join(", ")}.`,
-  };
-}
 
 /** Чтение глазами продавца: строка в журнале, заказа и настройки нет, флаг тот же. */
 export async function lookAsSeller(

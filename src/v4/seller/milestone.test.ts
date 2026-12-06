@@ -116,8 +116,8 @@ describe("прибыль отдельно от выручки", () => {
     expect(showProfit(false)).toBe(false);
     expect(showProfit(true)).toBe(true);
     expect(roleAllows("accountant", "viewer")).toBe(true);
-    expect(readFileSync("src/app/admin/v4-milestone.functions.ts", "utf8")).toContain(
-      "requireAdmin({ v4: true })",
+    expect(readFileSync("src/app/admin/v4-money.functions.ts", "utf8")).toContain(
+      "requireAdminFinance({ v4: true })",
     );
   });
 });
