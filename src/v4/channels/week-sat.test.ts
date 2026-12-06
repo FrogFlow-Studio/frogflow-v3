@@ -142,7 +142,7 @@ describe("суббота: гонки", () => {
     };
     expect(vercel.git.deploymentEnabled.v4).toBe(false);
     expect(vercel.git.deploymentEnabled["**"]).toBe(false);
-    expect((vercel.crons ?? []).some((c) => c.path.includes("/api/v4/cron"))).toBe(false);
+    expect((vercel.crons ?? []).some((c) => c.path === "/api/v4/cron/tick")).toBe(true);
   });
 
   it("без карточки отправка не отмечается, повтор того же события молчит", async () => {

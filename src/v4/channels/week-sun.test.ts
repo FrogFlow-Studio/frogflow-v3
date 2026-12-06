@@ -116,7 +116,7 @@ describe("воскресенье: проверка недели", () => {
     expect(report).toContain("заготовка");
     expect(report).toContain("переезд");
     const vercel = readFileSync("vercel.json", "utf8");
-    expect(vercel).not.toContain("/api/v4/cron");
+    expect(vercel).toContain('"/api/v4/cron/tick"');
     expect(readFileSync("src/v4/channels/dispatch.server.ts", "utf8")).not.toContain("anthropic");
   });
 });

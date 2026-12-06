@@ -251,22 +251,14 @@ async function catalog(
   );
 }
 
-const NO_FN = /PGRST202|Could not find the function/i;
-
-/** «С этим берут» (064) на языке покупателя. Функции ещё нет в базе — без допродажи, не сбой. */
+/** «С этим берут» (064) на языке покупателя. Нет функции в базе — сбой «v4 не подключён» (db.ts). */
 async function relatedOf(
   db: V4Db,
   botId: string,
   productId: string,
   lang: string | null | undefined,
 ): Promise<RelatedProduct[]> {
-  let related: RelatedProduct[];
-  try {
-    related = await productLinks(db, botId, productId);
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return [];
-    throw e;
-  }
+  const related = await productLinks(db, botId, productId);
   const names = await localNames(
     db,
     botId,
@@ -276,7 +268,7 @@ async function relatedOf(
   return related.map((r) => ({ id: r.id, title: names.get(r.id) ?? r.title }));
 }
 
-/** Названия на языке покупателя (065). Языка нет или функции ещё нет — исходные. */
+/** Названия на языке покупателя (065). Языка нет — исходные. */
 async function localNames(
   db: V4Db,
   botId: string,
@@ -284,12 +276,7 @@ async function localNames(
   lang: string | null | undefined,
 ): Promise<Map<string, string>> {
   if (!lang || ids.length === 0) return new Map();
-  try {
-    return await localTitles(db, botId, ids, lang);
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return new Map();
-    throw e;
-  }
+  return localTitles(db, botId, ids, lang);
 }
 
 async function photoUrl(
@@ -772,14 +759,9 @@ async function offerOf(
   );
 }
 
-/** Уроки ученика в чате (069). Функции в базе ещё нет — как будто уроков нет. */
-async function lessonsOf(db: V4Db, botId: string, buyerId: string): Promise<BuyerLesson[]> {
-  try {
-    return await buyerLessons(db, botId, buyerId);
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return [];
-    throw e;
-  }
+/** Уроки ученика в чате (069). */
+function lessonsOf(db: V4Db, botId: string, buyerId: string): Promise<BuyerLesson[]> {
+  return buyerLessons(db, botId, buyerId);
 }
 
 async function lessonsTurn(

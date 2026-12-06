@@ -9,6 +9,17 @@ import { serverFailure } from "@/lib/server-failure";
  * сервисная) и PGlite в тестах (`src/v4/test/pg.ts`), поэтому тесты гоняют
  * ту же логику, что и прод.
  */
+/**
+ * Схема v4 не готова для этого запроса: не открыта в API (PGRST106) или в ней нет
+ * вызываемой функции — миграция не накатана (PGRST202). Оба случая — «v4 не
+ * подключён»: вебхук отвечает 503 (площадка повторит позже), оператор видит сбой.
+ * Пустотой («допродаж нет», «уроков нет») это не маскируется.
+ */
+export const V4_NOT_READY = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
+
+export const v4NotReady = (e: unknown): boolean =>
+  e instanceof Error && V4_NOT_READY.test(e.message);
+
 export type V4Db = {
   /** Вызвать функцию v4.<fn> с именованными аргументами; всегда массив строк. */
   call(fn: string, args: Record<string, unknown>): Promise<Record<string, unknown>[]>;

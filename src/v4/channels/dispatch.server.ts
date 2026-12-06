@@ -8,7 +8,7 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
-import { postgrestV4Db, type RpcClient } from "../core/db";
+import { postgrestV4Db, V4_NOT_READY, type RpcClient } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
 import { sellerChatTurn } from "./seller-chat";
@@ -41,7 +41,7 @@ import {
  * файл не ставит. Отправка одна: unknown не повторяется.
  */
 
-const SCHEMA = /schema must be one of|PGRST106/i;
+const SCHEMA = V4_NOT_READY;
 
 function db(botId: string) {
   return postgrestV4Db(tenantDb(botId) as unknown as RpcClient);
@@ -203,7 +203,8 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     if (send && chat) await sendOnce(send, outboundOf(result, chat, "ru", shop));
     return result;
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
 }
@@ -304,7 +305,8 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         shop: await shopOf(ctx, tenant, botId),
       });
     } catch (e) {
-      if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+      if (e instanceof Error && SCHEMA.test(e.message))
+        throw new Error("v4 not connected", { cause: e });
       throw e;
     }
     return { kind: "silent" as const, reason: "seller" };
@@ -402,7 +404,8 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
     }
     return result;
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
 }
@@ -422,7 +425,8 @@ export async function queueV4Zernio(
   try {
     fresh = await enqueueZernio(jobs, tenant.id, payload);
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
   if (!fresh) return null;

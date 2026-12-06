@@ -42,6 +42,9 @@ export const Route = createFileRoute("/api/telegram/$botId")({
             await dispatchV4Telegram(botId, update, tenant);
           } catch (e) {
             if (e instanceof Error && e.message === "v4 not connected") {
+              // Схема v4 не открыта или миграция не накатана: Telegram повторит, оператор видит.
+              const { reportError } = await import("@/lib/errors");
+              await reportError(e, { where: "telegram:v4", botId });
               return new Response("v4 not connected", {
                 status: 503,
                 headers: { "retry-after": "60" },

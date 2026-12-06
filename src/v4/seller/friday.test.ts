@@ -334,6 +334,6 @@ describe("пятница", () => {
     const vercel = JSON.parse(readFileSync("vercel.json", "utf8")) as {
       crons?: { path: string }[];
     };
-    expect((vercel.crons ?? []).some((c) => c.path.includes("/api/v4/cron"))).toBe(false);
+    expect((vercel.crons ?? []).some((c) => c.path === "/api/v4/cron/tick")).toBe(true);
   });
 });

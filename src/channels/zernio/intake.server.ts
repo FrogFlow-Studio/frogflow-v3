@@ -126,6 +126,8 @@ export async function intakeZernioEvent(
       queued = await queueV4Zernio(tenant, payload);
     } catch (e) {
       if (e instanceof Error && e.message === "v4 not connected") {
+        const { reportError } = await import("@/lib/errors");
+        await reportError(e, { where: "zernio:v4", botId: tenant.id });
         return { status: 503, body: "v4 not connected" };
       }
       throw e;

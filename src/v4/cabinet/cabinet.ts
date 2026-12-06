@@ -63,21 +63,16 @@ export async function openCabinet(db: V4Db, botId: string, token: string): Promi
   return { lang, entries: [...byAccess.values()] };
 }
 
-const NO_FN = /PGRST202|Could not find the function/i;
-
-/** Уроки курсов покупателя (067). Функции ещё нет в базе — без уроков, не сбой. */
+/** Уроки курсов покупателя (067). */
 async function cabinetLessons(
   db: V4Db,
   botId: string,
   token: string,
 ): Promise<{ accessId: string; lesson: CabinetLesson }[]> {
-  let rows: Record<string, unknown>[];
-  try {
-    rows = await db.call("cabinet_lessons", { p_bot_id: botId, p_token_sha256: sha256(token) });
-  } catch (e) {
-    if (e instanceof Error && NO_FN.test(e.message)) return [];
-    throw e;
-  }
+  const rows = await db.call("cabinet_lessons", {
+    p_bot_id: botId,
+    p_token_sha256: sha256(token),
+  });
   return rows.map((r) => ({
     accessId: String(r.access_id),
     lesson: {
