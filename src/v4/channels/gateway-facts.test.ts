@@ -59,8 +59,9 @@ describe("факты оплаты v4", () => {
         currency: "kzt",
         v4_order_id: ORDER,
         order_num: "n1",
+        order_id: "511600",
       }),
-    ).toMatchObject({ amountMinor: 150_000, externalRef: "n1" });
+    ).toMatchObject({ amountMinor: 150_000, externalRef: "511600" });
     expect(
       v4PaidFacts("nowpayments", {
         payment_status: "waiting",
@@ -257,6 +258,71 @@ describe("книга не получает неоплаченное", () => {
       { external_ref: "511602", amount_minor: "50000" },
     ]);
     expect((await ledger()).rows[0]!.n).toBeGreaterThanOrEqual(before + 2);
+  });
+
+  it("Продамус: карта РФ в форме в тенге — платёж в тенге, карта пометкой (13.7)", async () => {
+    const facts = v4PaidFacts("prodamus", {
+      payment_status: "success",
+      sum: "500.00",
+      currency: "rub",
+      form_currency: "KZT",
+      order_num: orderId,
+      order_id: "511700",
+    });
+    expect(facts).toMatchObject({
+      currency: "KZT",
+      amountMinor: 50_000,
+      externalRef: "511700 картой RUB",
+    });
+    expect(
+      await applyVerifiedGateway(db(), SHOP, "prodamus", {
+        payment_status: "success",
+        sum: "500.00",
+        currency: "rub",
+        form_currency: "KZT",
+        order_num: orderId,
+        order_id: "511700",
+      }),
+    ).toBe("recorded");
+    const mismatch = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.cases where bot_id = $1 and kind = 'currency_mismatch'",
+      [SHOP],
+    );
+    expect(mismatch.rows[0]!.n).toBe(0);
+  });
+
+  it("Продамус без номера платежа не сливается с прошлой оплатой: книга пуста, дело продавцу (12.4)", async () => {
+    const before = (await ledger()).rows[0]!.n;
+    const note = { payment_status: "success", sum: "500.00", currency: "kzt", order_num: orderId };
+    expect(v4PaidFacts("prodamus", note)).toBeNull();
+    expect(await applyVerifiedGateway(db(), SHOP, "prodamus", note)).toBe("unapplied");
+    // Повтор того же уведомления — то же дело.
+    expect(await applyVerifiedGateway(db(), SHOP, "prodamus", note)).toBe("unapplied");
+    expect((await ledger()).rows[0]!.n).toBe(before);
+    const cases = await pg.query<{ detail: { code?: string } }>(
+      "select detail from v4.cases where bot_id = $1 and kind = 'payment_unmatched' and dedupe_key like 'pay:prodamus:unparsed:%'",
+      [SHOP],
+    );
+    expect(cases.rows.map((c) => c.detail.code)).toEqual(["unparsed"]);
+  });
+
+  it("успешная оплата без суммы или валюты не молчит: дело продавцу, неуспешная — тишина (13.2)", async () => {
+    const r = await applyVerifiedGateway(db(), SHOP, "kaspi", {
+      event: "invoice.status_changed",
+      invoice: { status: "paid", id: "inv-broken", v4_order_id: orderId, amount: "abc" },
+    });
+    expect(r).toBe("unapplied");
+    expect(
+      await applyVerifiedGateway(db(), SHOP, "kaspi", {
+        event: "invoice.status_changed",
+        invoice: { status: "expired", id: "inv-2", v4_order_id: orderId, amount: "abc" },
+      }),
+    ).toBe("ignored");
+    const cases = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.cases where bot_id = $1 and dedupe_key like 'pay:kaspi:unparsed:%'",
+      [SHOP],
+    );
+    expect(cases.rows[0]!.n).toBe(1);
   });
 });
 

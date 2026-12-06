@@ -3,7 +3,8 @@ import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
 import { v4DbOf, type V4Db } from "../core/db";
 import type { Gateway } from "../core/platform";
-import { refersToV4Order, v4PaidFacts, type V4Paid } from "./gateway-facts";
+import { createHash } from "node:crypto";
+import { refersToV4Order, v4PaidFacts, v4PaymentSucceeded, type V4Paid } from "./gateway-facts";
 
 /**
  * Оплата магазина v4 после той же проверки подписи, что у v2. Уведомление не
@@ -36,7 +37,11 @@ export async function handleV4Gateway(
   return ack(kind, verified);
 }
 
-/** Записать проверенное уведомление. Неуспешный статус — ignored, книга пустая. */
+/**
+ * Записать проверенное уведомление. Неуспешный статус — ignored, книга пустая.
+ * Успешный, но без суммы, валюты, номера платежа или заказа — дело продавцу
+ * (unapplied): деньги могли прийти, молчать нельзя (13.2).
+ */
 export async function applyVerifiedGateway(
   db: V4Db,
   botId: string,
@@ -44,7 +49,11 @@ export async function applyVerifiedGateway(
   payload: unknown,
 ): Promise<"recorded" | "flagged" | "ignored" | "unapplied"> {
   const facts = v4PaidFacts(kind, payload);
-  if (!facts) return "ignored";
+  if (!facts) {
+    if (!v4PaymentSucceeded(kind, payload)) return "ignored";
+    await reportUnparsed(db, botId, kind, payload);
+    return "unapplied";
+  }
   const { recordGatewayPayment } = await import("../core/platform");
   const result = await recordGatewayPayment(db, {
     botId,
@@ -85,6 +94,25 @@ async function reportUnapplied(
       external_ref: facts.externalRef,
       order_id: facts.orderId,
     },
+  });
+  if (!opened.ok) throw new Error(`v4:${opened.code}`);
+}
+
+async function reportUnparsed(
+  db: V4Db,
+  botId: string,
+  kind: Gateway,
+  payload: unknown,
+): Promise<void> {
+  // Повтор того же уведомления — то же дело: ключ по телу уведомления.
+  const body = JSON.stringify(payload);
+  const fp = createHash("sha256").update(body).digest("hex").slice(0, 32);
+  const opened = await openCase(db, {
+    botId,
+    kind: "payment_unmatched",
+    dedupeKey: `pay:${kind}:unparsed:${fp}`,
+    by: kind,
+    detail: { code: "unparsed", gateway: kind, payload: body.slice(0, 4000) },
   });
   if (!opened.ok) throw new Error(`v4:${opened.code}`);
 }
@@ -178,6 +206,8 @@ async function readProdamus(request: Request, ctx: TenantContext): Promise<unkno
   const sum = Number(body.sum ?? body.payment_sum);
   return {
     ...body,
+    // sum — в валюте формы; currency в теле — валюта карты (13.7).
+    form_currency: cfg.currency,
     amount_minor: Number.isFinite(sum) ? Math.round(sum * 100) : body.amount_minor,
     external_ref: body.order_num ?? body.order_id,
   };
@@ -202,16 +232,10 @@ async function readRobokassa(request: Request, ctx: TenantContext): Promise<unkn
   if (!verifyResultSignature({ outSum, invId, signature, pass2: rk.pass2, shp }))
     return new Response("bad sign", { status: 400 });
   const order = shp.find(([k]) => k.toLowerCase() === "shp_v4order")?.[1] ?? null;
-  const region = rk.region === "ru" ? "ru" : "kz";
-  let currency = ROBOKASSA_CURRENCY[region];
-  if (order && /^[0-9a-f-]{36}$/i.test(order)) {
-    const rows = await v4DbOf(ctx).call("order_currency", {
-      p_bot_id: ctx.tenant.id,
-      p_order_id: order,
-    });
-    const fromOrder = rows[0]?.order_currency;
-    if (typeof fromOrder === "string" && fromOrder) currency = fromOrder;
-  }
+  // Касса Robokassa списывает в своей валюте (OutSum без OutSumCurrency): валюта
+  // платежа — валюта кассы, а не заказа. Заказ в другой валюте книга отметит
+  // как «валюта не совпала» (13.6).
+  const currency = ROBOKASSA_CURRENCY[rk.region === "ru" ? "ru" : "kz"];
   const major = Number(outSum);
   return {
     v4_order_id: order,

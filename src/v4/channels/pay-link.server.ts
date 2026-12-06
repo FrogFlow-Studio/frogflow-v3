@@ -134,3 +134,16 @@ export async function v4PayLinker(ctx: TenantContext): Promise<PayLinker> {
     nowpayments: () => pay.nowpaymentsFor(ctx) as Promise<Ready<NowPaymentsConfig>>,
   });
 }
+
+/** Ключи шлюза этого способа в настройках магазина есть и он включён (разбор 36.1). */
+export function v4GatewayReady(ctx: TenantContext): (kind: string) => Promise<boolean> {
+  return async (kind) => {
+    const pay = await import("@/core/payments/payment");
+    if (kind === "robokassa") return (await pay.robokassaFor(ctx)).ready;
+    if (kind === "prodamus") return (await pay.prodamusFor(ctx)).ready;
+    if (kind === "apipay" || kind === "kaspi") return (await pay.kaspiApipayFor(ctx)).ready;
+    if (kind === "stripe") return (await pay.stripeFor(ctx)).ready;
+    if (kind === "nowpayments") return (await pay.nowpaymentsFor(ctx)).ready;
+    return false;
+  };
+}

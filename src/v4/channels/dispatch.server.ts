@@ -21,6 +21,7 @@ import {
   buttonShop,
   runShopHook,
   telegramShopEvent,
+  liveMethods,
   v4ShopFacts,
   zernioAttachment,
   zernioAutomationEvent,
@@ -64,8 +65,9 @@ function sellerChats(ctx: TenantContext): Promise<string[]> {
 
 /** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
 async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
+  const { v4GatewayReady } = await import("./pay-link.server");
   const [v4, handover, legal] = await Promise.all([
-    v4ShopFacts(db(botId), botId),
+    v4ShopFacts(db(botId), botId).then((f) => liveMethods(f, v4GatewayReady(ctx))),
     handoverFacts(ctx),
     legalLinks(ctx),
   ]);

@@ -58,6 +58,34 @@ export type V4ShopFacts = {
   physical: boolean;
 };
 
+/**
+ * Способы оплаты, которые сейчас работают. Строка способа — в схеме v4, ключи
+ * шлюза — в настройках магазина (v3). Шлюз выключили или не дописали ключи —
+ * кнопки этого способа нет: иначе покупатель жмёт «Оплатить» и получает
+ * «нажмите Человек» (разбор 36.1). Перевод ключей не требует. Сбой проверки —
+ * способ скрыт, а не показан вслепую.
+ */
+export async function liveMethods(
+  facts: V4ShopFacts,
+  ready: (kind: string) => Promise<boolean>,
+): Promise<V4ShopFacts> {
+  const kinds = [...new Set(facts.methods.map((m) => m.kind).filter((k) => k !== "transfer"))];
+  const ok = new Map<string, boolean>();
+  await Promise.all(
+    kinds.map(async (k) => {
+      try {
+        ok.set(k, await ready(k));
+      } catch {
+        ok.set(k, false);
+      }
+    }),
+  );
+  return {
+    ...facts,
+    methods: facts.methods.filter((m) => m.kind === "transfer" || ok.get(m.kind) === true),
+  };
+}
+
 /** Что о выдаче магазина записано в его настройках (v3): виды получения, зоны, рабочие даты. */
 export type HandoverFacts = {
   pickup: boolean;

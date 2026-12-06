@@ -86,10 +86,10 @@ export const CASE_CARDS: Record<
   },
   payment_unmatched: {
     title: {
-      ru: "Пришла оплата, но заказ не найден",
-      kk: "Төлем келді, бірақ тапсырыс табылмады",
-      en: "A payment arrived but the order was not found",
-      uz: "To'lov keldi, lekin buyurtma topilmadi",
+      ru: "Пришла оплата, но её не удалось записать к заказу",
+      kk: "Төлем келді, бірақ оны тапсырысқа жазу мүмкін болмады",
+      en: "A payment arrived but could not be recorded against an order",
+      uz: "To'lov keldi, lekin uni buyurtmaga yozib bo'lmadi",
     },
     primary: "open_order",
     secondary: "close_case",
