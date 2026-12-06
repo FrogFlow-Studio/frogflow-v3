@@ -73,6 +73,12 @@ const T = {
     uz: "Operatorga yuborildi",
   },
   sellerSays: { ru: "Продавец", kk: "Сатушы", en: "Seller", uz: "Sotuvchi" },
+  windowClosed: {
+    ru: "Окно 24 часа закрыто — покупателю не написали. Напишите ему сами.",
+    kk: "24 сағаттық терезе жабық — сатып алушыға жазбадық. Өзіңіз жазыңыз.",
+    en: "The 24-hour window is closed — we didn't message the buyer. Write to them yourself.",
+    uz: "24 soatlik oyna yopiq — xaridorga yozmadik. O'zingiz yozing.",
+  },
   replyHint: {
     ru: "Ответить покупателю одной строкой: reply:{case} ваш текст",
     kk: "Сатып алушыға бір жолмен жауап беру: reply:{case} мәтініңіз",
@@ -217,6 +223,7 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   }
   const card = kind ? CASE_CARDS[kind] : undefined;
   if (!card) return null;
+  if (what === "case_opened" && n.params.reason === "window_closed") return T.windowClosed[lang];
   if (what === "case_opened") return `${card.title[lang]}${orderNo}`;
   if (what === "case_reminder") return `${T.reminder[lang]}: ${card.title[lang]}${orderNo}`;
   if (what === "case_escalated") return `${T.escalated[lang]}: ${card.title[lang]}${orderNo}`;

@@ -498,12 +498,25 @@ export async function runShopHook(
         tap: { kind: "photo", bytes: (await input.loadPhoto()) ?? new Uint8Array() },
       };
     // Строка канала до памяти: первое слово в Instagram или WhatsApp приходит без /start,
-    // и без строки память (страница, номер сообщения) не сохранилась бы. Заодно окно 24 часа.
-    const buyerId = await touchBuyer(db, {
-      botId: input.botId,
-      channel: event.channel,
-      externalId: event.chatId,
-    });
+    // и без строки память (страница, номер сообщения) не сохранилась бы.
+    // Входящее двигает окно 24 часа. Исходящее (продавец, автоматизация) строку
+    // заводит, но окно не открывает: иначе своё сообщение продлевало бы сутки.
+    const outgoing = event.tap.kind === "seller" || event.tap.kind === "automation";
+    const buyerId = outgoing
+      ? String(
+          (
+            await db.call("ensure_buyer_channel", {
+              p_bot_id: input.botId,
+              p_channel: event.channel,
+              p_external_id: event.chatId,
+            })
+          )[0]?.ensure_buyer_channel,
+        )
+      : await touchBuyer(db, {
+          botId: input.botId,
+          channel: event.channel,
+          externalId: event.chatId,
+        });
     if (input.conversation && (input.conversation.conversationId || input.conversation.accountId))
       await db.call("remember_conversation", {
         p_bot_id: input.botId,

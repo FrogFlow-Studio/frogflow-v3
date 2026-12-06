@@ -116,6 +116,13 @@ describe("Zernio пишет по комментарию, v4 — вторая с�
     const quiet = await c.tap({ kind: "automation", automationId: "auto-77" });
     expect(quiet.sent).toBe(false);
     expect(c.seen).toHaveLength(0);
+    // Своё исходящее окно не открывает: покупатель ещё не писал.
+    const inbound = await pg.query<{ at: string | null }>(
+      `select last_inbound_at::text at from v4.buyer_channels
+        where bot_id = $1 and external_id = 'ig-plus-1'`,
+      [A],
+    );
+    expect(inbound.rows[0]?.at ?? null).toBeNull();
     await c.tap({ kind: "text", text: "+" });
     expect(asked).toEqual(["auto-77"]);
     expect(c.seen).toHaveLength(1);

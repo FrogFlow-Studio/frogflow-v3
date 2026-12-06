@@ -93,7 +93,28 @@ describe("уведомления v4", () => {
         notificationLine(n("club_renew_reminder", { ends_at: "2026-12-01T00:00:00Z" }), lang),
       ).toMatch(/2026/);
       expect(notificationLine(n("nonsense"), lang)).toBeNull();
+      expect(
+        notificationLine(n("case_opened:seller_request", { reason: "window_closed" }), lang),
+      ).toBe(NOTIFY_TEXTS.windowClosed[lang]);
     }
+  });
+
+  it("окно закрыто: продавцу пишем, что покупателю не отправили", async () => {
+    await clear();
+    const opened = await openCase(pgliteV4(pg, { botId: A }), {
+      botId: A,
+      kind: "seller_request",
+      dedupeKey: `win-${++k}`,
+      by: "notify",
+      detail: { reason: "window_closed", channel: "instagram", notification: "receipt_decided" },
+    });
+    if (!opened.ok) throw new Error(opened.code);
+    const d = deps({ lang: "ru" });
+    const r = await runNotifications(d, "now");
+    expect(r.sent).toBe(1);
+    expect(d.sent).toHaveLength(1);
+    expect(d.sent[0]!.text).toContain(NOTIFY_TEXTS.windowClosed.ru);
+    expect(d.sent[0]!.audience).toBe("seller");
   });
 
   it("дело открылось → одно сообщение продавцу на его языке со ссылкой; повтор ничего не шлёт", async () => {
