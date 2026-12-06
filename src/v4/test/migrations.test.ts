@@ -48,4 +48,47 @@ describe("миграции v4", () => {
     expect(r.rows).toEqual([]);
     await db.close();
   });
+
+  it("откат каждой миграции возвращает функции и колонки ровно к прежней (3.10)", async () => {
+    // Снимок после каждой миграции «вперёд», потом откаты по одной назад: после отката N
+    // функции v4 и колонки таблиц должны совпасть со снимком после N−1. Поздние миграции
+    // переписывают 38 функций ранних — ошибка в .down вернула бы не тот текст.
+    // Сравнение без комментариев и лишних пробелов: важен код функции.
+    const db = await v4Db({ upTo: "000" });
+    const snap = async () => {
+      const fns = await db.query<{ d: string }>(
+        `select p.oid::regprocedure::text || ' ' || md5(regexp_replace(regexp_replace(pg_get_functiondef(p.oid), '--[^\\n]*', '', 'g'), '\\s+', ' ', 'g')) as d
+           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'v4' order by 1`,
+      );
+      const cols = await db.query<{ d: string }>(
+        `select table_name || '.' || column_name || ' ' || data_type || ' ' || coalesce(column_default, '') as d
+           from information_schema.columns where table_schema = 'v4' order by 1`,
+      );
+      return [...fns.rows.map((r) => r.d), ...cols.rows.map((r) => r.d)].join("\n");
+    };
+    const after: string[] = [await snap()];
+    for (const f of files) {
+      await db.exec(readFileSync(join(V4_MIGRATIONS, f), "utf8"));
+      after.push(await snap());
+    }
+    const wrong: string[] = [];
+    // Одна ошибка отката тянется в сравнение всех следующих: считаем только новые расхождения.
+    let carried = new Set<string>();
+    for (let i = files.length - 1; i >= 0; i--) {
+      const f = files[i]!;
+      await db.exec(readFileSync(join(V4_MIGRATIONS, f.replace(/\.sql$/, ".down.sql")), "utf8"));
+      const want = new Set(after[i]!.split("\n"));
+      const have = new Set((await snap()).split("\n"));
+      const diff = new Set([
+        ...[...have].filter((x) => !want.has(x)).map((x) => `лишнее ${x.split(" ")[0]}`),
+        ...[...want].filter((x) => !have.has(x)).map((x) => `нет ${x.split(" ")[0]}`),
+      ]);
+      const fresh = [...diff].filter((x) => !carried.has(x));
+      if (fresh.length) wrong.push(`${f}: ${fresh.join("; ")}`);
+      carried = diff;
+    }
+    await db.close();
+    expect(wrong).toEqual([]);
+  }, 300_000);
 });
