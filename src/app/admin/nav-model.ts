@@ -394,18 +394,6 @@ export function buildAdminNav(shop: NavShop): AdminNav {
   return { overview, groups, primary: [overview, orders, products, fourth] };
 }
 
-export type V4Screen =
-  | "today"
-  | "orders"
-  | "catalog"
-  | "buyers"
-  | "chat"
-  | "money"
-  | "broadcast"
-  | "module"
-  | "channels"
-  | "settings";
-
 /**
  * Магазин на v4: старый адрес, у которого уже есть страница v4, ведёт туда.
  * Страницы v3 читают данные v3, а у перенесённого магазина они не живые
@@ -433,53 +421,6 @@ export function v4PageOf(
   )
     return "/admin/v4-catalog";
   if (["/admin/students", "/admin/homework"].some(under)) return "/admin/v4-today";
-  return null;
-}
-
-/** Старый адрес магазина v3 → экран v4. Чужой путь остаётся настройками только если это помощь. */
-export function v4ScreenOf(pathname: string): V4Screen | null {
-  const path = pathname.replace(/\/+$/, "") || "/admin";
-  if (path === "/admin" || path.startsWith("/admin/v4-today")) return "today";
-  if (path.startsWith("/admin/orders")) return "orders";
-  if (
-    path.startsWith("/admin/products") ||
-    path.startsWith("/admin/categories") ||
-    path.startsWith("/admin/collections")
-  )
-    return "catalog";
-  if (path.startsWith("/admin/customers") || path.startsWith("/admin/reviews")) return "buyers";
-  if (path.startsWith("/admin/chat") || path.startsWith("/admin/tickets")) return "chat";
-  if (
-    path.startsWith("/admin/analytics") ||
-    path.startsWith("/admin/reports") ||
-    path.startsWith("/admin/cost")
-  )
-    return "money";
-  if (path.startsWith("/admin/broadcasts") || path.startsWith("/admin/discounts"))
-    return "broadcast";
-  if (
-    path.startsWith("/admin/students") ||
-    path.startsWith("/admin/homework") ||
-    path.startsWith("/admin/warehouse") ||
-    path.startsWith("/admin/vip")
-  )
-    return "module";
-  if (
-    path.startsWith("/admin/instagram") ||
-    path.startsWith("/admin/posts") ||
-    path.startsWith("/admin/share")
-  )
-    return "channels";
-  if (
-    path.startsWith("/admin/settings") ||
-    path.startsWith("/admin/modules") ||
-    path.startsWith("/admin/bot-texts") ||
-    path.startsWith("/admin/log") ||
-    path.startsWith("/admin/support") ||
-    path.startsWith("/admin/help") ||
-    path.startsWith("/admin/billing")
-  )
-    return "settings";
   return null;
 }
 

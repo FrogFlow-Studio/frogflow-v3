@@ -94,8 +94,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/db.ts:resetV4SchemaCheck": "тест",
   "src/v4/jobs/morning.ts:MORNING_TEXTS": "тест",
   "src/v4/jobs/notify.ts:NOTIFY_TEXTS": "тест",
-  "src/v4/screens/desks.ts": "тест",
-  "src/v4/screens/desks.ts:deskOf": "тест",
   "src/v4/test/kopilka.ts": "тест",
   "src/v4/test/pg.ts": "тест",
 };
