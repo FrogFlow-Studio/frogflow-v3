@@ -39,6 +39,8 @@ export type CheckoutShop = {
    * обработку данных. Нет ссылок — строки нет.
    */
   legal?: { offer?: string | null; privacy?: string | null };
+  /** Часовой пояс магазина (IANA). Нет — Алматы, как раньше. */
+  timezone?: string;
 };
 
 const CONSENT: Record<

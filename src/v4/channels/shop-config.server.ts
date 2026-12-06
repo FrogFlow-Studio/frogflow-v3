@@ -38,6 +38,7 @@ export async function handoverFacts(ctx: TenantContext, now = new Date()): Promi
     zones: zones.map((z) => ({ id: z.id, name: z.name })),
     dates: openDates(today, rules),
     today,
+    timezone: ctx.timezone,
   };
 }
 

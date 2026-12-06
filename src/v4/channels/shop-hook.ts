@@ -66,6 +66,8 @@ export type HandoverFacts = {
   /** Ближайшие рабочие даты, по возрастанию. */
   dates: string[];
   today: string;
+  /** Часовой пояс магазина: даты уроков и «откроется» в его днях. */
+  timezone?: string;
 };
 
 export async function v4ShopFacts(db: V4Db, botId: string): Promise<V4ShopFacts> {
@@ -168,6 +170,7 @@ export function buttonShop(
     })),
     dates: handover.dates,
     minDate: handover.today,
+    ...(handover.timezone ? { timezone: handover.timezone } : {}),
   };
 }
 

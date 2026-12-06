@@ -111,13 +111,16 @@ export function isLessonsWord(text: string): boolean {
 /** Telegram держит 4096 знаков, Direct — около 1000: длинный текст урока режем честно. */
 const TEXT_MAX: Record<CardChannel, number> = { telegram: 3500, instagram: 900, whatsapp: 900 };
 
-const day = (iso: string, lang: CardLang) =>
-  new Date(iso).toLocaleDateString(lang === "uz" ? "uz-UZ" : lang, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "Asia/Almaty",
-  });
+/** Дата «откроется» в днях магазина (разбор 06.12, 17.7); пояс неизвестен — Алматы. */
+const day = (iso: string, lang: CardLang, tz = "Asia/Almaty") => {
+  const opts = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
+  const locale = lang === "uz" ? "uz-UZ" : lang;
+  try {
+    return new Date(iso).toLocaleDateString(locale, { ...opts, timeZone: tz });
+  } catch {
+    return new Date(iso).toLocaleDateString(locale, { ...opts, timeZone: "Asia/Almaty" });
+  }
+};
 
 export async function buyerLessons(
   db: V4Db,
@@ -159,7 +162,7 @@ export async function completeFromChat(
 }
 
 /** Список: по курсам, у каждого урока отметка; кнопки — открытые непройденные сначала. */
-export function lessonsCard(lessons: BuyerLesson[], lang: CardLang): ShopCard {
+export function lessonsCard(lessons: BuyerLesson[], lang: CardLang, tz?: string): ShopCard {
   if (!lessons.length)
     return { screen: "catalog", text: NONE[lang], buttons: [{ label: CART[lang], data: "cart" }] };
   const lines = [MINE[lang]];
@@ -173,7 +176,7 @@ export function lessonsCard(lessons: BuyerLesson[], lang: CardLang): ShopCard {
       ? ` ✓ ${DONE_MARK[lang]}`
       : l.open
         ? ""
-        : ` · ${OPENS[lang]} ${day(l.opensAt, lang)}`;
+        : ` · ${OPENS[lang]} ${day(l.opensAt, lang, tz)}`;
     lines.push(`${l.position}. ${l.title}${mark}`);
   }
   const open = lessons.filter((l) => l.open);
@@ -204,13 +207,14 @@ export function lessonChatCard(
   lang: CardLang,
   channel: CardChannel,
   note?: string,
+  tz?: string,
 ): ShopCard {
   if (!lesson) return { screen: "lesson", text: NO_ACCESS[lang], buttons: [] };
   const head = `«${lesson.course}»\n${lesson.position}. ${lesson.title}`;
   if (!lesson.open)
     return {
       screen: "lesson",
-      text: `${head}\n\n${CLOSED_YET[lang].replace("{date}", day(lesson.opensAt, lang))}`,
+      text: `${head}\n\n${CLOSED_YET[lang].replace("{date}", day(lesson.opensAt, lang, tz))}`,
       buttons: [{ label: ALL[lang], data: "lessons" }],
     };
   const max = TEXT_MAX[channel];

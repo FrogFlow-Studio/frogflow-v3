@@ -802,7 +802,7 @@ async function lessonsTurn(
     return show(
       input.channel,
       memory,
-      lessonsCard(await lessonsOf(db, input.botId, buyerId), lang),
+      lessonsCard(await lessonsOf(db, input.botId, buyerId), lang, input.shop.timezone),
     );
   let lessons = await lessonsOf(db, input.botId, buyerId);
   let lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
@@ -819,7 +819,11 @@ async function lessonsTurn(
     lessons = await lessonsOf(db, input.botId, buyerId);
     lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
   }
-  return show(input.channel, memory, lessonChatCard(lesson, lang, input.channel, note));
+  return show(
+    input.channel,
+    memory,
+    lessonChatCard(lesson, lang, input.channel, note, input.shop.timezone),
+  );
 }
 
 /**
