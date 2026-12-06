@@ -1,4 +1,5 @@
 -- Откат v4/090: два блока, как в 017 и 073; версия схемы 89.
+drop function if exists v4.blocked_buyers(uuid, uuid[]);
 create or replace function v4.block_buyer(p_bot_id uuid, p_buyer_id uuid, p_by text, p_now timestamptz default now())
 returns boolean language sql as $$
   with b as (

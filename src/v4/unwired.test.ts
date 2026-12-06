@@ -57,7 +57,6 @@ const UNWIRED: Record<string, string> = {
   "src/app/admin/v4-milestone.functions.ts:v4DealsFn": "этап 5",
   "src/app/admin/v4-milestone.functions.ts:v4ProfitFn": "этап 5",
   "src/app/admin/v4-friday.functions.ts": "этап 5",
-  "src/app/admin/v4-milestone.functions.ts": "этап 5",
   "src/app/admin/v4-wednesday.functions.ts": "этап 5",
   "src/v4/agent/conversation.ts:forgetBuyer": "этап 5",
   "src/v4/core/platform.ts:addLesson": "этап 5",

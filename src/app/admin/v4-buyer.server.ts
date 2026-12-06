@@ -48,6 +48,8 @@ export type V4BuyerRow = {
   paidOrders: number;
   lastOrderAt: string | null;
   createdAt: string;
+  /** Покупатель заблокирован (панелью или при переносе из v3): каталог ему закрыт. */
+  blocked: boolean;
 };
 
 export type V4BuyersPage =
@@ -82,7 +84,16 @@ export async function loadV4Buyers(
       paidOrders: Number(r.paid_orders ?? 0),
       lastOrderAt: (r.last_order_at as string | null) ?? null,
       createdAt: String(r.created_at),
+      blocked: false,
     }));
+    if (page.length) {
+      const blocked = await db.call("blocked_buyers", {
+        p_bot_id: ctx.tenant.id,
+        p_buyer_ids: page.map((b) => b.buyerId),
+      });
+      const ids = new Set(blocked.map((b) => String(b.buyer_id)));
+      for (const b of page) b.blocked = ids.has(b.buyerId);
+    }
     const last = rows.length > V4_BUYERS_PAGE ? rows[V4_BUYERS_PAGE - 1] : undefined;
     return {
       state: "ready",

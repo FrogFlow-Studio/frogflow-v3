@@ -42,6 +42,20 @@ returns text language sql stable security invoker set search_path = v4, pg_temp 
       where bot_id = p_bot_id and id = p_buyer_id and blocked_at is not null))
 $$;
 
+-- Какие из этих покупателей заблокированы (страница «Покупатели (v4)», кнопка блока).
+create or replace function v4.blocked_buyers(p_bot_id uuid, p_buyer_ids uuid[])
+returns table (buyer_id uuid, reason text)
+language sql stable security invoker set search_path = v4, pg_temp as $$
+  select b.id, v4.buyer_block(p_bot_id, b.id)
+  from v4.buyers b
+  where b.bot_id = p_bot_id and b.id = any(p_buyer_ids)
+    and v4.buyer_block(p_bot_id, b.id) is not null
+  order by b.id
+$$;
+
+revoke all on function v4.blocked_buyers(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function v4.blocked_buyers(uuid, uuid[]) to service_role, tenant_bot;
+
 select v4.bump_schema(90);
 
 -- Проверка (должно вернуть 90 и 1):

@@ -326,6 +326,25 @@ export const PANEL_TEXTS = {
   },
   buyersMore: { ru: "Показать ещё", kk: "Тағы көрсету", en: "Show more", uz: "Yana ko'rsatish" },
   buyerNoName: { ru: "Без имени", kk: "Атсыз", en: "No name", uz: "Ismsiz" },
+  buyerBlocked: {
+    ru: "Заблокирован: каталог закрыт",
+    kk: "Бұғатталған: каталог жабық",
+    en: "Blocked: catalog closed",
+    uz: "Bloklangan: katalog yopiq",
+  },
+  buyerBlock: { ru: "Заблокировать", kk: "Бұғаттау", en: "Block", uz: "Bloklash" },
+  buyerUnblock: {
+    ru: "Разблокировать",
+    kk: "Бұғаттан шығару",
+    en: "Unblock",
+    uz: "Blokdan chiqarish",
+  },
+  buyerBlockReason: {
+    ru: "Причина блокировки (увидите только вы)",
+    kk: "Бұғаттау себебі (тек сіз көресіз)",
+    en: "Reason for blocking (only you will see it)",
+    uz: "Bloklash sababi (faqat siz ko'rasiz)",
+  },
   buyerOrders: {
     ru: "заказов: {n}, оплачено: {p}",
     kk: "тапсырыс: {n}, төленді: {p}",
