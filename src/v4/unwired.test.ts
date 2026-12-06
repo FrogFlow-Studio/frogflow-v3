@@ -307,3 +307,26 @@ describe("граница v4 (2.10, 2.11)", () => {
     expect(Object.keys(SHARED).filter((s) => !imports.has(s))).toEqual([]);
   });
 });
+
+/**
+ * Один создатель заказа (разбор 06.12, 2.1, 2.7). Чат и Mini App идут через предложение
+ * (`claim_offer`), сайт — через `place_order`; оба кончаются в `v4.create_order`.
+ * Строку в `v4.orders` вставляет только она; набор (`buy_bundle`) — пока исключение,
+ * его сведут в `create_order` на этапе 3 вместе с подключением наборов.
+ */
+describe("один создатель заказа (2.1, 2.7)", () => {
+  it("строку заказа вставляют только create_order и buy_bundle", () => {
+    const dir = join(ROOT, "migrations/v4");
+    const makers = new Set<string>();
+    for (const name of readdirSync(dir).filter(
+      (n) => n.endsWith(".sql") && !n.endsWith(".down.sql"),
+    )) {
+      const sql = readFileSync(join(dir, name), "utf8");
+      for (const fn of sql.split(/create or replace function /i).slice(1)) {
+        if (/insert into v4\.orders\s*\(/i.test(fn))
+          makers.add(fn.slice(0, fn.indexOf("(")).trim());
+      }
+    }
+    expect([...makers].sort()).toEqual(["v4.buy_bundle", "v4.create_order"]);
+  });
+});
