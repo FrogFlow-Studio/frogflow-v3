@@ -84,12 +84,16 @@ export async function placeWebOrder(
   }
 }
 
-function cartProductIds(items: HandoffItem[]): string[] {
+/**
+ * Товары корзины для заказа v4. Вариант — отдельный товар v4 с тем же id, что в v3
+ * (перенос, copy-from-public): берём его, иначе v4 отказал бы «выберите вариант».
+ */
+export function cartProductIds(items: HandoffItem[]): string[] {
   const ids: string[] = [];
   for (const it of items) {
     if (!it.product_id) continue;
     const qty = Math.max(1, Math.floor(Number(it.quantity) || 1));
-    for (let i = 0; i < qty; i++) ids.push(it.product_id);
+    for (let i = 0; i < qty; i++) ids.push(it.product_variant_id || it.product_id);
   }
   return ids;
 }
