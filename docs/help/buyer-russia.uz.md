@@ -16,7 +16,7 @@ Forma faqat Rossiya banklari kartalarini qabul qiladi. Qozog‘iston yoki boshqa
 
 Forma tengeda hisoblasa (.kz manzili) va sozlamalarda kurs koʻrsatilgan boʻlsa, oʻz «Rossiya uchun narxi» boʻlmagan mahsulotning rubldagi narxi shu kurs boʻyicha hisoblanadi: tengedagi narx kursga boʻlinadi. Shunda forma tengedagi narxni deyarli aniq yechadi. Birja kursini emas, Prodamus kursini qoʻying.
 
-Summadan keyin bot qanday toʻlash haqida bizning maslahatni yozadi. Oʻz matningizni oʻsha Prodamus sozlamalaridagi «Toʻlov boʻyicha oʻz yoʻriqnomangiz» maydonida berishingiz mumkin. Formada xaridor material nomi va buyurtma raqamini koʻradi. Xaridor formadagi summani oʻzgartira olmasligi uchun Prodamus kabinetining «Sozlamalar» boʻlimida «Faqat toʻgʻridan-toʻgʻri havola orqali toʻlov»ni yoqing va «Tozalash» tugmasini oʻchiring.
+Summadan keyin bot qanday toʻlash haqida bizning maslahatni yozadi. Oʻz matningizni oʻsha Prodamus sozlamalaridagi «Toʻlov boʻyicha oʻz yoʻriqnomangiz» maydonida berishingiz mumkin. Xaridor formadagi summani oʻzgartira olmasligi uchun Prodamus kabinetining «Sozlamalar» boʻlimida «Faqat toʻgʻridan-toʻgʻri havola orqali toʻlov»ni yoqing va «Tozalash» tugmasini oʻchiring.
 
 ## Mahsulotning rubldagi narxi {#price}
 
