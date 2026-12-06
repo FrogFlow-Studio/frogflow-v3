@@ -4,15 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openCase } from "../core/cases/cases";
 import { createOrder, recordPayment, refund } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
-import {
-  giftText,
-  grantReferralBonus,
-  issueGift,
-  moneyFace,
-  publishNiche,
-  redeemGift,
-  saveReferral,
-} from "./friday";
+import { giftText, issueGift, moneyFace, redeemGift } from "./gifts";
+import { publishNiche } from "./niches";
+import { grantReferralBonus, saveReferral } from "./referral";
 
 /**
  * Пятница: сертификат гасится один раз, бонус только у оплаченного,

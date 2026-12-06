@@ -4,9 +4,9 @@ import type { CardLang, ShopCard } from "../channels/card";
 import { DEPOSIT, PAID } from "../channels/phrases";
 
 /**
- * Пятница: сертификат, реферал, задаток, рассрочка, фото упаковки, видео,
- * шаблон ниши и текст счёта. «Оплачено» только когда книга закрыла остаток.
- * Магазин не на v4 эти записи не получает.
+ * Сертификаты и лицо оплаты заказа (задаток, рассрочка): «Оплачено» только когда
+ * книга закрыла остаток. Магазин не на v4 эти записи не получает. Реферал —
+ * `referral.ts`, пример ниши — `niches.ts` (раньше всё лежало в `friday.ts`).
  */
 type L = Record<CardLang, string>;
 const langOf = (lang?: string): CardLang =>
@@ -60,17 +60,9 @@ export function moneyFace(input: {
   return { screen: "order", text: lines.join("\n"), buttons: [] };
 }
 
-export const NICHES = ["courses", "study", "beauty", "3d"] as const;
-const EXAMPLES: Record<(typeof NICHES)[number], string> = {
-  courses: "Пример курса",
-  study: "Пример учебника",
-  beauty: "Пример ухода",
-  "3d": "Пример модели",
-};
+export type Gate = { ok: false; code: "not_v4" } | { ok: true };
 
-type Gate = { ok: false; code: "not_v4" } | { ok: true };
-
-function gate(servedBy: string | null | undefined): Gate {
+export function gate(servedBy: string | null | undefined): Gate {
   return laneOf(servedBy ?? undefined) === "v4" ? { ok: true } : { ok: false, code: "not_v4" };
 }
 
@@ -122,46 +114,4 @@ export async function redeemGift(
     )[0]?.redeem_gift ?? 0,
   );
   return { ok: true, amountMinor: amount };
-}
-
-export async function saveReferral(
-  db: V4Db,
-  input: { botId: string; friendId: string; referrerId: string; servedBy?: string | null },
-): Promise<{ ok: true } | { ok: false; code: "not_v4" }> {
-  const g = gate(input.servedBy);
-  if (!g.ok) return g;
-  await db.call("save_referral", {
-    p_bot_id: input.botId,
-    p_friend_id: input.friendId,
-    p_referrer_id: input.referrerId,
-  });
-  return { ok: true };
-}
-
-export async function grantReferralBonus(
-  db: V4Db,
-  input: { botId: string; orderId: string; bonusMinor: number; servedBy?: string | null },
-): Promise<{ ok: true; amountMinor: number } | { ok: false; code: "not_v4" }> {
-  const g = gate(input.servedBy);
-  if (!g.ok) return g;
-  const amount = Number(
-    (
-      await db.call("grant_referral_bonus", {
-        p_bot_id: input.botId,
-        p_order_id: input.orderId,
-        p_bonus_minor: input.bonusMinor,
-      })
-    )[0]?.grant_referral_bonus ?? 0,
-  );
-  return { ok: true, amountMinor: amount };
-}
-
-/** Консультант без продаж пример не публикует. Пока выключен — покупатель его не видит. */
-export function publishNiche(input: { sells: boolean; niche: (typeof NICHES)[number] }): {
-  ok: boolean;
-  title: string | null;
-  visible: false;
-} {
-  if (!input.sells) return { ok: false, title: null, visible: false };
-  return { ok: true, title: EXAMPLES[input.niche], visible: false };
 }
