@@ -31,7 +31,7 @@ const copy = async () =>
 beforeAll(async () => {
   pg = await v4Db();
   await pg.exec(`
-    create table public.bots (id uuid primary key, settings jsonb not null default '{}');
+    create table public.bots (id uuid primary key, settings jsonb not null default '{}', modules jsonb);
     create table public.bot_users (bot_id uuid, user_key text, platform text, telegram_id bigint,
       first_name text, last_name text, language_code text, email text, loyalty_points integer,
       zernio_conversation_id text, zernio_account_id text, created_at timestamptz default now());
@@ -59,10 +59,10 @@ beforeAll(async () => {
       started_at timestamptz, expires_at timestamptz, created_at timestamptz default now());
   `);
   await pg.exec(readFileSync("scripts/v4/copy-from-public.sql", "utf8"));
-  await pg.query("insert into public.bots values ($1, '{\"timezone\": \"\"}'), ($2, '{}')", [
-    BOT,
-    OTHER,
-  ]);
+  await pg.query(
+    'insert into public.bots values ($1, \'{"timezone": ""}\', \'{"prodamus": true, "kaspi_pay": true, "robokassa": false}\'), ($2, \'{}\', \'{"robokassa": true}\')',
+    [BOT, OTHER],
+  );
   await pg.query(
     `insert into public.bot_users (bot_id, user_key, platform, telegram_id, first_name, language_code, loyalty_points) values
       ($1, 'ig_1746922216556948', 'instagram', -1, 'Айгерим', 'kk', 120),
@@ -152,6 +152,7 @@ describe("copy_from_public", () => {
       country_prices: 1,
       files: 3,
       payment_methods: 1,
+      gateway_methods: 2,
       clubs: 1,
       club_access: 2,
       file_access: 2,
@@ -173,6 +174,17 @@ describe("copy_from_public", () => {
     const r = await copy();
     expect(Object.values(r.copied).every((n) => n === 0)).toBe(true);
     expect(r.v4_totals).toMatchObject({ buyers: 4, products: 5, access: 4 });
+  });
+
+  it("автооплаты — способ на каждый включённый модуль, выключенный не переносится (12.11)", async () => {
+    const rows = await pg.query<{ kind: string; country: string | null; currency: string }>(
+      "select kind, country, currency from v4.payment_methods where bot_id = $1 and kind <> 'transfer' order by kind",
+      [BOT],
+    );
+    expect(rows.rows).toEqual([
+      { kind: "apipay", country: null, currency: "KZT" },
+      { kind: "prodamus", country: null, currency: "KZT" },
+    ]);
   });
 
   it("описание, фото по порядку, физический товар и остаток склада", async () => {

@@ -32,7 +32,7 @@ declare
   cur text;
   n_stock integer;
   n_buyers integer; n_channels integer; n_points integer; n_products integer; n_variants integer;
-  n_prices integer; n_files integer; n_methods integer; n_clubs integer; n_club_access integer;
+  n_prices integer; n_files integer; n_methods integer; n_gateways integer; n_clubs integer; n_club_access integer;
   n_file_access integer;
 begin
   select settings into s from public.bots where id = p_bot_id;
@@ -167,7 +167,7 @@ begin
     returning 1
   ) select count(*) into n_files from ins;
 
-  -- Реквизиты: перевод по стране. Автооплаты (Prodamus) подключает оператор отдельно.
+  -- Реквизиты: перевод по стране.
   with ins as (
     insert into v4.payment_methods (id, bot_id, kind, country, currency, details, active)
     select m.id, p_bot_id, 'transfer', m.country_code, coalesce(nullif(m.currency, ''), cur),
@@ -177,6 +177,21 @@ begin
     on conflict (id) do nothing
     returning 1
   ) select count(*) into n_methods from ins;
+
+  -- Автооплаты (разбор 12.11): способ шлюза на каждый включённый модуль магазина
+  -- (prodamus, robokassa, kaspi_pay → apipay), для всех стран, в валюте магазина.
+  -- Ключи шлюза остаются в настройках магазина; кнопку бот покажет, только если
+  -- ключи на месте (liveMethods в src/v4/channels/shop-hook.ts). Комиссия
+  -- платформы (fee_bp) — 0, её ставит оператор.
+  with ins as (
+    insert into v4.payment_methods (id, bot_id, kind, country, currency, details, active)
+    select md5('v4pm:' || p_bot_id::text || ':' || g.kind)::uuid, p_bot_id, g.kind, null, cur, '', true
+    from (values ('prodamus', 'prodamus'), ('robokassa', 'robokassa'), ('kaspi_pay', 'apipay'))
+      as g(module, kind)
+    where coalesce((select b.modules from public.bots b where b.id = p_bot_id) ->> g.module, '') = 'true'
+    on conflict (id) do nothing
+    returning 1
+  ) select count(*) into n_gateways from ins;
 
   -- VIP: тариф — товар-клуб с id тарифа.
   with ins as (
@@ -254,7 +269,7 @@ begin
     'copied', jsonb_build_object(
       'buyers', n_buyers, 'channels', n_channels, 'points_balances', n_points,
       'products', n_products, 'variants', n_variants, 'country_prices', n_prices, 'files', n_files,
-      'payment_methods', n_methods, 'clubs', n_clubs, 'club_access', n_club_access,
+      'payment_methods', n_methods, 'gateway_methods', n_gateways, 'clubs', n_clubs, 'club_access', n_club_access,
       'file_access', n_file_access, 'stock', n_stock),
     'currency', cur,
     'club_chat', (select max(v.club_chat_id) from v4.products v
