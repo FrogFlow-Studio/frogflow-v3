@@ -66,6 +66,10 @@ const schema = z.object({
   /** Zernio: один аккаунт платформы, профили клиентов — в базе. */
   ZERNIO_API_KEY: z.string().optional(),
   ZERNIO_WEBHOOK_SECRET: z.string().optional(),
+  ZERNIO_EDUCATIONAL_API_KEY: z.string().optional(),
+  ZERNIO_EDUCATIONAL_WEBHOOK_SECRET: z.string().optional(),
+  ZERNIO_EDUCATIONAL_PROFILE_ID: z.string().optional(),
+  ZERNIO_EDUCATIONAL_ACCOUNT_ID: z.string().optional(),
   ZERNIO_BASE_URL: z.string().url().optional(),
 
   /**
@@ -86,6 +90,21 @@ const schema = z.object({
   TELEGRAM_API_BASE: z.string().url().default("https://api.telegram.org"),
 
   ANTHROPIC_API_KEY: z.string().optional(),
+  /**
+   * Ключ Vercel AI Gateway (core/ai/client.server.ts): задан — Claude идёт
+   * через шлюз и оплачивается в Vercel, ANTHROPIC_API_KEY не нужен.
+   */
+  AI_GATEWAY_API_KEY: z.string().optional(),
+  /** Пусто — https://ai-gateway.vercel.sh. */
+  AI_GATEWAY_URL: z.string().optional(),
+  /**
+   * Временно: одна модель шлюза для всех вызовов ИИ (например
+   * `google/gemini-3.8-flash`). Работает только с AI_GATEWAY_API_KEY.
+   * Пусто — Claude. Цена клиенту пока считается по Claude.
+   */
+  AI_MODEL_OVERRIDE: z.string().optional(),
+  /** Свой ключ Google AI Studio для шлюза (BYOK): кредиты Vercel не тратятся. */
+  AI_GOOGLE_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   /** Модель ИИ-консультанта и помощника продавца; по умолчанию Sonnet 5 — счёт идёт клиенту. */
   CONSULTANT_MODEL: z.string().optional(),

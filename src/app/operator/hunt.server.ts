@@ -1,5 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { duplicateOf, type LeadInput } from "@/core/leads/leads";
 import {
   buildHuntPrompt,
@@ -13,6 +11,7 @@ import { LEAD_SCORE_MODEL } from "@/core/leads/score";
 import { serverFailure } from "@/lib/server-failure";
 import { PREVIEW_AI_OFF, previewReadonly } from "@/lib/preview";
 import { insertLead, listLeads } from "./leads.server";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /**
  * Автопоиск лидов по кнопке: два запроса в DuckDuckGo (HTML, как в v1), из выдачи ИИ
@@ -54,7 +53,7 @@ export async function huntLeads(
 ): Promise<HuntResult> {
   // Каждый вызов модели — деньги платформы; в предпросмотре кнопка отвечает понятной причиной.
   if (previewReadonly()) throw new Error(PREVIEW_AI_OFF);
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан — автопоиск лидов недоступен");
   const niche = p.niche.trim().slice(0, 80);
   const city = p.city.trim().slice(0, 80);
@@ -88,7 +87,7 @@ export async function huntLeads(
 
   let reply: string;
   try {
-    const response = await new Anthropic({
+    const response = await aiClient({
       apiKey,
       maxRetries: 0,
       timeout: Math.min(MODEL_TIMEOUT_MS, Math.max(5_000, BUDGET_MS - (Date.now() - startedAt))),

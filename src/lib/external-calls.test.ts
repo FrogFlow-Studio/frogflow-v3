@@ -29,6 +29,8 @@ const NO_TIMEOUT_HERE: Record<string, string> = {
   "src/app/admin/upload-client.ts": "загрузка из браузера: тайм-аут и отмена у вызывающего",
   "src/core/db/client.server.ts":
     "клиент базы: тайм-аут DB_TIMEOUT_MS склеен с сигналом вызывающего",
+  "src/core/ai/client.server.ts":
+    "обёртка fetch для Anthropic SDK (шлюз Vercel): сигнал тайм-аута ставит SDK, init передаётся как есть",
 };
 
 describe("тайм-аут у каждого запроса наружу (Л3)", () => {

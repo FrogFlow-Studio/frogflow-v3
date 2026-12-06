@@ -1,6 +1,6 @@
 import { callUsd } from "@/core/consultant/engine.server";
 import { PREVIEW_AI_OFF, previewReadonly } from "@/lib/preview";
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { isResetIntent } from "../../prompt";
 import {
   decidePricelistReply,
@@ -12,6 +12,7 @@ import {
 import { looksLikePromptInjection } from "../finalize";
 import { HANDOFF_REPLY } from "../turn.server";
 import { checkTurn, indexCatalog, type EvalScenario, type Flag } from "./checks";
+import { aiClient } from "@/core/ai/client.server";
 
 /**
  * Прогон эталонного набора (перенос scripts/eval-consultant-v2.ts v1) —
@@ -44,7 +45,7 @@ export function evalModelCall(
   model: string,
 ): { call: ModelCall; spent: () => number } {
   if (previewReadonly()) throw new Error(PREVIEW_AI_OFF);
-  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000 });
+  const client = aiClient({ apiKey, maxRetries: 2, timeout: 60_000 });
   let usd = 0;
   const call: ModelCall = async (req) => {
     const res = await client.messages.create({ model, ...req, ...modelParams(model) } as never);

@@ -26,7 +26,11 @@ export const Route = createFileRoute("/api/zernio/webhook")({
         const preview = previewWebhookResponse();
         if (preview) return preview;
         const raw = await request.text();
-        const secret = env().ZERNIO_WEBHOOK_SECRET?.trim();
+        const educational = new URL(request.url).searchParams.get("connection") === "educational";
+        const config = env();
+        const secret = (
+          educational ? config.ZERNIO_EDUCATIONAL_WEBHOOK_SECRET : config.ZERNIO_WEBHOOK_SECRET
+        )?.trim();
         if (!secret) return new Response("webhook secret is not configured", { status: 503 });
         const sig =
           request.headers.get("x-zernio-signature") || request.headers.get("x-late-signature");
@@ -41,7 +45,25 @@ export const Route = createFileRoute("/api/zernio/webhook")({
         }
         const { intakeZernioEvent, liveIntakeDeps } =
           await import("@/channels/zernio/intake.server");
-        const r = await intakeZernioEvent(payload, await liveIntakeDeps());
+        const deps = await liveIntakeDeps();
+        const resolve = deps.resolve;
+        deps.resolve = async (accountId, profileId) => {
+          const found = await resolve(accountId, profileId);
+          if (!found) return null;
+          const isEducational = Boolean(
+            config.ZERNIO_EDUCATIONAL_PROFILE_ID &&
+            found.tenant.settings.zernio?.profile_id === config.ZERNIO_EDUCATIONAL_PROFILE_ID,
+          );
+          if (isEducational !== educational) return null;
+          if (
+            educational &&
+            (found.tenant.id !== "0bac1f86-5231-4e57-838d-2faa44d427e7" ||
+              accountId !== config.ZERNIO_EDUCATIONAL_ACCOUNT_ID)
+          )
+            return null;
+          return found;
+        };
+        const r = await intakeZernioEvent(payload, deps);
         return new Response(r.body, { status: r.status });
       },
     },

@@ -87,7 +87,7 @@ vi.mock("@/core/consultant/engine.server", () => ({
   runConsultant,
 }));
 
-const { handleZernioMessage } = await import("./handle-message");
+const { handleZernioMessage, RATE_LIMIT_RETRY } = await import("./handle-message");
 
 let db: FakeDb;
 let ctx: TenantContext;
@@ -172,6 +172,42 @@ describe("ответ консультанта не подтверждён кан
     expect(notifyAdminsHtml.mock.calls[0]![1]).toContain(
       "The consultant's reply did not reach the customer",
     );
+  });
+
+  it("лимит Zernio 429 с коротким Retry-After — ждём и шлём ещё раз, ответ ушёл", async () => {
+    RATE_LIMIT_RETRY.sleep = async () => {};
+    engine.result = { reply: "Есть, 9 000 ₸.", handoff: null, usage };
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: "Instagram временно ограничил отправку.",
+        failure: { status: 429, retryAfterSec: 14 },
+      })
+      .mockResolvedValueOnce({ ok: true });
+    const t = { send, tail: async () => [] } as unknown as ZernioTransport;
+    const r = await handleZernioMessage(ctx, payload("Есть полотенца?"), t);
+    expect(r.status).not.toBe("failed");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![2]).toBe("Есть, 9 000 ₸.");
+    expect(send.mock.calls[1]![3].idempotencyScope).toMatch(/:429$/);
+    expect(notifyAdminsHtml).not.toHaveBeenCalled();
+    expect(runs()[0]).toMatchObject({ status: "replied" });
+  });
+
+  it("429 с долгим Retry-After — не ждём, продавцу «ответ не ушёл»", async () => {
+    RATE_LIMIT_RETRY.sleep = async () => {};
+    engine.result = { reply: "Есть.", handoff: null, usage };
+    const send = vi.fn(async () => ({
+      ok: false,
+      error: "Instagram временно ограничил отправку.",
+      failure: { status: 429, retryAfterSec: 40 },
+    }));
+    const t = { send, tail: async () => [] } as unknown as ZernioTransport;
+    const r = await handleZernioMessage(ctx, payload("Есть полотенца?"), t);
+    expect(r.status).toBe("failed");
+    expect(send).toHaveBeenCalledOnce();
+    expect(runs()[0]).toMatchObject({ status: "terminal_failed", error_code: "send_failed" });
   });
 
   it("ответ ушёл — продавцу ничего, строка replied", async () => {

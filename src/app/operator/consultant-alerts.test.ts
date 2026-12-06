@@ -27,8 +27,11 @@ describe("вид сбоя модели по ошибке движка", () => {
   it("баланс, ключ, лимит; перегрузка, 5xx, сеть и прочее — не пишем", () => {
     expect(classifyModelFailure(parseLastError(billing(1))!.detail)).toBe("billing");
     expect(classifyModelFailure("HTTP 401: invalid x-api-key")).toBe("auth");
+    expect(classifyModelFailure("HTTP 402: Insufficient funds")).toBe("billing");
     expect(classifyModelFailure("HTTP 403: forbidden")).toBe("auth");
-    expect(classifyModelFailure("HTTP 429: rate_limit_error")).toBe("limit");
+    expect(
+      classifyModelFailure("HTTP 429: Gemini quota exceeded; check plan and billing details"),
+    ).toBe("limit");
     expect(classifyModelFailure("HTTP 529: overloaded")).toBeNull();
     expect(classifyModelFailure("HTTP 500: internal")).toBeNull();
     expect(classifyModelFailure("fetch failed")).toBeNull();
@@ -77,7 +80,7 @@ describe("когда писать оператору", () => {
   });
 });
 
-describe("затяжной сбой Anthropic", () => {
+describe("затяжной сбой сервиса ИИ", () => {
   const at = (min: number, detail = "HTTP 529: overloaded_error") => `${ago(min)} — ${detail}`;
 
   it("временные сбои: 5xx, 529, обрыв и тайм-аут; баланс и ключ — нет", () => {
@@ -137,11 +140,12 @@ describe("затяжной сбой Anthropic", () => {
     expect(outageStep([client({ lastError: billing(1) })], {}, new Set(), NOW).next).toEqual({});
   });
 
-  it("текст: с какого времени, клиенты, куда смотреть", () => {
+  it("текст: с какого времени, клиенты и завершение эпизода", () => {
     const t = outageAlertText(["BOVI <1>"], "2026-10-08T10:05:00.000Z");
     expect(t).toContain("больше 30 минут");
     expect(t).toContain("10:05 UTC");
     expect(t).toContain("BOVI &lt;1&gt;");
-    expect(t).toContain("status.anthropic.com");
+    expect(t).toContain("эпизод закроется автоматически");
+    expect(t).not.toMatch(/Anthropic|anthropic\.com/i);
   });
 });

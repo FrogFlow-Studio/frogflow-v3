@@ -1,7 +1,6 @@
 import { serverFailure } from "@/lib/server-failure";
 import { previewReadonly } from "@/lib/preview";
 import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Customer } from "@/core/customers/customers";
 import { getSetting, getSettings, trySetSetting } from "@/core/settings/settings";
@@ -23,6 +22,7 @@ import {
   todayUtc,
   type Candidate,
 } from "./smart-pure";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /**
  * Умный поиск — фолбэк, когда обычный поиск ничего не нашёл. У каждого вызова
@@ -43,7 +43,7 @@ const TIMEOUT_MS = 40_000;
 const SMART_SEARCH_RESERVE_USD = 0.08;
 
 export function platformHasKey(): boolean {
-  return Boolean(env().ANTHROPIC_API_KEY?.trim());
+  return Boolean(platformAiKey());
 }
 
 export async function smartSearchEnabled(ctx: TenantContext): Promise<boolean> {
@@ -172,7 +172,7 @@ export async function smartSearchProductIds(
   query: string,
 ): Promise<string[] | null> {
   if (previewReadonly()) return null;
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) return null;
   const q = query.trim().slice(0, MAX_QUERY_LEN);
   const list = await candidates(ctx);
@@ -192,7 +192,7 @@ export async function smartSearchProductIds(
     return null;
   }
   let settled = false;
-  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
+  const client = aiClient({ apiKey, maxRetries: 1, timeout: TIMEOUT_MS });
   try {
     const response = await client.messages.create({
       model: SMART_SEARCH_MODEL,
