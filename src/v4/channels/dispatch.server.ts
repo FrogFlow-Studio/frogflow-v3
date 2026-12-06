@@ -10,7 +10,7 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
-import { postgrestV4Db, V4_NOT_READY, type RpcClient } from "../core/db";
+import { postgrestV4Db, V4_NOT_READY } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
 import { sellerChatTurn, sellerOnce } from "./seller-chat";
@@ -47,11 +47,11 @@ import {
 const SCHEMA = V4_NOT_READY;
 
 function db(botId: string) {
-  return postgrestV4Db(tenantDb(botId) as unknown as RpcClient);
+  return postgrestV4Db(tenantDb(botId));
 }
 
 function walletDb() {
-  return postgrestV4Db(serviceDb() as unknown as RpcClient);
+  return postgrestV4Db(serviceDb());
 }
 
 /**

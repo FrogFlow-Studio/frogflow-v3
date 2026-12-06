@@ -1,7 +1,7 @@
 import { serviceDb } from "@/core/db/client.server";
 import { signedFileUrl } from "@/core/orders/deliver-order";
 import { cabinetComplete, cabinetFile, openCabinet } from "@/v4/cabinet/cabinet";
-import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
+import { postgrestV4Db, type V4Db } from "@/v4/core/db";
 
 /**
  * Точки входа кабинета v4 (/c/<bot>/<token>). Ссылку создаёт только выдача v4
@@ -10,7 +10,7 @@ import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
  */
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
-const svc = (): V4Db => postgrestV4Db(serviceDb() as unknown as RpcClient);
+const svc = (): V4Db => postgrestV4Db(serviceDb());
 
 export async function loadCabinet(botId: string, token: string, db: V4Db = svc()) {
   try {

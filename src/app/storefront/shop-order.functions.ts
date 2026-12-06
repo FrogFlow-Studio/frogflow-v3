@@ -61,7 +61,7 @@ async function signedUser(ctx: Awaited<ReturnType<typeof miniCtx>>, initData: st
 async function v4(ctx: Awaited<ReturnType<typeof miniCtx>>) {
   const { tenantDb } = await import("@/core/db/client.server");
   const { postgrestV4Db } = await import("@/v4/core/db");
-  return postgrestV4Db(tenantDb(ctx.tenant.id) as unknown as Parameters<typeof postgrestV4Db>[0]);
+  return postgrestV4Db(tenantDb(ctx.tenant.id));
 }
 
 /** Куда пишет заказ витрины. Магазин не на v4 остаётся на прежнем пути. */

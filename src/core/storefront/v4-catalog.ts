@@ -1,7 +1,7 @@
 import { imagePath } from "@/core/catalog/image-url";
 import type { Locale } from "@/core/i18n/locale";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import type { RpcClient, V4Db } from "@/v4/core/db";
+import type { V4Db } from "@/v4/core/db";
 import { priceRange } from "./filters";
 import { languageChips } from "./lang-filter";
 import type { ProductFile } from "./product-files";
@@ -185,5 +185,5 @@ export function v4ProductFiles(rows: V4StoreRow[], id: string): ProductFile[] {
 
 export async function v4Rows(ctx: TenantContext): Promise<V4StoreRow[]> {
   const { postgrestV4Db } = await import("@/v4/core/db");
-  return v4StoreRows(postgrestV4Db(ctx.db as unknown as RpcClient), ctx.tenant.id);
+  return v4StoreRows(postgrestV4Db(ctx.db), ctx.tenant.id);
 }

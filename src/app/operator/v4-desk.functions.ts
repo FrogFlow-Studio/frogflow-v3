@@ -19,7 +19,7 @@ export const v4LookFn = createServerFn({ method: "POST" })
     const { lookAsSeller } = await import("@/v4/screens/console");
     const { postgrestV4Db } = await import("@/v4/core/db");
     const { serviceDb } = await import("@/core/db/client.server");
-    return lookAsSeller(postgrestV4Db(serviceDb() as unknown as import("@/v4/core/db").RpcClient), {
+    return lookAsSeller(postgrestV4Db(serviceDb()), {
       botId: data.botId,
       by,
       servedBy: data.servedBy,

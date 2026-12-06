@@ -109,6 +109,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/depth.ts:readWalletDrift": "ИИ",
   "src/v4/seller/offers.ts:attachOffers": "ИИ",
   // тест
+  "src/v4/core/db.ts:resetV4SchemaCheck": "тест",
   "src/v4/jobs/morning.ts:MORNING_TEXTS": "тест",
   "src/v4/jobs/notify.ts:NOTIFY_TEXTS": "тест",
   "src/v4/screens/desks.ts": "тест",

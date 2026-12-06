@@ -1,6 +1,6 @@
 import { serviceDb } from "@/core/db/client.server";
 import { tenantDirectory } from "@/core/tenant/resolve.server";
-import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
+import { postgrestV4Db, type V4Db } from "@/v4/core/db";
 import { readValueReport } from "@/v4/core/depth";
 import { shopPreflight } from "@/v4/core/platform";
 import {
@@ -39,7 +39,7 @@ export type V4AttentionView =
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
 
 export async function loadV4Attention(
-  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+  db: V4Db = postgrestV4Db(serviceDb()),
   names: () => Promise<Array<{ id: string; name: string }>> = tenantDirectory,
 ): Promise<V4AttentionView> {
   let screen: AttentionScreen;
@@ -72,7 +72,7 @@ const QUEUE_QUIET = /schema must be one of|PGRST106|PGRST202|Could not find the 
 
 /** Два списка открытых дел. Лиды и заявки на модуль отдельно, остальное — застрявшее. */
 export async function loadV4Queue(
-  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+  db: V4Db = postgrestV4Db(serviceDb()),
 ): Promise<{ state: "not_connected" } | { state: "ready"; leads: string[]; stuck: string[] }> {
   try {
     const rows = await db.call("open_case_kinds", {});
@@ -86,7 +86,7 @@ export async function loadV4Queue(
 
 /** Книга платформы и выручка магазина. Оплату не пишет. */
 export async function loadV4Money(
-  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+  db: V4Db = postgrestV4Db(serviceDb()),
 ): Promise<{ state: "not_connected" } | { state: "ready"; billing: string; sales: string }> {
   try {
     const desk = await loadOperatorDesk(db);
@@ -105,7 +105,7 @@ export async function loadV4Money(
 /** Закрыть дело. «Оплачено» не пишется. */
 export async function closeV4Attention(
   input: { botId: string; caseId: string; by: string },
-  db: V4Db = postgrestV4Db(serviceDb() as unknown as RpcClient),
+  db: V4Db = postgrestV4Db(serviceDb()),
 ): Promise<{ ok: boolean }> {
   const closed = await operatorPress(db, {
     action: "close",

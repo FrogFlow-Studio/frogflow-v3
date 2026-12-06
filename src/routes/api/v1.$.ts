@@ -71,7 +71,7 @@ async function handle(request: Request, path: string): Promise<Response> {
         import("@/core/api/public-api-v4"),
         import("@/v4/core/db"),
       ]);
-      const db = postgrestV4Db(ctx.db as unknown as import("@/v4/core/db").RpcClient);
+      const db = postgrestV4Db(ctx.db);
       const r = await handleV4Api(db, ctx.tenant.id, method, parts, new URL(request.url));
       return json(r.body, r.status);
     } catch (e) {

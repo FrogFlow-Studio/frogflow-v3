@@ -15,7 +15,7 @@ import {
   type PlaceOrderResult,
 } from "@/core/orders/orders";
 import { serverFailure } from "@/lib/server-failure";
-import type { RpcClient, V4Db } from "@/v4/core/db";
+import type { V4Db } from "@/v4/core/db";
 import { payLane } from "@/v4/core/served-by";
 
 /** Оформление и выдача заказа с сайта. */
@@ -74,7 +74,7 @@ export async function placeWebOrder(
   if (payLane(ctx.tenant.settings.served_by) === "v4") {
     // Ядро витрины не тянет модуль панели (разбор 06.12, 19.8): клиент v4 — здесь же.
     const { postgrestV4Db } = await import("@/v4/core/db");
-    const db = postgrestV4Db(ctx.db as unknown as RpcClient);
+    const db = postgrestV4Db(ctx.db);
     return placeOnV4(db, ctx.tenant.id, customer.userKey, items, countryCode, opts);
   }
   if (items.some((it) => Number(it.quantity) > WEB_MAX_QTY))

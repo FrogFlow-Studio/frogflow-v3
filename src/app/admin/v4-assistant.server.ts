@@ -64,5 +64,5 @@ export async function askV4Assistant(
 async function serviceWalletDb(): Promise<V4Db> {
   const { serviceDb } = await import("@/core/db/client.server");
   const { postgrestV4Db } = await import("@/v4/core/db");
-  return postgrestV4Db(serviceDb() as unknown as Parameters<typeof postgrestV4Db>[0]);
+  return postgrestV4Db(serviceDb());
 }

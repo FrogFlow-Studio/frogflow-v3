@@ -292,7 +292,7 @@ export async function v4CourseCabinet(
     import("@/v4/core/db"),
     import("@/v4/core/access/access"),
   ]);
-  const db = postgrestV4Db(ctx.db as unknown as import("@/v4/core/db").RpcClient);
+  const db = postgrestV4Db(ctx.db);
   const { token } = await issueCabinetLink(db, ctx.tenant.id, v4BuyerIdOf(ctx.tenant.id, userKey));
   const items = await db.call("cabinet_items", {
     p_bot_id: ctx.tenant.id,

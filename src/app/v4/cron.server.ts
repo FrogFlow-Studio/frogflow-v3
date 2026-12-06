@@ -10,7 +10,7 @@ import { servedByV4 } from "@/core/tenant/directory";
 import { tenantContext, tenantDirectory } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { soleZernioAccount } from "@/v4/channels/senders.server";
-import { postgrestV4Db, type RpcClient, type V4Db } from "@/v4/core/db";
+import { postgrestV4Db, type V4Db } from "@/v4/core/db";
 import { runV4Cron, type V4CronDeps, type V4CronJob, type V4Shop } from "@/v4/jobs/cron.server";
 import type { SendOutcome } from "@/v4/core/cases/cases";
 
@@ -89,7 +89,7 @@ export async function runV4CronJob(
   over: Partial<V4CronDeps> & { tenants?: Tenant[] } = {},
 ): Promise<Record<string, unknown>> {
   const tenants = (over.tenants ?? (await tenantDirectory(true))).filter(servedByV4);
-  const db: V4Db = over.db ?? postgrestV4Db(serviceDb() as unknown as RpcClient);
+  const db: V4Db = over.db ?? postgrestV4Db(serviceDb());
   try {
     return await runV4Cron(job, {
       db,
