@@ -38,6 +38,7 @@ import {
   HUMAN_REPLY,
   LIST_HINT,
   PHOTO_TO_SELLER,
+  RECEIPT_REPEAT,
   isCatalogWord,
   isHumanCallWord,
   isPaidReport,
@@ -1167,7 +1168,29 @@ export async function shopTurn(
       p_bot_id: input.botId,
       p_fingerprint: proof.fingerprint,
     });
-    if (seen[0]?.receipt_seen === true) return orderFace(db, input.botId, input.channel, memory);
+    if (seen[0]?.receipt_seen === true) {
+      // Тот же файл: пересланный чужой чек или скрин на второй заказ. Книгу не трогаем,
+      // но и не молчим: покупателю — что чек уже есть, продавцу — дело (14.4).
+      await openCase(db, {
+        botId: input.botId,
+        kind: "seller_request",
+        dedupeKey: `receipt-repeat:${memory.orderId}:${proof.fingerprint}`,
+        by: input.channel,
+        buyerId: await buyerOf(db, input),
+        orderId: memory.orderId,
+        detail: { reason: "receipt_repeat", channel: input.channel, storagePath: proof.path },
+      });
+      const face = await orderFace(db, input.botId, input.channel, memory);
+      if (!face.delivery) return face;
+      const card = face.delivery.card;
+      return {
+        ...face,
+        delivery: {
+          op: "send",
+          card: { ...card, text: `${RECEIPT_REPEAT[langKey(memory)]}\n\n${card.text}` },
+        },
+      };
+    }
     const saved = await submitReceipt(db, {
       botId: input.botId,
       orderId: memory.orderId,

@@ -206,3 +206,11 @@ export function isPlusReply(text: string): boolean {
   if (/^\+\s*\S{0,12}$/u.test(raw) && raw.length <= 14) return true;
   return PLUS_WORDS.test(norm(raw));
 }
+
+/** Тот же файл чека прислали ещё раз (разбор 06.12, 14.4): не молчим, продавец посмотрит. */
+export const RECEIPT_REPEAT: Record<CardLang, string> = {
+  ru: "Этот чек уже получен. Если он за этот заказ — ждём проверки. Если за другой — продавец посмотрит и ответит.",
+  kk: "Бұл чек бұрын келген. Осы тапсырыс үшін болса — тексеруді күтеміз. Басқа тапсырыс үшін болса — сатушы қарап, жауап береді.",
+  en: "We already have this receipt. If it's for this order, it's being checked. If it's for another order, the seller will look and reply.",
+  uz: "Bu chek avval kelgan. Shu buyurtma uchun boʻlsa — tekshiruvni kutamiz. Boshqa buyurtma uchun boʻlsa — sotuvchi koʻrib, javob beradi.",
+};
