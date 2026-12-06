@@ -185,10 +185,54 @@ describe("книга не получает неоплаченное", () => {
     expect(r).toBe("unapplied");
     expect((await ledger()).rows[0]!.n).toBe(0);
     const cases = await pg.query<{ n: number }>(
-      "select count(*)::int n from v4.cases where bot_id = $1 and kind = 'payment_on_closed' and status = 'open'",
+      "select count(*)::int n from v4.cases where bot_id = $1 and kind = 'payment_unmatched' and status = 'open'",
       [SHOP],
     );
     expect(cases.rows[0]!.n).toBe(1);
+  });
+
+  it("оплата по закрытому заказу: запись в книге и ровно одно дело, без дубля", async () => {
+    const buyer = await touchBuyer(db(), {
+      botId: SHOP,
+      channel: "web",
+      externalId: "closed",
+      country: "KZ",
+    });
+    const product = (
+      await pg.query<{ id: string }>("select id from v4.products where bot_id = $1 limit 1", [SHOP])
+    ).rows[0]!.id;
+    const made = await createOrder(db(), {
+      botId: SHOP,
+      buyerId: buyer,
+      country: "KZ",
+      productIds: [product],
+      by: "test",
+    });
+    if (!made.ok) throw new Error(made.code);
+    await pg.query("select v4.close_order($1, $2, 'cancelled', 'test', 'test')", [
+      SHOP,
+      made.value.id,
+    ]);
+    const r = await applyVerifiedGateway(db(), SHOP, "stripe", {
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          object: "checkout.session",
+          id: "cs_closed",
+          payment_status: "paid",
+          amount_total: 100_000,
+          currency: "kzt",
+          payment_intent: "pi_closed",
+          metadata: { v4_order_id: made.value.id },
+        },
+      },
+    });
+    expect(r).toBe("flagged");
+    const cases = await pg.query<{ kind: string }>(
+      "select kind from v4.cases where bot_id = $1 and order_id = $2",
+      [SHOP, made.value.id],
+    );
+    expect(cases.rows.map((c) => c.kind)).toEqual(["payment_on_closed"]);
   });
 
   it("Продамус: две оплаты одного заказа по двум ссылкам — две записи; повтор уведомления — одна", async () => {

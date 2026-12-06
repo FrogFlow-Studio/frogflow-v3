@@ -43,7 +43,7 @@ export async function applyVerifiedGateway(
   botId: string,
   kind: Gateway,
   payload: unknown,
-): Promise<"recorded" | "ignored" | "unapplied"> {
+): Promise<"recorded" | "flagged" | "ignored" | "unapplied"> {
   const facts = v4PaidFacts(kind, payload);
   if (!facts) return "ignored";
   const { recordGatewayPayment } = await import("../core/platform");
@@ -60,9 +60,9 @@ export async function applyVerifiedGateway(
     await reportUnapplied(db, botId, kind, facts, result.code);
     return "unapplied";
   }
-  if (result.value.orderClosed) await reportUnapplied(db, botId, kind, facts, "order_closed");
-  if (result.value.currencyMismatch)
-    await reportUnapplied(db, botId, kind, facts, "currency_mismatch");
+  // Закрытый заказ и чужая валюта: запись в книге есть, дело продавцу открывает
+  // сама база (событие заказа → open_case, 003). Второе дело здесь было дублем.
+  if (result.value.orderClosed || result.value.currencyMismatch) return "flagged";
   return "recorded";
 }
 
@@ -73,10 +73,9 @@ async function reportUnapplied(
   facts: V4Paid,
   code: string,
 ): Promise<void> {
-  const caseKind = code === "currency_mismatch" ? "currency_mismatch" : "payment_on_closed";
   const opened = await openCase(db, {
     botId,
-    kind: caseKind,
+    kind: "payment_unmatched",
     dedupeKey: `pay:${kind}:${facts.externalRef}`,
     by: kind,
     orderId: code === "order_not_found" ? undefined : facts.orderId,
