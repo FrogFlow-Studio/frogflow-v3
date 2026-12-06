@@ -208,3 +208,38 @@ describe("неподключённый код v4 (35.1–35.3)", () => {
     expect(Object.keys(UNWIRED).filter((k) => !found.includes(k))).toEqual([]);
   });
 });
+
+/**
+ * Копии v3 (разбор 06.12, 35.4–35.10): у v4 своя одна копия трек-номера, промокодов,
+ * промпта продавца, повтора заказа, воронки, расшифровки голоса и помощника. Копии v3
+ * уходят вместе с v3 после выхода v4; v4 их не импортирует, чтобы не завелась третья.
+ */
+const V3_TWINS = [
+  "@/core/orders/tracking",
+  "@/core/discounts/",
+  "@/core/consultant/prompt",
+  "@/core/consultant/pricelist/prompt",
+  "@/core/orders/reorder",
+  "@/core/storefront/reorder",
+  "@/core/analytics/funnel",
+  "@/core/courses/funnel",
+  "@/core/funnel/",
+  "@/core/speech/",
+  "@/core/assistant/",
+];
+
+describe("v4 не тянет копии v3 (35.4–35.10)", () => {
+  it("ни один файл v4 не импортирует двойника из v3", () => {
+    const hits: string[] = [];
+    for (const [f, s] of text) {
+      // Перенос читает v3 по назначению.
+      if (!ours(f) || rel(f) === "src/v4/transfer/read-v3.server.ts") continue;
+      for (const m of s.matchAll(IMPORT)) {
+        const spec = m[1] ?? m[2] ?? "";
+        if (V3_TWINS.some((t) => spec === t || spec.startsWith(t.endsWith("/") ? t : `${t}.`)))
+          hits.push(`${rel(f)} → ${spec}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});
