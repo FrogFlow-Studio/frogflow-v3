@@ -261,6 +261,9 @@ async function automationStep(
   });
 }
 
+/** Кнопки просмотра: не снимают разговор с человеком. */
+const BROWSE_TAP = /^(?:nav:|open:|lesson:|lessons$|cart$|back$)/;
+
 function quiet(memory: ShopMemory): ShopTurnResult {
   return { memory, delivery: null, silent: true };
 }
@@ -1262,7 +1265,10 @@ export async function shopTurn(
     return quiet(memory);
   }
   const data = input.tap.data;
-  if (data !== "human") memory.handoff = false;
+  // Разговор с человеком снимает только шаг к покупке (купить, оформление, оплата).
+  // Листание каталога, карточка, уроки со старого сообщения отвечают, но слова
+  // покупателя по-прежнему идут продавцу (разбор 06.12, 8.5).
+  if (data !== "human" && !BROWSE_TAP.test(data)) memory.handoff = false;
   if (data.startsWith("nav:")) {
     memory.page = Number(data.slice(4)) || 0;
     return catalog(db, input.botId, input.channel, memory);
