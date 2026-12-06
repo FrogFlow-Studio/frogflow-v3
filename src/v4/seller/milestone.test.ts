@@ -185,6 +185,30 @@ describe("набор", () => {
     );
     expect(orders.rows[0]!.n).toBe(1);
     const orderId = String(first[0]!.buy_bundle);
+    // Через общий создатель заказа (087): номер, страна покупателя, цена набора.
+    const made = await pg.query<{
+      no: number;
+      country: string;
+      subtotal_minor: string;
+      promo_discount_minor: string;
+      total_minor: string;
+      currency: string;
+    }>(
+      "select no, country, subtotal_minor::text, promo_discount_minor::text, total_minor::text, currency from v4.orders where id = $1",
+      [orderId],
+    );
+    expect(made.rows[0]).toMatchObject({
+      country: "KZ",
+      subtotal_minor: "7000",
+      promo_discount_minor: "1000",
+      total_minor: "6000",
+      currency: "KZT",
+    });
+    const events = await pg.query<{ kind: string }>(
+      "select kind from v4.order_events where order_id = $1 order by id",
+      [orderId],
+    );
+    expect(events.rows.map((e) => e.kind)).toEqual(["created", "promo"]);
     await db().call("cancel_bundle", { p_bot_id: A, p_order_id: orderId, p_by: "seller" });
     await db().call("cancel_bundle", { p_bot_id: A, p_order_id: orderId, p_by: "seller" });
     const stock = await pg.query<{ qty: number }>(
@@ -193,6 +217,50 @@ describe("набор", () => {
       [A, b],
     );
     expect(stock.rows[0]!.qty).toBe(0);
+  });
+
+  it("набор с товаром, снятым с продажи, или в чужой валюте заказа не создаёт (087)", async () => {
+    const off = await product("Снятый", 1_000, 5);
+    await pg.query("update v4.products set status = 'archived', archived_at = now() where id = $1", [off]);
+    const who = await buyer();
+    const saved = await db().call("save_bundle", {
+      p_bot_id: A,
+      p_title: "Со снятым",
+      p_price_minor: 1_000,
+      p_discount_minor: 0,
+      p_currency: "KZT",
+      p_items: [{ product_id: off, qty: 1 }],
+    });
+    await expect(
+      db().call("buy_bundle", {
+        p_bot_id: A,
+        p_buyer_id: who,
+        p_bundle_id: String(saved[0]!.save_bundle),
+        p_created_by: "bot",
+      }),
+    ).rejects.toThrow(/product_unavailable/);
+    const ok = await product("Живой", 1_000, 5);
+    const usd = await db().call("save_bundle", {
+      p_bot_id: A,
+      p_title: "В долларах",
+      p_price_minor: 1_000,
+      p_discount_minor: 0,
+      p_currency: "USD",
+      p_items: [{ product_id: ok, qty: 1 }],
+    });
+    await expect(
+      db().call("buy_bundle", {
+        p_bot_id: A,
+        p_buyer_id: who,
+        p_bundle_id: String(usd[0]!.save_bundle),
+        p_created_by: "bot",
+      }),
+    ).rejects.toThrow(/bundle_currency/);
+    const left = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.orders where bot_id = $1 and buyer_id = $2",
+      [A, who],
+    );
+    expect(left.rows[0]!.n).toBe(0);
   });
 });
 
