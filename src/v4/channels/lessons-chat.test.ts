@@ -172,6 +172,55 @@ describe("уроки в боте", () => {
     expect(none.buttons.map((b) => b.data)).toEqual(["cart"]);
   });
 
+  it("Direct: урок за третьей кнопкой открывается номером, покупатель видит текст", async () => {
+    const course = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Четыре шага', 'club', 100) returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    const titles = ["Раз", "Два", "Три", "Четыре"];
+    for (const [i, title] of titles.entries())
+      await pg.query(
+        "insert into v4.lessons (bot_id, product_id, title, position, open_day, body) values ($1, $2, $3, $4, 0, $5)",
+        [A, course, title, i + 1, `Текст ${title}`],
+      );
+    await student("ig-four", "instagram", "ru", course);
+    const list = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-four",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "text", text: "уроки" },
+    });
+    if (list.delivery?.op !== "send") throw new Error("нет списка");
+    expect(list.delivery.card.buttons.length).toBeLessThanOrEqual(3);
+    expect(list.delivery.card.text).toContain("Или напишите номер:");
+    expect(list.delivery.card.text).toContain("4. 4. Четыре");
+    expect(list.memory.choices?.data).toHaveLength(4);
+    const first = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-four",
+      shop,
+      memory: structuredClone(list.memory),
+      tap: { kind: "text", text: "1" },
+    });
+    if (first.delivery?.op !== "send") throw new Error("нет первого");
+    expect(first.delivery.card.text).toContain("Текст Раз");
+    const fourth = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-four",
+      shop,
+      memory: structuredClone(list.memory),
+      tap: { kind: "text", text: "4" },
+    });
+    if (fourth.delivery?.op !== "send") throw new Error("нет четвёртого");
+    expect(fourth.delivery.card.text).toContain("Сначала пройдите предыдущий урок");
+  });
+
   it("Direct: на казахском, не больше трёх кнопок, длинный текст обрезан", async () => {
     const list = await card("ig-9102", { kind: "text", text: "сабақтар" }, "instagram");
     expect(list.text).toContain("Сіздің сабақтарыңыз");

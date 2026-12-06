@@ -276,7 +276,11 @@ export const CHOICE_MS = 30 * 60_000;
 
 function show(channel: CardChannel, memory: ShopMemory, card: ShopCard): ShopTurnResult {
   const options = card.buttons.filter((b) => !b.webAppUrl && !b.url);
-  if (channel !== "telegram" && card.screen === "checkout" && options.length > 3) {
+  if (
+    channel !== "telegram" &&
+    (card.screen === "checkout" || card.screen === "lesson") &&
+    options.length > 3
+  ) {
     memory.choices = { data: options.map((b) => b.data), at: Date.now() };
     const list = options.map((b, i) => `${i + 1}. ${b.label}`).join("\n");
     card = { ...card, text: `${card.text}\n\n${CHOICE_HEAD[langKey(memory)]}\n${list}` };
