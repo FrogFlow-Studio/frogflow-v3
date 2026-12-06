@@ -114,6 +114,8 @@ export function saveProduct(
     description?: string | null;
     productId?: string | null;
     trackStock?: boolean;
+    /** Вещь (доставка или самовывоз). Не задано — при создании нет, при правке как было. */
+    physical?: boolean | null;
   },
 ): Promise<V4Result<string>> {
   return attempt(async () =>
@@ -128,6 +130,7 @@ export function saveProduct(
             p_description: input.description ?? null,
             p_product_id: input.productId ?? null,
             p_track_stock: input.trackStock ?? false,
+            p_physical: input.physical ?? null,
           }),
           "save_product",
         ),
@@ -492,6 +495,8 @@ export type ListedProduct = {
   description: string | null;
   trackStock: boolean;
   onHand: number;
+  /** Вещь: доставка или самовывоз, не смешивается в корзине с цифровым (035, 093). */
+  physical: boolean;
 };
 
 export async function listProducts(db: V4Db, botId: string): Promise<ListedProduct[]> {
@@ -505,6 +510,7 @@ export async function listProducts(db: V4Db, botId: string): Promise<ListedProdu
     description: (r.description as string | null) ?? null,
     trackStock: Boolean(r.track_stock),
     onHand: num(r.on_hand),
+    physical: r.physical === true,
   }));
 }
 

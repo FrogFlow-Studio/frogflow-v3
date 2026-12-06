@@ -105,6 +105,7 @@ export const v4SaveProductFn = createServerFn({ method: "POST" })
         description: z.string().trim().max(4000).optional(),
         productId: z.string().uuid().optional(),
         trackStock: z.boolean().optional(),
+        physical: z.boolean().optional(),
       })
       .parse(d),
   )

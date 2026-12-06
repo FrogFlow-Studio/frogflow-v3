@@ -706,6 +706,12 @@ export const PANEL_TEXTS = {
   kindClub: { ru: "Клуб", kk: "Клуб", en: "Club", uz: "Klub" },
   productPrice: { ru: "Цена", kk: "Баға", en: "Price", uz: "Narx" },
   productAbout: { ru: "Описание", kk: "Сипаттама", en: "Description", uz: "Tavsif" },
+  productPhysical: {
+    ru: "Вещь: доставка или самовывоз (со складом — всегда)",
+    kk: "Зат: жеткізу немесе алып кету (қоймамен — әрқашан)",
+    en: "Physical item: delivery or pickup (always when stock is tracked)",
+    uz: "Buyum: yetkazib berish yoki olib ketish (ombor bilan — har doim)",
+  },
   productTrack: {
     ru: "Считать остаток",
     kk: "Қалдықты санау",

@@ -256,6 +256,7 @@ export async function saveV4Product(
     description?: string | null;
     productId?: string | null;
     trackStock?: boolean;
+    physical?: boolean;
   },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string>> {

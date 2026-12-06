@@ -348,7 +348,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   {
     name: "add_product",
     description:
-      "Добавить товар: название, вид (file — файл или курс, club — доступ в клуб на срок), цена в целых деньгах валюты магазина, описание.",
+      "Добавить товар: название, вид (file — файл или курс, club — доступ в клуб на срок), цена в целых деньгах валюты магазина, описание. physical: true — вещь (доставка или самовывоз: торт, букет, книга).",
     input: {
       type: "object",
       properties: {
@@ -356,6 +356,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         kind: { type: "string", enum: ["file", "club"] },
         price: { type: "number", minimum: 0 },
         description: { type: "string" },
+        physical: { type: "boolean" },
       },
       required: ["title", "kind", "price"],
     },
@@ -372,6 +373,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         kind,
         priceMinor: Math.round(price * 100),
         description: str(input.description),
+        physical: input.physical === true,
       });
       return r.ok
         ? { ok: true, data: { product_id: r.value, title } }

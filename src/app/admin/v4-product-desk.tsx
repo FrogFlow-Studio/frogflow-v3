@@ -69,6 +69,7 @@ export function V4ProductDesk({
   const [price, setPrice] = useState("");
   const [about, setAbout] = useState("");
   const [track, setTrack] = useState(false);
+  const [physical, setPhysical] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const act = useAction(async () => {
     const priceMinor = minorOf(price);
@@ -81,6 +82,7 @@ export function V4ProductDesk({
         description: about.trim() || undefined,
         ...(current ? { productId: current.id } : {}),
         trackStock: track,
+        physical: physical || track,
       },
     });
     if (!r.ok) setNote(r.code);
@@ -91,6 +93,7 @@ export function V4ProductDesk({
         setPrice("");
         setAbout("");
         setTrack(false);
+        setPhysical(false);
       }
     }
     await router.invalidate();
@@ -102,6 +105,7 @@ export function V4ProductDesk({
     setPrice((p.priceMinor / 100).toFixed(2));
     setAbout(p.description ?? "");
     setTrack(p.trackStock);
+    setPhysical(p.physical);
     setNote(null);
   }
   return (
@@ -123,6 +127,7 @@ export function V4ProductDesk({
               setPrice("");
               setAbout("");
               setTrack(false);
+              setPhysical(false);
             }}
           >
             {t("productNew")}
@@ -172,6 +177,15 @@ export function V4ProductDesk({
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />
             {t("productTrack")}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={physical || track}
+              disabled={track}
+              onChange={(e) => setPhysical(e.target.checked)}
+            />
+            {t("productPhysical")}
           </label>
           <button type="submit" className="btn-primary w-fit" disabled={act.busy || !title.trim()}>
             {t("save")}
