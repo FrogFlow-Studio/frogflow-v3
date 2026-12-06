@@ -1100,6 +1100,12 @@ export const PANEL_TEXTS = {
     en: "Entry link",
     uz: "Qatnashish havolasi",
   },
+  gwPage: {
+    ru: "Страница итогов (можно дать покупателям)",
+    kk: "Қорытынды беті (сатып алушыларға беруге болады)",
+    en: "Results page (you can share it with buyers)",
+    uz: "Natijalar sahifasi (xaridorlarga berish mumkin)",
+  },
   gwNoLink: {
     ru: "Бот Telegram не подключён — ссылки нет.",
     kk: "Telegram боты қосылмаған — сілтеме жоқ.",

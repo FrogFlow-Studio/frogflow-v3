@@ -256,6 +256,17 @@ function GiveawayCard({ g }: { g: V4GiveawayRow }) {
             <span className="text-muted">{t("gwNoLink")}</span>
           )}
         </p>
+        <p>
+          {t("gwPage")}:{" "}
+          <a
+            className="break-all text-accent underline"
+            href={g.page}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {g.page}
+          </a>
+        </p>
         {edit && g.status === "open" ? (
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-secondary" onClick={() => setEditing(!editing)}>

@@ -1,4 +1,5 @@
 import { adminRecipients } from "@/core/notify/recipients";
+import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { v4DbOf, type V4Db } from "@/v4/core/db";
 import {
@@ -18,7 +19,8 @@ import { shopReady } from "@/v4/screens/actions";
  * правка открытого, закрыть приём, выбрать победителей, заменить победителя.
  * Ссылка участия — t.me/<бот>?start=gw_<id>.
  */
-export type V4GiveawayRow = V4Giveaway & { link: string | null };
+/** link — участие в боте; page — страница итогов на витрине (условия, победители под маской, проверка). */
+export type V4GiveawayRow = V4Giveaway & { link: string | null; page: string };
 export type V4GiveawaysView =
   { state: "not_connected" } | { state: "no_shop" } | { state: "ready"; rows: V4GiveawayRow[] };
 
@@ -36,7 +38,10 @@ export async function giveawayStaff(
   return [...ids];
 }
 
-export async function loadV4Giveaways(ctx: Ctx, db: V4Db = v4DbOf(ctx)): Promise<V4GiveawaysView> {
+export async function loadV4Giveaways(
+  ctx: Pick<TenantContext, "db" | "tenant" | "appUrl">,
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4GiveawaysView> {
   let ready: boolean;
   try {
     ready = await shopReady(db, ctx.tenant.id);
@@ -46,10 +51,15 @@ export async function loadV4Giveaways(ctx: Ctx, db: V4Db = v4DbOf(ctx)): Promise
   }
   if (!ready) return { state: "no_shop" };
   const bot = ctx.tenant.settings.telegram?.username ?? null;
+  const base = storefrontBase(ctx.tenant, ctx.appUrl);
   const rows = await listGiveaways(db, ctx.tenant.id);
   return {
     state: "ready",
-    rows: rows.map((g) => ({ ...g, link: bot ? giveawayLink(bot, g.id) : null })),
+    rows: rows.map((g) => ({
+      ...g,
+      link: bot ? giveawayLink(bot, g.id) : null,
+      page: `${base}/giveaway/${g.id}`,
+    })),
   };
 }
 

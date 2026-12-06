@@ -58,9 +58,9 @@ const UNWIRED: Record<string, string> = {
   // этап 5
   "src/app/admin/v4-friday.functions.ts": "этап 5",
   "src/app/admin/v4-wednesday.functions.ts": "этап 5",
-  // розыгрыш (092): проверка выбора для страницы итогов покупателя — следующий шаг
-  "src/v4/core/giveaways.ts:listHashOf": "страница итогов",
-  "src/v4/core/giveaways.ts:rankBuyers": "страница итогов",
+  // розыгрыш (092): пересчёт выбора по зерну — сверка с v3 в тестах; страница итогов показывает зерно и хеш
+  "src/v4/core/giveaways.ts:listHashOf": "тест",
+  "src/v4/core/giveaways.ts:rankBuyers": "тест",
   // площадка: общий каталог магазинов — решение после выхода v4
   "src/v4/core/platform.ts:marketProducts": "площадка",
   "src/v4/core/platform.ts:setMarketListing": "площадка",
