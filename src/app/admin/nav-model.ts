@@ -157,8 +157,10 @@ export function buildAdminNav(shop: NavShop): AdminNav {
     };
   }
 
-  if (shop.platform === "v4" && sells && !consultantWorkspace(shop)) {
-    return v4AdminNav(shop);
+  // Магазин на v4 — всегда меню v4: страницы v3 у него закрыты. Консультант без
+  // продаж получает его без заказов, денег, каталога и промокодов (разбор 22.8).
+  if (shop.platform === "v4") {
+    return v4AdminNav(shop, sells && !consultantWorkspace(shop));
   }
 
   if (shop.role === "accountant") {
@@ -486,7 +488,7 @@ export function v4ScreenOf(pathname: string): V4Screen | null {
  * только страницы, которые магазин v4 действительно открывает: страницы v3 для
  * served_by=v4 закрыты (guards, `{ v4: true }`) и ведут на «Сегодня».
  */
-function v4AdminNav(shop: NavShop): AdminNav {
+function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   const today: NavItem = { to: "/admin/v4-today", label: "nav.today", exact: true };
   const talks: NavItem = { to: "/admin/v4-talks", label: "nav.v4Talks" };
   const orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
@@ -518,6 +520,24 @@ function v4AdminNav(shop: NavShop): AdminNav {
     to: "/admin/settings",
     label: "nav.groupSettings",
   };
+  if (!sells) {
+    return {
+      overview: today,
+      groups: [
+        { id: "v4-today", label: "nav.today", items: [today] },
+        { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
+        { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
+        { id: "v4-growth", label: "nav.v4Growth", items: compact<NavItem>([growth, instagram]) },
+        {
+          id: "v4-settings",
+          label: "nav.v4Settings",
+          items: compact<NavItem>([seller, settings, billing, log, help]),
+        },
+      ],
+      primary: [today, talks, buyers, seller],
+      pinned: ["/admin/v4-talks"],
+    };
+  }
   return {
     overview: today,
     groups: [
