@@ -38,3 +38,9 @@ revoke all on function v4.note_first_source(uuid, uuid, text) from public, anon,
 revoke all on function v4.save_referral_by_channel(uuid, uuid, text, text) from public, anon, authenticated;
 grant execute on function v4.note_first_source(uuid, uuid, text) to service_role, tenant_bot;
 grant execute on function v4.save_referral_by_channel(uuid, uuid, text, text) to service_role, tenant_bot;
+
+-- Проверка (должна вернуть 2 и true):
+-- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--  where n.nspname = 'v4' and p.proname in ('note_first_source', 'save_referral_by_channel');
+-- select exists (select 1 from information_schema.columns
+--  where table_schema = 'v4' and table_name = 'buyers' and column_name = 'first_source');

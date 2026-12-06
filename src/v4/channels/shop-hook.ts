@@ -494,6 +494,7 @@ export async function runShopHook(
       channel: event.channel,
       chatId: event.chatId,
     });
+    const before = structuredClone(loaded.memory);
     const turn = await shopTurn(db, {
       botId: input.botId,
       channel: event.channel,
@@ -539,6 +540,27 @@ export async function runShopHook(
     if (saved.state !== "saved" || !card || !input.send)
       return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };
     const posted = await postCard(card, event.chatId, input.send);
+    // Память записана до отправки (выигравший шлёт один раз). Отправка точно не дошла
+    // («failed», не «unknown») — возвращаем прежний шаг тем же условием на rev: на
+    // экране у покупателя старое сообщение, и следующее нажатие читается от него.
+    // Покупатель, предложение и заказ, созданные ходом, остаются: они уже в книге,
+    // и повтор нажатия должен найти их, а не создать второй заказ.
+    if (posted.outcome === "failed") {
+      const back: ShopMemory = {
+        ...before,
+        buyerId: turn.memory.buyerId,
+        offerId: turn.memory.offerId,
+        orderId: turn.memory.orderId,
+      };
+      await saveMemory(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+        memory: back,
+        rev: saved.rev,
+      });
+      return { sent: false, duplicate: false, lost: false, memory: back };
+    }
     // Id из ответа пишем в память. Пустой ответ стирает прежний id: следующее
     // сообщение статуса будет одним новым, а не правкой чужой карточки.
     if (posted.outcome === "sent" && posted.messageId !== turn.memory.messageId) {

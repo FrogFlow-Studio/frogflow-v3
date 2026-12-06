@@ -136,4 +136,36 @@ describe("корзина в чате", () => {
     await tap("f-4", { kind: "text", text: "2" });
     expect(box.calls.at(-1)!.text).toContain("Чек-лист");
   });
+
+  it("карточка точно не дошла — память возвращается на прежний шаг", async () => {
+    let fail = false;
+    const calls: string[] = [];
+    const tap = (eventId: string, text: string) =>
+      runShopHook(db(), {
+        botId: A,
+        shop,
+        send: async (m) => {
+          calls.push(m.text);
+          return fail
+            ? { outcome: "failed" as const, messageId: null }
+            : { outcome: "sent" as const, messageId: `m${calls.length}` };
+        },
+        event: {
+          eventId,
+          channel: "instagram",
+          chatId: "ig-back",
+          windowOpen: true,
+          tap: { kind: "text", text },
+        },
+      });
+    await tap("b-1", "каталог");
+    fail = true;
+    const lost = await tap("b-2", "уход");
+    expect(lost.sent).toBe(false);
+    expect(lost.memory.found).toBeUndefined();
+    fail = false;
+    // Покупатель видел только каталог: «2» — второй товар каталога, а не невидимой выдачи.
+    await tap("b-3", "2");
+    expect(calls.at(-1)).toContain("Чек-лист");
+  });
 });
