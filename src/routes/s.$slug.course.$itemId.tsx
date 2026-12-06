@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   askTutorFn,
@@ -31,8 +31,14 @@ export const Route = createFileRoute("/s/$slug/course/$itemId")({
     join: s.join === 1 || s.join === "1" ? 1 : undefined,
   }),
   loaderDeps: ({ search }) => ({ k: search.k }),
-  loader: ({ params, deps }) =>
-    courseViewFn({ data: { slug: params.slug, itemId: params.itemId, k: deps.k } }),
+  loader: async ({ params, deps }) => {
+    const view = await courseViewFn({
+      data: { slug: params.slug, itemId: params.itemId, k: deps.k },
+    });
+    // Магазин переехал на v4: уроки и файлы — в кабинете v4.
+    if ("v4Cabinet" in view) throw redirect({ href: view.v4Cabinet });
+    return view;
+  },
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
   // Видео урока во встроенном плеере: во фреймах — только белый список хостов.
   headers: () => ({ "Content-Security-Policy": COURSE_PAGE_CSP }),
