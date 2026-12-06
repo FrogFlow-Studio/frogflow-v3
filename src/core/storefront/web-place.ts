@@ -16,7 +16,7 @@ import {
 } from "@/core/orders/orders";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "@/v4/core/db";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 
 /** Оформление и выдача заказа с сайта. */
 
@@ -71,7 +71,7 @@ export async function placeWebOrder(
     claimId?: string;
   } = {},
 ): Promise<WebPlaceResult> {
-  if (payLane(ctx.tenant.settings.served_by) === "v4") {
+  if (laneOf(ctx.tenant.settings.served_by) === "v4") {
     // Ядро витрины не тянет модуль панели (разбор 06.12, 19.8): клиент v4 — здесь же.
     const { postgrestV4Db } = await import("@/v4/core/db");
     const db = postgrestV4Db(ctx.db);

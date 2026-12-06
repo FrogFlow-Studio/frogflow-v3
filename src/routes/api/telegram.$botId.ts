@@ -35,8 +35,8 @@ export const Route = createFileRoute("/api/telegram/$botId")({
 
         const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
         const tenant = await resolveTenant({ by: "id", value: botId });
-        const { payLane } = await import("@/v4/core/served-by");
-        if (tenant && payLane(tenant.settings.served_by) === "v4") {
+        const { laneOf } = await import("@/core/tenant/directory");
+        if (tenant && laneOf(tenant.settings.served_by) === "v4") {
           const { dispatchV4Telegram } = await import("@/v4/channels/dispatch.server");
           try {
             await dispatchV4Telegram(botId, update, tenant);
@@ -59,11 +59,11 @@ export const Route = createFileRoute("/api/telegram/$botId")({
         // пишем в журнал (вебхук переставлен неправильно). Явно возвращён на
         // v1 (откат) — 503: до того, как деплой v1 заберёт вебхук, Telegram
         // держит обновления у себя и отдаст их v1, а не теряет.
-        if (!tenant || tenant.settings.served_by !== "v2") {
+        if (!tenant || laneOf(tenant.settings.served_by) !== "v2") {
           console.warn(
             `[telegram] update for ${botId} ignored: tenant ${tenant ? "served by v1" : "not found"}`,
           );
-          if (tenant?.settings.served_by === "v1")
+          if (laneOf(tenant?.settings.served_by) === "v1")
             return new Response("served by v1", { status: 503, headers: { "retry-after": "60" } });
           return new Response("ok");
         }

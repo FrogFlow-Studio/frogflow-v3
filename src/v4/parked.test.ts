@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { servedByWritable } from "./core/served-by";
+import { readFileSync as readOperatorApi } from "node:fs";
 
 const FILES = [
   "src/v4/channels/adapt.ts",
@@ -43,8 +43,9 @@ describe("отложенное до отдельного да", () => {
     expect(git.master).toBe(true);
     expect(git.v4).toBe(false);
     expect(vercel).toContain('"/api/cron/broadcast"');
-    expect(servedByWritable("v4")).toBe(false);
-    expect(servedByWritable("v2")).toBe(true);
+    expect(readOperatorApi("src/routes/api/operator/bots.ts", "utf8")).toContain(
+      'served_by: z.enum(["v1", "v2"])',
+    );
     const bots = readFileSync("src/routes/api/operator/bots.ts", "utf8");
     expect(bots).toContain('z.enum(["v1", "v2"])');
     const clients = readFileSync("src/app/operator/clients.functions.ts", "utf8");

@@ -9,7 +9,7 @@ import { saveFunnel } from "@/v4/channels/funnel";
 import { startFunnel } from "@/v4/channels/funnel-start";
 import { closeOrder, createOrder, recordPayment, refund } from "@/v4/core/money/money";
 import { addLesson, moveStock, placeOrder, saveProduct } from "@/v4/core/platform";
-import { servedByWritable } from "@/v4/core/served-by";
+import { readFileSync as readOperatorApi } from "node:fs";
 import { deliveryText } from "@/v4/jobs/deliver";
 import { createOffer, pressBuy } from "@/v4/seller/offers";
 import { TEXTS } from "@/v4/seller/texts";
@@ -728,8 +728,9 @@ describe("проверка недели", () => {
       "vip-count",
     ]);
     expect(vercel).toContain('"/api/cron/broadcast"');
-    expect(servedByWritable("v4")).toBe(false);
-    expect(servedByWritable("v2")).toBe(true);
+    expect(readOperatorApi("src/routes/api/operator/bots.ts", "utf8")).toContain(
+      'served_by: z.enum(["v1", "v2"])',
+    );
     const bots = readFileSync("src/routes/api/operator/bots.ts", "utf8");
     expect(bots).toContain('z.enum(["v1", "v2"])');
   });

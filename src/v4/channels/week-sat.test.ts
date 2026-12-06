@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildAdminNav } from "@/app/admin/nav-model";
 import { roleAllows } from "@/core/auth/roles";
 import { noteCase } from "@/v4/screens/seller-day";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import { saveProduct, touchBuyer } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
@@ -93,8 +93,8 @@ describe("суббота: гонки", () => {
   });
 
   it("v2 молчит: дорожка не v4, заказов и дел у чужого магазина нет", async () => {
-    expect(payLane("v2")).toBe("v2");
-    expect(payLane("v2")).not.toBe("v4");
+    expect(laneOf("v2")).toBe("v2");
+    expect(laneOf("v2")).not.toBe("v4");
     const orders = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.orders where bot_id = $1",
       [B],

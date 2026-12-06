@@ -24,10 +24,10 @@ async function handle(request: Request, botId: string, action: string): Promise<
   if (!/^[0-9a-f-]{36}$/i.test(botId)) return new Response("not found", { status: 404 });
   const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
   const tenant = await resolveTenant({ by: "id", value: botId });
-  const { payLane } = await import("@/v4/core/served-by");
+  const { laneOf } = await import("@/core/tenant/directory");
   // Заказ v3, открытый до переезда магазина на v4, оплачивается по пути v3 (дыра 9).
   let legacyV3 = false;
-  if (tenant && payLane(tenant.settings.served_by) === "v4") {
+  if (tenant && laneOf(tenant.settings.served_by) === "v4") {
     const { handleV4Gateway } = await import("@/v4/channels/gateway.server");
     const copy = request.clone();
     const v4 = await handleV4Gateway("robokassa", request, botId, tenant);
@@ -36,7 +36,7 @@ async function handle(request: Request, botId: string, action: string): Promise<
     legacyV3 = true;
   }
   // Платежи клиента прежней платформы подтверждает она сама (см. servedByV2).
-  if (!tenant || (tenant.settings.served_by !== "v2" && !legacyV3))
+  if (!tenant || (laneOf(tenant.settings.served_by) !== "v2" && !legacyV3))
     return new Response("not found", { status: 404 });
   const ctx = tenantContext(tenant);
   const params =

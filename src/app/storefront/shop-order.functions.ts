@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { shownError } from "@/lib/shown-error";
 import type { Locale } from "@/core/i18n/locale";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 
 /**
  * Покупка внутри Mini App для магазина на v4. Покупатель подписан initData.
@@ -70,7 +70,7 @@ export const shopPayLaneFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { resolveTenant } = await import("@/core/tenant/resolve.server");
     const t = await resolveTenant({ by: "slug", value: data.slug });
-    return { lane: payLane(t?.settings.served_by) };
+    return { lane: laneOf(t?.settings.served_by) };
   });
 
 /** Цена предложения для этого товара. Нет кода или он чужой — обычная цена страницы. */
@@ -87,7 +87,7 @@ export const storeOfferPeekFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await miniCtx(data.slug);
-    if (payLane(ctx.tenant.settings.served_by) !== "v4") return { state: "none" as const };
+    if (laneOf(ctx.tenant.settings.served_by) !== "v4") return { state: "none" as const };
     const { validateInitData } = await import("@/core/storefront/init-data");
     const v = validateInitData(data.initData, ctx.secrets.telegramToken());
     if (!v.ok) return { state: "none" as const };
@@ -142,7 +142,7 @@ export const shopOrderFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await miniCtx(data.slug);
     const { t, user } = await signedUser(ctx, data.initData);
-    if (payLane(ctx.tenant.settings.served_by) !== "v4")
+    if (laneOf(ctx.tenant.settings.served_by) !== "v4")
       throw shownError(t("error.orderUnavailable"));
     const ids = productIds(data.items);
     if (ids.length > 10) throw shownError(t("error.orderUnavailable"));

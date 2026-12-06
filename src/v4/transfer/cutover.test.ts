@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { servedByWritable } from "../core/served-by";
+import { readFileSync as readOperatorApi } from "node:fs";
 import { canCutOver, servedByAfter } from "./cutover";
 
 describe("переезд магазина", () => {
@@ -23,6 +23,8 @@ describe("переезд магазина", () => {
     expect(servedByAfter("rollback", false)).toBeNull();
     expect(servedByAfter("rollback", true)).toBe("v2");
     expect(servedByAfter("switch", true)).toBe("v4");
-    expect(servedByWritable("v4")).toBe(false);
+    expect(readOperatorApi("src/routes/api/operator/bots.ts", "utf8")).toContain(
+      'served_by: z.enum(["v1", "v2"])',
+    );
   });
 });

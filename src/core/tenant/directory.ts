@@ -446,7 +446,17 @@ function billingFromJson(json: unknown): BillingSettings | undefined {
  * одной базе одновременно, поэтому граница — только этот флаг.
  */
 export function servedByV2(t: Pick<Tenant, "settings">): boolean {
-  return t.settings.served_by === "v2";
+  return laneOf(t.settings.served_by) === "v2";
+}
+
+/**
+ * Какая платформа отвечает за вход этого магазина (разбор 06.12, 1.12, 1.13). Одна
+ * функция на все маршруты, вебхуки, шлюзы и кроны: `v4` — схема v4, `v2` — этот деплой
+ * (v3), `v1` — прежняя платформа, `none` — пусто или незнакомое значение.
+ */
+export type Lane = "v1" | "v2" | "v4" | "none";
+export function laneOf(servedBy: string | null | undefined): Lane {
+  return servedBy === "v1" || servedBy === "v2" || servedBy === "v4" ? servedBy : "none";
 }
 
 /**
@@ -454,7 +464,7 @@ export function servedByV2(t: Pick<Tenant, "settings">): boolean {
  * функции, явно открытые для v4 (guards.server, `{ v4: true }`).
  */
 export function servedByV4(t: Pick<Tenant, "settings">): boolean {
-  return t.settings.served_by === "v4";
+  return laneOf(t.settings.served_by) === "v4";
 }
 
 /**

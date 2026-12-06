@@ -3,6 +3,7 @@ import { previewWebhookResponse } from "@/lib/preview";
 import { env } from "@/config/env";
 import { timingSafeSecretEqual } from "@/lib/safe-equal";
 import { runInBackground } from "@/lib/background";
+import { laneOf } from "@/core/tenant/directory";
 
 /**
  * Вебхук VIP-бота клиента: /api/telegram/<bot_id>/vip. Секрет свой (см.
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/telegram/$botId/vip")({
         const tenant = await resolveTenant({ by: "id", value: botId });
         if (!tenant || !tenant.modules.vip || !tenant.settings.vip?.token_enc)
           return new Response("ok");
-        if (tenant.settings.served_by === "v4") {
+        if (laneOf(tenant.settings.served_by) === "v4") {
           // Подписчики VIP перенесены в клуб v4 (решение 06.12): VIP-бот только
           // отправляет в основной бот, ничего не продаёт и группу не ведёт.
           const ctx = tenantContext(tenant);
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/api/telegram/$botId/vip")({
           }
           return new Response("ok");
         }
-        if (tenant.settings.served_by !== "v2") return new Response("ok");
+        if (laneOf(tenant.settings.served_by) !== "v2") return new Response("ok");
         const ctx = tenantContext(tenant);
         // Повтор обновления VIP-бота — без второго ответа (channels/telegram/dedupe.ts).
         const { claimTelegramUpdate } = await import("@/channels/telegram/dedupe");

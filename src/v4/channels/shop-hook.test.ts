@@ -1,16 +1,11 @@
+import { laneOf } from "@/core/tenant/directory";
 import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { V4Db } from "../core/db";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
-import {
-  postCard,
-  runShopHook,
-  shopWebhook,
-  telegramShopEvent,
-  zernioShopEvent,
-} from "./shop-hook";
+import { postCard, runShopHook, telegramShopEvent, zernioShopEvent } from "./shop-hook";
 import type { Delivery } from "./card";
 
 /**
@@ -68,13 +63,13 @@ function poster() {
 
 describe("вебхук карточки", () => {
   it("магазин v2 остаётся на прежнем пути, v4 зовёт ход", () => {
-    expect(shopWebhook("v2")).toBe(false);
-    expect(shopWebhook("v4")).toBe(true);
-    expect(shopWebhook(undefined)).toBe(false);
+    expect(laneOf("v2") === "v4").toBe(false);
+    expect(laneOf("v4") === "v4").toBe(true);
+    expect(laneOf(undefined) === "v4").toBe(false);
     const telegram = readFileSync("src/routes/api/telegram.$botId.ts", "utf8");
-    expect(telegram.indexOf("payLane")).toBeLessThan(telegram.indexOf("handleTelegramUpdate"));
+    expect(telegram.indexOf("laneOf")).toBeLessThan(telegram.indexOf("handleTelegramUpdate"));
     const zernio = readFileSync("src/channels/zernio/intake.server.ts", "utf8");
-    expect(zernio.indexOf('payLane(found.tenant.settings.served_by) === "v4"')).toBeLessThan(
+    expect(zernio.indexOf('laneOf(found.tenant.settings.served_by) === "v4"')).toBeLessThan(
       zernio.indexOf('found.tenant.settings.served_by !== "v2"'),
     );
     expect(zernioShopEvent({ event: "comment.received", id: "c1" })).toBeNull();

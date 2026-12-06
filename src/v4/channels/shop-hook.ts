@@ -8,7 +8,6 @@ import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
 import { claimInbound } from "../core/depth";
 import type { V4Db } from "../core/db";
-import { payLane } from "../core/served-by";
 import { touchBuyer } from "../core/platform";
 import type { InstagramChannel } from "./channel";
 import { onDirectMessage } from "./comments";
@@ -51,11 +50,6 @@ type TgUpdate = {
   pre_checkout_query?: unknown;
   chat_member?: unknown;
 };
-
-/** Вебхук карточки только у магазина, который уже обслуживает v4. */
-export function shopWebhook(servedBy: string | undefined): boolean {
-  return payLane(servedBy) === "v4";
-}
 
 /** Что о магазине знает схема v4: способы оплаты по странам, страна базовой валюты, физический товар. */
 export type V4ShopFacts = {

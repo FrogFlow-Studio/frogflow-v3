@@ -2,7 +2,7 @@ import type { SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { recordPayment } from "../core/money/money";
 import type { LedgerMethod } from "../core/money/money";
-import { payLane } from "../core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
 
 /**
@@ -65,7 +65,7 @@ export async function issueChatInvoice(
 ): Promise<
   { ok: true; sent: boolean; repeat: boolean } | { ok: false; code: "not_v4" | "bad_input" }
 > {
-  if (payLane(input.servedBy ?? undefined) !== "v4") return { ok: false, code: "not_v4" };
+  if (laneOf(input.servedBy ?? undefined) !== "v4") return { ok: false, code: "not_v4" };
   if (!input.chatId || input.amountMinor <= 0) return { ok: false, code: "bad_input" };
   const claimed = (
     await db.call("claim_inbound", {

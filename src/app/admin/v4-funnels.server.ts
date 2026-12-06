@@ -2,7 +2,7 @@ import { telegramApi } from "@/channels/telegram/api";
 import { env } from "@/config/env";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { SendOutcome } from "@/v4/core/cases/cases";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import { postTelegramCard } from "@/v4/channels/senders.server";
 import type { CardPost } from "@/v4/channels/shop-hook";
 import { listFunnels } from "@/v4/channels/funnel";
@@ -108,7 +108,7 @@ export async function runV4Broadcast(
   input: { funnelId: string; runId: string },
   deps: { db?: V4Db; post?: BroadcastPost | null; budgetMs?: number; now?: () => number } = {},
 ): Promise<BroadcastReport | { ok: false; code: "not_found" | "not_v4" | "no_telegram" }> {
-  if (payLane(ctx.tenant.settings?.served_by) !== "v4") return { ok: false, code: "not_v4" };
+  if (laneOf(ctx.tenant.settings?.served_by) !== "v4") return { ok: false, code: "not_v4" };
   const db = deps.db ?? v4DbOf(ctx);
   const funnels = await listFunnels(db, ctx.tenant.id);
   const funnel = funnels.find((f) => f.id === input.funnelId && f.triggerKind === "broadcast");

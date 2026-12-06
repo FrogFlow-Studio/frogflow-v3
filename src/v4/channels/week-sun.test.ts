@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buyerHearsModel } from "@/v4/agent/gates";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import { saveProduct } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
@@ -58,7 +58,7 @@ describe("воскресенье: проверка недели", () => {
       return { outcome: "sent" as const, messageId: "m1" };
     };
     const tap = async (eventId: string, data: string) => {
-      if (payLane("v4") !== "v4") return;
+      if (laneOf("v4") !== "v4") return;
       await runShopHook(db(), {
         botId: A,
         shop,
@@ -86,7 +86,7 @@ describe("воскресенье: проверка недели", () => {
     );
     expect(orders.rows).toHaveLength(1);
     expect(orders.rows[0]!.status).not.toBe("paid");
-    expect(payLane("v2")).toBe("v2");
+    expect(laneOf("v2")).toBe("v2");
     const foreign = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.orders where bot_id = $1",
       [B],

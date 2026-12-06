@@ -10,7 +10,8 @@ import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { saveFunnel } from "./funnel";
 import { runDueWaits, type WaitPost } from "./funnel-wait";
-import { runShopHook, shopWebhook } from "./shop-hook";
+import { laneOf } from "@/core/tenant/directory";
+import { runShopHook } from "./shop-hook";
 
 /**
  * Вторник 8 декабря. Пуск из вебхука, пауза в кроне, рассылка по номеру
@@ -87,8 +88,8 @@ async function cases(kind: string): Promise<number> {
 
 describe("вторник: пуск из вебхука", () => {
   it("v2 и комментарий сюда не входят", () => {
-    expect(shopWebhook("v2")).toBe(false);
-    expect(shopWebhook("v4")).toBe(true);
+    expect(laneOf("v2") === "v4").toBe(false);
+    expect(laneOf("v4") === "v4").toBe(true);
   });
 
   it("/start шлёт одну карточку, тот же номер молчит, новый шлёт снова", async () => {

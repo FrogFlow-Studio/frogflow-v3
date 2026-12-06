@@ -15,7 +15,6 @@ const UNWIRED: Record<string, string> = {
   // этап 2
   "src/v4/channels/comments.ts:noteExternalDm": "этап 2",
   "src/v4/channels/funnel.ts:funnelScreen": "этап 2",
-  "src/v4/channels/shop-hook.ts:shopWebhook": "этап 2",
   // этап 3
   "src/v4/core/money/money.ts:createOrder": "этап 3",
   "src/v4/core/money/money.ts:expireOrders": "этап 3",
@@ -34,7 +33,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/access/access.ts:revokeAccess": "этап 4",
   "src/v4/core/platform.ts:cutoverDecision": "этап 4",
   "src/v4/core/platform.ts:vipActiveAccess": "этап 4",
-  "src/v4/core/served-by.ts:servedByWritable": "этап 4",
   "src/v4/screens/school-stock.ts:accessClosedCard": "этап 4",
   "src/v4/screens/school-stock.ts:flowerCard": "этап 4",
   "src/v4/screens/school-stock.ts:fulfillmentDelivery": "этап 4",
@@ -258,6 +256,7 @@ const SHARED: Record<string, string> = {
   "@/core/tenant/resolve.server": "платформа: контекст магазина",
   "@/core/tenant/types": "платформа: типы магазина",
   "@/core/tenant/custom-domain": "платформа: адрес витрины",
+  "@/core/tenant/directory": "платформа: какая платформа отвечает за магазин (laneOf)",
   "@/core/db/client.server": "платформа: клиент базы",
   "@/core/db/page": "платформа: постраничное чтение",
   "@/core/auth/roles": "платформа: роли",

@@ -6,7 +6,7 @@ describe("корзина Mini App", () => {
   it("shopPayLaneFn storeOfferPeekFn shopOrderFn: два покупателя — два заказа", () => {
     const src = readFileSync("src/app/storefront/shop-order.functions.ts", "utf8");
     expect(src).toContain("export const shopPayLaneFn");
-    expect(src).toContain("payLane");
+    expect(src).toContain("laneOf");
     expect(src).toContain("export const storeOfferPeekFn");
     expect(src).toContain("takeMiniApp");
     expect(src).toContain("export const shopOrderFn");

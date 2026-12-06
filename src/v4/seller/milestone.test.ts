@@ -7,7 +7,7 @@ import type { CheckoutShop } from "../channels/checkout-card";
 import { productCard } from "../channels/card";
 import { createOrder, recordPayment } from "../core/money/money";
 import { buyerCardText } from "../screens/seller-day";
-import { shopWebhook } from "../channels/shop-hook";
+import { laneOf } from "@/core/tenant/directory";
 import { pgliteV4, v4Db } from "../test/pg";
 import {
   addLoyaltyPoints,
@@ -372,7 +372,7 @@ describe("сделка, розыгрыш, блокировка", () => {
     expect(sent[0]).toContain("Весна");
     for (const lang of ["kk", "en", "uz"] as const)
       expect(raffleWinnerText("Весна", lang)).toContain("Весна");
-    expect(shopWebhook("v2")).toBe(false);
+    expect(laneOf("v2") === "v4").toBe(false);
     const outsider = await db().call("draw_raffle", {
       p_bot_id: "cccccccc-0000-4000-8000-000000000099",
       p_raffle_id: raffle,

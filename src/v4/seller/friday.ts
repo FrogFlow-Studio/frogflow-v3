@@ -1,6 +1,6 @@
 import type { SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { payLane } from "../core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import type { CardLang, ShopCard } from "../channels/card";
 
 /**
@@ -130,7 +130,7 @@ export function needsTemplateConfirm(count: number): boolean {
 type Gate = { ok: false; code: "not_v4" } | { ok: true };
 
 function gate(servedBy: string | null | undefined): Gate {
-  return payLane(servedBy ?? undefined) === "v4" ? { ok: true } : { ok: false, code: "not_v4" };
+  return laneOf(servedBy ?? undefined) === "v4" ? { ok: true } : { ok: false, code: "not_v4" };
 }
 
 export async function issueGift(
