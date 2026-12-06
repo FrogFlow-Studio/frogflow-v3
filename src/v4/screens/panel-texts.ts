@@ -1135,6 +1135,54 @@ export const PANEL_TEXTS = {
     en: "The model is off, so AI has no cases.",
     uz: "Model o'chirilgan, SIda ish yo'q.",
   },
+  filesTitle: {
+    ru: "Файлы товара",
+    kk: "Тауар файлдары",
+    en: "Product files",
+    uz: "Mahsulot fayllari",
+  },
+  filesHint: {
+    ru: "Покупатель получит их в кабинете после оплаты. Язык не выбран — файл для всех.",
+    kk: "Сатып алушы оларды төлемнен кейін кабинетте алады. Тіл таңдалмаса — файл барлығына.",
+    en: "The buyer gets them in their account after paying. No language picked: the file is for everyone.",
+    uz: "Xaridor ularni to'lovdan keyin kabinetda oladi. Til tanlanmasa, fayl hammaga.",
+  },
+  filesNone: { ru: "Файлов нет", kk: "Файл жоқ", en: "No files", uz: "Fayl yo'q" },
+  filesAnyLang: { ru: "Любой язык", kk: "Кез келген тіл", en: "Any language", uz: "Istalgan til" },
+  filesAdd: { ru: "Загрузить файл", kk: "Файл жүктеу", en: "Upload a file", uz: "Fayl yuklash" },
+  filesRemove: { ru: "Снять", kk: "Алып тастау", en: "Remove", uz: "Olib tashlash" },
+  photosTitle: {
+    ru: "Фото товара",
+    kk: "Тауар суреті",
+    en: "Product photos",
+    uz: "Mahsulot rasmlari",
+  },
+  photosAdd: { ru: "Добавить фото", kk: "Сурет қосу", en: "Add a photo", uz: "Rasm qo'shish" },
+  photosClear: {
+    ru: "Убрать все фото",
+    kk: "Барлық суретті алу",
+    en: "Remove all photos",
+    uz: "Barcha rasmlarni olib tashlash",
+  },
+  photosCount: { ru: "Фото: {n}", kk: "Сурет: {n}", en: "Photos: {n}", uz: "Rasmlar: {n}" },
+  ratesTitle: {
+    ru: "Курсы валют",
+    kk: "Валюта бағамдары",
+    en: "Exchange rates",
+    uz: "Valyuta kurslari",
+  },
+  ratesHint: {
+    ru: "Сколько единиц валюты за 1 единицу основной. Без курса покупатель из этой страны увидит «недоступно», если у товара нет своей цены в его валюте.",
+    kk: "Негізгі валютаның 1 бірлігіне валютаның неше бірлігі. Бағам болмаса, тауардың өз бағасы жоқ кезде сол елдің сатып алушысы «қолжетімсіз» көреді.",
+    en: "How many units of the currency per 1 unit of your main currency. Without a rate, a buyer from that country sees “unavailable” unless the product has its own price in their currency.",
+    uz: "Asosiy valyutaning 1 birligiga valyutaning necha birligi. Kurs bo'lmasa, mahsulotning o'z narxi yo'q bo'lsa, o'sha mamlakat xaridori «mavjud emas» ni ko'radi.",
+  },
+  ratesUnits: {
+    ru: "За 1 единицу основной",
+    kk: "Негізгінің 1 бірлігіне",
+    en: "Per 1 main unit",
+    uz: "Asosiyning 1 birligiga",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;
 
 export type PanelKey = keyof typeof PANEL_TEXTS;

@@ -59,6 +59,7 @@ export const V4_REFUSALS = [
   "not_seller",
   "access_revoked",
   "lesson_locked",
+  "too_many",
 ] as const;
 export type V4Refusal = (typeof V4_REFUSALS)[number];
 
