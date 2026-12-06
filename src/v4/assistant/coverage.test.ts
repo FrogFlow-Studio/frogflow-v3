@@ -89,6 +89,9 @@ const COVERED: Record<string, string> = {
   v4SaveRateFn: "set_rate",
   v4CurrencyPricesFn: "currency_prices",
   v4SaveCurrencyPriceFn: "set_currency_price",
+  v4VariantsFn: "list_variants",
+  v4SaveVariantFn: "save_variant",
+  v4SetVariantActiveFn: "set_variant_active",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */

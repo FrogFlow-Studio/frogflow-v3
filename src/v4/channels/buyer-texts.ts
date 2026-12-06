@@ -217,6 +217,12 @@ export const CARD_TEXTS = {
     },
   } satisfies Record<"entered" | "already" | "closed" | "blocked" | "not_found", L>,
   GW_TERMS: { ru: "Условия", kk: "Шарттар", en: "Conditions", uz: "Shartlar" } satisfies L,
+  CHOOSE_VARIANT: {
+    ru: "Выберите вариант:",
+    kk: "Нұсқаны таңдаңыз:",
+    en: "Choose an option:",
+    uz: "Variantni tanlang:",
+  } satisfies L,
   GW_LOCALE: { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" } satisfies L,
 };
 

@@ -2,6 +2,42 @@ import type { SellerLang } from "../screens";
 
 /** Страница «Каталог» и карточка товара: строки панели v4 на 4 языках. */
 export const CATALOG = {
+  variantsTitle: {
+    ru: "Варианты (размер, цвет)",
+    kk: "Нұсқалар (өлшем, түс)",
+    en: "Options (size, colour)",
+    uz: "Variantlar (o'lcham, rang)",
+  },
+  variantsHint: {
+    ru: "С вариантами покупатель сначала выбирает вариант, сам товар отдельно не продаётся.",
+    kk: "Нұсқалар болса, сатып алушы алдымен нұсқаны таңдайды, тауардың өзі бөлек сатылмайды.",
+    en: "With options, the buyer picks one first; the item itself isn't sold on its own.",
+    uz: "Variantlar bo'lsa, xaridor avval variantni tanlaydi, mahsulotning o'zi alohida sotilmaydi.",
+  },
+  variantLabel: {
+    ru: "Название варианта",
+    kk: "Нұсқа атауы",
+    en: "Option name",
+    uz: "Variant nomi",
+  },
+  variantAdd: {
+    ru: "Добавить вариант",
+    kk: "Нұсқа қосу",
+    en: "Add option",
+    uz: "Variant qo'shish",
+  },
+  variantOff: {
+    ru: "Снять с продажи",
+    kk: "Сатудан алу",
+    en: "Stop selling",
+    uz: "Sotuvdan olish",
+  },
+  variantOn: {
+    ru: "Вернуть в продажу",
+    kk: "Сатуға қайтару",
+    en: "Sell again",
+    uz: "Sotuvga qaytarish",
+  },
   catalogTitle: { ru: "Каталог (v4)", kk: "Тауарлар (v4)", en: "Catalog (v4)", uz: "Katalog (v4)" },
   catalogSubtitle: {
     ru: "Товары магазина: добавить, изменить цену и описание, склад, уроки клуба.",

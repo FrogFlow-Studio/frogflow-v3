@@ -5,6 +5,7 @@
  */
 
 import { CATALOG, WORD_TEXTS } from "./buyer-texts";
+import { listVariants } from "../seller/variants";
 import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
@@ -28,6 +29,7 @@ import {
   deliverPlan,
   orderCard,
   productCard,
+  variantsCard,
   voiceCard,
   type CardButton,
   type CardChannel,
@@ -92,6 +94,9 @@ export function moduleOn(mods: ShopModules, key: ModuleKey): boolean {
   return mods === undefined || mods[key] === true;
 }
 
+/** Вариантов в одной карточке не больше: Telegram показывает их кнопками в столбик. */
+const VARIANTS_MAX = 12;
+
 const NO_FUNNEL: FunnelStart = { taken: false, repeat: false, delivery: null, offerId: null };
 
 /** Автоворонка — модуль funnel: без него пуск не идёт, ход продолжается обычным путём. */
@@ -125,6 +130,8 @@ export type ShopMemory = {
    * Пока список свежий, «1» значит первый товар выдачи, а не каталога.
    */
   found?: string[];
+  /** Варианты товара, показанные списком (096): «2» в Direct — второй вариант. */
+  variants?: string[];
   /** «Купить» по купленному: о каком заказе уже сказали (товар:номер:состояние) — повтор молчит. */
   ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
@@ -460,7 +467,9 @@ async function openProduct(
     productIds: [input.productId],
     mode: "live",
   });
+  if (!made.ok && made.reason === "choose_variant") return chooseVariant(db, input);
   if (!made.ok) return catalog(db, input.botId, input.channel, input.memory);
+  delete input.memory.variants;
   const lang = input.memory.draft.lang ?? "ru";
   input.memory.offerId = made.offer.offerId;
   input.memory.orderId = null;
@@ -488,6 +497,40 @@ async function openProduct(
       related,
       ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
+    }),
+  );
+}
+
+/**
+ * Товар с вариантами (096): сам не продаётся — карточка «выберите вариант»,
+ * кнопка на каждый вариант (в Direct — номера). Раньше покупателя молча
+ * возвращало в каталог.
+ */
+async function chooseVariant(
+  db: V4Db,
+  input: Parameters<typeof openProduct>[1],
+): Promise<ShopTurnResult> {
+  const variants = (await listVariants(db, input.botId, input.productId)).filter(
+    (v) => v.status === "active",
+  );
+  if (!variants.length) return catalog(db, input.botId, input.channel, input.memory);
+  const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
+  const title =
+    local.get(input.productId) ??
+    (await listProducts(db, input.botId)).find((p) => p.id === input.productId)?.title ??
+    "";
+  input.memory.variants = variants.slice(0, VARIANTS_MAX).map((v) => v.id);
+  if (input.channel !== "telegram") {
+    input.memory.listedAt = Date.now();
+    delete input.memory.listHinted;
+  }
+  return show(
+    input.channel,
+    input.memory,
+    variantsCard({
+      title,
+      items: variants.slice(0, VARIANTS_MAX).map((v) => ({ id: v.id, title: v.label })),
+      lang: input.memory.draft.lang ?? "ru",
     }),
   );
 }
@@ -906,6 +949,11 @@ async function cart(
       : active;
   // Direct: после списка один номер — карточка этого товара (как v3 «напишите номер»).
   const single = /^\s*(\d{1,3})\s*$/.exec(text);
+  // Номер после «выберите вариант» — вариант, а не товар каталога.
+  if (single && fresh && memory.variants?.length) {
+    const id = memory.variants[Number(single[1]) - 1];
+    if (id) return openProduct(db, { ...input, productId: id });
+  }
   if (single && fresh && (input.channel !== "telegram" || memory.found?.length)) {
     const n = Number(single[1]);
     const product = products[n - 1];

@@ -30,6 +30,11 @@ import {
   v4SaveCurrencyPriceFn,
   v4SetProductPhotosFn,
 } from "@/app/admin/v4-media.functions";
+import {
+  v4SaveVariantFn,
+  v4SetVariantActiveFn,
+  v4VariantsFn,
+} from "@/app/admin/v4-variants.functions";
 import { uploadFile } from "@/app/admin/upload-client";
 import { adminT } from "@/app/i18n/admin";
 import { ErrorBox, useAction } from "@/app/ui";
@@ -38,6 +43,7 @@ import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
 import type { CurrencyPrice } from "@/v4/seller/media-rates";
+import type { Variant } from "@/v4/seller/variants";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
 import { CHAT_RE, type CourseStream } from "@/v4/seller/streams";
 
@@ -209,6 +215,9 @@ export function V4ProductDesk({
         <PricesBox key={`c-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
+        <VariantsBox key={`v-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
         <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
@@ -234,6 +243,92 @@ export function V4ProductDesk({
           lessons={lessons.filter((l) => l.productId === current.id)}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Варианты товара (096, разбор 22.16): добавить, переименовать с ценой, снять с продажи. */
+function VariantsBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [variants, setVariants] = useState<Variant[] | null>(null);
+  const [label, setLabel] = useState("");
+  const [price, setPrice] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4VariantsFn({ data: { productId } }).then((r) => {
+      if (live) setVariants(r.connected ? r.variants : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const reload = async () => {
+    const r = await v4VariantsFn({ data: { productId } });
+    setVariants(r.connected ? r.variants : null);
+  };
+  const add = useAction(async () => {
+    const priceMinor = minorOf(price);
+    if (!label.trim() || priceMinor == null) return;
+    const r = await v4SaveVariantFn({ data: { productId, label: label.trim(), priceMinor } });
+    setNote(r.ok ? t("saved") : r.code);
+    if (r.ok) {
+      setLabel("");
+      setPrice("");
+    }
+    await reload();
+  });
+  const toggle = useAction(async (v: Variant) => {
+    await v4SetVariantActiveFn({ data: { variantId: v.id, active: v.status !== "active" } });
+    await reload();
+  });
+  if (variants == null) return null;
+  return (
+    <div className="space-y-2" data-testid="v4-variants">
+      <p className="text-sm font-medium">{t("variantsTitle")}</p>
+      <p className="text-xs text-muted">{t("variantsHint")}</p>
+      {variants.map((v) => (
+        <div key={v.id} className="flex flex-wrap items-center gap-2 text-sm">
+          <span className={v.status === "active" ? "" : "text-muted line-through"}>
+            {v.label} — {(v.priceMinor / 100).toFixed(2)}
+          </span>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={toggle.busy}
+            onClick={() => void toggle.run(v).catch(() => {})}
+          >
+            {v.status === "active" ? t("variantOff") : t("variantOn")}
+          </button>
+        </div>
+      ))}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add.run().catch(() => {});
+        }}
+      >
+        <input
+          className="input w-40"
+          value={label}
+          maxLength={60}
+          placeholder={t("variantLabel")}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+        <input
+          className="input w-32"
+          inputMode="decimal"
+          value={price}
+          placeholder={t("productPrice")}
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        <button type="submit" className="btn-secondary" disabled={add.busy || !label.trim()}>
+          {t("variantAdd")}
+        </button>
+      </form>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={add.error ?? toggle.error} />
     </div>
   );
 }

@@ -410,6 +410,11 @@ export function memoryOf(raw: unknown): ShopMemory {
     row.found.every((x) => typeof x === "string" && x.length <= 40)
       ? { found: row.found }
       : {}),
+    ...(Array.isArray(row.variants) &&
+    row.variants.length <= 20 &&
+    row.variants.every((x) => typeof x === "string" && x.length <= 40)
+      ? { variants: row.variants as string[] }
+      : {}),
     ...(typeof row.ownedKey === "string" && row.ownedKey.length <= 200
       ? { ownedKey: row.ownedKey }
       : {}),

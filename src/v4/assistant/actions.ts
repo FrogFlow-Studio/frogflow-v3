@@ -488,6 +488,97 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "list_variants",
+    description:
+      "Варианты товара (размер, цвет): id, название, цена, продаётся или снят. product_id — из list_products.",
+    input: {
+      type: "object",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      if (!productId) return { ok: false, reason: "bad_input" };
+      const { listVariants } = await import("../seller/variants");
+      return { ok: true, data: await listVariants(ctx.db, ctx.botId, productId) };
+    },
+  },
+  {
+    name: "save_variant",
+    description:
+      "Добавить вариант товара («M», «красный») с ценой в целых деньгах; variant_id — переименовать и сменить цену. С вариантами покупатель сначала выбирает вариант. product_id — из list_products.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string" },
+        label: { type: "string" },
+        price: { type: "number", minimum: 0 },
+        variant_id: { type: "string" },
+      },
+      required: ["product_id", "label", "price"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      const label = str(input.label);
+      const price = num(input.price);
+      if (!productId || !label || price == null || price < 0)
+        return { ok: false, reason: "bad_input" };
+      const { saveVariant } = await import("../seller/variants");
+      const variantId = str(input.variant_id);
+      const r = await saveVariant(ctx.db, {
+        botId: ctx.botId,
+        parentId: productId,
+        label,
+        priceMinor: Math.round(price * 100),
+        ...(variantId ? { variantId } : {}),
+      });
+      return r.ok
+        ? { ok: true, data: { variant_id: r.value, label } }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "set_variant_active",
+    description:
+      "Снять вариант товара с продажи (active: false) или вернуть (true). Откат вернёт как было.",
+    input: {
+      type: "object",
+      properties: { variant_id: { type: "string" }, active: { type: "boolean" } },
+      required: ["variant_id", "active"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const variantId = str(input.variant_id);
+      if (!variantId || typeof input.active !== "boolean")
+        return { ok: false, reason: "bad_input" };
+      const { setVariantActive } = await import("../seller/variants");
+      const done = await setVariantActive(ctx.db, {
+        botId: ctx.botId,
+        variantId,
+        active: input.active,
+      });
+      return done
+        ? {
+            ok: true,
+            data: { variant_id: variantId, active: input.active },
+            before: { variant_id: variantId, active: !input.active },
+          }
+        : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { variant_id?: unknown; active?: unknown } | null;
+      const variantId = str(before?.variant_id);
+      if (!variantId || typeof before?.active !== "boolean") return false;
+      const { setVariantActive } = await import("../seller/variants");
+      return setVariantActive(ctx.db, { botId: ctx.botId, variantId, active: before.active });
+    },
+  },
+  {
     name: "currency_prices",
     description:
       "Цены товара в других валютах: своя цена (own) или по курсу. product_id — из list_products.",

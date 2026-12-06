@@ -37,6 +37,7 @@ const {
   GW,
   GW_TERMS,
   GW_LOCALE,
+  CHOOSE_VARIANT,
 } = CARD_TEXTS;
 
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
@@ -208,6 +209,27 @@ export function foundCard(input: { items: CatalogItem[]; lang?: string }): ShopC
     screen: "catalog",
     text: [FOUND[l], ...input.items.map((it, i) => `${i + 1}. ${it.title}`)].join("\n"),
     buttons: input.items.map((it) => ({ label: it.title, data: `open:${it.id}` })),
+  };
+}
+
+/** Товар с вариантами (096): название и кнопка на каждый вариант, номера — для Direct. */
+export function variantsCard(input: {
+  title: string;
+  items: CatalogItem[];
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  return {
+    screen: "catalog",
+    text: [
+      input.title,
+      CHOOSE_VARIANT[l],
+      ...input.items.map((it, i) => `${i + 1}. ${it.title}`),
+    ].join("\n"),
+    buttons: [
+      ...input.items.map((it) => ({ label: it.title, data: `open:${it.id}` })),
+      { label: BACK[l], data: "cart" },
+    ],
   };
 }
 
