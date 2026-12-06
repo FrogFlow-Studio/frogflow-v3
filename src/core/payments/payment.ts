@@ -107,13 +107,46 @@ export async function prodamusOrderUrl(
   const url = buildProdamusLink(cfg, {
     amount: charge.amount,
     orderId: p.orderId,
-    description: `Заказ #${p.no}`,
+    description: await prodamusItemTitle(ctx, p.orderId, p.no),
     notifyUrl: `${ctx.appUrl}/api/prodamus/${ctx.tenant.id}`,
     successUrl: p.back,
     returnUrl: p.back,
     email: p.email,
   });
   return { url, ...charge };
+}
+
+/**
+ * Название позиции в форме Продамуса: что покупают и номер заказа —
+ * «571. Новогодние брелки — заказ #4242» (AATeach 06.12: в форме было видно
+ * только «Заказ #4242»). Чтение мягкое: при сбое базы — «Заказ #N», ссылка
+ * всё равно нужна; сумма от названия не зависит.
+ */
+export async function prodamusItemTitle(
+  ctx: TenantContext,
+  orderId: number,
+  no: number,
+): Promise<string> {
+  const fallback = `Заказ #${no}`;
+  const { data, error } = await ctx.db
+    .from("order_items")
+    .select("name_snapshot, quantity")
+    .eq("order_id", orderId)
+    .order("id", { ascending: true });
+  if (error || !data?.length) return fallback;
+  const suffix = ` — заказ #${no}`;
+  const names = data
+    .map((i) => {
+      const name = (i.name_snapshot ?? "").trim();
+      return name && i.quantity > 1 ? `${name} ×${i.quantity}` : name;
+    })
+    .filter(Boolean)
+    .join(", ");
+  if (!names) return fallback;
+  // Продамус берёт до 250 символов; номер заказа не обрезаем.
+  const room = 250 - suffix.length;
+  const head = names.length > room ? `${names.slice(0, room - 1).trimEnd()}…` : names;
+  return `${head}${suffix}`;
 }
 
 /** Заказ, по которому оплату уже не ждут: отменён, отклонён или возвращён. */

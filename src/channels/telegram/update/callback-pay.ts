@@ -7,7 +7,7 @@ import { buildPaymentUrl } from "@/core/payments/robokassa";
 import { type Bot, send } from "./bot";
 import { sendManualInstructions } from "./checkout";
 import { starsDue } from "./payments";
-import { prodamusCopy, prodamusSum } from "../copy";
+import { prodamusCopy, prodamusHintText, prodamusSum } from "../copy";
 
 /** Кнопка «Оплатить …» под заказом: ссылка на кассу, счёт Stars или реквизиты. */
 export async function payButton(b: Bot, customer: Customer, data: string): Promise<void> {
@@ -168,7 +168,8 @@ export async function payButton(b: Bot, customer: Customer, data: string): Promi
       pending_display_no: no,
     });
     const pc = prodamusCopy(b.m, link.currency, order.currency);
-    await send(b, `${b.m.manualTitleNew(no)}\n\n${b.m.amountToPay(sum)}\n\n${pc.hint}`, {
+    const hint = prodamusHintText(pc.hint, cfg.payHint);
+    await send(b, `${b.m.manualTitleNew(no)}\n\n${b.m.amountToPay(sum)}\n\n${hint}`, {
       reply_markup: { inline_keyboard: [[{ text: pc.btn, url: link.url }]] },
     });
     return;

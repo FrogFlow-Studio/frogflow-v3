@@ -176,6 +176,12 @@ export const productFn = createServerFn({ method: "GET" })
       defaultFulfillment: (await import("@/core/verticals/registry")).VERTICALS[ctx.tenant.vertical]
         .defaultFulfillment,
       fxRates: await (await import("@/core/pricing/pricing")).fxRates().catch(() => null),
+      /** Курс Продамуса продавца (₸ за 1 ₽): рубли в превью — по нему, как в боте. */
+      tengePerRub: await (
+        await import("@/core/pricing/pricing")
+      )
+        .shopTengePerRub(ctx)
+        .catch(() => null),
     };
   });
 
