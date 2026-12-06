@@ -134,6 +134,49 @@ describe("среда: заказ из вебхука", () => {
     expect(step.rows.some((r) => String(r.on).startsWith("2026-12-20"))).toBe(true);
   });
 
+  it("сбой между заказом и доставкой: повтор того же события дописывает, второго заказа нет (3.3)", async () => {
+    const s = session("p3", physical);
+    await s.tap({ kind: "button", data: `open:${productId}` });
+    await s.tap({ kind: "button", data: "lang:ru" });
+    await s.tap({ kind: "button", data: "country:KZ" });
+    await s.tap({ kind: "button", data: "pay:transfer" });
+    await s.tap({ kind: "button", data: "get:delivery" });
+    await s.tap({ kind: "button", data: "date:2026-12-20" });
+    await s.tap({ kind: "button", data: "zone:center" });
+    const before = await orders();
+    const real = db();
+    let broke = false;
+    const flaky = {
+      call: async (fn: string, args: Record<string, unknown>) => {
+        if (fn === "set_fulfillment" && !broke) {
+          broke = true;
+          throw new Error("обрыв базы");
+        }
+        return real.call(fn, args);
+      },
+    };
+    const event = {
+      eventId: "p3-address-retry",
+      channel: "telegram" as const,
+      chatId: "p3",
+      tap: { kind: "text" as const, text: "Абая 3" },
+    };
+    const send = async () => ({ outcome: "sent" as const, messageId: "m1" });
+    await expect(runShopHook(flaky, { botId: A, shop: physical, send, event })).rejects.toThrow(
+      "обрыв базы",
+    );
+    await runShopHook(real, { botId: A, shop: physical, send, event });
+    expect(await orders()).toBe(before + 1);
+    const row = await pg.query<{ on: string | null; kind: string | null; address: string | null }>(
+      `select fulfill_on::text as on, pay_kind as kind, fulfill_address as address
+         from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1`,
+      [A],
+    );
+    expect(row.rows[0]?.on?.startsWith("2026-12-20")).toBe(true);
+    expect(row.rows[0]?.kind).toBe("transfer");
+    expect(row.rows[0]?.address).toBe("Абая 3");
+  });
+
   it("цифровой и складской товар в одной корзине не собираются", async () => {
     const thing = (
       await pg.query<{ id: string }>(
