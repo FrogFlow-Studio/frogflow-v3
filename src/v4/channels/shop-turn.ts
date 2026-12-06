@@ -7,6 +7,7 @@
 import { imagePath } from "@/core/catalog/image-url";
 import { sha256Hex } from "@/lib/hash";
 import { openCase } from "../core/cases/cases";
+import { issueCabinetLink } from "../core/access/access";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
@@ -57,6 +58,7 @@ import {
   isLessonsWord,
   lessonAheadCard,
   lessonChatCard,
+  lessonCut,
   lessonMarked,
   lessonsCard,
   type BuyerLesson,
@@ -947,10 +949,16 @@ async function lessonsTurn(
     lessons = await lessonsOf(db, input.botId, buyerId);
     lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
   }
+  // Длинный конспект обрывается в пузыре: свежая ссылка в кабинет, где он целиком (17.2).
+  let fullUrl: string | undefined;
+  if (lesson?.open && input.appUrl && lessonCut(lesson, input.channel)) {
+    const link = await issueCabinetLink(db, input.botId, buyerId);
+    fullUrl = `${input.appUrl.replace(/\/$/, "")}/c/${input.botId}/${link.token}`;
+  }
   return show(
     input.channel,
     memory,
-    lessonChatCard(lesson, lang, input.channel, note, input.shop.timezone),
+    lessonChatCard(lesson, lang, input.channel, note, input.shop.timezone, fullUrl),
   );
 }
 

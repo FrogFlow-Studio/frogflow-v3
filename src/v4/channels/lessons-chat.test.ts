@@ -72,7 +72,7 @@ beforeAll(async () => {
     )
   ).rows[0]!.id;
   const lessons: [string, number, string | null, string | null][] = [
-    ["Инструменты", 0, "Пинцеты и клей. ".repeat(100), "https://youtu.be/one"],
+    ["Инструменты", 0, "Пинцеты и клей. ".repeat(250), "https://youtu.be/one"],
     ["Изгибы", 2, null, null],
     ["Объёмы", 30, "Секрет объёма", "https://youtu.be/three"],
   ];
@@ -229,5 +229,50 @@ describe("уроки в боте", () => {
     expect(c.buttons.some((b) => b.url === "https://youtu.be/one")).toBe(true);
     expect(c.text.length).toBeLessThan(1000);
     expect(c.text).toContain("…");
+  });
+
+  it("обрезанный урок говорит, что продолжение в кабинете, и даёт ссылку туда (17.2)", async () => {
+    const r = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "telegram",
+      chatId: "9104",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: `lesson:${L[0]}` },
+      appUrl: "https://frogflow.tech/",
+    });
+    if (r.delivery?.op !== "send") throw new Error("нет урока");
+    const c = r.delivery.card;
+    expect(c.text).toContain("Полностью урок — в кабинете.");
+    const full = c.buttons.find((b) => b.label === "Полный текст");
+    expect(full?.url).toMatch(new RegExp(`^https://frogflow\\.tech/c/${A}/[\\w-]{20,}$`));
+    const token = full!.url!.split("/").pop()!;
+    const items = await pg.query(
+      "select * from v4.cabinet_items($1, encode(sha256(convert_to($2, 'utf8')), 'hex'))",
+      [A, token],
+    );
+    expect(items.rows.length).toBeGreaterThan(0);
+    // Короткий урок ссылку не выпускает.
+    const short = await card("9101", { kind: "button", data: `lesson:${L[1]}` });
+    expect(short.buttons.some((b) => b.label === "Полный текст")).toBe(false);
+    expect(short.text).not.toContain("в кабинете");
+  });
+
+  it("Direct: обрезанный урок на казахском — приписка про кабинет, текст в пределах", async () => {
+    const r = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-9102",
+      shop,
+      memory: emptyMemory(),
+      tap: { kind: "button", data: `lesson:${L[0]}` },
+      appUrl: "https://frogflow.tech",
+    });
+    if (r.delivery?.op !== "send") throw new Error("нет урока");
+    const c = r.delivery.card;
+    expect(c.text).toContain("кабинетте");
+    expect(c.text.length).toBeLessThan(1000);
+    expect(c.buttons.length).toBeLessThanOrEqual(3);
+    expect(c.buttons.some((b) => b.url?.startsWith(`https://frogflow.tech/c/${A}/`))).toBe(true);
   });
 });
