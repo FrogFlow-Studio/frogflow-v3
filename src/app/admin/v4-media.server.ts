@@ -3,12 +3,15 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { v4NotReady, type V4Db, type V4Result } from "@/v4/core/db";
 import {
   addProductFile,
+  listCurrencyPrices,
   listFxRates,
   listProductFiles,
   productPhotoPaths,
   removeProductFile,
+  setCurrencyPrice,
   setFxRate,
   setProductPhotos,
+  type CurrencyPrice,
   type FxRate,
   type ProductFile,
 } from "@/v4/seller/media-rates";
@@ -111,4 +114,26 @@ export function saveV4Rate(
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<boolean>> {
   return setFxRate(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Цены товара по валютам (094): своя или по курсу. Без 094 — «не подключено». */
+export async function loadV4CurrencyPrices(
+  ctx: Ctx,
+  productId: string,
+  db: V4Db = v4DbOf(ctx),
+): Promise<{ prices: CurrencyPrice[]; connected: boolean }> {
+  try {
+    return { prices: await listCurrencyPrices(db, ctx.tenant.id, productId), connected: true };
+  } catch (e) {
+    if (v4NotReady(e)) return { prices: [], connected: false };
+    throw e;
+  }
+}
+
+export function saveV4CurrencyPrice(
+  ctx: Ctx,
+  input: { productId: string; currency: string; amountMinor: number | null },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<boolean>> {
+  return setCurrencyPrice(db, { botId: ctx.tenant.id, ...input });
 }

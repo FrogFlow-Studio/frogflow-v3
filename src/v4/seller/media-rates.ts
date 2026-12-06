@@ -123,3 +123,38 @@ export async function listFxRates(db: V4Db, botId: string): Promise<FxRate[]> {
     updatedAt: new Date(r.updated_at as string | Date).toISOString(),
   }));
 }
+
+/** Цена товара в валюте: своя (own) или по курсу продавца (094). */
+export type CurrencyPrice = { currency: string; amountMinor: number | null; own: boolean };
+
+/**
+ * Своя цена товара в другой валюте (094, разбор 22.16). amountMinor = null —
+ * снова по курсу. Основная валюта магазина и незнакомая валюта — bad_status.
+ */
+export function setCurrencyPrice(
+  db: V4Db,
+  input: { botId: string; productId: string; currency: string; amountMinor: number | null },
+): Promise<V4Result<boolean>> {
+  return attempt(async () => {
+    await db.call("set_currency_price", {
+      p_bot_id: input.botId,
+      p_product_id: input.productId,
+      p_currency: input.currency,
+      p_amount_minor: input.amountMinor,
+    });
+    return true;
+  });
+}
+
+export async function listCurrencyPrices(
+  db: V4Db,
+  botId: string,
+  productId: string,
+): Promise<CurrencyPrice[]> {
+  const rows = await db.call("list_currency_prices", { p_bot_id: botId, p_product_id: productId });
+  return rows.map((r) => ({
+    currency: String(r.currency),
+    amountMinor: r.amount_minor == null ? null : Number(r.amount_minor),
+    own: r.own === true,
+  }));
+}

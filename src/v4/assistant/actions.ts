@@ -436,6 +436,142 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "list_rates",
+    description:
+      "Курсы валют магазина: сколько единиц валюты за одну единицу основной валюты. По ним бот считает цену товара в другой валюте, если у товара нет своей цены.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { listFxRates } = await import("../seller/media-rates");
+      return { ok: true, data: await listFxRates(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_rate",
+    description:
+      "Поставить курс валюты (код из трёх латинских букв, например RUB): units_per_base — сколько единиц этой валюты за одну единицу основной валюты магазина. Откат вернёт прежний курс.",
+    input: {
+      type: "object",
+      properties: {
+        currency: { type: "string" },
+        units_per_base: { type: "number", exclusiveMinimum: 0 },
+      },
+      required: ["currency", "units_per_base"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const currency = str(input.currency)?.toUpperCase() ?? null;
+      const units = num(input.units_per_base);
+      if (!currency || !/^[A-Z]{3}$/.test(currency) || units == null || !(units > 0))
+        return { ok: false, reason: "bad_input" };
+      const { listFxRates, setFxRate } = await import("../seller/media-rates");
+      const before = (await listFxRates(ctx.db, ctx.botId)).find((r) => r.currency === currency);
+      const r = await setFxRate(ctx.db, { botId: ctx.botId, currency, unitsPerBase: units });
+      return r.ok
+        ? {
+            ok: true,
+            data: { currency, units_per_base: units },
+            before: { currency, units_per_base: before?.unitsPerBase ?? null },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { currency?: unknown; units_per_base?: unknown } | null;
+      const currency = str(before?.currency);
+      const units = num(before?.units_per_base);
+      // Курса раньше не было: удалять нечем (решение 2), откат не делаем.
+      if (!currency || units == null) return false;
+      const { setFxRate } = await import("../seller/media-rates");
+      return (await setFxRate(ctx.db, { botId: ctx.botId, currency, unitsPerBase: units })).ok;
+    },
+  },
+  {
+    name: "currency_prices",
+    description:
+      "Цены товара в других валютах: своя цена (own) или по курсу. product_id — из list_products.",
+    input: {
+      type: "object",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      if (!productId) return { ok: false, reason: "bad_input" };
+      const { listCurrencyPrices } = await import("../seller/media-rates");
+      return { ok: true, data: await listCurrencyPrices(ctx.db, ctx.botId, productId) };
+    },
+  },
+  {
+    name: "set_currency_price",
+    description:
+      "Своя цена товара в другой валюте (не основной), в целых деньгах этой валюты: «в рублях 990». price пропущен — снова по курсу. product_id — из list_products. Откат вернёт прежнюю цену.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string" },
+        currency: { type: "string" },
+        price: { type: "number", minimum: 0 },
+      },
+      required: ["product_id", "currency"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      const currency = str(input.currency)?.toUpperCase() ?? null;
+      const price = input.price == null ? null : num(input.price);
+      if (!productId || !currency || !/^[A-Z]{3}$/.test(currency))
+        return { ok: false, reason: "bad_input" };
+      if (input.price != null && (price == null || price < 0))
+        return { ok: false, reason: "bad_input" };
+      const { listCurrencyPrices, setCurrencyPrice } = await import("../seller/media-rates");
+      const was = (await listCurrencyPrices(ctx.db, ctx.botId, productId)).find(
+        (p) => p.currency === currency,
+      );
+      const amountMinor = price == null ? null : Math.round(price * 100);
+      const r = await setCurrencyPrice(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        currency,
+        amountMinor,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { product_id: productId, currency, amount_minor: amountMinor },
+            before: {
+              product_id: productId,
+              currency,
+              amount_minor: was?.own ? was.amountMinor : null,
+            },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as {
+        product_id?: unknown;
+        currency?: unknown;
+        amount_minor?: unknown;
+      } | null;
+      const productId = str(before?.product_id);
+      const currency = str(before?.currency);
+      if (!productId || !currency) return false;
+      const { setCurrencyPrice } = await import("../seller/media-rates");
+      return (
+        await setCurrencyPrice(ctx.db, {
+          botId: ctx.botId,
+          productId,
+          currency,
+          amountMinor: num(before?.amount_minor),
+        })
+      ).ok;
+    },
+  },
+  {
     name: "list_cases",
     description:
       "Открытые дела магазина (то, что ждёт продавца): номер дела, вид, заголовок, о ком, когда открыто, срок, чек на проверке.",

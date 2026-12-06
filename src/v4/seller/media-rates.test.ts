@@ -6,10 +6,12 @@ import { cabinetFile, openCabinet } from "../cabinet/cabinet";
 import { pgliteV4, v4Db } from "../test/pg";
 import {
   addProductFile,
+  listCurrencyPrices,
   listFxRates,
   listProductFiles,
   productPhotoPaths,
   removeProductFile,
+  setCurrencyPrice,
   setFxRate,
   setProductPhotos,
 } from "./media-rates";
@@ -219,5 +221,110 @@ describe("курс продавца", () => {
         code: "bad_status",
       });
     }
+  });
+});
+
+describe("своя цена в другой валюте (094)", () => {
+  const price = async (cur: string) =>
+    (
+      await pg.query<{ p: string | null }>("select v4.price_minor($1, $2, $3) as p", [
+        A,
+        product,
+        cur,
+      ])
+    ).rows[0]!.p;
+
+  it("своя цена бьёт курс; пусто — снова по курсу, без удаления строки", async () => {
+    await setFxRate(asA(), { botId: A, currency: "RUB", unitsPerBase: 0.2 });
+    expect(Number(await price("RUB"))).toBe(100000);
+    expect(
+      await setCurrencyPrice(asA(), {
+        botId: A,
+        productId: product,
+        currency: "RUB",
+        amountMinor: 99000,
+      }),
+    ).toEqual({ ok: true, value: true });
+    expect(Number(await price("RUB"))).toBe(99000);
+    expect(await listCurrencyPrices(asA(), A, product)).toEqual([
+      { currency: "RUB", amountMinor: 99000, own: true },
+    ]);
+    expect(
+      await setCurrencyPrice(asA(), {
+        botId: A,
+        productId: product,
+        currency: "RUB",
+        amountMinor: null,
+      }),
+    ).toEqual({ ok: true, value: true });
+    expect(Number(await price("RUB"))).toBe(100000);
+    expect(await listCurrencyPrices(asA(), A, product)).toEqual([
+      { currency: "RUB", amountMinor: 100000, own: false },
+    ]);
+  });
+
+  it("валюта без курса: своя цена видна, снятая — валюта уходит из списка", async () => {
+    await setCurrencyPrice(asA(), {
+      botId: A,
+      productId: product,
+      currency: "USD",
+      amountMinor: 1000,
+    });
+    expect(Number(await price("USD"))).toBe(1000);
+    expect((await listCurrencyPrices(asA(), A, product)).map((p) => p.currency)).toEqual([
+      "RUB",
+      "USD",
+    ]);
+    await setCurrencyPrice(asA(), {
+      botId: A,
+      productId: product,
+      currency: "USD",
+      amountMinor: null,
+    });
+    expect(await price("USD")).toBeNull();
+    expect((await listCurrencyPrices(asA(), A, product)).map((p) => p.currency)).toEqual(["RUB"]);
+  });
+
+  it("основная валюта, незнакомый код, минус — отказ; чужой товар — не найден", async () => {
+    for (const [currency, amountMinor] of [
+      ["KZT", 100],
+      ["XXX", 100],
+      ["RUB", -1],
+    ] as const) {
+      expect(
+        await setCurrencyPrice(asA(), { botId: A, productId: product, currency, amountMinor }),
+      ).toEqual({ ok: false, code: "bad_status" });
+    }
+    const foreign = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Чужой', 'file', 100) returning id",
+        [B],
+      )
+    ).rows[0]!.id;
+    expect(
+      await setCurrencyPrice(asA(), {
+        botId: B,
+        productId: foreign,
+        currency: "RUB",
+        amountMinor: 1,
+      }),
+    ).toEqual({ ok: false, code: "product_not_found" });
+    expect(
+      await setCurrencyPrice(asA(), {
+        botId: A,
+        productId: foreign,
+        currency: "RUB",
+        amountMinor: 1,
+      }),
+    ).toEqual({ ok: false, code: "product_not_found" });
+  });
+
+  it("решение 2: роль магазина цены не удаляет", async () => {
+    await expect(
+      pg.transaction(async (tx) => {
+        await tx.query("set local role tenant_bot");
+        await tx.query("delete from v4.product_prices where bot_id = $1", [A]);
+      }),
+    ).rejects.toThrow(/permission denied/);
   });
 });

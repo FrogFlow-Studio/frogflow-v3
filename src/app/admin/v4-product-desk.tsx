@@ -23,9 +23,11 @@ import {
 } from "@/app/admin/v4-today.functions";
 import {
   v4AddProductFileFn,
+  v4CurrencyPricesFn,
   v4ProductFilesFn,
   v4ProductPhotosFn,
   v4RemoveProductFileFn,
+  v4SaveCurrencyPriceFn,
   v4SetProductPhotosFn,
 } from "@/app/admin/v4-media.functions";
 import { uploadFile } from "@/app/admin/upload-client";
@@ -35,6 +37,7 @@ import { panelT } from "@/v4/screens/panel-texts";
 import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
+import type { CurrencyPrice } from "@/v4/seller/media-rates";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
 import { CHAT_RE, type CourseStream } from "@/v4/seller/streams";
 
@@ -203,6 +206,9 @@ export function V4ProductDesk({
         />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
+        <PricesBox key={`c-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
         <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
@@ -228,6 +234,83 @@ export function V4ProductDesk({
           lessons={lessons.filter((l) => l.productId === current.id)}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Своя цена в других валютах (094, разбор 22.16); пустое поле — по курсу. */
+function PricesBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [prices, setPrices] = useState<CurrencyPrice[] | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [note, setNote] = useState<string | null>(null);
+  const show = (r: { prices: CurrencyPrice[]; connected: boolean }) => {
+    setPrices(r.connected ? r.prices : null);
+    setDraft(
+      Object.fromEntries(
+        r.prices.map((p) => [
+          p.currency,
+          p.own && p.amountMinor != null ? (p.amountMinor / 100).toFixed(2) : "",
+        ]),
+      ),
+    );
+  };
+  useEffect(() => {
+    let live = true;
+    void v4CurrencyPricesFn({ data: { productId } }).then((r) => {
+      if (live) show(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async (currency: string) => {
+    const raw = (draft[currency] ?? "").trim();
+    const amountMinor = raw === "" ? null : minorOf(raw);
+    if (raw !== "" && amountMinor == null) return;
+    const r = await v4SaveCurrencyPriceFn({ data: { productId, currency, amountMinor } });
+    setNote(r.ok ? t("saved") : r.code);
+    show(await v4CurrencyPricesFn({ data: { productId } }));
+  });
+  if (prices == null) return null;
+  return (
+    <div className="space-y-2" data-testid="v4-fx-prices">
+      <p className="text-sm font-medium">{t("fxPricesTitle")}</p>
+      {prices.length === 0 ? (
+        <p className="text-xs text-muted">{t("fxPricesNone")}</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted">{t("fxPricesHint")}</p>
+          {prices.map((p) => (
+            <form
+              key={p.currency}
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run(p.currency).catch(() => {});
+              }}
+            >
+              <span className="w-12 text-sm">{p.currency}</span>
+              <input
+                className="input w-32"
+                inputMode="decimal"
+                aria-label={`${t("productPrice")} ${p.currency}`}
+                value={draft[p.currency] ?? ""}
+                placeholder={p.amountMinor == null ? "" : (p.amountMinor / 100).toFixed(2)}
+                onChange={(e) => setDraft({ ...draft, [p.currency]: e.target.value })}
+              />
+              <span className="text-xs text-muted">
+                {p.own ? t("fxPriceOwn") : t("fxPriceByRate")}
+              </span>
+              <button type="submit" className="btn-secondary" disabled={act.busy}>
+                {t("save")}
+              </button>
+            </form>
+          ))}
+        </>
+      )}
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
     </div>
   );
 }

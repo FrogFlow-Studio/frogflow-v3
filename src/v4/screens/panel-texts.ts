@@ -706,6 +706,26 @@ export const PANEL_TEXTS = {
   kindClub: { ru: "Клуб", kk: "Клуб", en: "Club", uz: "Klub" },
   productPrice: { ru: "Цена", kk: "Баға", en: "Price", uz: "Narx" },
   productAbout: { ru: "Описание", kk: "Сипаттама", en: "Description", uz: "Tavsif" },
+  fxPricesTitle: {
+    ru: "Цена в других валютах",
+    kk: "Басқа валюталардағы баға",
+    en: "Price in other currencies",
+    uz: "Boshqa valyutalardagi narx",
+  },
+  fxPricesHint: {
+    ru: "Без своей цены бот считает по курсу. Пустое поле — снова по курсу.",
+    kk: "Өз бағасы болмаса, бот бағам бойынша есептейді. Бос өріс — қайтадан бағам бойынша.",
+    en: "Without its own price the bot uses your rate. Empty field means back to the rate.",
+    uz: "O'z narxi bo'lmasa, bot kurs bo'yicha hisoblaydi. Bo'sh maydon — yana kurs bo'yicha.",
+  },
+  fxPricesNone: {
+    ru: "Сначала задайте курс валюты на странице «Сегодня».",
+    kk: "Алдымен «Бүгін» бетінде валюта бағамын қойыңыз.",
+    en: "First set a currency rate on the “Today” page.",
+    uz: "Avval «Bugun» sahifasida valyuta kursini kiriting.",
+  },
+  fxPriceOwn: { ru: "своя", kk: "өзіндік", en: "own", uz: "o'zi" },
+  fxPriceByRate: { ru: "по курсу", kk: "бағам бойынша", en: "by rate", uz: "kurs bo'yicha" },
   productPhysical: {
     ru: "Вещь: доставка или самовывоз (со складом — всегда)",
     kk: "Зат: жеткізу немесе алып кету (қоймамен — әрқашан)",

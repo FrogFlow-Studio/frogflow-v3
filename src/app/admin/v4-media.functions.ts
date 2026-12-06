@@ -89,3 +89,34 @@ export const v4SaveRateFn = createServerFn({ method: "POST" })
     const { saveV4Rate } = await import("./v4-media.server");
     return saveV4Rate(ctx, data);
   });
+
+/** Цены товара в других валютах (094, разбор 22.16): смотреть — команда. */
+export const v4CurrencyPricesFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+    const { loadV4CurrencyPrices } = await import("./v4-media.server");
+    return loadV4CurrencyPrices(ctx, data.productId);
+  });
+
+/** Своя цена в валюте; amountMinor = null — снова по курсу. Менеджер и выше. */
+export const v4SaveCurrencyPriceFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        currency: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z]{3}$/),
+        amountMinor: z.number().int().min(0).max(100_000_000_000).nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const { saveV4CurrencyPrice } = await import("./v4-media.server");
+    return saveV4CurrencyPrice(ctx, data);
+  });

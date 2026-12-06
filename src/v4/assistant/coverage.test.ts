@@ -85,19 +85,21 @@ const COVERED: Record<string, string> = {
   v4SellerSettingsFn: "get_seller_settings",
   saveV4SellerSettingsFn: "save_seller_settings",
   saveV4QuietFn: "set_quiet_hours",
+  v4RatesFn: "list_rates",
+  v4SaveRateFn: "set_rate",
+  v4CurrencyPricesFn: "currency_prices",
+  v4SaveCurrencyPriceFn: "set_currency_price",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
 const PENDING = new Set<string>([
   // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —
-  // помощнику нечего передать в чат. Курс — в очередь действий помощника.
+  // помощнику нечего передать в чат.
   "v4ProductFilesFn",
   "v4AddProductFileFn",
   "v4RemoveProductFileFn",
   "v4ProductPhotosFn",
   "v4SetProductPhotosFn",
-  "v4RatesFn",
-  "v4SaveRateFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */
