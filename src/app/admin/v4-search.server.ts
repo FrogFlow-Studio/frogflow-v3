@@ -1,6 +1,6 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { V4Db } from "@/v4/core/db";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Поиск панели v4 (Ctrl+K без модели): заказ по номеру, заказы по имени покупателя,

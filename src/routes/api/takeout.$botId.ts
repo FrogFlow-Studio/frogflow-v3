@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/takeout/$botId")({
         let v4Files: { name: string; data: string }[] = [];
         if (servedByV4(tenant)) {
           const [{ v4DbOf }, { v4TakeoutFiles }] = await Promise.all([
-            import("@/app/admin/v4-today.server"),
+            import("@/v4/core/db"),
             import("@/app/admin/v4-export.server"),
           ]);
           v4Files = await v4TakeoutFiles(v4DbOf(ctx), {

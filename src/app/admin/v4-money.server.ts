@@ -2,7 +2,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { V4Db } from "@/v4/core/db";
 import { dayCheck, type DayCheck } from "@/v4/seller/day-check";
 import { profitByCurrency, showProfit, type CurrencyProfit } from "@/v4/seller/milestone";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** «Сверка дня (v4)» (061). Схема или функция не открыта — «не подключена», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;

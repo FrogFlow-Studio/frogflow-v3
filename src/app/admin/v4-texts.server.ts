@@ -10,7 +10,7 @@ import {
   type TextLang,
   type TranslateResult,
 } from "@/v4/seller/product-texts";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** Перевод карточки (065). Функции в базе ещё нет — «не подключено», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;

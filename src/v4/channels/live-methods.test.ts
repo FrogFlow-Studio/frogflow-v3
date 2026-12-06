@@ -31,3 +31,16 @@ describe("способы оплаты на карточке — только р�
     expect(shop.payFor?.KZ).toEqual(["transfer", "prodamus"]);
   });
 });
+
+describe("подписи способов оплаты (33.3)", () => {
+  it("ни один способ не показывается покупателю сырым ключом", async () => {
+    const kinds = ["transfer", "apipay", "prodamus", "robokassa", "stripe", "nowpayments"];
+    const shop = buttonShop(
+      tenant,
+      { methods: kinds.map((kind) => ({ kind, country: null })), home: "KZ", physical: false },
+      handover,
+    );
+    for (const m of shop.payMethods)
+      for (const label of Object.values(m.label)) expect(kinds).not.toContain(label);
+  });
+});

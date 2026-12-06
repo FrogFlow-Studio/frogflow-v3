@@ -12,7 +12,7 @@ import {
   type FxRate,
   type ProductFile,
 } from "@/v4/seller/media-rates";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Файлы, фото и курс товара v4 из панели (079). Ключи хранилища выдаёт только

@@ -126,6 +126,13 @@ const CARD_WORD: Record<CardLang, string> = {
 
 const PAY_LABEL: Record<string, Record<CardLang, string>> = {
   transfer: { ru: "Перевод", kk: "Аударым", en: "Transfer", uz: "O'tkazma" },
+  stripe: {
+    ru: `${CARD_WORD.ru} · Stripe`,
+    kk: `${CARD_WORD.kk} · Stripe`,
+    en: `${CARD_WORD.en} · Stripe`,
+    uz: `${CARD_WORD.uz} · Stripe`,
+  },
+  nowpayments: { ru: "Криптовалюта", kk: "Криптовалюта", en: "Crypto", uz: "Kriptovalyuta" },
   apipay: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
   prodamus: {
     ru: `${CARD_WORD.ru} · Prodamus`,

@@ -11,7 +11,7 @@ import {
   setStreamChat,
   type CourseStream,
 } from "@/v4/seller/streams";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** Потоки курса (066). Функции в базе ещё нет — «не подключено», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;

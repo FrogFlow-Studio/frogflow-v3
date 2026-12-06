@@ -19,7 +19,7 @@ export const v4InvoiceFn = createServerFn({ method: "POST" })
       await import("@/app/auth/guards.server")
     ).requireAdminRole("manager", { v4: true });
     const { issueChatInvoice } = await import("@/v4/seller/chat-invoice");
-    const { v4DbOf } = await import("./v4-today.server");
+    const { v4DbOf } = await import("@/v4/core/db");
     const { laneOf } = await import("@/core/tenant/directory");
     const { telegramApi } = await import("@/channels/telegram/api");
     const { env } = await import("@/config/env");
@@ -70,7 +70,7 @@ export const v4NotifyPrefsFn = createServerFn({ method: "POST" })
     const ctx = await (
       await import("@/app/auth/guards.server")
     ).requireAdminRole("manager", { v4: true });
-    const { v4DbOf } = await import("./v4-today.server");
+    const { v4DbOf } = await import("@/v4/core/db");
     const saved = (
       await v4DbOf(ctx).call("set_notify_prefs", {
         p_bot_id: ctx.tenant.id,

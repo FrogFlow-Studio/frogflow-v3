@@ -8,7 +8,7 @@ import type { CardPost } from "@/v4/channels/shop-hook";
 import { listFunnels } from "@/v4/channels/funnel";
 import { startFunnel } from "@/v4/channels/funnel-start";
 import type { V4Db } from "@/v4/core/db";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Список воронок магазина v4. Схема не открыта в API — «не подключена»,

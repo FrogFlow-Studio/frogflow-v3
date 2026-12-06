@@ -130,8 +130,7 @@ describe("пульт", () => {
   });
 
   it("глазами продавца пишет журнал и не трогает флаг", async () => {
-    const seen = await lookAsSeller(db(), { botId: A, by: "operator", servedBy: "v2" });
-    expect(seen.servedBy).toBe("v2");
+    const seen = await lookAsSeller(db(), { botId: A, by: "operator" });
     expect(seen.wroteOrder).toBe(false);
     expect(seen.href).toBe(`/operator/clients/${A}`);
     const log = await pg.query(

@@ -2,7 +2,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { buyerCardText } from "@/v4/screens/seller-day";
 import type { SellerLang } from "@/v4/screens/screens";
 import { type V4Db } from "@/v4/core/db";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Карточка покупателя v4. Блок заказы не стирает. Токена здесь нет.

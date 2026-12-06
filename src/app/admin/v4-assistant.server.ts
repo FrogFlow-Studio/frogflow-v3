@@ -6,7 +6,7 @@ import { shopMarkupBp } from "@/v4/channels/adapt";
 import type { V4Db } from "@/v4/core/db";
 import { shopReady } from "@/v4/screens/actions";
 import { runV4Broadcast } from "./v4-funnels.server";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Помощник в панели v4 (Ctrl+K). Роль — из сессии, не из запроса: действия,

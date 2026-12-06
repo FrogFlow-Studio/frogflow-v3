@@ -9,7 +9,7 @@ import {
   type LostResult,
 } from "@/v4/seller/lost-sales";
 import type { BuyerLang } from "@/v4/seller/texts";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** «Почему не купили» (070). Функции в базе ещё нет — «не подключено», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;

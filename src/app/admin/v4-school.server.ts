@@ -4,7 +4,7 @@ import { listLessons } from "@/v4/core/platform";
 import { shopReady } from "@/v4/screens/actions";
 import { certificateCard, schoolScreen, studentCardText } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Экран школы. Пункт живёт на странице учеников, а она открыта только

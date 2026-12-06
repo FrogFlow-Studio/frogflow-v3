@@ -6,7 +6,7 @@ import {
   listQuickReplies,
   type QuickReply,
 } from "@/v4/seller/quick-replies";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** Быстрые ответы панели v4. Функции в базе ещё нет — пустой список, не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;

@@ -99,8 +99,6 @@ function moneyState(s: string): DeskOrder["moneyState"] {
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
 
-export { v4DbOf };
-
 export async function loadV4Today(
   ctx: Pick<TenantContext, "db" | "tenant"> & { appUrl?: string },
   lang: SellerLang,

@@ -19,7 +19,7 @@ import {
   type QuietInput,
   type SellerQuiet,
 } from "@/v4/seller/quiet";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** Связка панели с настройками ИИ-продавца в v4 (как «Сегодня (v4)», v4-today.server). */
 

@@ -66,8 +66,8 @@ export async function claimOperatorDigest(
 /** Чтение глазами продавца: строка в журнале, заказа и настройки нет, флаг тот же. */
 export async function lookAsSeller(
   db: V4Db,
-  input: { botId: string; by: string; servedBy: string },
-): Promise<{ href: string; servedBy: string; wroteOrder: false }> {
+  input: { botId: string; by: string },
+): Promise<{ href: string; wroteOrder: false }> {
   await db.call("assistant_note", {
     p_bot_id: input.botId,
     p_actor: input.by,
@@ -81,7 +81,6 @@ export async function lookAsSeller(
   });
   return {
     href: `/operator/clients/${input.botId}`,
-    servedBy: input.servedBy,
     wroteOrder: false,
   };
 }

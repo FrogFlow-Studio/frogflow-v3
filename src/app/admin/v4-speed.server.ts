@@ -1,7 +1,7 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { V4Db } from "@/v4/core/db";
 import { replySpeed, type ReplySpeed } from "@/v4/seller/reply-speed";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** Функции в базе ещё нет — null («не подключено»), не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
