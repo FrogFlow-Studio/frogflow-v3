@@ -30,6 +30,10 @@ describe("Продамус", () => {
       secretKey: "secret",
       currency: "RUB",
       rate: null,
+      payHint: null,
+    });
+    expect(prodamusConfig({ ...s, prodamus_pay_hint: "  Укажите телефон  " }, true)).toMatchObject({
+      payHint: "Укажите телефон",
     });
     expect(prodamusConfig(s, false).ready).toBe(false);
     expect(prodamusConfig({ ...s, prodamus_enabled: "false" }, true).ready).toBe(false);
