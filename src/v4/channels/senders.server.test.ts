@@ -229,6 +229,17 @@ describe("отправитель покупателю", () => {
         payload: { chat_id: "777", text: "Ваш заказ", link_preview_options: { is_disabled: true } },
       },
     ]);
+    // С кнопкой: «Купить» уходит под тем же сообщением.
+    await send(
+      "telegram",
+      { externalId: "777", conversationId: null, accountId: null },
+      "Снова в наличии",
+      signal,
+      [{ label: "Купить", data: "open:p1" }],
+    );
+    expect(tg.calls[1]!.payload.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "Купить", callback_data: "open:p1" }]],
+    });
   });
 
   it("Telegram отказал (бот заблокирован) — failed; бота нет — failed", async () => {

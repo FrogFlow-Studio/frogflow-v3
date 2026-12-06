@@ -3,6 +3,7 @@ import { claimNotifications, finishNotification } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { trackingMessage, trackingOf } from "../core/tracking";
 import { backInStockCard, remindCard } from "../screens/school-stock";
+import type { SendButton } from "./deliver";
 import { CASE_CARDS, type SellerLang } from "../screens/screens";
 
 /**
@@ -18,7 +19,11 @@ import { CASE_CARDS, type SellerLang } from "../screens/screens";
 
 export type NotifyTarget = {
   lang: SellerLang;
-  send: (text: string, signal: AbortSignal) => Promise<SendOutcome>;
+  send: (
+    text: string,
+    signal: AbortSignal,
+    buttons?: readonly SendButton[],
+  ) => Promise<SendOutcome>;
 };
 export type NotifyDeps = {
   db: V4Db;
@@ -120,6 +125,23 @@ const T = {
 export const NOTIFY_TEXTS = T;
 
 const LOCALE: L = { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" };
+
+/**
+ * Кнопки одиночного уведомления покупателю: «снова в наличии» — «Купить»
+ * (открывает товар в чате). Раньше кнопка карточки терялась: уходил только текст.
+ */
+export function notificationButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
+  if (n.audience !== "buyer") return [];
+  if (n.kind === "waitlist_back") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    if (!productId) return [];
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    return backInStockCard({ title, productId, lang }).buttons.filter((b) =>
+      b.data.startsWith("open:"),
+    );
+  }
+  return [];
+}
 
 /** Одна строка уведомления на языке адресата; null — вид неизвестен. */
 export function notificationLine(n: QueuedNotification, lang: SellerLang): string | null {
@@ -297,9 +319,11 @@ export async function runNotifications(
     const url = first.audience === "seller" ? deps.panelUrl(first.botId) : null;
     let outcome: SendOutcome;
     try {
+      const buttons = group.length === 1 ? notificationButtons(first, target.lang) : [];
       outcome = await target.send(
         message(lines, target.lang, first, url),
         AbortSignal.timeout(perSend),
+        ...(buttons.length ? [buttons] : []),
       );
     } catch {
       outcome = "unknown";

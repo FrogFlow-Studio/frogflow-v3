@@ -166,7 +166,7 @@ export function backInStockCard(input: {
   return {
     screen: "product",
     text: `${BACK[l]}\n${input.title}`,
-    buttons: [{ label: BUY[l], data: `product:${input.productId}` }],
+    buttons: [{ label: BUY[l], data: `open:${input.productId}` }],
   };
 }
 

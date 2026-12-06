@@ -37,7 +37,7 @@ export function keyboardRows<T>(buttons: readonly T[], label: (b: T) => string):
   return rows;
 }
 
-function markup(message: Outbound) {
+function keyboardOf(message: Pick<Outbound, "buttons">) {
   if (!message.buttons.length) return undefined;
   return {
     inline_keyboard: keyboardRows(message.buttons, (b) => b.label).map((row) =>
@@ -60,7 +60,7 @@ export async function postTelegramCard(
   api: TelegramApi,
   message: Outbound,
 ): Promise<{ outcome: SendOutcome; messageId: string | null }> {
-  const keys = markup(message);
+  const keys = keyboardOf(message);
   const fresh = async (): Promise<{ outcome: SendOutcome; messageId: string | null }> => {
     const sent = message.photoUrl
       ? await api.call("sendPhoto", {
@@ -132,13 +132,16 @@ export function v4BuyerSender(deps: {
   sendInbox?: SendInbox;
 }): BuyerSender {
   const sendInbox = deps.sendInbox ?? sendInboxMessage;
-  return async (channel, to, text) => {
+  return async (channel, to, text, _signal, buttons = []) => {
+    const keys = buttons.map((b) => ({ label: b.label, data: b.data }));
     if (channel === "telegram") {
       if (!deps.telegram) return "failed";
+      const markup = keyboardOf({ buttons: keys });
       return telegramOutcome(
         await deps.telegram.call("sendMessage", {
           chat_id: to.externalId,
           text,
+          ...(markup ? { reply_markup: markup } : {}),
           link_preview_options: { is_disabled: true },
         }),
       );
@@ -150,6 +153,7 @@ export function v4BuyerSender(deps: {
       await sendInbox(to.conversationId, account, text, {
         platform: channel,
         idempotencyScope: "v4",
+        ...(keys.length ? { buttons: keys.slice(0, 3).map(zernioButton) } : {}),
       }),
     );
   };

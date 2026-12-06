@@ -335,7 +335,7 @@ export async function runV4Cron(
     const send = senderOf(shop, deps);
     return {
       lang: langOf(addr.language),
-      send: (text, signal) =>
+      send: (text, signal, buttons) =>
         send(
           addr.channel as Exclude<DeliveryChannel, "email">,
           {
@@ -345,6 +345,7 @@ export async function runV4Cron(
           },
           text,
           signal,
+          buttons,
         ),
     };
   };
