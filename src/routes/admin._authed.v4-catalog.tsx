@@ -140,6 +140,7 @@ function V4CatalogPage() {
               lessons={view.lessons}
               lang={lang}
               part="goods"
+              upsell={shop.modules.upsell === true}
             />
           ) : null}
         </Card>

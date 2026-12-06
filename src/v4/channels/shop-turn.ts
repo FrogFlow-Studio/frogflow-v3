@@ -384,13 +384,18 @@ async function catalog(
   );
 }
 
-/** «С этим берут» (064) на языке покупателя. Нет функции в базе — сбой «v4 не подключён» (db.ts). */
+/**
+ * «С этим берут» (064) на языке покупателя; модуль upsell (без него пусто, как
+ * core/upsell в v3). Нет функции в базе — сбой «v4 не подключён» (db.ts).
+ */
 async function relatedOf(
   db: V4Db,
   botId: string,
   productId: string,
   lang: string | null | undefined,
+  mods: ShopModules,
 ): Promise<RelatedProduct[]> {
+  if (!moduleOn(mods, "upsell")) return [];
   const related = await productLinks(db, botId, productId);
   const names = await localNames(
     db,
@@ -435,6 +440,7 @@ async function openProduct(
     appUrl?: string;
     memory: ShopMemory;
     productId: string;
+    shop: Pick<CheckoutShop, "modules">;
   },
 ): Promise<ShopTurnResult> {
   const buyerId = await buyerOf(db, input);
@@ -451,7 +457,13 @@ async function openProduct(
   input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
-  const related = await relatedOf(db, input.botId, input.productId, input.memory.draft.lang);
+  const related = await relatedOf(
+    db,
+    input.botId,
+    input.productId,
+    input.memory.draft.lang,
+    input.shop.modules,
+  );
   const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
   return show(
     input.channel,
@@ -581,7 +593,9 @@ async function place(
     const item = pressed.offer.items[0];
     const lang = input.memory.draft.lang ?? "ru";
     const photo = item ? await photoUrl(db, input.botId, item.productId, input.appUrl) : undefined;
-    const related = item ? await relatedOf(db, input.botId, item.productId, lang) : [];
+    const related = item
+      ? await relatedOf(db, input.botId, item.productId, lang, input.shop.modules)
+      : [];
     const local = item
       ? await localNames(db, input.botId, [item.productId], lang)
       : new Map<string, string>();

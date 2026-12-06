@@ -109,6 +109,20 @@ describe("с этим берут v4", () => {
     expect(direct.delivery.card.buttons.map((b) => b.label)).toContain("+ Маркеры");
   });
 
+  it("без модуля «Апсейл и кросс-сейл» карточка без «С этим берут» и кнопок «+»", async () => {
+    const card = await shopTurn(pgliteV4(pg), {
+      botId: A,
+      channel: "telegram",
+      chatId: "9002",
+      shop: { ...shop, modules: { upsell: false } },
+      memory: emptyMemory(),
+      tap: { kind: "button", data: `open:${ids.folder}` },
+    });
+    if (card.delivery?.op !== "send") throw new Error("нет карточки");
+    expect(card.delivery.card.text).not.toContain("С этим берут");
+    expect(card.delivery.card.buttons.some((b) => b.label.startsWith("+ "))).toBe(false);
+  });
+
   it("архивный связанный товар пропадает из карточки", async () => {
     await pg.query(
       "update v4.products set status = 'archived', archived_at = now() where id = $1",

@@ -15,7 +15,7 @@ export function seedV4Today(db: StubDb, now: string) {
         bot_name: F.V4T_SHOP_NAMES[i],
         status: "active",
         vertical: "digital",
-        modules: { shop: true, dashboard: true },
+        modules: { shop: true, dashboard: true, notify_in_bot: true },
         settings: {
           served_by: "v2",
           default_locale: "ru",

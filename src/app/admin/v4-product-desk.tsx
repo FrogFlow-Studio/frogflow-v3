@@ -50,10 +50,13 @@ export function V4ProductDesk({
   lessons,
   lang,
   part = "all",
+  upsell = false,
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
   lang: SellerLang;
+  /** Модуль upsell: блок «С этим берут» только с ним. */
+  upsell?: boolean;
   /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
   part?: "all" | "goods" | "courses" | "stock";
 }) {
@@ -177,7 +180,7 @@ export function V4ProductDesk({
           <ErrorBox error={act.error} />
         </form>
       ) : null}
-      {current && (part === "all" || part === "goods") ? (
+      {upsell && current && (part === "all" || part === "goods") ? (
         <LinksBox
           key={current.id}
           productId={current.id}

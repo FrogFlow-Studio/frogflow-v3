@@ -62,7 +62,7 @@ function V4SellerPage() {
           ) : null}
           {view.readiness ? <ReadinessCard readiness={view.readiness} /> : null}
           <CheckCard issues={view.issues} />
-          {view.quiet ? <QuietForm quiet={view.quiet} /> : null}
+          {view.quiet && shop.modules.notify_in_bot ? <QuietForm quiet={view.quiet} /> : null}
           <SellerForm settings={view.settings} />
         </>
       )}

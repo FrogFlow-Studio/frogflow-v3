@@ -642,6 +642,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
     minRole: "viewer",
     write: false,
+    module: "upsell",
     run: async (ctx, input) => {
       const productId = str(input.product_id);
       if (!productId) return { ok: false, reason: "bad_input" };
@@ -663,6 +664,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
     minRole: "manager",
     write: true,
+    module: "upsell",
     run: async (ctx, input) => {
       const productId = str(input.product_id);
       const related = Array.isArray(input.related) ? input.related.map((x) => str(x)) : null;
@@ -991,6 +993,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
     minRole: "admin",
     write: true,
+    module: "notify_in_bot",
     run: async (ctx, input) => {
       const { readSellerQuiet, saveSellerQuiet } = await import("../seller/quiet");
       const before = await readSellerQuiet(ctx.db, ctx.botId);
@@ -2038,6 +2041,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     input: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
     minRole: "manager",
     write: true,
+    module: "gift_certificates",
     run: async () => ({ ok: false, reason: "use_panel" }),
   },
   {
@@ -2046,6 +2050,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     input: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
     minRole: "viewer",
     write: false,
+    module: "gift_certificates",
     run: async () => ({ ok: false, reason: "use_panel" }),
   },
   {
