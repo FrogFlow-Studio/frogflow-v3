@@ -615,9 +615,25 @@ export async function runShopHook(
           text: card.card.text.slice(0, 500),
         },
       });
-      // Повторять ход из-за дела нельзя (память уже записана): только в журнал.
       if (!opened.ok)
         console.error(`[v4:shop] дело «некуда ответить» не открылось: ${opened.code}`);
+      // Карточку покупатель не видел. Шаг памяти возвращаем, как при failed:
+      // следующее нажатие читается от экрана, который у него на самом деле.
+      // Предложение и заказ остаются, повтор не создаст вторые.
+      const back: ShopMemory = {
+        ...before,
+        buyerId: turn.memory.buyerId,
+        offerId: turn.memory.offerId,
+        orderId: turn.memory.orderId,
+      };
+      await saveMemory(db, {
+        botId: input.botId,
+        channel: event.channel,
+        chatId: event.chatId,
+        memory: back,
+        rev: saved.rev,
+      });
+      return { sent: false, duplicate: false, lost: false, memory: back };
     }
     if (saved.state !== "saved" || !card || !input.send)
       return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };

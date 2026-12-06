@@ -241,6 +241,52 @@ describe("вебхук карточки", () => {
     expect(out.calls).toHaveLength(0);
   });
 
+  it("некуда отправить: покупатель молчит, продавец видит текст карточки, шаг памяти старый", async () => {
+    const out = poster();
+    await runShopHook(db(), {
+      botId: A,
+      shop,
+      send: out.send,
+      event: { eventId: "addr-1", channel: "telegram", chatId: "addr", tap: { kind: "start" } },
+    });
+    expect(out.calls).toHaveLength(1);
+    expect(out.calls[0]!.text).toContain("Палитра");
+    out.calls.length = 0;
+    const silent = await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: {
+        eventId: "addr-2",
+        channel: "telegram",
+        chatId: "addr",
+        tap: { kind: "button", data: `open:${productId}` },
+      },
+    });
+    expect(silent.sent).toBe(false);
+    expect(out.calls).toEqual([]);
+    const seller = await pg.query<{ text: string }>(
+      `select detail->>'text' text from v4.cases
+        where bot_id = $1 and kind = 'seller_request' and detail->>'reason' = 'no_address'`,
+      [A],
+    );
+    expect(seller.rows[0]!.text).toContain("Палитра");
+    expect(seller.rows[0]!.text).toContain("50.00");
+    const memory = await pg.query<{ offer: string | null; page: number }>(
+      `select shop_memory->>'offerId' offer, coalesce((shop_memory->>'page')::int, 0) page
+         from v4.buyer_channels where bot_id = $1 and external_id = 'addr'`,
+      [A],
+    );
+    expect(memory.rows[0]!.page).toBe(0);
+    const again = await runShopHook(db(), {
+      botId: A,
+      shop,
+      send: out.send,
+      event: { eventId: "addr-3", channel: "telegram", chatId: "addr", tap: { kind: "start" } },
+    });
+    expect(again.sent).toBe(true);
+    expect(out.calls[0]!.text).toContain("Палитра");
+  });
+
   it("правку отвергли — одно новое сообщение, обрыв вторым не закрываем", async () => {
     const failed: Delivery = {
       op: "edit",
