@@ -83,6 +83,14 @@ export async function issueChatInvoice(
       ...(input.lang ? { lang: input.lang } : {}),
     }),
   );
+  // Точно не ушло — заявку снимаем, следующий счёт по этому заказу уйдёт (разбор 06.12,
+  // 12.7). «Неизвестно» не снимаем: могло дойти, второй карточки не шлём.
+  if (outcome === "failed")
+    await db.call("release_inbound", {
+      p_bot_id: input.botId,
+      p_channel: "invoice",
+      p_external_id: `${input.orderId}:${input.chatId}`,
+    });
   return { ok: true, sent: outcome === "sent", repeat: false };
 }
 

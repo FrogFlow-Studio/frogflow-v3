@@ -122,6 +122,19 @@ describe("счёт в чат", () => {
     );
     expect(retry).toMatchObject({ repeat: true });
     expect(calls).toBe(1);
+    // Точно не ушло (failed) — заявка снята, следующий счёт уходит (12.7).
+    const args = {
+      botId: A,
+      orderId: order.value.id,
+      chatId: "chat-3",
+      amountMinor: 150000,
+      currency: "KZT",
+      servedBy: "v4",
+    };
+    const refused = await issueChatInvoice(db(), args, async () => "failed" as const);
+    expect(refused).toMatchObject({ sent: false, repeat: false });
+    const second = await issueChatInvoice(db(), args, async () => "sent" as const);
+    expect(second).toEqual({ ok: true, sent: true, repeat: false });
     const skipped = await issueChatInvoice(
       db(),
       {
