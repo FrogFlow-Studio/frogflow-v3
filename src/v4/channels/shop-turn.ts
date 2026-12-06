@@ -86,6 +86,11 @@ export type ShopMemory = {
   listedAt?: number;
   /** Подсказку про номер после этого списка уже дали. */
   listHinted?: boolean;
+  /**
+   * Товары последней выдачи поиска или метки (#тег) по порядку номеров в ней.
+   * Пока список свежий, «1» значит первый товар выдачи, а не каталога.
+   */
+  found?: string[];
   /** «Купить» по купленному: о каком заказе уже сказали (товар:номер:состояние) — повтор молчит. */
   ownedKey?: string;
   /** Когда последний раз ответили на голосовое или фото вне оплаты (мс): не чаще раза в 10 минут. */
@@ -102,6 +107,9 @@ export type ShopMemory = {
 export const SELLER_PAUSE_MS = 30 * 60_000;
 /** Сколько после списка в Direct слова считаются ответом на него. */
 export const LIST_HINT_MS = 30 * 60_000;
+
+/** Сколько товаров выдачи поиска показываем и помним по номерам. */
+export const FOUND_MAX = 20;
 
 /** Один ответ на «не текст» (голосовое, фото вне оплаты) не чаще, чем раз в это время (как v3, Б6). */
 export const NON_TEXT_WINDOW_MS = 10 * 60_000;
@@ -233,6 +241,7 @@ async function catalog(
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
   const page = Math.min(memory.page, Math.max(products.length - 1, 0));
   memory.page = page;
+  delete memory.found;
   if (channel !== "telegram") {
     memory.listedAt = Date.now();
     delete memory.listHinted;
@@ -598,13 +607,26 @@ async function byTag(
   }
   if (found.size === 0) return null;
   if (found.size === 1) return openProduct(db, { ...input, productId: [...found.keys()][0]! });
-  return show(
+  return showFound(
     input.channel,
     memory,
-    foundCard({
-      items: [...found].map(([id, title]) => ({ id, title })),
-      lang: memory.draft.lang ?? "ru",
-    }),
+    [...found].map(([id, title]) => ({ id, title })),
+  );
+}
+
+/** Выдача поиска или метки: номера в ней потом читаются как номера этой выдачи (cart). */
+function showFound(
+  channel: CardChannel,
+  memory: ShopMemory,
+  items: { id: string; title: string }[],
+): ShopTurnResult {
+  memory.found = items.slice(0, FOUND_MAX).map((it) => it.id);
+  memory.listedAt = Date.now();
+  delete memory.listHinted;
+  return show(
+    channel,
+    memory,
+    foundCard({ items: items.slice(0, FOUND_MAX), lang: memory.draft.lang ?? "ru" }),
   );
 }
 
@@ -621,13 +643,10 @@ async function search(
   );
   if (hits.length === 0) return null;
   if (hits.length === 1) return openProduct(db, { ...input, productId: hits[0]!.id });
-  return show(
+  return showFound(
     input.channel,
     memory,
-    foundCard({
-      items: hits.map((p) => ({ id: p.id, title: p.title })),
-      lang: memory.draft.lang ?? "ru",
-    }),
+    hits.map((p) => ({ id: p.id, title: p.title })),
   );
 }
 
@@ -654,15 +673,17 @@ async function cart(
   text: string,
 ): Promise<ShopTurnResult | null> {
   if (!/\d/.test(text)) return null;
-  const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  const active = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  // После выдачи поиска номера — номера этой выдачи (одна функция «что значит номер»).
+  const fresh = memory.listedAt !== undefined && Date.now() - memory.listedAt < LIST_HINT_MS;
+  const byId = new Map(active.map((p) => [p.id, p]));
+  const products =
+    fresh && memory.found?.length
+      ? memory.found.map((id) => byId.get(id)).filter((p): p is (typeof active)[number] => !!p)
+      : active;
   // Direct: после списка один номер — карточка этого товара (как v3 «напишите номер»).
   const single = /^\s*(\d{1,3})\s*$/.exec(text);
-  if (
-    single &&
-    input.channel !== "telegram" &&
-    memory.listedAt !== undefined &&
-    Date.now() - memory.listedAt < LIST_HINT_MS
-  ) {
+  if (single && fresh && (input.channel !== "telegram" || memory.found?.length)) {
     const n = Number(single[1]);
     const product = products[n - 1];
     if (product) return openProduct(db, { ...input, productId: product.id });

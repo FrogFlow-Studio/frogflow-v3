@@ -107,4 +107,33 @@ describe("корзина в чате", () => {
     );
     expect(items.rows[0]).toEqual({ n: 2 });
   });
+
+  it("Direct: после выдачи поиска номер — из выдачи, не из каталога", async () => {
+    const saved = await saveProduct(db(), {
+      botId: A,
+      title: "Масло для ухода",
+      kind: "file",
+      priceMinor: 200_000,
+    });
+    if (!saved.ok) throw new Error(saved.code);
+    const box = poster();
+    const tap = (eventId: string, t: Parameters<typeof runShopHook>[1]["event"]["tap"]) =>
+      runShopHook(db(), {
+        botId: A,
+        shop,
+        send: box.send,
+        event: { eventId, channel: "instagram", chatId: "ig-found", windowOpen: true, tap: t },
+      });
+    await tap("f-1", { kind: "text", text: "уход" });
+    const list = box.calls.at(-1)!.text;
+    expect(list).toContain("1. Гайд по уходу");
+    expect(list).toContain("2. Масло для ухода");
+    await tap("f-2", { kind: "text", text: "2" });
+    expect(box.calls.at(-1)!.text).toContain("Масло для ухода");
+    expect(box.calls.at(-1)!.text).not.toContain("Чек-лист");
+    // Каталог снова — номера опять каталожные.
+    await tap("f-3", { kind: "text", text: "каталог" });
+    await tap("f-4", { kind: "text", text: "2" });
+    expect(box.calls.at(-1)!.text).toContain("Чек-лист");
+  });
 });

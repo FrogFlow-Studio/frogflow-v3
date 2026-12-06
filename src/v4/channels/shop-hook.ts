@@ -332,6 +332,11 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(typeof row.sellerAt === "number" ? { sellerAt: row.sellerAt } : {}),
     ...(typeof row.listedAt === "number" ? { listedAt: row.listedAt } : {}),
     ...(row.listHinted === true ? { listHinted: true } : {}),
+    ...(Array.isArray(row.found) &&
+    row.found.length <= 20 &&
+    row.found.every((x) => typeof x === "string" && x.length <= 40)
+      ? { found: row.found }
+      : {}),
     ...(typeof row.ownedKey === "string" && row.ownedKey.length <= 200
       ? { ownedKey: row.ownedKey }
       : {}),
