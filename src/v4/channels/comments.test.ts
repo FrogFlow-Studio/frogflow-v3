@@ -304,7 +304,14 @@ describe("«+» в Direct → карточка с кнопкой, один ра�
     await say("plus-q", "а сколько стоит доставка?");
     expect(sent.filter((s) => s.kind === "card")).toEqual([]);
     expect((await statusOf(c.commentId)).card_status).toBe("awaiting_plus");
-    await say("plus-yes", "+");
+    await pg.query(
+      `update v4.buyer_channels set shop_memory = '{"messageId":"kept-m","page":2,"draft":{},"offerId":null,"orderId":null}'::jsonb
+        where bot_id = $1 and external_id = $2`,
+      [A, commenter],
+    );
+    const plus = await say("plus-yes", "+");
+    expect(plus.memory.messageId).toBe("kept-m");
+    expect(plus.memory.page).toBe(2);
     expect(sent.filter((s) => s.kind === "card")).toHaveLength(1);
     expect((await statusOf(c.commentId)).card_status).toBe("sent");
   });

@@ -490,7 +490,14 @@ export async function runShopHook(
     channel: `card:${event.channel}`,
     externalId: event.eventId,
   });
-  if (!claimed) return { sent: false, duplicate: true, lost: false, memory: emptyMemory() };
+  if (!claimed) {
+    const kept = await loadMemory(db, {
+      botId: input.botId,
+      channel: event.channel,
+      chatId: event.chatId,
+    });
+    return { sent: false, duplicate: true, lost: false, memory: kept.memory };
+  }
   try {
     if (event.tap.kind === "photo" && event.tap.bytes.length === 0 && input.loadPhoto)
       event = {
@@ -548,13 +555,19 @@ export async function runShopHook(
         conversationId,
         ...(typeof lang === "string" && lang ? { lang } : {}),
       });
-      if (card.handled)
+      if (card.handled) {
+        const kept = await loadMemory(db, {
+          botId: input.botId,
+          channel: event.channel,
+          chatId: event.chatId,
+        });
         return {
           sent: card.outcome !== "failed",
           duplicate: false,
           lost: false,
-          memory: emptyMemory(),
+          memory: kept.memory,
         };
+      }
     }
     const loaded = await loadMemory(db, {
       botId: input.botId,

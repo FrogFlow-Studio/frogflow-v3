@@ -125,6 +125,7 @@ describe("вебхук карточки", () => {
       send: out.send,
     });
     expect(again.duplicate).toBe(true);
+    expect(again.memory.messageId).toBe("m1");
     expect(out.calls).toHaveLength(1);
     const memory = await pg.query<{ shop_memory: { messageId: string }; shop_rev: number }>(
       "select shop_memory, shop_rev from v4.buyer_channels where external_id = '7'",
