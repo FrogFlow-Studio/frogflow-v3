@@ -260,6 +260,56 @@ describe("книга не получает неоплаченное", () => {
     expect((await ledger()).rows[0]!.n).toBeGreaterThanOrEqual(before + 2);
   });
 
+  it("возврат через Kaspi: полный — в книгу на сумму платежа, повтор — ничего, частичный и чужой — дело (13.10)", async () => {
+    const product = (
+      await pg.query<{ id: string }>("select id from v4.products where bot_id = $1 limit 1", [SHOP])
+    ).rows[0]!.id;
+    const buyer = await touchBuyer(db(), {
+      botId: SHOP,
+      channel: "web",
+      externalId: "refund",
+      country: "KZ",
+    });
+    const made = await createOrder(db(), {
+      botId: SHOP,
+      buyerId: buyer,
+      country: "KZ",
+      productIds: [product],
+      by: "test",
+    });
+    if (!made.ok) throw new Error(made.code);
+    const id = made.value.id;
+    expect(
+      await applyVerifiedGateway(db(), SHOP, "kaspi", {
+        event: "invoice.status_changed",
+        invoice: { status: "paid", id: "inv-r1", v4_order_id: id, amount: "1000" },
+      }),
+    ).toBe("recorded");
+    const refunded = (full: boolean, ref = "inv-r1") => ({
+      event: "invoice.refunded",
+      invoice: { id: ref, v4_order_id: id, is_fully_refunded: full },
+    });
+    expect(await applyVerifiedGateway(db(), SHOP, "kaspi", refunded(false))).toBe("unapplied");
+    expect(await applyVerifiedGateway(db(), SHOP, "kaspi", refunded(true))).toBe("refunded");
+    expect(await applyVerifiedGateway(db(), SHOP, "kaspi", refunded(true))).toBe("ignored");
+    expect(await applyVerifiedGateway(db(), SHOP, "kaspi", refunded(true, "inv-x"))).toBe(
+      "unapplied",
+    );
+    const money = await pg.query<{ kind: string; amount_minor: string }>(
+      "select kind, amount_minor::text from v4.ledger where order_id = $1 and kind in ('payment', 'refund') order by id",
+      [id],
+    );
+    expect(money.rows).toEqual([
+      { kind: "payment", amount_minor: "100000" },
+      { kind: "refund", amount_minor: "-100000" },
+    ]);
+    const cases = await pg.query<{ code: string }>(
+      "select detail->>'code' code from v4.cases where bot_id = $1 and dedupe_key like 'refund:kaspi:%' order by 1",
+      [SHOP],
+    );
+    expect(cases.rows.map((c) => c.code)).toEqual(["refund_partial", "refund_unmatched"]);
+  });
+
   it("Продамус: карта РФ в форме в тенге — платёж в тенге, карта пометкой (13.7)", async () => {
     const facts = v4PaidFacts("prodamus", {
       payment_status: "success",

@@ -4,7 +4,14 @@ import { openCase } from "../core/cases/cases";
 import { v4DbOf, type V4Db } from "../core/db";
 import type { Gateway } from "../core/platform";
 import { createHash } from "node:crypto";
-import { refersToV4Order, v4PaidFacts, v4PaymentSucceeded, type V4Paid } from "./gateway-facts";
+import {
+  refersToV4Order,
+  v4PaidFacts,
+  v4PaymentSucceeded,
+  v4RefundFacts,
+  type V4Paid,
+  type V4Refund,
+} from "./gateway-facts";
 
 /**
  * Оплата магазина v4 после той же проверки подписи, что у v2. Уведомление не
@@ -47,7 +54,9 @@ export async function applyVerifiedGateway(
   botId: string,
   kind: Gateway,
   payload: unknown,
-): Promise<"recorded" | "flagged" | "ignored" | "unapplied"> {
+): Promise<"recorded" | "flagged" | "ignored" | "unapplied" | "refunded"> {
+  const back = v4RefundFacts(kind, payload);
+  if (back) return applyGatewayRefund(db, botId, kind, back);
   const facts = v4PaidFacts(kind, payload);
   if (!facts) {
     if (!v4PaymentSucceeded(kind, payload)) return "ignored";
@@ -97,6 +106,46 @@ async function reportUnapplied(
     },
   });
   if (!opened.ok) throw new Error(`v4:${opened.code}`);
+}
+
+/**
+ * Возврат по уведомлению шлюза (13.10): полный — в книгу на сумму того платежа,
+ * доступ снимает база. Частичный (сколько вернули, шлюз не говорит) и возврат
+ * платежа, которого нет в книге, — дело продавцу, заказ не трогаем.
+ */
+async function applyGatewayRefund(
+  db: V4Db,
+  botId: string,
+  kind: Gateway,
+  back: V4Refund,
+): Promise<"refunded" | "ignored" | "unapplied"> {
+  // Метод в книге — как записал платёж recordGatewayPayment: сам шлюз.
+  if (back.full) {
+    const rows = await db.call("gateway_refund", {
+      p_bot_id: botId,
+      p_order_id: back.orderId,
+      p_method: kind,
+      p_payment_ref: back.paymentRef,
+      p_by: kind,
+    });
+    const r = rows[0]?.gateway_refund;
+    if (r === "refunded") return "refunded";
+    if (r === "skipped") return "ignored";
+    if (r !== "unmatched") throw new Error(`v4:gateway_refund:${String(r)}`);
+  }
+  const opened = await openCase(db, {
+    botId,
+    kind: "payment_unmatched",
+    dedupeKey: `refund:${kind}:${back.paymentRef}`,
+    by: kind,
+    detail: {
+      code: back.full ? "refund_unmatched" : "refund_partial",
+      external_ref: back.paymentRef,
+      order_id: back.orderId,
+    },
+  });
+  if (!opened.ok) throw new Error(`v4:${opened.code}`);
+  return "unapplied";
 }
 
 async function reportUnparsed(

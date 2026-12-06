@@ -150,6 +150,34 @@ export function v4PaidFacts(kind: Gateway, payload: unknown): V4Paid | null {
   return null;
 }
 
+export type V4Refund = { orderId: string; paymentRef: string; full: boolean };
+
+/**
+ * Шлюз сообщил о возврате денег по платежу заказа v4 (13.10). Kaspi (ApiPay):
+ * `invoice.refunded`, полный — флаг is_fully_refunded; NOWPayments — статус
+ * refunded (всегда весь платёж). null — это не возврат.
+ */
+export function v4RefundFacts(kind: Gateway, payload: unknown): V4Refund | null {
+  if (!payload || typeof payload !== "object") return null;
+  const p = payload as Record<string, unknown>;
+  if (kind === "kaspi" || kind === "apipay") {
+    const inv = (p.invoice ?? {}) as Record<string, unknown>;
+    if (p.event !== "invoice.refunded") return null;
+    const orderId = uuid(inv.v4_order_id) ?? uuid(inv.external_order_id);
+    const ref = inv.id == null ? "" : String(inv.id);
+    return orderId && ref
+      ? { orderId, paymentRef: ref, full: inv.is_fully_refunded === true }
+      : null;
+  }
+  if (kind === "nowpayments") {
+    if (String(p.payment_status ?? "").toLowerCase() !== "refunded") return null;
+    const orderId = uuid(p.order_id);
+    const ref = p.payment_id == null ? "" : String(p.payment_id);
+    return orderId && ref ? { orderId, paymentRef: ref, full: true } : null;
+  }
+  return null;
+}
+
 /**
  * Шлюз сообщил об успешной оплате, независимо от того, разобрались ли сумма,
  * валюта и номер. Успех без фактов — деньги могли прийти, а книга пуста: такое
