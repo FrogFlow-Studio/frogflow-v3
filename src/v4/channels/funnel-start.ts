@@ -40,12 +40,38 @@ function word(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
 
-function match(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | null {
+/** Фраза длиннее — это вопрос, а не команда: слово воронки внутри неё не ищем. */
+const KEYWORD_PHRASE_MAX = 6;
+
+function tokens(text: string): string[] {
+  return text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+/** Слова `run` идут подряд среди слов `said`. */
+function containsRun(said: string[], run: string[]): boolean {
+  if (!run.length || run.length > said.length) return false;
+  for (let i = 0; i + run.length <= said.length; i++)
+    if (run.every((t, j) => said[i + j] === t)) return true;
+  return false;
+}
+
+export function matchFunnel(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | null {
   if (kind === "comment") return null;
   if (kind === "start") return funnels.find((f) => f.triggerKind === "start") ?? null;
   if (kind === "keyword") {
     const w = word(value);
-    return funnels.find((f) => f.triggerKind === "keyword" && word(f.triggerValue) === w) ?? null;
+    const keyed = funnels.filter((f) => f.triggerKind === "keyword" && word(f.triggerValue));
+    const exact = keyed.find((f) => word(f.triggerValue) === w);
+    if (exact) return exact;
+    // «хочу прайс» включает воронку «прайс» (разбор 15.3): слово воронки целиком
+    // среди слов короткой фразы. Длинный вопрос воронку не перехватывает. Из
+    // нескольких подходящих — самое длинное слово.
+    const said = tokens(w);
+    if (!said.length || said.length > KEYWORD_PHRASE_MAX) return null;
+    const hits = keyed
+      .filter((f) => containsRun(said, tokens(word(f.triggerValue))))
+      .sort((a, b) => b.triggerValue.length - a.triggerValue.length);
+    return hits[0] ?? null;
   }
   if (kind === "button")
     return funnels.find((f) => f.triggerKind === "button" && f.triggerValue === value) ?? null;
@@ -167,7 +193,7 @@ export async function startFunnel(
   const funnels = await listFunnels(db, input.botId);
   const funnel = input.funnelId
     ? (funnels.find((f) => f.id === input.funnelId && f.triggerKind === input.triggerKind) ?? null)
-    : match(funnels, input.triggerKind, value);
+    : matchFunnel(funnels, input.triggerKind, value);
   const lang = input.lang ?? "ru";
   const messageId = input.messageId ?? null;
   // Воронки на /start нет — каталог рисует ход магазина (catalog в shopTurn): там
