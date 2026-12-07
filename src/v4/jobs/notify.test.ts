@@ -210,4 +210,53 @@ describe("уведомления v4", () => {
       pgliteV4(pg, { botId: A }).call("release_notification", { p_id: 1 }),
     ).rejects.toThrow(/permission/);
   });
+
+  it("покупателю некуда или нечего слать — продавцу одно дело «напишите сами» (16.2)", async () => {
+    await clear();
+    const buyer = (
+      await pg.query<{ id: string }>("insert into v4.buyers (bot_id) values ($1) returning id", [B])
+    ).rows[0]!.id;
+    await pg.query(
+      `select v4.notify($1, 'buyer', 'now', 'seller_reply', 'u162-a', null, null,
+         jsonb_build_object('buyer_id', $2::text, 'text', 'Готово'))`,
+      [B, buyer],
+    );
+    // Текст не собрался: вид известен, а параметров не хватает.
+    await pg.query(
+      `select v4.notify($1, 'buyer', 'now', 'seller_reply', 'u162-b', null, null,
+         jsonb_build_object('buyer_id', $2::text))`,
+      [B, buyer],
+    );
+    const d = deps({ noTarget: true });
+    await runNotifications(d, "now");
+    const cases = await pg.query<{ reason: string; why: string }>(
+      `select detail->>'reason' reason, detail->>'why' why from v4.cases
+        where bot_id = $1 and buyer_id = $2 order by dedupe_key`,
+      [B, buyer],
+    );
+    expect(cases.rows).toEqual([{ reason: "notify_undelivered", why: "no_address" }]);
+    // Второй прогон дело не плодит.
+    await runNotifications(deps({ noTarget: true }), "now");
+    const again = await pg.query("select 1 from v4.cases where bot_id = $1 and buyer_id = $2", [
+      B,
+      buyer,
+    ]);
+    expect(again.rows).toHaveLength(1);
+    // Строка продавцу по такому делу — понятная, на 4 языках.
+    for (const lang of ["ru", "kk", "en", "uz"] as const)
+      expect(
+        notificationLine(
+          {
+            id: 1,
+            botId: B,
+            audience: "seller",
+            kind: "case_opened:seller_request",
+            params: { reason: "notify_undelivered" },
+            orderId: null,
+            caseId: null,
+          } as unknown as QueuedNotification,
+          lang,
+        ),
+      ).toBeTruthy();
+  });
 });

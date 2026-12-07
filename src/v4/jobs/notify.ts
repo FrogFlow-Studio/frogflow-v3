@@ -1,6 +1,6 @@
 import { NOTIFY_JOB_TEXTS } from "../channels/buyer-texts";
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
-import { claimNotifications, finishNotification } from "../core/cases/cases";
+import { claimNotifications, finishNotification, openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { trackingMessage, trackingOf } from "../core/tracking";
 import { backInStockCard, remindCard } from "../screens/school-stock";
@@ -158,6 +158,8 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   const card = kind ? CASE_CARDS[kind] : undefined;
   if (!card) return null;
   if (what === "case_opened" && n.params.reason === "window_closed") return T.windowClosed[lang];
+  if (what === "case_opened" && n.params.reason === "notify_undelivered")
+    return T.undelivered[lang];
   if (what === "case_opened") return `${card.title[lang]}${orderNo}`;
   if (what === "case_reminder") return `${T.reminder[lang]}: ${card.title[lang]}${orderNo}`;
   if (what === "case_escalated") return `${T.escalated[lang]}: ${card.title[lang]}${orderNo}`;
@@ -247,6 +249,7 @@ export async function runNotifications(
     const target = await deps.resolve(first);
     if (!target) {
       await finishAll(group, "failed", "некуда отправить");
+      await undelivered(deps.db, group, "no_address");
       continue;
     }
     const lines = group
@@ -254,6 +257,7 @@ export async function runNotifications(
       .filter((l): l is string => l !== null);
     if (!lines.length) {
       await finishAll(group, "failed", `неизвестный вид: ${first.kind}`);
+      await undelivered(deps.db, group, "no_text");
       report.skipped += group.length;
       continue;
     }
@@ -272,4 +276,29 @@ export async function runNotifications(
     await finishAll(group, outcome, outcome === "sent" ? undefined : `отправка: ${outcome}`);
   }
   return report;
+}
+
+/**
+ * Покупателю уведомление не ушло (нет канала связи или текст не собрался):
+ * раньше это была тишина и для покупателя, и для продавца (разбор 16.2). Теперь
+ * продавцу дело «напишите сами», одно открытое на покупателя. Закрытое окно Instagram
+ * дело уже открыло само (resolve) с тем же ключом — второго дела нет. Сбой дела —
+ * в журнал, не повод ронять очередь.
+ */
+async function undelivered(db: V4Db, group: QueuedNotification[], why: "no_address" | "no_text") {
+  for (const n of group) {
+    if (n.audience !== "buyer") continue;
+    const buyerId = typeof n.params.buyer_id === "string" ? n.params.buyer_id : null;
+    if (!buyerId) continue;
+    const opened = await openCase(db, {
+      botId: n.botId,
+      kind: "seller_request",
+      dedupeKey: `undelivered:${buyerId}`,
+      by: "notify",
+      buyerId,
+      ...(n.orderId ? { orderId: n.orderId } : {}),
+      detail: { reason: "notify_undelivered", why, notification: n.kind },
+    }).catch((e: unknown) => ({ ok: false as const, code: String(e) }));
+    if (!opened.ok) console.error(`[v4:notify] дело «не ушло» не открылось: ${opened.code}`);
+  }
 }

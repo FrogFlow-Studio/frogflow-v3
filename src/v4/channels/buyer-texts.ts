@@ -504,6 +504,12 @@ export const NOTIFY_JOB_TEXTS = {
       uz: "Operatorga yuborildi",
     },
     sellerSays: { ru: "Продавец", kk: "Сатушы", en: "Seller", uz: "Sotuvchi" },
+    undelivered: {
+      ru: "Покупателю не ушло уведомление: канала связи нет или текст не собрался. Напишите ему сами.",
+      kk: "Сатып алушыға хабарлама кетпеді: байланыс арнасы жоқ немесе мәтін құралмады. Өзіңіз жазыңыз.",
+      en: "A notification didn't reach the buyer: no contact channel, or the text couldn't be built. Write to them yourself.",
+      uz: "Xaridorga xabarnoma yetmadi: aloqa kanali yo'q yoki matn tuzilmadi. O'zingiz yozing.",
+    },
     windowClosed: {
       ru: "Окно 24 часа закрыто — покупателю не написали. Напишите ему сами.",
       kk: "24 сағаттық терезе жабық — сатып алушыға жазбадық. Өзіңіз жазыңыз.",
