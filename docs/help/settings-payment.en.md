@@ -142,6 +142,8 @@ How the amount is calculated. An order in the checkout currency is paid as is. I
 
 A form with a .kz address counts only in tenge. If it has a rate set, an order in rubles is billed in tenge at your rate (rounded up to a tenge), and the buyer's bank charges rubles from the card at the Prodamus rate. So set the Prodamus rate, not the exchange rate, otherwise more than the ruble price will be charged from the card.
 
+Who sees the button. The checkbox «Show «Russian card» only to buyers from Russia» hides it for orders from other payment countries (for example Kazakhstan, who pay their own way); an order without a country keeps the button. The checkbox «Buyers from Russia: only «Russian card»» removes the bank-details transfer button from orders with payment country Russia when the order has the Prodamus button.
+
 ## Kaspi: ApiPay {#kaspi}
 
 Available with the "Kaspi Pay payments" module. A "Pay with Kaspi" button in the Telegram bot, Instagram and WhatsApp: the buyer pays in the Kaspi app, the money goes to your Kaspi Pay, and the order is confirmed and delivered automatically.

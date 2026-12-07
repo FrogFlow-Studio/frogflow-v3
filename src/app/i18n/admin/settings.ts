@@ -386,6 +386,13 @@ export const ru = {
     "Например: 1) Укажите номер телефона 2) Нажмите «Оплатить» 3) Выберите СБП или карту РФ",
   "settings.prodamus.payHintHelp":
     "Если заполнено, бот в Telegram и Instagram пишет этот текст под суммой в сообщении «Заказ оформлен» вместо нашей подсказки. Текст уходит как есть, на всех языках одинаково. Оплата Продамусом подтверждается сама, чек присылать не обязательно.",
+  "settings.prodamus.ruOnly": "Кнопка «Картой РФ» только покупателям из России",
+  "settings.prodamus.ruOnlyHelp":
+    "Покупатели других стран (например, Казахстана) её не видят и платят своим способом. Если страна в заказе не выбрана, кнопка остаётся.",
+  "settings.prodamus.ruNoManual":
+    "Покупателям из России только «Картой РФ», без перевода по реквизитам",
+  "settings.prodamus.ruNoManualHelp":
+    "У заказов со страной оплаты «Россия» кнопки ручного перевода нет — только оплата формой Продамуса. Если форма не настроена или не принимает валюту заказа, перевод по реквизитам остаётся.",
   "settings.stripe.title": "Иностранная карта: Stripe",
   "settings.stripe.intro":
     "В кабинете Stripe (Developers → Webhooks) добавьте вебхук с событиями checkout.session.completed и checkout.session.async_payment_succeeded на адрес:",
@@ -1011,6 +1018,13 @@ export const kk: SectionDict<typeof ru> = {
     "Мысалы: 1) Телефон нөміріңізді жазыңыз 2) «Төлеу» батырмасын басыңыз 3) СБП немесе РФ картасын таңдаңыз",
   "settings.prodamus.payHintHelp":
     "Толтырылса, Telegram мен Instagram-дағы бот «Тапсырыс рәсімделді» хабарламасында сомадан кейін біздің кеңестің орнына осы мәтінді жазады. Мәтін сол күйінде, барлық тілде бірдей жіберіледі. Продамус арқылы төлем өзі расталады, чек жіберу міндетті емес.",
+  "settings.prodamus.ruOnly": "«РФ картасымен» батырмасы тек Ресейден келген сатып алушыларға",
+  "settings.prodamus.ruOnlyHelp":
+    "Басқа елдердің (мысалы, Қазақстанның) сатып алушылары оны көрмейді және өз тәсілімен төлейді. Тапсырыста ел таңдалмаса, батырма қалады.",
+  "settings.prodamus.ruNoManual":
+    "Ресейден келген сатып алушыларға тек «РФ картасымен», деректемелер бойынша аударымсыз",
+  "settings.prodamus.ruNoManualHelp":
+    "Төлем елі «Ресей» болатын тапсырыстарда қолмен аудару батырмасы жоқ — тек Продамус формасы арқылы төлем. Форма бапталмаса немесе тапсырыс валютасын қабылдамаса, деректемелер бойынша аударым қалады.",
   "settings.stripe.title": "Шетелдік карта: Stripe",
   "settings.stripe.intro":
     "Stripe кабинетінде (Developers → Webhooks) checkout.session.completed және checkout.session.async_payment_succeeded оқиғалары бар вебхук қосыңыз, мекенжайы:",
@@ -1631,6 +1645,13 @@ export const en: SectionDict<typeof ru> = {
     "For example: 1) Enter your phone number 2) Tap “Pay” 3) Choose SBP or a Russian card",
   "settings.prodamus.payHintHelp":
     "If filled in, the bot in Telegram and Instagram shows this text under the amount in the “Order placed” message instead of our hint. It is sent as is, the same in every language. Prodamus payments are confirmed automatically; a receipt is not required.",
+  "settings.prodamus.ruOnly": "Show «Russian card» only to buyers from Russia",
+  "settings.prodamus.ruOnlyHelp":
+    "Buyers from other countries (e.g. Kazakhstan) don't see it and pay their own way. If the order has no country, the button stays.",
+  "settings.prodamus.ruNoManual":
+    "Buyers from Russia: only «Russian card», no bank-details transfer",
+  "settings.prodamus.ruNoManualHelp":
+    "Orders with payment country Russia get no manual transfer button — only the Prodamus form. If the form isn't set up or doesn't accept the order currency, the transfer stays.",
   "settings.stripe.title": "Foreign cards: Stripe",
   "settings.stripe.intro":
     "In your Stripe dashboard (Developers → Webhooks) add a webhook with the checkout.session.completed and checkout.session.async_payment_succeeded events pointing to:",
@@ -2255,6 +2276,13 @@ export const uz: SectionDict<typeof ru> = {
     "Masalan: 1) Telefon raqamingizni kiriting 2) «Toʻlash» tugmasini bosing 3) SBP yoki RF kartasini tanlang",
   "settings.prodamus.payHintHelp":
     "Toʻldirilsa, Telegram va Instagramdagi bot «Buyurtma rasmiylashtirildi» xabarida summadan keyin bizning maslahat oʻrniga shu matnni yozadi. Matn oʻz holicha, barcha tillarda bir xil yuboriladi. Prodamus orqali toʻlov oʻzi tasdiqlanadi, chek yuborish shart emas.",
+  "settings.prodamus.ruOnly": "«Rossiya kartasi» tugmasi faqat Rossiyadan xaridorlarga",
+  "settings.prodamus.ruOnlyHelp":
+    "Boshqa mamlakatlar (masalan, Qozogʻiston) xaridorlari uni koʻrmaydi va oʻz usulida toʻlaydi. Buyurtmada mamlakat tanlanmagan boʻlsa, tugma qoladi.",
+  "settings.prodamus.ruNoManual":
+    "Rossiyadan xaridorlarga faqat «Rossiya kartasi», rekvizitlar boʻyicha oʻtkazmasiz",
+  "settings.prodamus.ruNoManualHelp":
+    "Toʻlov mamlakati «Rossiya» boʻlgan buyurtmalarda qoʻlda oʻtkazma tugmasi yoʻq — faqat Prodamus formasi. Forma sozlanmagan yoki buyurtma valyutasini qabul qilmasa, rekvizitlar boʻyicha oʻtkazma qoladi.",
   "settings.stripe.title": "Xorijiy karta: Stripe",
   "settings.stripe.intro":
     "Stripe kabinetida (Developers → Webhooks) checkout.session.completed va checkout.session.async_payment_succeeded hodisalari bilan vebhuk qoʻshing, manzil:",

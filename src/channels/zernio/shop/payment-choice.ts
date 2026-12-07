@@ -13,7 +13,8 @@ export type CheckoutPaymentButton = {
  */
 export function checkoutPaymentButtons(
   online: readonly CheckoutPaymentButton[],
-  manual: CheckoutPaymentButton,
+  manual: CheckoutPaymentButton | null,
 ): CheckoutPaymentButton[] {
-  return [...online.slice(0, 2), manual];
+  // Без ручного перевода («России — только картой РФ», AATeach 07.12) — до трёх онлайн.
+  return manual ? [...online.slice(0, 2), manual] : online.slice(0, 3);
 }

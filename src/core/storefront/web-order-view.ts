@@ -13,7 +13,7 @@ import {
 import { parseDeliveredLanguages } from "@/core/catalog/materials";
 import { imageUrl } from "@/core/catalog/catalog";
 import { prodamusFor, robokassaFor, stripeFor } from "@/core/payments/payment";
-import { prodamusCharge } from "@/core/payments/prodamus";
+import { manualHiddenFor, prodamusCharge } from "@/core/payments/prodamus";
 import { amountDueNow } from "@/core/fulfillment/fulfillment";
 import { orderAccessToken } from "./web-order-access";
 
@@ -238,11 +238,16 @@ export async function webOrderView(
   const order = await getOrder(ctx, orderId);
   if (!order) return null;
   const payable = PAYABLE.has(order.status) && (await hasOrderPage(ctx, order));
+  const prodamus = payable
+    ? await prodamusFor(ctx, order.currency, order.country_code ?? null)
+    : null;
+  // «России — только картой РФ» (AATeach 07.12): реквизитов на странице заказа нет.
   const method =
-    payable && order.country_code ? await paymentMethodFor(ctx, order.country_code) : null;
+    payable && order.country_code && !(prodamus && manualHiddenFor(prodamus, order.country_code))
+      ? await paymentMethodFor(ctx, order.country_code)
+      : null;
   const card = payable && (await robokassaFor(ctx, order.currency)).ready;
   const abroad = payable && (await stripeFor(ctx)).ready;
-  const prodamus = payable ? await prodamusFor(ctx, order.currency) : null;
   const { balance, balancePending } = await balanceView(ctx, order);
   const due = payable
     ? await amountDueNow(ctx, {
