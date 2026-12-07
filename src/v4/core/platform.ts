@@ -524,8 +524,20 @@ export type ListedProduct = {
   physical: boolean;
 };
 
+/** Страница каталога (104): PostgREST режет ответ на max_rows, поэтому читаем до конца. */
+const PRODUCTS_PAGE = 500;
+
 export async function listProducts(db: V4Db, botId: string): Promise<ListedProduct[]> {
-  const rows = await db.call("list_products", { p_bot_id: botId });
+  const rows: Record<string, unknown>[] = [];
+  for (let offset = 0; ; offset += PRODUCTS_PAGE) {
+    const page = await db.call("list_products", {
+      p_bot_id: botId,
+      p_offset: offset,
+      p_limit: PRODUCTS_PAGE,
+    });
+    rows.push(...page);
+    if (page.length < PRODUCTS_PAGE) break;
+  }
   return rows.map((r) => ({
     id: String(r.id),
     title: String(r.title),
