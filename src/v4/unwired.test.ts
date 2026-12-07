@@ -23,7 +23,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/platform.ts:recordPlatformPayment": "этап 3",
   "src/v4/seller/chat-invoice.ts": "этап 3",
   "src/v4/seller/chat-invoice.ts:payChatInvoice": "этап 3",
-  "src/v4/seller/gifts.ts": "этап 3",
   "src/v4/seller/gifts.ts:moneyFace": "этап 3",
   "src/v4/seller/niches.ts": "этап 5",
   "src/v4/seller/milestone.ts:earnPoints": "этап 3",
