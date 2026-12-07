@@ -168,6 +168,7 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   if (what === "case_opened" && n.params.reason === "window_closed") return T.windowClosed[lang];
   if (what === "case_opened" && n.params.reason === "notify_undelivered")
     return T.undelivered[lang];
+  if (what === "case_opened" && n.params.reason === "offer_not_sent") return T.offerNotSent[lang];
   if (what === "case_opened") return `${card.title[lang]}${orderNo}`;
   if (what === "case_reminder") return `${T.reminder[lang]}: ${card.title[lang]}${orderNo}`;
   if (what === "case_escalated") return `${T.escalated[lang]}: ${card.title[lang]}${orderNo}`;

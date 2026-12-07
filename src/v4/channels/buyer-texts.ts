@@ -526,6 +526,12 @@ export const NOTIFY_JOB_TEXTS = {
       en: "A notification didn't reach the buyer: no contact channel, or the text couldn't be built. Write to them yourself.",
       uz: "Xaridorga xabarnoma yetmadi: aloqa kanali yo'q yoki matn tuzilmadi. O'zingiz yozing.",
     },
+    offerNotSent: {
+      ru: "Карточка товара не ушла покупателю или ушла без подтверждения. Проверьте разговор и напишите ему сами.",
+      kk: "Тауар карточкасы сатып алушыға кетпеді немесе растаусыз кетті. Сөйлесуді тексеріп, өзіңіз жазыңыз.",
+      en: "The product card didn’t reach the buyer, or went without confirmation. Check the chat and write to them yourself.",
+      uz: "Mahsulot kartasi xaridorga yetmadi yoki tasdiqsiz ketdi. Suhbatni tekshirib, o'zingiz yozing.",
+    },
     windowClosed: {
       ru: "Окно 24 часа закрыто — покупателю не написали. Напишите ему сами.",
       kk: "24 сағаттық терезе жабық — сатып алушыға жазбадық. Өзіңіз жазыңыз.",
