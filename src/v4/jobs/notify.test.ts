@@ -234,14 +234,18 @@ describe("уведомления v4", () => {
         where bot_id = $1 and buyer_id = $2 order by dedupe_key`,
       [B, buyer],
     );
-    expect(cases.rows).toEqual([{ reason: "notify_undelivered", why: "no_address" }]);
+    // По делу на уведомление: продавец видит, что именно не дошло.
+    expect(cases.rows).toEqual([
+      { reason: "notify_undelivered", why: "no_address" },
+      { reason: "notify_undelivered", why: "no_address" },
+    ]);
     // Второй прогон дело не плодит.
     await runNotifications(deps({ noTarget: true }), "now");
     const again = await pg.query("select 1 from v4.cases where bot_id = $1 and buyer_id = $2", [
       B,
       buyer,
     ]);
-    expect(again.rows).toHaveLength(1);
+    expect(again.rows).toHaveLength(2);
     // Строка продавцу по такому делу — понятная, на 4 языках.
     for (const lang of ["ru", "kk", "en", "uz"] as const)
       expect(

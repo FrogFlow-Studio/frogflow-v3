@@ -282,7 +282,7 @@ export async function runNotifications(
 /**
  * Покупателю уведомление не ушло (нет канала связи или текст не собрался):
  * раньше это была тишина и для покупателя, и для продавца (разбор 16.2). Теперь
- * продавцу дело «напишите сами», одно открытое на покупателя. Закрытое окно Instagram
+ * продавцу дело «напишите сами», одно на уведомление. Закрытое окно Instagram
  * дело уже открыло само (resolve) с тем же ключом — второго дела нет. Сбой дела —
  * в журнал, не повод ронять очередь.
  */
@@ -294,7 +294,7 @@ async function undelivered(db: V4Db, group: QueuedNotification[], why: "no_addre
     const opened = await openCase(db, {
       botId: n.botId,
       kind: "seller_request",
-      dedupeKey: `undelivered:${buyerId}`,
+      dedupeKey: `undelivered:n${n.id}`,
       by: "notify",
       buyerId,
       ...(n.orderId ? { orderId: n.orderId } : {}),

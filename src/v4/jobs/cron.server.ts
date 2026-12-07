@@ -338,8 +338,8 @@ export async function runV4Cron(
         const opened = await openCase(deps.db, {
           botId: n.botId,
           kind: "seller_request",
-          // Тот же ключ, что у «не ушло» (notify.ts): одно открытое дело на покупателя.
-          dedupeKey: `undelivered:${buyerId}`,
+          // Тот же ключ, что у «не ушло» (notify.ts): одно дело на уведомление (продавец видит, что именно не ушло).
+          dedupeKey: `undelivered:n${n.id}`,
           by: "notify",
           buyerId,
           ...(n.orderId ? { orderId: n.orderId } : {}),
