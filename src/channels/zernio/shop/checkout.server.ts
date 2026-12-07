@@ -1187,6 +1187,7 @@ export async function choosePayment(
       currency: order.currency,
       back: (await orderPageUrl(s.ctx, order.id)) ?? s.ctx.appUrl,
       email: order.customer_email,
+      items: (order.order_items ?? []).map((i) => i.name_snapshot),
     });
     if (!link) return;
     // Форма в тенге: рядом рубли, иначе 1700 принимают за рубли (Копилка, 10.10).

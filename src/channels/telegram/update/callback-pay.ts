@@ -151,6 +151,7 @@ export async function payButton(b: Bot, customer: Customer, data: string): Promi
       currency: order.currency,
       back: username ? `https://t.me/${username}` : ctx.appUrl,
       email: order.customer_email,
+      items: (order.order_items ?? []).map((i) => i.name_snapshot),
     });
     if (!link) return;
     const { rubEquivalent, withRub } = await import("@/core/payments/rub-equivalent");

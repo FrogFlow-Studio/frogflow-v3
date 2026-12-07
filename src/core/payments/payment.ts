@@ -111,19 +111,21 @@ export async function prodamusOrderUrl(
     currency: string;
     back: string;
     email?: string | null;
+    /** Названия позиций: в форму — только при prodamus_item_name. */
+    items?: readonly string[];
   },
 ): Promise<{ url: string; amount: number; currency: string } | null> {
-  const { buildProdamusLink, prodamusCharge } = await import("./prodamus");
+  const { buildProdamusLink, prodamusCharge, prodamusItemTitle } = await import("./prodamus");
   const charge = prodamusCharge(cfg, p.due, p.currency);
   if (!charge || !(charge.amount > 0)) return null;
   const url = buildProdamusLink(cfg, {
     amount: charge.amount,
     orderId: p.orderId,
-    // Только «Заказ #N»: с названием товара («573. Новогодний фотостенд — заказ
-    // #4268») форма AATeach (*.proeducation.kz) 06.12 отвечала «Ошибка подписи
-    // передаваемых данных. Оплата отменена». Без проверки на живой форме
-    // название не возвращать.
-    description: `Заказ #${p.no}`,
+    // По умолчанию только «Заказ #N»: с названием товара («573. Новогодний
+    // фотостенд — заказ #4268») форма AATeach (*.proeducation.kz) 06.12 отвечала
+    // «Ошибка подписи передаваемых данных». Название без знаков — только по
+    // галочке prodamus_item_name, после проверки на живой форме.
+    description: cfg.itemName ? prodamusItemTitle(p.items ?? [], p.no) : `Заказ #${p.no}`,
     notifyUrl: `${ctx.appUrl}/api/prodamus/${ctx.tenant.id}`,
     successUrl: p.back,
     returnUrl: p.back,

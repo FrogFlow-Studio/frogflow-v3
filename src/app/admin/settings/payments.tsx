@@ -760,6 +760,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
         prodamus_pay_hint: String(f.get("payHint") ?? "").trim(),
         prodamus_ru_only: f.get("ruOnly") === "on" ? "true" : "false",
         prodamus_ru_no_manual: f.get("ruNoManual") === "on" ? "true" : "false",
+        prodamus_item_name: f.get("itemName") === "on" ? "true" : "false",
       },
     });
     setSaved(true);
@@ -871,6 +872,18 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
             <span className="block text-xs text-muted">
               {t("settings.prodamus.ruNoManualHelp")}
             </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="itemName"
+            className="mt-1"
+            defaultChecked={settings.prodamus_item_name === "true"}
+          />
+          <span>
+            {t("settings.prodamus.itemName")}
+            <span className="block text-xs text-muted">{t("settings.prodamus.itemNameHelp")}</span>
           </span>
         </label>
         <div className="flex items-center gap-3 sm:col-span-2">
