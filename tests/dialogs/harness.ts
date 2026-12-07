@@ -339,7 +339,9 @@ const queuedOf = (db: FakeDb) =>
 
 /** Сообщения покупателю, отложенные в очередь исходящих (карточка оплаты после лимита). */
 export const customerQueuedOf = (db: FakeDb) =>
-  (db.tables.zernio_logs ?? []).filter((r) => r.event_type === "outbox.pay_card").length;
+  (db.tables.zernio_logs ?? []).filter(
+    (r) => r.event_type === "outbox.pay_card" || r.event_type === "outbox.consultant_reply",
+  ).length;
 
 const reasonsOf = (db: FakeDb) =>
   (db.tables.manager_chat_reasons ?? []).map((r) => String(r.reason ?? ""));

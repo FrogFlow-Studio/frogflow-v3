@@ -280,6 +280,33 @@ export function searchKnowledge(
  * названию «Справочник по плотности полотенец» шесть и выше, а просто «есть
  * полотенца?» — три: одного слова для подстановки статьи мало.
  */
+/**
+ * Слова вопроса о цене: сами по себе тему статьи не задают. «А сколько стоит?»
+ * после фото комплекта — вопрос о комплекте, а у статьи BOVI о СДЭК в тегах
+ * «сколько стоит доставка», и два слова давали ей шесть очков: покупательнице
+ * подложили доставку в Москву вместо цены (BOVI 07.12, goat.7301277). «Сколько
+ * стоит доставка?» статью по-прежнему находит — по слову «доставка».
+ * Первые четыре буквы, как ключи поиска.
+ */
+const PRICE_ASK_KEYS: ReadonlySet<string> = new Set([
+  "скол", // сколько
+  "стои", // стоит, стоимость
+  "цена",
+  "цену",
+  "цены",
+  "цени",
+  "почё", // почём
+  "поче",
+  "прай", // прайс
+  "қанш", // қанша (kk)
+  "баға", // бағасы (kk)
+  "qanc", // qancha (uz)
+  "narx", // narxi (uz)
+  "much", // how much
+  "cost",
+  "pric", // price
+]);
+
 export function searchKnowledgeScored(
   query: string,
   articles: ConsultantKnowledgeArticle[],
@@ -297,7 +324,7 @@ export function searchKnowledgeScored(
   const keys = knowledgeTokens(query)
     .filter((t) => t.length >= 4)
     .map((t) => t.slice(0, 4))
-    .filter((k) => !ignore?.has(k));
+    .filter((k) => !ignore?.has(k) && !PRICE_ASK_KEYS.has(k));
   if (keys.length === 0) return [];
   return articles
     .map((a) => {
