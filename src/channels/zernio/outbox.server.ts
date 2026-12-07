@@ -1,7 +1,12 @@
 import type { OutboxFailure, OutboxSender } from "@/core/outbox/outbox";
 import { getSetting } from "@/core/settings/settings";
 import { liveTransport, startWhatsAppConversation, type ZernioTransport } from "./api.server";
-import { classifyZernioFailure, rateLimitedRecipient, type ZernioFailure } from "./errors";
+import {
+  classifyZernioFailure,
+  isAttachmentRejected,
+  rateLimitedRecipient,
+  type ZernioFailure,
+} from "./errors";
 import type { ZernioInboxMessage } from "./inbox-types";
 import { plain } from "./shop-flow";
 
@@ -114,10 +119,20 @@ export function zernioOutboxSender(
     // ответ, а не отправит второй раз; отказы Zernio не запоминает.
     const idempotencyScope = msg.eventId;
     const startedAt = new Date();
-    const r = await transport.send(target.conversationId, target.accountId, text, {
-      platform: target.platform,
-      idempotencyScope,
-    });
+    // Карточка оплаты из очереди — с теми же кнопками и QR, что и сразу.
+    const send = (attachmentUrl?: string, scope = idempotencyScope) =>
+      transport.send(target.conversationId, target.accountId, text, {
+        platform: target.platform,
+        idempotencyScope: scope,
+        ...(msg.buttons?.length ? { buttons: msg.buttons } : {}),
+        ...(attachmentUrl ? { attachmentUrl, attachmentType: "image" as const } : {}),
+      });
+    let r = await send(msg.attachmentUrl);
+    // Текст ушёл, не прошло только фото — второй раз текст не шлём.
+    if (!r.ok && r.textSent) return { ok: true };
+    // Ссылка на QR могла устареть, пока сообщение ждало: карточка важнее картинки.
+    if (!r.ok && msg.attachmentUrl && isAttachmentRejected(r.failure))
+      r = await send(undefined, idempotencyScope && `${idempotencyScope}:noimg`);
     if (r.ok) return { ok: true };
     const error = r.error ?? "zernio send failed";
     if (

@@ -1,4 +1,10 @@
-import { processOutbox, type OutboxSender, type ProcessResult } from "@/core/outbox/outbox";
+import {
+  processOutbox,
+  type OutboxRow,
+  type OutboxSender,
+  type ProcessResult,
+} from "@/core/outbox/outbox";
+import type { TenantContext } from "@/core/tenant/resolve.server";
 import { tenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { telegramOutboxSender } from "@/channels/telegram/outbox";
@@ -36,7 +42,29 @@ export function outboxSender(): OutboxSender {
 
 /** Крон (раз в минуту, вместе с рассылками): повторы исходящих одного клиента. */
 export async function runOutbox(tenant: Tenant): Promise<ProcessResult | { skipped: string }> {
-  return processOutbox(tenantContext(tenant), outboxSender());
+  return processOutbox(tenantContext(tenant), outboxSender(), undefined, payCardGaveUp);
+}
+
+/**
+ * Карточка оплаты ждала в очереди после лимита и так и не ушла (сутки или
+ * отказ без повтора): продавцу то же «напишите покупателю сами», что и при
+ * отказе сразу (zernio/shop/checkout, один раз на заказ).
+ */
+export async function payCardGaveUp(
+  ctx: TenantContext,
+  row: OutboxRow,
+  error: string,
+): Promise<void> {
+  if (row.kind !== "pay_card" || !row.orderId || row.target.channel !== "zernio") return;
+  const { notifyPayCardFailed } = await import("@/channels/zernio/shop/checkout.server");
+  await notifyPayCardFailed(ctx, {
+    orderId: row.orderId,
+    no: Number(row.meta?.no ?? row.orderId),
+    total: String(row.meta?.total ?? ""),
+    who: String(row.meta?.who ?? "покупатель"),
+    platform: row.target.platform,
+    reason: error,
+  });
 }
 
 /** Итог отправки вебхука: код ответа виден продавцу; permanent — повторять самим нельзя. */

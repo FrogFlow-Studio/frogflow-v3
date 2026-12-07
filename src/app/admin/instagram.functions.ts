@@ -325,5 +325,7 @@ export const catchupPublicFn = createServerFn({ method: "POST" })
 export const triggerCommentFallbackFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await igWrite();
   const { runCommentDmFallback } = await import("@/channels/zernio/automations.server");
-  return await runCommentDmFallback(ctx);
+  const { zernioReadMeter } = await import("@/channels/zernio/read-meter");
+  // Ручной запуск — в том же темпе, что и крон: ключ Zernio общий с живыми ответами.
+  return await runCommentDmFallback(ctx, undefined, undefined, undefined, zernioReadMeter());
 });

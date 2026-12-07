@@ -287,12 +287,22 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Резервная DM по комментариям Instagram, если родное правило Zernio замолчало.
               const { runCommentDmFallback } = await import("@/channels/zernio/automations.server");
               const { tenantContext } = await import("@/core/tenant/resolve.server");
+              const { zernioReadMeter } = await import("@/channels/zernio/read-meter");
               // 429 Zernio — лимит на весь ключ: остальным клиентам тоже не писать до следующего запуска.
               let zernioLimitedSec: number | null = null;
+              // Один счётчик запросов на весь запуск: ключ Zernio общий, живым ответам
+              // остаётся бо́льшая часть минуты (read-meter). Кому не хватило — первыми в следующий раз.
+              const meter = zernioReadMeter();
+              let readsSpent = false;
               await eachWithin(ordered, budget, skipped, async (t) => {
                 if (!t.modules.instagram || !t.settings.zernio?.profile_id) return;
                 if (zernioLimitedSec !== null) {
                   results[t.id] = { skipped: "zernio rate limit", retryAfterSec: zernioLimitedSec };
+                  return;
+                }
+                if (readsSpent) {
+                  results[t.id] = { skipped: "zernio reads per run" };
+                  skipped.add(t.id);
                   return;
                 }
                 try {
@@ -301,8 +311,10 @@ export const Route = createFileRoute("/api/cron/$job")({
                     undefined,
                     undefined,
                     budget.spent,
+                    meter,
                   );
                   if (r.rateLimitedSec !== undefined) zernioLimitedSec = r.rateLimitedSec;
+                  if (r.readBudgetSpent) readsSpent = true;
                   results[t.id] = r;
                 } catch (e) {
                   results[t.id] = await tenantFailure(t.id, e);
