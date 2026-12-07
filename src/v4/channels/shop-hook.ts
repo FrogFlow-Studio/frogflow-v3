@@ -592,6 +592,10 @@ export async function runShopHook(
         conversationId,
         ...(typeof lang === "string" && lang ? { lang } : {}),
       });
+      // Карточку по комментарию не послали (варианты, товар снят): «+» открывает
+      // этот товар в обычном ходе, а не теряется (6.3).
+      if (!card.handled && card.productId)
+        event = { ...event, tap: { kind: "button", data: `open:${card.productId}` } };
       if (card.handled) {
         const kept = await loadMemory(db, {
           botId: input.botId,

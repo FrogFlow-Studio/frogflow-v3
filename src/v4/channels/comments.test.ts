@@ -7,6 +7,7 @@ import { acceptComment, noteExternalDm, onDirectMessage, runCommentSends } from 
 import type { CheckoutShop } from "./checkout-card";
 import { runShopHook } from "./shop-hook";
 import { isPlusReply } from "./words";
+import { saveVariant, setVariantActive } from "../seller/variants";
 
 /**
  * Comment-to-DM v4 на настоящем Postgres (PGlite) и подставном канале.
@@ -335,6 +336,53 @@ describe("«+» в Direct → карточка с кнопкой, один ра�
     expect(sent).toHaveLength(1);
   });
 
+  it("у товара появились варианты — «+» открывает выбор варианта, а не теряется (6.3)", async () => {
+    const c = await dmSent();
+    const commenter = `u${seq}`;
+    await pg.query("update v4.comments set dm_sent_at = now() where id = $1", [c.commentId]);
+    const v = await saveVariant(asA(), {
+      botId: A,
+      parentId: notebook,
+      label: "A5",
+      priceMinor: 450_000,
+    });
+    if (!v.ok) throw new Error(v.code);
+    try {
+      const { ch, sent } = fakeChannel();
+      const posts: string[] = [];
+      await runShopHook(asA(), {
+        botId: A,
+        shop: {
+          physical: false,
+          flowers: false,
+          countries: [],
+          payMethods: [],
+          zones: [],
+          dates: [],
+          minDate: "2026-12-20",
+        },
+        direct: ch,
+        conversation: { conversationId: "igsid", accountId: "acc" },
+        send: async (m) => {
+          posts.push(m.text);
+          return { outcome: "sent", messageId: `m${posts.length}` };
+        },
+        event: {
+          eventId: `plus-variant-${seq}`,
+          channel: "instagram",
+          chatId: commenter,
+          windowOpen: true,
+          tap: { kind: "text", text: "+" },
+        },
+      });
+      expect(sent.filter((s) => s.kind === "card")).toEqual([]);
+      expect((await statusOf(c.commentId)).card_status).toBe("failed");
+      expect(posts.at(-1)).toContain("A5");
+    } finally {
+      await setVariantActive(asA(), { botId: A, variantId: v.value, active: false });
+    }
+  });
+
   it("позже 24 часов — окно Instagram закрыто, карточки нет, отвечает бот", async () => {
     const c = await dmSent();
     const { ch, sent } = fakeChannel();
@@ -350,7 +398,7 @@ describe("«+» в Direct → карточка с кнопкой, один ра�
     expect(sent).toHaveLength(0);
   });
 
-  it("товар сняли с продажи — карточку не шлём, отвечает бот", async () => {
+  it("товар сняли с продажи — карточку не шлём, ход магазина открывает этот товар (6.3)", async () => {
     const c = await dmSent();
     await pg.query(
       "update v4.products set status = 'archived', archived_at = now() where id = $1",
@@ -365,7 +413,7 @@ describe("«+» в Direct → карточка с кнопкой, один ра�
           conversationId: "x",
           now: at(120),
         }),
-      ).toEqual({ handled: false });
+      ).toEqual({ handled: false, productId: notebook });
       expect(sent).toHaveLength(0);
       expect((await statusOf(c.commentId)).card_status).toBe("failed");
     } finally {

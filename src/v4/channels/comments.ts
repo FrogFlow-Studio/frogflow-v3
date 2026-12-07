@@ -134,7 +134,7 @@ export async function onDirectMessage(
   db: V4Db,
   channel: InstagramChannel,
   input: { botId: string; buyerId: string; conversationId: string; lang?: string; now?: Date },
-): Promise<{ handled: boolean; outcome?: SendOutcome }> {
+): Promise<{ handled: boolean; outcome?: SendOutcome; productId?: string }> {
   const args: Record<string, unknown> = { p_bot_id: input.botId, p_buyer_id: input.buyerId };
   if (input.now) args.p_now = input.now.toISOString();
   const card = (await db.call("claim_card", args))[0];
@@ -144,9 +144,11 @@ export async function onDirectMessage(
     await db.call("product_card", { p_bot_id: input.botId, p_product_id: card.product_id })
   )[0];
   if (!product || product.has_variants) {
-    // Товар сняли с продажи или у него теперь варианты: карточку не шлём, отвечает бот.
+    // Товар сняли с продажи или у него теперь варианты: карточку с одной кнопкой
+    // не шлём. Ход магазина открывает этот товар: выбор варианта или каталог со
+    // строкой «сейчас нет» (6.3) — раньше «+» уходил в общий ход без товара.
     await finishCard(db, input.botId, commentId, "failed");
-    return { handled: false };
+    return { handled: false, productId: String(card.product_id) };
   }
   const lang = asLang(input.lang);
   let outcome: SendOutcome;
