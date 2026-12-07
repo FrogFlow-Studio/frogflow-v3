@@ -177,6 +177,24 @@ export const CARD_TEXTS = {
     en: "Lesson is open",
     uz: "Dars ochildi",
   } satisfies L,
+  PREORDER: {
+    ru: "Предзаказ: отправка с {date}",
+    kk: "Алдын ала тапсырыс: жөнелту {date} бастап",
+    en: "Pre-order: ships from {date}",
+    uz: "Oldindan buyurtma: jo'natish {date} dan",
+  } satisfies L,
+  PREORDER_NO_DATE: {
+    ru: "Предзаказ: срок отправки уточним",
+    kk: "Алдын ала тапсырыс: жөнелту мерзімін нақтылаймыз",
+    en: "Pre-order: we will confirm the shipping date",
+    uz: "Oldindan buyurtma: jo'natish muddatini aniqlaymiz",
+  } satisfies L,
+  SOLD_OUT: {
+    ru: "Нет в наличии",
+    kk: "Қоймада жоқ",
+    en: "Out of stock",
+    uz: "Mavjud emas",
+  } satisfies L,
   WITH_IT: {
     ru: "С этим берут",
     kk: "Мұнымен бірге алады",

@@ -85,6 +85,24 @@ export const CATALOG = {
     en: "Track stock",
     uz: "Qoldiqni sanash",
   },
+  preorderOn: {
+    ru: "Принимать предзаказ, когда товара нет в наличии",
+    kk: "Тауар қоймада жоқ кезде алдын ала тапсырыс қабылдау",
+    en: "Accept pre-orders when the item is out of stock",
+    uz: "Mahsulot mavjud bo'lmaganda oldindan buyurtma qabul qilish",
+  },
+  preorderFrom: {
+    ru: "Отправка с (необязательно)",
+    kk: "Жөнелту басталатын күн (міндетті емес)",
+    en: "Ships from (optional)",
+    uz: "Jo'natish sanasi (ixtiyoriy)",
+  },
+  preorderHint: {
+    ru: "Без предзаказа закончившийся товар в чате не продаётся: покупатель видит «Нет в наличии».",
+    kk: "Алдын ала тапсырыссыз таусылған тауар чатта сатылмайды: сатып алушы «Қоймада жоқ» деп көреді.",
+    en: "Without pre-orders a sold-out item can’t be bought in chat: the buyer sees “Out of stock”.",
+    uz: "Oldindan buyurtmasiz tugagan mahsulot chatda sotilmaydi: xaridor «Mavjud emas» deb ko'radi.",
+  },
   stockLabel: {
     ru: "Остаток по пересчёту",
     kk: "Қайта санаудағы қалдық",

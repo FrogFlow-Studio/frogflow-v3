@@ -17,6 +17,7 @@ import {
   type SalesDay,
   vipSummary,
   type VipSummary,
+  setPreorder,
 } from "@/v4/core/platform";
 import { caseAction, shopReady, type ActionOutcome, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
@@ -272,6 +273,17 @@ export async function stocktakeV4(
 ): Promise<V4Result<number>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
   return stocktake(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Предзаказ товара (106). Товар без склада предзаказа не держит — «stock_off». */
+export async function setPreorderV4(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { productId: string; on: boolean; from: string | null },
+  db: V4Db = v4DbOf(ctx),
+): Promise<{ ok: true } | { ok: false; code: "shop_not_found" | "stock_off" }> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
+  const done = await setPreorder(db, { botId: ctx.tenant.id, ...input });
+  return done ? { ok: true } : { ok: false, code: "stock_off" };
 }
 
 /** Дело одной строкой. Та же строка, пока дело открыто, второе не создаёт. */

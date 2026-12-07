@@ -13,7 +13,12 @@ export type OfferItem = { productId: string; title: string; amountMinor: number 
 export type Offer = { offerId: string; currency: string; totalMinor: number; items: OfferItem[] };
 
 export type OfferRefusal =
-  "choose_variant" | "product_unavailable" | "empty_order" | "too_many" | "mixed_cart";
+  | "choose_variant"
+  | "product_unavailable"
+  | "empty_order"
+  | "too_many"
+  | "mixed_cart"
+  | "sold_out";
 
 const REFUSALS: Record<string, OfferRefusal> = {
   "v4:choose_variant": "choose_variant",
@@ -22,6 +27,7 @@ const REFUSALS: Record<string, OfferRefusal> = {
   "v4:bad_status": "too_many",
   // Физическое и цифровое в одном списке (033/035): раньше сбой хода и тишина.
   "v4:mixed_cart": "mixed_cart",
+  "v4:sold_out": "sold_out",
 };
 
 export async function createOffer(
@@ -81,7 +87,10 @@ export async function createOffer(
 
 export type ClaimResult =
   | { ok: true; orderId: string; orderNo: number; reused: boolean; status: string }
-  | { ok: false; reason: "not_found" | "expired" | "price_changed" | "shadow" | "mixed_cart" };
+  | {
+      ok: false;
+      reason: "not_found" | "expired" | "price_changed" | "shadow" | "mixed_cart" | "sold_out";
+    };
 
 export type PeekOffer =
   | {
@@ -149,6 +158,9 @@ export async function claimOffer(
     // заказ откатывается целиком. Раньше это был сбой хода и тишина (10.1).
     if (e instanceof Error && e.message.includes("v4:mixed_cart"))
       return { ok: false, reason: "mixed_cart" };
+    // Остатка нет и предзаказ не включён (106): заказ не создан, покупателю — «закончился».
+    if (e instanceof Error && e.message.includes("v4:sold_out"))
+      return { ok: false, reason: "sold_out" };
     throw e;
   }
   const r = rows[0]?.claim_offer as Record<string, unknown> | undefined;
@@ -179,7 +191,12 @@ export async function pressBuy(
 > {
   const c = await claimOffer(db, a);
   if (c.ok) return { kind: "order", orderId: c.orderId, orderNo: c.orderNo, reused: c.reused };
-  if (c.reason === "not_found" || c.reason === "shadow" || c.reason === "mixed_cart")
+  if (
+    c.reason === "not_found" ||
+    c.reason === "shadow" ||
+    c.reason === "mixed_cart" ||
+    c.reason === "sold_out"
+  )
     return { kind: "refused", reason: c.reason };
   const prev = (
     await db.call("offer_products", {

@@ -225,7 +225,7 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
  * покупатель видел «вернулись в каталог» без объяснения.
  */
 export const OFFER_GONE: Record<
-  "unavailable" | "mixed" | "too_many" | "gone",
+  "unavailable" | "mixed" | "too_many" | "gone" | "sold_out",
   Record<CardLang, string>
 > = {
   unavailable: {
@@ -245,6 +245,12 @@ export const OFFER_GONE: Record<
     kk: "Бір тапсырыста тауар тым көп — азырақ таңдаңыз.",
     en: "Too many items in one order — please choose fewer.",
     uz: "Bitta buyurtmada mahsulot juda ko'p — kamroq tanlang.",
+  },
+  sold_out: {
+    ru: "Этот товар закончился — выберите другой.",
+    kk: "Бұл тауар таусылды — басқасын таңдаңыз.",
+    en: "This item is sold out — please choose another one.",
+    uz: "Bu mahsulot tugadi — boshqasini tanlang.",
   },
   gone: {
     ru: "Это предложение больше не действует — выберите товар заново.",
@@ -275,6 +281,7 @@ export function offerGoneKey(reason: string): keyof typeof OFFER_GONE {
   if (reason === "product_unavailable") return "unavailable";
   if (reason === "mixed_cart") return "mixed";
   if (reason === "too_many") return "too_many";
+  if (reason === "sold_out") return "sold_out";
   return "gone";
 }
 

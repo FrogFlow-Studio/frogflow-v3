@@ -141,7 +141,8 @@ describe("покупка, склад, школа, площадка и предп
     });
     expect(again.ok).toBe(false);
     if (again.ok) return;
-    expect(again.code).toBe("stock_negative");
+    // Нет остатка и нет предзаказа — «закончился» (106), заказа нет.
+    expect(again.code).toBe("sold_out");
     const cases = await pg.query<{ n: string }>(
       "select count(*)::text n from v4.cases where bot_id = $1 and kind = 'stock_low' and status = 'open'",
       [A],

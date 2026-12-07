@@ -1,6 +1,7 @@
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import type { Job, JobHandler } from "../jobs/runner";
+import { productStock } from "../core/platform";
 import { createOffer } from "../seller/offers";
 import { productCard, type CardChannel } from "./card";
 import type { WaitPost } from "./funnel-wait";
@@ -103,6 +104,7 @@ export function offerCardHandler(
     });
     if (!made.ok) return notSent("failed");
     const item = made.offer.items[0];
+    const stock = await productStock(db, botId, productId);
     const card = productCard({
       title: item?.title ?? "",
       totalMinor: made.offer.totalMinor,
@@ -110,6 +112,7 @@ export function offerCardHandler(
       offerId: made.offer.offerId,
       productId,
       lang: addr.language ?? "ru",
+      ...(stock ? { stock } : {}),
     });
     const outcome = await post({
       botId,

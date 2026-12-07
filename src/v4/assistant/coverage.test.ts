@@ -71,6 +71,7 @@ const COVERED: Record<string, string> = {
   v4FunnelsFn: "list_funnels",
   v4BroadcastFn: "broadcast",
   v4StocktakeFn: "move_stock",
+  v4SetPreorderFn: "set_preorder",
   v4StockFn: "move_stock",
   v4AddLessonFn: "add_lesson",
   v4SaveMethodFn: "save_payment_method",

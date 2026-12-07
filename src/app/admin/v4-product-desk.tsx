@@ -18,6 +18,7 @@ import {
 import {
   v4AddLessonFn,
   v4SaveProductFn,
+  v4SetPreorderFn,
   v4StockFn,
   v4StocktakeFn,
 } from "@/app/admin/v4-today.functions";
@@ -228,7 +229,10 @@ export function V4ProductDesk({
       ) : null}
       {current && (part === "all" || part === "stock") ? (
         current.trackStock ? (
-          <StockBox productId={current.id} lang={lang} />
+          <>
+            <StockBox productId={current.id} lang={lang} />
+            <PreorderBox key={`pre-${current.id}`} product={current} lang={lang} />
+          </>
         ) : (
           <p className="text-sm text-muted">{t("stockOff")}</p>
         )
@@ -407,6 +411,55 @@ function PricesBox({ productId, lang }: { productId: string; lang: SellerLang })
       {note ? <span className="text-sm text-muted">{note}</span> : null}
       <ErrorBox error={act.error} />
     </div>
+  );
+}
+
+/** Предзаказ (106, разбор 18.4): нет остатка — заказ принимается, дата отправки по желанию. */
+function PreorderBox({ product, lang }: { product: ListedProduct; lang: SellerLang }) {
+  const t = panelT(lang);
+  const router = useRouter();
+  const [on, setOn] = useState(product.preorder !== null);
+  const [from, setFrom] = useState(product.preorder?.from ?? "");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const r = await v4SetPreorderFn({
+      data: { productId: product.id, on, from: on && from ? from : null },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+    await router.invalidate();
+  });
+  return (
+    <form
+      className="flex flex-col gap-2 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+        {t("preorderOn")}
+      </label>
+      {on ? (
+        <label className="flex items-center gap-2">
+          {t("preorderFrom")}
+          <input
+            type="date"
+            className="input w-44"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+      ) : null}
+      <span className="text-muted">{t("preorderHint")}</span>
+      <span className="flex items-center gap-2">
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+        {note ? <span className="text-muted">{note}</span> : null}
+      </span>
+      <ErrorBox error={act.error} />
+    </form>
   );
 }
 

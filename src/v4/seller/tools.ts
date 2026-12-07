@@ -356,6 +356,7 @@ export async function runSellerTool(
           empty_order: "Нужен хотя бы один товар.",
           too_many: "Не больше 10 товаров в одном предложении.",
           mixed_cart: "Товары с доставкой и цифровые — отдельными предложениями.",
+          sold_out: "Товар закончился на складе, предзаказ не включён.",
         }[r.reason];
         return { ok: false, error: why };
       }

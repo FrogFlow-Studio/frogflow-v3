@@ -18,6 +18,7 @@ import {
   saveProduct,
   stocktake,
   type OrderFilter,
+  setPreorder,
 } from "../core/platform";
 import { listFunnels } from "../channels/funnel";
 import { createPromo, listPromos, setPromoActive } from "../core/promo";
@@ -1345,6 +1346,39 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       return r.ok
         ? { ok: true, data: { title: found.product.title, reason, qty, stock: r.value } }
         : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "set_preorder",
+    description:
+      "Предзаказ товара со складом (по точному названию): on — принимать заказы, когда остатка нет; from — дата отправки ГГГГ-ММ-ДД (необязательно). Без предзаказа закончившийся товар не продаётся.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        on: { type: "boolean" },
+        from: { type: "string" },
+      },
+      required: ["title", "on"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      const from = str(input.from) || null;
+      if (!title || typeof input.on !== "boolean" || (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)))
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const done = await setPreorder(ctx.db, {
+        botId: ctx.botId,
+        productId: found.product.id,
+        on: input.on,
+        from,
+      });
+      return done
+        ? { ok: true, data: { title: found.product.title, on: input.on, from } }
+        : { ok: false, reason: "stock_off" };
     },
   },
   {

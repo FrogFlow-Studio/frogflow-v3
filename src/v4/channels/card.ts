@@ -33,6 +33,9 @@ const {
   STEP,
   LESSON,
   WITH_IT,
+  PREORDER,
+  PREORDER_NO_DATE,
+  SOLD_OUT,
   FOUND,
   GW,
   GW_TERMS,
@@ -148,8 +151,22 @@ export function productCard(input: {
   shopBase?: string;
   /** «С этим берут» (064): до 3 товаров строкой и кнопками «+ товар». */
   related?: { id: string; title: string }[];
+  /**
+   * Склад (106): нет остатка — предзаказ с датой отправки (или «уточним»), а без
+   * предзаказа — «нет в наличии» и без «Купить».
+   */
+  stock?: { soldOut: boolean; preorder: { from: string | null } | null };
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
+  const pre = input.stock?.soldOut ? input.stock.preorder : null;
+  const soldOut = Boolean(input.stock?.soldOut && !pre);
+  const stockLine = pre
+    ? pre.from
+      ? PREORDER[l].replace("{date}", pre.from.split("-").reverse().join("."))
+      : PREORDER_NO_DATE[l]
+    : soldOut
+      ? SOLD_OUT[l]
+      : null;
   const related = (input.related ?? []).slice(0, 3);
   const open =
     input.shopBase && input.productId
@@ -164,14 +181,15 @@ export function productCard(input: {
     text: [
       input.title,
       money(input.totalMinor, input.currency),
+      ...(stockLine ? [stockLine] : []),
       ...(related.length ? ["", `${WITH_IT[l]}: ${related.map((r) => r.title).join(", ")}`] : []),
     ].join("\n"),
     ...(input.photoUrl ? { photoUrl: input.photoUrl } : {}),
     buttons: [
-      { label: BUY[l], data: `offer:${input.offerId}` },
+      ...(soldOut ? [] : [{ label: BUY[l], data: `offer:${input.offerId}` }]),
       { label: BACK[l], data: "back" },
       ...related.map((r) => ({ label: `+ ${r.title}`, data: `open:${r.id}` })),
-      ...(open ? [open] : []),
+      ...(open && !soldOut ? [open] : []),
     ],
   };
 }

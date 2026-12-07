@@ -522,6 +522,8 @@ export type ListedProduct = {
   onHand: number;
   /** Вещь: доставка или самовывоз, не смешивается в корзине с цифровым (035, 093). */
   physical: boolean;
+  /** Предзаказ (106): при нулевом остатке заказ принимается; from — дата отправки. */
+  preorder: { from: string | null } | null;
 };
 
 /** Страница каталога (104): PostgREST режет ответ на max_rows, поэтому читаем до конца. */
@@ -548,7 +550,46 @@ export async function listProducts(db: V4Db, botId: string): Promise<ListedProdu
     trackStock: Boolean(r.track_stock),
     onHand: num(r.on_hand),
     physical: r.physical === true,
+    preorder: r.preorder === true ? { from: dayOf(r.preorder_from) } : null,
   }));
+}
+
+/** Дата из базы: PostgREST отдаёт строку, PGlite — Date. */
+function dayOf(v: unknown): string | null {
+  if (typeof v === "string" && v) return v.slice(0, 10);
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+  }
+  return null;
+}
+
+/** Склад товара для карточки (106): нет остатка — предзаказ или «нет в наличии». */
+export async function productStock(
+  db: V4Db,
+  botId: string,
+  productId: string,
+): Promise<{ soldOut: boolean; preorder: { from: string | null } | null } | undefined> {
+  const r = (await db.call("product_stock", { p_bot_id: botId, p_product_id: productId }))[0];
+  if (!r || r.track_stock !== true) return undefined;
+  return {
+    soldOut: num(r.on_hand) < 1,
+    preorder: r.preorder === true ? { from: dayOf(r.preorder_from) } : null,
+  };
+}
+
+/** Включить или выключить предзаказ товара со складом (106). Нет такого товара — false. */
+export async function setPreorder(
+  db: V4Db,
+  input: { botId: string; productId: string; on: boolean; from: string | null },
+): Promise<boolean> {
+  const r = await db.call("set_preorder", {
+    p_bot_id: input.botId,
+    p_product_id: input.productId,
+    p_on: input.on,
+    p_from: input.on ? input.from : null,
+  });
+  return r[0]?.set_preorder === true;
 }
 
 export type SalesDay = { day: string; currency: string; amountMinor: number; entries: number };

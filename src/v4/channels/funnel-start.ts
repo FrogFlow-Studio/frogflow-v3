@@ -7,7 +7,7 @@
 
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { listProducts, touchBuyer } from "../core/platform";
+import { listProducts, productStock, touchBuyer } from "../core/platform";
 import { createOffer } from "../seller/offers";
 import { catalogCard, deliverPlan, productCard, type CardChannel, type Delivery } from "./card";
 import { claimFunnelSend, listFunnels, walkFunnel, type Funnel, type TriggerKind } from "./funnel";
@@ -142,6 +142,7 @@ async function shopCard(
   });
   if (!made.ok) return null;
   const item = made.offer.items[0];
+  const stock = await productStock(db, input.botId, input.productId);
   return {
     offerId: made.offer.offerId,
     delivery: deliverPlan(
@@ -153,6 +154,7 @@ async function shopCard(
         offerId: made.offer.offerId,
         productId: input.productId,
         lang: input.lang,
+        ...(stock ? { stock } : {}),
       }),
       input.messageId,
     ),

@@ -12,7 +12,7 @@ import { openCase } from "../core/cases/cases";
 import { issueCabinetLink } from "../core/access/access";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
-import { listProducts, touchBuyer } from "../core/platform";
+import { listProducts, productStock, touchBuyer } from "../core/platform";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
 import { applyGift } from "../seller/gifts";
 import { trackingOf } from "../core/tracking";
@@ -503,6 +503,7 @@ async function openProduct(
     input.shop.modules,
   );
   const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
+  const stock = await productStock(db, input.botId, input.productId);
   return show(
     input.channel,
     input.memory,
@@ -514,6 +515,7 @@ async function openProduct(
       lang,
       productId: input.productId,
       related,
+      ...(stock ? { stock } : {}),
       ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
     }),
