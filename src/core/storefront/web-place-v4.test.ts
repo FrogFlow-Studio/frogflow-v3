@@ -87,17 +87,53 @@ describe("сайт → v4: промокод и подарок", () => {
     expect(closed.rows[0]!.close_reason).toBe("promo:not_found");
   });
 
-  it("подарочный сертификат, «это подарок» и упаковка — честный отказ до заказа", async () => {
+  it("«это подарок» и упаковка — честный отказ до заказа", async () => {
     const count = async () =>
       Number((await pg.query<{ c: string }>("select count(*) c from v4.orders")).rows[0]!.c);
     const before = await count();
     for (const opts of [
-      { giftCode: "GIFT-1" },
       { gift: { recipient: "Аня", message: "С днём рождения" } },
       { giftWrap: true },
     ]) {
       expect(await order(opts)).toEqual({ ok: false, reason: "gift_unavailable" });
     }
     expect(await count()).toBe(before);
+  });
+
+  it("код сертификата с сайта уменьшает заказ; неверный — отказ и отмена (19.5)", async () => {
+    await db().call("issue_gift", {
+      p_bot_id: A,
+      p_code: "GIFT-3000",
+      p_face_minor: 300000,
+      p_currency: "KZT",
+      p_buyer_id: null,
+    });
+    const ok = await order({ giftCode: "gift-3000" });
+    expect(ok.ok).toBe(true);
+    if (!ok.ok || !("orderId" in ok)) return;
+    const row = await pg.query<{ total: string; gift: string }>(
+      "select total_minor::text total, gift_discount_minor::text gift from v4.orders where id = $1",
+      [ok.orderId],
+    );
+    expect(row.rows[0]).toEqual({ total: "700000", gift: "300000" });
+    const bad = await order({ giftCode: "NOPE-1" });
+    expect(bad).toEqual({ ok: false, reason: "gift_invalid" });
+    const closed = await pg.query<{ close_reason: string }>(
+      "select close_reason from v4.orders where status = 'cancelled' order by created_at desc, id desc limit 1",
+    );
+    expect(closed.rows[0]!.close_reason).toBe("gift:invalid");
+  });
+
+  it("закончившийся товар без предзаказа — «нет в наличии», заказа нет (106)", async () => {
+    const box = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor, track_stock) values ($1, 'Коробка', 'file', 1000, true) returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    const r = await placeOnV4(db(), A, "web_box", [{ product_id: box, quantity: 1 }], "KZ", {
+      claimId: "box1",
+    });
+    expect(r).toEqual({ ok: false, reason: "out_of_stock" });
   });
 });

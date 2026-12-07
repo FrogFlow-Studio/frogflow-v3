@@ -13,12 +13,7 @@ export type OfferItem = { productId: string; title: string; amountMinor: number 
 export type Offer = { offerId: string; currency: string; totalMinor: number; items: OfferItem[] };
 
 export type OfferRefusal =
-  | "choose_variant"
-  | "product_unavailable"
-  | "empty_order"
-  | "too_many"
-  | "mixed_cart"
-  | "sold_out";
+  "choose_variant" | "product_unavailable" | "empty_order" | "too_many" | "mixed_cart" | "sold_out";
 
 const REFUSALS: Record<string, OfferRefusal> = {
   "v4:choose_variant": "choose_variant",
