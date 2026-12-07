@@ -141,7 +141,7 @@ export async function payButton(b: Bot, customer: Customer, data: string): Promi
   }
   if (kind === "pdm") {
     const { prodamusFor, prodamusOrderUrl } = await import("@/core/payments/payment");
-    const cfg = await prodamusFor(ctx, order.currency);
+    const cfg = await prodamusFor(ctx, order.currency, order.country_code ?? null);
     if (!cfg.ready) return;
     const username = ctx.tenant.settings.telegram?.username;
     const link = await prodamusOrderUrl(ctx, cfg, {

@@ -105,7 +105,7 @@ export async function webProdamusPaymentUrl(
 ): Promise<string | null> {
   const order = await getOrder(ctx, orderId);
   if (!order || !(await hasOrderPage(ctx, order)) || !PAYABLE.has(order.status)) return null;
-  const cfg = await prodamusFor(ctx, order.currency);
+  const cfg = await prodamusFor(ctx, order.currency, order.country_code ?? null);
   if (!cfg.ready) return null;
   const due = await amountDueNow(ctx, {
     total: Number(order.total),

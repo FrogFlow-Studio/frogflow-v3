@@ -3791,6 +3791,78 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: "prodamus-ru-only-kz-buyer-ig-ru",
+    title:
+      "продавец включил «Картой РФ только для России» — покупатель из Казахстана сразу получает оплату Kaspi, без «Картой РФ»",
+    origin:
+      "AATeach 07.12: «уберите кнопку оплатить картой РФ для тех, кто выбирает КАЗАХСТАН, они всегда оплачивают на каспи»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    modules: { helpdesk: true, manager_chat: true, prodamus: true, multi_currency: true },
+    products: [{ id: P1, name: "571. Новогодние брелки", price: 800 }],
+    state: { country_code: "KZ", country_name: "🇰🇿 Казахстан" },
+    arrange: (r) => {
+      twoCountries(r);
+      r.db.tables.payment_methods![0]!.instructions = "Оплата по ссылке https://pay.kaspi.kz/pay/x";
+      r.db.tables.payment_methods![1]!.instructions =
+        "Пополнение баланса телефона +7 707 000 00 00";
+      r.db.tables.app_settings!.push(
+        { key: "prodamus_enabled", value: "true" },
+        { key: "prodamus_form_url", value: "https://aa-teach.proeducation.kz/" },
+        { key: "prodamus_secret_key", value: "k".repeat(64) },
+        { key: "prodamus_rate", value: "3.75" },
+        { key: "prodamus_ru_only", value: "true" },
+      );
+    },
+    steps: [
+      {
+        say: { button: `PROD:${P1}`, title: "Купить" },
+        expect: {
+          says: ["kaspi.kz"],
+          noButtons: [COPY.ru.payByCardBtn],
+          notSays: [(c) => c.cardAnyCountryLine],
+          state: { mode: "awaiting_proof" },
+        },
+      },
+    ],
+  },
+  {
+    id: "prodamus-ru-no-manual-ru-buyer-ig-ru",
+    title:
+      "продавец включил «России только картой РФ» — покупатель из России видит только «Карта РФ / СБП», без перевода по реквизитам",
+    origin:
+      "AATeach 07.12: «для россиян уберите кнопку оплата по реквизитам, оставьте только карта РФ»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    modules: { helpdesk: true, manager_chat: true, prodamus: true, multi_currency: true },
+    products: [{ id: P1, name: "571. Новогодние брелки", price: 800 }],
+    state: { country_code: "RU", country_name: "🇷🇺 Россия" },
+    arrange: (r) => {
+      twoCountries(r);
+      r.db.tables.payment_methods![0]!.instructions = "Оплата по ссылке https://pay.kaspi.kz/pay/x";
+      r.db.tables.payment_methods![1]!.instructions =
+        "Пополнение баланса телефона +7 707 000 00 00";
+      r.db.tables.app_settings!.push(
+        { key: "prodamus_enabled", value: "true" },
+        { key: "prodamus_form_url", value: "https://aa-teach.proeducation.kz/" },
+        { key: "prodamus_secret_key", value: "k".repeat(64) },
+        { key: "prodamus_rate", value: "3.75" },
+        { key: "prodamus_ru_no_manual", value: "true" },
+      );
+    },
+    steps: [
+      {
+        say: { button: `PROD:${P1}`, title: "Купить" },
+        expect: {
+          buttons: [COPY.ru.payViaProdamusBtn],
+          noButtons: [COPY.ru.payManualBtn, COPY.ru.payKaspiBtn],
+        },
+      },
+    ],
+  },
+  {
     id: "prodamus-own-pay-hint-ig-ru",
     title: "своя инструкция продавца для Продамуса — под суммой её текст вместо нашей подсказки",
     origin:

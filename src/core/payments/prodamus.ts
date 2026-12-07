@@ -28,6 +28,8 @@ export const PRODAMUS_KEYS = [
   "prodamus_currency",
   "prodamus_rate",
   "prodamus_pay_hint",
+  "prodamus_ru_only",
+  "prodamus_ru_no_manual",
 ] as const;
 
 /** Валюта цен, которую пересчитывает курс: тенге. */
@@ -55,7 +57,44 @@ export type ProdamusConfig = {
    * наша подсказка на языке покупателя.
    */
   payHint?: string | null;
+  /**
+   * Кнопка «Картой РФ» только у заказов покупателей из России (страна оплаты
+   * RU). AATeach 07.12: казахстанцы платят Kaspi, кнопка карт РФ им мешает.
+   * Заказ без страны — кнопка как раньше.
+   */
+  ruOnly?: boolean;
+  /**
+   * У покупателей из России — только «Картой РФ», без перевода по
+   * реквизитам (AATeach 07.12). Действует, только когда кнопка Продамуса
+   * действительно показана.
+   */
+  ruNoManual?: boolean;
 };
+
+/** Страна оплаты России. */
+const RU = "RU";
+
+/** Показывать ли Продамус заказу из этой страны (null — страна не выбрана). */
+export function prodamusShownFor(
+  cfg: Pick<ProdamusConfig, "ruOnly">,
+  country: string | null | undefined,
+): boolean {
+  if (!cfg.ruOnly) return true;
+  const c = (country ?? "").trim().toUpperCase();
+  return !c || c === RU;
+}
+
+/**
+ * Прятать ли ручной перевод по реквизитам: продавец выбрал «России — только
+ * картой РФ», заказ из России и кнопка Продамуса у него есть.
+ */
+export function manualHiddenFor(
+  cfg: (ProdamusConfig & { ready: true }) | { ready: false },
+  country: string | null | undefined,
+): boolean {
+  if (!cfg.ready || !cfg.ruNoManual) return false;
+  return (country ?? "").trim().toUpperCase() === RU;
+}
 
 /** Адрес формы из настройки: https://*.payform.ru, *.proeducation.kz или свой домен формы. */
 export function normalizeFormUrl(raw: string | undefined): string | null {
@@ -98,6 +137,8 @@ export function prodamusConfig(
     currency,
     rate: Number.isFinite(rate) && rate > 0 ? rate : null,
     payHint: s.prodamus_pay_hint?.trim() || null,
+    ruOnly: s.prodamus_ru_only === "true",
+    ruNoManual: s.prodamus_ru_no_manual === "true",
   };
 }
 

@@ -36,6 +36,7 @@ import {
   robokassaReceipt,
 } from "@/core/payments/payment";
 import { buildPaymentUrl } from "@/core/payments/robokassa";
+import { manualHiddenFor } from "@/core/payments/prodamus";
 import { checkoutPaymentButtons } from "./payment-choice";
 import { loadQuiz, quizResult, type Quiz } from "@/core/quiz/quiz";
 import { isDeliveryLangChoice } from "@/core/catalog/materials";
@@ -719,7 +720,7 @@ export async function finishCheckout(s: Shop, countryCode: string) {
   const { foreignOrderHold } = await import("./pay-trouble.server");
   if (await foreignOrderHold(s, order, rest)) return;
   const rk = await robokassaFor(s.ctx, order.currency);
-  const pdm = await prodamusFor(s.ctx, order.currency);
+  const pdm = await prodamusFor(s.ctx, order.currency, order.country_code ?? null);
   const kaspi = await kaspiApipayFor(s.ctx, order.currency);
   if (rk.ready || pdm.ready || kaspi.ready) {
     s.customer = await setState(s.ctx, s.customer, {
@@ -733,6 +734,7 @@ export async function finishCheckout(s: Shop, countryCode: string) {
       no,
       due,
       currency: order.currency,
+      country: order.country_code ?? null,
       instructions: method.instructions,
       items: (order.order_items ?? []).map((i) => i.name_snapshot),
     });
@@ -807,12 +809,13 @@ async function sendPayChoice(
     no: number;
     due: number;
     currency: string;
+    country: string | null;
     instructions: string | null;
     items?: string[];
   },
 ): Promise<boolean> {
   const rk = await robokassaFor(s.ctx, p.currency);
-  const pdm = await prodamusFor(s.ctx, p.currency);
+  const pdm = await prodamusFor(s.ctx, p.currency, p.country);
   const kaspi = await kaspiApipayFor(s.ctx, p.currency);
   const online = [
     ...(kaspi.ready
@@ -837,11 +840,17 @@ async function sendPayChoice(
         ]
       : []),
   ];
-  const buttons = checkoutPaymentButtons(online, {
-    type: "postback",
-    title: plain(manualPayBtn(s.m, p.instructions)),
-    payload: "PAY:manual",
-  });
+  // «России — только картой РФ» (AATeach 07.12): без перевода по реквизитам.
+  const buttons = checkoutPaymentButtons(
+    online,
+    manualHiddenFor(pdm, p.country)
+      ? null
+      : {
+          type: "postback",
+          title: plain(manualPayBtn(s.m, p.instructions)),
+          payload: "PAY:manual",
+        },
+  );
   // Форма Продамуса *.kz принимает только карты РФ (скрин формы Копилки, 10.10): говорим это прямо.
   const notes: string[] = [];
   if (rk.ready && buttons.some((b) => b.payload === "PAY:rk")) {
@@ -902,6 +911,7 @@ export async function resumePendingPayChoice(s: Shop): Promise<boolean> {
     no: displayNo(order),
     due,
     currency: order.currency,
+    country: order.country_code ?? null,
     instructions: method?.instructions ?? null,
     items: (order.order_items ?? []).map((i) => i.name_snapshot),
   });
@@ -1167,7 +1177,7 @@ export async function choosePayment(
     return;
   }
   if (kind === "pdm") {
-    const cfg = await prodamusFor(s.ctx, order.currency);
+    const cfg = await prodamusFor(s.ctx, order.currency, order.country_code ?? null);
     if (!cfg.ready) return;
     const { orderPageUrl } = await import("@/core/storefront/web-order");
     const link = await prodamusOrderUrl(s.ctx, cfg, {

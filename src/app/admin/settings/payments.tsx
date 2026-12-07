@@ -758,6 +758,8 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
         prodamus_currency: String(f.get("currency")),
         prodamus_rate: String(f.get("rate")).trim().replace(",", "."),
         prodamus_pay_hint: String(f.get("payHint") ?? "").trim(),
+        prodamus_ru_only: f.get("ruOnly") === "on" ? "true" : "false",
+        prodamus_ru_no_manual: f.get("ruNoManual") === "on" ? "true" : "false",
       },
     });
     setSaved(true);
@@ -845,6 +847,32 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
           </Field>
           <p className="mt-1 text-xs text-muted">{t("settings.prodamus.payHintHelp")}</p>
         </div>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="ruOnly"
+            className="mt-1"
+            defaultChecked={settings.prodamus_ru_only === "true"}
+          />
+          <span>
+            {t("settings.prodamus.ruOnly")}
+            <span className="block text-xs text-muted">{t("settings.prodamus.ruOnlyHelp")}</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="ruNoManual"
+            className="mt-1"
+            defaultChecked={settings.prodamus_ru_no_manual === "true"}
+          />
+          <span>
+            {t("settings.prodamus.ruNoManual")}
+            <span className="block text-xs text-muted">
+              {t("settings.prodamus.ruNoManualHelp")}
+            </span>
+          </span>
+        </label>
         <div className="flex items-center gap-3 sm:col-span-2">
           <button className="btn-primary" disabled={save.busy}>
             {t("common.save")}

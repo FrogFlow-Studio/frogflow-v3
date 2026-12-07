@@ -338,6 +338,8 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
       "prodamus_currency",
       "prodamus_rate",
       "prodamus_pay_hint",
+      "prodamus_ru_only",
+      "prodamus_ru_no_manual",
     ],
   }),
   E({
