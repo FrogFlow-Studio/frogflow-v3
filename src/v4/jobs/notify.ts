@@ -136,6 +136,13 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       .replace("{code}", code)
       .replace("{percent}", String(n.params.percent ?? ""));
   }
+  if (n.kind === "certificate") {
+    // Выдан сертификат об окончании курса (101, 18.1): покупателю — имя и курс.
+    const holder = typeof n.params.holder === "string" ? n.params.holder.trim() : "";
+    const title = typeof n.params.title === "string" ? n.params.title.trim() : "";
+    if (!holder || !title) return null;
+    return T.certificate[lang].replace("{title}", title).replace("{holder}", holder);
+  }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
     // Номер заказа в начале (099, 16.3): с двумя заказами покупатель видит, о каком речь.

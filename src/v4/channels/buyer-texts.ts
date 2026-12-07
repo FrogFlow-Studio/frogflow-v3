@@ -582,6 +582,12 @@ export const NOTIFY_JOB_TEXTS = {
       en: "🎁 Your friend has received their purchase — thanks for inviting them! Your promo code: {code}, {percent}% off one order.",
       uz: "🎁 Do'stingiz xaridini oldi — taklif qilganingiz uchun rahmat! Promokodingiz: {code}, bitta buyurtmaga {percent}% chegirma.",
     },
+    certificate: {
+      ru: "🎓 Курс «{title}» пройден! Сертификат выдан на имя: {holder}.",
+      kk: "🎓 «{title}» курсы аяқталды! Сертификат мына атқа берілді: {holder}.",
+      en: "🎓 You've completed “{title}”! Certificate issued to: {holder}.",
+      uz: "🎓 “{title}” kursi tugatildi! Sertifikat shu nomga berildi: {holder}.",
+    },
   } satisfies Record<string, L>,
   LOCALE: { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" } satisfies L,
 };

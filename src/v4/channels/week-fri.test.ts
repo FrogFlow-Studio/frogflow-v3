@@ -145,6 +145,26 @@ describe("пятница: школа и склад на экране", () => {
       [who],
     );
     expect(certs.rows[0]!.n).toBe(1);
+    // Покупателю — одно уведомление о сертификате (101, 18.1), повторная выдача второго не ставит.
+    const note = await pg.query<{ params: Record<string, unknown> }>(
+      "select params from v4.notifications where bot_id = $1 and kind = 'certificate'",
+      [A],
+    );
+    expect(note.rows).toHaveLength(1);
+    expect(
+      notificationLine(
+        {
+          id: 1,
+          botId: A,
+          audience: "buyer",
+          kind: "certificate",
+          caseId: null,
+          orderId: null,
+          params: note.rows[0]!.params,
+        },
+        "ru",
+      ),
+    ).toMatch(/^🎓 Курс «.+» пройден! Сертификат выдан на имя: Айгерим\.$/);
     const access = await pg.query<{ id: string; ends_at: Date }>(
       "select id, ends_at from v4.access where order_id = $1",
       [order.value.id],
