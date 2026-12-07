@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openCase } from "../core/cases/cases";
-import { createOrder, recordPayment, refund } from "../core/money/money";
+import { closeOrder, createOrder, recordPayment, refund } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
 import { giftText, issueGift, moneyFace, redeemGift } from "./gifts";
 import { publishNiche } from "./niches";
@@ -88,10 +88,27 @@ describe("пятница", () => {
       buyerId: owner,
       servedBy: "v4",
     });
-    expect(first).toEqual({ ok: true, amountMinor: 500000 });
+    // Заказ на 1000.00 из сертификата на 5000.00: списано 1000.00, сумма заказа 0,
+    // остаток сертификата 4000.00, в истории заказа событие «gift» (100).
+    expect(first).toEqual({ ok: true, amountMinor: 100000 });
     expect(second).toEqual({ ok: true, amountMinor: 0 });
     const rows = await pg.query("select count(*)::int n from v4.gift_redemptions");
     expect(rows.rows[0]).toEqual({ n: 1 });
+    const o = await pg.query<{ total: number; gift: number }>(
+      "select total_minor::int total, gift_discount_minor::int gift from v4.orders where id = $1",
+      [order],
+    );
+    expect(o.rows[0]).toEqual({ total: 0, gift: 100000 });
+    const left = await pg.query<{ b: number }>(
+      "select balance_minor::int b from v4.gift_codes where bot_id = $1 and code = 'GIFT1'",
+      [A],
+    );
+    expect(left.rows[0]!.b).toBe(400000);
+    const ev = await pg.query<{ amount: string }>(
+      "select detail->>'amount_minor' amount from v4.order_events where order_id = $1 and kind = 'gift'",
+      [order],
+    );
+    expect(ev.rows).toEqual([{ amount: "100000" }]);
     const skipped = await issueGift(db(), {
       botId: A,
       code: "NO",
@@ -101,6 +118,79 @@ describe("пятница", () => {
       servedBy: "v2",
     });
     expect(skipped).toEqual({ ok: false, code: "not_v4" });
+  });
+
+  it("сертификат: отмена неоплаченного заказа возвращает остаток, другая валюта и оплаченный — мимо (100)", async () => {
+    const who = await buyer("Возврат");
+    await issueGift(db(), {
+      botId: A,
+      code: "back-1",
+      faceMinor: 60000,
+      currency: "KZT",
+      buyerId: null,
+      servedBy: "v4",
+    });
+    await issueGift(db(), {
+      botId: A,
+      code: "USD-1",
+      faceMinor: 1000,
+      currency: "USD",
+      buyerId: null,
+      servedBy: "v4",
+    });
+    const order = await orderOf(who);
+    const usd = await redeemGift(db(), {
+      botId: A,
+      code: "USD-1",
+      orderId: order,
+      buyerId: who,
+      servedBy: "v4",
+    });
+    expect(usd).toEqual({ ok: true, amountMinor: 0 });
+    // Код без учёта регистра и пробелов.
+    const used = await redeemGift(db(), {
+      botId: A,
+      code: " BACK-1 ",
+      orderId: order,
+      buyerId: who,
+      servedBy: "v4",
+    });
+    expect(used).toEqual({ ok: true, amountMinor: 60000 });
+    const total = async () =>
+      (
+        await pg.query<{ t: number }>("select total_minor::int t from v4.orders where id = $1", [
+          order,
+        ])
+      ).rows[0]!.t;
+    expect(await total()).toBe(40000);
+    const closed = await closeOrder(db(), {
+      botId: A,
+      orderId: order,
+      status: "cancelled",
+      reason: "buyer",
+      by: "test",
+    });
+    expect(closed).toEqual({ ok: true, value: true });
+    const back = await pg.query<{ b: number }>(
+      "select balance_minor::int b from v4.gift_codes where bot_id = $1 and code = 'back-1'",
+      [A],
+    );
+    expect(back.rows[0]!.b).toBe(60000);
+    const returned = await pg.query(
+      "select 1 from v4.order_events where order_id = $1 and kind = 'gift_returned'",
+      [order],
+    );
+    expect(returned.rows).toHaveLength(1);
+    // Вернувшимся сертификатом снова можно платить — на новый заказ.
+    const next = await orderOf(who);
+    const again = await redeemGift(db(), {
+      botId: A,
+      code: "back-1",
+      orderId: next,
+      buyerId: who,
+      servedBy: "v4",
+    });
+    expect(again).toEqual({ ok: true, amountMinor: 60000 });
   });
 
   it("предзаказ говорит «задаток», рассрочка закрывается второй записью, отмена возвращает задаток", async () => {

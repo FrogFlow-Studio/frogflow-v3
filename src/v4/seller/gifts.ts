@@ -103,15 +103,28 @@ export async function redeemGift(
 ): Promise<{ ok: true; amountMinor: number } | { ok: false; code: "not_v4" }> {
   const g = gate(input.servedBy);
   if (!g.ok) return g;
-  const amount = Number(
+  return { ok: true, amountMinor: await applyGift(db, input) };
+}
+
+/**
+ * Погасить сертификат на открытый неоплаченный заказ покупателя (100): сумма
+ * заказа уменьшается, в истории — событие «gift». 0 — не погашено (нет кода,
+ * чужой, другая валюта, заказ уже с деньгами или ссылкой). Ход магазина зовёт
+ * без флага: он сам и есть путь v4.
+ */
+export async function applyGift(
+  db: V4Db,
+  input: { botId: string; code: string; orderId: string; buyerId: string; by?: string },
+): Promise<number> {
+  return Number(
     (
       await db.call("redeem_gift", {
         p_bot_id: input.botId,
-        p_code: input.code,
+        p_code: input.code.trim(),
         p_order_id: input.orderId,
         p_buyer_id: input.buyerId,
+        p_by: input.by ?? "seller",
       })
     )[0]?.redeem_gift ?? 0,
   );
-  return { ok: true, amountMinor: amount };
 }

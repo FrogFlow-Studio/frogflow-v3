@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { saveProduct } from "../core/platform";
 import { createPromo } from "../core/promo";
+import { issueGift } from "../seller/gifts";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { runShopHook } from "./shop-hook";
@@ -157,6 +158,43 @@ describe("слова покупателя без модели: промокод 
     await c.tap({ kind: "start", payload: "" });
     await c.tap({ kind: "text", text: "промокод" });
     expect(c.calls.some((m) => m.text.includes("Промокод вводится"))).toBe(false);
+  });
+
+  it("код подарочного сертификата в поле промокода — сумма к оплате меньше (18.2, 100)", async () => {
+    await issueGift(db(), {
+      botId: A,
+      code: "PODAROK-7",
+      faceMinor: 200_000,
+      currency: "KZT",
+      buyerId: null,
+      servedBy: "v4",
+    });
+    const c = chat("telegram", "tg-gift");
+    await toOrder(c);
+    await c.tap({ kind: "button", data: "promo" });
+    await c.tap({ kind: "text", text: "podarok-7" });
+    expect(c.last().text).toContain("Осталось оплатить: 3000.00 KZT");
+    const left = await pg.query<{ b: number }>(
+      "select balance_minor::int b from v4.gift_codes where bot_id = $1 and code = 'PODAROK-7'",
+      [A],
+    );
+    expect(left.rows[0]!.b).toBe(0);
+    // Без модуля сертификатов тот же код — «такого промокода нет».
+    await issueGift(db(), {
+      botId: A,
+      code: "PODAROK-8",
+      faceMinor: 100_000,
+      currency: "KZT",
+      buyerId: null,
+      servedBy: "v4",
+    });
+    const off = chat("telegram", "tg-gift-off", {
+      modules: { coupons: true, gift_certificates: false },
+    });
+    await toOrder(off);
+    await off.tap({ kind: "button", data: "promo" });
+    await off.tap({ kind: "text", text: "PODAROK-8" });
+    expect(off.last().text).toContain("Такого промокода нет.");
   });
 
   it("«у меня подарочный сертификат» — продавцу: дело handoff и ответ покупателю", async () => {

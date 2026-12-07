@@ -14,6 +14,7 @@ import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
 import { listProducts, touchBuyer } from "../core/platform";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../core/promo";
+import { applyGift } from "../seller/gifts";
 import { trackingOf } from "../core/tracking";
 import { enterGiveaway, giveawayFromStart, publicGiveaway } from "../core/giveaways";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
@@ -790,14 +791,31 @@ async function typedPromo(
 ): Promise<ShopTurnResult | null> {
   const asked = memory.askPromo === true;
   memory.askPromo = false;
-  // Без модуля coupons код не применяется: текст идёт обычным путём.
-  if (!moduleOn(mods, "coupons")) return null;
+  // Без модулей coupons и gift_certificates код не применяется: текст идёт обычным путём.
+  const coupons = moduleOn(mods, "coupons");
+  const gifts = moduleOn(mods, "gift_certificates");
+  if (!coupons && !gifts) return null;
   if (!memory.orderId || !normalizePromoCode(text)) return null;
-  if (!asked && !(await orderPromo(db, botId, memory.orderId)).can) return null;
-  const r = await applyPromo(db, { botId, orderId: memory.orderId, code: text, by: channel });
-  if (r.ok) return orderFace(db, botId, channel, memory, mods);
-  if (!asked && r.reason === "not_found") return null;
-  return orderFace(db, botId, channel, memory, mods, undefined, r.reason);
+  let refused: PromoRefusal = "not_found";
+  if (coupons && (asked || (await orderPromo(db, botId, memory.orderId)).can)) {
+    const r = await applyPromo(db, { botId, orderId: memory.orderId, code: text, by: channel });
+    if (r.ok) return orderFace(db, botId, channel, memory, mods);
+    refused = r.reason;
+  }
+  // Не промокод — может быть, код подарочного сертификата (18.2, 100): гасится
+  // на этот заказ, сумма к оплате уменьшается.
+  if (gifts && refused === "not_found" && memory.buyerId) {
+    const amount = await applyGift(db, {
+      botId,
+      code: text,
+      orderId: memory.orderId,
+      buyerId: memory.buyerId,
+      by: channel,
+    });
+    if (amount > 0) return orderFace(db, botId, channel, memory, mods);
+  }
+  if (!asked && refused === "not_found") return null;
+  return orderFace(db, botId, channel, memory, mods, undefined, refused);
 }
 
 async function rememberHuman(db: V4Db, botId: string, memory: ShopMemory): Promise<void> {
