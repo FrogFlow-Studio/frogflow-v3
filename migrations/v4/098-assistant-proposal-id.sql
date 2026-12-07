@@ -29,3 +29,8 @@ grant execute on function v4.assistant_decide(uuid, text, boolean, timestamptz, 
   to service_role, tenant_bot;
 
 select v4.bump_schema(98);
+
+-- Проверка (должно вернуть 98 и 1):
+-- select v4.schema_version();
+-- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--  where n.nspname = 'v4' and p.proname = 'assistant_decide';
