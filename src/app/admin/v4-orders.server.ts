@@ -53,9 +53,12 @@ export async function loadV4Orders(
   return { state: "ready", total: page.total, rows, next: page.next };
 }
 
-/** Бухгалтеру — без имени покупателя (как core/orders/redact в v3): деньги и номера видны. */
+/** Бухгалтеру — без имени, адреса и телефона покупателя (как core/orders/redact в v3): деньги и номера видны. */
 export function redactV4Orders(view: V4OrdersView): V4OrdersView {
   return view.state === "ready"
-    ? { ...view, rows: view.rows.map((r) => ({ ...r, buyerName: null, tracking: null })) }
+    ? {
+        ...view,
+        rows: view.rows.map((r) => ({ ...r, buyerName: null, tracking: null, delivery: null })),
+      }
     : view;
 }

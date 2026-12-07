@@ -1,8 +1,8 @@
 import type { ModuleKey } from "@/core/modules/registry";
 /**
  * Оформление нажатиями. Язык, страна, оплата, получение, дата и зона — кнопки
- * на той же карточке. Печатает покупатель один раз: адрес и пожелание.
- * Режимов «напишите телефон» здесь нет.
+ * на той же карточке. Печатает покупатель только для доставки: адрес, телефон
+ * для курьера (разбор 11.5) и у цветов — пожелание к букету (его можно пропустить).
  */
 
 import type { CardButton, CardLang, ShopCard } from "./card";
@@ -19,6 +19,10 @@ export type CheckoutDraft = {
   date: string | null;
   zone: string | null;
   address: string | null;
+  /** Телефон для курьера: только цифры и «+» впереди (разбор 11.5). */
+  phone: string | null;
+  /** Пожелание к букету; "" — покупатель нажал «Без пожелания». */
+  note: string | null;
   urgency: "today" | "later" | null;
   slot: "morning" | "day" | "evening" | null;
   /** «Назад» с оплаты: страну показать, даже если она одна. Иначе язык сбрасывается сразу. */
@@ -146,6 +150,10 @@ export type Phrase = {
   date: string;
   zone: string;
   address: string;
+  phone: string;
+  phoneBad: string;
+  note: string;
+  noNote: string;
   urgent: string;
   today: string;
   later: string;
@@ -167,6 +175,8 @@ export function emptyDraft(): CheckoutDraft {
     date: null,
     zone: null,
     address: null,
+    phone: null,
+    note: null,
     urgency: null,
     slot: null,
   };
@@ -187,6 +197,8 @@ function stepOf(draft: CheckoutDraft, shop: CheckoutShop): string {
   if (!draft.date) return "date";
   if (draft.fulfillment === "delivery" && shop.zones.length > 0 && !draft.zone) return "zone";
   if (draft.fulfillment === "delivery" && !draft.address) return "address";
+  if (draft.fulfillment === "delivery" && !draft.phone) return "phone";
+  if (shop.flowers && draft.note == null) return "note";
   return "done";
 }
 
@@ -245,6 +257,7 @@ function buttonsOf(step: string, draft: CheckoutDraft, shop: CheckoutShop): Card
       back,
     ];
   }
+  if (step === "note") return [{ label: t.noNote, data: "note:none" }, back];
   return [back, human];
 }
 
@@ -262,7 +275,7 @@ export function checkoutView(given: CheckoutDraft, shop: CheckoutShop): Checkout
   const done = step === "done";
   return {
     draft,
-    needText: step === "address",
+    needText: step === "address" || step === "phone" || step === "note",
     needLang: step === "lang",
     done,
     handoff: false,
@@ -307,11 +320,13 @@ function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
       next.date = null;
       next.urgency = null;
     } else next.date = null;
-  } else if (step === "done" && draft.fulfillment === "delivery") next.address = null;
-  else if (step === "done") {
+  } else if (step === "phone") next.address = null;
+  else if (step === "done" && shop.flowers) next.note = null;
+  else if (step === "done" && draft.fulfillment === "delivery") next.phone = null;
+  else if (step === "done" || (step === "note" && draft.fulfillment !== "delivery")) {
     next.date = null;
     if (shop.flowers && draft.urgency === "today") next.urgency = null;
-  }
+  } else if (step === "note") next.phone = null;
   return next;
 }
 
@@ -354,14 +369,38 @@ export function pressCheckout(
     if (date >= shop.minDate && shop.dates.includes(date)) next.date = date;
   } else if (data.startsWith("zone:") && shop.zones.some((z) => z.id === data.slice(5))) {
     next.zone = data.slice(5);
+  } else if (data === "note:none" && stepOf(next, shop) === "note") {
+    next.note = "";
   }
   return checkoutView(next, shop);
 }
 
-/** Текст принимается только на шаге адреса. Остальное остаётся на кнопках. */
+/**
+ * Телефон для курьера: «+» впереди и 7–15 цифр; пробелы, скобки, точки и дефисы
+ * убираются. Иначе null — карточка просит написать номер цифрами.
+ */
+export function parsePhone(text: string): string | null {
+  const raw = text.trim();
+  if (!/^\+?[\d\s().-]+$/.test(raw)) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+  return raw.startsWith("+") ? `+${digits}` : digits;
+}
+
+/** Текст принимается на шагах адреса, телефона и пожелания. Остальное — кнопки. */
 export function typeCheckout(draft: CheckoutDraft, text: string, shop: CheckoutShop): CheckoutView {
   const view = checkoutView(draft, shop);
   const trimmed = text.trim();
   if (!view.needText || !trimmed) return view;
-  return checkoutView({ ...draft, address: trimmed }, shop);
+  const step = stepOf(view.draft, shop);
+  if (step === "phone") {
+    const phone = parsePhone(trimmed);
+    if (!phone) {
+      const t = L(view.draft);
+      return { ...view, card: { ...view.card, text: `${t.phoneBad}\n\n${t.phone}` } };
+    }
+    return checkoutView({ ...view.draft, phone }, shop);
+  }
+  if (step === "note") return checkoutView({ ...view.draft, note: trimmed.slice(0, 500) }, shop);
+  return checkoutView({ ...view.draft, address: trimmed.slice(0, 500) }, shop);
 }

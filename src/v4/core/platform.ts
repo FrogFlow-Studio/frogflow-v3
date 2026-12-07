@@ -434,8 +434,32 @@ export type PagedOrder = ListedOrder & {
   buyerName: string | null;
   items: string[];
   tracking: string | null;
+  /** Куда и когда везти (103): у заказа с доставкой или датой выдачи, иначе null. */
+  delivery: OrderDelivery | null;
+};
+export type OrderDelivery = {
+  on: string | null;
+  zone: string | null;
+  address: string | null;
+  phone: string | null;
+  slot: string | null;
+  note: string | null;
 };
 export type OrdersPage = { total: number; rows: PagedOrder[]; next: OrderCursor | null };
+
+function deliveryOf(raw: unknown): OrderDelivery | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    on: str(r.on),
+    zone: str(r.zone),
+    address: str(r.address),
+    phone: str(r.phone),
+    slot: str(r.slot),
+    note: str(r.note),
+  };
+}
 
 /** Экран «Заказы»: все заказы постранично (045), курсор (created_at, id), без обрезки. */
 export async function ordersPage(
@@ -482,6 +506,7 @@ export async function ordersPage(
       buyerName: typeof r.buyer_name === "string" ? r.buyer_name : null,
       items: Array.isArray(r.items) ? r.items.map(String) : [],
       tracking: typeof r.tracking === "string" ? r.tracking : null,
+      delivery: deliveryOf(r.delivery),
     })),
   };
 }

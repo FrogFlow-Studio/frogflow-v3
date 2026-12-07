@@ -125,6 +125,7 @@ describe("среда: заказ из вебхука", () => {
     await s.tap({ kind: "button", data: "zone:center" });
     expect(s.calls.at(-1)?.text).toContain("адрес");
     await s.tap({ kind: "text", text: "Абая 1" });
+    await s.tap({ kind: "text", text: "+7 701 000 00 00" });
     await s.tap({ kind: "button", data: "done" });
     expect(await orders()).toBe(2);
     const step = await pg.query<{ on: string }>(
@@ -143,6 +144,7 @@ describe("среда: заказ из вебхука", () => {
     await s.tap({ kind: "button", data: "get:delivery" });
     await s.tap({ kind: "button", data: "date:2026-12-20" });
     await s.tap({ kind: "button", data: "zone:center" });
+    await s.tap({ kind: "text", text: "Абая 3" });
     const before = await orders();
     const real = db();
     let broke = false;
@@ -159,7 +161,7 @@ describe("среда: заказ из вебхука", () => {
       eventId: "p3-address-retry",
       channel: "telegram" as const,
       chatId: "p3",
-      tap: { kind: "text" as const, text: "Абая 3" },
+      tap: { kind: "text" as const, text: "+7 701 000 00 03" },
     };
     const send = async () => ({ outcome: "sent" as const, messageId: "m1" });
     await expect(runShopHook(flaky, { botId: A, shop: physical, send, event })).rejects.toThrow(
@@ -167,14 +169,20 @@ describe("среда: заказ из вебхука", () => {
     );
     await runShopHook(real, { botId: A, shop: physical, send, event });
     expect(await orders()).toBe(before + 1);
-    const row = await pg.query<{ on: string | null; kind: string | null; address: string | null }>(
-      `select fulfill_on::text as on, pay_kind as kind, fulfill_address as address
+    const row = await pg.query<{
+      on: string | null;
+      kind: string | null;
+      address: string | null;
+      phone: string | null;
+    }>(
+      `select fulfill_on::text as on, pay_kind as kind, fulfill_address as address, fulfill_phone as phone
          from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1`,
       [A],
     );
     expect(row.rows[0]?.on?.startsWith("2026-12-20")).toBe(true);
     expect(row.rows[0]?.kind).toBe("transfer");
     expect(row.rows[0]?.address).toBe("Абая 3");
+    expect(row.rows[0]?.phone).toBe("+77010000003");
   });
 
   it("цифровой и складской товар в одной корзине не собираются", async () => {

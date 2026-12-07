@@ -239,7 +239,8 @@ function draftStarted(draft: CheckoutDraft): boolean {
     draft.fulfillment ||
     draft.date ||
     draft.zone ||
-    draft.address,
+    draft.address ||
+    draft.phone,
   );
 }
 
@@ -707,8 +708,9 @@ async function place(
       p_zone: draft.zone,
       p_address: draft.address,
       p_flower: input.shop.flowers
-        ? { urgency: draft.urgency, slot: draft.slot, note: draft.address }
+        ? { urgency: draft.urgency, slot: draft.slot, note: draft.note || null }
         : null,
+      p_phone: draft.phone,
     });
   }
   return orderFace(db, input.botId, input.channel, input.memory, input.shop.modules);

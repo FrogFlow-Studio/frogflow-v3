@@ -156,4 +156,16 @@ export const ORDERS = {
     en: "above the order",
     uz: "buyurtmadan ortiq",
   },
+  deliveryLine: {
+    ru: "Доставка",
+    kk: "Жеткізу",
+    en: "Delivery",
+    uz: "Yetkazish",
+  },
+  deliveryNote: {
+    ru: "Пожелание",
+    kk: "Тілек",
+    en: "Note",
+    uz: "Tilak",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;

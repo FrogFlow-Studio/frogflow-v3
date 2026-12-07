@@ -533,6 +533,8 @@ describe("школа и склад", () => {
     expect(view.card.buttons.some((b) => b.data.startsWith("address:"))).toBe(false);
     view = typeCheckout(view.draft, "Абая 1, открытка маме", shop);
     expect(view.draft.address).toBe("Абая 1, открытка маме");
+    expect(checkoutView(view.draft, shop).done).toBe(false);
+    view = typeCheckout(view.draft, "+7 701 000 00 00", shop);
     expect(checkoutView(view.draft, shop).done).toBe(true);
   });
 
