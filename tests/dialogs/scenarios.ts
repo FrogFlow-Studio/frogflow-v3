@@ -312,6 +312,8 @@ export interface Expect {
   reasons?: number;
   /** Сколько предупреждений продавцу поставлено в очередь (outbox) на эту реплику. */
   sellerQueued?: number;
+  /** Сколько сообщений покупателю отложено в очередь (outbox.pay_card) на эту реплику. */
+  customerQueued?: number;
   /** Консультант на паузе после реплики (state.consultant.paused_until в будущем). */
   paused?: boolean;
   /**
@@ -375,6 +377,8 @@ export interface Scenario {
   tenantSettings?: Record<string, unknown>;
   /** Instagram/WhatsApp: отправка покупателю не подтверждена (обрыв, тайм-аут). */
   sendFails?: boolean;
+  /** Instagram/WhatsApp: лимит ключа Zernio (429, Retry-After 40 с) на каждую отправку. */
+  rateLimited?: boolean;
   /** Instagram/WhatsApp: канал отклоняет кнопки (400), текст без кнопок проходит. */
   rejectButtons?: boolean;
   /** Direct/WhatsApp: реплика идёт через весь разбор входящего (слова «позови человека», пауза). */
@@ -1800,6 +1804,26 @@ export const SCENARIOS: Scenario[] = [
       {
         say: { button: `PROD:${P1}`, title: "Купить" },
         expect: { sellerNotices: 0, state: { mode: "awaiting_proof" } },
+      },
+    ],
+  },
+  {
+    id: "express-pay-card-rate-limited-ig-ru",
+    title:
+      "«Купить» — карточка оплаты упёрлась в лимит Zernio: заказ ждёт оплату, карточка в очереди на отправку, продавца не дёргаем",
+    origin:
+      "AATeach 07.12 10:09–13:02, заказы #4296, #4297, #4300, #4302: 429 ключа Zernio в секунды резервного крона, продавцу «Instagram ограничил отправку, напишите сами»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    modules: { helpdesk: true, manager_chat: true },
+    products: [{ id: P1, name: "Город звуков" }],
+    state: {},
+    rateLimited: true,
+    steps: [
+      {
+        say: { button: `PROD:${P1}`, title: "Купить" },
+        expect: { sellerNotices: 0, customerQueued: 1, state: { mode: "awaiting_proof" } },
       },
     ],
   },

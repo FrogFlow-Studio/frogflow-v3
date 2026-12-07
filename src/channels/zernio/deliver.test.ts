@@ -21,6 +21,7 @@ vi.mock("@/core/db/client.server", () => ({
 }));
 
 const { zernioMaterialSender, downloadButtons } = await import("./deliver");
+const { RATE_LIMIT_RETRY } = await import("./rate-limit-retry");
 
 const BOT = "11111111-1111-1111-1111-111111111111";
 
@@ -308,5 +309,28 @@ describe("downloadButtons — «Скачать» прямо в Direct", () => {
   });
   it("WhatsApp — без кнопок", () => {
     expect(downloadButtons("whatsapp", [link(null)], "x")).toBeUndefined();
+  });
+
+  it("лимит Zernio (429) на ссылках — ждём и шлём ещё раз, позиция выдана (AATeach #4293)", async () => {
+    RATE_LIMIT_RETRY.sleep = async () => {};
+    const scopes: Array<string | undefined> = [];
+    const answers = [
+      { ok: false, error: "429", failure: { status: 429, retryAfterSec: 6 } },
+      { ok: true },
+    ];
+    const t = {
+      send: vi.fn(
+        async (_c: string, _a: string, _text: string, o: { idempotencyScope?: string }) => {
+          scopes.push(o.idempotencyScope);
+          return answers.shift() ?? { ok: true };
+        },
+      ),
+    } as unknown as ZernioTransport;
+    const send = zernioMaterialSender(t, "conv-1", "acc-1", "instagram");
+    const r = await send({ ...item, id: "it-1" } as typeof item, [
+      { path: null, name: null, url: "https://drive.test/f" },
+    ]);
+    expect(r).toBe("sent");
+    expect(scopes.slice(0, 2)).toEqual(["deliver:it-1", "deliver:it-1:429"]);
   });
 });

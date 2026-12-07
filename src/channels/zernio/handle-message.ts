@@ -1,4 +1,5 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
+import { retryAfter429, waitBeforeRetry } from "./rate-limit-retry";
 import {
   claimStateSection,
   isBlocked,
@@ -201,16 +202,8 @@ async function plusAfterCard(
 /** Сколько «+» ждёт вебхук комментария (тесты ставят 0). */
 export const PLUS_WAIT = { ms: 4000 };
 
-/**
- * Лимит Zernio 429 (60 запросов в минуту на весь ключ, общий для всех
- * магазинов): ответ консультанта ждёт Retry-After, если он не длиннее этого, и
- * уходит ещё раз. 429 — «не принято», повтор не задвоит сообщение. 05.12 BOVI
- * терял так ответы, пока кроны AATeach выбирали лимит. Тесты ставят sleep 0.
- */
-export const RATE_LIMIT_RETRY = {
-  maxWaitSec: 20,
-  sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
-};
+/** Повтор после 429 Zernio — общий с магазином (rate-limit-retry). */
+export { RATE_LIMIT_RETRY } from "./rate-limit-retry";
 
 export async function handleZernioMessage(
   ctx: TenantContext,
@@ -841,11 +834,10 @@ export async function handleZernioMessage(
       ...(idempotencyScope ? { idempotencyScope } : {}),
     });
   let sent = await sendReply(cardPhoto);
-  const limitedSec =
-    sent.ok || sent.failure?.status !== 429 ? null : (sent.failure.retryAfterSec ?? 60);
-  if (limitedSec !== null && limitedSec <= RATE_LIMIT_RETRY.maxWaitSec) {
+  const limitedSec = retryAfter429(sent);
+  if (limitedSec !== null) {
     console.warn(`[zernio] лимит Zernio, ответ ${customer.userKey} повторим через ${limitedSec} с`);
-    await RATE_LIMIT_RETRY.sleep(Math.max(1, limitedSec) * 1000 + 500);
+    await waitBeforeRetry(limitedSec);
     // Свой ключ идемпотентности: Zernio мог запомнить отказ под первым.
     sent = await sendReply(
       cardPhoto,

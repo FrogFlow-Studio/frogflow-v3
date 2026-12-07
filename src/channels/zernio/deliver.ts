@@ -1,4 +1,5 @@
 import type { Locale } from "@/core/i18n/locale";
+import { sendRetrying429 } from "./rate-limit-retry";
 import type { MaterialSender } from "@/core/orders/orders";
 import { signedFileUrl } from "@/core/orders/orders";
 import { materialDownloadName } from "@/core/orders/pure";
@@ -97,10 +98,15 @@ export function zernioMaterialSender(
     let r: Awaited<ReturnType<ZernioTransport["send"]>> = { ok: false };
     for (let k = 0; k < parts.length; k++) {
       // Позиция + тело: повтор после таймаута не шлёт ссылки второй раз.
-      r = await transport.send(conversationId, accountId, parts[k]!, {
-        platform,
-        idempotencyScope: k === 0 ? `deliver:${item.id}` : `deliver:${item.id}:${k}`,
-      });
+      // 429 Zernio (лимит ключа) — не принято: ждём и шлём ещё раз, а не «выдача не удалась»
+      // (AATeach #4293, #4174: продавцу приходилось жать «Выдать» повторно).
+      const scope = k === 0 ? `deliver:${item.id}` : `deliver:${item.id}:${k}`;
+      r = await sendRetrying429((suffix) =>
+        transport.send(conversationId, accountId, parts[k]!, {
+          platform,
+          idempotencyScope: suffix ? `${scope}${suffix}` : scope,
+        }),
+      );
       // Первая часть ушла, следующая нет — позиция не выдана, продавец
       // повторит; часть ссылок у покупателя уже есть, это не вредно.
       if (!r.ok && k > 0) return "failed";

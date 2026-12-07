@@ -1,4 +1,6 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
+import { retryAfter429, waitBeforeRetry } from "../rate-limit-retry";
+import { currentZernioEventId } from "../event-context.server";
 import type { Triage } from "@/core/inbox/triage";
 import { setState, type Customer, type DialogState } from "@/core/customers/customers";
 import type { Json } from "@/core/db-types";
@@ -10,7 +12,7 @@ import { loadQuiz } from "@/core/quiz/quiz";
 import { cartLanguageChoices } from "@/core/cart/languages";
 import { normalizePhone, type Msg } from "@/channels/telegram/copy";
 import { type DmButton, type ZernioTransport } from "../api.server";
-import { classifyZernioFailure, isAttachmentRejected } from "../errors";
+import { classifyZernioFailure, isAttachmentRejected, type ZernioFailure } from "../errors";
 import { type ZernioPlatform } from "../platform";
 import {
   extractEmail,
@@ -108,6 +110,8 @@ export type Shop = {
   triaged?: { key: string; result: Promise<Triage | null> };
   /** Причина последнего несостоявшегося ответа (reply вернул false после отказа Zernio). */
   sendError?: string;
+  /** Последний ответ упёрся в лимит и стоит в очереди отправки (queueOnLimit): уйдёт сам. */
+  sendQueued?: boolean;
 };
 
 /**
@@ -263,6 +267,12 @@ export async function reply(
     interactive?: Json;
     /** Кнопки отклонены (отказ, не обрыв) — этот текст без кнопок. */
     textWithoutButtons?: string;
+    /**
+     * Сообщение к заказу (карточка оплаты, ссылка на оплату): упёрлось в лимит
+     * (Zernio или Instagram) и после повтора — не теряем, а ставим в очередь
+     * отправки (core/outbox), крон пришлёт его через минуту-другую. true — встало.
+     */
+    queueOnLimit?: { orderId: number; meta?: Record<string, string | number> };
   } = {},
 ): Promise<boolean> {
   let text = plain(html).slice(0, 2000);
@@ -271,6 +281,7 @@ export async function reply(
   const fresh =
     Boolean(mem.last_reply_at) && Date.now() - Date.parse(mem.last_reply_at!) < REPEAT_WINDOW_MS;
   if (!opts.force && mem.last_reply === mark && fresh) return false;
+  let idempotencyScope: string | undefined;
   const send = (attachmentUrl?: string, buttons = opts.buttons) =>
     s.transport.send(s.conversationId, s.accountId, text, {
       platform: s.platform,
@@ -278,9 +289,23 @@ export async function reply(
       attachmentUrl,
       attachmentType: attachmentUrl ? "image" : undefined,
       interactive: opts.interactive,
+      ...(idempotencyScope ? { idempotencyScope } : {}),
     });
   s.sendError = undefined;
+  s.sendQueued = undefined;
   let r = await send(opts.attachmentUrl);
+  // 429 самого Zernio (лимит ключа): сообщение не принято — ждём Retry-After и шлём
+  // ещё раз (карточка оплаты AATeach 07.12 терялась так 4 раза за утро).
+  const limitedSec = retryAfter429(r);
+  if (limitedSec !== null) {
+    console.warn(
+      `[zernio-shop] лимит Zernio, ответ ${s.customer.userKey} повторим через ${limitedSec} с`,
+    );
+    await waitBeforeRetry(limitedSec);
+    // Свой ключ идемпотентности: Zernio мог запомнить отказ под первым.
+    idempotencyScope = `${currentZernioEventId() ?? s.conversationId}:${mark}:429`;
+    r = await send(opts.attachmentUrl);
+  }
   // Текст ушёл отдельным сообщением, не прошло только фото: второй раз текст не шлём.
   if (!r.ok && r.textSent) {
     console.warn(`[zernio-shop] фото не дошло для ${s.customer.userKey}: ${r.error}`);
@@ -297,6 +322,9 @@ export async function reply(
     console.warn(`[zernio-shop] кнопки не приняты для ${s.customer.userKey}: ${r.error}`);
     text = plain(opts.textWithoutButtons).slice(0, 2000);
     r = await send(undefined, []);
+  }
+  if (!r.ok && opts.queueOnLimit && classifyZernioFailure(r.failure) === "rate_limited") {
+    if (await queueForLater(s, text, opts, r.error ?? "лимит отправки", r.failure)) return true;
   }
   if (!r.ok) {
     console.error(`[zernio-shop] reply failed for ${s.customer.userKey}: ${r.error}`);
@@ -319,6 +347,61 @@ export async function reply(
       reason: s.why,
     });
   }
+  return true;
+}
+
+/**
+ * Карточка к заказу не ушла из-за лимита: в очередь исходящих с теми же
+ * кнопками и фото. Лимит попытку не тратит, очередь ждёт Retry-After (от
+ * минуты) и пробует до суток; кончатся попытки — продавцу «напишите сами»
+ * (app/outbox, onDead). Ключ идемпотентности один на строку очереди: повтор
+ * после обрыва не удвоит карточку. Отметка в истории заказа — один раз.
+ */
+async function queueForLater(
+  s: Shop,
+  text: string,
+  opts: {
+    buttons?: DmButton[];
+    attachmentUrl?: string;
+    queueOnLimit?: { orderId: number; meta?: Record<string, string | number> };
+  },
+  error: string,
+  failure: ZernioFailure | undefined,
+): Promise<boolean> {
+  const q = opts.queueOnLimit!;
+  const { enqueueOutbox } = await import("@/core/outbox/outbox");
+  const id = await enqueueOutbox(
+    s.ctx,
+    {
+      kind: "pay_card",
+      target: {
+        channel: "zernio",
+        conversationId: s.conversationId,
+        accountId: s.accountId,
+        platform: s.platform === "whatsapp" ? "whatsapp" : "instagram",
+      },
+      text,
+      orderId: q.orderId,
+      audience: "customer",
+      ...(opts.buttons?.length ? { buttons: opts.buttons } : {}),
+      ...(opts.attachmentUrl ? { attachmentUrl: opts.attachmentUrl } : {}),
+      meta: {
+        ...q.meta,
+        who: s.customer.username
+          ? `@${s.customer.username}`
+          : s.customer.firstName || s.customer.userKey,
+        platform: s.platform,
+      },
+    },
+    { error, retryAfterSec: failure?.retryAfterSec ?? 60 },
+  );
+  if (!id) return false;
+  console.warn(`[zernio-shop] карточка ${s.customer.userKey} в очереди после лимита: ${error}`);
+  s.sendQueued = true;
+  const { recordOrderEvent } = await import("@/core/orders/events");
+  await recordOrderEvent(s.ctx, q.orderId, "pay_card_queued", { error: error.slice(0, 300) }).catch(
+    () => undefined,
+  );
   return true;
 }
 

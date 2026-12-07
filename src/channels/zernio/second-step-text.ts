@@ -7,7 +7,7 @@
  */
 import type { Locale } from "@/core/i18n/locale";
 import type { DmButton } from "./api.server";
-import { classifyZernioFailure, type ZernioFailure } from "./errors";
+import { classifyZernioFailure, zernioKeyLimited, type ZernioFailure } from "./errors";
 
 function codeOf(f: ZernioFailure | undefined): string {
   if (f?.platformCode != null)
@@ -26,6 +26,8 @@ export function secondStepFailureText(
   const kind = classifyZernioFailure(f);
   if (kind === "window_closed")
     return `Instagram не дал написать в старую переписку: покупатель не писал в Direct больше суток. ${LATER}`;
+  if (zernioKeyLimited(f))
+    return `Сервис отправки сообщений перегружен (лимит запросов в минуту). ${LATER}`;
   if (kind === "rate_limited") return `Instagram временно ограничил отправку. ${LATER}`;
   if (kind === "ambiguous")
     return "Instagram не подтвердил отправку второго сообщения: оно могло дойти. Проверьте переписку; при ответе покупателя бот пришлёт его снова.";
