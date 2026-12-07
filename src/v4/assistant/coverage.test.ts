@@ -56,7 +56,6 @@ const COVERED: Record<string, string> = {
   v4InvoiceFn: "issue_invoice",
   v4IssueGiftFn: "issue_gift",
   v4RedeemGiftFn: "redeem_gift",
-  v4PublishExampleFn: "publish_example",
   v4NotifyPrefsFn: "set_notify_prefs",
   // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
   v4TranslateProductFn: "set_product_text",

@@ -2283,14 +2283,6 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     run: async () => ({ ok: false, reason: "use_panel" }),
   },
   {
-    name: "publish_example",
-    description: "Включить пример ниши. Пока выключен, покупатель его не видит.",
-    input: { type: "object", properties: { niche: { type: "string" } }, required: ["niche"] },
-    minRole: "manager",
-    write: true,
-    run: async () => ({ ok: false, reason: "use_panel" }),
-  },
-  {
     name: "issue_invoice",
     description:
       "Выставить счёт в чат покупателя: сумма и кнопка «Оплатить». Товар этим не отправляется.",

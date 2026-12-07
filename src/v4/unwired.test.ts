@@ -24,7 +24,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/chat-invoice.ts": "этап 3",
   "src/v4/seller/chat-invoice.ts:payChatInvoice": "этап 3",
   "src/v4/seller/gifts.ts:moneyFace": "этап 3",
-  "src/v4/seller/niches.ts": "этап 5",
   "src/v4/seller/milestone.ts:earnPoints": "этап 3",
   "src/v4/seller/milestone.ts:pointsLine": "этап 3",
   // этап 4
@@ -56,7 +55,6 @@ const UNWIRED: Record<string, string> = {
   // этап 5
   "src/app/admin/v4-chat-invoice.functions.ts": "этап 5",
   "src/app/admin/v4-gifts.functions.ts": "этап 5",
-  "src/app/admin/v4-niches.functions.ts": "этап 5",
   "src/app/admin/v4-notify-prefs.functions.ts": "этап 5",
   // розыгрыш (092): пересчёт выбора по зерну — сверка с v3 в тестах; страница итогов показывает зерно и хеш
   "src/v4/channels/buyer-texts.ts:PHRASES": "тест",

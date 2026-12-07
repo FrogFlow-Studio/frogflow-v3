@@ -5,7 +5,6 @@ import { openCase } from "../core/cases/cases";
 import { closeOrder, createOrder, recordPayment, refund } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
 import { giftText, issueGift, moneyFace, redeemGift } from "./gifts";
-import { publishNiche } from "./niches";
 
 /**
  * Пятница: сертификат гасится один раз, бонус только у оплаченного,
@@ -281,28 +280,7 @@ describe("пятница", () => {
     expect(ledger.rows.find((r) => r.kind === "refund")?.n).toBe(1);
   });
 
-  it("шаблон ниши скрыт, пока продавец его не включил; дело канала одно", async () => {
-    expect(publishNiche({ sells: false, niche: "beauty" }).ok).toBe(false);
-    const draft = publishNiche({ sells: true, niche: "courses" });
-    expect(draft.visible).toBe(false);
-    await pg.query(
-      "insert into v4.products (bot_id, title, kind, base_price_minor, status, archived_at) values ($1, $2, 'file', 100, 'archived', now())",
-      [A, draft.title],
-    );
-    const hidden = await pg.query(
-      "select 1 from v4.products where bot_id = $1 and title = $2 and status = 'active'",
-      [A, draft.title],
-    );
-    expect(hidden.rows).toHaveLength(0);
-    await pg.query(
-      "update v4.products set status = 'active', archived_at = null where bot_id = $1 and title = $2",
-      [A, draft.title],
-    );
-    const shown = await pg.query(
-      "select 1 from v4.products where bot_id = $1 and title = $2 and status = 'active'",
-      [A, draft.title],
-    );
-    expect(shown.rows).toHaveLength(1);
+  it("дело канала одно; крон tick в расписании", async () => {
     const opened = await openCase(db(), {
       botId: A,
       kind: "channel_down",
