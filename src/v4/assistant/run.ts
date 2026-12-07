@@ -39,6 +39,12 @@ export type AssistantInput = {
   role: AdminRole;
   channel: "telegram" | "panel";
   text: string;
+  /**
+   * Кнопка «Да»/«Нет» под конкретным предложением (098, разбор 21.8): решение
+   * берёт только его. Старая кнопка после нового предложения — «устарело»,
+   * а не подтверждение чужого действия.
+   */
+  proposalId?: number;
   lang: AssistantLang;
   now?: Date;
   budgetMs?: number;
@@ -55,7 +61,7 @@ export type AssistantResult =
       actions: { name: string; ok: boolean }[];
       costMicroUsd: number;
       /** Действие ждёт «Да» (кнопка в Telegram и панели). */
-      confirm?: { action: string };
+      confirm?: { action: string; id?: number };
     }
   | { kind: "parked" }
   | { kind: "no_access" }
@@ -63,6 +69,18 @@ export type AssistantResult =
   | { kind: "model_failed"; text: string };
 
 const T = {
+  stale: {
+    ru: "Это предложение уже неактуально — ничего не сделано. Напишите, что нужно, ещё раз.",
+    kk: "Бұл ұсыныс енді өзекті емес — ештеңе жасалмады. Не керегін қайта жазыңыз.",
+    en: "That proposal is no longer current — nothing was done. Please say what you need again.",
+    uz: "Bu taklif endi dolzarb emas — hech narsa qilinmadi. Nima kerakligini qayta yozing.",
+  },
+  declined: {
+    ru: "Хорошо, не делаю.",
+    kk: "Жарайды, жасамаймын.",
+    en: "OK, I won't do it.",
+    uz: "Yaxshi, qilmayman.",
+  },
   wallet: {
     ru: "ИИ-баланс магазина пуст — помощник не может ответить. Пополните баланс в панели.",
     kk: "Дүкеннің ЖИ балансы бос — көмекші жауап бере алмайды. Балансты панельде толтырыңыз.",
@@ -161,12 +179,19 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
       p_actor: input.actor,
       p_yes: yes,
       ...pNow,
+      ...(input.proposalId !== undefined ? { p_id: input.proposalId } : {}),
     })
   )[0]?.assistant_decide as
     | { id: number; request: string; action: string; input: Record<string, unknown> }
     | null
     | undefined;
   if (yes && decided) return runConfirmed(input, ctx, actions, decided);
+  // Нажата кнопка под предложением, которого уже нет (заменено, истекло, решено):
+  // модель не зовём и чужое действие не подтверждаем.
+  if (input.proposalId !== undefined && !decided)
+    return { kind: "reply", text: T.stale[input.lang], actions: [], costMicroUsd: 0 };
+  if (input.proposalId !== undefined && decided)
+    return { kind: "reply", text: T.declined[input.lang], actions: [], costMicroUsd: 0 };
   const hold = await aiHold(db, {
     botId,
     purpose: "assistant",
@@ -205,6 +230,7 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
     });
     const messages = historyMessages(history, input.text);
     let pending: string | null = null;
+    let pendingId: number | undefined;
     const exec = async (tc: ToolCall): Promise<unknown> => {
       const action = actions.find((a) => a.name === tc.name);
       if (!action) {
@@ -214,7 +240,7 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
       }
       if (action.confirm) {
         // 4 случая «Да»: не выполняем, а предлагаем; выполнит ответ «Да».
-        await db.call("assistant_propose", {
+        const proposed = await db.call("assistant_propose", {
           p_bot_id: botId,
           p_actor: input.actor,
           p_channel: input.channel,
@@ -224,6 +250,8 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
           ...pNow,
         });
         pending = action.name;
+        const pid = Number(proposed[0]?.assistant_propose);
+        pendingId = Number.isFinite(pid) && pid > 0 ? pid : undefined;
         done.push({ name: action.name, ok: false });
         return { ok: false, reason: "needs_confirmation" };
       }
@@ -297,7 +325,7 @@ export async function runAssistant(input: AssistantInput): Promise<AssistantResu
       text,
       actions: done,
       costMicroUsd: cost,
-      ...(pending ? { confirm: { action: pending } } : {}),
+      ...(pending ? { confirm: { action: pending, ...(pendingId ? { id: pendingId } : {}) } } : {}),
     };
   } finally {
     if (holdId !== null)

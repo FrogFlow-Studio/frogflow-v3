@@ -134,13 +134,12 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
       const u = update as { message?: { text?: string }; callback_query?: { data?: string } };
       // Кнопки «Да» / «Нет» под предложением помощника — тот же ответ словом.
-      const tap = u.callback_query?.data;
-      const text =
-        tap === ASSISTANT_YES ? "yes" : tap === ASSISTANT_NO ? "no" : (u.message?.text ?? null);
+      const tap = assistantTap(u.callback_query?.data);
+      const text = tap ? tap.text : (u.message?.text ?? null);
       const lang = String(st.admin_locale ?? "ru");
       // Повтор того же апдейта — ни второй подсказки, ни второго вызова помощника (4.11).
       await sellerOnce(db(botId), botId, String(id), async () => {
-        let confirm = false;
+        let confirm: number | null = null;
         const answer = await sellerChatTurn(db(botId), {
           botId,
           text,
@@ -153,8 +152,9 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
               chat: from,
               owner: String(tenant.ownerTelegramId ?? "") === from,
               modules: tenant.modules ?? {},
+              ...(tap?.id !== undefined ? { proposalId: tap.id } : {}),
             }).then((r) => {
-              confirm = Boolean(r?.confirm);
+              confirm = r?.confirm ?? null;
               return r?.text ?? null;
             }),
         });
@@ -163,7 +163,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
           await sendOnce(send, {
             chatId: from,
             text: answer,
-            buttons: confirm ? assistantButtons(lang) : [],
+            buttons: confirm !== null ? assistantButtons(lang, confirm) : [],
           }).catch((e: unknown) => reportError(e, { where: "v4:seller-chat:send", botId }));
       });
       return { kind: "silent" as const, reason: "seller" };
@@ -245,7 +245,8 @@ async function sellerAssistant(a: {
   chat: string;
   owner: boolean;
   modules: Partial<Record<ModuleKey, boolean>>;
-}): Promise<{ text: string; confirm: boolean } | null> {
+  proposalId?: number;
+}): Promise<{ text: string; confirm: number | null } | null> {
   const { runAssistant } = await import("../assistant/run");
   const { shopMarkupBp } = await import("./adapt");
   const r = await runAssistant({
@@ -260,9 +261,11 @@ async function sellerAssistant(a: {
     text: a.text,
     lang: (["ru", "kk", "en", "uz"] as const).find((l) => l === a.lang) ?? "ru",
     modules: a.modules,
+    ...(a.proposalId !== undefined ? { proposalId: a.proposalId } : {}),
   });
   if (r.kind === "parked" || r.kind === "no_access") return null;
-  return { text: r.text, confirm: r.kind === "reply" && Boolean(r.confirm) };
+  // Номер предложения — в кнопку (098, 21.8); 0 — предложение без номера (старый ответ базы).
+  return { text: r.text, confirm: r.kind === "reply" && r.confirm ? (r.confirm.id ?? 0) : null };
 }
 
 /** Чек в общий бакет payment-proofs. Повтор того же файла перезаписывает ключ, не плодит второй. */
@@ -282,12 +285,21 @@ const YES_NO: Record<string, [string, string]> = {
   uz: ["Ha", "Yo'q"],
 };
 
-function assistantButtons(lang: string) {
+/** Кнопки под предложением помощника несут его номер: старая кнопка не решит новое (21.8). */
+export function assistantButtons(lang: string, id: number) {
   const [yes, no] = YES_NO[lang] ?? YES_NO.ru!;
+  const tail = id > 0 ? `:${id}` : "";
   return [
-    { label: yes, data: ASSISTANT_YES },
-    { label: no, data: ASSISTANT_NO },
+    { label: yes, data: `${ASSISTANT_YES}${tail}` },
+    { label: no, data: `${ASSISTANT_NO}${tail}` },
   ];
+}
+
+/** Нажатие «Да»/«Нет» помощника: слово и номер предложения (если кнопка его несёт). */
+export function assistantTap(data: string | undefined): { text: string; id?: number } | null {
+  const m = /^v4a:(yes|no)(?::(\d{1,15}))?$/.exec(data ?? "");
+  if (!m) return null;
+  return { text: m[1]!, ...(m[2] ? { id: Number(m[2]) } : {}) };
 }
 
 function chatOf(update: unknown): string | null {
