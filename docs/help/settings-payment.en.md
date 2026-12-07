@@ -144,6 +144,8 @@ A form with a .kz address counts only in tenge. If it has a rate set, an order i
 
 Who sees the button. The checkbox «Show «Russian card» only to buyers from Russia» hides it for orders from other payment countries (for example Kazakhstan, who pay their own way); an order without a country keeps the button. The checkbox «Buyers from Russia: only «Russian card»» removes the bank-details transfer button from orders with payment country Russia when the order has the Prodamus button.
 
+The checkbox «Item name in the payment form» puts the name without punctuation plus «Заказ #N» into the form. Without it the form shows only «Заказ #N»: a *.kz form once rejected a name with punctuation («—», dots) with a signature error, so open one payment link after turning it on.
+
 ## Kaspi: ApiPay {#kaspi}
 
 Available with the "Kaspi Pay payments" module. A "Pay with Kaspi" button in the Telegram bot, Instagram and WhatsApp: the buyer pays in the Kaspi app, the money goes to your Kaspi Pay, and the order is confirmed and delivered automatically.

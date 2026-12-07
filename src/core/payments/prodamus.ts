@@ -30,6 +30,7 @@ export const PRODAMUS_KEYS = [
   "prodamus_pay_hint",
   "prodamus_ru_only",
   "prodamus_ru_no_manual",
+  "prodamus_item_name",
 ] as const;
 
 /** Валюта цен, которую пересчитывает курс: тенге. */
@@ -69,7 +70,30 @@ export type ProdamusConfig = {
    * действительно показана.
    */
   ruNoManual?: boolean;
+  /**
+   * Название материала в форме вместо одного «Заказ #N» — только буквы, цифры
+   * и пробелы (prodamusItemTitle). Включает оператор после проверки на живой
+   * форме: «573. Новогодний фотостенд — заказ #4268» форма AATeach 06.12
+   * отвергла «Ошибкой подписи».
+   */
+  itemName?: boolean;
 };
+
+/**
+ * Позиция для формы: названия товаров без знаков препинания (только буквы,
+ * цифры, пробелы; пробелы схлопнуты), до 100 знаков, и «Заказ #N». Пусто —
+ * только «Заказ #N».
+ */
+export function prodamusItemTitle(names: readonly string[], no: number): string {
+  const safe = names
+    .join(" ")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N} ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const cut = safe.length > 100 ? safe.slice(0, 100).trim() : safe;
+  return cut ? `${cut} Заказ #${no}` : `Заказ #${no}`;
+}
 
 /** Страна оплаты России. */
 const RU = "RU";
@@ -139,6 +163,7 @@ export function prodamusConfig(
     payHint: s.prodamus_pay_hint?.trim() || null,
     ruOnly: s.prodamus_ru_only === "true",
     ruNoManual: s.prodamus_ru_no_manual === "true",
+    itemName: s.prodamus_item_name === "true",
   };
 }
 

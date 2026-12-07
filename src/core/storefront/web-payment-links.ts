@@ -120,6 +120,7 @@ export async function webProdamusPaymentUrl(
     currency: order.currency,
     back: page,
     email: order.customer_email,
+    items: (order.order_items ?? []).map((i) => i.name_snapshot),
   });
   return link?.url ?? null;
 }

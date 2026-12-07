@@ -144,6 +144,8 @@ Summa qanday hisoblanadi. Kassa valyutasidagi buyurtma o‘z holicha to‘lanadi
 
 Tugmani kimga koʻrsatish. «Rossiya kartasi» tugmasi faqat Rossiyadan xaridorlarga» belgisi uni boshqa toʻlov mamlakatlari buyurtmalaridan olib tashlaydi (masalan, Qozogʻiston — ular oʻz usulida toʻlaydi); mamlakatsiz buyurtmada tugma qoladi. «Rossiyadan xaridorlarga faqat «Rossiya kartasi»» belgisi «Rossiya» buyurtmalaridan rekvizitlar boʻyicha oʻtkazma tugmasini olib tashlaydi, agar buyurtmada Prodamus tugmasi boʻlsa.
 
+«Toʻlov formasida material nomi» belgisi formaga tinish belgilarisiz nom va «Заказ #N» qoʻyadi. Usiz faqat «Заказ #N»: tinish belgili nomni («—», nuqtalar) *.kz formasi bir marta «Ошибка подписи» bilan rad etgan, shuning uchun yoqqandan keyin bitta toʻlov havolasini oching.
+
 ## Kaspi: ApiPay {#kaspi}
 
 «Kaspi Pay orqali to‘lov» moduli bo‘lganda bor. Telegram-botda, Instagram va WhatsApp’da «Kaspi orqali to‘lash» tugmasi: xaridor Kaspi ilovasida to‘laydi, pul sizning Kaspi Pay’ingizga tushadi, buyurtma o‘zi tasdiqlanadi va topshiriladi.

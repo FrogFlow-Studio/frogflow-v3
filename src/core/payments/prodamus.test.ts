@@ -59,6 +59,7 @@ describe("Продамус", () => {
       payHint: null,
       ruOnly: false,
       ruNoManual: false,
+      itemName: false,
     });
     expect(prodamusConfig({ ...s, prodamus_pay_hint: "  Укажите телефон  " }, true)).toMatchObject({
       payHint: "Укажите телефон",
