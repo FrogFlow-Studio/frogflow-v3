@@ -138,7 +138,8 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
-    return text ? `${T.sellerSays[lang]}: ${text}` : null;
+    // Номер заказа в начале (099, 16.3): с двумя заказами покупатель видит, о каком речь.
+    return text ? `${T.sellerSays[lang]}${orderNo}: ${text}` : null;
   }
   if (n.kind === "tracking") {
     const t = trackingOf(n.params);
