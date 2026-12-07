@@ -155,12 +155,13 @@ export function earlierUndone(lessons: BuyerLesson[], lesson: BuyerLesson): bool
   return lessons.some((l) => l.course === lesson.course && l.position < lesson.position && !l.done);
 }
 
-export function lessonAheadCard(lang: CardLang): ShopCard {
-  return {
-    screen: "lesson",
-    text: AHEAD[lang],
-    buttons: [{ label: ALL[lang], data: "lessons" }],
-  };
+/**
+ * Подсказка над уроком, открытым по дате раньше предыдущего (разбор 17.1). Как в
+ * v3 (режимы «все сразу» и «по дням»): дату решает продавец, цепочки нет —
+ * урок открывается, покупателю только напоминание.
+ */
+export function lessonAheadNote(lang: CardLang): string {
+  return AHEAD[lang];
 }
 
 /** Текст урока не влезает в одно сообщение канала (разбор 06.12, 17.2). */

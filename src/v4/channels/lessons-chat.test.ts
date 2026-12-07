@@ -129,11 +129,11 @@ describe("уроки в боте", () => {
     expect(list.buttons[0]!.data).toBe(`lesson:${L[1]}`);
   });
 
-  it("урок впереди без предыдущего не открывается", async () => {
+  it("урок, открытый по дате, открывается и при неотмеченном предыдущем — с напоминанием (17.1)", async () => {
     const c = await card("9104", { kind: "button", data: `lesson:${L[1]}` });
-    expect(c.text).toContain("Сначала пройдите предыдущий урок");
-    expect(c.text).not.toContain("Урок открыт");
-    expect(c.buttons.map((b) => b.data)).toEqual(["lessons"]);
+    expect(c.text).toContain("Урок открыт");
+    expect(c.text).toContain("Предыдущий урок ещё не отмечен");
+    expect(c.buttons.map((b) => b.data)).toContain(`ldone:${L[1]}`);
     await card("9104", { kind: "button", data: `ldone:${L[1]}` });
     expect(
       (
@@ -144,7 +144,7 @@ describe("уроки в боте", () => {
           [L[1]],
         )
       ).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   });
 
   it("урок без текста и ссылки — «пришлёт продавец»", async () => {
@@ -218,7 +218,8 @@ describe("уроки в боте", () => {
       tap: { kind: "text", text: "4" },
     });
     if (fourth.delivery?.op !== "send") throw new Error("нет четвёртого");
-    expect(fourth.delivery.card.text).toContain("Сначала пройдите предыдущий урок");
+    expect(fourth.delivery.card.text).toContain("Урок открыт");
+    expect(fourth.delivery.card.text).toContain("Предыдущий урок ещё не отмечен");
   });
 
   it("Direct: на казахском, не больше трёх кнопок, длинный текст обрезан", async () => {

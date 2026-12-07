@@ -69,7 +69,7 @@ import {
   completeFromChat,
   earlierUndone,
   isLessonsWord,
-  lessonAheadCard,
+  lessonAheadNote,
   lessonChatCard,
   lessonCut,
   lessonMarked,
@@ -1097,9 +1097,12 @@ async function lessonsTurn(
     );
   let lessons = await lessonsOf(db, input.botId, buyerId);
   let lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
-  if (lesson?.open && earlierUndone(lessons, lesson))
-    return show(input.channel, memory, lessonAheadCard(lang));
-  let note: string | undefined;
+  // Открытый по дате урок открывается и при неотмеченном предыдущем (17.1, как v3):
+  // раньше покупатель упирался в «сначала предыдущий», хотя продавец открыл дату сам.
+  let note: string | undefined =
+    lesson?.open && action.kind !== "done" && earlierUndone(lessons, lesson)
+      ? lessonAheadNote(lang)
+      : undefined;
   if (action.kind === "done") {
     const r = await completeFromChat(db, {
       botId: input.botId,

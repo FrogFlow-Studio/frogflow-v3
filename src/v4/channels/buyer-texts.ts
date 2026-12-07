@@ -376,10 +376,10 @@ export const LESSON_CHAT_TEXTS = {
     uz: "Dars ochildi",
   } satisfies L,
   AHEAD: {
-    ru: "Сначала пройдите предыдущий урок. Этот пока закрыт.",
-    kk: "Алдымен алдыңғы сабақты өтіңіз. Бұл әзірге жабық.",
-    en: "Finish the previous lesson first. This one stays closed.",
-    uz: "Avval oldingi darsni o'ting. Bu hozircha yopiq.",
+    ru: "Предыдущий урок ещё не отмечен — к нему можно вернуться в списке уроков.",
+    kk: "Алдыңғы сабақ әлі белгіленбеген — оған сабақтар тізімінен қайта оралуға болады.",
+    en: "The previous lesson isn't marked yet — you can go back to it from the lesson list.",
+    uz: "Oldingi dars hali belgilanmagan — unga darslar ro'yxatidan qaytish mumkin.",
   } satisfies L,
   NO_TEXT: {
     ru: "Материал урока пришлёт продавец.",
