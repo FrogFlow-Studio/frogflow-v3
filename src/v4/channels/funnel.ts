@@ -157,9 +157,10 @@ export function stepAction(input: {
     if (input.button === expect) {
       const goto = Number(step.payload.goto ?? input.index + 1);
       const next = input.steps.findIndex((s) => s.position === goto);
+      // Нет шага с таким номером — идём дальше по порядку, а не молча в конец (15.2).
       return stepAction({
         ...input,
-        index: next === -1 ? input.steps.length : next,
+        index: next === -1 ? input.index + 1 : next,
         button: undefined,
       });
     }
@@ -168,18 +169,66 @@ export function stepAction(input: {
   return { type: "card", step };
 }
 
-/** Карточка, затем пауза, затем ещё карточка. Иначе крону нечего слать. */
-export function waitAfterCard(funnel: Funnel): { hours: number; productId: string } | null {
-  const cardAt = funnel.steps.findIndex((s) => s.kind === "card");
-  if (cardAt < 0) return null;
-  const wait = funnel.steps[cardAt + 1];
-  const next = funnel.steps[cardAt + 2];
-  if (!wait || wait.kind !== "wait" || !next || next.kind !== "card") return null;
-  const productId = typeof next.payload.productId === "string" ? next.payload.productId : "";
-  if (!productId) return null;
-  const hours = Number(wait.payload.hours ?? 0);
-  if (!Number.isFinite(hours) || hours < 0) return null;
-  return { hours, productId };
+/**
+ * Проход воронки от шага index (разбор 15.1): дела продавцу по пути открываются,
+ * первая карточка уходит, а следующий шаг после неё (с паузой или без) ставится
+ * заданием. Пауза до первой карточки — тоже задание, каталог вместо неё не шлём.
+ * Ветка без нажатой кнопки идёт дальше по порядку.
+ */
+export type FunnelWalk = {
+  /** Сколько шагов «дело продавцу» встретилось до карточки (или до конца). */
+  cases: number;
+  /** Карточка товара; null — карточки сейчас нет. */
+  productId: string | null;
+  /** Индекс шага карточки (для ключа отправки). */
+  cardIndex: number | null;
+  /** Что дальше: через сколько часов и с какого шага. null — воронка кончилась. */
+  next: { hours: number; index: number } | null;
+};
+
+const WALK_LIMIT = 50;
+
+export function walkFunnel(steps: FunnelStep[], index: number): FunnelWalk {
+  let cases = 0;
+  let i = index;
+  for (let n = 0; n < WALK_LIMIT && i < steps.length; n += 1) {
+    const step = steps[i]!;
+    if (step.kind === "case") {
+      cases += 1;
+      i += 1;
+    } else if (step.kind === "wait") {
+      return {
+        cases,
+        productId: null,
+        cardIndex: null,
+        next: { hours: hoursOf(step), index: i + 1 },
+      };
+    } else if (step.kind === "branch") {
+      i += 1;
+    } else {
+      const productId = typeof step.payload.productId === "string" ? step.payload.productId : "";
+      if (!productId) {
+        i += 1;
+        continue;
+      }
+      return { cases, productId, cardIndex: i, next: after(steps, i + 1) };
+    }
+  }
+  return { cases, productId: null, cardIndex: null, next: null };
+}
+
+function hoursOf(step: FunnelStep): number {
+  const hours = Number(step.payload.hours ?? 0);
+  return Number.isFinite(hours) && hours >= 0 ? Math.min(hours, 24 * 90) : 0;
+}
+
+function after(steps: FunnelStep[], index: number): FunnelWalk["next"] {
+  if (index >= steps.length) return null;
+  const step = steps[index]!;
+  if (step.kind === "wait") {
+    return index + 1 < steps.length ? { hours: hoursOf(step), index: index + 1 } : null;
+  }
+  return { hours: 0, index };
 }
 
 const STEP_LABEL: Record<StepKind, Record<CardLang, string>> = {
