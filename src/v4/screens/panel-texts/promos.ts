@@ -75,10 +75,10 @@ export const PROMOS = {
     uz: "Bunday kod allaqachon bor",
   },
   promoBad: {
-    ru: "Код — 3–32 латинские буквы или цифры; процент — от 1 до 100",
-    kk: "Код — 3–32 латын әрпі немесе сан; пайыз — 1-ден 100-ге дейін",
-    en: "Code: 3–32 Latin letters or digits; percent: 1 to 100",
-    uz: "Kod — 3–32 lotin harfi yoki raqam; foiz — 1 dan 100 gacha",
+    ru: "Код — 3–32 буквы или цифры, без пробелов; процент — от 1 до 100",
+    kk: "Код — 3–32 әріп немесе сан, бос орынсыз; пайыз — 1-ден 100-ге дейін",
+    en: "Code: 3–32 letters or digits, no spaces; percent: 1 to 100",
+    uz: "Kod — 3–32 harf yoki raqam, bo'shliqsiz; foiz — 1 dan 100 gacha",
   },
   promoUsed: {
     ru: "Использован",

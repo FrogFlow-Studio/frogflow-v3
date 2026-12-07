@@ -795,9 +795,16 @@ async function typedPromo(
   const coupons = moduleOn(mods, "coupons");
   const gifts = moduleOn(mods, "gift_certificates");
   if (!coupons && !gifts) return null;
-  if (!memory.orderId || !normalizePromoCode(text)) return null;
+  // Код — одно «слово» без пробелов. Промокод — по своим правилам букв, сертификат —
+  // любой код, который выдал продавец.
+  const word = text.trim();
+  if (!memory.orderId || !word || /\s/.test(word) || word.length > 64) return null;
   let refused: PromoRefusal = "not_found";
-  if (coupons && (asked || (await orderPromo(db, botId, memory.orderId)).can)) {
+  if (
+    coupons &&
+    normalizePromoCode(word) &&
+    (asked || (await orderPromo(db, botId, memory.orderId)).can)
+  ) {
     const r = await applyPromo(db, { botId, orderId: memory.orderId, code: text, by: channel });
     if (r.ok) return orderFace(db, botId, channel, memory, mods);
     refused = r.reason;

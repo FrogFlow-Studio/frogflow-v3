@@ -93,10 +93,12 @@ afterAll(async () => {
 });
 
 describe("код промокода", () => {
-  it("верхний регистр, без пробелов по краям; кириллица и короткий — нет", () => {
+  it("верхний регистр, без пробелов по краям; кириллица — да (102), короткий — нет", () => {
     expect(normalizePromoCode("  vesna10 ")).toBe("VESNA10");
     expect(normalizePromoCode("ab")).toBeNull();
-    expect(normalizePromoCode("весна")).toBeNull();
+    expect(normalizePromoCode("весна")).toBe("ВЕСНА");
+    expect(normalizePromoCode("жаңа-жыл")).toBe("ЖАҢА-ЖЫЛ");
+    expect(normalizePromoCode("😀😀😀")).toBeNull();
     expect(normalizePromoCode("two words")).toBeNull();
   });
 

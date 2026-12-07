@@ -156,6 +156,7 @@ describe("вторая опись переноса", () => {
         promo({ code: "OLD", validUntil: "2026-11-01T00:00:00Z" }),
         promo({ code: "USED", maxUses: 3, usedCount: 3 }),
         promo({ code: "ВЕСНА" }),
+        promo({ code: "ЛЕТО 2026" }),
       ],
       students: [],
       vip: [],
@@ -163,22 +164,24 @@ describe("вторая опись переноса", () => {
       cabinetFiles: [],
     };
     const plan = planShopCarry(snap, now).filter((l) => l.area === "promos");
+    // Кириллический код v3 переходит (102, 24.2); код с пробелом — нет.
     expect(plan.filter((l) => l.action === "carry").map((l) => l.item)).toEqual([
       "SPRING10",
       "MINUS500",
+      "ВЕСНА",
     ]);
     expect(plan.find((l) => l.item === "OFF")!.reason).toContain("выключен");
     expect(plan.find((l) => l.item === "OLD")!.reason).toContain("срок");
     expect(plan.find((l) => l.item === "USED")!.reason).toContain("исчерпаны");
-    expect(plan.find((l) => l.item === "ВЕСНА")!.reason).toContain("латиница");
+    expect(plan.find((l) => l.item === "ЛЕТО 2026")!.reason).toContain("без пробелов");
 
     const first = await applyShopCarry(svc(), A, snap, now);
     const second = await applyShopCarry(svc(), A, snap, now);
-    expect(first.carried).toBe(2);
+    expect(first.carried).toBe(3);
     expect(second.carried).toBe(0);
     expect(
       second.checks.filter((l) => l.area === "promos" && l.reason.includes("уже есть")),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     const rows = await pg.query<{
       code: string;
       kind: string;
@@ -191,8 +194,9 @@ describe("вторая опись переноса", () => {
       "select code, kind, value::text, currency, max_uses, once_per_buyer, expires_at from v4.promo_codes where bot_id = $1 order by code",
       [A],
     );
-    expect(rows.rows).toHaveLength(2);
-    const [minus, spring] = rows.rows;
+    expect(rows.rows).toHaveLength(3);
+    const [minus, spring, vesna] = rows.rows;
+    expect(vesna).toMatchObject({ code: "ВЕСНА", kind: "percent" });
     expect(minus).toMatchObject({
       code: "MINUS500",
       kind: "fixed",

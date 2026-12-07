@@ -160,6 +160,26 @@ describe("слова покупателя без модели: промокод 
     expect(c.calls.some((m) => m.text.includes("Промокод вводится"))).toBe(false);
   });
 
+  it("промокод кириллицей, как в v3 (24.2, 102)", async () => {
+    const p = await createPromo(db(), {
+      botId: A,
+      code: "весна10",
+      kind: "percent",
+      value: 10,
+      currency: null,
+      maxUses: null,
+      oncePerBuyer: false,
+      expiresAt: null,
+      by: "seller",
+    });
+    expect(p.ok).toBe(true);
+    const c = chat("telegram", "tg-cyr");
+    await toOrder(c);
+    await c.tap({ kind: "button", data: "promo" });
+    await c.tap({ kind: "text", text: "Весна10" });
+    expect(c.last().text).toContain("Промокод ВЕСНА10: −500.00 KZT");
+  });
+
   it("код подарочного сертификата в поле промокода — сумма к оплате меньше (18.2, 100)", async () => {
     await issueGift(db(), {
       botId: A,
