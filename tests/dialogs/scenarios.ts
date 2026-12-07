@@ -333,6 +333,8 @@ export interface Expect {
   modelImages?: number[];
   /** Консультант по прайсу: это было в сообщении, которое видела модель (с пометками). */
   modelSees?: Says[];
+  /** Консультант по прайсу: этого в сообщениях модели не было (лишняя статья, пометка). */
+  modelNotSees?: Says[];
   /** Заказы после реплики: id → подмножество полей строки orders. */
   orders?: Record<number, Record<string, unknown>>;
   /** Сколько заказов в базе после реплики (второй заказ на тот же товар — поломка). */
@@ -2845,6 +2847,62 @@ export const SCENARIOS: Scenario[] = [
           count: 1,
           paused: false,
         },
+      },
+    ],
+  },
+  {
+    id: "pricelist-price-question-no-delivery-article-ig-ru",
+    title:
+      "«А сколько стоит?» после фото комплекта — модели не подкладывают статью о доставке СДЭК, вопрос о цене товара",
+    origin:
+      "BOVI 07.12 13:54, goat.7301277: «А сколько стоит?» — бот ответил ценой доставки СДЭК в Москву: у статьи тег «сколько стоит доставка»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Подскажите, какой размер комплекта вам нужен, назову точную цену.")],
+    },
+    arrange: (r) => {
+      r.db.tables.app_settings!.push({
+        key: "consultant_knowledge_json",
+        value: JSON.stringify([
+          {
+            ...BOVI_CDEK_ARTICLE,
+            tags: [...BOVI_CDEK_ARTICLE.tags, "сколько стоит доставка", "доставка в москву"],
+          },
+        ]),
+      });
+    },
+    steps: [
+      {
+        say: { text: "А сколько стоит?" },
+        expect: { says: ["назову точную цену"], modelNotSees: ["7 797", "СДЭК"], count: 1 },
+      },
+    ],
+  },
+  {
+    id: "pricelist-reply-rate-limited-queued-ig-ru",
+    title:
+      "ответ консультанта упёрся в лимит Zernio — ответ в очереди на отправку, продавцу не пишем «мог и дойти»",
+    origin:
+      "BOVI 07.12 13:54, goat.7301277: «Нет. Сколько стоит комплект?» — 429 ключа Zernio, ответ потерян, продавцу «канал не подтвердил, ответ мог и дойти»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    rateLimited: true,
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Подскажите, какой размер комплекта вам нужен, назову точную цену.")],
+    },
+    steps: [
+      {
+        say: { text: "Сколько стоит комплект?" },
+        expect: { sellerNotices: 0, customerQueued: 1, paused: false },
       },
     ],
   },

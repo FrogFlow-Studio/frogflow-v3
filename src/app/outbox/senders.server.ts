@@ -16,14 +16,17 @@ import { zernioOutboxSender } from "@/channels/zernio/outbox.server";
  * админке: выдача продолжается с невыданных позиций, уже выданный заказ —
  * успех.
  */
-export function outboxSender(): OutboxSender {
-  const zernio = zernioOutboxSender();
+export function outboxSender(zernio: OutboxSender = zernioOutboxSender()): OutboxSender {
   return async (ctx, msg) => {
     if (msg.kind === "deliver_order") {
       if (!msg.orderId) return { ok: false, error: "нет номера заказа" };
       const { runOrderAction } = await import("@/app/admin/admin.server");
       const r = await runOrderAction(ctx, msg.orderId, "confirm", "outbox");
       return r.ok ? { ok: true } : { ok: false, error: r.message };
+    }
+    if (msg.kind === "consultant_reply") {
+      const stale = await consultantReplyStale(ctx, msg);
+      if (stale) return { ok: false, error: stale, permanent: true };
     }
     switch (msg.target.channel) {
       case "telegram":
@@ -42,7 +45,64 @@ export function outboxSender(): OutboxSender {
 
 /** Крон (раз в минуту, вместе с рассылками): повторы исходящих одного клиента. */
 export async function runOutbox(tenant: Tenant): Promise<ProcessResult | { skipped: string }> {
-  return processOutbox(tenantContext(tenant), outboxSender(), undefined, payCardGaveUp);
+  return processOutbox(tenantContext(tenant), outboxSender(), undefined, outboxGaveUp);
+}
+
+/** Попытки кончились: продавцу — по виду сообщения (карточка оплаты, ответ консультанта). */
+export async function outboxGaveUp(
+  ctx: TenantContext,
+  row: OutboxRow,
+  error: string,
+): Promise<void> {
+  if (row.kind === "consultant_reply") return consultantReplyGaveUp(ctx, row, error);
+  return payCardGaveUp(ctx, row, error);
+}
+
+/** Пометка «устарел» в ошибке строки: по ней карточка продавцу говорит «ждал и не ушёл». */
+const STALE_MARK = "Ответ устарел";
+
+/**
+ * Отложенный ответ консультанта ещё уместен? Не уместен, если прошло больше
+ * 15 минут или покупатель с тех пор написал снова (новый ответ бота уже
+ * в пути): старый ответ невпопад хуже, чем никакого. Не удалось проверить —
+ * не шлём: продавец получит карточку и ответит сам.
+ */
+export async function consultantReplyStale(
+  ctx: TenantContext,
+  msg: { target: OutboxRow["target"]; meta?: Record<string, string | number> },
+  now: Date = new Date(),
+): Promise<string | null> {
+  const { CONSULTANT_REPLY_FRESH_MS } = await import("@/channels/zernio/handle-message");
+  const since = Date.parse(String(msg.meta?.since ?? ""));
+  if (!Number.isFinite(since) || now.getTime() - since > CONSULTANT_REPLY_FRESH_MS)
+    return `${STALE_MARK}: прошло больше 15 минут`;
+  if (msg.target.channel !== "zernio") return null;
+  const { count, error } = await ctx.db
+    .from("consultant_message_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("bot_id", ctx.tenant.id)
+    .eq("conversation_id", msg.target.conversationId)
+    .gt("received_at", new Date(since).toISOString());
+  if (error) return `${STALE_MARK}: не удалось проверить переписку`;
+  return (count ?? 0) > 0 ? `${STALE_MARK}: покупатель написал снова` : null;
+}
+
+/** Отложенный ответ консультанта так и не ушёл: продавцу вопрос и ответ, чтобы ответил сам. */
+export async function consultantReplyGaveUp(
+  ctx: TenantContext,
+  row: OutboxRow,
+  error: string,
+): Promise<void> {
+  if (row.target.channel !== "zernio") return;
+  const { sendReplyNotSentNotice } = await import("@/channels/zernio/handle-message");
+  await sendReplyNotSentNotice(ctx, {
+    platform: row.target.platform,
+    who: String(row.meta?.who ?? "покупатель"),
+    username: row.meta?.username ? String(row.meta.username) : null,
+    question: String(row.meta?.question ?? ""),
+    reply: row.text ?? "",
+    why: error.startsWith(STALE_MARK) ? "late" : "limited",
+  });
 }
 
 /**

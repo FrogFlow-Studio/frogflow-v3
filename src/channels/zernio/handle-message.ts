@@ -850,6 +850,20 @@ export async function handleZernioMessage(
     console.warn(`[zernio] фото карточки не принято ${customer.userKey}: ${sent.error}`);
     sent = await sendReply(null);
   }
+  // Лимит Zernio (429): ответ заведомо не принят. Не теряем его и не пишем
+  // продавцу «мог и дойти» — в очередь исходящих, дошлётся через минуту-другую,
+  // если покупатель за это время не написал снова (app/outbox, BOVI 07.12).
+  const queued =
+    !sent.ok && classifyZernioFailure(sent.failure) === "rate_limited"
+      ? await queueConsultantReply(ctx, customer, m, {
+          question: text,
+          reply: outboundReply,
+          ...(buyButton && buttonWithText ? { buttons: [buyButton] } : {}),
+          ...(cardPhoto ? { attachmentUrl: cardPhoto } : {}),
+          error: sent.error ?? "лимит отправки",
+          retryAfterSec: sent.failure?.retryAfterSec ?? 60,
+        })
+      : false;
   // Длинный ответ: кнопка — следующим коротким сообщением, только если ответ подтверждён.
   if (sent.ok && buyButton && !buttonWithText) {
     const lead = await transport
@@ -881,7 +895,7 @@ export async function handleZernioMessage(
       : {
           status: "terminal_failed" as const,
           errorCode: [
-            !sent.ok ? "send_failed" : "",
+            !sent.ok ? (queued ? "send_queued" : "send_failed") : "",
             mediaFailures.length
               ? mediaFailures.some((failure) => failure.ambiguous)
                 ? "media_send_ambiguous"
@@ -892,13 +906,17 @@ export async function handleZernioMessage(
             .join("+"),
         }),
   });
+  if (!sent.ok && queued && !handoff) return { status: "failed", note: `в очереди: ${sent.error}` };
   if (!sent.ok) {
     // Ответ мог и дойти (обрыв, тайм-аут, 5xx): не повторяем и не шлём иначе.
     // Продавцу — карточка передачи с пометкой (пауза этого хода — из-за передачи,
     // и о ней продавец теперь знает) или короткое «ответ не ушёл»: без передачи
     // пауза не ставится, следующий вопрос бот примет как обычно.
     if (handoff) await notifyHandoff(ctx, customer, m, handoff, { replyNotSent: true });
-    else await notifyReplyNotSent(ctx, customer, m, text, outboundReply);
+    else
+      await notifyReplyNotSent(ctx, customer, m, text, outboundReply, {
+        limited: classifyZernioFailure(sent.failure) === "rate_limited",
+      });
     return { status: "failed", note: sent.error };
   }
 
@@ -1247,21 +1265,100 @@ async function notifyReplyNotSent(
   m: ParsedMessage,
   question: string,
   reply: string,
+  opts: { limited?: boolean } = {},
 ) {
+  const who = customer.firstName || (customer.username ? `@${customer.username}` : m.senderId);
+  await sendReplyNotSentNotice(ctx, {
+    platform: m.platform,
+    who,
+    username: customer.username ?? null,
+    question,
+    reply,
+    why: opts.limited ? "limited" : "unknown",
+  });
+}
+
+/**
+ * Карточка продавцу «ответ консультанта не ушёл»: вопрос, ответ бота и
+ * почему — обрыв (мог дойти), лимит (не принят) или ответ ждал в очереди и
+ * устарел. Её же шлёт очередь исходящих, когда отложенный ответ не ушёл.
+ */
+export async function sendReplyNotSentNotice(
+  ctx: TenantContext,
+  n: {
+    platform: ParsedMessage["platform"];
+    who: string;
+    username: string | null;
+    question: string;
+    reply: string;
+    why: import("@/core/consultant/messages").ReplyNotSentWhy;
+  },
+): Promise<void> {
   const { sellerLocaleSafe } = await import("@/core/ai/seller-text");
   const { botAnsweredLabel, questionLabel, replyNotSentHint, replyNotSentTitle } =
     await import("@/core/consultant/messages");
   const l = await sellerLocaleSafe(ctx);
-  const who = customer.firstName || (customer.username ? `@${customer.username}` : m.senderId);
   const lines = [
     replyNotSentTitle(l),
-    `${PLATFORM_LABEL[m.platform]} · 👤 ${escapeHtml(who)}${customer.username ? ` · @${escapeHtml(customer.username)}` : ""}`,
-    `💬 ${questionLabel(l)}: ${escapeHtml(question.slice(0, 500))}`,
-    `🤖 ${botAnsweredLabel(l)}: ${escapeHtml(reply.slice(0, 700))}`,
+    `${PLATFORM_LABEL[n.platform]} · 👤 ${escapeHtml(n.who)}${n.username ? ` · @${escapeHtml(n.username)}` : ""}`,
+    `💬 ${questionLabel(l)}: ${escapeHtml(n.question.slice(0, 500))}`,
+    `🤖 ${botAnsweredLabel(l)}: ${escapeHtml(n.reply.slice(0, 700))}`,
     "",
-    replyNotSentHint(l),
+    replyNotSentHint(l, n.why),
   ];
   await notifyAdminsHtml(ctx, lines.join("\n"), { kind: "question" }).catch(() => 0);
+}
+
+/** Сколько отложенный ответ консультанта ещё уместен: позже покупатель его уже не ждёт. */
+export const CONSULTANT_REPLY_FRESH_MS = 15 * 60_000;
+
+/**
+ * Ответ консультанта не принят из-за лимита — в очередь исходящих (kind
+ * consultant_reply). Очередь ждёт Retry-After; перед отправкой проверяет,
+ * что ответ не устарел и покупатель не написал снова (app/outbox). Не
+ * удалось поставить — false, и продавец получит обычную карточку.
+ */
+async function queueConsultantReply(
+  ctx: TenantContext,
+  customer: Customer,
+  m: ParsedMessage,
+  q: {
+    question: string;
+    reply: string;
+    buttons?: import("@/core/outbox/outbox").OutboxButton[];
+    attachmentUrl?: string;
+    error: string;
+    retryAfterSec: number;
+  },
+): Promise<boolean> {
+  if (!m.conversationId || !m.accountId) return false;
+  const { enqueueOutbox } = await import("@/core/outbox/outbox");
+  const id = await enqueueOutbox(
+    ctx,
+    {
+      kind: "consultant_reply",
+      target: {
+        channel: "zernio",
+        conversationId: m.conversationId,
+        accountId: m.accountId,
+        platform: m.platform === "whatsapp" ? "whatsapp" : "instagram",
+      },
+      text: q.reply,
+      audience: "customer",
+      ...(q.buttons?.length ? { buttons: q.buttons } : {}),
+      ...(q.attachmentUrl ? { attachmentUrl: q.attachmentUrl } : {}),
+      meta: {
+        since: new Date().toISOString(),
+        question: q.question.slice(0, 500),
+        who: customer.firstName || (customer.username ? `@${customer.username}` : m.senderId),
+        username: customer.username ?? "",
+      },
+    },
+    { error: q.error, retryAfterSec: q.retryAfterSec },
+  ).catch(() => null);
+  if (!id) return false;
+  console.warn(`[zernio] ответ ${customer.userKey} в очереди после лимита: ${q.error}`);
+  return true;
 }
 
 /** Отписка или возврат в Direct/WhatsApp: флаг и короткое подтверждение. */

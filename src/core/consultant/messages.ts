@@ -201,6 +201,23 @@ const REPLY_NOT_SENT_HINT: Record<Locale, string> = {
   uz: "Kanal yuborilganini tasdiqlamadi (uzilish yoki xato). Bot qayta yubormaydi: javob yetib borgan bo‘lishi ham mumkin. Yozishmani tekshiring va o‘zingiz javob bering.",
 };
 
+const REPLY_NOT_SENT_LIMITED: Record<Locale, string> = {
+  ru: "Сервис отправки сообщений перегружен (лимит запросов в минуту): ответ не принят и до покупателя не дошёл. Ответьте сами.",
+  kk: "Хабар жіберу қызметі шамадан тыс жүктелген (минуттағы сұрау шегі): жауап қабылданбады, сатып алушыға жетпеді. Өзіңіз жауап беріңіз.",
+  en: "The message sending service is overloaded (requests-per-minute limit): the reply was not accepted and did not reach the customer. Reply yourself.",
+  uz: "Xabar yuborish xizmati haddan tashqari band (daqiqadagi so‘rovlar limiti): javob qabul qilinmadi va xaridorga yetmadi. O‘zingiz javob bering.",
+};
+
+const REPLY_NOT_SENT_LATE: Record<Locale, string> = {
+  ru: "Сервис отправки был перегружен, ответ ждал в очереди и не ушёл: прошло больше 15 минут или покупатель уже написал снова. Проверьте переписку и ответьте сами.",
+  kk: "Жіберу қызметі жүктелген еді, жауап кезекте күтіп, жіберілмеді: 15 минуттан астам уақыт өтті немесе сатып алушы қайта жазды. Хат алмасуды тексеріп, өзіңіз жауап беріңіз.",
+  en: "The sending service was overloaded; the reply waited in the queue and was not sent: more than 15 minutes passed or the customer has written again. Check the conversation and reply yourself.",
+  uz: "Yuborish xizmati band edi, javob navbatda kutdi va yuborilmadi: 15 daqiqadan ko‘proq vaqt o‘tdi yoki xaridor yana yozdi. Yozishmani tekshiring va o‘zingiz javob bering.",
+};
+
+/** Почему ответ не ушёл: обрыв (мог дойти), лимит (не принят), устарел в очереди. */
+export type ReplyNotSentWhy = "unknown" | "limited" | "late";
+
 const QUESTION: Record<Locale, string> = { ru: "Вопрос", kk: "Сұрақ", en: "Question", uz: "Savol" };
 
 const BOT_ANSWERED: Record<Locale, string> = {
@@ -212,7 +229,12 @@ const BOT_ANSWERED: Record<Locale, string> = {
 
 /** Продавцу: ответ консультанта не подтверждён каналом — заголовок и что делать. */
 export const replyNotSentTitle = (locale: Locale): string => REPLY_NOT_SENT[locale];
-export const replyNotSentHint = (locale: Locale): string => REPLY_NOT_SENT_HINT[locale];
+export const replyNotSentHint = (locale: Locale, why: ReplyNotSentWhy = "unknown"): string =>
+  (why === "limited"
+    ? REPLY_NOT_SENT_LIMITED
+    : why === "late"
+      ? REPLY_NOT_SENT_LATE
+      : REPLY_NOT_SENT_HINT)[locale];
 /** Подписи «Вопрос» и «Ответ бота» в уведомлении о неотправленном ответе. */
 export const questionLabel = (locale: Locale): string => QUESTION[locale];
 export const botAnsweredLabel = (locale: Locale): string => BOT_ANSWERED[locale];

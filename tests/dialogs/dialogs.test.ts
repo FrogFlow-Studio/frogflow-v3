@@ -324,6 +324,10 @@ describe("золотые диалоги", () => {
           const seen = modelSeen.calls.map((c) => c.text).join("\n");
           expect(has(seen, x), `${where}: модель не видела «${String(x)}»`).toBe(true);
         }
+        for (const x of e.modelNotSees ?? []) {
+          const seen = modelSeen.calls.map((c) => c.text).join("\n");
+          expect(has(seen, x), `${where}: модель видела «${String(x)}»`).toBe(false);
+        }
         if (e.history) {
           const recent =
             (r.state().consultant as { recent?: Array<{ role: string; text: string }> } | undefined)
