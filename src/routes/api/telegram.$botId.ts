@@ -38,6 +38,17 @@ export const Route = createFileRoute("/api/telegram/$botId")({
         const { laneOf } = await import("@/core/tenant/directory");
         if (tenant && laneOf(tenant.settings.served_by) === "v4") {
           const { dispatchV4Telegram } = await import("@/v4/channels/dispatch.server");
+          // Лимит частоты от одного покупателя — как у v2 (разбор 4.2): спам не бьёт
+          // в ход магазина и базу без потолка; продавцы лимиту не подчиняются.
+          const { telegramInboundAllowed } = await import("@/channels/telegram/inbound-limit");
+          const v4ctx = tenantContext(tenant);
+          const admitted = await telegramInboundAllowed(v4ctx, update as never, async (html) => {
+            const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
+            await runInBackground(async () => {
+              await notifyAdminsHtml(v4ctx, html, { kind: "system" });
+            }, "telegram.flood");
+          });
+          if (!admitted) return new Response("ok");
           try {
             await dispatchV4Telegram(botId, update, tenant);
           } catch (e) {

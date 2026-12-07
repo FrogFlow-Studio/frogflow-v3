@@ -10,11 +10,18 @@ vi.mock("@/config/env", () => ({
 vi.mock("@/channels/telegram/secret", () => ({ verifyTelegramWebhookHeader: () => true }));
 vi.mock("@/lib/background", () => ({ runInBackground: async (t: () => Promise<void>) => t() }));
 vi.mock("@/core/tenant/resolve.server", () => ({
-  resolveTenant: async () => ({ id: "b", settings: { served_by: "v2" } }),
+  resolveTenant: async () => ({ id: "b", settings: { served_by: lane } }),
   tenantContext: (t: unknown) => ({ tenant: t, secrets: { telegramToken: () => "t" } }),
 }));
 vi.mock("@/channels/telegram/dedupe", () => ({ claimTelegramUpdate: async () => true }));
 let allowed = true;
+let lane = "v2";
+const v4Handled: unknown[] = [];
+vi.mock("@/v4/channels/dispatch.server", () => ({
+  dispatchV4Telegram: async (_b: string, u: unknown) => {
+    v4Handled.push(u);
+  },
+}));
 vi.mock("@/channels/telegram/inbound-limit", () => ({
   telegramInboundAllowed: async () => allowed,
 }));
@@ -42,6 +49,8 @@ const call = () =>
 
 beforeEach(() => {
   handled.length = 0;
+  v4Handled.length = 0;
+  lane = "v2";
 });
 
 describe("маршрут Telegram и лимит входящих", () => {
@@ -53,5 +62,16 @@ describe("маршрут Telegram и лимит входящих", () => {
     allowed = true;
     await call();
     expect(handled).toHaveLength(1);
+  });
+
+  it("магазин v4: сверх лимита — 200 без хода магазина; в пределах — ход (4.2)", async () => {
+    lane = "v4";
+    allowed = false;
+    expect((await call()).status).toBe(200);
+    expect(v4Handled).toEqual([]);
+    allowed = true;
+    await call();
+    expect(v4Handled).toHaveLength(1);
+    expect(handled).toEqual([]);
   });
 });

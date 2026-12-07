@@ -121,6 +121,17 @@ export async function intakeZernioEvent(
     // недожитое добирает крон v4 (v4/channels/zernio-queue).
     const { queueV4Zernio } = await import("@/v4/channels/dispatch.server");
     const tenant = found.tenant;
+    // Лимит частоты от одного покупателя — как у v2 (разбор 4.2): спам не бьёт
+    // в ход магазина и базу без потолка. Сверх лимита событие не ставится в очередь.
+    if (payload.event === "message.received") {
+      const ctx = deps.tenantContext(tenant);
+      const verdict = await deps.admit(ctx, payload);
+      if (verdict !== "ok") {
+        if (verdict === "limited_notify")
+          await deps.background(() => deps.notifyFlood(ctx, payload));
+        return { status: 200, body: "ok" };
+      }
+    }
     let queued: { run: () => Promise<void> } | null;
     try {
       queued = await queueV4Zernio(tenant, payload);
