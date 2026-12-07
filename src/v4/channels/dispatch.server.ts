@@ -129,7 +129,32 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     // Продавец пишет боту из своего чата уведомлений: он не покупатель — ни каталога,
     // ни заказа, ни эха его текста. «reply:<дело> текст» уходит покупателю, иначе подсказка.
     const from = chatOf(update);
+    const said = (update as { message?: { text?: string } }).message?.text?.trim() ?? "";
+    // Проверка покупки (4.13): /buyer — чат продавца идёт ходом покупателя до /seller.
+    let asBuyer = false;
     if (from && chats.includes(from)) {
+      const { buyerMode, setBuyerMode } = await import("./shop-hook");
+      const { SELLER_CHAT_TEXTS } = await import("./seller-chat");
+      const mode = said === "/buyer" ? "on" : said === "/seller" ? "off" : null;
+      if (mode) {
+        const { getSettings } = await import("@/core/settings/settings");
+        const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
+        const l = String(st.admin_locale ?? "ru") as keyof typeof SELLER_CHAT_TEXTS.buyerOn;
+        const lang = l in SELLER_CHAT_TEXTS.buyerOn ? l : "ru";
+        await sellerOnce(db(botId), botId, String(id), async () => {
+          await setBuyerMode(db(botId), botId, from, mode === "on");
+          if (send)
+            await sendOnce(send, {
+              chatId: from,
+              text: SELLER_CHAT_TEXTS[mode === "on" ? "buyerOn" : "sellerOn"][lang],
+              buttons: [],
+            }).catch((e: unknown) => reportError(e, { where: "v4:seller-chat:send", botId }));
+        });
+        return { kind: "silent" as const, reason: "seller" };
+      }
+      asBuyer = await buyerMode(db(botId), botId, from);
+    }
+    if (from && chats.includes(from) && !asBuyer) {
       const { getSettings } = await import("@/core/settings/settings");
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
       const u = update as { message?: { text?: string }; callback_query?: { data?: string } };
@@ -207,7 +232,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       model: parkedAgentModel,
       mode: "live",
       walletDb: walletDb(),
-      sellerChatIds: chats,
+      sellerChatIds: asBuyer ? chats.filter((c) => c !== from) : chats,
       ...(api
         ? {
             loadFile: async (fileId: string) =>

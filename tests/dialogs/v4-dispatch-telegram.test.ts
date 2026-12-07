@@ -239,4 +239,22 @@ describe("диалог v4 через вебхук Telegram", () => {
     );
     expect(orders.rows).toEqual([{ state: "paid" }]);
   });
+
+  it("продавец проверяет магазин как покупатель: /buyer — каталог и заказ, /seller — снова продавец (4.13)", async () => {
+    const { dispatchV4Telegram } = await import("@/v4/channels/dispatch.server");
+    const toSeller = () => calls.filter((c) => c.chat === SELLER);
+    await dispatchV4Telegram(BOT, msg(SELLER, "/buyer"), tenant);
+    expect(toSeller().at(-1)!.text).toContain("вы — покупатель");
+    await dispatchV4Telegram(BOT, msg(SELLER, "/start"), tenant);
+    expect(toSeller().at(-1)!.text).toContain("Курс письма");
+    const open = toSeller()
+      .at(-1)!
+      .data.find((d) => d.startsWith("open:"))!;
+    await dispatchV4Telegram(BOT, press(SELLER, open), tenant);
+    expect(toSeller().at(-1)!.text).toContain("9900.00 KZT");
+    await dispatchV4Telegram(BOT, msg(SELLER, "/seller"), tenant);
+    expect(toSeller().at(-1)!.text).toContain("снова продавец");
+    await dispatchV4Telegram(BOT, msg(SELLER, "/start"), tenant);
+    expect(toSeller().at(-1)!.text).toContain("чат уведомлений магазина");
+  });
 });

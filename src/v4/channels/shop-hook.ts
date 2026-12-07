@@ -421,7 +421,40 @@ export function memoryOf(raw: unknown): ShopMemory {
     ...(typeof row.ownedKey === "string" && row.ownedKey.length <= 200
       ? { ownedKey: row.ownedKey }
       : {}),
+    ...(row.asBuyer === true ? { asBuyer: true as const } : {}),
   };
+}
+
+/** Чат продавца в режиме покупателя (/buyer, 4.13)? Только чтение памяти. */
+export async function buyerMode(db: V4Db, botId: string, chatId: string): Promise<boolean> {
+  const { memory } = await loadMemory(db, { botId, channel: "telegram", chatId });
+  return memory.asBuyer === true;
+}
+
+/**
+ * Включить или выключить режим покупателя в чате продавца. Запись с условием на
+ * rev: проигравшая гонку повторяется от свежей памяти (до LOST_RETRIES раз).
+ */
+export async function setBuyerMode(
+  db: V4Db,
+  botId: string,
+  chatId: string,
+  on: boolean,
+): Promise<boolean> {
+  for (let i = 0; i < LOST_RETRIES; i += 1) {
+    const { memory, rev } = await loadMemory(db, { botId, channel: "telegram", chatId });
+    const next: ShopMemory = { ...memory };
+    if (on) next.asBuyer = true;
+    else delete next.asBuyer;
+    const saved = await saveMemory(db, { botId, channel: "telegram", chatId, memory: next, rev });
+    if (saved.state === "saved") return true;
+    // Продавец ещё ни разу не был покупателем: строки разговора нет — заводим.
+    if (saved.state === "missing") {
+      if (!on) return true;
+      await touchBuyer(db, { botId, channel: "telegram", externalId: chatId });
+    }
+  }
+  return false;
 }
 
 type SaveState = "saved" | "lost" | "missing";

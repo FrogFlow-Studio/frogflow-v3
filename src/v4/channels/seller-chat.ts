@@ -33,10 +33,22 @@ export const SELLER_CHAT_TEXTS = {
     uz: "Bu ish allaqachon yopilgan — javob yuborilmadi.",
   },
   hint: {
-    ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, напишите одной строкой: reply:<номер дела> ваш текст (номер — в уведомлении). Все дела — в панели «Сегодня».",
-    kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз (нөмір хабарламада). Барлық істер — «Бүгін» панелінде.",
-    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, write one line: reply:<case number> your text (the number is in the notification). All cases are in the “Today” panel.",
-    uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun bir qatorda yozing: reply:<ish raqami> matningiz (raqam bildirishnomada). Barcha ishlar — «Bugun» panelida.",
+    ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, напишите одной строкой: reply:<номер дела> ваш текст (номер — в уведомлении). Все дела — в панели «Сегодня». Проверить магазин глазами покупателя: /buyer",
+    kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз (нөмір хабарламада). Барлық істер — «Бүгін» панелінде. Дүкенді сатып алушы көзімен тексеру: /buyer",
+    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, write one line: reply:<case number> your text (the number is in the notification). All cases are in the “Today” panel. To check the shop as a buyer: /buyer",
+    uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun bir qatorda yozing: reply:<ish raqami> matningiz (raqam bildirishnomada). Barcha ishlar — «Bugun» panelida. Do'konni xaridor ko'zi bilan tekshirish: /buyer",
+  },
+  buyerOn: {
+    ru: "Теперь в этом чате вы — покупатель: /start откроет магазин, заказы будут настоящими. Вернуться к продавцу: /seller",
+    kk: "Енді бұл чатта сіз — сатып алушысыз: /start дүкенді ашады, тапсырыстар нағыз болады. Сатушыға оралу: /seller",
+    en: "In this chat you are now a buyer: /start opens the shop, orders will be real. Back to seller: /seller",
+    uz: "Endi bu chatda siz xaridorsiz: /start do'konni ochadi, buyurtmalar haqiqiy bo'ladi. Sotuvchiga qaytish: /seller",
+  },
+  sellerOn: {
+    ru: "Вы снова продавец в этом чате. Проверить магазин глазами покупателя: /buyer",
+    kk: "Бұл чатта сіз қайтадан сатушысыз. Дүкенді сатып алушы көзімен тексеру: /buyer",
+    en: "You are the seller in this chat again. To check the shop as a buyer: /buyer",
+    uz: "Bu chatda siz yana sotuvchisiz. Do'konni xaridor ko'zi bilan tekshirish: /buyer",
   },
 } satisfies Record<string, L>;
 
