@@ -148,6 +148,7 @@ import { Route as AdminAuthedWarehouseWriteoffsRouteImport } from './routes/admi
 import { Route as ApiAdminExportKindRouteImport } from './routes/api/admin/export.$kind'
 import { Route as ApiAdminReportsKindRouteImport } from './routes/api/admin/reports.$kind'
 import { Route as ApiImgBotIdSplatRouteImport } from './routes/api/img.$botId.$'
+import { Route as ApiPayBotIdOrderIdRouteImport } from './routes/api/pay.$botId.$orderId'
 import { Route as ApiRobokassaBotIdActionRouteImport } from './routes/api/robokassa.$botId.$action'
 import { Route as ApiTelegramBotIdVipRouteImport } from './routes/api/telegram.$botId.vip'
 import { Route as OperatorAuthedClientsIndexRouteImport } from './routes/operator._authed.clients.index'
@@ -872,6 +873,11 @@ const ApiImgBotIdSplatRoute = ApiImgBotIdSplatRouteImport.update({
   path: '/api/img/$botId/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPayBotIdOrderIdRoute = ApiPayBotIdOrderIdRouteImport.update({
+  id: '/api/pay/$botId/$orderId',
+  path: '/api/pay/$botId/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRobokassaBotIdActionRoute = ApiRobokassaBotIdActionRouteImport.update({
   id: '/api/robokassa/$botId/$action',
   path: '/api/robokassa/$botId/$action',
@@ -1094,6 +1100,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
+  '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
   '/operator/clients/$botId': typeof OperatorAuthedClientsBotIdRoute
@@ -1245,6 +1252,7 @@ export interface FileRoutesByTo {
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
+  '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
   '/operator/clients/$botId': typeof OperatorAuthedClientsBotIdRoute
@@ -1403,6 +1411,7 @@ export interface FileRoutesById {
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
+  '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
   '/operator/_authed/clients/$botId': typeof OperatorAuthedClientsBotIdRoute
@@ -1560,6 +1569,7 @@ export interface FileRouteTypes {
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
     | '/api/img/$botId/$'
+    | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
     | '/operator/clients/$botId'
@@ -1711,6 +1721,7 @@ export interface FileRouteTypes {
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
     | '/api/img/$botId/$'
+    | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
     | '/operator/clients/$botId'
@@ -1868,6 +1879,7 @@ export interface FileRouteTypes {
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
     | '/api/img/$botId/$'
+    | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
     | '/operator/_authed/clients/$botId'
@@ -1927,6 +1939,7 @@ export interface RootRouteChildren {
   ApiAdminExportKindRoute: typeof ApiAdminExportKindRoute
   ApiAdminReportsKindRoute: typeof ApiAdminReportsKindRoute
   ApiImgBotIdSplatRoute: typeof ApiImgBotIdSplatRoute
+  ApiPayBotIdOrderIdRoute: typeof ApiPayBotIdOrderIdRoute
   ApiRobokassaBotIdActionRoute: typeof ApiRobokassaBotIdActionRoute
   SSlugIconSizeRoute: typeof SSlugIconSizeRoute
   SSlugCertCodePdfRoute: typeof SSlugCertCodePdfRoute
@@ -2908,6 +2921,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImgBotIdSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pay/$botId/$orderId': {
+      id: '/api/pay/$botId/$orderId'
+      path: '/api/pay/$botId/$orderId'
+      fullPath: '/api/pay/$botId/$orderId'
+      preLoaderRoute: typeof ApiPayBotIdOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/robokassa/$botId/$action': {
       id: '/api/robokassa/$botId/$action'
       path: '/api/robokassa/$botId/$action'
@@ -3360,6 +3380,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminExportKindRoute: ApiAdminExportKindRoute,
   ApiAdminReportsKindRoute: ApiAdminReportsKindRoute,
   ApiImgBotIdSplatRoute: ApiImgBotIdSplatRoute,
+  ApiPayBotIdOrderIdRoute: ApiPayBotIdOrderIdRoute,
   ApiRobokassaBotIdActionRoute: ApiRobokassaBotIdActionRoute,
   SSlugIconSizeRoute: SSlugIconSizeRoute,
   SSlugCertCodePdfRoute: SSlugCertCodePdfRoute,

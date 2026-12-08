@@ -1240,7 +1240,15 @@ export async function choosePayment(
         ? await rubEquivalent(s.ctx, cfg, { id: order.id, due, currency: order.currency })
         : null,
     );
-    const url = link.url;
+    // Instagram дописывает к ссылке fbclid, и форма Продамуса отвечает «Ошибкой
+    // подписи» (AATeach #4361, #4395, 08.12): в Instagram — через наш адрес,
+    // он хвост отбрасывает и ведёт на ту же чистую ссылку.
+    const url =
+      s.platform === "instagram"
+        ? await (
+            await import("@/core/payments/prodamus-redirect")
+          ).prodamusRedirectUrl(s.ctx, order.id)
+        : link.url;
     const copy = prodamusCopy(s.m, link.currency, order.currency);
     // Форма в тенге, покупатель из России: карта РФ подходит, банк спишет рубли.
     const hint = prodamusHintText(
