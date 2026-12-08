@@ -4073,7 +4073,7 @@ export const SCENARIOS: Scenario[] = [
         say: { text: "А ссылка где?" },
         expect: {
           count: 1,
-          says: ["https://kopilka.proeducation.kz/?do=pay"],
+          says: ["https://app.test/api/pay/"],
           notSays: ["чек"],
           state: { mode: "awaiting_payment" },
         },
@@ -4585,7 +4585,7 @@ export const SCENARIOS: Scenario[] = [
         say: { button: "PAY:pdm" },
         expect: {
           count: 1,
-          says: [(c) => c.prodamusCardHint, "https://kopilka.proeducation.kz/?do=pay"],
+          says: [(c) => c.prodamusCardHint, "https://app.test/api/pay/"],
           state: { mode: "awaiting_payment" },
         },
       },
