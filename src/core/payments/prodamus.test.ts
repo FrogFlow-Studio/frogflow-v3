@@ -223,7 +223,7 @@ describe("Продамус", () => {
       currency: "rub",
       payments_limit: "1",
       urlNotification: "https://app.example/api/prodamus/bot",
-      products: [{ name: "Заказ #11", price: "1500.00", quantity: "1", sku: "42" }],
+      products: [{ name: "Заказ №11", price: "1500.00", quantity: "1", sku: "42" }],
     });
     expect(parseChargeRef(cfg, q.order_id)).toEqual({ orderId: 42, amount: 1500, currency: "RUB" });
     const { signature, ...signed } = q;

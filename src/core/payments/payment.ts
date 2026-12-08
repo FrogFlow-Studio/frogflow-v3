@@ -125,7 +125,7 @@ export async function prodamusOrderUrl(
     // фотостенд — заказ #4268») форма AATeach (*.proeducation.kz) 06.12 отвечала
     // «Ошибка подписи передаваемых данных». Название без знаков — только по
     // галочке prodamus_item_name, после проверки на живой форме.
-    description: cfg.itemName ? prodamusItemTitle(p.items ?? [], p.no) : `Заказ #${p.no}`,
+    description: cfg.itemName ? prodamusItemTitle(p.items ?? [], p.no) : `Заказ №${p.no}`,
     notifyUrl: `${ctx.appUrl}/api/prodamus/${ctx.tenant.id}`,
     successUrl: p.back,
     returnUrl: p.back,

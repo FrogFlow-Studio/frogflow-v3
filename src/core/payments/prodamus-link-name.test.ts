@@ -39,7 +39,7 @@ describe("позиция в ссылке Продамуса", () => {
       back: "https://t.me/bot",
     });
     const q = new URL(link!.url).searchParams;
-    expect(q.get("products[0][name]")).toBe("Заказ #4268");
+    expect(q.get("products[0][name]")).toBe("Заказ №4268");
     expect(q.get("products[0][price]")).toBe("1002.00");
     // Подпись — по тем же значениям, что увидит форма.
     const data: Record<string, unknown> = {};
@@ -79,7 +79,7 @@ describe("позиция в ссылке Продамуса", () => {
       items: ["573. Новогодний  фотостенд — «А4» ", "Ёлка/шар"],
     });
     const q = new URL(link!.url).searchParams;
-    expect(q.get("products[0][name]")).toBe("573 Новогодний фотостенд А4 Ёлка шар Заказ #4268");
+    expect(q.get("products[0][name]")).toBe("573 Новогодний фотостенд А4 Ёлка шар Заказ №4268");
     const data: Record<string, unknown> = {};
     const products: Record<string, string> = {};
     for (const [k, v] of q) {
@@ -92,9 +92,70 @@ describe("позиция в ссылке Продамуса", () => {
   });
 
   it("название: без позиций — только «Заказ #N», длинное — до 100 знаков", () => {
-    expect(prodamusItemTitle([], 7)).toBe("Заказ #7");
-    expect(prodamusItemTitle(["—«»"], 7)).toBe("Заказ #7");
+    expect(prodamusItemTitle([], 7)).toBe("Заказ №7");
+    expect(prodamusItemTitle(["—«»"], 7)).toBe("Заказ №7");
     const long = prodamusItemTitle(["Я".repeat(300)], 7);
-    expect(long).toBe(`${"Я".repeat(100)} Заказ #7`);
+    expect(long).toBe(`${"Я".repeat(100)} Заказ №7`);
   });
+});
+
+/**
+ * AATeach #4391 и #4361, 08.12: у покупательниц из Instagram форма показала
+ * только номер заказа («Некорректно указано количество у 1 товара», сумма 0)
+ * или «Ошибка подписи». Переходник Instagram у части покупателей раскодирует
+ * адрес лишний раз, и «%23» становится «#»: цена, количество, валюта и подпись
+ * уходили в якорь. В названии позиции больше нет «#» и других знаков, которые
+ * ломают адрес после лишнего раскодирования.
+ */
+describe("ссылка Продамуса переживает лишнее раскодирование", () => {
+  const on = prodamusConfig(
+    {
+      prodamus_enabled: "true",
+      prodamus_form_url: "https://aa-teach.proeducation.kz",
+      prodamus_secret_key: "k".repeat(64),
+      prodamus_rate: "3.75",
+      prodamus_item_name: "true",
+    },
+    true,
+  );
+
+  for (const items of [["584. Новогодний фотостенд"], []]) {
+    it(`все поля доходят до формы (${items.length ? "с названием" : "«Заказ №N»"})`, async () => {
+      if (!on.ready) throw new Error("касса не готова");
+      const ctx = {
+        tenant: { id: "0bac1f86-5231-4e57-838d-2faa44d427e7", modules: { prodamus: true } },
+        db: fakeDb(),
+        appUrl: "https://www.frogflow.tech",
+      } as unknown as TenantContext;
+      const link = await prodamusOrderUrl(
+        ctx,
+        { ...on, itemName: items.length > 0 },
+        {
+          orderId: 7438,
+          no: 4391,
+          due: 245,
+          currency: "RUB",
+          back: "https://www.frogflow.tech/s/shop/order/7438?t=abc",
+          items,
+        },
+      );
+      // Как у покупательницы: адрес раскодирован ещё раз, якорь браузер отбрасывает.
+      const once = decodeURIComponent(link!.url);
+      const sent = once.split("#")[0]!;
+      expect(sent).toBe(once);
+      const q = new URL(link!.url).searchParams;
+      const got = new URL(sent.replace(/ /g, "%20")).searchParams;
+      for (const k of [
+        "order_id",
+        "products[0][name]",
+        "products[0][price]",
+        "products[0][quantity]",
+        "currency",
+        "signature",
+      ])
+        expect(got.get(k), k).toBe(q.get(k));
+      expect(q.get("products[0][price]")).toBe("919.00");
+      expect(q.get("products[0][name]")).toContain("Заказ №4391");
+    });
+  }
 });
