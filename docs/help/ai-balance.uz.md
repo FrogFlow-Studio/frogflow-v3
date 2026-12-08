@@ -17,7 +17,7 @@ Yangi do‘konga SI’ga birinchi murojaatda boshlang‘ich $5 beriladi.
 
 Faqat egasi to‘ldiradi.
 
-1. «Summa, $» maydonida 5 dan 500 dollargacha summani ko‘rsating. Maydon ostida — joriy kurs bo‘yicha tengedagi taxminiy summa.
+1. «Summa, $» maydonida 5 dan 500 dollargacha summani ko‘rsating. Maydon ostida — joriy kurs bo‘yicha tengedagi to‘lov summasi: kiritilgan summaga 10 % komissiya qo‘shiladi (uni to‘ldirishda SI yetkazib beruvchisi oladi). Balansga kiritilgan summa tushadi.
 2. «Hisob chiqarish»ni bosing.
 3. «Kaspi’da to‘lash» tugmasi bilan yoki rekvizitlar bo‘yicha o‘tkazma bilan to‘lang.
 4. Chekni o‘z botingizga yuboring. Chek tekshiruvdan o‘tishi bilan balans to‘ldiriladi.

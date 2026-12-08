@@ -120,13 +120,51 @@ beforeEach(async () => {
 });
 
 describe("пополнение ИИ-баланса счётом", () => {
-  it("счёт в тенге по курсу, метка в долларах, владелец получает счёт", async () => {
+  it("счёт в тенге по курсу с комиссией 10 %, метка в долларах без комиссии, владелец получает счёт", async () => {
     const r = await topup.createAiTopup(BOT, 10, "admin:owner");
-    expect(r).toMatchObject({ usd: 10, amount: 5000, currency: "KZT", reused: false });
-    expect(r.note).toBe("Пополнение ИИ-баланса на 10 $");
-    expect(toOwner[0]).toContain("5000 KZT");
+    // 10 $ + 10 % = 11 $ по 500 ₸.
+    expect(r).toMatchObject({
+      usd: 10,
+      feePercent: 10,
+      amount: 5500,
+      currency: "KZT",
+      reused: false,
+    });
+    expect(r.note).toBe("Пополнение ИИ-баланса на 10 $ + комиссия 10 %");
+    expect(toOwner[0]).toContain("5500 KZT");
     const marks = await topup.aiTopupMarks(BOT, [r.invoiceId]);
-    expect(marks.get(r.invoiceId)).toEqual({ usd: 10, kzt: 5000 });
+    expect(marks.get(r.invoiceId)).toEqual({ usd: 10, kzt: 5500, fee: 10 });
+  });
+
+  it("комиссия округляется до центов: 7,77 $ → счёт на 8,55 $", async () => {
+    const r = await topup.createAiTopup(BOT, 7.77, "admin:owner");
+    expect(r).toMatchObject({ usd: 7.77, amount: Math.round(8.55 * 500) });
+  });
+
+  it("старый счёт без комиссии, выставленный до 30.11, не меняется и при оплате зачисляет свою сумму", async () => {
+    const old = await billing.createInvoice(
+      BOT,
+      { amount: 5000, currency: "KZT", note: "Пополнение ИИ-баланса на 10 $" },
+      "admin:owner",
+      {
+        beforeIssue: async (invoiceId) => {
+          base.tables.app_settings!.push({
+            bot_id: BOT,
+            key: `ai_topup:${invoiceId}`,
+            value: JSON.stringify({ usd: 10, kzt: 5000 }),
+          });
+        },
+      },
+    );
+    const again = await topup.createAiTopup(BOT, 10, "admin:owner");
+    expect(again).toMatchObject({
+      invoiceId: old.invoice.id,
+      amount: 5000,
+      feePercent: 0,
+      reused: true,
+    });
+    await billing.confirmInvoice(old.invoice.id, PERIOD, "auto-check");
+    expect(balance()).toBe(15);
   });
 
   it("повторное нажатие — тот же счёт; другая сумма — прежний отменяется", async () => {
@@ -158,7 +196,7 @@ describe("пополнение ИИ-баланса счётом", () => {
     const r = await topup.createAiTopup(BOT, 10, "admin:owner");
     const out = await billing.confirmInvoice(r.invoiceId, PERIOD, "auto-check");
     expect(out).toEqual({ expiresAt: null });
-    // Стартовые 5 $ при первом обращении плюс пополнение.
+    // Стартовые 5 $ при первом обращении плюс пополнение — без комиссии.
     expect(balance()).toBe(15);
     expect(base.tables.subscription_payments).toEqual([]);
     const ledger = base.tables
@@ -167,7 +205,7 @@ describe("пополнение ИИ-баланса счётом", () => {
     expect(ledger.find((e) => e.kind === "topup")).toMatchObject({
       usd: 10,
       invoiceId: r.invoiceId,
-      note: `Счёт ${r.invoiceId.slice(0, 8)} на 5000 ₸`,
+      note: `Счёт ${r.invoiceId.slice(0, 8)} на 5500 ₸`,
     });
     expect(events.at(-1)).toMatchObject({
       payload: { action: "invoice_confirmed", invoice_id: r.invoiceId, ai_topup_usd: 10 },
@@ -193,7 +231,7 @@ describe("пополнение ИИ-баланса счётом", () => {
       payload: {
         action: "ai_topup_failed",
         invoice_id: r.invoiceId,
-        amount: 5000,
+        amount: 5500,
         currency: "KZT",
         usd: 10,
         receipt_op: "QR123456789",
