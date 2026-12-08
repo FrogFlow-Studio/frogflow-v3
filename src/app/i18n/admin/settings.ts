@@ -395,7 +395,7 @@ export const ru = {
     "У заказов со страной оплаты «Россия» кнопки ручного перевода нет — только оплата формой Продамуса. Если форма не настроена или не принимает валюту заказа, перевод по реквизитам остаётся.",
   "settings.prodamus.itemName": "Название материала в форме оплаты",
   "settings.prodamus.itemNameHelp":
-    "Вместо «Заказ #N» форма покажет «573 Новогодний фотостенд Заказ #N»: только буквы, цифры и пробелы. После включения откройте одну ссылку на оплату: если форма пишет «Ошибка подписи», выключите галочку.",
+    "Вместо «Заказ №N» форма покажет «573 Новогодний фотостенд Заказ №N»: только буквы, цифры и пробелы. После включения откройте одну ссылку на оплату: если форма пишет «Ошибка подписи», выключите галочку.",
   "settings.stripe.title": "Иностранная карта: Stripe",
   "settings.stripe.intro":
     "В кабинете Stripe (Developers → Webhooks) добавьте вебхук с событиями checkout.session.completed и checkout.session.async_payment_succeeded на адрес:",
@@ -1030,7 +1030,7 @@ export const kk: SectionDict<typeof ru> = {
     "Төлем елі «Ресей» болатын тапсырыстарда қолмен аудару батырмасы жоқ — тек Продамус формасы арқылы төлем. Форма бапталмаса немесе тапсырыс валютасын қабылдамаса, деректемелер бойынша аударым қалады.",
   "settings.prodamus.itemName": "Төлем формасында материал атауы",
   "settings.prodamus.itemNameHelp":
-    "«Заказ #N» орнына форма «573 Новогодний фотостенд Заказ #N» көрсетеді: тек әріптер, сандар және бос орындар. Қосқаннан кейін бір төлем сілтемесін ашыңыз: форма «Ошибка подписи» деп жазса, белгіні алып тастаңыз.",
+    "«Заказ №N» орнына форма «573 Новогодний фотостенд Заказ №N» көрсетеді: тек әріптер, сандар және бос орындар. Қосқаннан кейін бір төлем сілтемесін ашыңыз: форма «Ошибка подписи» деп жазса, белгіні алып тастаңыз.",
   "settings.stripe.title": "Шетелдік карта: Stripe",
   "settings.stripe.intro":
     "Stripe кабинетінде (Developers → Webhooks) checkout.session.completed және checkout.session.async_payment_succeeded оқиғалары бар вебхук қосыңыз, мекенжайы:",
@@ -1660,7 +1660,7 @@ export const en: SectionDict<typeof ru> = {
     "Orders with payment country Russia get no manual transfer button — only the Prodamus form. If the form isn't set up or doesn't accept the order currency, the transfer stays.",
   "settings.prodamus.itemName": "Item name in the payment form",
   "settings.prodamus.itemNameHelp":
-    "Instead of «Заказ #N» the form shows «573 New Year photo stand Заказ #N»: letters, digits and spaces only. After turning it on, open one payment link: if the form says «Ошибка подписи» (signature error), turn it off.",
+    "Instead of «Заказ №N» the form shows «573 New Year photo stand Заказ №N»: letters, digits and spaces only. After turning it on, open one payment link: if the form says «Ошибка подписи» (signature error), turn it off.",
   "settings.stripe.title": "Foreign cards: Stripe",
   "settings.stripe.intro":
     "In your Stripe dashboard (Developers → Webhooks) add a webhook with the checkout.session.completed and checkout.session.async_payment_succeeded events pointing to:",
@@ -2294,7 +2294,7 @@ export const uz: SectionDict<typeof ru> = {
     "Toʻlov mamlakati «Rossiya» boʻlgan buyurtmalarda qoʻlda oʻtkazma tugmasi yoʻq — faqat Prodamus formasi. Forma sozlanmagan yoki buyurtma valyutasini qabul qilmasa, rekvizitlar boʻyicha oʻtkazma qoladi.",
   "settings.prodamus.itemName": "Toʻlov formasida material nomi",
   "settings.prodamus.itemNameHelp":
-    "«Заказ #N» oʻrniga forma «573 Новогодний фотостенд Заказ #N» koʻrsatadi: faqat harflar, raqamlar va boʻshliqlar. Yoqqandan keyin bitta toʻlov havolasini oching: forma «Ошибка подписи» desa, belgini oʻchiring.",
+    "«Заказ №N» oʻrniga forma «573 Новогодний фотостенд Заказ №N» koʻrsatadi: faqat harflar, raqamlar va boʻshliqlar. Yoqqandan keyin bitta toʻlov havolasini oching: forma «Ошибка подписи» desa, belgini oʻchiring.",
   "settings.stripe.title": "Xorijiy karta: Stripe",
   "settings.stripe.intro":
     "Stripe kabinetida (Developers → Webhooks) checkout.session.completed va checkout.session.async_payment_succeeded hodisalari bilan vebhuk qoʻshing, manzil:",

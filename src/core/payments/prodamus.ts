@@ -81,8 +81,8 @@ export type ProdamusConfig = {
 
 /**
  * Позиция для формы: названия товаров без знаков препинания (только буквы,
- * цифры, пробелы; пробелы схлопнуты), до 100 знаков, и «Заказ #N». Пусто —
- * только «Заказ #N».
+ * цифры, пробелы; пробелы схлопнуты), до 100 знаков, и «Заказ №N». Пусто —
+ * только «Заказ №N».
  */
 export function prodamusItemTitle(names: readonly string[], no: number): string {
   const safe = names
@@ -92,7 +92,7 @@ export function prodamusItemTitle(names: readonly string[], no: number): string 
     .replace(/\s+/g, " ")
     .trim();
   const cut = safe.length > 100 ? safe.slice(0, 100).trim() : safe;
-  return cut ? `${cut} Заказ #${no}` : `Заказ #${no}`;
+  return cut ? `${cut} Заказ №${no}` : `Заказ №${no}`;
 }
 
 /** Страна оплаты России. */
@@ -356,6 +356,23 @@ function phpQuery(data: Record<string, unknown>): string {
   return parts.join("&");
 }
 
+/**
+ * Название позиции для ссылки: без «#», «&», «%», «+» и «?». Instagram открывает
+ * ссылку из кнопки через свой переходник, и у части покупателей адрес
+ * раскодируется лишний раз: «%23» становится «#», и всё после него — цена,
+ * количество, валюта, подпись — уходит в «якорь» и до формы не доходит
+ * (AATeach #4391, 08.12: в форме только номер заказа, «Некорректно указано
+ * количество у 1 товара», сумма 0; #4361 — «Ошибка подписи»). «#» — на «№».
+ */
+export function prodamusLinkName(raw: string): string {
+  return raw
+    .replace(/#/g, "№")
+    .replace(/[&%+?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 250);
+}
+
 /** Сумма для формы: до копеек, без хвостовых нулей не обрезаем — «1500.00». */
 const money = (n: number) => n.toFixed(2);
 
@@ -387,7 +404,7 @@ export function buildProdamusLink(
     order_id: p.ref ?? chargeRef(cfg, p.orderId, { amount: p.amount, currency: cfg.currency }),
     products: [
       {
-        name: p.description.slice(0, 250),
+        name: prodamusLinkName(p.description),
         price: money(p.amount),
         quantity: "1",
         sku: p.sku ?? String(p.orderId),
