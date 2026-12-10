@@ -434,7 +434,7 @@ export const ru = {
   // умный поиск
   "settings.ss.title": "Умный поиск по каталогу",
   "settings.ss.intro":
-    "Когда обычный поиск в боте и на сайте-витрине ничего не нашёл, запрос вроде «что-то на день рождения пятилетке» подбирается по смыслу через языковую модель. Каждый вызов стоит денег и учитывается ниже; лимит — 200 вызовов в день на бота и не чаще раза в 45 секунд у одного покупателя.",
+    "Текстовый поиск в боте, в Instagram и WhatsApp и на витрине сначала подбирает товары по смыслу через языковую модель — например, «что-то на день рождения пятилетке». Если поиск выключен, баланс пуст, дневной лимит исчерпан или вызов не удался, остаётся обычный поиск по словам. Каждый вызов стоит денег и учитывается ниже; лимит — 200 вызовов в день на бота и не чаще раза в 45 секунд у одного покупателя.",
   "settings.ss.noKey":
     "На платформе не задан ключ Anthropic — поиск не заработает, пока оператор его не добавит.",
   "settings.ss.enable": "Включить умный поиск",
@@ -1068,7 +1068,7 @@ export const kk: SectionDict<typeof ru> = {
   "settings.rk.pass2Test": "Тест құпиясөзі #2",
   "settings.ss.title": "Каталог бойынша ақылды іздеу",
   "settings.ss.intro":
-    "Боттағы және витринадағы қарапайым іздеу ештеңе таппағанда, «бес жасар балаға туған күнге бірдеңе» сияқты сұрау тілдік модель арқылы мағынасы бойынша іріктеледі. Әр шақыру ақша тұрады және төменде есепке алынады; шектеу — ботқа күніне 200 шақыру және бір сатып алушыдан 45 секундта бір реттен жиі емес.",
+    "Боттағы, Instagram мен WhatsApp-тағы және витринадағы мәтіндік іздеу алдымен тілдік модель арқылы мағынасы бойынша тауар таңдайды — мысалы, «бес жасар балаға туған күнге бірдеңе». Іздеу өшірулі, баланс бос, күндік шек таусылған немесе шақыру сәтсіз болса, кәдімгі сөз бойынша іздеу қалады. Әр шақыру ақша тұрады және төменде есепке алынады; шектеу — ботқа күніне 200 шақыру және бір сатып алушыдан 45 секундта бір реттен жиі емес.",
   "settings.ss.noKey":
     "Платформада Anthropic кілті берілмеген — оператор оны қосқанша іздеу жұмыс істемейді.",
   "settings.ss.enable": "Ақылды іздеуді қосу",
@@ -1697,7 +1697,7 @@ export const en: SectionDict<typeof ru> = {
   "settings.rk.pass2Test": "Test password #2",
   "settings.ss.title": "Smart catalog search",
   "settings.ss.intro":
-    "When the regular search in the bot or on the storefront finds nothing, a query like “something for a five-year-old's birthday” is matched by meaning with a language model. Each call costs money and is counted below; the limit is 200 calls per bot per day and no more than once per 45 seconds per customer.",
+    "Text search in the bot, in Instagram and WhatsApp, and on the storefront first matches products by meaning with a language model — for example, “something for a five-year-old's birthday”. If search is off, the balance is empty, the daily limit is used up, or the call fails, the usual word search remains. Each call costs money and is counted below; the limit is 200 calls per bot per day and no more than once per 45 seconds per customer.",
   "settings.ss.noKey":
     "No Anthropic key is set on the platform — search won't work until the operator adds it.",
   "settings.ss.enable": "Enable smart search",
@@ -2332,7 +2332,7 @@ export const uz: SectionDict<typeof ru> = {
   "settings.rk.pass2Test": "Test paroli #2",
   "settings.ss.title": "Katalog bo‘yicha aqlli qidiruv",
   "settings.ss.intro":
-    "Bot va vitrinadagi oddiy qidiruv hech narsa topmaganda, «besh yoshli bolaga tug‘ilgan kunga biror narsa» kabi so‘rov til modeli orqali ma’nosi bo‘yicha tanlanadi. Har bir chaqiruv pul turadi va quyida hisobga olinadi; cheklov — botga kuniga 200 chaqiruv va bir xaridordan 45 soniyada bir martadan ko‘p emas.",
+    "Botdagi, Instagram va WhatsAppdagi hamda vitrinadagi matnli qidiruv avval til modeli orqali ma’nosi bo‘yicha mahsulot tanlaydi — masalan, «besh yoshli bolaga tug‘ilgan kun uchun nimadir». Qidiruv o‘chiq, balans bo‘sh, kunlik cheklov tugagan yoki chaqiruv muvaffaqiyatsiz bo‘lsa, oddiy so‘z bo‘yicha qidiruv qoladi. Har bir chaqiruv pul turadi va quyida hisobga olinadi; cheklov — botga kuniga 200 chaqiruv va bir xaridordan 45 soniyada bir martadan ko‘p emas.",
   "settings.ss.noKey":
     "Platformada Anthropic kaliti berilmagan — operator qo‘shmaguncha qidiruv ishlamaydi.",
   "settings.ss.enable": "Aqlli qidiruvni yoqish",

@@ -123,7 +123,7 @@ Kalit topshiriladigan PDF’larga suv belgisini yoqadi: har bir sahifada kim sot
 
 ## Katalog bo‘yicha aqlli qidiruv {#smart-search}
 
-«Katalog bo‘yicha aqlli qidiruv» moduli bo‘lganda bor. Botdagi yoki vitrinadagi oddiy qidiruv hech narsa topmasa, «besh yoshli bolaga tug‘ilgan kun uchun nimadir» kabi so‘rov SI yordamida ma’nosi bo‘yicha tanlanadi.
+«Katalog bo‘yicha aqlli qidiruv» moduli bo‘lganda bor. Botdagi, Instagram va WhatsAppdagi hamda vitrinadagi matnli qidiruv avval SI yordamida ma’nosi bo‘yicha mahsulot tanlaydi — «besh yoshli bolaga tug‘ilgan kun uchun nimadir» kabi so‘rov. Qidiruv o‘chiq, balans bo‘sh, kunlik cheklov tugagan yoki chaqiruv muvaffaqiyatsiz bo‘lsa, oddiy so‘z bo‘yicha qidiruv qoladi.
 
 Kalit qidiruvni yoqadi (standart holatda o‘chirilgan). Har bir chaqiruv pullik va [SI balansidan](/admin/ai-balance) yechiladi; chegara — bitta bot uchun kuniga 200 ta chaqiruv va bitta xaridorda 45 soniyada bir martadan ko‘p emas. Pastda — bugungi va jami chaqiruvlar hamda xarajat. Platformada SI kaliti berilmagan bo‘lsa, kalit mavjud emas.
 
