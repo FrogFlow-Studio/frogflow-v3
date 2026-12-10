@@ -103,7 +103,7 @@ export const ru = {
     "Уроки по расписанию внутри бота: доступ открывается после оплаты, материалы выдаются по шагам.",
   "module.smart_search.title": "Умный поиск по каталогу",
   "module.smart_search.desc":
-    "Когда обычный поиск в боте или на сайте не нашёл, запрос вроде «что-то на день рождения пятилетке» подбирается по смыслу.",
+    "Текстовый поиск сначала подбирает товары по смыслу. Если модель недоступна, остаётся поиск по словам.",
   "module.web_storefront.title": "Публичная веб-витрина",
   "module.web_storefront.desc":
     "Витрина по ссылке и с вашим доменом: каталог виден без Telegram, заказ — на сайте или в боте одной кнопкой.",
@@ -310,7 +310,7 @@ export const kk: SectionDict<typeof ru> = {
     "Бот ішінде кесте бойынша сабақтар: қолжетімділік төлемнен кейін ашылады, материалдар қадам-қадаммен беріледі.",
   "module.smart_search.title": "Каталог бойынша ақылды іздеу",
   "module.smart_search.desc":
-    "Боттағы немесе сайттағы кәдімгі іздеу таппаса, «бес жасар балаға туған күнге бірдеңе» сияқты сұрау мағынасы бойынша таңдалады.",
+    "Мәтіндік іздеу алдымен мағынасы бойынша таңдайды. Модель қолжетімсіз болса, сөз бойынша іздеу қалады.",
   "module.web_storefront.title": "Ашық веб-витрина",
   "module.web_storefront.desc":
     "Сілтеме арқылы және өз доменіңіздегі витрина: каталог Telegram-сыз көрінеді, тапсырыс — сайтта немесе ботта бір түймемен.",
@@ -482,7 +482,7 @@ export const en: SectionDict<typeof ru> = {
     "Scheduled lessons inside the bot: access opens after payment and materials are released step by step.",
   "module.smart_search.title": "Smart catalog search",
   "module.smart_search.desc":
-    "When regular search in the bot or on the website finds nothing, a request like “something for a five-year-old’s birthday” is matched by meaning.",
+    "Text search first matches products by meaning. If the model is unavailable, word search remains.",
   "module.web_storefront.title": "Public web storefront",
   "module.web_storefront.desc":
     "A storefront at a link or on your own domain: the catalog is visible without Telegram, and orders are placed on the site or in the bot with one tap.",
@@ -654,7 +654,7 @@ export const uz: SectionDict<typeof ru> = {
     "Bot ichida jadval boʻyicha darslar: kirish toʻlovdan keyin ochiladi, materiallar bosqichma-bosqich beriladi.",
   "module.smart_search.title": "Katalog boʻyicha aqlli qidiruv",
   "module.smart_search.desc":
-    "Bot yoki saytdagi oddiy qidiruv topmasa, «besh yoshli bolaning tugʻilgan kuniga biror narsa» kabi soʻrov maʼnosi boʻyicha tanlanadi.",
+    "Matnli qidiruv avval ma’nosi bo‘yicha tanlaydi. Model bo‘lmasa, so‘z bo‘yicha qidiruv qoladi.",
   "module.web_storefront.title": "Ochiq veb-vitrina",
   "module.web_storefront.desc":
     "Havola orqali va oʻz domeningizdagi vitrina: katalog Telegramsiz koʻrinadi, buyurtma — saytda yoki botda bitta tugma bilan.",

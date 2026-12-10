@@ -123,7 +123,7 @@ Available with the "Bundles and gifts" module, for physical orders only.
 
 ## Smart catalog search {#smart-search}
 
-Available with the "Smart catalog search" module. When the regular search in the bot or on the storefront finds nothing, a query like "something for a five-year-old's birthday" is matched by meaning with AI.
+Available with the "Smart catalog search" module. Text search in the bot, in Instagram and WhatsApp, and on the storefront first matches products by meaning with AI — a query like "something for a five-year-old's birthday". If search is off, the balance is empty, the daily limit is used up, or the call fails, the usual word search remains.
 
 The switch turns the search on (off by default). Each call costs money and is charged to the [AI balance](/admin/ai-balance); the limit is 200 calls a day per bot and no more than once every 45 seconds per buyer. Below are the calls and spending for today and in total. If no AI key is set on the platform, the switch is unavailable.
 

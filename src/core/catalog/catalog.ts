@@ -264,6 +264,21 @@ export async function searchProductsTolerant(
   return ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
 }
 
+/** Активные товары в заданном порядке id. Пропавшие и скрытые пропускаются. */
+export async function activeProductsInOrder(
+  ctx: TenantContext,
+  ids: readonly string[],
+): Promise<Product[]> {
+  if (ids.length === 0) return [];
+  const rows = await inChunks(
+    ids,
+    (chunk) => ctx.db.from("products").select(PRODUCT_SELECT).in("id", chunk).eq("is_active", true),
+    "Поиск",
+  );
+  const byId = new Map((rows as Product[]).map((p) => [p.id, p]));
+  return ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
+}
+
 /** Метка из ключевых слов: целое слово без регистра и решётки («кпп», «#КПП» → «кпп»). */
 export function normalizeKeywordTag(tag: string): string {
   return tag.trim().replace(/^#+/, "").toLowerCase();
