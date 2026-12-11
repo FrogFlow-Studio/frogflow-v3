@@ -271,6 +271,20 @@ const ORDER: Record<SellerLang, string> = {
   uz: "Buyurtma",
 };
 
+/** Повтор того же дела, пока оно открыто (open_case, 109): «ещё 2 раза». */
+const REPEATS: Record<SellerLang, (n: number) => string> = {
+  ru: (n) =>
+    `ещё ${n} ${n % 10 === 1 && n % 100 !== 11 ? "раз" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "раза" : "раз"}`,
+  kk: (n) => `тағы ${n} рет`,
+  en: (n) => (n === 1 ? "once more" : `${n} more times`),
+  uz: (n) => `yana ${n} marta`,
+};
+
+export function repeatsLine(detail: unknown, lang: SellerLang): string | null {
+  const n = Number((detail as Row | undefined)?.repeats ?? 0);
+  return Number.isInteger(n) && n > 0 ? REPEATS[lang](n) : null;
+}
+
 export type CaseCard = {
   id: string;
   kind: CaseKind;
@@ -314,6 +328,7 @@ function card(r: Row, lang: SellerLang): CaseCard {
     note,
     r.order_no != null ? `${ORDER[lang]} №${Number(r.order_no)}` : null,
     typeof r.buyer_name === "string" && r.buyer_name ? r.buyer_name : null,
+    repeatsLine(detail, lang),
   ].filter((x): x is string => x !== null);
   return {
     id: String(r.id),

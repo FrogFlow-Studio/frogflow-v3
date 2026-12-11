@@ -157,6 +157,22 @@ export type ShopMemory = {
   automation?: { id: string; at: number };
 };
 
+/**
+ * Что из памяти уже принято книгой, а не просто показано (разбор 8.8). Покупатель,
+ * предложение, заказ и передача продавцу записаны в базе (buyers, offers, orders,
+ * дело handoff) в ходе хода. Если карточка точно не дошла, экран возвращается к
+ * прежнему (страница, оформление, выдача, «ждём чек»), а принятое остаётся:
+ * повтор нажатия найдёт тот же заказ, а бот не заговорит поверх продавца.
+ */
+export const ACCEPTED_MEMORY = ["buyerId", "offerId", "orderId", "handoff"] as const;
+
+/** Прежний экран и принятое этим ходом: память после точно не дошедшей карточки. */
+export function keepAccepted(before: ShopMemory, after: ShopMemory): ShopMemory {
+  const back: ShopMemory = { ...before };
+  for (const key of ACCEPTED_MEMORY) (back as Record<string, unknown>)[key] = after[key];
+  return back;
+}
+
 /** Вторая ступень правила Zernio: текст и кнопки из меты правила; null — у правила её нет. */
 export type SecondStep = (
   automationId: string,
