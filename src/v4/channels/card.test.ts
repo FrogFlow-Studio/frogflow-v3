@@ -138,6 +138,27 @@ describe("карточка в чате", () => {
     expect(deliverPlan("telegram", order, "91")).toMatchObject({ op: "edit", messageId: "91" });
   });
 
+  it("кнопка карточки заказа ведёт в каталог и так и называется (10.6)", () => {
+    for (const [lang, label] of [
+      ["ru", "Каталог"],
+      ["kk", "Каталог"],
+      ["en", "Catalog"],
+      ["uz", "Katalog"],
+    ] as const) {
+      const order = orderCard({
+        no: 4,
+        state: "unpaid",
+        paidMinor: 0,
+        dueMinor: 1000,
+        currency: "KZT",
+        lang,
+      });
+      const toCatalog = order.buttons.find((b) => b.data === "cart");
+      expect(toCatalog?.label).toBe(label);
+      expect(order.buttons.map((b) => b.label)).not.toContain("Корзина");
+    }
+  });
+
   it("задаток не называется оплачено, чужая валюта видна", () => {
     const partial = orderCard({
       no: 4,
