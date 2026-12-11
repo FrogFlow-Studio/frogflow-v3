@@ -96,7 +96,8 @@ begin
 
   -- Товары: id те же, что в v3, в валюте магазина. Описание, фото (те же ключи
   -- хранилища product-images: /api/img узнаёт их по public.product_images), физический
-  -- товар (fulfillment_kind = physical) и учёт склада (stock_quantity не null).
+  -- товар (fulfillment_kind = physical, склад или магазин цветов — признак вещи один, у
+  -- товара, разбор 3.5) и учёт склада (stock_quantity не null).
   with ins as (
     insert into v4.products (id, bot_id, title, kind, status, archived_at, base_price_minor, created_at,
                              description, photo_paths, physical, track_stock)
@@ -108,7 +109,8 @@ begin
       coalesce(array(select i.image_path from public.product_images i
                      where i.bot_id = p_bot_id and i.product_id = p.id and coalesce(i.image_path, '') <> ''
                      order by i.sort_order nulls last, i.created_at, i.id), '{}'),
-      coalesce(p.fulfillment_kind = 'physical', false) or p.stock_quantity is not null,
+      coalesce(p.fulfillment_kind = 'physical', false) or p.stock_quantity is not null
+        or coalesce((select b.vertical from public.bots b where b.id = p_bot_id) = 'flowers', false),
       p.stock_quantity is not null
     from public.products p
     where p.bot_id = p_bot_id and upper(coalesce(nullif(p.currency, ''), 'KZT')) = cur

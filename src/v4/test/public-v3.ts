@@ -3,7 +3,8 @@
  * `v4.copy_from_public` (миграция 107). Данные каждый тест кладёт сам.
  */
 export const PUBLIC_V3 = `
-    create table public.bots (id uuid primary key, settings jsonb not null default '{}', modules jsonb);
+    create table public.bots (id uuid primary key, settings jsonb not null default '{}', modules jsonb,
+      vertical text);
     create table public.bot_users (bot_id uuid, user_key text, platform text, telegram_id bigint,
       first_name text, last_name text, language_code text, email text, loyalty_points integer,
       zernio_conversation_id text, zernio_account_id text, created_at timestamptz default now());

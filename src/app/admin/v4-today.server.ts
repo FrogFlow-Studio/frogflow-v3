@@ -262,7 +262,11 @@ export async function saveV4Product(
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
-  return saveProduct(db, { botId: ctx.tenant.id, ...input });
+  // Новый товар магазина цветов — вещь, пока продавец не снял галочку (разбор 3.5:
+  // признак вещи один — у товара, ниша его только подставляет).
+  const physical =
+    input.physical ?? (!input.productId && ctx.tenant.vertical === "flowers" ? true : undefined);
+  return saveProduct(db, { botId: ctx.tenant.id, ...input, physical });
 }
 
 /** Инвентаризация. Повтор с тем же ключом склад второй раз не двигает. */
