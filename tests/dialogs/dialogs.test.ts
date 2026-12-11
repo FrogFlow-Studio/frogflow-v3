@@ -13,6 +13,7 @@ import {
   ROOM_BOT,
   type Channel,
   type Product,
+  customerQueuedOf,
 } from "./harness";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { invalidatePricelist } from "@/core/consultant/pricelist/catalog.server";
@@ -261,6 +262,7 @@ describe("золотые диалоги", () => {
         const before = notices.count;
         const mailsBefore = mailbox.to.length;
         const queuedBefore = r.sellerQueued();
+        const customerQueuedBefore = customerQueuedOf(r.db);
         const ruleSent = () =>
           (r.db.tables.zernio_logs ?? []).filter((l) => l.event_type === "two_step_dm_sent").length;
         const ruleBefore = ruleSent();
@@ -302,6 +304,11 @@ describe("золотые диалоги", () => {
           expect(r.sellerQueued() - queuedBefore, `${where}: в очереди продавцу`).toBe(
             e.sellerQueued,
           );
+        if (e.customerQueued !== undefined)
+          expect(
+            customerQueuedOf(r.db) - customerQueuedBefore,
+            `${where}: в очереди покупателю`,
+          ).toBe(e.customerQueued);
         if (e.paused !== undefined) {
           const until = (r.state().consultant as { paused_until?: string } | undefined)
             ?.paused_until;
@@ -316,6 +323,10 @@ describe("золотые диалоги", () => {
         for (const x of e.modelSees ?? []) {
           const seen = modelSeen.calls.map((c) => c.text).join("\n");
           expect(has(seen, x), `${where}: модель не видела «${String(x)}»`).toBe(true);
+        }
+        for (const x of e.modelNotSees ?? []) {
+          const seen = modelSeen.calls.map((c) => c.text).join("\n");
+          expect(has(seen, x), `${where}: модель видела «${String(x)}»`).toBe(false);
         }
         if (e.history) {
           const recent =

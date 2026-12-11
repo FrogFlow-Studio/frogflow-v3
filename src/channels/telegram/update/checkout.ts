@@ -504,7 +504,9 @@ export async function finishCheckout(b: Bot, countryCode: string) {
   const { stripeFor } = await import("@/core/payments/payment");
   const stripe = await stripeFor(b.ctx);
   const { prodamusFor } = await import("@/core/payments/payment");
-  const prodamus = await prodamusFor(b.ctx, order.currency);
+  const prodamus = await prodamusFor(b.ctx, order.currency, order.country_code ?? null);
+  const { manualHiddenFor } = await import("@/core/payments/prodamus");
+  const noManual = manualHiddenFor(prodamus, order.country_code);
   const { kaspiApipayFor } = await import("@/core/payments/payment");
   const kaspi = await kaspiApipayFor(b.ctx, order.currency);
   if (rk.ready || stars || crypto.ready || stripe.ready || prodamus.ready || kaspi.ready) {
@@ -526,7 +528,8 @@ export async function finishCheckout(b: Bot, countryCode: string) {
     const notes: string[] = [];
     if (rk.ready) notes.push(b.m.cardOnlineLine);
     if (anyCard) notes.push(anyCard);
-    if (/kaspi|каспи/i.test(method.instructions ?? "")) notes.push(b.m.kaspiTransferLine);
+    if (!noManual && /kaspi|каспи/i.test(method.instructions ?? ""))
+      notes.push(b.m.kaspiTransferLine);
     const notesBlock = notes.length ? `\n\n${notes.join("\n")}` : "";
     await send(
       b,
@@ -559,12 +562,17 @@ export async function finishCheckout(b: Bot, countryCode: string) {
                   ],
                 ]
               : []),
-            [
-              {
-                text: manualPayBtn(b.m, method.instructions),
-                callback_data: `pay:manual:${order.id}`,
-              },
-            ],
+            // «России — только картой РФ» (AATeach 07.12): без перевода по реквизитам.
+            ...(noManual
+              ? []
+              : [
+                  [
+                    {
+                      text: manualPayBtn(b.m, method.instructions),
+                      callback_data: `pay:manual:${order.id}`,
+                    },
+                  ],
+                ]),
           ],
         },
       },

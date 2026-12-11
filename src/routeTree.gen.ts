@@ -164,6 +164,7 @@ import { Route as ApiAdminExportKindRouteImport } from './routes/api/admin/expor
 import { Route as ApiAdminReportsKindRouteImport } from './routes/api/admin/reports.$kind'
 import { Route as ApiAdminV4ExportKindRouteImport } from './routes/api/admin/v4-export.$kind'
 import { Route as ApiImgBotIdSplatRouteImport } from './routes/api/img.$botId.$'
+import { Route as ApiPayBotIdOrderIdRouteImport } from './routes/api/pay.$botId.$orderId'
 import { Route as ApiRobokassaBotIdActionRouteImport } from './routes/api/robokassa.$botId.$action'
 import { Route as ApiTelegramBotIdVipRouteImport } from './routes/api/telegram.$botId.vip'
 import { Route as ApiV4CronJobRouteImport } from './routes/api/v4.cron.$job'
@@ -971,6 +972,11 @@ const ApiImgBotIdSplatRoute = ApiImgBotIdSplatRouteImport.update({
   path: '/api/img/$botId/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPayBotIdOrderIdRoute = ApiPayBotIdOrderIdRouteImport.update({
+  id: '/api/pay/$botId/$orderId',
+  path: '/api/pay/$botId/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRobokassaBotIdActionRoute = ApiRobokassaBotIdActionRouteImport.update({
   id: '/api/robokassa/$botId/$action',
   path: '/api/robokassa/$botId/$action',
@@ -1219,6 +1225,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/admin/v4-export/$kind': typeof ApiAdminV4ExportKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
+  '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
   '/api/v4/cron/$job': typeof ApiV4CronJobRoute
@@ -1388,6 +1395,7 @@ export interface FileRoutesByTo {
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/admin/v4-export/$kind': typeof ApiAdminV4ExportKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
+  '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
   '/api/v4/cron/$job': typeof ApiV4CronJobRoute
@@ -1564,6 +1572,7 @@ export interface FileRoutesById {
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/admin/v4-export/$kind': typeof ApiAdminV4ExportKindRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
+  '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
   '/api/telegram/$botId/vip': typeof ApiTelegramBotIdVipRoute
   '/api/v4/cron/$job': typeof ApiV4CronJobRoute
@@ -1739,6 +1748,7 @@ export interface FileRouteTypes {
     | '/api/admin/reports/$kind'
     | '/api/admin/v4-export/$kind'
     | '/api/img/$botId/$'
+    | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
     | '/api/v4/cron/$job'
@@ -1908,6 +1918,7 @@ export interface FileRouteTypes {
     | '/api/admin/reports/$kind'
     | '/api/admin/v4-export/$kind'
     | '/api/img/$botId/$'
+    | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
     | '/api/v4/cron/$job'
@@ -2083,6 +2094,7 @@ export interface FileRouteTypes {
     | '/api/admin/reports/$kind'
     | '/api/admin/v4-export/$kind'
     | '/api/img/$botId/$'
+    | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
     | '/api/telegram/$botId/vip'
     | '/api/v4/cron/$job'
@@ -2146,6 +2158,7 @@ export interface RootRouteChildren {
   ApiAdminReportsKindRoute: typeof ApiAdminReportsKindRoute
   ApiAdminV4ExportKindRoute: typeof ApiAdminV4ExportKindRoute
   ApiImgBotIdSplatRoute: typeof ApiImgBotIdSplatRoute
+  ApiPayBotIdOrderIdRoute: typeof ApiPayBotIdOrderIdRoute
   ApiRobokassaBotIdActionRoute: typeof ApiRobokassaBotIdActionRoute
   ApiV4CronJobRoute: typeof ApiV4CronJobRoute
   SSlugIconSizeRoute: typeof SSlugIconSizeRoute
@@ -3241,6 +3254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImgBotIdSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pay/$botId/$orderId': {
+      id: '/api/pay/$botId/$orderId'
+      path: '/api/pay/$botId/$orderId'
+      fullPath: '/api/pay/$botId/$orderId'
+      preLoaderRoute: typeof ApiPayBotIdOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/robokassa/$botId/$action': {
       id: '/api/robokassa/$botId/$action'
       path: '/api/robokassa/$botId/$action'
@@ -3737,6 +3757,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminReportsKindRoute: ApiAdminReportsKindRoute,
   ApiAdminV4ExportKindRoute: ApiAdminV4ExportKindRoute,
   ApiImgBotIdSplatRoute: ApiImgBotIdSplatRoute,
+  ApiPayBotIdOrderIdRoute: ApiPayBotIdOrderIdRoute,
   ApiRobokassaBotIdActionRoute: ApiRobokassaBotIdActionRoute,
   ApiV4CronJobRoute: ApiV4CronJobRoute,
   SSlugIconSizeRoute: SSlugIconSizeRoute,

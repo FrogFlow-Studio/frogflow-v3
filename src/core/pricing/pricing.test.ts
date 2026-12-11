@@ -191,3 +191,110 @@ describe("convertForTenant", () => {
     });
   });
 });
+
+/**
+ * AATeach 06.12, заказ #4242: товар 800 ₸ без цены для России, Продамус с формой
+ * в тенге и курсом 3,75. Рубли считались по биржевому курсу (145 ₽), форма
+ * списала 145 × 3,75 = 544 ₸ вместо 800. Рубли — по курсу продавца.
+ */
+describe("рубли по курсу Продамуса продавца", () => {
+  const aateach = { price: 800, currency: "KZT", country_prices: { KZ: 600 } };
+  /** Биржевой курс как в тот день: 800 ₸ ≈ 145 ₽. */
+  const MARKET = { USD: 1, KZT: 551.7, RUB: 100 };
+
+  function shop(opts: {
+    formUrl?: string;
+    rate?: string;
+    prodamus?: boolean;
+    secret?: boolean;
+    enabled?: string;
+  }): TenantContext {
+    const ctx = tenant(true);
+    (ctx.tenant.modules as Record<string, boolean>).prodamus = opts.prodamus ?? true;
+    const db = ctx.db as unknown as ReturnType<typeof fakeDb>;
+    db.tables.app_settings = [
+      { key: "prodamus_enabled", value: opts.enabled ?? "true" },
+      { key: "prodamus_form_url", value: opts.formUrl ?? "https://aa-teach.proeducation.kz/" },
+      ...(opts.secret === false ? [] : [{ key: "prodamus_secret_key", value: "enc:xxx" }]),
+      { key: "prodamus_currency", value: "RUB" },
+      ...(opts.rate ? [{ key: "prodamus_rate", value: opts.rate }] : []),
+    ];
+    return ctx;
+  }
+
+  beforeEach(() => setFxProvider(async () => MARKET));
+
+  it("цена для России = тенге ÷ курс продавца, и форма спишет почти ровно цену в тенге", async () => {
+    const ctx = shop({ rate: "3.75" });
+    const price = await resolveListPrice(ctx, aateach, "RU");
+    expect(price).toEqual({ amount: 213, currency: "RUB" });
+    // Настоящий путь до суммы списания: тот же курс в prodamusCharge.
+    const { prodamusConfig, prodamusCharge } = await import("@/core/payments/prodamus");
+    const cfg = prodamusConfig(
+      {
+        prodamus_enabled: "true",
+        prodamus_form_url: "https://aa-teach.proeducation.kz/",
+        prodamus_secret_key: "k",
+        prodamus_rate: "3.75",
+      },
+      true,
+    );
+    if (!cfg.ready) throw new Error("касса не готова");
+    expect(prodamusCharge(cfg, price.amount, price.currency)).toEqual({
+      amount: 799,
+      currency: "KZT",
+    });
+  });
+
+  it("курс с запятой, как вводит продавец", async () => {
+    expect(await resolveListPrice(shop({ rate: "3,75" }), aateach, "RU")).toEqual({
+      amount: 213,
+      currency: "RUB",
+    });
+  });
+
+  it("ручная цена для России важнее курса", async () => {
+    const ctx = shop({ rate: "3.75" });
+    expect(
+      await resolveListPrice(ctx, { ...aateach, country_prices: { KZ: 600, RU: 250 } }, "RU"),
+    ).toEqual({ amount: 250, currency: "RUB" });
+  });
+
+  it("Казахстан и другие страны — как раньше: курс Продамуса только для рублей", async () => {
+    const ctx = shop({ rate: "3.75" });
+    expect(await resolveListPrice(ctx, aateach, "KZ")).toEqual({ amount: 600, currency: "KZT" });
+    expect(await resolveListPrice(ctx, aateach, "OTHER")).toEqual({ amount: 1, currency: "USD" });
+  });
+
+  it("без курса, без модуля, выключенный или без ключа Продамус — биржевой курс, как раньше", async () => {
+    for (const ctx of [
+      shop({}),
+      shop({ rate: "3.75", prodamus: false }),
+      shop({ rate: "3.75", enabled: "false" }),
+      shop({ rate: "3.75", secret: false }),
+    ]) {
+      resetPricingCache();
+      expect(await resolveListPrice(ctx, aateach, "RU")).toEqual({ amount: 145, currency: "RUB" });
+    }
+  });
+
+  it("касса в рублях (*.payform.ru): её курс — тенге за рубль кассы для заказов в тенге, цены в рублях не трогает", async () => {
+    const ctx = shop({ rate: "3.75", formUrl: "https://shop.payform.ru" });
+    expect(await resolveListPrice(ctx, aateach, "RU")).toEqual({ amount: 145, currency: "RUB" });
+  });
+
+  it("сбой чтения настроек — ошибка, а не молчаливый биржевой курс", async () => {
+    const ctx = shop({ rate: "3.75" });
+    const db = ctx.db as unknown as { from: (t: string) => unknown };
+    const from = db.from.bind(db);
+    db.from = (t: string) =>
+      t === "app_settings"
+        ? {
+            select: () => ({
+              in: async () => ({ data: null, error: { message: "timeout" } }),
+            }),
+          }
+        : from(t);
+    await expect(resolveListPrice(ctx, aateach, "RU")).rejects.toThrow();
+  });
+});

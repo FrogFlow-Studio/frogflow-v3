@@ -12,6 +12,7 @@ import {
   connectFailed,
   parseZernioFailure,
   zernioFailureOf,
+  zernioKeyLimited,
   type ZernioFailure,
 } from "./errors";
 import { normalizeInboxMessage, type ZernioInboxMessage } from "./inbox-types";
@@ -233,6 +234,8 @@ export function describeSendError(
   const channel = platform === "whatsapp" ? "WhatsApp" : "Instagram";
   if (/inbox add-on required/i.test(details))
     return `Для этого аккаунта недоступна отправка сообщений (${channel}). Проверьте права подключения и тариф сервиса.`;
+  if (zernioKeyLimited(failure))
+    return "Сервис отправки сообщений перегружен (лимит запросов в минуту), сообщение не принято. Повторите через минуту.";
   if (kind === "rate_limited")
     return `${channel} временно ограничил отправку. Повторите через минуту.`;
   if (kind === "ambiguous")

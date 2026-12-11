@@ -27,4 +27,12 @@ describe("checkoutPaymentButtons", () => {
       "PAY:manual",
     ]);
   });
+
+  it("без перевода («России — только картой РФ», AATeach 07.12) — до трёх онлайн-кнопок", () => {
+    expect(checkoutPaymentButtons(online, null).map((b) => b.payload)).toEqual([
+      "PAY:rk",
+      "PAY:pdm",
+      "PAY:kaspi",
+    ]);
+  });
 });

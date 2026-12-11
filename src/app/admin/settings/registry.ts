@@ -358,6 +358,10 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
       "prodamus_secret_key",
       "prodamus_currency",
       "prodamus_rate",
+      "prodamus_pay_hint",
+      "prodamus_ru_only",
+      "prodamus_ru_no_manual",
+      "prodamus_item_name",
     ],
   }),
   E({

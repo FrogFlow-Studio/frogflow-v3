@@ -72,13 +72,25 @@ export async function stripeFor(ctx: TenantContext) {
  * Продамус продавца из России (модуль prodamus, core/payments/prodamus). С
  * валютой заказа — только в валюте его кассы.
  */
-export async function prodamusFor(ctx: TenantContext, currency?: string | null) {
-  const { PRODAMUS_KEYS, prodamusConfig, prodamusAccepts } = await import("./prodamus");
+/**
+ * Продамус для заказа в этой валюте; `country` — страна оплаты заказа: при
+ * «Картой РФ только для России» (prodamus_ru_only) другой стране кнопки нет.
+ * undefined — страну не проверять (VIP-тарифы, вебхук).
+ */
+export async function prodamusFor(
+  ctx: TenantContext,
+  currency?: string | null,
+  country?: string | null,
+) {
+  const { PRODAMUS_KEYS, prodamusConfig, prodamusAccepts, prodamusShownFor } =
+    await import("./prodamus");
   const cfg = prodamusConfig(
     await getSettingsStrict(ctx, PRODAMUS_KEYS),
     ctx.tenant.modules.prodamus,
   );
   if (cfg.ready && currency != null && !prodamusAccepts(cfg, currency))
+    return { ready: false as const };
+  if (cfg.ready && country !== undefined && !prodamusShownFor(cfg, country))
     return { ready: false as const };
   return cfg;
 }
@@ -99,15 +111,21 @@ export async function prodamusOrderUrl(
     currency: string;
     back: string;
     email?: string | null;
+    /** Названия позиций: в форму — только при prodamus_item_name. */
+    items?: readonly string[];
   },
 ): Promise<{ url: string; amount: number; currency: string } | null> {
-  const { buildProdamusLink, prodamusCharge } = await import("./prodamus");
+  const { buildProdamusLink, prodamusCharge, prodamusItemTitle } = await import("./prodamus");
   const charge = prodamusCharge(cfg, p.due, p.currency);
   if (!charge || !(charge.amount > 0)) return null;
   const url = buildProdamusLink(cfg, {
     amount: charge.amount,
     orderId: p.orderId,
-    description: `Заказ #${p.no}`,
+    // По умолчанию только «Заказ #N»: с названием товара («573. Новогодний
+    // фотостенд — заказ #4268») форма AATeach (*.proeducation.kz) 06.12 отвечала
+    // «Ошибка подписи передаваемых данных». Название без знаков — только по
+    // галочке prodamus_item_name, после проверки на живой форме.
+    description: cfg.itemName ? prodamusItemTitle(p.items ?? [], p.no) : `Заказ №${p.no}`,
     notifyUrl: `${ctx.appUrl}/api/prodamus/${ctx.tenant.id}`,
     successUrl: p.back,
     returnUrl: p.back,

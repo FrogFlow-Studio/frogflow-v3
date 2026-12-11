@@ -14,6 +14,10 @@ A buyer from Russia has two ways: paying with a Russian card or SBP through Prod
 
 The form accepts only cards of Russian banks. It will not accept a card from Kazakhstan or another country: such a buyer needs a different method. If the form charges in tenge, the buyer's bank debits rubles at its own rate, so the exact amount in rubles may differ slightly from the one you named. Name it as "about".
 
+If the form charges in tenge (a .kz address) and a rate is set, the ruble price of a product without its own "Price for Russia" is calculated at that rate: the tenge price divided by the rate. The form then charges almost exactly the tenge price. Use Prodamus's rate, not the exchange rate.
+
+Under the amount the bot shows our hint on how to pay. You can set your own text in the "Your own payment instructions" field in the same Prodamus settings. To stop buyers from changing the amount in the form, open "Settings" in your Prodamus cabinet, turn on "Payment only by direct link" and turn off the "Clear" button.
+
 ## Price in rubles for a product {#price}
 
 For the bot to show the buyer the price in rubles next to tenge ("1700 ₸ / ≈470 ₽"), fill in the product's "Price for Russia, ₽" field in [Products](/admin/products). Without it the ruble price is not shown.

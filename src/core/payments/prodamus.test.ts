@@ -14,6 +14,8 @@ import {
   prodamusSign,
   prodamusSumNote,
   verifyProdamusSign,
+  prodamusShownFor,
+  manualHiddenFor,
 } from "./prodamus";
 
 const s = {
@@ -23,6 +25,30 @@ const s = {
 };
 
 describe("Продамус", () => {
+  it("«Картой РФ только для России»: другой стране кнопки нет, заказу без страны — есть (AATeach 07.12)", () => {
+    const on = prodamusConfig({ ...s, prodamus_ru_only: "true" }, true);
+    if (!on.ready) throw new Error("не готово");
+    expect(prodamusShownFor(on, "KZ")).toBe(false);
+    expect(prodamusShownFor(on, "OTHER")).toBe(false);
+    expect(prodamusShownFor(on, "ru")).toBe(true);
+    expect(prodamusShownFor(on, null)).toBe(true);
+    const off = prodamusConfig(s, true);
+    if (!off.ready) throw new Error("не готово");
+    expect(prodamusShownFor(off, "KZ")).toBe(true);
+  });
+
+  it("«России — только картой РФ»: реквизиты прячутся только у России и только при готовой кассе", () => {
+    const on = prodamusConfig({ ...s, prodamus_ru_no_manual: "true" }, true);
+    expect(manualHiddenFor(on, "RU")).toBe(true);
+    expect(manualHiddenFor(on, "KZ")).toBe(false);
+    expect(manualHiddenFor(on, null)).toBe(false);
+    expect(manualHiddenFor(prodamusConfig(s, true), "RU")).toBe(false);
+    expect(manualHiddenFor({ ready: false }, "RU")).toBe(false);
+    expect(
+      manualHiddenFor(prodamusConfig({ ...s, prodamus_ru_no_manual: "true" }, false), "RU"),
+    ).toBe(false);
+  });
+
   it("настройка готова только с модулем, тумблером, адресом формы и ключом", () => {
     expect(prodamusConfig(s, true)).toEqual({
       ready: true,
@@ -30,6 +56,13 @@ describe("Продамус", () => {
       secretKey: "secret",
       currency: "RUB",
       rate: null,
+      payHint: null,
+      ruOnly: false,
+      ruNoManual: false,
+      itemName: false,
+    });
+    expect(prodamusConfig({ ...s, prodamus_pay_hint: "  Укажите телефон  " }, true)).toMatchObject({
+      payHint: "Укажите телефон",
     });
     expect(prodamusConfig(s, false).ready).toBe(false);
     expect(prodamusConfig({ ...s, prodamus_enabled: "false" }, true).ready).toBe(false);
@@ -190,7 +223,7 @@ describe("Продамус", () => {
       currency: "rub",
       payments_limit: "1",
       urlNotification: "https://app.example/api/prodamus/bot",
-      products: [{ name: "Заказ #11", price: "1500.00", quantity: "1", sku: "42" }],
+      products: [{ name: "Заказ №11", price: "1500.00", quantity: "1", sku: "42" }],
     });
     expect(parseChargeRef(cfg, q.order_id)).toEqual({ orderId: 42, amount: 1500, currency: "RUB" });
     const { signature, ...signed } = q;

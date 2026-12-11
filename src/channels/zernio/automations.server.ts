@@ -59,6 +59,7 @@ import {
 } from "./api.server";
 import type { ZernioInboxMessage } from "./inbox-types";
 import { ZernioApiError, classifyZernioFailure } from "./errors";
+import { ReadBudgetSpent, meteredAutomationApi, type ZernioReadMeter } from "./read-meter";
 import { serverFailure } from "@/lib/server-failure";
 import { fill, type UserErrorVars } from "@/core/i18n/user-error";
 import { toJson } from "@/core/json";
@@ -153,6 +154,8 @@ export type AutomationApi = {
     postId: string,
     accountId: string,
     shouldStop?: () => boolean,
+    /** Перед каждой страницей после первой (темп запросов, см. read-meter). */
+    beforePage?: () => Promise<void>,
   ) => Promise<InstagramComment[]>;
   privateReply: (
     postId: string,
@@ -233,11 +236,12 @@ export function makeAutomationApi(routingProfileId?: string): AutomationApi {
     },
     // GET /inbox/comments/{postId}: accountId — строго query; явный limit не
     // передаём (Instagram отвечал Platform error: 100); ходим по cursor.
-    comments: async (postId, accountId, shouldStop) => {
+    comments: async (postId, accountId, shouldStop, beforePage) => {
       const all: InstagramComment[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < COMMENTS_MAX_PAGES; page++) {
         if (page > 0 && shouldStop?.()) throw new CommentsStopped();
+        if (page > 0) await beforePage?.();
         const query: Record<string, string> = { accountId };
         if (cursor) query.cursor = cursor;
         const r = await zernioRequest<{
@@ -994,6 +998,8 @@ export type FallbackResult = {
   rateLimitedSec?: number;
   /** Бюджет времени кончился: правил, отложенных на следующий запуск. */
   deferred?: number;
+  /** Чтения Zernio на этот запуск кончились (read-meter): остальным клиентам — в следующий раз. */
+  readBudgetSpent?: true;
 };
 
 /** Откуда начать обход правил: id правила, до которого не дошли в прошлый раз (app_settings, маленькое поле). */
@@ -1050,13 +1056,17 @@ export async function runCommentDmFallback(
   now = new Date(),
   /** Бюджет времени крона: правила, до которых не дошли, ждут следующего запуска (по кругу). */
   spent: () => boolean = () => false,
+  /** Темп и лимит запросов к Zernio за запуск (read-meter); общий на всех клиентов крона. */
+  meter: ZernioReadMeter | null = null,
 ): Promise<FallbackResult> {
   const result: FallbackResult = { automationsChecked: 0, commentsChecked: 0, sent: 0, failed: 0 };
   if (!ctx.tenant.modules.instagram) return result;
+  if (meter) api = meteredAutomationApi(api, meter);
   let all: CommentAutomation[];
   try {
     all = await listAutomations(ctx, api);
   } catch (e) {
+    if (e instanceof ReadBudgetSpent) return { ...result, readBudgetSpent: true };
     const limited = rateLimitOf(e);
     if (limited === null) throw e;
     return { ...result, rateLimitedSec: limited };
@@ -1094,6 +1104,13 @@ export async function runCommentDmFallback(
     const postId = automation.platformPostId!;
     if (i >= MAX_AUTOMATIONS_PER_RUN || spent()) {
       result.deferred = perPost.length - i;
+      await saveCursor(autoId);
+      return result;
+    }
+    // Правилу нужно минимум два чтения (комментарии и логи): нет — ждёт следующего запуска.
+    if (meter && meter.readsLeft() < 2) {
+      result.deferred = perPost.length - i;
+      result.readBudgetSpent = true;
       await saveCursor(autoId);
       return result;
     }
@@ -1423,6 +1440,14 @@ export async function runCommentDmFallback(
         // Лимит Zernio на весь ключ: остальные запросы только углубят его. Это же правило — первым в следующий раз.
         await saveCursor(autoId);
         return { ...result, rateLimitedSec: limited, deferred: perPost.length - i };
+      }
+      if (e instanceof ReadBudgetSpent) {
+        // Чтения кончились посреди правила. Не первое в запуске — продолжим с него;
+        // первое — ему не хватает целого запуска, иначе очередь встанет на нём навсегда.
+        await saveCursor(result.automationsChecked > 1 ? autoId : nextId);
+        result.deferred = perPost.length - i;
+        result.readBudgetSpent = true;
+        return result;
       }
       if (e instanceof CommentsStopped) {
         // Список комментариев большой и не уложился: правило пропускаем, остальным даём очередь.

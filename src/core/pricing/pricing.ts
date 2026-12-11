@@ -57,8 +57,71 @@ async function loadMethods(ctx: TenantContext): Promise<Methods> {
   return methods;
 }
 
+/**
+ * Курс продавца для рублей: сколько тенге за 1 ₽ (настройка «Продамус: курс
+ * ₸ за 1 ₽»). Работает только у Продамуса с формой в тенге (*.kz): такая форма
+ * списывает тенге = рубли × этот курс, и рублёвая цена должна считаться тем
+ * же курсом, иначе продавец недополучает. 06.12, AATeach: товар 800 ₸, курс
+ * 3,75; рубли посчитались по биржевому курсу (145 ₽), форма списала
+ * 145 × 3,75 = 544 ₸ вместо 800. null — у магазина такого курса нет.
+ */
+const rubRateCache = new Map<string, { ts: number; rate: number | null }>();
+
+const RUB_RATE_KEYS = [
+  "prodamus_enabled",
+  "prodamus_form_url",
+  "prodamus_secret_key",
+  "prodamus_rate",
+] as const;
+
+export async function shopTengePerRub(ctx: TenantContext): Promise<number | null> {
+  if (!ctx.tenant.modules?.prodamus) return null;
+  const cached = rubRateCache.get(ctx.tenant.id);
+  if (cached && Date.now() - cached.ts < METHODS_TTL_MS) return cached.rate;
+  // Значения ключа не расшифровываем: здесь важно только, что он задан.
+  const { data, error } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", [...RUB_RATE_KEYS]);
+  // Сбой не равен «курса нет»: иначе рубли молча ушли бы по биржевому курсу.
+  if (error) throw serverFailure(`Курс Продамуса: ${error.message}`);
+  const s: Record<string, string> = {};
+  for (const row of data ?? []) if (row.value != null) s[row.key] = String(row.value);
+  const { prodamusConfig } = await import("@/core/payments/prodamus");
+  const cfg = prodamusConfig(s, true);
+  const rate = cfg.ready && cfg.currency === "KZT" ? cfg.rate : null;
+  rubRateCache.set(ctx.tenant.id, { ts: Date.now(), rate });
+  return rate;
+}
+
+/**
+ * Тенге → рубли по курсу продавца (см. shopTengePerRub), иначе null — тогда
+ * считаем по биржевому курсу, как раньше.
+ */
+async function tengeToRubByShopRate(
+  ctx: TenantContext,
+  amount: number,
+  from: string,
+  to: string,
+): Promise<number | null> {
+  if (from.toUpperCase() !== "KZT" || to.toUpperCase() !== "RUB") return null;
+  const rate = await shopTengePerRub(ctx);
+  return rate ? Math.round(amount / rate) : null;
+}
+
+/** Перевод суммы магазина: тенге → рубли по курсу Продамуса продавца, остальное по бирже. */
+export async function convertForShop(
+  ctx: TenantContext,
+  amount: number,
+  from: string,
+  to: string,
+): Promise<number | null> {
+  return (await tengeToRubByShopRate(ctx, amount, from, to)) ?? convertAmount(amount, from, to);
+}
+
 export function resetPricingCache(): void {
   methodsCache.clear();
+  rubRateCache.clear();
   fxMemory = null;
   fxRetryAt = 0;
 }
@@ -216,7 +279,7 @@ export async function resolveListPrice(
     if (manual !== null) return { amount: Math.round(manual), currency };
   }
   if (currency === baseCurrency) return { amount: Math.round(base), currency };
-  const converted = await convertAmount(base, baseCurrency, currency);
+  const converted = await convertForShop(ctx, base, baseCurrency, currency);
   // Курс недоступен — честная базовая цена в своей валюте безопаснее чужой
   // цифры под чужим ярлыком.
   if (converted === null) return { amount: Math.round(base), currency: baseCurrency };

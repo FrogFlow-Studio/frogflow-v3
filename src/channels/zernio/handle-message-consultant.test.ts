@@ -195,7 +195,7 @@ describe("ответ консультанта не подтверждён кан
     expect(runs()[0]).toMatchObject({ status: "replied" });
   });
 
-  it("429 с долгим Retry-After — не ждём, продавцу «ответ не ушёл»", async () => {
+  it("429 с долгим Retry-After — не ждём, ответ в очередь, продавца не дёргаем (BOVI 07.12)", async () => {
     RATE_LIMIT_RETRY.sleep = async () => {};
     engine.result = { reply: "Есть.", handoff: null, usage };
     const send = vi.fn(async () => ({
@@ -207,7 +207,8 @@ describe("ответ консультанта не подтверждён кан
     const r = await handleZernioMessage(ctx, payload("Есть полотенца?"), t);
     expect(r.status).toBe("failed");
     expect(send).toHaveBeenCalledOnce();
-    expect(runs()[0]).toMatchObject({ status: "terminal_failed", error_code: "send_failed" });
+    expect(runs()[0]).toMatchObject({ status: "terminal_failed", error_code: "send_queued" });
+    expect(notifyAdminsHtml).not.toHaveBeenCalled();
   });
 
   it("ответ ушёл — продавцу ничего, строка replied", async () => {
