@@ -9,7 +9,7 @@ import { WORD_TEXTS } from "../buyer-texts";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
 import { orderPromo } from "../../core/promo";
-import { checkoutView, pressCheckout, typeCheckout } from "../checkout-card";
+import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
 import {
   HUMAN_REPLY,
@@ -83,6 +83,17 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
     (t) => {
       if (!checkoutView(t.memory.draft, t.input.shop).needText) return null;
       const next = typeCheckout(t.memory.draft, t.text, t.input.shop);
+      t.memory.draft = next.draft;
+      if (next.done && t.memory.offerId) return place(t.db, t.input);
+      return show(t.input.channel, t.memory, next.card);
+    },
+  ],
+  // Дата словами на шаге даты (11.7): «24.12» — как нажатие этой даты.
+  [
+    "checkout_date",
+    (t) => {
+      const next = typeDate(t.memory.draft, t.text, t.input.shop);
+      if (!next) return null;
       t.memory.draft = next.draft;
       if (next.done && t.memory.offerId) return place(t.db, t.input);
       return show(t.input.channel, t.memory, next.card);

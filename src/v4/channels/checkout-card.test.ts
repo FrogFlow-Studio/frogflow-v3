@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   emptyDraft,
+  parseDate,
   parsePhone,
   pressCheckout,
   typeCheckout,
+  typeDate,
   type CheckoutShop,
 } from "./checkout-card";
 
@@ -106,6 +108,40 @@ describe("оформление кнопками", () => {
     expect(view.draft.note).toBe("открытка маме");
     expect(view.draft.urgency).toBe("later");
     expect(view.draft.slot).toBe("evening");
+  });
+
+  it("дата словами на шаге даты: из списка — принята, не из списка — просьба выбрать (11.7)", () => {
+    const week = shop({
+      physical: true,
+      dates: ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"],
+      minDate: "2026-12-24",
+    });
+    let view = pressCheckout(emptyDraft(), "lang:ru", week);
+    view = pressCheckout(view.draft, "pay:kaspi", week);
+    view = pressCheckout(view.draft, "get:pickup", week);
+    expect(view.card.text).toBe("Дата");
+    // Не дата — фраза идёт дальше (null), шаг не меняется.
+    expect(typeDate(view.draft, "когда можно?", week)).toBeNull();
+    const missing = typeDate(view.draft, "30.12", week)!;
+    expect(missing.draft.date).toBeNull();
+    expect(missing.card.text).toContain("Этой даты нет в списке");
+    const typed = typeDate(view.draft, "27.12", week)!;
+    expect(typed.draft.date).toBe("2026-12-27");
+    expect(typed.done).toBe(true);
+    // Не на шаге даты — не трогаем (например, адрес «12.5» не дата).
+    expect(typeDate(typed.draft, "28.12", week)).toBeNull();
+  });
+
+  it("дата читается из «24.12», «24.12.2026», «24/12/26», «2026-12-24»; несуществующей нет", () => {
+    expect(parseDate("24.12", "2026-12-20")).toBe("2026-12-24");
+    expect(parseDate("24.12.2026", "2026-12-20")).toBe("2026-12-24");
+    expect(parseDate("24/12/26", "2026-12-20")).toBe("2026-12-24");
+    expect(parseDate("2026-12-24", "2026-12-20")).toBe("2026-12-24");
+    // Без года и уже прошло — ближайший будущий год.
+    expect(parseDate("05.01", "2026-12-20")).toBe("2027-01-05");
+    expect(parseDate("31.02", "2026-12-20")).toBeNull();
+    expect(parseDate("13.13", "2026-12-20")).toBeNull();
+    expect(parseDate("завтра", "2026-12-20")).toBeNull();
   });
 
   it("человек открывает дело, кнопки оплаты остаются", () => {
