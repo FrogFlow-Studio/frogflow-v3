@@ -258,31 +258,6 @@ export async function rememberFact(
   );
 }
 
-export async function blockBuyer(
-  db: V4Db,
-  a: { botId: string; buyerId: string; by: string; now?: Date },
-): Promise<boolean> {
-  return one<boolean>(
-    await db.call("block_buyer", {
-      p_bot_id: a.botId,
-      p_buyer_id: a.buyerId,
-      p_by: a.by,
-      ...iso(a.now),
-    }),
-    "block_buyer",
-  );
-}
-
-export async function unblockBuyer(
-  db: V4Db,
-  a: { botId: string; buyerId: string },
-): Promise<boolean> {
-  return one<boolean>(
-    await db.call("unblock_buyer", { p_bot_id: a.botId, p_buyer_id: a.buyerId }),
-    "unblock_buyer",
-  );
-}
-
 /**
  * Телефон и почта покупателя — в журнале как есть (продавцу нужно), а в
  * историю для модели уходят замаскированными: `+7 7** *** ** 51`, `a***@mail.ru`.
@@ -301,27 +276,6 @@ export function maskContacts(text: string): string {
         return seen <= keepHead || seen > digits.length - 2 ? d : "*";
       });
     });
-}
-
-/**
- * Обезличить покупателя по его просьбе (В4): имя, почта, тексты сообщений,
- * факты и внешние id стираются; заказы и деньги остаются. false — нет такого.
- */
-export async function forgetBuyer(
-  db: V4Db,
-  a: { botId: string; buyerId: string; by: string; now?: Date },
-): Promise<boolean> {
-  return Boolean(
-    one<boolean>(
-      await db.call("forget_buyer", {
-        p_bot_id: a.botId,
-        p_buyer_id: a.buyerId,
-        p_by: a.by,
-        ...iso(a.now),
-      }),
-      "forget_buyer",
-    ),
-  );
 }
 
 export type AiValueReport = {

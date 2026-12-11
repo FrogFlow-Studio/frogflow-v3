@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SendOutcome } from "@/v4/core/cases/cases";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
-import type { CardButton, InstagramChannel } from "@/v4/channels/channel";
+import type { BuyButton, InstagramChannel } from "@/v4/channels/channel";
 import { acceptComment, runCommentSends } from "@/v4/channels/comments";
 import type { CheckoutShop } from "@/v4/channels/checkout-card";
 import { runShopHook, type CardPost, type ShopEvent } from "@/v4/channels/shop-hook";
@@ -34,7 +34,7 @@ const shop: CheckoutShop = {
   minDate: "2026-01-01",
 };
 
-type Sent = { kind: string; to: string; text: string; buttons?: CardButton[] };
+type Sent = { kind: string; to: string; text: string; buttons?: BuyButton[] };
 function channel() {
   const sent: Sent[] = [];
   const go = async (s: Sent): Promise<SendOutcome> => {

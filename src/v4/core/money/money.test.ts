@@ -519,22 +519,36 @@ describe("истечение через 7 дней — ничего не уда�
       storagePath: `${A}/r5.jpg`,
       fingerprint: fp(5),
     });
+    // Ссылка шлюза выдана на седьмой день и ещё жива на восьмой (088).
+    const linked = await order(A, await buyer(A), [p500]);
+    const in8days = new Date(Date.now() + 8 * 86_400_000);
+    await pg.query("insert into v4.pay_links (bot_id, order_id, expires_at) values ($1, $2, $3)", [
+      A,
+      linked.id,
+      new Date(in8days.getTime() + 3_600_000).toISOString(),
+    ]);
     const before = (await pg.query("select count(*)::int as n from v4.orders")).rows;
 
-    const in8days = new Date(Date.now() + 8 * 86_400_000);
     expect(await expireOrders(svc(), A, new Date())).toBe(0);
     const n = await expireOrders(svc(), A, in8days);
     expect(n).toBeGreaterThanOrEqual(1);
     const st = await pg.query<{ id: string; status: string }>(
       "select id, status from v4.orders where id = any($1)",
-      [[unpaid.id, partial.id, withReceipt.id]],
+      [[unpaid.id, partial.id, withReceipt.id, linked.id]],
     );
     const byId = Object.fromEntries(st.rows.map((r) => [r.id, r.status]));
     expect(byId).toEqual({
       [unpaid.id]: "expired",
       [partial.id]: "open",
       [withReceipt.id]: "open",
+      [linked.id]: "open",
     });
+    // Ссылка истекла — заказ закрывается на следующем шаге.
+    await expireOrders(svc(), A, new Date(in8days.getTime() + 2 * 3_600_000));
+    const after = await pg.query<{ status: string }>("select status from v4.orders where id = $1", [
+      linked.id,
+    ]);
+    expect(after.rows[0]!.status).toBe("expired");
     expect((await pg.query("select v4.points_balance($1, $2) as b", [A, b])).rows).toEqual([
       { b: 100 },
     ]);

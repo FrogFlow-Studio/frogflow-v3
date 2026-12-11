@@ -80,7 +80,7 @@ export const NO_REORDER: Record<CardLang, string> = {
   ru: "Оплаченных заказов у вас пока нет, повторять нечего. Вот каталог:",
   kk: "Сізде әзірге төленген тапсырыс жоқ, қайталайтын ештеңе жоқ. Міне, каталог:",
   en: "You have no paid orders yet, so there is nothing to repeat. Here is the catalog:",
-  uz: "Sizda hali toʻlangan buyurtma yoʻq, takrorlash uchun hech narsa yoʻq. Mana katalog:",
+  uz: "Sizda hali to'langan buyurtma yo'q, takrorlash uchun hech narsa yo'q. Mana katalog:",
 };
 
 /** Весь текст — просьба позвать человека. Слово внутри длинного вопроса не считается. */
@@ -114,6 +114,33 @@ const PAID =
 export function isPaidReport(text: string): boolean {
   const t = norm(text);
   return t.length > 0 && t.length <= 120 && PAID.test(t);
+}
+
+const PROMO_WORD =
+  /(?:^|\s)(?:промокод\w*|промо код\w*|купон\w*|promo ?code\w*|promokod\w*|coupon\w*)(?:\s|$)/;
+
+/** «Есть промокод», «куда ввести промокод» (разбор 33.4): сам код ловит typedPromo. */
+export function isPromoWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 80 && PROMO_WORD.test(t);
+}
+
+const GIFT_WORD =
+  /(?:^|\s)(?:сертификат\w*|подарочн\w* карт\w*|gift ?card\w*|gift certificate\w*|certificate\w*|sertifikat\w*)(?:\s|$)/;
+
+/** «У меня сертификат» (33.4): сертификат применяет продавец — зовём его, а не ищем товар. */
+export function isGiftWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 80 && GIFT_WORD.test(t);
+}
+
+const INVITE_WORD =
+  /(?:^|\s)(?:реферал\w*|пригласить друга|пригласи друга|пригласить друзей|позвать друга|ссылка для друзей|досымды шақыру|достарды шақыру|invite (?:a )?friends?|referral\w*|do ?st\w* taklif\w*|taklif havola\w*)(?:\s|$)/;
+
+/** «Пригласить друга», «реферальная ссылка» (33.4): своя ссылка ref_<id> и сводка. */
+export function isInviteWord(text: string): boolean {
+  const t = norm(text);
+  return t.length > 0 && t.length <= 80 && INVITE_WORD.test(t);
 }
 
 /** Слова для поиска товара: короткая реплика без шага оформления. */
@@ -168,7 +195,7 @@ export const PHOTO_TO_SELLER: Record<CardLang, string> = {
   ru: "Передал ваше фото продавцу. Если нужен каталог — напишите «каталог».",
   kk: "Фотоңызды сатушыға жібердім. Каталог керек болса — «каталог» деп жазыңыз.",
   en: "I passed your photo to the seller. For the catalog, write “catalog”.",
-  uz: "Rasmingizni sotuvchiga uzatdim. Katalog kerak bo‘lsa — «katalog» deb yozing.",
+  uz: "Rasmingizni sotuvchiga uzatdim. Katalog kerak bo'lsa — «katalog» deb yozing.",
 };
 
 /** «Купить» по уже купленному: заказ выдан или чек на проверке (053, owned_order). */
@@ -177,7 +204,7 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
     ru: "Заказ №{no} уже оплачен — материал придёт сюда, второй раз платить не нужно.",
     kk: "№{no} тапсырыс төленген — материал осында келеді, қайта төлеудің қажеті жоқ.",
     en: "Order №{no} is already paid — the material will arrive here, no need to pay again.",
-    uz: "№{no} buyurtma toʻlangan — material shu yerga keladi, qayta toʻlash shart emas.",
+    uz: "№{no} buyurtma to'langan — material shu yerga keladi, qayta to'lash shart emas.",
   },
   fulfilled: {
     ru: "Этот материал у вас уже есть: заказ №{no} выдан — ссылка в сообщениях выше.",
@@ -191,4 +218,91 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
     en: "The receipt for order №{no} is already with the seller for checking — the material will arrive here once confirmed.",
     uz: "№{no} buyurtma cheki sotuvchida tekshirilmoqda — tasdiqlangandan keyin material shu yerga keladi.",
   },
+};
+
+/**
+ * Почему вместо карточки товара открылся каталог (разбор 10.1, 10.3): раньше
+ * покупатель видел «вернулись в каталог» без объяснения.
+ */
+export const OFFER_GONE: Record<
+  "unavailable" | "mixed" | "too_many" | "gone" | "sold_out",
+  Record<CardLang, string>
+> = {
+  unavailable: {
+    ru: "Этого товара сейчас нет — выберите другой.",
+    kk: "Бұл тауар қазір жоқ — басқасын таңдаңыз.",
+    en: "This item is not available right now — please choose another one.",
+    uz: "Bu mahsulot hozir yo'q — boshqasini tanlang.",
+  },
+  mixed: {
+    ru: "Товары с доставкой и цифровые оформляются отдельными заказами — выберите что-то одно.",
+    kk: "Жеткізілетін және цифрлық тауарлар бөлек тапсырыспен рәсімделеді — біреуін таңдаңыз.",
+    en: "Delivered and digital items are ordered separately — please choose one kind.",
+    uz: "Yetkaziladigan va raqamli mahsulotlar alohida buyurtma qilinadi — bittasini tanlang.",
+  },
+  too_many: {
+    ru: "Слишком много товаров в одном заказе — выберите поменьше.",
+    kk: "Бір тапсырыста тауар тым көп — азырақ таңдаңыз.",
+    en: "Too many items in one order — please choose fewer.",
+    uz: "Bitta buyurtmada mahsulot juda ko'p — kamroq tanlang.",
+  },
+  sold_out: {
+    ru: "Этот товар закончился — выберите другой.",
+    kk: "Бұл тауар таусылды — басқасын таңдаңыз.",
+    en: "This item is sold out — please choose another one.",
+    uz: "Bu mahsulot tugadi — boshqasini tanlang.",
+  },
+  gone: {
+    ru: "Это предложение больше не действует — выберите товар заново.",
+    kk: "Бұл ұсыныс енді жарамсыз — тауарды қайта таңдаңыз.",
+    en: "This offer is no longer valid — please choose the item again.",
+    uz: "Bu taklif endi amal qilmaydi — mahsulotni qaytadan tanlang.",
+  },
+};
+
+/** «Купить» по устаревшему предложению: новая карточка и строка, почему цена другая (10.3). */
+export const OFFER_RENEWED: Record<"expired" | "price_changed", Record<CardLang, string>> = {
+  expired: {
+    ru: "Прежнее предложение истекло — вот актуальное. Нажмите «Купить» ещё раз.",
+    kk: "Бұрынғы ұсыныстың мерзімі өтті — міне, жаңасы. «Сатып алу» батырмасын қайта басыңыз.",
+    en: "The previous offer has expired — here is the current one. Tap “Buy” again.",
+    uz: "Avvalgi taklif muddati tugadi — mana amaldagisi. “Sotib olish”ni yana bosing.",
+  },
+  price_changed: {
+    ru: "Цена изменилась — вот актуальная. Нажмите «Купить» ещё раз.",
+    kk: "Баға өзгерді — міне, жаңасы. «Сатып алу» батырмасын қайта басыңыз.",
+    en: "The price has changed — here is the current one. Tap “Buy” again.",
+    uz: "Narx o'zgardi — mana amaldagisi. “Sotib olish”ni yana bosing.",
+  },
+};
+
+/** Отказ предложения → строка покупателю. */
+export function offerGoneKey(reason: string): keyof typeof OFFER_GONE {
+  if (reason === "product_unavailable") return "unavailable";
+  if (reason === "mixed_cart") return "mixed";
+  if (reason === "too_many") return "too_many";
+  if (reason === "sold_out") return "sold_out";
+  return "gone";
+}
+
+/**
+ * Согласие на карточку после комментария (вторая ступень Direct): «+», «да»,
+ * «хочу», «давай» и такие же короткие ответы на четырёх языках. Карточку забирает
+ * только согласие: вопрос, жалоба или другая реплика уходит в обычный ход магазина.
+ */
+const PLUS_WORDS =
+  /^(?:да|ага|хочу|давай|давайте|можно|конечно|ок|окей|иә|ия|әрине|қалаймын|болады|yes|yeah|yep|ok|okay|sure|please|ha|xa|mayli|albatta|xohlayman)(?:\s+(?:пожалуйста|please|рахмет|спасибо))?$/;
+export function isPlusReply(text: string): boolean {
+  const raw = text.trim();
+  if (/^\+{1,5}$/.test(raw)) return true;
+  if (/^\+\s*\S{0,12}$/u.test(raw) && raw.length <= 14) return true;
+  return PLUS_WORDS.test(norm(raw));
+}
+
+/** Тот же файл чека прислали ещё раз (разбор 06.12, 14.4): не молчим, продавец посмотрит. */
+export const RECEIPT_REPEAT: Record<CardLang, string> = {
+  ru: "Этот чек уже получен. Если он за этот заказ — ждём проверки. Если за другой — продавец посмотрит и ответит.",
+  kk: "Бұл чек бұрын келген. Осы тапсырыс үшін болса — тексеруді күтеміз. Басқа тапсырыс үшін болса — сатушы қарап, жауап береді.",
+  en: "We already have this receipt. If it's for this order, it's being checked. If it's for another order, the seller will look and reply.",
+  uz: "Bu chek avval kelgan. Shu buyurtma uchun bo'lsa — tekshiruvni kutamiz. Boshqa buyurtma uchun bo'lsa — sotuvchi ko'rib, javob beradi.",
 };

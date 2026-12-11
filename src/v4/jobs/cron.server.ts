@@ -1,4 +1,5 @@
 import { serverFailure } from "@/lib/server-failure";
+import type { ModuleKey } from "@/core/modules/registry";
 import type { TelegramApi } from "@/channels/telegram/api";
 import type { sendInboxMessage } from "@/channels/zernio/api.server";
 import type { DeliveryChannel } from "../core/access/access";
@@ -34,6 +35,12 @@ export const V4_CRON_JOBS = [
   "notify-digest",
   "vip-count",
   "morning",
+  /**
+   * Свой comment-to-DM v4 не по расписанию (нет в vercel.json): решение Якова
+   * 06.12 — в Direct по комментарию пишет автоматизация Zernio, v4 отвечает
+   * на «+» второй ступенью её правила (shop-turn, automationStep).
+   */
+  "comments",
 ] as const;
 export type V4CronJob = (typeof V4_CRON_JOBS)[number];
 export const isV4CronJob = (j: string): j is V4CronJob =>
@@ -64,10 +71,17 @@ export type V4CronDeps = {
    */
   cartReminderHours?: () => Promise<ReadonlyMap<string, number>>;
   /**
+   * Модуль тарифа включён у магазина (tenant.modules). Работа модуля без него
+   * не идёт: лист ожидания, курсы, воронки. Нет — всё включено (тесты).
+   */
+  moduleOn?: (botId: string, key: ModuleKey) => boolean;
+  /**
    * Ход по событию Zernio, которое вебхук поставил в очередь, а фон не выполнил
    * (zernio_in, v4/channels/zernio-queue). Нет — такие задачи ждут.
    */
   inbound?: (botId: string, payload: unknown) => Promise<unknown>;
+  /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
+  instagram?: (accountId: string) => import("../channels/channel").InstagramChannel;
   budgetMs?: number;
   now?: () => number;
 };
@@ -132,13 +146,17 @@ export async function runV4Cron(
     let waitlist = 0;
     let studentsNudged = 0;
     let lessonsOpened = 0;
+    const on = deps.moduleOn ?? (() => true);
     for (const botId of deps.botIds) {
       const n = (await deps.db.call("remind_physical", { p_bot_id: botId }))[0]?.remind_physical;
       if (n === undefined) throw serverFailure("v4.remind_physical: пустой ответ");
       reminded += Number(n);
-      const w = (await deps.db.call("ping_waitlist", { p_bot_id: botId }))[0]?.ping_waitlist;
-      if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
-      waitlist += Number(w);
+      if (on(botId, "waitlist")) {
+        const w = (await deps.db.call("ping_waitlist", { p_bot_id: botId }))[0]?.ping_waitlist;
+        if (w === undefined) throw serverFailure("v4.ping_waitlist: пустой ответ");
+        waitlist += Number(w);
+      }
+      if (!on(botId, "courses")) continue;
       // «Ученик пропал 5 дней» (063): одно напоминание за перерыв, куратору — в сводку.
       const st = (
         await deps.db.call("nudge_idle_students", {
@@ -176,7 +194,7 @@ export async function runV4Cron(
     }
     const waits = await runDueWaits(
       deps.db,
-      deps.botIds,
+      deps.botIds.filter((b) => on(b, "funnel")),
       new Date(deps.now ? deps.now() : Date.now()),
       waitPoster(deps),
     );
@@ -203,8 +221,9 @@ export async function runV4Cron(
     const { vipSummary } = await import("../core/platform");
     let counted = 0;
     let missed = 0;
+    const on = deps.moduleOn ?? (() => true);
     for (const shop of await deps.shops()) {
-      if (!shop.telegram) continue;
+      if (!shop.telegram || !on(shop.botId, "vip")) continue;
       const vip = await vipSummary(deps.db, shop.botId);
       if (!vip) continue;
       const n = await refreshVipCount(deps.db, shop.telegram, {
@@ -215,6 +234,23 @@ export async function runV4Cron(
       else counted++;
     }
     return { shops: deps.botIds.length, counted, missed };
+  }
+  if (job === "comments") {
+    // Comment-to-DM (006/008): ответ под комментарием и первое сообщение в Direct.
+    // Магазин не в списке v4 или без единственного аккаунта Instagram — отправки
+    // нет («failed»), а не «могло дойти».
+    const { runCommentSends } = await import("../channels/comments");
+    const { zernioInstagram } = await import("../channels/zernio.server");
+    const stats = await runCommentSends(
+      deps.db,
+      (botId) => {
+        const account = shops.get(botId)?.zernio.instagram;
+        if (!account) return null;
+        return deps.instagram ? deps.instagram(account) : zernioInstagram(account);
+      },
+      { ...(deps.now ? { now: () => new Date(deps.now!()) } : {}), budgetMs: deps.budgetMs },
+    );
+    return { shops: shops.size, ...stats };
   }
   if (job === "morning") {
     // Утренняя сводка продавцу (056): после 9:00 по поясу магазина, раз в день.
@@ -302,7 +338,8 @@ export async function runV4Cron(
         const opened = await openCase(deps.db, {
           botId: n.botId,
           kind: "seller_request",
-          dedupeKey: `win:n${n.id}`,
+          // Тот же ключ, что у «не ушло» (notify.ts): одно дело на уведомление (продавец видит, что именно не ушло).
+          dedupeKey: `undelivered:n${n.id}`,
           by: "notify",
           buyerId,
           ...(n.orderId ? { orderId: n.orderId } : {}),
@@ -315,7 +352,7 @@ export async function runV4Cron(
     const send = senderOf(shop, deps);
     return {
       lang: langOf(addr.language),
-      send: (text, signal) =>
+      send: (text, signal, buttons) =>
         send(
           addr.channel as Exclude<DeliveryChannel, "email">,
           {
@@ -325,6 +362,7 @@ export async function runV4Cron(
           },
           text,
           signal,
+          buttons,
         ),
     };
   };

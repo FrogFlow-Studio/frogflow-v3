@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4CaseActionFn, v4OfferToCaseFn, v4ReplyFn } from "@/app/admin/v4-today.functions";
 import { fillQuickReply } from "@/v4/seller/quick-replies";
@@ -57,6 +57,8 @@ export function V4CaseRow({
     await router.invalidate();
   });
   const buttons = [card.primary, card.secondary].filter((b) => isPanelAction(b.action));
+  // «Открыть заказ» — переход на «Заказы (v4)» с номером заказа дела (22.9).
+  const open = [card.primary, card.secondary].find((b) => b.action === "open_order");
   const fmt = (d: Date) =>
     new Date(d).toLocaleString(intlLocale(shop.locale), { dateStyle: "short", timeStyle: "short" });
   return (
@@ -86,9 +88,18 @@ export function V4CaseRow({
       {canEdit(shop.role) && card.primary.action === "reply_buyer" && products?.length ? (
         <OfferBox caseId={card.id} locale={shop.locale} products={products} />
       ) : null}
-      {canEdit(shop.role) && buttons.length > 0 ? (
+      {(canEdit(shop.role) && buttons.length > 0) || (open && card.orderNo != null) ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {buttons.map((b, i) => (
+          {open && card.orderNo != null ? (
+            <Link
+              to="/admin/v4-orders"
+              search={{ no: card.orderNo }}
+              className={open === card.primary ? "btn-primary" : "btn-secondary"}
+            >
+              {open.label}
+            </Link>
+          ) : null}
+          {(canEdit(shop.role) ? buttons : []).map((b, i) => (
             <button
               key={b.action}
               type="button"

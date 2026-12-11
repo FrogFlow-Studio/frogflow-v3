@@ -36,7 +36,7 @@ import {
   type CommentAutomation,
   type InstagramComment,
 } from "./types";
-import { listAutomations, liveAutomationApi, upsertLog } from "../automations.server";
+import { listAutomations, automationApiFor, upsertLog } from "../automations.server";
 
 export function defaultButtons(ctx: TenantContext): AutomationButton[] {
   const u = ctx.tenant.settings.telegram?.username;
@@ -180,7 +180,7 @@ export type CommentReceivedPayload = {
 export async function handleCommentReceived(
   ctx: TenantContext,
   payload: CommentReceivedPayload,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
   opts: { delayMs?: number } = {},
 ): Promise<{ note: string }> {
   const accountId = payload.account?.accountId || payload.account?.id || payload.account?._id;
@@ -287,7 +287,7 @@ export async function handleCommentReceived(
 export async function zernioRuleCoversComment(
   ctx: TenantContext,
   p: { accountId: string; text: string; postId: string; caption?: string | null },
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<boolean> {
   const text = p.text.trim().toLowerCase();
   const rules = (await listAutomations(ctx, api)).filter(
@@ -555,7 +555,7 @@ export function buyButtonProduct(buttons: DmButton[]): string | null {
 export async function deliverPendingTwoStepDm(
   ctx: TenantContext,
   p: TwoStepBuyer,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
   now: () => Date = () => new Date(),
 ): Promise<boolean> {
   if (!p.username) return false;
@@ -939,7 +939,7 @@ function withoutPrompt(t: string, prompts: readonly string[]): string {
 export async function deliverTwoStepFromDm(
   ctx: TenantContext,
   p: TwoStepBuyer,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
   now: () => Date = () => new Date(),
 ): Promise<boolean> {
   if (!p.username) return false;
@@ -1111,7 +1111,7 @@ async function productButtonFromPromptedDm(
 export async function plusAnswersUnknownPrompt(
   ctx: TenantContext,
   p: TwoStepBuyer,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
   now: () => Date = () => new Date(),
   /** Покупатель написал голый «+». */
   bare = false,
@@ -1182,7 +1182,7 @@ export async function deliverTwoStepForDmKeyword(
   ctx: TenantContext,
   p: TwoStepBuyer,
   text: string,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
   now: () => Date = () => new Date(),
 ): Promise<boolean> {
   const t = text.trim();
@@ -1326,7 +1326,7 @@ export async function isDmCodeWord(
   ctx: TenantContext,
   p: Pick<TwoStepBuyer, "accountId">,
   text: string,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<boolean> {
   const t = text.trim();
   if (!t || t.length > DM_KEYWORD_MAX_LEN || isTwoStepAcknowledgement(t) || mentionsOwnedProduct(t))
@@ -1637,7 +1637,7 @@ export type CatchupInput = {
 export async function sendCatchupPrivateReplies(
   ctx: TenantContext,
   input: CatchupInput,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<Array<{ commentId: string; ok: boolean; error?: string }>> {
   if (!ownsZernioAccount(ctx, input.accountId)) throw new Error("Чужой аккаунт Instagram");
   const results: Array<{ commentId: string; ok: boolean; error?: string }> = [];
@@ -1680,7 +1680,7 @@ export async function sendCatchupPrivateReplies(
 export async function sendCatchupCommentReplies(
   ctx: TenantContext,
   input: { postId: string; accountId: string; commentIds: string[]; message: string },
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<Array<{ commentId: string; ok: boolean; error?: string }>> {
   if (!ownsZernioAccount(ctx, input.accountId)) throw new Error("Чужой аккаунт Instagram");
   const results: Array<{ commentId: string; ok: boolean; error?: string }> = [];

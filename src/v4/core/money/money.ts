@@ -286,42 +286,6 @@ export function submitReceipt(
   });
 }
 
-/** Чек вместе с байтами файла. Пустой файл база не пишет. */
-export function submitReceiptFile(
-  db: V4Db,
-  input: {
-    botId: string;
-    orderId: string;
-    storagePath: string;
-    fingerprint: string;
-    bytes: Uint8Array;
-    hint?: string;
-    by?: string;
-  },
-): Promise<V4Result<Receipt>> {
-  const hex = [...input.bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return attempt(async () => {
-    const r = one(
-      await db.call("submit_receipt_file", {
-        p_bot_id: input.botId,
-        p_order_id: input.orderId,
-        p_storage_path: input.storagePath,
-        p_fingerprint: input.fingerprint,
-        p_body_hex: hex,
-        p_hint: input.hint ?? null,
-        p_created_by: input.by ?? "bot",
-      }),
-      "submit_receipt_file",
-    );
-    return {
-      id: String(r.id),
-      orderId: String(r.order_id),
-      status: r.status as ReceiptStatus,
-      suspiciousReason: (r.suspicious_reason as string | null) ?? null,
-    };
-  });
-}
-
 export function decideReceipt(
   db: V4Db,
   input: {

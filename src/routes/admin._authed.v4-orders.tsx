@@ -473,6 +473,8 @@ function OrderLine({
     order.tracking ? `${t("trackLabel")}: ${order.tracking}` : null,
   ].filter(Boolean);
   const open = order.status !== "cancelled" && order.status !== "expired";
+  const d = order.delivery;
+  const where = d ? [d.on, d.slot, d.zone, d.address, d.phone].filter(Boolean).join(" · ") : "";
   return (
     <li className="flex flex-col gap-2 border-b border-line pb-3 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -490,6 +492,22 @@ function OrderLine({
             <b>{money}</b>
             <br />
             <span className="text-muted">{details.join(" · ")}</span>
+            {where ? (
+              <>
+                <br />
+                <span>
+                  {t("deliveryLine")}: {where}
+                </span>
+              </>
+            ) : null}
+            {d?.note ? (
+              <>
+                <br />
+                <span className="text-muted">
+                  {t("deliveryNote")}: {d.note}
+                </span>
+              </>
+            ) : null}
           </span>
         </span>
         {order.nextStep && canEdit(shop.role) ? (

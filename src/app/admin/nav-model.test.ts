@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { adminT, type AdminKey } from "@/app/i18n/admin";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
@@ -6,7 +7,6 @@ import {
   buildAdminNav,
   consultantWorkspace,
   v4PageOf,
-  v4ScreenOf,
   WORKSPACE_PAGES,
   type NavShop,
 } from "./nav-model";
@@ -25,6 +25,39 @@ const labels = (s: NavShop) =>
     g.items.map((i) => `${i.to}${i.hash ? `#${i.hash}` : ""}`),
   );
 
+describe("места панели v4 — настоящие маршруты (разбор 22.1, 22.6)", () => {
+  it("каждая страница v4 есть в меню магазина: новая страница без пункта роняет тест", () => {
+    const pages = readdirSync("src/routes")
+      .filter((f) => /^admin\._authed\.v4-[\w-]+\.tsx$/.test(f))
+      .map((f) => `/admin/${f.replace(/^admin\._authed\./, "").replace(/\.tsx$/, "")}`);
+    expect(pages.length).toBeGreaterThan(8);
+    const all = buildAdminNav(
+      shop({
+        platform: "v4",
+        vertical: "courses",
+        modules: {
+          broadcasts: true,
+          funnel: true,
+          coupons: true,
+          giveaways: true,
+          instagram: true,
+        },
+      }),
+    );
+    const inMenu = new Set(all.groups.flatMap((g) => g.items.map((i) => i.to)));
+    expect(pages.filter((p) => !inMenu.has(p))).toEqual([]);
+  });
+
+  it("старые адреса v3 ведут на свою страницу v4, а не на «Сегодня» по умолчанию", () => {
+    const v4 = { platform: "v4" as const };
+    expect(v4PageOf(v4, "/admin/warehouse/stocktake")).toBe("/admin/v4-catalog");
+    expect(v4PageOf(v4, "/admin/categories")).toBe("/admin/v4-catalog");
+    expect(v4PageOf(v4, "/admin/customers/1")).toBe("/admin/v4-buyers");
+    expect(v4PageOf(v4, "/admin/broadcasts")).toBe("/admin/v4-growth");
+    expect(v4PageOf(v4, "/admin/help/start")).toBeNull();
+  });
+});
+
 describe("меню магазина v4", () => {
   it("разделы новой панели, только страницы v4; телефон: сегодня, заказы, каталог, промокоды", () => {
     const n = buildAdminNav(
@@ -36,6 +69,7 @@ describe("меню магазина v4", () => {
           broadcasts: true,
           courses: true,
           instagram: true,
+          coupons: true,
         },
         vertical: "courses",
       }),
@@ -56,29 +90,62 @@ describe("меню магазина v4", () => {
       "nav.v4Growth",
       "nav.v4Settings",
     ]);
-    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи и тарифа: данные платформы).
+    // Страницы v3 у магазина v4 закрыты — в меню их нет (кроме помощи, тарифа, журнала и
+    // настроек: данные платформы; страница настроек показывает ему только общие разделы).
     const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
     for (const p of paths)
       expect(
         p === "/admin/help/start" ||
           p === "/admin/billing" ||
           p === "/admin/log" ||
+          p === "/admin/settings" ||
+          // Правила комментариев: DM шлёт Zernio, «+» отвечает v4 (решение 06.12).
+          p === "/admin/instagram" ||
           p.startsWith("/admin/v4-"),
         p,
       ).toBe(true);
     expect(paths).toContain("/admin/billing");
+    expect(paths).toContain("/admin/settings");
+    // Модули тарифа: без промокодов и рассылок/воронок этих пунктов нет.
+    const bare = buildAdminNav(shop({ platform: "v4", modules: {}, vertical: "courses" }));
+    const barePaths = bare.groups.flatMap((g) => g.items.map((i) => i.to));
+    expect(barePaths).not.toContain("/admin/v4-promos");
+    expect(barePaths).not.toContain("/admin/v4-growth");
+    expect(bare.primary.map((i) => i.to)).not.toContain("/admin/v4-promos");
     const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
     // Журнал команды (данные платформы) — владельцу и администратору, не менеджеру.
     expect(paths).toContain("/admin/log");
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/log");
-    expect(v4ScreenOf("/admin/categories")).toBe("catalog");
-    expect(v4ScreenOf("/admin/help/start")).toBe("settings");
     expect(buildAdminNav(shop()).overview.to).toBe("/admin");
     const v3 = labels(shop({ modules: { dashboard: true, broadcasts: true } }));
     for (const path of ["/admin/orders", "/admin/products", "/admin/customers", "/admin/settings"])
       expect(v3, path).toContain(path);
     expect(buildAdminNav(shop()).overview.to).not.toBe("/admin/v4-today");
+  });
+
+  it("консультант без продаж на v4 — меню v4 без заказов, денег и каталога, страниц v3 нет (22.8)", () => {
+    for (const extra of [{}, { pricelist: {} }]) {
+      const n = buildAdminNav(
+        shop({ platform: "v4", vertical: "consultant", sells: false, ...extra }),
+      );
+      expect(n.overview.to).toBe("/admin/v4-today");
+      const paths = n.groups.flatMap((g) => g.items.map((i) => i.to));
+      for (const p of [
+        "/admin/v4-orders",
+        "/admin/v4-money",
+        "/admin/v4-catalog",
+        "/admin/v4-promos",
+      ])
+        expect(paths, p).not.toContain(p);
+      expect(paths).toContain("/admin/v4-talks");
+      for (const p of paths)
+        expect(
+          p.startsWith("/admin/v4-") ||
+            ["/admin/help/start", "/admin/billing", "/admin/log", "/admin/settings"].includes(p),
+          p,
+        ).toBe(true);
+    }
   });
 
   it("бухгалтер v4 видит «Заказы (v4)» и тариф; начало — заказы, не «Сегодня»", () => {
@@ -98,17 +165,15 @@ describe("меню магазина v4", () => {
     expect(v4PageOf({ platform: "v4", role: "owner" }, "/admin")).toBe("/admin/v4-today");
   });
 
-  it("консультант без продаж остаётся при своём меню", () => {
+  it("консультант без продаж на v4 не получает меню v3: его страницы магазину v4 закрыты (22.8)", () => {
     const base = shop({
       sells: false,
       pricelist: { rows: 1 },
       modules: { manager_chat: true, courses: true },
     });
-    expect(labels({ ...base, platform: "v4" })).toEqual(labels(base));
-    expect(buildAdminNav({ ...base, platform: "v4" }).overview.to).toBe("/admin");
-    expect(buildAdminNav({ ...base, platform: "v4" }).primary.map((i) => i.to)).not.toContain(
-      "/admin/v4-today",
-    );
+    expect(buildAdminNav({ ...base, platform: "v4" }).overview.to).toBe("/admin/v4-today");
+    // На v3 — своё рабочее место, как было.
+    expect(buildAdminNav(base).overview.to).not.toBe("/admin/v4-today");
   });
 });
 

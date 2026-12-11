@@ -98,7 +98,7 @@ describe("товар в чат v4", () => {
     expect(buy.label).toBe("Сатып алу");
     const offerId = buy.data.replace("offer:", "");
     const offer = await pg.query("select origin from v4.offers where id = $1", [offerId]);
-    expect(offer.rows).toEqual([{ origin: "funnel" }]);
+    expect(offer.rows).toEqual([{ origin: "seller" }]);
     await run();
     expect(posted).toHaveLength(1);
   });
@@ -133,6 +133,12 @@ describe("товар в чат v4", () => {
     ).toBe("queued");
     await run();
     expect(posted.length).toBe(before);
+    // Продавец нажал «Отправить» — окно закрыто, ему дело, а не тишина (10.5).
+    const win = await pg.query<{ reason: string }>(
+      "select detail->>'reason' reason from v4.cases where bot_id = $1 and dedupe_key like 'offer_not_sent:%'",
+      [A],
+    );
+    expect(win.rows.map((r) => r.reason)).toEqual(["window_closed"]);
     await pg.query(
       "update v4.buyer_channels set last_inbound_at = now() where bot_id = $1 and external_id = 'ig-9'",
       [A],
@@ -154,19 +160,55 @@ describe("товар в чат v4", () => {
     });
   });
 
-  it("вторая попытка той же задачи не шлёт", async () => {
+  it("вторая попытка той же задачи не шлёт, но продавец знает, что карточка могла не дойти", async () => {
     const before = posted.length;
+    const buyer = (
+      await pg.query<{ buyer_id: string }>(
+        "select buyer_id from v4.buyer_channels where bot_id = $1 and external_id = '555'",
+        [A],
+      )
+    ).rows[0]!.buyer_id;
     const out = await offerCardHandler(pgliteV4(pg), post)(
       {
-        id: 1,
+        id: 901,
         botId: A,
         kind: OFFER_CARD,
-        payload: { buyer_id: "x", product_id: productId },
+        payload: { buyer_id: buyer, product_id: productId },
         attempts: 2,
       },
       AbortSignal.timeout(1000),
     );
     expect(out).toEqual({ ok: true });
     expect(posted.length).toBe(before);
+    const unsure = await pg.query<{ why: string; buyer: string }>(
+      "select detail->>'why' why, buyer_id::text buyer from v4.cases where bot_id = $1 and dedupe_key = 'offer_not_sent:j901'",
+      [A],
+    );
+    expect(unsure.rows).toEqual([{ why: "unsure", buyer }]);
+  });
+
+  it("канал не принял карточку — дело продавцу", async () => {
+    const buyer = (
+      await pg.query<{ buyer_id: string }>(
+        "select buyer_id from v4.buyer_channels where bot_id = $1 and external_id = '555'",
+        [A],
+      )
+    ).rows[0]!.buyer_id;
+    const refused: WaitPost = async () => "failed";
+    await offerCardHandler(pgliteV4(pg), refused)(
+      {
+        id: 902,
+        botId: A,
+        kind: OFFER_CARD,
+        payload: { buyer_id: buyer, product_id: productId },
+        attempts: 1,
+      },
+      AbortSignal.timeout(1000),
+    );
+    const failed = await pg.query<{ why: string }>(
+      "select detail->>'why' why from v4.cases where bot_id = $1 and dedupe_key = 'offer_not_sent:j902'",
+      [A],
+    );
+    expect(failed.rows).toEqual([{ why: "failed" }]);
   });
 });

@@ -45,18 +45,17 @@ const COVERED: Record<string, string> = {
   v4LostReasonsFn: "lost_talks",
   v4FirstWeekFn: "first_week",
   v4StockForecastFn: "stock_forecast",
-  v4ProfitFn: "profit_by_currency",
-  v4DealsFn: "list_deals",
   v4BlockBuyerFn: "block_buyer",
   v4UnblockBuyerFn: "unblock_buyer",
-  v4SaveBundleFn: "save_bundle",
-  v4OpenDealFn: "open_deal",
-  v4MoveDealFn: "move_deal",
-  v4DrawRaffleFn: "draw_raffle",
+  v4ForgetBuyerFn: "forget_buyer",
+  v4GiveawaysFn: "list_giveaways",
+  v4SaveGiveawayFn: "create_giveaway",
+  v4CloseGiveawayFn: "close_giveaway",
+  v4DrawGiveawayFn: "draw_giveaway",
+  v4RerollGiveawayFn: "reroll_giveaway",
   v4InvoiceFn: "issue_invoice",
   v4IssueGiftFn: "issue_gift",
   v4RedeemGiftFn: "redeem_gift",
-  v4PublishExampleFn: "publish_example",
   v4NotifyPrefsFn: "set_notify_prefs",
   // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
   v4TranslateProductFn: "set_product_text",
@@ -72,6 +71,7 @@ const COVERED: Record<string, string> = {
   v4FunnelsFn: "list_funnels",
   v4BroadcastFn: "broadcast",
   v4StocktakeFn: "move_stock",
+  v4SetPreorderFn: "set_preorder",
   v4StockFn: "move_stock",
   v4AddLessonFn: "add_lesson",
   v4SaveMethodFn: "save_payment_method",
@@ -85,10 +85,25 @@ const COVERED: Record<string, string> = {
   v4SellerSettingsFn: "get_seller_settings",
   saveV4SellerSettingsFn: "save_seller_settings",
   saveV4QuietFn: "set_quiet_hours",
+  v4RatesFn: "list_rates",
+  v4SaveRateFn: "set_rate",
+  v4CurrencyPricesFn: "currency_prices",
+  v4SaveCurrencyPriceFn: "set_currency_price",
+  v4VariantsFn: "list_variants",
+  v4SaveVariantFn: "save_variant",
+  v4SetVariantActiveFn: "set_variant_active",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
-const PENDING = new Set<string>([]);
+const PENDING = new Set<string>([
+  // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —
+  // помощнику нечего передать в чат.
+  "v4ProductFilesFn",
+  "v4AddProductFileFn",
+  "v4RemoveProductFileFn",
+  "v4ProductPhotosFn",
+  "v4SetProductPhotosFn",
+]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */
 const SELF = new Set(["v4AssistantFn"]);

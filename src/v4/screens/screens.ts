@@ -84,6 +84,16 @@ export const CASE_CARDS: Record<
     primary: "open_order",
     secondary: "close_case",
   },
+  payment_unmatched: {
+    title: {
+      ru: "Пришла оплата, но её не удалось записать к заказу",
+      kk: "Төлем келді, бірақ оны тапсырысқа жазу мүмкін болмады",
+      en: "A payment arrived but could not be recorded against an order",
+      uz: "To'lov keldi, lekin uni buyurtmaga yozib bo'lmadi",
+    },
+    primary: "open_order",
+    secondary: "close_case",
+  },
   currency_mismatch: {
     title: {
       ru: "Оплатили в другой валюте",

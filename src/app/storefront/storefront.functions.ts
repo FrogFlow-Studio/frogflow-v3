@@ -3,7 +3,7 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { shownError } from "@/lib/shown-error";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 import type { Locale } from "@/core/i18n/locale";
 import type { StorefrontPart } from "@/core/storefront/access";
 import { CATALOG_SORTS } from "@/core/storefront/sort";
@@ -53,7 +53,7 @@ export const storeInfoFn = createServerFn({ method: "GET" })
         (await (await import("@/core/quiz/quiz")).loadQuiz(ctx)).questions.length > 0,
       paused: ctx.tenant.status !== "active",
       /** Нижняя кнопка Telegram и сдвиг вкладок — только у магазина на v4. */
-      v4Shop: payLane(ctx.tenant.settings.served_by) === "v4",
+      v4Shop: laneOf(ctx.tenant.settings.served_by) === "v4",
       /** Магазин виден на площадке: у него есть плашка «Вы смотрите только магазин…» (П2). */
       onMarket: shownOnMarketplace(ctx.tenant),
       marketCity: marketplaceCity(ctx.tenant),

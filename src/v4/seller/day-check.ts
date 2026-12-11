@@ -77,12 +77,3 @@ export async function dayCheck(
     linesTotal: n(raw.lines_total),
   };
 }
-
-/** Сегодняшний день по поясу магазина (для поля даты по умолчанию). */
-export function shopToday(timezone: string, now = new Date()): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(now);
-  } catch {
-    return now.toISOString().slice(0, 10);
-  }
-}

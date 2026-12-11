@@ -221,7 +221,7 @@ describe("четверг: Direct и крон склада", () => {
       expect(back && back.length).toBeGreaterThan(3);
     }
     const vercel = readFileSync("vercel.json", "utf8");
-    expect(vercel).not.toContain("/api/v4/cron");
+    expect(vercel).toContain('"/api/v4/cron/tick"');
     const git = JSON.parse(vercel).git.deploymentEnabled as Record<string, boolean>;
     expect(git["**"]).toBe(false);
     expect(git.v4).toBe(false);

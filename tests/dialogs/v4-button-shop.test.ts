@@ -547,6 +547,18 @@ describe("диалог v4: магазин на кнопках", () => {
       memory: step.memory,
       tap: { kind: "text", text: "Абая 1, открытка маме" },
     });
+    // Телефон для курьера (разбор 11.5) — последний шаг доставки.
+    expect(step.delivery?.op === "edit" && step.delivery.card.text).toBe(
+      "Напишите телефон для курьера.",
+    );
+    step = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "phy",
+      shop: physical,
+      memory: step.memory,
+      tap: { kind: "text", text: "8 701 000 00 00" },
+    });
     expect(step.delivery?.op).toBe("edit");
     const row = await pg.query<{ on: string; zone: string; address: string }>(
       `select fulfill_on::text as on, fulfill_zone as zone, fulfill_address as address

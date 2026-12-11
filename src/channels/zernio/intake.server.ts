@@ -5,7 +5,7 @@ import type { DispatchOutcome } from "./dispatch.server";
 import { runNotingEffects } from "@/lib/external-effects";
 import { scrubForLog } from "@/lib/log-mask";
 import type { InboundVerdict } from "@/core/customers/inbound-rate";
-import { payLane } from "@/v4/core/served-by";
+import { laneOf } from "@/core/tenant/directory";
 
 export type IntakeDeps = {
   resolve: (
@@ -116,16 +116,29 @@ export async function intakeZernioEvent(
   if (eventTooOld(payload)) return { status: 202, body: "accepted" };
 
   const found = await deps.resolve(accountId, profileId);
-  if (found && payLane(found.tenant.settings.served_by) === "v4") {
+  if (found && laneOf(found.tenant.settings.served_by) === "v4") {
     // v4: только поставить событие в очередь (одна вставка) и ответить; ход — в фоне,
     // недожитое добирает крон v4 (v4/channels/zernio-queue).
     const { queueV4Zernio } = await import("@/v4/channels/dispatch.server");
     const tenant = found.tenant;
+    // Лимит частоты от одного покупателя — как у v2 (разбор 4.2): спам не бьёт
+    // в ход магазина и базу без потолка. Сверх лимита событие не ставится в очередь.
+    if (payload.event === "message.received") {
+      const ctx = deps.tenantContext(tenant);
+      const verdict = await deps.admit(ctx, payload);
+      if (verdict !== "ok") {
+        if (verdict === "limited_notify")
+          await deps.background(() => deps.notifyFlood(ctx, payload));
+        return { status: 200, body: "ok" };
+      }
+    }
     let queued: { run: () => Promise<void> } | null;
     try {
       queued = await queueV4Zernio(tenant, payload);
     } catch (e) {
       if (e instanceof Error && e.message === "v4 not connected") {
+        const { reportError } = await import("@/lib/errors");
+        await reportError(e, { where: "zernio:v4", botId: tenant.id });
         return { status: 503, body: "v4 not connected" };
       }
       throw e;

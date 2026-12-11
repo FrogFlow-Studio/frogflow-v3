@@ -6,8 +6,9 @@ import { todayInTz } from "@/core/fulfillment/pure";
 import type { Tenant } from "@/core/tenant/types";
 import { runV4Broadcast } from "@/app/admin/v4-funnels.server";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { recordPayment } from "../core/money/money";
-import { touchBuyer } from "../core/platform";
+import { closeOrder, recordPayment } from "../core/money/money";
+import { ordersPage, touchBuyer } from "../core/platform";
+import { redactV4Orders } from "@/app/admin/v4-orders.server";
 import { pgliteV4, v4Db } from "../test/pg";
 import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
 import type { CheckoutShop } from "./checkout-card";
@@ -161,10 +162,24 @@ describe("магазин в чате из настроек магазина", ()
     // Зон нет — сразу просьба написать адрес.
     expect(chat.last().text).toMatch(/адрес/i);
     await chat.tap({ kind: "text", text: "ул. Абая 1, позвонить за час" });
+    // Телефон для курьера (разбор 11.5): без него доставка упиралась в продавца.
+    expect(chat.last().text).toBe("Напишите телефон для курьера.");
+    await chat.tap({ kind: "text", text: "позвоните" });
+    expect(chat.last().text).toMatch(/^Не похоже на номер/);
+    await chat.tap({ kind: "text", text: "+7 701 123-45-67" });
+    // Пожелание к букету — отдельно от адреса.
+    expect(chat.last().data).toContain("note:none");
+    await chat.tap({ kind: "text", text: "открытка маме" });
     const order = chat.last();
     expect(order.text).toMatch(/№\d+/);
-    const rows = await pg.query<{ fulfill_on: string; fulfill_address: string; zone: string }>(
-      "select fulfill_on::text, fulfill_address, fulfill_zone zone from v4.orders where bot_id = $1",
+    const rows = await pg.query<{
+      fulfill_on: string;
+      fulfill_address: string;
+      zone: string;
+      phone: string;
+      note: string;
+    }>(
+      "select fulfill_on::text, fulfill_address, fulfill_zone zone, fulfill_phone phone, flower->>'note' note from v4.orders where bot_id = $1",
       [F],
     );
     expect(rows.rows).toHaveLength(1);
@@ -172,7 +187,56 @@ describe("магазин в чате из настроек магазина", ()
       fulfill_on: offered[0],
       fulfill_address: "ул. Абая 1, позвонить за час",
       zone: null,
+      phone: "+77011234567",
+      note: "открытка маме",
     });
+    // Продавец видит, куда и кому везти; бухгалтер — нет.
+    const page = await ordersPage(pgliteV4(pg, { botId: F }), F);
+    expect(page.rows[0]!.delivery).toMatchObject({
+      on: offered[0],
+      address: "ул. Абая 1, позвонить за час",
+      phone: "+77011234567",
+      slot: "morning",
+      note: "открытка маме",
+    });
+    const redacted = redactV4Orders({
+      state: "ready",
+      total: 1,
+      rows: [{ ...page.rows[0]!, nextStep: null }],
+      next: null,
+    });
+    expect(redacted.state === "ready" && redacted.rows[0]!.delivery).toBeNull();
+    // «Удалить мои данные» после закрытия заказа стирает адрес, телефон и пожелание.
+    const placed = (
+      await pg.query<{ id: string; buyer_id: string }>(
+        "select id, buyer_id from v4.orders where bot_id = $1",
+        [F],
+      )
+    ).rows[0]!;
+    const buyerId = placed.buyer_id;
+    const closed = await closeOrder(pgliteV4(pg, { botId: F }), {
+      botId: F,
+      orderId: placed.id,
+      status: "cancelled",
+      reason: "проверка",
+      by: "seller",
+    });
+    expect(closed.ok).toBe(true);
+    await pgliteV4(pg, { botId: F }).call("forget_buyer", {
+      p_bot_id: F,
+      p_buyer_id: buyerId,
+      p_by: "seller",
+    });
+    const gone = await pg.query<{
+      a: string | null;
+      p: string | null;
+      n: string | null;
+      slot: string;
+    }>(
+      "select fulfill_address a, fulfill_phone p, flower->>'note' n, flower->>'slot' slot from v4.orders where bot_id = $1",
+      [F],
+    );
+    expect(gone.rows[0]).toEqual({ a: null, p: null, n: null, slot: "morning" });
   });
 
   it("«Назад» с даты при одном виде получения не зацикливается", async () => {

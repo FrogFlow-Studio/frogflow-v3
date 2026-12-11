@@ -5,14 +5,7 @@ import { parkedAgentModel } from "../agent/model";
 import { runOperatorAssistant } from "../assistant/operator";
 import { openCase } from "../core/cases/cases";
 import { pgliteV4, v4Db } from "../test/pg";
-import {
-  admitV4Shop,
-  burningAnswer,
-  claimOperatorDigest,
-  consoleRow,
-  lookAsSeller,
-  MOVE_OFF,
-} from "./console";
+import { burningAnswer, consoleRow, lookAsSeller, MOVE_OFF } from "./console";
 import { operatorPress } from "./operator-desk";
 
 /**
@@ -92,46 +85,10 @@ describe("пульт", () => {
       [opened.value.caseId],
     );
     expect(closed.rows[0]!.n).toBe(1);
-    const shops = (await pg.query("select count(*)::int n from v4.shops")).rows[0] as { n: number };
-    expect(admitV4Shop("v2")).toBe(false);
-    expect((await pg.query("select count(*)::int n from v4.shops")).rows[0]).toEqual(shops);
-  });
-
-  it("сводка оператору одна, покупателю не адресована, пустым никому не пишет", async () => {
-    const quiet = await claimOperatorDigest(db(), {
-      day: "2026-12-10",
-      rows: [
-        consoleRow({
-          botId: A,
-          name: "Тихий",
-          botOk: true,
-          errors24h: 0,
-          aiMicroUsd: 0,
-          subscriptionOk: true,
-          orders: 0,
-        }),
-      ],
-    });
-    expect(quiet).toEqual({ audience: "operator", text: null });
-    const hot = consoleRow({
-      botId: A,
-      name: "Лавка",
-      botOk: false,
-      errors24h: 2,
-      aiMicroUsd: 0,
-      subscriptionOk: true,
-      orders: 1,
-    });
-    const once = await claimOperatorDigest(db(), { day: "2026-12-11", rows: [hot] });
-    expect(once.audience).toBe("operator");
-    expect(once.text).toContain("Лавка");
-    const again = await claimOperatorDigest(db(), { day: "2026-12-11", rows: [hot] });
-    expect(again.text).toBeNull();
   });
 
   it("глазами продавца пишет журнал и не трогает флаг", async () => {
-    const seen = await lookAsSeller(db(), { botId: A, by: "operator", servedBy: "v2" });
-    expect(seen.servedBy).toBe("v2");
+    const seen = await lookAsSeller(db(), { botId: A, by: "operator" });
     expect(seen.wroteOrder).toBe(false);
     expect(seen.href).toBe(`/operator/clients/${A}`);
     const log = await pg.query(
@@ -146,7 +103,7 @@ describe("пульт", () => {
       crons?: { path: string }[];
       git?: { deploymentEnabled?: Record<string, boolean> };
     };
-    expect((vercel.crons ?? []).some((c) => c.path.includes("/api/v4/cron"))).toBe(false);
+    expect((vercel.crons ?? []).some((c) => c.path === "/api/v4/cron/tick")).toBe(true);
     expect(vercel.git?.deploymentEnabled?.v4).toBe(false);
   });
 });

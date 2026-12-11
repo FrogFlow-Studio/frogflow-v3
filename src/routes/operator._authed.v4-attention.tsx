@@ -46,7 +46,7 @@ function Look({ botId }: { botId: string }) {
       type="button"
       className="text-muted"
       onClick={() => {
-        void v4LookFn({ data: { botId, servedBy: "read" } }).then((r) => setHref(r.href));
+        void v4LookFn({ data: { botId } }).then((r) => setHref(r.href));
       }}
     >
       Посмотреть глазами продавца

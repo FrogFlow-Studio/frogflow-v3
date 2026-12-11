@@ -8,7 +8,7 @@
  * В конце одна строка: «можно вливать» или что упало.
  */
 import { spawn } from "node:child_process";
-import { changedFiles } from "./precheck.ts";
+import { baseRef, changedFiles } from "./precheck.ts";
 import { loadProject, select } from "./e2e-select.ts";
 import { withoutLiveKeys } from "./verify.ts";
 
@@ -31,9 +31,11 @@ function run(name: string, cmd: string[]): Promise<boolean> {
 async function main(): Promise<number> {
   const full = process.argv.includes("--full");
   const started = Date.now();
+  // Одна база на precheck и выбор e2e: v3 — от master, v4 — от ветки v4 (scripts/precheck.ts).
+  const base = baseRef();
   const sel = full
     ? { mode: "all" as const, reason: "--full" }
-    : select(changedFiles(), loadProject());
+    : select(changedFiles(base), loadProject());
   console.log(
     sel.mode === "some"
       ? `e2e: ${sel.specs.length} файлов (${sel.reason})\n  ${sel.specs.join("\n  ")}`
@@ -47,7 +49,7 @@ async function main(): Promise<number> {
   // (src/lib/db-errors.test.ts, ~13 с) упирались в тайм-аут 30 с.
   const okChecks = await (full
     ? run("verify", ["npm", "run", "verify"])
-    : run("precheck", ["npm", "run", "precheck"]));
+    : run("precheck", ["npm", "run", "precheck", "--", "--base", base]));
   if (!okChecks) failed.push(full ? "verify" : "precheck");
   // Первую ошибку чиним до e2e: дальше не идём.
   const okBuild =

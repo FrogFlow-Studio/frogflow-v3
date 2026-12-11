@@ -60,13 +60,13 @@ export const FIRST_STEP_TEXT: Record<FirstStep, { title: L; hint: L }> = {
       ru: "Расскажите о магазине",
       kk: "Дүкен туралы айтыңыз",
       en: "Describe your shop",
-      uz: "Doʻkon haqida yozing",
+      uz: "Do'kon haqida yozing",
     },
     hint: {
       ru: "В «ИИ-продавце» заполните: о магазине, условия оплаты, доставка. Без них бот отдаёт эти вопросы вам.",
       kk: "«ЖИ-сатушыда» толтырыңыз: дүкен туралы, төлем шарттары, жеткізу. Оларсыз бот бұл сұрақтарды сізге береді.",
       en: "In “AI seller”, fill in: about the shop, payment terms, delivery. Without them the bot passes these questions to you.",
-      uz: "«SI-sotuvchi»da toʻldiring: doʻkon haqida, toʻlov shartlari, yetkazib berish. Ularsiz bot bu savollarni sizga beradi.",
+      uz: "«SI-sotuvchi»da to'ldiring: do'kon haqida, to'lov shartlari, yetkazib berish. Ularsiz bot bu savollarni sizga beradi.",
     },
   },
   product: {
@@ -74,7 +74,7 @@ export const FIRST_STEP_TEXT: Record<FirstStep, { title: L; hint: L }> = {
       ru: "Добавьте первый товар",
       kk: "Алғашқы тауарды қосыңыз",
       en: "Add your first product",
-      uz: "Birinchi mahsulotni qoʻshing",
+      uz: "Birinchi mahsulotni qo'shing",
     },
     hint: {
       ru: "В «Каталоге»: название, цена, фото и пара строк описания.",
@@ -88,13 +88,13 @@ export const FIRST_STEP_TEXT: Record<FirstStep, { title: L; hint: L }> = {
       ru: "Подключите способ оплаты",
       kk: "Төлем тәсілін қосыңыз",
       en: "Connect a payment method",
-      uz: "Toʻlov usulini ulang",
+      uz: "To'lov usulini ulang",
     },
     hint: {
       ru: "Ниже на этой странице, «Способ оплаты»: перевод на карту подходит для начала.",
       kk: "Осы беттің төменгі жағында, «Төлем тәсілі»: бастау үшін картаға аударым жеткілікті.",
       en: "Below on this page, “Payment method”: a card transfer is fine to start.",
-      uz: "Shu sahifaning pastida, «To'lov usuli»: boshlash uchun kartaga oʻtkazma yetarli.",
+      uz: "Shu sahifaning pastida, «To'lov usuli»: boshlash uchun kartaga o'tkazma yetarli.",
     },
   },
   chat: {
@@ -122,16 +122,16 @@ export const FIRST_STEP_TEXT: Record<FirstStep, { title: L; hint: L }> = {
       ru: "Купите сами у своего бота: так вы увидите путь покупателя и проверите оплату.",
       kk: "Өз ботыңыздан өзіңіз сатып алыңыз: сатып алушының жолын көріп, төлемді тексересіз.",
       en: "Buy from your own bot: you'll see the buyer's path and check the payment.",
-      uz: "Oʻz botingizdan oʻzingiz sotib oling: xaridor yoʻlini koʻrasiz va toʻlovni tekshirasiz.",
+      uz: "O'z botingizdan o'zingiz sotib oling: xaridor yo'lini ko'rasiz va to'lovni tekshirasiz.",
     },
   },
   paid: {
-    title: { ru: "Первая оплата", kk: "Алғашқы төлем", en: "First payment", uz: "Birinchi toʻlov" },
+    title: { ru: "Первая оплата", kk: "Алғашқы төлем", en: "First payment", uz: "Birinchi to'lov" },
     hint: {
       ru: "Когда придёт чек, подтвердите его в «Сегодня»: заказ станет оплаченным.",
       kk: "Чек келгенде, оны «Бүгін» бетінде растаңыз: тапсырыс төленген болады.",
       en: "When a receipt arrives, confirm it in “Today”: the order becomes paid.",
-      uz: "Chek kelganda, uni «Bugun»da tasdiqlang: buyurtma toʻlangan boʻladi.",
+      uz: "Chek kelganda, uni «Bugun»da tasdiqlang: buyurtma to'langan bo'ladi.",
     },
   },
 };

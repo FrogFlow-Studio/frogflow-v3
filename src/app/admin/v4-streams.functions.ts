@@ -8,7 +8,9 @@ import { z } from "zod";
 export const v4StreamsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminModule("courses", undefined, { v4: true });
     const { loadV4Streams } = await import("./v4-streams.server");
     return loadV4Streams(ctx, data.productId);
   });
@@ -26,7 +28,7 @@ export const v4AddStreamFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
     const by = await guards.adminActor({ v4: true });
     const { addV4Stream } = await import("./v4-streams.server");
     return addV4Stream(ctx, { ...data, by });
@@ -37,7 +39,7 @@ export const v4DeleteStreamFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await (
       await import("@/app/auth/guards.server")
-    ).requireAdminRole("manager", { v4: true });
+    ).requireAdminModule("courses", "manager", { v4: true });
     const { deleteV4Stream } = await import("./v4-streams.server");
     return deleteV4Stream(ctx, data.id);
   });
@@ -50,7 +52,7 @@ export const v4LessonDayFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
     const by = await guards.adminActor({ v4: true });
     const { setV4LessonDay } = await import("./v4-streams.server");
     return setV4LessonDay(ctx, { ...data, by });
@@ -69,7 +71,7 @@ export const v4LessonContentFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
     const by = await guards.adminActor({ v4: true });
     const { setV4LessonContent } = await import("./v4-streams.server");
     return setV4LessonContent(ctx, { ...data, by });
@@ -82,7 +84,7 @@ export const v4ClubChatFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ productId: z.string().uuid(), chatId }).parse(d))
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
     const by = await guards.adminActor({ v4: true });
     const { setV4ClubChat } = await import("./v4-streams.server");
     return setV4ClubChat(ctx, { ...data, by });
@@ -93,7 +95,7 @@ export const v4StreamChatFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ streamId: z.string().uuid(), chatId }).parse(d))
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
     const by = await guards.adminActor({ v4: true });
     const { setV4StreamChat } = await import("./v4-streams.server");
     return setV4StreamChat(ctx, { ...data, by });

@@ -1,16 +1,11 @@
+import { laneOf } from "@/core/tenant/directory";
 import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { V4Db } from "../core/db";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
-import {
-  postCard,
-  runShopHook,
-  shopWebhook,
-  telegramShopEvent,
-  zernioShopEvent,
-} from "./shop-hook";
+import { postCard, runShopHook, telegramShopEvent, zernioShopEvent } from "./shop-hook";
 import type { Delivery } from "./card";
 
 /**
@@ -68,13 +63,13 @@ function poster() {
 
 describe("вебхук карточки", () => {
   it("магазин v2 остаётся на прежнем пути, v4 зовёт ход", () => {
-    expect(shopWebhook("v2")).toBe(false);
-    expect(shopWebhook("v4")).toBe(true);
-    expect(shopWebhook(undefined)).toBe(false);
+    expect(laneOf("v2") === "v4").toBe(false);
+    expect(laneOf("v4") === "v4").toBe(true);
+    expect(laneOf(undefined) === "v4").toBe(false);
     const telegram = readFileSync("src/routes/api/telegram.$botId.ts", "utf8");
-    expect(telegram.indexOf("payLane")).toBeLessThan(telegram.indexOf("handleTelegramUpdate"));
+    expect(telegram.indexOf("laneOf")).toBeLessThan(telegram.indexOf("handleTelegramUpdate"));
     const zernio = readFileSync("src/channels/zernio/intake.server.ts", "utf8");
-    expect(zernio.indexOf('payLane(found.tenant.settings.served_by) === "v4"')).toBeLessThan(
+    expect(zernio.indexOf('laneOf(found.tenant.settings.served_by) === "v4"')).toBeLessThan(
       zernio.indexOf('found.tenant.settings.served_by !== "v2"'),
     );
     expect(zernioShopEvent({ event: "comment.received", id: "c1" })).toBeNull();
@@ -125,6 +120,7 @@ describe("вебхук карточки", () => {
       send: out.send,
     });
     expect(again.duplicate).toBe(true);
+    expect(again.memory.messageId).toBe("m1");
     expect(out.calls).toHaveLength(1);
     const memory = await pg.query<{ shop_memory: { messageId: string }; shop_rev: number }>(
       "select shop_memory, shop_rev from v4.buyer_channels where external_id = '7'",
@@ -181,7 +177,7 @@ describe("вебхук карточки", () => {
     expect(out.calls.filter((c) => c.text.includes("Голос"))).toHaveLength(1);
   });
 
-  it("две записи одной версии: вторая карточку не шлёт", async () => {
+  it("две записи одной версии: вторая проигрывает, ход повторяется от свежей памяти и шлёт одну карточку (8.11)", async () => {
     await db().call("touch_buyer", {
       p_bot_id: A,
       p_channel: "telegram",
@@ -236,8 +232,55 @@ describe("вебхук карточки", () => {
       event: { eventId: "race", channel: "telegram", chatId: "8", tap: { kind: "start" } },
       send: out.send,
     });
-    expect(turn.lost).toBe(true);
-    expect(out.calls).toHaveLength(0);
+    // Раньше проигравший ход молчал. Теперь он перечитывает память и отвечает один раз.
+    expect(turn.lost).toBe(false);
+    expect(out.calls).toHaveLength(1);
+  });
+
+  it("некуда отправить: покупатель молчит, продавец видит текст карточки, шаг памяти старый", async () => {
+    const out = poster();
+    await runShopHook(db(), {
+      botId: A,
+      shop,
+      send: out.send,
+      event: { eventId: "addr-1", channel: "telegram", chatId: "addr", tap: { kind: "start" } },
+    });
+    expect(out.calls).toHaveLength(1);
+    expect(out.calls[0]!.text).toContain("Палитра");
+    out.calls.length = 0;
+    const silent = await runShopHook(db(), {
+      botId: A,
+      shop,
+      event: {
+        eventId: "addr-2",
+        channel: "telegram",
+        chatId: "addr",
+        tap: { kind: "button", data: `open:${productId}` },
+      },
+    });
+    expect(silent.sent).toBe(false);
+    expect(out.calls).toEqual([]);
+    const seller = await pg.query<{ text: string }>(
+      `select detail->>'text' text from v4.cases
+        where bot_id = $1 and kind = 'seller_request' and detail->>'reason' = 'no_address'`,
+      [A],
+    );
+    expect(seller.rows[0]!.text).toContain("Палитра");
+    expect(seller.rows[0]!.text).toContain("50.00");
+    const memory = await pg.query<{ offer: string | null; page: number }>(
+      `select shop_memory->>'offerId' offer, coalesce((shop_memory->>'page')::int, 0) page
+         from v4.buyer_channels where bot_id = $1 and external_id = 'addr'`,
+      [A],
+    );
+    expect(memory.rows[0]!.page).toBe(0);
+    const again = await runShopHook(db(), {
+      botId: A,
+      shop,
+      send: out.send,
+      event: { eventId: "addr-3", channel: "telegram", chatId: "addr", tap: { kind: "start" } },
+    });
+    expect(again.sent).toBe(true);
+    expect(out.calls[0]!.text).toContain("Палитра");
   });
 
   it("правку отвергли — одно новое сообщение, обрыв вторым не закрываем", async () => {

@@ -23,11 +23,15 @@ export type BuyerAddress = {
   accountId: string | null;
 };
 
+/** Кнопка под сообщением покупателю: data — то же нажатие, что в ходе магазина. */
+export type SendButton = { label: string; data: string };
+
 export type BuyerSender = (
   channel: Exclude<DeliveryChannel, "email">,
   to: BuyerAddress,
   text: string,
   signal: AbortSignal,
+  buttons?: readonly SendButton[],
 ) => Promise<SendOutcome>;
 
 const TEXT: Record<Lang, { file: string; club: string }> = {

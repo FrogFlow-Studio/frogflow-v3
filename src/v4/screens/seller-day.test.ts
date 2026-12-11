@@ -14,7 +14,6 @@ import {
   moneyBoardText,
   noteCase,
   orderSheetText,
-  SETTINGS_LINKS,
 } from "./seller-day";
 
 /**
@@ -146,7 +145,12 @@ describe("день продавца", () => {
       "select count(*)::text n from v4.orders where buyer_id = $1",
       [buyer],
     );
-    await db().call("block_buyer", { p_bot_id: A, p_buyer_id: buyer, p_by: "karim" });
+    await db().call("block_buyer", {
+      p_bot_id: A,
+      p_buyer_id: buyer,
+      p_reason: "спам",
+      p_by: "karim",
+    });
     const card = (await db().call("buyer_card", { p_bot_id: A, p_buyer_id: buyer }))[0]
       ?.buyer_card as { orders: number; blocked: boolean; language: string; channel: string };
     const face = buyerCardText({ ...card, lang: "ru" });
@@ -220,14 +224,6 @@ describe("день продавца", () => {
     expect(channels).toContain("посты");
     expect(channelDesk("https://shop.test/s/palette", "kk")).toContain("жазбалар");
     expect(channels).not.toContain(secret);
-    expect(SETTINGS_LINKS.map((l) => l.to)).toEqual([
-      "/admin/settings",
-      "/admin/bot-texts",
-      "/admin/modules",
-      "/admin/billing",
-      "/admin/log",
-      "/admin/help/start",
-    ]);
     const broadcasts = readFileSync("src/routes/admin._authed.broadcasts.tsx", "utf8");
     expect(broadcasts).toContain("CartReminderCard");
     expect(broadcasts).toContain("WinbackCard");

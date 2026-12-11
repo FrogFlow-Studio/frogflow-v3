@@ -39,12 +39,25 @@ export type OutboxMessage = {
   orderId?: number;
   /** Кто адресат для страницы: «покупатель» или «продавец». */
   audience: "customer" | "admin";
+  /** Кнопки сообщения (Zernio: ссылка или postback) — карточка оплаты уходит с ними. */
+  buttons?: OutboxButton[];
+  /** Картинка к сообщению (QR реквизитов). */
+  attachmentUrl?: string;
+  /** Подробности для уведомления продавца, если попытки кончатся (onDead). */
+  meta?: Record<string, string | number>;
   /**
    * `outbox:<uuid>` — id строки очереди. Выдаётся до первой отправки
    * (sendOrEnqueue) и не меняется между попытками: канал строит из него
    * ключ идемпотентности, и повтор после таймаута не удваивает сообщение.
    */
   eventId?: string;
+};
+
+export type OutboxButton = {
+  type: "url" | "postback";
+  title: string;
+  url?: string;
+  payload?: string;
 };
 
 export type OutboxRow = OutboxMessage & {
@@ -93,17 +106,30 @@ type Payload = {
   text?: string;
   order_id?: number;
   audience: OutboxMessage["audience"];
+  buttons?: OutboxButton[];
+  attachment_url?: string;
+  meta?: Record<string, string | number>;
   attempts: number;
   next_at: string | null;
   last_error: string | null;
 };
 
+/** Поля сообщения, которые переживают попытки (payload строки очереди). */
+function carried(msg: OutboxMessage): Partial<Payload> {
+  return {
+    ...(msg.buttons?.length ? { buttons: msg.buttons } : {}),
+    ...(msg.attachmentUrl ? { attachment_url: msg.attachmentUrl } : {}),
+    ...(msg.meta ? { meta: msg.meta } : {}),
+  };
+}
+
+/** id строки очереди; null — строку записать не удалось (сообщение не встанет в очередь). */
 export async function enqueueOutbox(
   ctx: TenantContext,
   msg: OutboxMessage,
   first: string | OutboxFailure | null,
   now = new Date(),
-): Promise<string> {
+): Promise<string | null> {
   const failure = failureOf(first);
   const firstError = failure?.error ?? null;
   const limited = failure?.retryAfterSec !== undefined;
@@ -120,6 +146,7 @@ export async function enqueueOutbox(
     text: msg.text,
     order_id: msg.orderId,
     audience: msg.audience,
+    ...carried(msg),
     attempts,
     next_at: dead ? null : nextAt!.toISOString(),
     last_error: firstError,
@@ -132,7 +159,10 @@ export async function enqueueOutbox(
     payload: toJson(payload),
     error_message: firstError,
   });
-  if (error) console.warn(`[outbox] не поставлено в очередь (${msg.kind}): ${error.message}`);
+  if (error) {
+    console.warn(`[outbox] не поставлено в очередь (${msg.kind}): ${error.message}`);
+    return null;
+  }
   if (dead && msg.orderId) await noteDead(ctx, msg, firstError);
   return eventId;
 }
@@ -203,6 +233,9 @@ function rowOf(r: {
     text: p.text,
     orderId: p.order_id,
     audience: p.audience ?? "customer",
+    ...(p.buttons?.length ? { buttons: p.buttons } : {}),
+    ...(p.attachment_url ? { attachmentUrl: p.attachment_url } : {}),
+    ...(p.meta ? { meta: p.meta } : {}),
     status: r.status as OutboxRow["status"],
     attempts: p.attempts ?? 0,
     nextAt: p.next_at ?? null,
@@ -233,6 +266,8 @@ export async function processOutbox(
   ctx: TenantContext,
   send: OutboxSender,
   now = new Date(),
+  /** Попытки кончились: канал может сказать продавцу (карточка оплаты — app/outbox). */
+  onDead?: (ctx: TenantContext, row: OutboxRow, error: string) => Promise<void>,
 ): Promise<ProcessResult> {
   const res: ProcessResult = { tried: 0, sent: 0, dead: 0, requeued: 0 };
   // Получатели под лимитом (131056): их сообщения ждут, остальные уходят.
@@ -282,6 +317,7 @@ export async function processOutbox(
           text: row.text,
           order_id: row.orderId,
           audience: row.audience,
+          ...carried(row),
           attempts,
           next_at: status === "queued" ? nextAt!.toISOString() : null,
           last_error: error,
@@ -296,6 +332,10 @@ export async function processOutbox(
     else if (dead) {
       res.dead++;
       if (row.orderId) await noteDead(ctx, row, error);
+      if (onDead)
+        await onDead(ctx, row, error!).catch((e: unknown) =>
+          console.error(`[outbox] уведомление о недоставке ${row.id}: ${String(e)}`),
+        );
     } else res.requeued++;
     if (limited && failure?.recipientOnly) limitedRecipients.add(recipientKey(row.target));
     else if (limited) break;

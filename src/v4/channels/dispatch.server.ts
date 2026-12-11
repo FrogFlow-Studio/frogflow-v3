@@ -1,3 +1,6 @@
+import type { ModuleKey } from "@/core/modules/registry";
+import { reportError } from "@/lib/errors";
+import { readCapped } from "@/lib/read-capped";
 import { telegramApi } from "@/channels/telegram/api";
 import { serverFailure } from "@/lib/server-failure";
 import { sendInboxMessage } from "@/channels/zernio/api.server";
@@ -8,19 +11,22 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
-import { postgrestV4Db, type RpcClient } from "../core/db";
+import { postgrestV4Db, V4_NOT_READY } from "../core/db";
 import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
-import { sellerChatTurn } from "./seller-chat";
+import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
+import { secondStepOf } from "./zernio-second-step";
 import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
+import type { ShopReferral } from "./shop-turn";
 import {
   buttonShop,
   runShopHook,
-  sellerCommand,
   telegramShopEvent,
+  liveMethods,
   v4ShopFacts,
   zernioAttachment,
+  zernioAutomationEvent,
   zernioOutgoing,
   zernioSellerEvent,
   zernioShopEvent,
@@ -41,33 +47,46 @@ import {
  * файл не ставит. Отправка одна: unknown не повторяется.
  */
 
-const SCHEMA = /schema must be one of|PGRST106/i;
+const SCHEMA = V4_NOT_READY;
 
 function db(botId: string) {
-  return postgrestV4Db(tenantDb(botId) as unknown as RpcClient);
+  return postgrestV4Db(tenantDb(botId));
 }
 
 function walletDb() {
-  return postgrestV4Db(serviceDb() as unknown as RpcClient);
+  return postgrestV4Db(serviceDb());
 }
 
-async function sellerChats(ctx: TenantContext): Promise<string[]> {
-  try {
-    return await adminRecipients(ctx);
-  } catch {
-    return [];
-  }
+/**
+ * Чаты продавца. Сбой чтения — сбой хода (Telegram повторит), а не «продавцов нет»:
+ * иначе продавец стал бы покупателем и получил каталог в чате уведомлений.
+ */
+function sellerChats(ctx: TenantContext): Promise<string[]> {
+  return adminRecipients(ctx);
 }
 
 /** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
 async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
+  const { v4GatewayReady } = await import("./pay-link.server");
   const [v4, handover, legal] = await Promise.all([
-    v4ShopFacts(db(botId), botId),
+    v4ShopFacts(db(botId), botId).then((f) => liveMethods(f, v4GatewayReady(ctx))),
     handoverFacts(ctx),
     legalLinks(ctx),
   ]);
   const shop = buttonShop(tenant, v4, handover);
   return legal ? { ...shop, legal } : shop;
+}
+
+/** «Пригласи друга»: имя бота для ссылки и процент продавца (как v3, core/referrals). */
+function referralOf(ctx: TenantContext, tenant: Tenant): ShopReferral {
+  const botUsername = tenant.settings.telegram?.username;
+  return {
+    ...(botUsername ? { botUsername } : {}),
+    percent: async () => {
+      const { getSettingStrict } = await import("@/core/settings/settings");
+      return Number(await getSettingStrict(ctx, "referral_discount_percent"));
+    },
+  };
 }
 
 function telegramSend(
@@ -110,43 +129,73 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     // Продавец пишет боту из своего чата уведомлений: он не покупатель — ни каталога,
     // ни заказа, ни эха его текста. «reply:<дело> текст» уходит покупателю, иначе подсказка.
     const from = chatOf(update);
+    const said = (update as { message?: { text?: string } }).message?.text?.trim() ?? "";
+    // Проверка покупки (4.13): /buyer — чат продавца идёт ходом покупателя до /seller.
+    let asBuyer = false;
     if (from && chats.includes(from)) {
+      const { buyerMode, setBuyerMode } = await import("./shop-hook");
+      const { SELLER_CHAT_TEXTS } = await import("./seller-chat");
+      const mode = said === "/buyer" ? "on" : said === "/seller" ? "off" : null;
+      if (mode) {
+        const { getSettings } = await import("@/core/settings/settings");
+        const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
+        const l = String(st.admin_locale ?? "ru") as keyof typeof SELLER_CHAT_TEXTS.buyerOn;
+        const lang = l in SELLER_CHAT_TEXTS.buyerOn ? l : "ru";
+        await sellerOnce(db(botId), botId, String(id), async () => {
+          await setBuyerMode(db(botId), botId, from, mode === "on");
+          if (send)
+            await sendOnce(send, {
+              chatId: from,
+              text: SELLER_CHAT_TEXTS[mode === "on" ? "buyerOn" : "sellerOn"][lang],
+              buttons: [],
+            }).catch((e: unknown) => reportError(e, { where: "v4:seller-chat:send", botId }));
+        });
+        return { kind: "silent" as const, reason: "seller" };
+      }
+      asBuyer = await buyerMode(db(botId), botId, from);
+    }
+    if (from && chats.includes(from) && !asBuyer) {
       const { getSettings } = await import("@/core/settings/settings");
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
       const u = update as { message?: { text?: string }; callback_query?: { data?: string } };
       // Кнопки «Да» / «Нет» под предложением помощника — тот же ответ словом.
-      const tap = u.callback_query?.data;
-      const text =
-        tap === ASSISTANT_YES ? "yes" : tap === ASSISTANT_NO ? "no" : (u.message?.text ?? null);
+      const tap = assistantTap(u.callback_query?.data);
+      const text = tap ? tap.text : (u.message?.text ?? null);
       const lang = String(st.admin_locale ?? "ru");
-      let confirm = false;
-      const answer = await sellerChatTurn(db(botId), {
-        botId,
-        text,
-        lang,
-        assistant: (asked) =>
-          sellerAssistant({
-            botId,
-            text: asked,
-            lang,
-            chat: from,
-            owner: String(tenant.ownerTelegramId ?? "") === from,
-            courses: Boolean(tenant.modules?.courses),
-          }).then((r) => {
-            confirm = Boolean(r?.confirm);
-            return r?.text ?? null;
-          }),
-      });
-      if (send)
-        await sendOnce(send, {
-          chatId: from,
-          text: answer,
-          buttons: confirm ? assistantButtons(lang) : [],
+      // Повтор того же апдейта — ни второй подсказки, ни второго вызова помощника (4.11).
+      await sellerOnce(db(botId), botId, String(id), async () => {
+        let confirm: number | null = null;
+        const answer = await sellerChatTurn(db(botId), {
+          botId,
+          text,
+          lang,
+          assistant: (asked) =>
+            sellerAssistant({
+              botId,
+              text: asked,
+              lang,
+              chat: from,
+              owner: String(tenant.ownerTelegramId ?? "") === from,
+              modules: tenant.modules ?? {},
+              ...(tap?.id !== undefined ? { proposalId: tap.id } : {}),
+            }).then((r) => {
+              confirm = r?.confirm ?? null;
+              return r?.text ?? null;
+            }),
         });
+        // Обрыв отправки мог дойти: отметку апдейта не снимаем, только в журнал.
+        if (send)
+          await sendOnce(send, {
+            chatId: from,
+            text: answer,
+            buttons: confirm !== null ? assistantButtons(lang, confirm) : [],
+          }).catch((e: unknown) => reportError(e, { where: "v4:seller-chat:send", botId }));
+      });
       return { kind: "silent" as const, reason: "seller" };
     }
     const event = telegramShopEvent(update as Parameters<typeof telegramShopEvent>[0]);
-    if (event && chatOf(update) && !sellerCommand(event.chatId, event.tap, new Set(chats))) {
+    // Чат продавца вернулся выше (sellerChatTurn): сюда приходят только покупатели (2.6).
+    if (event && chatOf(update)) {
       const shopBase =
         tenant.modules.telegram_mini_app && tenant.modules.shop
           ? storefrontBase(tenant, ctx.appUrl)
@@ -159,6 +208,8 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         appUrl: ctx.appUrl,
         payLink: await v4PayLinker(ctx),
         ...(loadPhoto ? { loadPhoto } : {}),
+        saveProof: savePaymentProof,
+        ...(tenant.modules.referral ? { referral: referralOf(ctx, tenant) } : {}),
         ...(api
           ? {
               send: (message: CardPost) =>
@@ -181,17 +232,12 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       model: parkedAgentModel,
       mode: "live",
       walletDb: walletDb(),
-      sellerChatIds: chats,
+      sellerChatIds: asBuyer ? chats.filter((c) => c !== from) : chats,
       ...(api
         ? {
             loadFile: async (fileId: string) =>
               (await downloadTelegramFile(api, fileId))?.bytes ?? null,
-            saveFile: async (path: string, bytes: Uint8Array) => {
-              const up = await serviceDb()
-                .storage.from("payment-proofs")
-                .upload(path, bytes, { contentType: "application/octet-stream", upsert: false });
-              if (up.error) throw serverFailure(up.error.message);
-            },
+            saveFile: savePaymentProof,
           }
         : {}),
     });
@@ -200,10 +246,14 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       tenant.modules.telegram_mini_app && tenant.modules.shop
         ? storefrontBase(tenant, ctx.appUrl)
         : undefined;
-    if (send && chat) await sendOnce(send, outboundOf(result, chat, "ru", shop));
+    // Запасной ответ — на языке магазина по умолчанию, не всегда по-русски.
+    const fallbackLang =
+      (["ru", "kk", "en", "uz"] as const).find((l) => l === tenant.settings.default_locale) ?? "ru";
+    if (send && chat) await sendOnce(send, outboundOf(result, chat, fallbackLang, shop));
     return result;
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
 }
@@ -219,8 +269,9 @@ async function sellerAssistant(a: {
   lang: string;
   chat: string;
   owner: boolean;
-  courses: boolean;
-}): Promise<{ text: string; confirm: boolean } | null> {
+  modules: Partial<Record<ModuleKey, boolean>>;
+  proposalId?: number;
+}): Promise<{ text: string; confirm: number | null } | null> {
   const { runAssistant } = await import("../assistant/run");
   const { shopMarkupBp } = await import("./adapt");
   const r = await runAssistant({
@@ -234,10 +285,20 @@ async function sellerAssistant(a: {
     channel: "telegram",
     text: a.text,
     lang: (["ru", "kk", "en", "uz"] as const).find((l) => l === a.lang) ?? "ru",
-    modules: { courses: a.courses },
+    modules: a.modules,
+    ...(a.proposalId !== undefined ? { proposalId: a.proposalId } : {}),
   });
   if (r.kind === "parked" || r.kind === "no_access") return null;
-  return { text: r.text, confirm: r.kind === "reply" && Boolean(r.confirm) };
+  // Номер предложения — в кнопку (098, 21.8); 0 — предложение без номера (старый ответ базы).
+  return { text: r.text, confirm: r.kind === "reply" && r.confirm ? (r.confirm.id ?? 0) : null };
+}
+
+/** Чек в общий бакет payment-proofs. Повтор того же файла перезаписывает ключ, не плодит второй. */
+async function savePaymentProof(path: string, bytes: Uint8Array): Promise<void> {
+  const up = await serviceDb()
+    .storage.from("payment-proofs")
+    .upload(path, bytes, { contentType: "application/octet-stream", upsert: true });
+  if (up.error) throw serverFailure(up.error.message);
 }
 
 const ASSISTANT_YES = "v4a:yes";
@@ -249,12 +310,21 @@ const YES_NO: Record<string, [string, string]> = {
   uz: ["Ha", "Yo'q"],
 };
 
-function assistantButtons(lang: string) {
+/** Кнопки под предложением помощника несут его номер: старая кнопка не решит новое (21.8). */
+export function assistantButtons(lang: string, id: number) {
   const [yes, no] = YES_NO[lang] ?? YES_NO.ru!;
+  const tail = id > 0 ? `:${id}` : "";
   return [
-    { label: yes, data: ASSISTANT_YES },
-    { label: no, data: ASSISTANT_NO },
+    { label: yes, data: `${ASSISTANT_YES}${tail}` },
+    { label: no, data: `${ASSISTANT_NO}${tail}` },
   ];
+}
+
+/** Нажатие «Да»/«Нет» помощника: слово и номер предложения (если кнопка его несёт). */
+export function assistantTap(data: string | undefined): { text: string; id?: number } | null {
+  const m = /^v4a:(yes|no)(?::(\d{1,15}))?$/.exec(data ?? "");
+  if (!m) return null;
+  return { text: m[1]!, ...(m[2] ? { id: Number(m[2]) } : {}) };
 }
 
 function chatOf(update: unknown): string | null {
@@ -266,19 +336,21 @@ function chatOf(update: unknown): string | null {
   return id == null ? null : String(id);
 }
 
-/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
-async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
+/** Фото чека из Direct/WhatsApp: ссылка Zernio, тайм-аут 15 с, картинка не больше 10 МБ. Сбой — пустое фото (ход промолчит). */
+export async function fetchPhoto(url: string): Promise<Uint8Array | undefined> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return undefined;
-    // Размер — до чтения тела: большое фото не тянем в память целиком.
-    const size = Number(res.headers.get("content-length") ?? "0");
-    if (size > 10 * 1024 * 1024) {
+    // Только картинка: страница ошибки или файл другого вида чеком не становится.
+    const type = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (type && !type.startsWith("image/")) {
       await res.body?.cancel().catch(() => undefined);
       return undefined;
     }
-    const buf = new Uint8Array(await res.arrayBuffer());
-    return buf.byteLength > 0 && buf.byteLength <= 10 * 1024 * 1024 ? buf : undefined;
+    // Размер — по Content-Length и по счётчику при чтении (без длины тоже): большое
+    // фото не ложится в память целиком (разбор 06.12, 5.3).
+    const buf = await readCapped(res, 10 * 1024 * 1024);
+    return buf && buf.byteLength > 0 ? buf : undefined;
   } catch {
     return undefined;
   }
@@ -292,7 +364,9 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
   // Продавец ответил руками: бот этого покупателя на время замолкает (ничего не шлёт).
   // Остальное исходящее (наши ответы, сценарии Zernio) пропускаем.
   if (zernioOutgoing(body)) {
-    const seller = zernioSellerEvent(body);
+    // Сообщение правила Zernio по комментарию — запоминаем правило («+» получит
+    // его вторую ступень); ответ продавца руками — бот замолкает.
+    const seller = zernioAutomationEvent(body) ?? zernioSellerEvent(body);
     if (!seller) return { kind: "ignore" as const };
     if (tenant.id !== botId) throw new Error("v4 not connected");
     const { tenantContext } = await import("@/core/tenant/resolve.server");
@@ -304,7 +378,8 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         shop: await shopOf(ctx, tenant, botId),
       });
     } catch (e) {
-      if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+      if (e instanceof Error && SCHEMA.test(e.message))
+        throw new Error("v4 not connected", { cause: e });
       throw e;
     }
     return { kind: "silent" as const, reason: "seller" };
@@ -337,8 +412,17 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
         payLink: await v4PayLinker(ctx),
         conversation: { conversationId: conversationId ?? null, accountId: accountId ?? null },
         ...(photoUrl ? { loadPhoto: () => fetchPhoto(photoUrl) } : {}),
+        saveProof: savePaymentProof,
         ...(shopEvent.channel === "instagram" && accountId
           ? { direct: zernioInstagram(accountId) }
+          : {}),
+        ...(shopEvent.channel === "instagram"
+          ? {
+              secondStep: async (automationId: string) => {
+                const { getAutomationsMeta } = await import("@/channels/zernio/automations.server");
+                return secondStepOf((await getAutomationsMeta(ctx))[automationId]);
+              },
+            }
           : {}),
         ...(conversationId && accountId
           ? {
@@ -402,7 +486,8 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
     }
     return result;
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
 }
@@ -422,7 +507,8 @@ export async function queueV4Zernio(
   try {
     fresh = await enqueueZernio(jobs, tenant.id, payload);
   } catch (e) {
-    if (e instanceof Error && SCHEMA.test(e.message)) throw new Error("v4 not connected");
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
     throw e;
   }
   if (!fresh) return null;

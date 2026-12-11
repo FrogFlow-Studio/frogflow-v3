@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { emptyDraft, pressCheckout, typeCheckout, type CheckoutShop } from "./checkout-card";
+import {
+  emptyDraft,
+  parsePhone,
+  pressCheckout,
+  typeCheckout,
+  type CheckoutShop,
+} from "./checkout-card";
 
 const shop = (over: Partial<CheckoutShop> = {}): CheckoutShop => ({
   physical: false,
@@ -36,13 +42,42 @@ describe("оформление кнопками", () => {
     expect(ignored.draft.address).toBeNull();
   });
 
-  it("страна оплаты одна — шаг страны пропускается, «Назад» с оплаты ведёт к языку", () => {
-    let view = pressCheckout(emptyDraft(), "lang:ru", shop());
-    expect(view.card.text).toBe("Оплата");
+  it("страна оплаты одна — шаг страны пропускается, «Назад» с оплаты оставляет язык", () => {
+    let view = pressCheckout(emptyDraft(), "lang:kk", shop());
+    expect(view.card.text).toBe("Төлем");
     expect(view.draft.country).toBe("KZ");
+    expect(view.draft.lang).toBe("kk");
+    view = pressCheckout(view.draft, "back", shop());
+    expect(view.draft.lang).toBe("kk");
+    expect(view.card.text).toBe("Ел");
+    expect(view.card.buttons.map((b) => b.data)).toContain("country:KZ");
+    expect(view.card.buttons.some((b) => b.data.startsWith("lang:"))).toBe(false);
     view = pressCheckout(view.draft, "back", shop());
     expect(view.draft.lang).toBeNull();
     expect(view.card.buttons.some((b) => b.data.startsWith("lang:"))).toBe(true);
+  });
+
+  it("цветы «сегодня»: дата — день магазина, даже если его нет в рабочих", () => {
+    const flowers = shop({
+      physical: true,
+      flowers: true,
+      dates: ["2026-12-20"],
+      minDate: "2026-12-09",
+      zones: [],
+      handover: ["delivery"],
+    });
+    let view = pressCheckout(emptyDraft(), "lang:ru", flowers);
+    view = pressCheckout(view.draft, "pay:kaspi", flowers);
+    expect(view.card.text).toBe("Когда");
+    view = pressCheckout(view.draft, "urgent:today", flowers);
+    expect(view.draft.urgency).toBe("today");
+    expect(view.draft.date).toBe("2026-12-09");
+    expect(view.card.text).toBe("Напишите адрес доставки одним сообщением.");
+    expect(view.card.buttons.some((b) => b.data.startsWith("date:"))).toBe(false);
+    view = pressCheckout(view.draft, "back", flowers);
+    expect(view.card.text).toBe("Когда");
+    expect(view.draft.lang).toBe("ru");
+    expect(view.draft.urgency).toBeNull();
   });
 
   it("доставка: дата не раньше срока, адрес — одно сообщение, цветы держат свои поля", () => {
@@ -58,9 +93,17 @@ describe("оформление кнопками", () => {
     view = pressCheckout(view.draft, "date:2026-12-01", physical);
     view = pressCheckout(view.draft, "zone:center", physical);
     expect(view.needText).toBe(true);
-    view = typeCheckout(view.draft, "Абая 1, открытка маме", physical);
+    view = typeCheckout(view.draft, "Абая 1", physical);
+    expect(view.done).toBe(false);
+    expect(view.draft.address).toBe("Абая 1");
+    expect(view.card.text).toBe("Напишите телефон для курьера.");
+    view = typeCheckout(view.draft, "+7 (701) 123-45-67", physical);
+    expect(view.draft.phone).toBe("+77011234567");
+    expect(view.card.text).toContain("Пожелание к букету");
+    view = typeCheckout(view.draft, "открытка маме", physical);
     expect(view.done).toBe(true);
-    expect(view.draft.address).toBe("Абая 1, открытка маме");
+    expect(view.draft.address).toBe("Абая 1");
+    expect(view.draft.note).toBe("открытка маме");
     expect(view.draft.urgency).toBe("later");
     expect(view.draft.slot).toBe("evening");
   });
@@ -74,7 +117,92 @@ describe("оформление кнопками", () => {
   it("в исходнике нет режимов awaiting_", () => {
     const src = readFileSync("src/v4/channels/checkout-card.ts", "utf8");
     expect(src).not.toMatch(/awaiting_/);
-    expect(src).not.toMatch(/step === "phone"|напишите номер/);
+  });
+});
+
+describe("телефон для курьера и пожелание к букету (разбор 11.5)", () => {
+  const goods = shop({ physical: true, zones: [], handover: ["delivery"] });
+
+  function toPhone(over: CheckoutShop = goods) {
+    let view = pressCheckout(emptyDraft(), "lang:ru", over);
+    view = pressCheckout(view.draft, "pay:kaspi", over);
+    if (over.flowers) view = pressCheckout(view.draft, "urgent:today", over);
+    else view = pressCheckout(view.draft, "date:2026-12-01", over);
+    return typeCheckout(view.draft, "Абая 1, кв 5", over);
+  }
+
+  it("номер разбирается: «+» и 7–15 цифр, пробелы и скобки убираются", () => {
+    expect(parsePhone("8 701 123 45 67")).toBe("87011234567");
+    expect(parsePhone("+998 (90) 123-45-67")).toBe("+998901234567");
+    expect(parsePhone("12345")).toBeNull();
+    expect(parsePhone("звоните на 8701")).toBeNull();
+    expect(parsePhone("+1234567890123456")).toBeNull();
+  });
+
+  it("доставка без телефона не оформляется: неверный номер — просьба написать цифрами", () => {
+    let view = toPhone();
+    expect(view.needText).toBe(true);
+    expect(view.done).toBe(false);
+    view = typeCheckout(view.draft, "позвоните мне", goods);
+    expect(view.done).toBe(false);
+    expect(view.draft.phone).toBeNull();
+    expect(view.card.text).toBe(
+      "Не похоже на номер. Напишите телефон цифрами, например +7 701 123 45 67.\n\nНапишите телефон для курьера.",
+    );
+    view = typeCheckout(view.draft, "87011234567", goods);
+    expect(view.done).toBe(true);
+    expect(view.draft.phone).toBe("87011234567");
+  });
+
+  it("«Назад» с готовой карточки снимает телефон, потом адрес", () => {
+    let view = typeCheckout(toPhone().draft, "87011234567", goods);
+    view = pressCheckout(view.draft, "back", goods);
+    expect(view.draft.phone).toBeNull();
+    expect(view.draft.address).toBe("Абая 1, кв 5");
+    view = pressCheckout(view.draft, "back", goods);
+    expect(view.draft.address).toBeNull();
+    expect(view.draft.date).toBe("2026-12-01");
+  });
+
+  it("самовывоз телефона не спрашивает", () => {
+    const pickup = shop({ physical: true, zones: [], handover: ["pickup"] });
+    let view = pressCheckout(emptyDraft(), "lang:ru", pickup);
+    view = pressCheckout(view.draft, "pay:kaspi", pickup);
+    view = pressCheckout(view.draft, "date:2026-12-01", pickup);
+    expect(view.done).toBe(true);
+    expect(view.draft.phone).toBeNull();
+  });
+
+  it("цветы: пожелание можно пропустить кнопкой, «Назад» возвращает к нему", () => {
+    const flowers = shop({
+      physical: true,
+      flowers: true,
+      zones: [],
+      handover: ["delivery"],
+      minDate: "2026-12-09",
+    });
+    let view = typeCheckout(toPhone(flowers).draft, "+77011234567", flowers);
+    expect(view.card.buttons.map((b) => b.data)).toContain("note:none");
+    view = pressCheckout(view.draft, "note:none", flowers);
+    expect(view.done).toBe(true);
+    expect(view.draft.note).toBe("");
+    view = pressCheckout(view.draft, "back", flowers);
+    expect(view.draft.note).toBeNull();
+    expect(view.draft.phone).toBe("+77011234567");
+    view = pressCheckout(view.draft, "back", flowers);
+    expect(view.draft.phone).toBeNull();
+  });
+
+  it("на 4 языках есть шаги телефона и пожелания", () => {
+    for (const lang of ["ru", "kk", "en", "uz"]) {
+      let view = pressCheckout(emptyDraft(), `lang:${lang}`, goods);
+      view = pressCheckout(view.draft, "pay:kaspi", goods);
+      view = pressCheckout(view.draft, "date:2026-12-01", goods);
+      view = typeCheckout(view.draft, "Abay 1", goods);
+      expect(view.needText).toBe(true);
+      expect(view.card.text.length).toBeGreaterThan(10);
+      expect(view.card.text).not.toBe("phone");
+    }
   });
 });
 

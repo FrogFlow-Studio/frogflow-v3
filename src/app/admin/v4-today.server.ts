@@ -1,13 +1,6 @@
 import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import {
-  attempt,
-  postgrestV4Db,
-  type RpcClient,
-  type V4Db,
-  type V4Refusal,
-  type V4Result,
-} from "@/v4/core/db";
+import { attempt, v4DbOf, type V4Db, type V4Refusal, type V4Result } from "@/v4/core/db";
 import { setTracking, trackingOf, type TrackOutcome } from "@/v4/core/tracking";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
@@ -24,6 +17,7 @@ import {
   type SalesDay,
   vipSummary,
   type VipSummary,
+  setPreorder,
 } from "@/v4/core/platform";
 import { caseAction, shopReady, type ActionOutcome, type PanelAction } from "@/v4/screens/actions";
 import { sellerOrderLine } from "@/v4/screens/order-line";
@@ -105,10 +99,6 @@ function moneyState(s: string): DeskOrder["moneyState"] {
 }
 
 const SCHEMA_NOT_EXPOSED = /schema must be one of|PGRST106/i;
-
-export function v4DbOf(ctx: Pick<TenantContext, "db">): V4Db {
-  return postgrestV4Db(ctx.db as unknown as RpcClient);
-}
 
 export async function loadV4Today(
   ctx: Pick<TenantContext, "db" | "tenant"> & { appUrl?: string },
@@ -267,6 +257,7 @@ export async function saveV4Product(
     description?: string | null;
     productId?: string | null;
     trackStock?: boolean;
+    physical?: boolean;
   },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string>> {
@@ -282,6 +273,17 @@ export async function stocktakeV4(
 ): Promise<V4Result<number>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
   return stocktake(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Предзаказ товара (106). Товар без склада предзаказа не держит — «stock_off». */
+export async function setPreorderV4(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { productId: string; on: boolean; from: string | null },
+  db: V4Db = v4DbOf(ctx),
+): Promise<{ ok: true } | { ok: false; code: "shop_not_found" | "stock_off" }> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
+  const done = await setPreorder(db, { botId: ctx.tenant.id, ...input });
+  return done ? { ok: true } : { ok: false, code: "stock_off" };
 }
 
 /** Дело одной строкой. Та же строка, пока дело открыто, второе не создаёт. */

@@ -5,8 +5,6 @@
  * нет, потолок исчерпан, ИИ-баланс пуст, сбой — «other»: сообщение идёт
  * прежним путём, к продавцу.
  */
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { aiPaidCall } from "@/core/ai/balance";
 import { modelParams } from "@/core/ai/pure";
 import type { Customer } from "@/core/customers/customers";
@@ -50,6 +48,7 @@ import {
   type Triage,
   type TriageLine,
 } from "./triage";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 const HISTORY = 6;
 
@@ -59,9 +58,9 @@ export type CallTriageModel = (
 ) => Promise<{ input: unknown; usage?: { input_tokens?: number; output_tokens?: number } }>;
 
 const liveModel: CallTriageModel = async (system, user) => {
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!apiKey) throw serverFailure("ИИ-ключ платформы не задан");
-  const res = await new Anthropic({
+  const res = await aiClient({
     apiKey,
     maxRetries: 0,
     timeout: TRIAGE_TIMEOUT_MS,
@@ -92,7 +91,7 @@ function modelReady(): boolean {
   if (modelOverride) return true;
   try {
     if (previewReadonly()) return false;
-    return Boolean(env().ANTHROPIC_API_KEY?.trim());
+    return Boolean(platformAiKey());
   } catch {
     // Окружение не настроено — модели нет, прежний путь.
     return false;

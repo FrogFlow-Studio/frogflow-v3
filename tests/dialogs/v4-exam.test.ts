@@ -3,7 +3,8 @@ import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { saveProduct } from "@/v4/core/platform";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
-import { runShopHook, shopWebhook, type ShopEvent } from "@/v4/channels/shop-hook";
+import { laneOf } from "@/core/tenant/directory";
+import { runShopHook, type ShopEvent } from "@/v4/channels/shop-hook";
 import type { CheckoutShop } from "@/v4/channels/checkout-card";
 import type { ShopTap } from "@/v4/channels/shop-turn";
 import type { CardChannel } from "@/v4/channels/card";
@@ -1102,11 +1103,11 @@ describe("экзамен: карточка статуса в Instagram и WhatsA
 describe("экзамен: магазин не на v4 и двойное «Принять»", () => {
   it("магазин не на v4 тем же диалогом в v4.orders не пишет", async () => {
     const before = await orders();
-    if (shopWebhook("v2")) {
+    if (laneOf("v2") === "v4") {
       const blocked = room("instagram", nextChat());
       await buy(blocked);
     }
-    expect(shopWebhook("v2")).toBe(false);
+    expect(laneOf("v2") === "v4").toBe(false);
     expect(await orders()).toBe(before);
     const live = room("instagram", nextChat());
     await buy(live);

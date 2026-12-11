@@ -136,6 +136,35 @@ describe("крон v4", () => {
       expect(await runV4Cron(job, deps({ db, botIds: [] }))).toEqual({ shops: 0 });
   });
 
+  it("tick: без модулей лист ожидания, курсы и воронки не трогаются", async () => {
+    const real = pgliteV4(pg);
+    const calls: string[] = [];
+    const db: V4Db = {
+      call: (fn, args) => {
+        calls.push(fn);
+        return real.call(fn, args);
+      },
+    };
+    await runV4Cron("tick", deps({ db, moduleOn: () => false }));
+    for (const fn of [
+      "ping_waitlist",
+      "nudge_idle_students",
+      "notify_opened_lessons",
+      "claim_funnel_waits",
+    ])
+      expect(calls, fn).not.toContain(fn);
+    expect(calls).toContain("remind_physical");
+    calls.length = 0;
+    await runV4Cron("tick", deps({ db, moduleOn: () => true }));
+    for (const fn of [
+      "ping_waitlist",
+      "nudge_idle_students",
+      "notify_opened_lessons",
+      "claim_funnel_waits",
+    ])
+      expect(calls, fn).toContain(fn);
+  });
+
   it("выдача: покупатель A получает ссылку в Direct через Zernio; у B задание ждёт", async () => {
     await paid(A, ["instagram", "ig-a", "conv-a"]);
     await paid(B, ["instagram", "ig-b", "conv-b"]);
@@ -240,6 +269,40 @@ describe("крон v4", () => {
       ).rows[0]!.n,
     );
     expect(cases).toBe(1);
+  });
+
+  it("comments: ответ под комментарием уходит у A через его аккаунт; у B — «не отправлено»", async () => {
+    for (const bot of [A, B]) {
+      await pg.query(
+        `insert into v4.comment_rules (bot_id, match_mode, public_reply, dm_first)
+         values ($1, 'any', 'Ответила в Direct', 'Здравствуйте!')`,
+        [bot],
+      );
+      await pgliteV4(pg, { botId: bot }).call("accept_comment", {
+        p_bot_id: bot,
+        p_channel: "instagram",
+        p_external_id: `cm-${bot}`,
+        p_post_id: "post-1",
+        p_commenter: `fan-${bot}`,
+        p_text: "хочу",
+        p_commented_at: new Date().toISOString(),
+        p_nested: false,
+      });
+    }
+    const replies: { account: string; to: string; text: string }[] = [];
+    const r = await runV4Cron("comments", {
+      ...deps(),
+      instagram: (account) => ({
+        publicReply: async (_post, to, text) => {
+          replies.push({ account, to, text });
+          return "sent";
+        },
+        privateReply: async () => "sent",
+        sendCard: async () => "sent",
+      }),
+    });
+    expect(replies).toEqual([{ account: "acc-shop", to: `cm-${A}`, text: "Ответила в Direct" }]);
+    expect(r).toMatchObject({ shops: 1, public: { sent: 1, failed: 1 } });
   });
 
   it("шаг планировщика идёт, когда есть магазины v4", async () => {

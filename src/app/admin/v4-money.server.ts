@@ -2,7 +2,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { V4Db } from "@/v4/core/db";
 import { dayCheck, type DayCheck } from "@/v4/seller/day-check";
 import { profitByCurrency, showProfit, type CurrencyProfit } from "@/v4/seller/milestone";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** «Сверка дня (v4)» (061). Схема или функция не открыта — «не подключена», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
@@ -21,10 +21,12 @@ export async function loadV4Money(
   try {
     const check = await dayCheck(db, ctx.tenant.id, day);
     if (!check) return { state: "no_shop" };
-    // Консультант без продаж прибыль не видит. Валюты между собой не складываются.
-    const profit = showProfit(opts.sells !== false)
-      ? await profitByCurrency(db, ctx.tenant.id)
-      : null;
+    // Консультант без продаж прибыль не видит; без модуля profit — тоже.
+    // Валюты между собой не складываются.
+    const profit =
+      showProfit(opts.sells !== false) && ctx.tenant.modules.profit === true
+        ? await profitByCurrency(db, ctx.tenant.id)
+        : null;
     return { state: "ready", check, profit };
   } catch (e) {
     if (e instanceof Error && NOT_THERE.test(e.message)) return { state: "not_connected" };

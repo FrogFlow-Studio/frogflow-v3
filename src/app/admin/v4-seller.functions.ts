@@ -39,7 +39,7 @@ export const saveV4SellerSettingsFn = createServerFn({ method: "POST" })
     return (await import("./v4-seller.server")).saveV4Seller(ctx, data);
   });
 
-/** Тихие часы и отпуск: уведомления продавцу ждут (057). Ставит администратор. */
+/** Тихие часы и отпуск: уведомления продавцу ждут (057). Ставит администратор; модуль notify_in_bot, как в v3. */
 export const saveV4QuietFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -56,7 +56,7 @@ export const saveV4QuietFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await (
       await import("@/app/auth/guards.server")
-    ).requireAdminRole("admin", { v4: true });
+    ).requireAdminModule("notify_in_bot", "admin", { v4: true });
     return (await import("./v4-seller.server")).saveV4Quiet(ctx, data);
   });
 

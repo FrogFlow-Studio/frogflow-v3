@@ -9,6 +9,21 @@ import { serverFailure } from "@/lib/server-failure";
  * сервисная) и PGlite в тестах (`src/v4/test/pg.ts`), поэтому тесты гоняют
  * ту же логику, что и прод.
  */
+/**
+ * Схема v4 не готова для этого запроса: не открыта в API (PGRST106) или в ней нет
+ * вызываемой функции — миграция не накатана (PGRST202). Оба случая — «v4 не
+ * подключён»: вебхук отвечает 503 (площадка повторит позже), оператор видит сбой.
+ * Пустотой («допродаж нет», «уроков нет») это не маскируется.
+ */
+export const V4_NOT_READY =
+  /schema must be one of|PGRST106|PGRST202|Could not find the function|v4:shop_not_ready/i;
+
+/** Магазина нет в схеме v4 (не перенесён), а флаг уже стоит (097, разбор 4.9): как «не подключена». */
+export const V4_SHOP_NOT_READY = "v4:shop_not_ready";
+
+export const v4NotReady = (e: unknown): boolean =>
+  e instanceof Error && V4_NOT_READY.test(e.message);
+
 export type V4Db = {
   /** Вызвать функцию v4.<fn> с именованными аргументами; всегда массив строк. */
   call(fn: string, args: Record<string, unknown>): Promise<Record<string, unknown>[]>;
@@ -43,11 +58,16 @@ export const V4_REFUSALS = [
   "invoice_not_found",
   "reply_closed",
   "mixed_cart",
+  "sold_out",
   "date_early",
   "quiz_paused",
   "not_seller",
   "access_revoked",
   "lesson_locked",
+  "too_many",
+  "buyer_has_open_orders",
+  "bundle_currency",
+  "giveaway_open",
 ] as const;
 export type V4Refusal = (typeof V4_REFUSALS)[number];
 
@@ -116,6 +136,10 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "expire_access",
   "first_week",
   "last_paid_products",
+  "giveaway_draw",
+  "giveaway_list",
+  "giveaway_public",
+  "giveaway_save",
   "growth_pulse",
   "list_deals",
   "list_funnels",
@@ -156,8 +180,56 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "vip_summary",
 ]);
 
-/** PostgREST: нужна схема v4 в Supabase → Settings → API → Exposed schemas. */
-export function postgrestV4Db(client: RpcClient): V4Db {
+/**
+ * Номер последней миграции v4, которую ждёт этот код (разбор 06.12, 3.8). База старее —
+ * «v4 не подключена» (503 у вебхука, сбой у оператора), а не 500 посреди хода покупателя.
+ * Новая миграция: номер здесь и `select v4.bump_schema(<номер>);` в её конце.
+ */
+export const V4_SCHEMA = 106;
+
+const SCHEMA_TTL_MS = 5 * 60_000;
+let schemaOkUntil = 0;
+
+/** Для тестов: забыть, что версия схемы уже сверена. */
+export function resetV4SchemaCheck(): void {
+  schemaOkUntil = 0;
+}
+
+type Rpc = RpcClient["schema"] extends (name: "v4") => infer R ? R : never;
+
+async function ensureSchema(rpc: Rpc, now = Date.now()): Promise<void> {
+  if (now < schemaOkUntil) return;
+  const { data, error } = await rpc.rpc("schema_version", {});
+  const have = error ? null : Number(data);
+  if (have == null || !Number.isFinite(have) || have < V4_SCHEMA)
+    throw serverFailure(
+      `PGRST202: схема v4 ${have ?? "без версии"} старее кода (нужна ${V4_SCHEMA})${error ? `: ${error.message}` : ""}`,
+    );
+  schemaOkUntil = now + SCHEMA_TTL_MS;
+}
+
+/** База v4 магазина из контекста арендатора (роль магазина). Каналы и панель — одна функция (2.10). */
+export function v4DbOf(ctx: { db: unknown }): V4Db {
+  return postgrestV4Db(ctx.db as object);
+}
+
+/**
+ * PostgREST: нужна схема v4 в Supabase → Settings → API → Exposed schemas. Перед первым
+ * вызовом (и раз в 5 минут) сверяет версию схемы с кодом. Клиент — любой клиент Supabase:
+ * схема `v4` не описана в типах базы, приведение одно, здесь (3.11).
+ */
+export function postgrestV4Db(client: object): V4Db {
+  const raw = rawPostgrestV4Db(client as RpcClient);
+  return {
+    async call(fn, args) {
+      await ensureSchema((client as RpcClient).schema("v4"));
+      return raw.call(fn, args);
+    },
+  };
+}
+
+/** Без сверки версии: только для проверки формы ответа PostgREST в тестах. */
+export function rawPostgrestV4Db(client: RpcClient): V4Db {
   return {
     async call(fn, args) {
       const { data, error } = await client.schema("v4").rpc(fn, args);

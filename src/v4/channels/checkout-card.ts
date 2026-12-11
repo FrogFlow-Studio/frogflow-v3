@@ -1,11 +1,15 @@
+import type { ModuleKey } from "@/core/modules/registry";
 /**
  * Оформление нажатиями. Язык, страна, оплата, получение, дата и зона — кнопки
- * на той же карточке. Печатает покупатель один раз: адрес и пожелание.
- * Режимов «напишите телефон» здесь нет.
+ * на той же карточке. Печатает покупатель только для доставки: адрес, телефон
+ * для курьера (разбор 11.5) и у цветов — пожелание к букету (его можно пропустить).
  */
 
 import type { CardButton, CardLang, ShopCard } from "./card";
 import { CARD_LANGS } from "./card";
+import { CHECKOUT_TEXTS } from "./buyer-texts";
+
+const { LANG_LABEL, TEXT } = CHECKOUT_TEXTS;
 
 export type CheckoutDraft = {
   lang: CardLang | null;
@@ -15,8 +19,14 @@ export type CheckoutDraft = {
   date: string | null;
   zone: string | null;
   address: string | null;
+  /** Телефон для курьера: только цифры и «+» впереди (разбор 11.5). */
+  phone: string | null;
+  /** Пожелание к букету; "" — покупатель нажал «Без пожелания». */
+  note: string | null;
   urgency: "today" | "later" | null;
   slot: "morning" | "day" | "evening" | null;
+  /** «Назад» с оплаты: страну показать, даже если она одна. Иначе язык сбрасывается сразу. */
+  showCountry?: boolean;
 };
 
 export type Choice = { id: string; label: Record<CardLang, string> };
@@ -39,6 +49,13 @@ export type CheckoutShop = {
    * обработку данных. Нет ссылок — строки нет.
    */
   legal?: { offer?: string | null; privacy?: string | null };
+  /** Часовой пояс магазина (IANA). Нет — Алматы, как раньше. */
+  timezone?: string;
+  /**
+   * Модули тарифа (tenant.modules): промокод, «где мой заказ», воронки, рефералы
+   * работают только с включённым модулем. Нет — всё включено (тесты хода).
+   */
+  modules?: Partial<Record<ModuleKey, boolean>>;
 };
 
 const CONSENT: Record<
@@ -104,7 +121,7 @@ function paysFor(shop: CheckoutShop, country: string | null): Choice[] {
 function settle(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
   // Страна оплаты одна — не спрашиваем её (золотой диалог v3 sole-country-tg-ru, экзамен 02.12).
   const draft =
-    given.lang && !given.country && shop.countries.length === 1
+    given.lang && !given.country && shop.countries.length === 1 && !given.showCountry
       ? { ...given, country: shop.countries[0]!.id }
       : given;
   if (!shop.physical || !draft.payMethod || draft.fulfillment) return draft;
@@ -123,14 +140,7 @@ export type CheckoutView = {
   handoff: boolean;
 };
 
-const LANG_LABEL: Record<CardLang, string> = {
-  ru: "Русский",
-  kk: "Қазақша",
-  en: "English",
-  uz: "O‘zbekcha",
-};
-
-type Phrase = {
+export type Phrase = {
   lang: string;
   country: string;
   pay: string;
@@ -140,6 +150,10 @@ type Phrase = {
   date: string;
   zone: string;
   address: string;
+  phone: string;
+  phoneBad: string;
+  note: string;
+  noNote: string;
   urgent: string;
   today: string;
   later: string;
@@ -152,93 +166,6 @@ type Phrase = {
   done: string;
 };
 
-const TEXT: Record<CardLang, Phrase> = {
-  ru: {
-    lang: "Язык",
-    country: "Страна",
-    pay: "Оплата",
-    get: "Получение",
-    pickup: "Самовывоз",
-    delivery: "Доставка",
-    date: "Дата",
-    zone: "Зона",
-    address: "Напишите адрес и пожелание одним сообщением.",
-    urgent: "Когда",
-    today: "Сегодня",
-    later: "К дате",
-    slot: "Время",
-    morning: "Утро",
-    day: "День",
-    evening: "Вечер",
-    human: "Человек",
-    back: "Назад",
-    done: "Дальше к оплате",
-  },
-  kk: {
-    lang: "Тіл",
-    country: "Ел",
-    pay: "Төлем",
-    get: "Алу",
-    pickup: "Алып кету",
-    delivery: "Жеткізу",
-    date: "Күні",
-    zone: "Аймақ",
-    address: "Мекенжай мен тілекті бір хабарламамен жазыңыз.",
-    urgent: "Қашан",
-    today: "Бүгін",
-    later: "Күнге",
-    slot: "Уақыт",
-    morning: "Таң",
-    day: "Күн",
-    evening: "Кеш",
-    human: "Адам",
-    back: "Артқа",
-    done: "Төлемге",
-  },
-  en: {
-    lang: "Language",
-    country: "Country",
-    pay: "Payment",
-    get: "Handover",
-    pickup: "Pickup",
-    delivery: "Delivery",
-    date: "Date",
-    zone: "Zone",
-    address: "Send the address and a note in one message.",
-    urgent: "When",
-    today: "Today",
-    later: "On a date",
-    slot: "Time",
-    morning: "Morning",
-    day: "Day",
-    evening: "Evening",
-    human: "Person",
-    back: "Back",
-    done: "Continue to payment",
-  },
-  uz: {
-    lang: "Til",
-    country: "Mamlakat",
-    pay: "To'lov",
-    get: "Olish",
-    pickup: "Olib ketish",
-    delivery: "Yetkazish",
-    date: "Sana",
-    zone: "Hudud",
-    address: "Manzil va tilakni bitta xabarda yozing.",
-    urgent: "Qachon",
-    today: "Bugun",
-    later: "Sanaga",
-    slot: "Vaqt",
-    morning: "Ertalab",
-    day: "Kun",
-    evening: "Kechqurun",
-    human: "Odam",
-    back: "Orqaga",
-    done: "To'lovga",
-  },
-};
-
 export function emptyDraft(): CheckoutDraft {
   return {
     lang: null,
@@ -248,6 +175,8 @@ export function emptyDraft(): CheckoutDraft {
     date: null,
     zone: null,
     address: null,
+    phone: null,
+    note: null,
     urgency: null,
     slot: null,
   };
@@ -268,6 +197,8 @@ function stepOf(draft: CheckoutDraft, shop: CheckoutShop): string {
   if (!draft.date) return "date";
   if (draft.fulfillment === "delivery" && shop.zones.length > 0 && !draft.zone) return "zone";
   if (draft.fulfillment === "delivery" && !draft.address) return "address";
+  if (draft.fulfillment === "delivery" && !draft.phone) return "phone";
+  if (shop.flowers && draft.note == null) return "note";
   return "done";
 }
 
@@ -326,6 +257,7 @@ function buttonsOf(step: string, draft: CheckoutDraft, shop: CheckoutShop): Card
       back,
     ];
   }
+  if (step === "note") return [{ label: t.noNote, data: "note:none" }, back];
   return [back, human];
 }
 
@@ -343,7 +275,7 @@ export function checkoutView(given: CheckoutDraft, shop: CheckoutShop): Checkout
   const done = step === "done";
   return {
     draft,
-    needText: step === "address",
+    needText: step === "address" || step === "phone" || step === "note",
     needLang: step === "lang",
     done,
     handoff: false,
@@ -360,11 +292,13 @@ function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
   const step = stepOf(draft, shop);
   const next = { ...draft };
   const single = handoverOf(shop).length === 1;
-  if (step === "country") next.lang = null;
-  else if (step === "pay") {
+  if (step === "country") {
+    next.lang = null;
+    next.showCountry = false;
+  } else if (step === "pay") {
+    // Одна страна не спрашивалась. «Назад» показывает её, язык остаётся.
     next.country = null;
-    // Страну выбрал не покупатель, а единственный вариант: «Назад» ведёт к языку.
-    if (shop.countries.length === 1) next.lang = null;
+    if (shop.countries.length === 1) next.showCountry = true;
   } else if (step === "get" || (step === "done" && !shop.physical)) next.payMethod = null;
   else if (step === "urgent") {
     next.fulfillment = null;
@@ -377,12 +311,22 @@ function clearLast(given: CheckoutDraft, shop: CheckoutShop): CheckoutDraft {
       next.fulfillment = null;
       if (single) next.payMethod = null;
     }
-  } else if (step === "zone") next.date = null;
-  else if (step === "address") {
+  } else if (step === "zone") {
+    next.date = null;
+    if (shop.flowers && draft.urgency === "today") next.urgency = null;
+  } else if (step === "address") {
     if (shop.zones.length > 0) next.zone = null;
-    else next.date = null;
-  } else if (step === "done" && draft.fulfillment === "delivery") next.address = null;
-  else if (step === "done") next.date = null;
+    else if (shop.flowers && draft.urgency === "today") {
+      next.date = null;
+      next.urgency = null;
+    } else next.date = null;
+  } else if (step === "phone") next.address = null;
+  else if (step === "done" && shop.flowers) next.note = null;
+  else if (step === "done" && draft.fulfillment === "delivery") next.phone = null;
+  else if (step === "done" || (step === "note" && draft.fulfillment !== "delivery")) {
+    next.date = null;
+    if (shop.flowers && draft.urgency === "today") next.urgency = null;
+  } else if (step === "note") next.phone = null;
   return next;
 }
 
@@ -413,6 +357,11 @@ export function pressCheckout(
     next.fulfillment = data.slice(4) as "pickup" | "delivery";
   } else if (data === "urgent:today" || data === "urgent:later") {
     next.urgency = data.slice(7) as "today" | "later";
+    // «Сегодня» — день магазина, даже если его нет в списке рабочих дат.
+    if (next.urgency === "today") {
+      next.date = shop.minDate;
+      next.slot = null;
+    } else next.date = null;
   } else if (data === "slot:morning" || data === "slot:day" || data === "slot:evening") {
     next.slot = data.slice(5) as CheckoutDraft["slot"];
   } else if (data.startsWith("date:")) {
@@ -420,14 +369,38 @@ export function pressCheckout(
     if (date >= shop.minDate && shop.dates.includes(date)) next.date = date;
   } else if (data.startsWith("zone:") && shop.zones.some((z) => z.id === data.slice(5))) {
     next.zone = data.slice(5);
+  } else if (data === "note:none" && stepOf(next, shop) === "note") {
+    next.note = "";
   }
   return checkoutView(next, shop);
 }
 
-/** Текст принимается только на шаге адреса. Остальное остаётся на кнопках. */
+/**
+ * Телефон для курьера: «+» впереди и 7–15 цифр; пробелы, скобки, точки и дефисы
+ * убираются. Иначе null — карточка просит написать номер цифрами.
+ */
+export function parsePhone(text: string): string | null {
+  const raw = text.trim();
+  if (!/^\+?[\d\s().-]+$/.test(raw)) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+  return raw.startsWith("+") ? `+${digits}` : digits;
+}
+
+/** Текст принимается на шагах адреса, телефона и пожелания. Остальное — кнопки. */
 export function typeCheckout(draft: CheckoutDraft, text: string, shop: CheckoutShop): CheckoutView {
   const view = checkoutView(draft, shop);
   const trimmed = text.trim();
   if (!view.needText || !trimmed) return view;
-  return checkoutView({ ...draft, address: trimmed }, shop);
+  const step = stepOf(view.draft, shop);
+  if (step === "phone") {
+    const phone = parsePhone(trimmed);
+    if (!phone) {
+      const t = L(view.draft);
+      return { ...view, card: { ...view.card, text: `${t.phoneBad}\n\n${t.phone}` } };
+    }
+    return checkoutView({ ...view.draft, phone }, shop);
+  }
+  if (step === "note") return checkoutView({ ...view.draft, note: trimmed.slice(0, 500) }, shop);
+  return checkoutView({ ...view.draft, address: trimmed.slice(0, 500) }, shop);
 }

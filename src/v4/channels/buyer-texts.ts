@@ -1,0 +1,709 @@
+/**
+ * Один словарь покупателя v4 (разбор 06.12: 22.2, 33.1, 33.5, 33.6). Всё, что
+ * покупатель читает в чате, в кабинете и в сообщениях бота, — здесь, по экранам.
+ * Модули берут строки отсюда и сами фраз не объявляют (buyer-texts.test.ts):
+ * переводчик правит один файл и видит соседние экраны. Панель продавца —
+ * свой словарь (`screens/panel-texts.ts`): там «Каталог» — раздел, а не кнопка.
+ */
+import type { PromoRefusal } from "../core/promo";
+import type { Phrase } from "./checkout-card";
+
+type Lang = "ru" | "kk" | "en" | "uz";
+type L = Readonly<Record<Lang, string>>;
+
+export const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
+export const BACK: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
+export const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
+export const HUMAN: L = { ru: "Человек", kk: "Адам", en: "Person", uz: "Odam" };
+export const CATALOG: L = { ru: "Каталог", kk: "Каталог", en: "Catalog", uz: "Katalog" };
+export const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
+export const UNPAID: L = { ru: "Не оплачено", kk: "Төленбеген", en: "Unpaid", uz: "To'lanmagan" };
+export const DEPOSIT: L = {
+  ru: "Задаток",
+  kk: "Алдын ала төлем",
+  en: "Deposit",
+  uz: "Oldindan to'lov",
+};
+
+/** Все общие фразы — для проверки, что их больше нигде не объявляют заново. */
+export const PHRASES = { BUY, BACK, OPEN, HUMAN, CATALOG, PAID, UNPAID, DEPOSIT } as const;
+
+/** Карточки магазина в чате (channels/card.ts). */
+export const CARD_TEXTS = {
+  TOTAL: { ru: "Итого", kk: "Барлығы", en: "Total", uz: "Jami" } satisfies L,
+  MANY: {
+    ru: "Несколько товаров — напишите номера через запятую: 1, 3",
+    kk: "Бірнеше тауар — нөмірлерін үтір арқылы жазыңыз: 1, 3",
+    en: "Several items — write their numbers separated by commas: 1, 3",
+    uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
+  } satisfies L,
+  NEXT: { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" } satisfies L,
+  VOICE: {
+    ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
+    kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",
+    en: "A voice note does not place an order. Press a button or write the address.",
+    uz: "Ovozli xabar buyurtma qilmaydi. Tugmani bosing yoki manzil yozing.",
+  } satisfies L,
+  CART: { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" } satisfies L,
+  CANCEL: {
+    ru: "Отменить заказ",
+    kk: "Тапсырысты болдырмау",
+    en: "Cancel order",
+    uz: "Buyurtmani bekor qilish",
+  } satisfies L,
+  CANCELLED: {
+    ru: "Заказ отменён",
+    kk: "Тапсырыс болдырылмады",
+    en: "Order cancelled",
+    uz: "Buyurtma bekor qilindi",
+  } satisfies L,
+  RECEIPT: {
+    ru: "Я оплатил — прислать чек",
+    kk: "Мен төледім — чек жіберу",
+    en: "I paid — send receipt",
+    uz: "To'ladim — chek yuborish",
+  } satisfies L,
+  PAY_NOW: { ru: "Оплатить", kk: "Төлеу", en: "Pay", uz: "To'lash" } satisfies L,
+  DETAILS: {
+    ru: "Реквизиты для перевода",
+    kk: "Аударым деректемелері",
+    en: "Transfer details",
+    uz: "O'tkazma rekvizitlari",
+  } satisfies L,
+  SEND_PHOTO: {
+    ru: "Пришлите фото или скриншот чека сюда, в этот чат.",
+    kk: "Чектің фотосын немесе скриншотын осы чатқа жіберіңіз.",
+    en: "Send a photo or screenshot of the receipt here, in this chat.",
+    uz: "Chek rasmini yoki skrinshotini shu chatga yuboring.",
+  } satisfies L,
+  CHECKING: {
+    ru: "Чек у продавца на проверке. Напишем, как только он решит.",
+    kk: "Чек сатушыда тексерілуде. Шешім шыққанда жазамыз.",
+    en: "The seller is checking your receipt. We'll write as soon as they decide.",
+    uz: "Chek sotuvchida tekshirilmoqda. Qaror chiqishi bilan yozamiz.",
+  } satisfies L,
+  REJECTED: {
+    ru: "Чек не принят",
+    kk: "Чек қабылданбады",
+    en: "Receipt not accepted",
+    uz: "Chek qabul qilinmadi",
+  } satisfies L,
+  PROMO_BTN: { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" } satisfies L,
+  PROMO_ASK: {
+    ru: "Напишите промокод одним сообщением.",
+    kk: "Промокодты бір хабарламамен жазыңыз.",
+    en: "Type the promo code in one message.",
+    uz: "Promokodni bitta xabarda yozing.",
+  } satisfies L,
+  PROMO_LINE: { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" } satisfies L,
+  PROMO_REFUSED: {
+    not_found: {
+      ru: "Такого промокода нет.",
+      kk: "Мұндай промокод жоқ.",
+      en: "There is no such promo code.",
+      uz: "Bunday promokod yo'q.",
+    },
+    expired: {
+      ru: "Срок промокода закончился.",
+      kk: "Промокодтың мерзімі аяқталды.",
+      en: "This promo code has expired.",
+      uz: "Promokod muddati tugagan.",
+    },
+    exhausted: {
+      ru: "Промокод уже использован максимальное число раз.",
+      kk: "Промокод ең көп рет қолданылып қойған.",
+      en: "This promo code has reached its usage limit.",
+      uz: "Promokod eng ko'p marta ishlatib bo'lingan.",
+    },
+    used: {
+      ru: "Вы уже использовали этот промокод.",
+      kk: "Сіз бұл промокодты қолданып қойғансыз.",
+      en: "You have already used this promo code.",
+      uz: "Siz bu promokodni allaqachon ishlatgansiz.",
+    },
+    currency: {
+      ru: "Промокод не подходит к валюте заказа.",
+      kk: "Промокод тапсырыс валютасына сәйкес келмейді.",
+      en: "This promo code doesn't match the order currency.",
+      uz: "Promokod buyurtma valyutasiga mos emas.",
+    },
+    already: {
+      ru: "К заказу уже применён промокод.",
+      kk: "Тапсырысқа промокод қолданылып қойған.",
+      en: "A promo code is already applied to this order.",
+      uz: "Buyurtmaga promokod allaqachon qo'llangan.",
+    },
+    locked: {
+      ru: "Промокод можно ввести только до оплаты.",
+      kk: "Промокодты тек төлемге дейін енгізуге болады.",
+      en: "A promo code can only be entered before payment.",
+      uz: "Promokodni faqat to'lovdan oldin kiritish mumkin.",
+    },
+    zero: {
+      ru: "Промокод не даёт скидки на этот заказ.",
+      kk: "Промокод бұл тапсырысқа жеңілдік бермейді.",
+      en: "This promo code gives no discount on this order.",
+      uz: "Promokod bu buyurtmaga chegirma bermaydi.",
+    },
+  } satisfies Record<PromoRefusal, L>,
+  LINK_FAILED: {
+    ru: "Ссылку на оплату сейчас выдать не получилось. Нажмите «Человек» — продавец поможет.",
+    kk: "Төлем сілтемесін қазір беру мүмкін болмады. «Адам» батырмасын басыңыз — сатушы көмектеседі.",
+    en: "Couldn't get a payment link right now. Press “Person” and the seller will help.",
+    uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
+  } satisfies L,
+  OVER: { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" } satisfies L,
+  DUE: {
+    ru: "Осталось оплатить",
+    kk: "Төлеуге қалды",
+    en: "Left to pay",
+    uz: "To'lash qoldi",
+  } satisfies L,
+  OTHER: {
+    ru: "Пришло в другой валюте",
+    kk: "Басқа валютада келді",
+    en: "Arrived in another currency",
+    uz: "Boshqa valyutada keldi",
+  } satisfies L,
+  STEP: {
+    accepted: { ru: "Принят", kk: "Қабылданды", en: "Accepted", uz: "Qabul qilindi" },
+    working: { ru: "В работе", kk: "Жұмыста", en: "In progress", uz: "Ishlanmoqda" },
+    ready: { ru: "Готов", kk: "Дайын", en: "Ready", uz: "Tayyor" },
+    handed: { ru: "Передан", kk: "Тапсырылды", en: "Handed over", uz: "Topshirildi" },
+  } as Record<string, L>,
+  LESSON: {
+    ru: "Урок открыт",
+    kk: "Сабақ ашылды",
+    en: "Lesson is open",
+    uz: "Dars ochildi",
+  } satisfies L,
+  PREORDER: {
+    ru: "Предзаказ: отправка с {date}",
+    kk: "Алдын ала тапсырыс: жөнелту {date} бастап",
+    en: "Pre-order: ships from {date}",
+    uz: "Oldindan buyurtma: jo'natish {date} dan",
+  } satisfies L,
+  PREORDER_NO_DATE: {
+    ru: "Предзаказ: срок отправки уточним",
+    kk: "Алдын ала тапсырыс: жөнелту мерзімін нақтылаймыз",
+    en: "Pre-order: we will confirm the shipping date",
+    uz: "Oldindan buyurtma: jo'natish muddatini aniqlaymiz",
+  } satisfies L,
+  SOLD_OUT: {
+    ru: "Нет в наличии",
+    kk: "Қоймада жоқ",
+    en: "Out of stock",
+    uz: "Mavjud emas",
+  } satisfies L,
+  WITH_IT: {
+    ru: "С этим берут",
+    kk: "Мұнымен бірге алады",
+    en: "Often bought with it",
+    uz: "Bu bilan birga olishadi",
+  } satisfies L,
+  FOUND: { ru: "Нашлось:", kk: "Табылды:", en: "Found:", uz: "Topildi:" } satisfies L,
+  GW: {
+    entered: {
+      ru: "Вы участвуете в розыгрыше «{title}». Приз: {prize}. Итоги — после {date}, победителю придёт сообщение здесь.",
+      kk: "Сіз «{title}» ұтыс ойынына қатысып жатырсыз. Жүлде: {prize}. Қорытынды — {date} кейін, жеңімпазға осында хабарлама келеді.",
+      en: "You're in the giveaway “{title}”. Prize: {prize}. Results after {date}; the winner will get a message here.",
+      uz: "Siz «{title}» o'yinida qatnashyapsiz. Sovg'a: {prize}. Natijalar {date} dan keyin, g'olibga shu yerda xabar keladi.",
+    },
+    already: {
+      ru: "Вы уже участвуете в розыгрыше «{title}». Итоги — после {date}.",
+      kk: "Сіз «{title}» ұтыс ойынына қатысып жатырсыз. Қорытынды — {date} кейін.",
+      en: "You're already in the giveaway “{title}”. Results after {date}.",
+      uz: "Siz «{title}» o'yinida allaqachon qatnashyapsiz. Natijalar {date} dan keyin.",
+    },
+    closed: {
+      ru: "Приём участников в розыгрыше «{title}» закрыт.",
+      kk: "«{title}» ұтыс ойынына қатысушыларды қабылдау жабық.",
+      en: "Entries for the giveaway “{title}” are closed.",
+      uz: "«{title}» o'yiniga qatnashchilarni qabul qilish yopilgan.",
+    },
+    blocked: {
+      ru: "Участие в этом розыгрыше вам недоступно.",
+      kk: "Бұл ұтыс ойынына қатысу сізге қолжетімсіз.",
+      en: "You can't enter this giveaway.",
+      uz: "Bu o'yinda qatnashish siz uchun mavjud emas.",
+    },
+    not_found: {
+      ru: "Такого розыгрыша нет. Проверьте ссылку.",
+      kk: "Мұндай ұтыс ойыны жоқ. Сілтемені тексеріңіз.",
+      en: "There's no such giveaway. Check the link.",
+      uz: "Bunday o'yin yo'q. Havolani tekshiring.",
+    },
+  } satisfies Record<"entered" | "already" | "closed" | "blocked" | "not_found", L>,
+  GW_TERMS: { ru: "Условия", kk: "Шарттар", en: "Conditions", uz: "Shartlar" } satisfies L,
+  CHOOSE_VARIANT: {
+    ru: "Выберите вариант:",
+    kk: "Нұсқаны таңдаңыз:",
+    en: "Choose an option:",
+    uz: "Variantni tanlang:",
+  } satisfies L,
+  GW_LOCALE: { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" } satisfies L,
+};
+
+/** Оформление нажатиями (channels/checkout-card.ts). */
+export const CHECKOUT_TEXTS = {
+  LANG_LABEL: {
+    ru: "Русский",
+    kk: "Қазақша",
+    en: "English",
+    uz: "O'zbekcha",
+  } satisfies Record<Lang, string>,
+  TEXT: {
+    ru: {
+      lang: "Язык",
+      country: "Страна",
+      pay: "Оплата",
+      get: "Получение",
+      pickup: "Самовывоз",
+      delivery: "Доставка",
+      date: "Дата",
+      zone: "Зона",
+      address: "Напишите адрес доставки одним сообщением.",
+      phone: "Напишите телефон для курьера.",
+      phoneBad: "Не похоже на номер. Напишите телефон цифрами, например +7 701 123 45 67.",
+      note: "Пожелание к букету? Напишите его или нажмите «Без пожелания».",
+      noNote: "Без пожелания",
+      urgent: "Когда",
+      today: "Сегодня",
+      later: "К дате",
+      slot: "Время",
+      morning: "Утро",
+      day: "День",
+      evening: "Вечер",
+      human: HUMAN.ru,
+      back: BACK.ru,
+      done: "Дальше к оплате",
+    },
+    kk: {
+      lang: "Тіл",
+      country: "Ел",
+      pay: "Төлем",
+      get: "Алу",
+      pickup: "Алып кету",
+      delivery: "Жеткізу",
+      date: "Күні",
+      zone: "Аймақ",
+      address: "Жеткізу мекенжайын бір хабарламамен жазыңыз.",
+      phone: "Курьерге арналған телефон нөмірін жазыңыз.",
+      phoneBad: "Нөмірге ұқсамайды. Телефонды цифрмен жазыңыз, мысалы +7 701 123 45 67.",
+      note: "Гүл шоғына тілегіңіз бар ма? Жазыңыз немесе «Тілексіз» батырмасын басыңыз.",
+      noNote: "Тілексіз",
+      urgent: "Қашан",
+      today: "Бүгін",
+      later: "Күнге",
+      slot: "Уақыт",
+      morning: "Таң",
+      day: "Күн",
+      evening: "Кеш",
+      human: HUMAN.kk,
+      back: BACK.kk,
+      done: "Төлемге",
+    },
+    en: {
+      lang: "Language",
+      country: "Country",
+      pay: "Payment",
+      get: "Handover",
+      pickup: "Pickup",
+      delivery: "Delivery",
+      date: "Date",
+      zone: "Zone",
+      address: "Send the delivery address in one message.",
+      phone: "Send a phone number for the courier.",
+      phoneBad: "That doesn’t look like a number. Send the phone in digits, e.g. +7 701 123 45 67.",
+      note: "Any note for the bouquet? Write it or tap “No note”.",
+      noNote: "No note",
+      urgent: "When",
+      today: "Today",
+      later: "On a date",
+      slot: "Time",
+      morning: "Morning",
+      day: "Day",
+      evening: "Evening",
+      human: HUMAN.en,
+      back: BACK.en,
+      done: "Continue to payment",
+    },
+    uz: {
+      lang: "Til",
+      country: "Mamlakat",
+      pay: "To'lov",
+      get: "Olish",
+      pickup: "Olib ketish",
+      delivery: "Yetkazish",
+      date: "Sana",
+      zone: "Hudud",
+      address: "Yetkazish manzilini bitta xabarda yozing.",
+      phone: "Kuryer uchun telefon raqamini yozing.",
+      phoneBad: "Raqamga o'xshamaydi. Telefonni raqamlarda yozing, masalan +7 701 123 45 67.",
+      note: "Guldastaga tilagingiz bormi? Yozing yoki pastdagi tugmani bosing.",
+      noNote: "Tilaksiz",
+      urgent: "Qachon",
+      today: "Bugun",
+      later: "Sanaga",
+      slot: "Vaqt",
+      morning: "Ertalab",
+      day: "Kun",
+      evening: "Kechqurun",
+      human: HUMAN.uz,
+      back: BACK.uz,
+      done: "To'lovga",
+    },
+  } satisfies Record<Lang, Phrase>,
+};
+
+/** Уроки в чате (channels/lessons-chat.ts). */
+export const LESSON_CHAT_TEXTS = {
+  MINE: {
+    ru: "Ваши уроки",
+    kk: "Сіздің сабақтарыңыз",
+    en: "Your lessons",
+    uz: "Darslaringiz",
+  } satisfies L,
+  NONE: {
+    ru: "Курсов с открытым доступом у вас пока нет. Вот каталог:",
+    kk: "Сізде әзірге қолжетімді курс жоқ. Міне, каталог:",
+    en: "You don't have any courses with access yet. Here is the catalog:",
+    uz: "Sizda hali ochiq kurs yo'q. Mana katalog:",
+  } satisfies L,
+  OPENS: { ru: "откроется", kk: "ашылады", en: "opens", uz: "ochiladi" } satisfies L,
+  DONE_MARK: { ru: "пройден", kk: "өтілді", en: "done", uz: "o'tildi" } satisfies L,
+  MATERIAL: {
+    ru: "Открыть материал",
+    kk: "Материалды ашу",
+    en: "Open material",
+    uz: "Materialni ochish",
+  } satisfies L,
+  DONE_BTN: { ru: "Пройдено", kk: "Өттім", en: "Done", uz: "O'tdim" } satisfies L,
+  ALL: {
+    ru: "Все уроки",
+    kk: "Барлық сабақтар",
+    en: "All lessons",
+    uz: "Barcha darslar",
+  } satisfies L,
+  MARKED: {
+    ru: "Отметили: урок пройден.",
+    kk: "Белгіледік: сабақ өтілді.",
+    en: "Marked: lesson done.",
+    uz: "Belgiladik: dars o'tildi.",
+  } satisfies L,
+  CLOSED_YET: {
+    ru: "Урок ещё не открылся, откроется {date}.",
+    kk: "Сабақ әлі ашылмады, {date} ашылады.",
+    en: "This lesson isn't open yet, it opens on {date}.",
+    uz: "Dars hali ochilmagan, {date} ochiladi.",
+  } satisfies L,
+  NO_ACCESS: {
+    ru: "Доступа к этому уроку нет. Напишите «уроки», чтобы увидеть свои.",
+    kk: "Бұл сабаққа қолжетімділік жоқ. Өз сабақтарыңызды көру үшін «сабақтар» деп жазыңыз.",
+    en: "You don't have access to this lesson. Write “lessons” to see yours.",
+    uz: "Bu darsga ruxsat yo'q. O'z darslaringizni ko'rish uchun «darslar» deb yozing.",
+  } satisfies L,
+  OPENED: {
+    ru: "Урок открыт",
+    kk: "Сабақ ашылды",
+    en: "Lesson is open",
+    uz: "Dars ochildi",
+  } satisfies L,
+  AHEAD: {
+    ru: "Предыдущий урок ещё не отмечен — к нему можно вернуться в списке уроков.",
+    kk: "Алдыңғы сабақ әлі белгіленбеген — оған сабақтар тізімінен қайта оралуға болады.",
+    en: "The previous lesson isn't marked yet — you can go back to it from the lesson list.",
+    uz: "Oldingi dars hali belgilanmagan — unga darslar ro'yxatidan qaytish mumkin.",
+  } satisfies L,
+  NO_TEXT: {
+    ru: "Материал урока пришлёт продавец.",
+    kk: "Сабақ материалын сатушы жібереді.",
+    en: "The seller will send the lesson material.",
+    uz: "Dars materialini sotuvchi yuboradi.",
+  } satisfies L,
+  REST: {
+    ru: "Текст длиннее сообщения. Полностью урок — в кабинете.",
+    kk: "Мәтін хабарламадан ұзын. Сабақтың толық нұсқасы — кабинетте.",
+    en: "The text is longer than a message. The full lesson is in your cabinet.",
+    uz: "Matn xabardan uzun. Darsning to'liq matni — kabinetda.",
+  } satisfies L,
+  FULL: {
+    ru: "Полный текст",
+    kk: "Толық мәтін",
+    en: "Full text",
+    uz: "To'liq matn",
+  } satisfies L,
+};
+
+/** Ответы бота без модели (seller/texts.ts). */
+export const REPLY_TEXTS = {
+  /** Без модели (лимит ИИ или модель не ответила), товары нашлись. */
+  found: {
+    ru: "Вот что нашлось. Нажмите «Купить» под нужным товаром, а на вопросы ответит продавец.",
+    kk: "Міне, табылғаны. Керек тауардың астындағы «Сатып алу» батырмасын басыңыз, сұрақтарға сатушы жауап береді.",
+    en: "Here is what I found. Tap “Buy” under the item you need; the seller will answer any questions.",
+    uz: "Mana topilganlar. Kerakli mahsulot ostidagi «Sotib olish» tugmasini bosing, savollarga sotuvchi javob beradi.",
+  },
+  /** Без модели, товар не нашёлся. */
+  hold: {
+    ru: "Спасибо за сообщение! Продавец ответит вам в рабочее время.",
+    kk: "Хабарламаңызға рахмет! Сатушы жұмыс уақытында жауап береді.",
+    en: "Thank you for your message! The seller will reply during working hours.",
+    uz: "Xabaringiz uchun rahmat! Sotuvchi ish vaqtida javob beradi.",
+  },
+  /** Передали продавцу (простой ответ или проверка не прошла). */
+  handedOff: {
+    ru: "Передал ваш вопрос продавцу — он ответит здесь же.",
+    kk: "Сұрағыңызды сатушыға жібердім — ол осы жерде жауап береді.",
+    en: "I’ve passed your question to the seller — they will reply here.",
+    uz: "Savolingizni sotuvchiga yubordim — u shu yerda javob beradi.",
+  },
+  /** Модель показала кнопку без текста (G01). */
+  tapBuy: {
+    ru: "Нажмите «Купить» под сообщением.",
+    kk: "Хабарлама астындағы «Сатып алу» батырмасын басыңыз.",
+    en: "Tap “Buy” under this message.",
+    uz: "Xabar ostidagi «Sotib olish» tugmasini bosing.",
+  },
+  /** «+» на предложение — заказ (C14). {no} — номер заказа. */
+  ordered: {
+    ru: "Заказ №{no} оформлен. Как оплатить — в следующем сообщении.",
+    kk: "№{no} тапсырыс рәсімделді. Қалай төлеу керегі — келесі хабарламада.",
+    en: "Order #{no} is placed. How to pay is in the next message.",
+    uz: "№{no} buyurtma rasmiylashtirildi. Qanday to'lash — keyingi xabarda.",
+  },
+  /** «+» на устаревшее предложение — новая цена и новая кнопка (Д3). */
+  newPrice: {
+    ru: "Цена обновилась — новая кнопка ниже.",
+    kk: "Баға жаңарды — жаңа батырма төменде.",
+    en: "The price has been updated — the new button is below.",
+    uz: "Narx yangilandi — yangi tugma pastda.",
+  },
+  /** Голосовое не расшифровалось. */
+  voiceUnclear: {
+    ru: "Не получилось разобрать голосовое. Напишите, пожалуйста, текстом.",
+    kk: "Дауыстық хабарламаны түсіну мүмкін болмады. Мәтінмен жазыңызшы.",
+    en: "I couldn’t make out the voice message. Could you please type it?",
+    uz: "Ovozli xabarni tushunib bo'lmadi. Iltimos, matn bilan yozing.",
+  },
+  buy: BUY,
+  /** Кнопка одного предложения на несколько товаров. */
+  buyAll: {
+    ru: "Купить всё",
+    kk: "Барлығын сатып алу",
+    en: "Buy all",
+    uz: "Hammasini sotib olish",
+  },
+  cabinet: {
+    ru: "Ваши покупки",
+    kk: "Сатып алғандарыңыз",
+    en: "Your purchases",
+    uz: "Xaridlaringiz",
+  },
+} as const satisfies Record<string, Record<Lang, string>>;
+
+/** Сообщения вне разговора: оплата, урок, розыгрыш, напоминания (jobs/notify.ts). */
+export const NOTIFY_JOB_TEXTS = {
+  T: {
+    reminder: { ru: "Напоминание", kk: "Еске салу", en: "Reminder", uz: "Eslatma" },
+    order: { ru: "Заказ", kk: "Тапсырыс", en: "Order", uz: "Buyurtma" },
+    open: {
+      ru: "Открыть «Сегодня»",
+      kk: "«Бүгін» ашу",
+      en: "Open “Today”",
+      uz: "«Bugun»ni ochish",
+    },
+    returned: {
+      ru: "Вы не ответили покупателю вовремя — диалог снова ведёт бот",
+      kk: "Сатып алушыға уақытында жауап бермедіңіз — диалогты қайтадан бот жүргізеді",
+      en: "You didn't reply to the buyer in time — the bot is handling the chat again",
+      uz: "Xaridorga o'z vaqtida javob bermadingiz — suhbatni yana bot olib boradi",
+    },
+    digest: {
+      ru: "Сводка за ночь",
+      kk: "Түнгі қорытынды",
+      en: "Overnight summary",
+      uz: "Tungi xulosa",
+    },
+    clubEnds: {
+      ru: "Ваш доступ в клуб заканчивается {date}. Чтобы продлить, напишите нам здесь.",
+      kk: "Клубқа қолжетімділігіңіз {date} аяқталады. Ұзарту үшін бізге осында жазыңыз.",
+      en: "Your club access ends on {date}. To renew, message us here.",
+      uz: "Klubga kirishingiz {date} da tugaydi. Uzaytirish uchun bizga shu yerda yozing.",
+    },
+    escalated: {
+      ru: "Поднято оператору",
+      kk: "Операторға жіберілді",
+      en: "Escalated to the operator",
+      uz: "Operatorga yuborildi",
+    },
+    sellerSays: { ru: "Продавец", kk: "Сатушы", en: "Seller", uz: "Sotuvchi" },
+    undelivered: {
+      ru: "Покупателю не ушло уведомление: канала связи нет или текст не собрался. Напишите ему сами.",
+      kk: "Сатып алушыға хабарлама кетпеді: байланыс арнасы жоқ немесе мәтін құралмады. Өзіңіз жазыңыз.",
+      en: "A notification didn't reach the buyer: no contact channel, or the text couldn't be built. Write to them yourself.",
+      uz: "Xaridorga xabarnoma yetmadi: aloqa kanali yo'q yoki matn tuzilmadi. O'zingiz yozing.",
+    },
+    offerNotSent: {
+      ru: "Карточка товара не ушла покупателю или ушла без подтверждения. Проверьте разговор и напишите ему сами.",
+      kk: "Тауар карточкасы сатып алушыға кетпеді немесе растаусыз кетті. Сөйлесуді тексеріп, өзіңіз жазыңыз.",
+      en: "The product card didn’t reach the buyer, or went without confirmation. Check the chat and write to them yourself.",
+      uz: "Mahsulot kartasi xaridorga yetmadi yoki tasdiqsiz ketdi. Suhbatni tekshirib, o'zingiz yozing.",
+    },
+    windowClosed: {
+      ru: "Окно 24 часа закрыто — покупателю не написали. Напишите ему сами.",
+      kk: "24 сағаттық терезе жабық — сатып алушыға жазбадық. Өзіңіз жазыңыз.",
+      en: "The 24-hour window is closed — we didn't message the buyer. Write to them yourself.",
+      uz: "24 soatlik oyna yopiq — xaridorga yozmadik. O'zingiz yozing.",
+    },
+    replyHint: {
+      ru: "Ответить покупателю одной строкой: reply:{case} ваш текст",
+      kk: "Сатып алушыға бір жолмен жауап беру: reply:{case} мәтініңіз",
+      en: "Reply to the buyer in one line: reply:{case} your text",
+      uz: "Xaridorga bir qatorda javob berish: reply:{case} matningiz",
+    },
+    receiptAccepted: {
+      ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",
+      kk: "№{no} тапсырыс: чек қабылданды, төлем алынды. Рақмет!",
+      en: "Order №{no}: receipt accepted, payment received. Thank you!",
+      uz: "№{no} buyurtma: chek qabul qilindi, to'lov olindi. Rahmat!",
+    },
+    receiptRejected: {
+      ru: "Заказ №{no}: чек не принят. Причина: {reason}. Пришлите другой чек или нажмите «Человек».",
+      kk: "№{no} тапсырыс: чек қабылданбады. Себебі: {reason}. Басқа чек жіберіңіз немесе «Адам» батырмасын басыңыз.",
+      en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press “Person”.",
+      uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
+    },
+    cartNudge: {
+      ru: "🛒 Вы выбрали: {items} — на сумму {total}. Чтобы оформить заказ, нажмите «Купить» на карточке выше или напишите «каталог».",
+      kk: "🛒 Сіз таңдадыңыз: {items} — сомасы {total}. Тапсырыс беру үшін жоғарыдағы карточкадағы «Сатып алу» батырмасын басыңыз немесе «каталог» деп жазыңыз.",
+      en: "🛒 You picked: {items} — {total} in total. To place the order, press “Buy” on the card above or type “catalog”.",
+      uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
+    },
+    studentIdle: {
+      ru: "Давно вас не было на курсе «{course}». Следующий урок ждёт: «{lesson}». Продолжим? Если что-то мешает, напишите нам здесь.",
+      kk: "«{course}» курсында сізді көптен бері көрмедік. Келесі сабақ күтіп тұр: «{lesson}». Жалғастырамыз ба? Бірдеңе кедергі болса, бізге осында жазыңыз.",
+      en: "We haven't seen you in “{course}” for a while. Your next lesson is waiting: “{lesson}”. Shall we continue? If something is in the way, message us here.",
+      uz: "«{course}» kursida sizni ancha vaqtdan beri ko'rmadik. Keyingi dars kutmoqda: «{lesson}». Davom etamizmi? Biror narsa xalaqit bersa, bizga shu yerda yozing.",
+    },
+    studentIdleSeller: {
+      ru: "Ученик не занимается {days} дн.: {name}, курс «{course}» (напоминание ему отправлено)",
+      kk: "Оқушы {days} күн оқымай жүр: {name}, «{course}» курсы (оған еске салу жіберілді)",
+      en: "Student inactive for {days} days: {name}, course “{course}” (reminder sent to them)",
+      uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
+    },
+    lessonOpen: {
+      ru: "Открылся урок «{lesson}» курса «{course}». Напишите «уроки», и бот откроет его здесь. Если будут вопросы, напишите нам.",
+      kk: "«{course}» курсының «{lesson}» сабағы ашылды. «сабақтар» деп жазыңыз, бот оны осында ашады. Сұрақ болса, бізге жазыңыз.",
+      en: "Lesson “{lesson}” of “{course}” is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
+      uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
+    },
+    payRemind: {
+      ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
+      kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
+      en: "Order №{no} is awaiting payment: {due} left. If you have a question or changed your mind, message us here.",
+      uz: "№{no} buyurtma to'lovni kutmoqda: qolgani {due}. Savolingiz bo'lsa yoki fikringiz o'zgargan bo'lsa, bizga shu yerda yozing.",
+    },
+    giveawayWon: {
+      ru: "🎉 Вы выиграли розыгрыш «{title}»! Приз: {prize}. Напишите нам здесь, и мы договоримся о получении.",
+      kk: "🎉 Сіз «{title}» ұтыс ойынында жеңдіңіз! Жүлде: {prize}. Бізге осында жазыңыз, алу жолын келісеміз.",
+      en: "🎉 You won the giveaway “{title}”! Prize: {prize}. Message us here and we'll arrange how you get it.",
+      uz: "🎉 Siz «{title}» o'yinida g'olib bo'ldingiz! Sovg'a: {prize}. Bizga shu yerda yozing, olish tartibini kelishamiz.",
+    },
+    giveawayCode: {
+      ru: "Ваш промокод: {code} — скидка {percent}% на один заказ до {until}.",
+      kk: "Сіздің промокодыңыз: {code} — {until} дейін бір тапсырысқа {percent}% жеңілдік.",
+      en: "Your promo code: {code} — {percent}% off one order until {until}.",
+      uz: "Promokodingiz: {code} — {until} gacha bitta buyurtmaga {percent}% chegirma.",
+    },
+    referralReward: {
+      ru: "🎁 Ваш друг получил свою покупку — спасибо, что пригласили! Ваш промокод: {code}, скидка {percent}% на один заказ.",
+      kk: "🎁 Досыңыз сатып алғанын алды — шақырғаныңызға рахмет! Промокодыңыз: {code}, бір тапсырысқа {percent}% жеңілдік.",
+      en: "🎁 Your friend has received their purchase — thanks for inviting them! Your promo code: {code}, {percent}% off one order.",
+      uz: "🎁 Do'stingiz xaridini oldi — taklif qilganingiz uchun rahmat! Promokodingiz: {code}, bitta buyurtmaga {percent}% chegirma.",
+    },
+    certificate: {
+      ru: "🎓 Курс «{title}» пройден! Сертификат выдан на имя: {holder}.",
+      kk: "🎓 «{title}» курсы аяқталды! Сертификат мына атқа берілді: {holder}.",
+      en: "🎓 You've completed “{title}”! Certificate issued to: {holder}.",
+      uz: "🎓 “{title}” kursi tugatildi! Sertifikat shu nomga berildi: {holder}.",
+    },
+  } satisfies Record<string, L>,
+  LOCALE: { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" } satisfies L,
+};
+
+/** Кабинет ученика (cabinet/cabinet.ts). */
+export const CABINET_TEXTS = {
+  title: {
+    ru: "Мои покупки",
+    kk: "Менің сатып алғандарым",
+    en: "My purchases",
+    uz: "Mening xaridlarim",
+  },
+  invalid: {
+    ru: "Ссылка устарела или неверна. Напишите продавцу — он пришлёт новую.",
+    kk: "Сілтеме ескірген немесе қате. Сатушыға жазыңыз — ол жаңасын жібереді.",
+    en: "This link has expired or is wrong. Message the seller and they'll send a new one.",
+    uz: "Havola eskirgan yoki noto'g'ri. Sotuvchiga yozing — u yangisini yuboradi.",
+  },
+  until: {
+    ru: "Доступ до",
+    kk: "Қолжетімділік мерзімі",
+    en: "Access until",
+    uz: "Kirish muddati",
+  },
+  lessons: { ru: "Уроки", kk: "Сабақтар", en: "Lessons", uz: "Darslar" },
+  opensOn: {
+    ru: "Откроется",
+    kk: "Ашылады",
+    en: "Opens on",
+    uz: "Ochiladi",
+  },
+  done: { ru: "Пройдено", kk: "Өтілді", en: "Done", uz: "O'tildi" },
+  markDone: {
+    ru: "Отметить пройденным",
+    kk: "Өтілді деп белгілеу",
+    en: "Mark as done",
+    uz: "O'tildi deb belgilash",
+  },
+  openLink: {
+    ru: "Открыть материал",
+    kk: "Материалды ашу",
+    en: "Open material",
+    uz: "Materialni ochish",
+  },
+  noFiles: {
+    ru: "Файлов нет — продавец пришлёт материалы в переписке.",
+    kk: "Файлдар жоқ — сатушы материалдарды хат алмасуда жібереді.",
+    en: "No files here — the seller will send the materials in the chat.",
+    uz: "Fayllar yo'q — sotuvchi materiallarni yozishmada yuboradi.",
+  },
+} satisfies Record<string, Record<Lang, string>>;
+
+/** Ответы на слова покупателя без модели (channels/words.ts, разбор 33.4). */
+export const WORD_TEXTS = {
+  PROMO_HOW: {
+    ru: "Промокод вводится в заказе: выберите товар, нажмите «Купить», потом «Промокод» на карточке заказа.",
+    kk: "Промокод тапсырыста енгізіледі: тауарды таңдап, «Сатып алу», сосын тапсырыс карточкасындағы «Промокод» түймесін басыңыз.",
+    en: "You enter a promo code in the order: pick an item, press “Buy”, then “Promo code” on the order card.",
+    uz: "Promokod buyurtmada kiritiladi: mahsulotni tanlang, «Sotib olish»ni, keyin buyurtma kartasidagi «Promokod»ni bosing.",
+  },
+  GIFT_TO_SELLER: {
+    ru: "🎁 Сертификат применяет продавец — передал ему, он ответит здесь.",
+    kk: "🎁 Сертификатты сатушы қолданады — оған жібердім, ол осында жауап береді.",
+    en: "🎁 The seller applies gift certificates — I've passed it on, they will reply here.",
+    uz: "🎁 Sertifikatni sotuvchi qo'llaydi — unga uzatdim, u shu yerda javob beradi.",
+  },
+  REF_WELCOME: {
+    ru: "🎁 Вас пригласил друг. Ваш промокод {code} — скидка {percent}% на первый заказ: введите его на карточке заказа (кнопка «Промокод»).",
+    kk: "🎁 Сізді досыңыз шақырды. Промокодыңыз {code} — алғашқы тапсырысқа {percent}% жеңілдік: оны тапсырыс карточкасында енгізіңіз («Промокод» түймесі).",
+    en: "🎁 A friend invited you. Your promo code {code} gives {percent}% off your first order: enter it on the order card (the “Promo code” button).",
+    uz: "🎁 Sizni do'stingiz taklif qildi. Promokodingiz {code} — birinchi buyurtmaga {percent}% chegirma: uni buyurtma kartasida kiriting («Promokod» tugmasi).",
+  },
+  REF_LINK: {
+    ru: "Ваша ссылка для друзей: {link}\nДруг получит скидку {percent}% на первый заказ, а вы — промокод, когда он получит покупку.\nПо ссылке пришло: {came}, купили: {bought}.",
+    kk: "Достарыңызға арналған сілтеме: {link}\nДосыңыз алғашқы тапсырысқа {percent}% жеңілдік алады, ал сіз ол тапсырысын алған соң промокод аласыз.\nСілтемемен келгені: {came}, сатып алғаны: {bought}.",
+    en: "Your link for friends: {link}\nYour friend gets {percent}% off the first order, and you get a promo code once they receive their purchase.\nCame via your link: {came}, bought: {bought}.",
+    uz: "Do'stlaringiz uchun havola: {link}\nDo'stingiz birinchi buyurtmaga {percent}% chegirma oladi, siz esa u xaridini olganda promokod olasiz.\nHavola orqali keldi: {came}, sotib oldi: {bought}.",
+  },
+} satisfies Record<string, L>;

@@ -93,7 +93,28 @@ describe("уведомления v4", () => {
         notificationLine(n("club_renew_reminder", { ends_at: "2026-12-01T00:00:00Z" }), lang),
       ).toMatch(/2026/);
       expect(notificationLine(n("nonsense"), lang)).toBeNull();
+      expect(
+        notificationLine(n("case_opened:seller_request", { reason: "window_closed" }), lang),
+      ).toBe(NOTIFY_TEXTS.windowClosed[lang]);
     }
+  });
+
+  it("окно закрыто: продавцу пишем, что покупателю не отправили", async () => {
+    await clear();
+    const opened = await openCase(pgliteV4(pg, { botId: A }), {
+      botId: A,
+      kind: "seller_request",
+      dedupeKey: `win-${++k}`,
+      by: "notify",
+      detail: { reason: "window_closed", channel: "instagram", notification: "receipt_decided" },
+    });
+    if (!opened.ok) throw new Error(opened.code);
+    const d = deps({ lang: "ru" });
+    const r = await runNotifications(d, "now");
+    expect(r.sent).toBe(1);
+    expect(d.sent).toHaveLength(1);
+    expect(d.sent[0]!.text).toContain(NOTIFY_TEXTS.windowClosed.ru);
+    expect(d.sent[0]!.audience).toBe("seller");
   });
 
   it("дело открылось → одно сообщение продавцу на его языке со ссылкой; повтор ничего не шлёт", async () => {
@@ -188,5 +209,58 @@ describe("уведомления v4", () => {
     await expect(
       pgliteV4(pg, { botId: A }).call("release_notification", { p_id: 1 }),
     ).rejects.toThrow(/permission/);
+  });
+
+  it("покупателю некуда или нечего слать — продавцу одно дело «напишите сами» (16.2)", async () => {
+    await clear();
+    const buyer = (
+      await pg.query<{ id: string }>("insert into v4.buyers (bot_id) values ($1) returning id", [B])
+    ).rows[0]!.id;
+    await pg.query(
+      `select v4.notify($1, 'buyer', 'now', 'seller_reply', 'u162-a', null, null,
+         jsonb_build_object('buyer_id', $2::text, 'text', 'Готово'))`,
+      [B, buyer],
+    );
+    // Текст не собрался: вид известен, а параметров не хватает.
+    await pg.query(
+      `select v4.notify($1, 'buyer', 'now', 'seller_reply', 'u162-b', null, null,
+         jsonb_build_object('buyer_id', $2::text))`,
+      [B, buyer],
+    );
+    const d = deps({ noTarget: true });
+    await runNotifications(d, "now");
+    const cases = await pg.query<{ reason: string; why: string }>(
+      `select detail->>'reason' reason, detail->>'why' why from v4.cases
+        where bot_id = $1 and buyer_id = $2 order by dedupe_key`,
+      [B, buyer],
+    );
+    // По делу на уведомление: продавец видит, что именно не дошло.
+    expect(cases.rows).toEqual([
+      { reason: "notify_undelivered", why: "no_address" },
+      { reason: "notify_undelivered", why: "no_address" },
+    ]);
+    // Второй прогон дело не плодит.
+    await runNotifications(deps({ noTarget: true }), "now");
+    const again = await pg.query("select 1 from v4.cases where bot_id = $1 and buyer_id = $2", [
+      B,
+      buyer,
+    ]);
+    expect(again.rows).toHaveLength(2);
+    // Строка продавцу по такому делу — понятная, на 4 языках.
+    for (const lang of ["ru", "kk", "en", "uz"] as const)
+      expect(
+        notificationLine(
+          {
+            id: 1,
+            botId: B,
+            audience: "seller",
+            kind: "case_opened:seller_request",
+            params: { reason: "notify_undelivered" },
+            orderId: null,
+            caseId: null,
+          } as unknown as QueuedNotification,
+          lang,
+        ),
+      ).toBeTruthy();
   });
 });

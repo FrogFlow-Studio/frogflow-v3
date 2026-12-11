@@ -1,5 +1,5 @@
 import { availableModules, type ModuleKey } from "@/core/modules/registry";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedByV2, servedByV4 } from "@/core/tenant/directory";
 import type { Tenant } from "@/core/tenant/types";
 
 /**
@@ -78,7 +78,7 @@ export function storefrontOpen(
   part: StorefrontPart,
 ): boolean {
   // Модуль «в разработке» не открывает витрину, даже если флаг стоит в базе.
-  const served = Boolean(t && (servedByV2(t) || t.settings.served_by === "v4"));
+  const served = Boolean(t && (servedByV2(t) || servedByV4(t)));
   return Boolean(t && !t.archived && served && storefrontAllows(availableModules(t.modules), part));
 }
 
@@ -89,5 +89,5 @@ export function storefrontOpen(
  * неоплаченным. Заказы магазина на v4 оформляет только v4 (placeOnV4, Mini App).
  */
 export function legacySalesOpen(t: Pick<Tenant, "settings"> | null): boolean {
-  return t !== null && t.settings.served_by !== "v4";
+  return t !== null && !servedByV4(t);
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { servedByWritable } from "./core/served-by";
+import { readFileSync as readOperatorApi } from "node:fs";
 
 const FILES = [
   "src/v4/channels/adapt.ts",
@@ -21,16 +21,31 @@ describe("отложенное до отдельного да", () => {
     }
   });
 
-  it("расписание Vercel без крона v4, ветка v4 не собирается, флаг не записывается", () => {
+  it("кроны v4 в расписании, ветка v4 не собирается, флаг не записывается", () => {
     const vercel = readFileSync("vercel.json", "utf8");
-    expect(vercel).not.toContain("/api/v4/cron");
+    // Кроны v4 в расписании: без магазинов served_by = "v4" они в базу не ходят (runV4Cron).
+    const v4Crons = (JSON.parse(vercel).crons as { path: string }[])
+      .map((c) => c.path)
+      .filter((p) => p.startsWith("/api/v4/cron/"))
+      .map((p) => p.slice("/api/v4/cron/".length))
+      .sort();
+    // comments не по расписанию: в Direct по комментарию пишет Zernio (решение 06.12).
+    expect(v4Crons).toEqual([
+      "jobs",
+      "morning",
+      "notify-digest",
+      "notify-now",
+      "tick",
+      "vip-count",
+    ]);
     const git = JSON.parse(vercel).git.deploymentEnabled as Record<string, boolean>;
     expect(git["**"]).toBe(false);
     expect(git.master).toBe(true);
     expect(git.v4).toBe(false);
     expect(vercel).toContain('"/api/cron/broadcast"');
-    expect(servedByWritable("v4")).toBe(false);
-    expect(servedByWritable("v2")).toBe(true);
+    expect(readOperatorApi("src/routes/api/operator/bots.ts", "utf8")).toContain(
+      'served_by: z.enum(["v1", "v2"])',
+    );
     const bots = readFileSync("src/routes/api/operator/bots.ts", "utf8");
     expect(bots).toContain('z.enum(["v1", "v2"])');
     const clients = readFileSync("src/app/operator/clients.functions.ts", "utf8");

@@ -27,6 +27,10 @@ export const PRODAMUS_KEYS = [
   "prodamus_secret_key",
   "prodamus_currency",
   "prodamus_rate",
+  "prodamus_pay_hint",
+  "prodamus_ru_only",
+  "prodamus_ru_no_manual",
+  "prodamus_item_name",
 ] as const;
 
 /** Валюта цен, которую пересчитывает курс: тенге. */
@@ -48,7 +52,73 @@ export type ProdamusConfig = {
    * без пересчёта.
    */
   rate: number | null;
+  /**
+   * Своя инструкция продавца под суммой в сообщении «Заказ оформлен» вместо
+   * нашей подсказки (AATeach 06.12: «Сумму в тенге менять НЕ НУЖНО…»). Пусто —
+   * наша подсказка на языке покупателя.
+   */
+  payHint?: string | null;
+  /**
+   * Кнопка «Картой РФ» только у заказов покупателей из России (страна оплаты
+   * RU). AATeach 07.12: казахстанцы платят Kaspi, кнопка карт РФ им мешает.
+   * Заказ без страны — кнопка как раньше.
+   */
+  ruOnly?: boolean;
+  /**
+   * У покупателей из России — только «Картой РФ», без перевода по
+   * реквизитам (AATeach 07.12). Действует, только когда кнопка Продамуса
+   * действительно показана.
+   */
+  ruNoManual?: boolean;
+  /**
+   * Название материала в форме вместо одного «Заказ #N» — только буквы, цифры
+   * и пробелы (prodamusItemTitle). Включает оператор после проверки на живой
+   * форме: «573. Новогодний фотостенд — заказ #4268» форма AATeach 06.12
+   * отвергла «Ошибкой подписи».
+   */
+  itemName?: boolean;
 };
+
+/**
+ * Позиция для формы: названия товаров без знаков препинания (только буквы,
+ * цифры, пробелы; пробелы схлопнуты), до 100 знаков, и «Заказ №N». Пусто —
+ * только «Заказ №N».
+ */
+export function prodamusItemTitle(names: readonly string[], no: number): string {
+  const safe = names
+    .join(" ")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N} ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const cut = safe.length > 100 ? safe.slice(0, 100).trim() : safe;
+  return cut ? `${cut} Заказ №${no}` : `Заказ №${no}`;
+}
+
+/** Страна оплаты России. */
+const RU = "RU";
+
+/** Показывать ли Продамус заказу из этой страны (null — страна не выбрана). */
+export function prodamusShownFor(
+  cfg: Pick<ProdamusConfig, "ruOnly">,
+  country: string | null | undefined,
+): boolean {
+  if (!cfg.ruOnly) return true;
+  const c = (country ?? "").trim().toUpperCase();
+  return !c || c === RU;
+}
+
+/**
+ * Прятать ли ручной перевод по реквизитам: продавец выбрал «России — только
+ * картой РФ», заказ из России и кнопка Продамуса у него есть.
+ */
+export function manualHiddenFor(
+  cfg: (ProdamusConfig & { ready: true }) | { ready: false },
+  country: string | null | undefined,
+): boolean {
+  if (!cfg.ready || !cfg.ruNoManual) return false;
+  return (country ?? "").trim().toUpperCase() === RU;
+}
 
 /** Адрес формы из настройки: https://*.payform.ru, *.proeducation.kz или свой домен формы. */
 export function normalizeFormUrl(raw: string | undefined): string | null {
@@ -90,6 +160,10 @@ export function prodamusConfig(
     secretKey,
     currency,
     rate: Number.isFinite(rate) && rate > 0 ? rate : null,
+    payHint: s.prodamus_pay_hint?.trim() || null,
+    ruOnly: s.prodamus_ru_only === "true",
+    ruNoManual: s.prodamus_ru_no_manual === "true",
+    itemName: s.prodamus_item_name === "true",
   };
 }
 
@@ -282,6 +356,23 @@ function phpQuery(data: Record<string, unknown>): string {
   return parts.join("&");
 }
 
+/**
+ * Название позиции для ссылки: без «#», «&», «%», «+» и «?». Instagram открывает
+ * ссылку из кнопки через свой переходник, и у части покупателей адрес
+ * раскодируется лишний раз: «%23» становится «#», и всё после него — цена,
+ * количество, валюта, подпись — уходит в «якорь» и до формы не доходит
+ * (AATeach #4391, 08.12: в форме только номер заказа, «Некорректно указано
+ * количество у 1 товара», сумма 0; #4361 — «Ошибка подписи»). «#» — на «№».
+ */
+export function prodamusLinkName(raw: string): string {
+  return raw
+    .replace(/#/g, "№")
+    .replace(/[&%+?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 250);
+}
+
 /** Сумма для формы: до копеек, без хвостовых нулей не обрезаем — «1500.00». */
 const money = (n: number) => n.toFixed(2);
 
@@ -313,7 +404,7 @@ export function buildProdamusLink(
     order_id: p.ref ?? chargeRef(cfg, p.orderId, { amount: p.amount, currency: cfg.currency }),
     products: [
       {
-        name: p.description.slice(0, 250),
+        name: prodamusLinkName(p.description),
         price: money(p.amount),
         quantity: "1",
         sku: p.sku ?? String(p.orderId),

@@ -14,6 +14,10 @@ Rossiyalik xaridorda ikki yo‘l bor: Prodamus orqali rossiya kartasi yoki SBP b
 
 Forma faqat Rossiya banklari kartalarini qabul qiladi. Qozog‘iston yoki boshqa davlat kartasini u qabul qilmaydi: bunday xaridorga boshqa usul kerak. Forma tengeda hisoblasa, xaridorning banki rublni o‘z kursi bo‘yicha yechadi, shuning uchun rubldagi aniq summa siz aytganidan biroz farq qilishi mumkin. Uni «taxminan» deb ayting.
 
+Forma tengeda hisoblasa (.kz manzili) va sozlamalarda kurs koʻrsatilgan boʻlsa, oʻz «Rossiya uchun narxi» boʻlmagan mahsulotning rubldagi narxi shu kurs boʻyicha hisoblanadi: tengedagi narx kursga boʻlinadi. Shunda forma tengedagi narxni deyarli aniq yechadi. Birja kursini emas, Prodamus kursini qoʻying.
+
+Summadan keyin bot qanday toʻlash haqida bizning maslahatni yozadi. Oʻz matningizni oʻsha Prodamus sozlamalaridagi «Toʻlov boʻyicha oʻz yoʻriqnomangiz» maydonida berishingiz mumkin. Xaridor formadagi summani oʻzgartira olmasligi uchun Prodamus kabinetining «Sozlamalar» boʻlimida «Faqat toʻgʻridan-toʻgʻri havola orqali toʻlov»ni yoqing va «Tozalash» tugmasini oʻchiring.
+
 ## Mahsulotning rubldagi narxi {#price}
 
 Bot xaridorga rubldagi narxni tenge yonida ko‘rsatishi uchun («1700 ₸ / ≈470 ₽»), [Mahsulotlar](/admin/products) bo‘limida mahsulotning «Rossiya uchun narx, ₽» maydonini to‘ldiring. Busiz rubldagi narx ko‘rsatilmaydi.

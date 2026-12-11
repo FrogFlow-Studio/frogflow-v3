@@ -215,15 +215,6 @@ export function channelDesk(shopUrl: string, lang?: string): string {
   return ["Telegram", "Instagram", "WhatsApp", shopUrl, POSTS[l]].join("\n");
 }
 
-export const SETTINGS_LINKS = [
-  { to: "/admin/settings", hash: "team" },
-  { to: "/admin/bot-texts" },
-  { to: "/admin/modules" },
-  { to: "/admin/billing" },
-  { to: "/admin/log" },
-  { to: "/admin/help/start" },
-] as const;
-
 /** Одна строка дела. Повтор той же строки второго дела не открывает. */
 export async function noteCase(db: V4Db, input: { botId: string; line: string; by: string }) {
   const line = input.line.trim();

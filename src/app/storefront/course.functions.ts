@@ -1,3 +1,4 @@
+import { servedByV4 } from "@/core/tenant/directory";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -38,7 +39,12 @@ export const courseViewFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => input.parse(d))
   .handler(async ({ data }) => {
     const { ctx, p } = await purchase(data);
-    const { courseView } = await import("./course.server");
+    const { courseView, v4CourseCabinet } = await import("./course.server");
+    // Магазин на v4: курс — в кабинете v4 (решение 06.12); страница сама уводит туда.
+    if (servedByV4(ctx.tenant)) {
+      const cabinet = await v4CourseCabinet(ctx, p);
+      if (cabinet) return { v4Cabinet: cabinet } as const;
+    }
     const { signedFileUrl } = await import("@/core/orders/orders");
     return courseView(ctx, p, (path, name) => signedFileUrl(path, 24 * 3600, name ?? undefined));
   });

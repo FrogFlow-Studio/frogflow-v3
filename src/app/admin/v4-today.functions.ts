@@ -105,6 +105,7 @@ export const v4SaveProductFn = createServerFn({ method: "POST" })
         description: z.string().trim().max(4000).optional(),
         productId: z.string().uuid().optional(),
         trackStock: z.boolean().optional(),
+        physical: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -131,6 +132,27 @@ export const v4StocktakeFn = createServerFn({ method: "POST" })
     const by = await guards.adminActor({ v4: true });
     const { stocktakeV4 } = await import("./v4-today.server");
     return stocktakeV4(ctx, { ...data, by });
+  });
+
+/** Предзаказ товара со складом (106): включить с датой отправки или без, выключить. */
+export const v4SetPreorderFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        on: z.boolean(),
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const { setPreorderV4 } = await import("./v4-today.server");
+    return setPreorderV4(ctx, data);
   });
 
 export const v4AddLessonFn = createServerFn({ method: "POST" })

@@ -3,6 +3,7 @@ import { previewWebhookResponse } from "@/lib/preview";
 import { env } from "@/config/env";
 import { timingSafeSecretEqual } from "@/lib/safe-equal";
 import { runInBackground } from "@/lib/background";
+import { laneOf } from "@/core/tenant/directory";
 
 /**
  * Вебхук VIP-бота клиента: /api/telegram/<bot_id>/vip. Секрет свой (см.
@@ -31,13 +32,23 @@ export const Route = createFileRoute("/api/telegram/$botId/vip")({
         }
         const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
         const tenant = await resolveTenant({ by: "id", value: botId });
-        if (
-          !tenant ||
-          tenant.settings.served_by !== "v2" ||
-          !tenant.modules.vip ||
-          !tenant.settings.vip?.token_enc
-        )
+        if (!tenant || !tenant.modules.vip || !tenant.settings.vip?.token_enc)
           return new Response("ok");
+        if (laneOf(tenant.settings.served_by) === "v4") {
+          // Подписчики VIP перенесены в клуб v4 (решение 06.12): VIP-бот только
+          // отправляет в основной бот, ничего не продаёт и группу не ведёт.
+          const ctx = tenantContext(tenant);
+          const { claimTelegramUpdate } = await import("@/channels/telegram/dedupe");
+          if (await claimTelegramUpdate(ctx, (update as { update_id?: number }).update_id, "vip")) {
+            const [{ answerVipMoved }, { vipTelegramApi }] = await Promise.all([
+              import("@/channels/telegram/vip/moved"),
+              import("@/channels/telegram/vip/handle"),
+            ]);
+            await answerVipMoved(vipTelegramApi(ctx), update, tenant.settings.telegram?.username);
+          }
+          return new Response("ok");
+        }
+        if (laneOf(tenant.settings.served_by) !== "v2") return new Response("ok");
         const ctx = tenantContext(tenant);
         // Повтор обновления VIP-бота — без второго ответа (channels/telegram/dedupe.ts).
         const { claimTelegramUpdate } = await import("@/channels/telegram/dedupe");

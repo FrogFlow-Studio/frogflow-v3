@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/admin/v4-export/$kind")({
             ? q
             : (ctx.tenant.settings.default_locale ?? "ru");
         const [{ v4DbOf }, { v4OrdersCsv, v4BuyersCsv }, { shopReady }] = await Promise.all([
-          import("@/app/admin/v4-today.server"),
+          import("@/v4/core/db"),
           import("@/app/admin/v4-export.server"),
           import("@/v4/screens/actions"),
         ]);

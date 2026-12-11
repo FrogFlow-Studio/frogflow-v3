@@ -8,7 +8,6 @@ import {
   moneyWord,
   orderCard,
   productCard,
-  reactionOrder,
   voiceCard,
 } from "./card";
 
@@ -136,7 +135,6 @@ describe("карточка в чате", () => {
     expect(voiceCard("kk").text).toContain("мекенжай");
     expect(voiceCard().text).toContain("адрес");
     expect(voiceCard().text).not.toMatch(/offer:/);
-    expect(reactionOrder()).toBeNull();
     expect(lessonCard({ title: "Урок 1", lessonId: "L1" }).buttons[0]?.data).toBe("lesson:L1");
   });
 

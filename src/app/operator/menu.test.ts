@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { OPERATOR_MENU, operatorMenuItems } from "./menu";
 
@@ -33,6 +34,15 @@ describe("меню оператора", () => {
     ]) {
       expect(tos).toContain(to);
     }
+  });
+
+  it("каждая страница оператора v4 есть в меню (разбор 22.1, 22.6)", () => {
+    const tos = new Set<string>(operatorMenuItems().map((i) => i.to));
+    const pages = readdirSync("src/routes")
+      .filter((f) => /^operator\._authed\.v4-[\w-]+\.tsx$/.test(f))
+      .map((f) => `/operator/${f.replace(/^operator\._authed\./, "").replace(/\.tsx$/, "")}`);
+    expect(pages.length).toBeGreaterThan(3);
+    expect(pages.filter((p) => !tos.has(p))).toEqual([]);
   });
 
   it("у каждой рабочей области есть доступные разделы", () => {

@@ -6,6 +6,42 @@
 
 import type { PromoRefusal } from "../core/promo";
 import { trackingLines, type Tracking } from "../core/tracking";
+import { BACK, BUY, CARD_TEXTS, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./buyer-texts";
+
+const {
+  TOTAL,
+  MANY,
+  NEXT,
+  VOICE,
+  CART,
+  CANCEL,
+  CANCELLED,
+  RECEIPT,
+  PAY_NOW,
+  DETAILS,
+  SEND_PHOTO,
+  CHECKING,
+  REJECTED,
+  PROMO_BTN,
+  PROMO_ASK,
+  PROMO_LINE,
+  PROMO_REFUSED,
+  LINK_FAILED,
+  OVER,
+  DUE,
+  OTHER,
+  STEP,
+  LESSON,
+  WITH_IT,
+  PREORDER,
+  PREORDER_NO_DATE,
+  SOLD_OUT,
+  FOUND,
+  GW,
+  GW_TERMS,
+  GW_LOCALE,
+  CHOOSE_VARIANT,
+} = CARD_TEXTS;
 
 export const CARD_LANGS = ["ru", "kk", "en", "uz"] as const;
 export type CardLang = (typeof CARD_LANGS)[number];
@@ -31,131 +67,6 @@ export type ShopCard = {
 export type Delivery =
   { op: "send"; card: ShopCard } | { op: "edit"; messageId: string; card: ShopCard };
 
-type L = Record<CardLang, string>;
-
-const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
-const BACK: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
-const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
-const TOTAL: L = { ru: "Итого", kk: "Барлығы", en: "Total", uz: "Jami" };
-const MANY: L = {
-  ru: "Несколько товаров — напишите номера через запятую: 1, 3",
-  kk: "Бірнеше тауар — нөмірлерін үтір арқылы жазыңыз: 1, 3",
-  en: "Several items — write their numbers separated by commas: 1, 3",
-  uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
-};
-const NEXT: L = { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" };
-const PREV: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
-const HUMAN: L = { ru: "Человек", kk: "Адам", en: "Person", uz: "Odam" };
-const VOICE: L = {
-  ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
-  kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",
-  en: "A voice note does not place an order. Press a button or write the address.",
-  uz: "Ovozli xabar buyurtma qilmaydi. Tugmani bosing yoki manzil yozing.",
-};
-const CART: L = { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" };
-const CANCEL: L = {
-  ru: "Отменить заказ",
-  kk: "Тапсырысты болдырмау",
-  en: "Cancel order",
-  uz: "Buyurtmani bekor qilish",
-};
-const CANCELLED: L = {
-  ru: "Заказ отменён",
-  kk: "Тапсырыс болдырылмады",
-  en: "Order cancelled",
-  uz: "Buyurtma bekor qilindi",
-};
-
-const RECEIPT: L = {
-  ru: "Я оплатил — прислать чек",
-  kk: "Мен төледім — чек жіберу",
-  en: "I paid — send receipt",
-  uz: "To'ladim — chek yuborish",
-};
-const PAY_NOW: L = { ru: "Оплатить", kk: "Төлеу", en: "Pay", uz: "To'lash" };
-const DETAILS: L = {
-  ru: "Реквизиты для перевода",
-  kk: "Аударым деректемелері",
-  en: "Transfer details",
-  uz: "O'tkazma rekvizitlari",
-};
-const SEND_PHOTO: L = {
-  ru: "Пришлите фото или скриншот чека сюда, в этот чат.",
-  kk: "Чектің фотосын немесе скриншотын осы чатқа жіберіңіз.",
-  en: "Send a photo or screenshot of the receipt here, in this chat.",
-  uz: "Chek rasmini yoki skrinshotini shu chatga yuboring.",
-};
-const CHECKING: L = {
-  ru: "Чек у продавца на проверке. Напишем, как только он решит.",
-  kk: "Чек сатушыда тексерілуде. Шешім шыққанда жазамыз.",
-  en: "The seller is checking your receipt. We'll write as soon as they decide.",
-  uz: "Chek sotuvchida tekshirilmoqda. Qaror chiqishi bilan yozamiz.",
-};
-const REJECTED: L = {
-  ru: "Чек не принят",
-  kk: "Чек қабылданбады",
-  en: "Receipt not accepted",
-  uz: "Chek qabul qilinmadi",
-};
-const PROMO_BTN: L = { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" };
-const PROMO_ASK: L = {
-  ru: "Напишите промокод одним сообщением.",
-  kk: "Промокодты бір хабарламамен жазыңыз.",
-  en: "Type the promo code in one message.",
-  uz: "Promokodni bitta xabarda yozing.",
-};
-const PROMO_LINE: L = { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" };
-const PROMO_REFUSED: Record<PromoRefusal, L> = {
-  not_found: {
-    ru: "Такого промокода нет.",
-    kk: "Мұндай промокод жоқ.",
-    en: "There is no such promo code.",
-    uz: "Bunday promokod yo'q.",
-  },
-  expired: {
-    ru: "Срок промокода закончился.",
-    kk: "Промокодтың мерзімі аяқталды.",
-    en: "This promo code has expired.",
-    uz: "Promokod muddati tugagan.",
-  },
-  exhausted: {
-    ru: "Промокод уже использован максимальное число раз.",
-    kk: "Промокод ең көп рет қолданылып қойған.",
-    en: "This promo code has reached its usage limit.",
-    uz: "Promokod eng ko'p marta ishlatib bo'lingan.",
-  },
-  used: {
-    ru: "Вы уже использовали этот промокод.",
-    kk: "Сіз бұл промокодты қолданып қойғансыз.",
-    en: "You have already used this promo code.",
-    uz: "Siz bu promokodni allaqachon ishlatgansiz.",
-  },
-  currency: {
-    ru: "Промокод не подходит к валюте заказа.",
-    kk: "Промокод тапсырыс валютасына сәйкес келмейді.",
-    en: "This promo code doesn't match the order currency.",
-    uz: "Promokod buyurtma valyutasiga mos emas.",
-  },
-  already: {
-    ru: "К заказу уже применён промокод.",
-    kk: "Тапсырысқа промокод қолданылып қойған.",
-    en: "A promo code is already applied to this order.",
-    uz: "Buyurtmaga promokod allaqachon qo'llangan.",
-  },
-  locked: {
-    ru: "Промокод можно ввести только до оплаты.",
-    kk: "Промокодты тек төлемге дейін енгізуге болады.",
-    en: "A promo code can only be entered before payment.",
-    uz: "Promokodni faqat to'lovdan oldin kiritish mumkin.",
-  },
-  zero: {
-    ru: "Промокод не даёт скидки на этот заказ.",
-    kk: "Промокод бұл тапсырысқа жеңілдік бермейді.",
-    en: "This promo code gives no discount on this order.",
-    uz: "Promokod bu buyurtmaga chegirma bermaydi.",
-  },
-};
-
 /** Промокод на карточке заказа (047): какой стоит, можно ли ввести, ждём ли код, почему отказ. */
 export type OrderPromoView = {
   code: string | null;
@@ -163,44 +74,6 @@ export type OrderPromoView = {
   can: boolean;
   ask?: boolean;
   refused?: PromoRefusal;
-};
-
-const LINK_FAILED: L = {
-  ru: "Ссылку на оплату сейчас выдать не получилось. Нажмите «Человек» — продавец поможет.",
-  kk: "Төлем сілтемесін қазір беру мүмкін болмады. «Адам» батырмасын басыңыз — сатушы көмектеседі.",
-  en: "Couldn't get a payment link right now. Press «Person» and the seller will help.",
-  uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
-};
-
-const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
-const DEPOSIT: L = { ru: "Задаток", kk: "Алдын ала төлем", en: "Deposit", uz: "Oldindan to'lov" };
-const UNPAID: L = { ru: "Не оплачено", kk: "Төленбеген", en: "Unpaid", uz: "To'lanmagan" };
-const OVER: L = { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" };
-const DUE: L = {
-  ru: "Осталось оплатить",
-  kk: "Төлеуге қалды",
-  en: "Left to pay",
-  uz: "To'lash qoldi",
-};
-const OTHER: L = {
-  ru: "Пришло в другой валюте",
-  kk: "Басқа валютада келді",
-  en: "Arrived in another currency",
-  uz: "Boshqa valyutada keldi",
-};
-
-const STEP: Record<string, L> = {
-  accepted: { ru: "Принят", kk: "Қабылданды", en: "Accepted", uz: "Qabul qilindi" },
-  working: { ru: "В работе", kk: "Жұмыста", en: "In progress", uz: "Ishlanmoqda" },
-  ready: { ru: "Готов", kk: "Дайын", en: "Ready", uz: "Tayyor" },
-  handed: { ru: "Передан", kk: "Тапсырылды", en: "Handed over", uz: "Topshirildi" },
-};
-
-const LESSON: L = {
-  ru: "Урок открыт",
-  kk: "Сабақ ашылды",
-  en: "Lesson is open",
-  uz: "Dars ochildi",
 };
 
 function langOf(lang: string): CardLang {
@@ -231,7 +104,12 @@ export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardBut
       .slice(0, 3);
   // Оплата важнее всего остального на карточке заказа.
   const buy = rest.find(
-    (b) => b.data.startsWith("offer:") || b.url || b.data === "paynow" || b.data === "receipt",
+    (b) =>
+      b.data.startsWith("offer:") ||
+      b.url ||
+      b.data === "paynow" ||
+      b.data.startsWith("paynow:") ||
+      b.data === "receipt",
   );
   const back = rest.find((b) => b.data === "back" || b.data.startsWith("nav:"));
   const picked: CardButton[] = [];
@@ -262,13 +140,6 @@ export function afterEdit(outcome: "sent" | "failed" | "unknown"): "keep" | "sen
   return outcome === "failed" ? "send_new" : "keep";
 }
 
-const WITH_IT: L = {
-  ru: "С этим берут",
-  kk: "Мұнымен бірге алады",
-  en: "Often bought with it",
-  uz: "Bu bilan birga olishadi",
-};
-
 export function productCard(input: {
   title: string;
   totalMinor: number;
@@ -280,8 +151,22 @@ export function productCard(input: {
   shopBase?: string;
   /** «С этим берут» (064): до 3 товаров строкой и кнопками «+ товар». */
   related?: { id: string; title: string }[];
+  /**
+   * Склад (106): нет остатка — предзаказ с датой отправки (или «уточним»), а без
+   * предзаказа — «нет в наличии» и без «Купить».
+   */
+  stock?: { soldOut: boolean; preorder: { from: string | null } | null };
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
+  const pre = input.stock?.soldOut ? input.stock.preorder : null;
+  const soldOut = Boolean(input.stock?.soldOut && !pre);
+  const stockLine = pre
+    ? pre.from
+      ? PREORDER[l].replace("{date}", pre.from.split("-").reverse().join("."))
+      : PREORDER_NO_DATE[l]
+    : soldOut
+      ? SOLD_OUT[l]
+      : null;
   const related = (input.related ?? []).slice(0, 3);
   const open =
     input.shopBase && input.productId
@@ -296,14 +181,15 @@ export function productCard(input: {
     text: [
       input.title,
       money(input.totalMinor, input.currency),
+      ...(stockLine ? [stockLine] : []),
       ...(related.length ? ["", `${WITH_IT[l]}: ${related.map((r) => r.title).join(", ")}`] : []),
     ].join("\n"),
     ...(input.photoUrl ? { photoUrl: input.photoUrl } : {}),
     buttons: [
-      { label: BUY[l], data: `offer:${input.offerId}` },
+      ...(soldOut ? [] : [{ label: BUY[l], data: `offer:${input.offerId}` }]),
       { label: BACK[l], data: "back" },
       ...related.map((r) => ({ label: `+ ${r.title}`, data: `open:${r.id}` })),
-      ...(open ? [open] : []),
+      ...(open && !soldOut ? [open] : []),
     ],
   };
 }
@@ -321,7 +207,7 @@ export function catalogCard(input: {
   const page = Math.max(0, input.page);
   const item = input.items[page];
   const buttons: CardButton[] = [];
-  if (page > 0) buttons.push({ label: PREV[l], data: `nav:${page - 1}` });
+  if (page > 0) buttons.push({ label: BACK[l], data: `nav:${page - 1}` });
   if (item) buttons.push({ label: item.title, data: `open:${item.id}` });
   if (page + 1 < input.items.length) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
   const title = item ? item.title : "—";
@@ -330,8 +216,6 @@ export function catalogCard(input: {
   if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
   return { screen: "catalog", text: lines.join("\n"), buttons };
 }
-
-const FOUND: L = { ru: "Нашлось:", kk: "Табылды:", en: "Found:", uz: "Topildi:" };
 
 /**
  * Выдача поиска или метки «#кпп»: все найденные списком с номерами и кнопка на
@@ -343,6 +227,27 @@ export function foundCard(input: { items: CatalogItem[]; lang?: string }): ShopC
     screen: "catalog",
     text: [FOUND[l], ...input.items.map((it, i) => `${i + 1}. ${it.title}`)].join("\n"),
     buttons: input.items.map((it) => ({ label: it.title, data: `open:${it.id}` })),
+  };
+}
+
+/** Товар с вариантами (096): название и кнопка на каждый вариант, номера — для Direct. */
+export function variantsCard(input: {
+  title: string;
+  items: CatalogItem[];
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  return {
+    screen: "catalog",
+    text: [
+      input.title,
+      CHOOSE_VARIANT[l],
+      ...input.items.map((it, i) => `${i + 1}. ${it.title}`),
+    ].join("\n"),
+    buttons: [
+      ...input.items.map((it) => ({ label: it.title, data: `open:${it.id}` })),
+      { label: BACK[l], data: "cart" },
+    ],
   };
 }
 
@@ -478,7 +383,22 @@ export function voiceCard(lang?: string): ShopCard {
   return { screen: "catalog", text: VOICE[langOf(lang ?? "ru")], buttons: [] };
 }
 
-/** Реакция на сообщение покупкой не считается. */
-export function reactionOrder(): null {
-  return null;
+/** Ответ на ссылку розыгрыша (t.me/<бот>?start=gw_<id>), 092. */
+export function giveawayCard(input: {
+  outcome: keyof typeof GW;
+  title?: string;
+  prize?: string;
+  conditions?: string;
+  endsAt?: string;
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  const date = input.endsAt ? new Date(input.endsAt).toLocaleDateString(GW_LOCALE[l]) : "";
+  let text = GW[input.outcome][l]
+    .replace("{title}", input.title ?? "")
+    .replace("{prize}", input.prize ?? "")
+    .replace("{date}", date);
+  if (input.outcome === "entered" && input.conditions)
+    text += `\n\n${GW_TERMS[l]}: ${input.conditions}`;
+  return { screen: "catalog", text, buttons: [] };
 }

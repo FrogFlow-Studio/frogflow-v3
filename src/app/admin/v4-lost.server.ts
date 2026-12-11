@@ -9,7 +9,7 @@ import {
   type LostResult,
 } from "@/v4/seller/lost-sales";
 import type { BuyerLang } from "@/v4/seller/texts";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /** «Почему не купили» (070). Функции в базе ещё нет — «не подключено», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
@@ -51,5 +51,5 @@ export async function runV4LostReasons(
 async function serviceWalletDb(): Promise<V4Db> {
   const { serviceDb } = await import("@/core/db/client.server");
   const { postgrestV4Db } = await import("@/v4/core/db");
-  return postgrestV4Db(serviceDb() as unknown as Parameters<typeof postgrestV4Db>[0]);
+  return postgrestV4Db(serviceDb());
 }

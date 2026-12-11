@@ -17,6 +17,8 @@ type WaitPayload = {
   channel?: string;
   lang?: string;
   productId?: string;
+  /** Шаг воронки, с которого продолжать (15.1). Старые задания несут productId. */
+  index?: number;
   eventId?: string;
 };
 
@@ -94,14 +96,17 @@ async function oneWait(
   const payload = (row.payload ?? {}) as WaitPayload;
   const channel = payload.channel;
   if (channel !== "telegram" && channel !== "instagram" && channel !== "whatsapp") return;
-  if (!payload.funnelId || !payload.chatId || !payload.productId || !payload.eventId) return;
+  const index = typeof payload.index === "number" && payload.index >= 0 ? payload.index : null;
+  if (!payload.funnelId || !payload.chatId || !payload.eventId) return;
+  if (!payload.productId && index == null) return;
   const botId = String(row.bot_id);
   const resumed = await resumeWait(db, {
     botId,
     channel,
     chatId: payload.chatId,
     lang: payload.lang ?? "ru",
-    productId: payload.productId,
+    ...(payload.productId ? { productId: payload.productId } : {}),
+    ...(index != null ? { index } : {}),
     funnelId: payload.funnelId,
     eventId: payload.eventId,
     now,

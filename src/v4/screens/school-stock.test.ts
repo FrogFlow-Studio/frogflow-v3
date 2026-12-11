@@ -22,10 +22,7 @@ import {
   lessonOpen,
   partialOrderCard,
   remindCard,
-  revenueText,
   schoolScreen,
-  SCHOOL_OPEN,
-  staleText,
   stockLine,
   stockLowText,
   studentCardText,
@@ -280,7 +277,7 @@ describe("школа и склад", () => {
     });
     expect(screen).toContain("Школа");
     expect(screen).toContain("Домашка");
-    expect(screen).toContain(SCHOOL_OPEN.ru);
+    expect(screen).toContain("Открыть");
     for (const lang of CARD_LANGS) {
       const card = studentCardText({
         name: "Айгерим",
@@ -536,6 +533,8 @@ describe("школа и склад", () => {
     expect(view.card.buttons.some((b) => b.data.startsWith("address:"))).toBe(false);
     view = typeCheckout(view.draft, "Абая 1, открытка маме", shop);
     expect(view.draft.address).toBe("Абая 1, открытка маме");
+    expect(checkoutView(view.draft, shop).done).toBe(false);
+    view = typeCheckout(view.draft, "+7 701 000 00 00", shop);
     expect(checkoutView(view.draft, shop).done).toBe(true);
   });
 
@@ -700,8 +699,6 @@ describe("школа и склад", () => {
     const before = await pg.query<{ t: string }>("select (now() - interval '30 days')::text t");
     const stale = await db().call("stale_stock", { p_bot_id: A, p_before: before.rows[0]!.t });
     expect(stale.some((r) => r.product_id === box)).toBe(true);
-    expect(staleText("Короб", "ru")).toContain("Залежалось");
-    expect(staleText("Короб", "en")).toContain("Sitting too long");
   });
 
   it("себестоимость не входит в выручку покупателя", async () => {
@@ -736,9 +733,6 @@ describe("школа и склад", () => {
       [file],
     );
     expect(Number(cost.rows[0]!.cost_minor)).toBe(12345);
-    const text = revenueText(8000, "KZT", "ru");
-    expect(text).toContain("80.00 KZT");
-    expect(text).not.toContain("123.45");
   });
 
   it("остаток списывается при заказе и возвращается один раз", async () => {

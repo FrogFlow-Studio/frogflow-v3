@@ -6,7 +6,7 @@ const guards = () => import("@/app/auth/guards.server");
 
 /** Ожидающие приглашения команды — владельцу. */
 export const staffInvitesFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await (await guards()).requireAdminModule("admin_roles", "owner");
+  const ctx = await (await guards()).requireAdminModule("admin_roles", "owner", { v4: true });
   return (await import("./team-invite.server")).listInvites(ctx);
 });
 
@@ -17,7 +17,7 @@ export const createStaffInviteFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const g = await guards();
-    const ctx = await g.requireAdminModule("admin_roles", "owner");
+    const ctx = await g.requireAdminModule("admin_roles", "owner", { v4: true });
     const who = await g.adminIdentity();
     return (await import("./team-invite.server")).createInvite(ctx, who?.username ?? "", data);
   });
@@ -25,7 +25,7 @@ export const createStaffInviteFn = createServerFn({ method: "POST" })
 export const revokeStaffInviteFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
-    const ctx = await (await guards()).requireAdminModule("admin_roles", "owner");
+    const ctx = await (await guards()).requireAdminModule("admin_roles", "owner", { v4: true });
     await (await import("./team-invite.server")).revokeInvite(ctx, data.id);
     return { ok: true };
   });

@@ -9,7 +9,7 @@ import {
 } from "@/app/admin/v4-school.server";
 import { moveV4Stock } from "@/app/admin/v4-today.server";
 import { createOrder, recordPayment, refund } from "@/v4/core/money/money";
-import { notificationLine } from "@/v4/jobs/notify";
+import { notificationButtons, notificationLine } from "@/v4/jobs/notify";
 import { placeOrder, touchBuyer } from "@/v4/core/platform";
 import { backInStockCard, flowerCard, studentCardText } from "../screens/school-stock";
 import { pgliteV4, v4Db } from "../test/pg";
@@ -36,7 +36,7 @@ const shop: CheckoutShop = {
   minDate: "2026-12-11",
 };
 const ctx = {
-  tenant: { id: A, modules: { courses: true } },
+  tenant: { id: A, modules: { courses: true, profit: true } },
 } as unknown as Parameters<typeof resetV4Quiz>[0];
 
 let pg: PGlite;
@@ -145,6 +145,26 @@ describe("пятница: школа и склад на экране", () => {
       [who],
     );
     expect(certs.rows[0]!.n).toBe(1);
+    // Покупателю — одно уведомление о сертификате (101, 18.1), повторная выдача второго не ставит.
+    const note = await pg.query<{ params: Record<string, unknown> }>(
+      "select params from v4.notifications where bot_id = $1 and kind = 'certificate'",
+      [A],
+    );
+    expect(note.rows).toHaveLength(1);
+    expect(
+      notificationLine(
+        {
+          id: 1,
+          botId: A,
+          audience: "buyer",
+          kind: "certificate",
+          caseId: null,
+          orderId: null,
+          params: note.rows[0]!.params,
+        },
+        "ru",
+      ),
+    ).toMatch(/^🎓 Курс «.+» пройден! Сертификат выдан на имя: Айгерим\.$/);
     const access = await pg.query<{ id: string; ends_at: Date }>(
       "select id, ends_at from v4.access where order_id = $1",
       [order.value.id],
@@ -291,9 +311,24 @@ describe("пятница: школа и склад на экране", () => {
         "ru",
       ),
     ).toBe(back.text);
+    // «Купить» под уведомлением открывает товар в чате (open:), а не теряется.
+    expect(
+      notificationButtons(
+        {
+          id: 1,
+          botId: A,
+          audience: "buyer",
+          kind: "waitlist_back",
+          caseId: null,
+          orderId: null,
+          params: { title: "Лампа", product_id: lamp },
+        },
+        "ru",
+      ),
+    ).toEqual([{ label: back.buttons[0]!.label, data: `open:${lamp}` }]);
     const school = readFileSync("src/app/admin/v4-school.functions.ts", "utf8");
     expect(school).not.toMatch(/by:\s*z\./);
-    expect(school).toMatch(/requireAdmin\(\{ v4: true \}\)/);
+    expect(school).toMatch(/requireAdminModule\("courses", undefined, \{ v4: true \}\)/);
     for (const file of [
       "src/app/operator/v4-attention.functions.ts",
       "src/app/operator/v4-client.functions.ts",

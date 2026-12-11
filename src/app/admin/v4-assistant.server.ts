@@ -6,7 +6,7 @@ import { shopMarkupBp } from "@/v4/channels/adapt";
 import type { V4Db } from "@/v4/core/db";
 import { shopReady } from "@/v4/screens/actions";
 import { runV4Broadcast } from "./v4-funnels.server";
-import { v4DbOf } from "./v4-today.server";
+import { v4DbOf } from "@/v4/core/db";
 
 /**
  * Помощник в панели v4 (Ctrl+K). Роль — из сессии, не из запроса: действия,
@@ -51,8 +51,11 @@ export async function askV4Assistant(
     channel: "panel",
     text: input.text,
     lang: input.lang,
-    modules: { courses: Boolean(ctx.tenant.modules?.courses) },
-    services: { broadcast: (b) => runV4Broadcast(ctx, b, { db }) },
+    modules: ctx.tenant.modules,
+    services: {
+      broadcast: (b) => runV4Broadcast(ctx, b, { db }),
+      giveawayStaff: async () => (await import("./v4-giveaways.server")).giveawayStaff(ctx),
+    },
   });
   if (r.kind === "parked") return { state: "off" };
   if (r.kind === "no_access") return { state: "no_access" };
@@ -64,5 +67,5 @@ export async function askV4Assistant(
 async function serviceWalletDb(): Promise<V4Db> {
   const { serviceDb } = await import("@/core/db/client.server");
   const { postgrestV4Db } = await import("@/v4/core/db");
-  return postgrestV4Db(serviceDb() as unknown as Parameters<typeof postgrestV4Db>[0]);
+  return postgrestV4Db(serviceDb());
 }

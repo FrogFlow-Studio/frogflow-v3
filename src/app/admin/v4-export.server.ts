@@ -222,3 +222,23 @@ export async function v4BuyersCsv(
     ),
   };
 }
+
+/**
+ * «Забрать мои данные» магазина v4: заказы и покупатели новой платформы в
+ * архив рядом с данными до перехода (v4/*.csv). Нет магазина в v4 — пусто.
+ */
+export async function v4TakeoutFiles(
+  db: V4Db,
+  input: { botId: string; tz: string; lang: SellerLang },
+): Promise<{ name: string; data: string }[]> {
+  const { shopReady } = await import("@/v4/screens/actions");
+  if (!(await shopReady(db, input.botId))) return [];
+  const [orders, buyers] = await Promise.all([
+    v4OrdersCsv(db, { ...input, from: null, to: null }),
+    v4BuyersCsv(db, input),
+  ]);
+  return [
+    { name: "v4/orders.csv", data: orders.csv },
+    { name: "v4/buyers.csv", data: buyers.csv },
+  ];
+}

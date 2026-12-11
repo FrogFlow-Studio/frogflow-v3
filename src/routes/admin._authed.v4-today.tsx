@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4FirstWeekFn } from "@/app/admin/v4-first-week.functions";
+import { v4RatesFn, v4SaveRateFn } from "@/app/admin/v4-media.functions";
 import { v4AdvanceFn, v4NoteFn, v4SaveMethodFn, v4TodayFn } from "@/app/admin/v4-today.functions";
 import { V4TrackForm } from "@/app/admin/v4-track-form";
 import { V4CaseRow } from "@/app/admin/v4-case-row";
@@ -19,11 +20,12 @@ import type { DeskOrder } from "@/app/admin/v4-today.server";
  */
 export const Route = createFileRoute("/admin/_authed/v4-today")({
   loader: async ({ context }) => {
-    const [view, first] = await Promise.all([
+    const [view, first, rates] = await Promise.all([
       v4TodayFn({ data: { lang: context.shop.locale } }),
       v4FirstWeekFn(),
+      v4RatesFn(),
     ]);
-    return { ...view, first };
+    return { ...view, first, rates };
   },
   component: V4TodayPage,
 });
@@ -165,6 +167,23 @@ function V4TodayPage() {
                     </li>
                   ))}
                 </ul>
+              </Card>
+            </div>
+          ) : null}
+          {view.rates.connected ? (
+            <div className="mt-4">
+              <Card title={t("ratesTitle")}>
+                <p className="mb-2 text-xs text-muted">{t("ratesHint")}</p>
+                {view.rates.rates.length ? (
+                  <ul className="mb-3 space-y-1 text-sm">
+                    {view.rates.rates.map((r) => (
+                      <li key={r.currency}>
+                        1 → {r.unitsPerBase} {r.currency}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {canEdit(shop.role) ? <RateForm /> : null}
               </Card>
             </div>
           ) : null}
@@ -378,6 +397,58 @@ function MethodForm() {
         onChange={(e) => setDetails(e.target.value)}
       />
       <button type="submit" className="btn-primary w-fit" disabled={act.busy}>
+        {t("save")}
+      </button>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
+  );
+}
+
+function RateForm() {
+  const t = panelT(Route.useRouteContext().shop.locale);
+  const router = useRouter();
+  const [currency, setCurrency] = useState("RUB");
+  const [units, setUnits] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const n = Number(units.replace(",", "."));
+    if (!Number.isFinite(n) || n <= 0) {
+      setNote("bad_status");
+      return;
+    }
+    const r = await v4SaveRateFn({
+      data: { currency: currency.trim().toUpperCase(), unitsPerBase: n },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+    if (r.ok) setUnits("");
+    await router.invalidate();
+  });
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <input
+        className="input w-24"
+        value={currency}
+        maxLength={3}
+        aria-label={t("methodCurrency")}
+        placeholder={t("methodCurrency")}
+        onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+      />
+      <input
+        className="input w-40"
+        value={units}
+        inputMode="decimal"
+        aria-label={t("ratesUnits")}
+        placeholder={t("ratesUnits")}
+        onChange={(e) => setUnits(e.target.value)}
+      />
+      <button type="submit" className="btn-primary w-fit" disabled={act.busy || !units.trim()}>
         {t("save")}
       </button>
       {note ? <span className="text-sm text-muted">{note}</span> : null}

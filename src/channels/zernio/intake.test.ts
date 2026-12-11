@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
@@ -20,6 +20,14 @@ import {
 } from "./dispatch.server";
 import { beforeExternalEffect } from "@/lib/external-effects";
 import type { ZernioWebhookMessagePayload } from "./message";
+
+const v4Queued: string[] = [];
+vi.mock("@/v4/channels/dispatch.server", () => ({
+  queueV4Zernio: async (t: Tenant, p: ZernioWebhookMessagePayload) => {
+    v4Queued.push(`${t.id}:${p.id ?? ""}`);
+    return null;
+  },
+}));
 
 /**
  * Приём вебхука Zernio: ответ до обработки (Zernio ждёт не дольше 5 секунд),
@@ -246,6 +254,19 @@ describe("лимит частоты входящих", () => {
     await intakeZernioEvent(event("f3", { accountId: "acc-old" }), s.deps);
     await s.drain();
     expect(s.dispatched).toEqual([{ eventId: "f3", tenant: "shop" }]);
+  });
+
+  it("магазин v4: сверх лимита событие не ставится в очередь, продавцу одно уведомление (4.2)", async () => {
+    const V4 = tenant("v4shop", { profile_id: "prof-v4", account_ids: ["acc-v4"] }, "v4");
+    const s = setup([SHOP, V4]);
+    s.verdicts.push("ok", "limited_notify", "limited");
+    for (const id of ["g1", "g2", "g3"])
+      expect(await intakeZernioEvent(event(id, { accountId: "acc-v4" }), s.deps)).toMatchObject({
+        status: expect.any(Number),
+      });
+    await s.drain();
+    expect(v4Queued).toEqual(["v4shop:g1"]);
+    expect(s.flooded).toEqual(["g2"]);
   });
 
   it("комментарии и прочие события лимит входящих не считает", async () => {

@@ -34,7 +34,7 @@ export const v4CreatePromoFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const guards = await import("@/app/auth/guards.server");
-    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const ctx = await guards.requireAdminModule("coupons", "manager", { v4: true });
     couponsOn(ctx);
     const by = await guards.adminActor({ v4: true });
     const { createV4Promo } = await import("./v4-promos.server");
@@ -48,7 +48,7 @@ export const v4TogglePromoFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const ctx = await (
       await import("@/app/auth/guards.server")
-    ).requireAdminRole("manager", { v4: true });
+    ).requireAdminModule("coupons", "manager", { v4: true });
     couponsOn(ctx);
     const { toggleV4Promo } = await import("./v4-promos.server");
     return toggleV4Promo(ctx, data);

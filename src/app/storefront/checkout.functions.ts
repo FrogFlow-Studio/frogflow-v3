@@ -266,6 +266,8 @@ export const webCheckoutFn = createServerFn({ method: "POST" })
           throw shownError(t("error.nothingImported"));
         case "gift_wrap_unavailable":
           throw shownError(t("checkout.error.giftWrap"));
+        case "gift_unavailable":
+          throw shownError(t("checkout.error.giftUnavailable"));
         case "out_of_stock":
           throw shownError(t("checkout.error.outOfStock"));
         case "promo_invalid":

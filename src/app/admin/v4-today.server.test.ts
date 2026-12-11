@@ -6,6 +6,7 @@ import { handToSeller } from "@/v4/core/cases/cases";
 import type { V4Db } from "@/v4/core/db";
 import { recordPayment } from "@/v4/core/money/money";
 import { placeOrder, touchBuyer } from "@/v4/core/platform";
+import { listProducts } from "@/v4/core/platform";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
 import {
   addV4Lesson,
@@ -83,6 +84,41 @@ describe("«Сегодня (v4)»", () => {
     ).toEqual({ ok: true });
     const after = await loadV4Today(ctxOf(A), "uz", db);
     expect(after.state === "ready" && after.screen.cards).toEqual([]);
+  });
+
+  it("вещь без склада: галочка «Вещь» ставит и снимает physical, правка без неё не трогает", async () => {
+    const db = pgliteV4(pg, { botId: A });
+    const ctx = ctxOf(A);
+    const cake = await saveV4Product(
+      ctx,
+      { title: "Торт", kind: "file", priceMinor: 900_000, physical: true },
+      db,
+    );
+    if (!cake.ok) throw new Error(cake.code);
+    const physicalOf = async () =>
+      (await listProducts(db, A)).find((p) => p.id === cake.value)?.physical;
+    expect(await physicalOf()).toBe(true);
+    await saveV4Product(
+      ctx,
+      { title: "Торт медовый", kind: "file", priceMinor: 950_000, productId: cake.value },
+      db,
+    );
+    expect(await physicalOf()).toBe(true);
+    await saveV4Product(
+      ctx,
+      {
+        title: "Рецепт торта",
+        kind: "file",
+        priceMinor: 50_000,
+        productId: cake.value,
+        physical: false,
+      },
+      db,
+    );
+    expect(await physicalOf()).toBe(false);
+    const course = await saveV4Product(ctx, { title: "Курс", kind: "file", priceMinor: 1 }, db);
+    if (!course.ok) throw new Error(course.code);
+    expect((await listProducts(db, A)).find((p) => p.id === course.value)?.physical).toBe(false);
   });
 
   it("товар виден в списке, повторный пересчёт с тем же ключом не двигает склад, урок и способ оплаты записываются", async () => {

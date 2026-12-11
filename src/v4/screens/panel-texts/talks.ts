@@ -1,0 +1,133 @@
+import type { SellerLang } from "../screens";
+
+/** Страница «Разговоры»: строки панели v4 на 4 языках. */
+export const TALKS = {
+  talksTitle: {
+    ru: "Разговоры (v4)",
+    kk: "Сөйлесулер (v4)",
+    en: "Conversations (v4)",
+    uz: "Suhbatlar (v4)",
+  },
+  talksSubtitle: {
+    ru: "Покупатели ждут ответа продавца. Ответ уходит покупателю в его канал.",
+    kk: "Сатып алушылар сатушының жауабын күтуде. Жауап сатып алушыға өз арнасына жіберіледі.",
+    en: "Buyers waiting for the seller's reply. The reply goes to the buyer in their channel.",
+    uz: "Xaridorlar sotuvchining javobini kutmoqda. Javob xaridorga o'z kanalida boradi.",
+  },
+  quickTitle: {
+    ru: "Быстрые ответы",
+    kk: "Жылдам жауаптар",
+    en: "Quick replies",
+    uz: "Tezkor javoblar",
+  },
+  quickHint: {
+    ru: "Заготовки для ответа покупателю: выберите в строке разговора — текст подставится.",
+    kk: "Сатып алушыға жауап дайындамалары: сөйлесу жолында таңдаңыз — мәтін қойылады.",
+    en: "Ready-made answers for buyers: pick one in a conversation row and the text fills in.",
+    uz: "Xaridorga javob uchun tayyor matnlar: suhbat qatorida tanlang — matn qo'yiladi.",
+  },
+  quickName: { ru: "Заголовок", kk: "Тақырып", en: "Title", uz: "Sarlavha" },
+  quickBody: { ru: "Текст ответа", kk: "Жауап мәтіні", en: "Reply text", uz: "Javob matni" },
+  quickAdd: { ru: "Добавить", kk: "Қосу", en: "Add", uz: "Qo'shish" },
+  quickDelete: { ru: "Удалить", kk: "Жою", en: "Delete", uz: "O'chirish" },
+  quickFull: {
+    ru: "Уже 50 быстрых ответов — удалите ненужные.",
+    kk: "Жылдам жауаптар 50-ге жетті — керексіздерін жойыңыз.",
+    en: "You already have 50 quick replies — delete some first.",
+    uz: "Tezkor javoblar allaqachon 50 ta — keraksizlarini o'chiring.",
+  },
+  quickNone: {
+    ru: "Быстрых ответов пока нет.",
+    kk: "Жылдам жауаптар әзірге жоқ.",
+    en: "No quick replies yet.",
+    uz: "Hozircha tezkor javoblar yo'q.",
+  },
+  talksEmpty: {
+    ru: "Никто не ждёт ответа.",
+    kk: "Жауап күтіп тұрған ешкім жоқ.",
+    en: "Nobody is waiting for a reply.",
+    uz: "Hech kim javob kutmayapti.",
+  },
+  speedTitle: {
+    ru: "Скорость ответа бота, 7 дней",
+    kk: "Боттың жауап беру жылдамдығы, 7 күн",
+    en: "Bot reply speed, 7 days",
+    uz: "Bot javob tezligi, 7 kun",
+  },
+  speedLine: {
+    ru: "Ответов: {n}. Обычно бот отвечает за {median} с, 9 из 10 ответов — быстрее {p90} с. Дольше 10 с: {slow}.",
+    kk: "Жауаптар: {n}. Әдетте бот {median} с ішінде жауап береді, 10 жауаптың 9-ы {p90} с-тан жылдам. 10 с-тан ұзақ: {slow}.",
+    en: "Replies: {n}. The bot usually answers in {median} s; 9 of 10 replies are faster than {p90} s. Over 10 s: {slow}.",
+    uz: "Javoblar: {n}. Odatda bot {median} s ichida javob beradi, 10 javobdan 9 tasi {p90} s dan tezroq. 10 s dan uzoq: {slow}.",
+  },
+  speedNone: {
+    ru: "За 7 дней бот ещё не отвечал покупателям",
+    kk: "7 күнде бот сатып алушыларға әлі жауап бермеген",
+    en: "The bot hasn't answered buyers in the last 7 days",
+    uz: "7 kun ichida bot xaridorlarga hali javob bermagan",
+  },
+  speedHint: {
+    ru: "Время от сообщения покупателя до готового ответа бота, без доставки мессенджером.",
+    kk: "Сатып алушы хабарламасынан боттың дайын жауабына дейінгі уақыт, мессенджер жеткізуінсіз.",
+    en: "Time from the buyer's message to the bot's ready reply, not counting messenger delivery.",
+    uz: "Xaridor xabaridan botning tayyor javobigacha bo'lgan vaqt, messenjer yetkazishisiz.",
+  },
+  lostTitle: {
+    ru: "Почему не купили",
+    kk: "Неге сатып алмады",
+    en: "Why buyers didn't buy",
+    uz: "Nega sotib olishmadi",
+  },
+  lostHint: {
+    ru: "По кнопке ИИ читает разговоры без оплаты за 7 дней и называет до трёх причин с советом. Разбор недели один, деньги списываются с баланса ИИ один раз. Имена покупателей ИИ не видит.",
+    kk: "Батырма бойынша ЖИ 7 күндегі төлемсіз сөйлесулерді оқып, кеңесімен бірге үш себепке дейін атайды. Апталық талдау біреу, ақша ЖИ балансынан бір рет алынады. ЖИ сатып алушылардың атын көрмейді.",
+    en: "On request the AI reads the last 7 days of chats that ended without payment and names up to three reasons with a fix. One report per week, charged to the AI balance once. The AI doesn't see buyer names.",
+    uz: "Tugma bosilganda SI 7 kunlik to'lovsiz suhbatlarni o'qib, maslahat bilan uchtagacha sababni aytadi. Haftalik tahlil bitta, pul SI balansidan bir marta yechiladi. SI xaridorlar ismini ko'rmaydi.",
+  },
+  lostRun: {
+    ru: "Разобрать неделю",
+    kk: "Аптаны талдау",
+    en: "Analyse the week",
+    uz: "Haftani tahlil qilish",
+  },
+  lostWeek: {
+    ru: "Неделя с {week}: разговоров без оплаты — {n}.",
+    kk: "{week} бастап апта: төлемсіз сөйлесулер — {n}.",
+    en: "Week of {week}: {n} chats without payment.",
+    uz: "{week} dan hafta: to'lovsiz suhbatlar — {n}.",
+  },
+  lostFix: { ru: "что сделать", kk: "не істеу керек", en: "fix", uz: "nima qilish kerak" },
+  lostNone: {
+    ru: "Явных причин ИИ не нашёл.",
+    kk: "ЖИ анық себеп тапқан жоқ.",
+    en: "The AI found no clear reasons.",
+    uz: "SI aniq sabab topmadi.",
+  },
+  lostNoTalks: {
+    ru: "За 7 дней разговоров без оплаты нет.",
+    kk: "7 күнде төлемсіз сөйлесу жоқ.",
+    en: "No chats without payment in the last 7 days.",
+    uz: "7 kunda to'lovsiz suhbat yo'q.",
+  },
+  lostWallet: {
+    ru: "На балансе ИИ не хватает денег.",
+    kk: "ЖИ балансында ақша жетпейді.",
+    en: "Not enough money on the AI balance.",
+    uz: "SI balansida pul yetarli emas.",
+  },
+  lostAiOff: {
+    ru: "ИИ-разбор пока выключен: модель не подключена.",
+    kk: "ЖИ талдауы әзірге өшірулі: модель қосылмаған.",
+    en: "AI analysis is off for now: the model isn't connected.",
+    uz: "SI tahlili hozircha o'chirilgan: model ulanmagan.",
+  },
+  talksWaiting: { ru: "Ждут нас", kk: "Бізді күтеді", en: "Waiting for us", uz: "Bizni kutadi" },
+  talksMine: { ru: "У меня", kk: "Менде", en: "Mine", uz: "Menda" },
+  talksAi: { ru: "У ИИ", kk: "ЖИ-де", en: "With AI", uz: "SIda" },
+  talksAiOff: {
+    ru: "Модель выключена, дел у ИИ нет.",
+    kk: "Үлгі өшірулі, ЖИ-де іс жоқ.",
+    en: "The model is off, so AI has no cases.",
+    uz: "Model o'chirilgan, SIda ish yo'q.",
+  },
+} satisfies Record<string, Record<SellerLang, string>>;

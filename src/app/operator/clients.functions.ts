@@ -296,6 +296,31 @@ export const adoptZernioProfileFn = createServerFn({ method: "POST" })
     return { profileId: data.profileId, ...r };
   });
 
+/**
+ * Вернуть магазин с отдельного подключения Zernio в общий: перенос правил
+ * «комментарий → Direct» на аккаунт общего профиля (move-shared.server.ts).
+ * dryRun — только проверка, без записей.
+ */
+export const moveToSharedZernioFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ botId, dryRun: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    await guard();
+    const { moveTenantToSharedZernio } = await import("@/channels/zernio/move-shared.server");
+    const r = await moveTenantToSharedZernio(data.botId, data.dryRun);
+    if (!data.dryRun)
+      await (
+        await impl()
+      ).logEvent(data.botId, "meta", {
+        zernio_moved_to_shared: true,
+        zernio_target_account: r.target.id,
+        moved: r.moved.length,
+        duplicates: r.duplicates.length,
+        failed: r.failed.length,
+        left: r.left,
+      });
+    return r;
+  });
+
 export const setAdminCredentialsFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

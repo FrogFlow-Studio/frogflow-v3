@@ -19,20 +19,18 @@ import {
   addLesson,
   advanceFulfillment,
   completeLesson,
-  enqueueBroadcast,
-  enterGiveaway,
   moveStock,
   placeOrder,
   recordGatewayPayment,
   saveProduct,
   touchBuyer,
 } from "./platform";
+import { enterGiveaway, saveGiveaway } from "./giveaways";
 import { pgliteV4, v4Db } from "../test/pg";
 import { PANEL_TEXTS } from "../screens/panel-texts";
 import { storefrontT } from "@/app/i18n/storefront";
 
 const A = "cccccccc-0000-4000-8000-0000000000c4";
-const GIVEAWAY = "dddddddd-0000-4000-8000-0000000000d4";
 
 let pg: PGlite;
 const svc = () => pgliteV4(pg);
@@ -149,15 +147,21 @@ describe("глубина", () => {
     if (!l1.ok || !l2.ok) throw new Error("lesson");
     expect([l1.value, l2.value].sort()).toEqual([false, true]);
 
-    const give = () => enterGiveaway(svc(), { botId: A, giveawayId: GIVEAWAY, buyerId });
+    const gw = await saveGiveaway(
+      svc(),
+      A,
+      {
+        title: "Зима",
+        prize: "Тетрадь",
+        endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        winners: 1,
+      },
+      "seller",
+    );
+    if (!gw.ok) throw new Error(gw.reason);
+    const give = () => enterGiveaway(svc(), { botId: A, giveawayId: gw.id, buyerId });
     const [g1, g2] = await Promise.all([give(), give()]);
-    expect([g1, g2].sort()).toEqual([false, true]);
-
-    const cast = () =>
-      enqueueBroadcast(svc(), { botId: A, dedupeKey: "news-1", text: "привет", by: "seller" });
-    const [b1, b2] = await Promise.all([cast(), cast()]);
-    if (!b1.ok || !b2.ok) throw new Error("broadcast");
-    expect([b1.value, b2.value].sort()).toEqual([false, true]);
+    expect([g1, g2].sort()).toEqual(["already", "entered"]);
 
     const turn = "eeeeeeee-0000-4000-8000-0000000000e1";
     const [t1, t2] = await Promise.all([

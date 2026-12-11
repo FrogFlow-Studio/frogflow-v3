@@ -10,9 +10,7 @@ import { today, type SellerLang, type TodayScreen } from "../screens/screens";
  * магазин, флаг served_by ставит оператор отдельным решением.
  */
 
-const GATEWAYS = ["robokassa", "stripe", "kaspi", "prodamus", "nowpayments", "apipay"] as const;
-export type Gateway = (typeof GATEWAYS)[number];
-export const isGateway = (m: string): m is Gateway => (GATEWAYS as readonly string[]).includes(m);
+export type Gateway = "robokassa" | "stripe" | "kaspi" | "prodamus" | "nowpayments" | "apipay";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => Number(v);
@@ -90,6 +88,7 @@ export function recordGatewayPayment(
     amountMinor: number;
     currency: string;
     externalRef: string;
+    note?: string;
     by: string;
   },
 ): Promise<V4Result<PaymentOutcome>> {
@@ -100,6 +99,7 @@ export function recordGatewayPayment(
     currency: input.currency,
     method: input.gateway,
     externalRef: input.externalRef,
+    ...(input.note ? { note: input.note } : {}),
     by: input.by,
   });
 }
@@ -114,6 +114,8 @@ export function saveProduct(
     description?: string | null;
     productId?: string | null;
     trackStock?: boolean;
+    /** Вещь (доставка или самовывоз). Не задано — при создании нет, при правке как было. */
+    physical?: boolean | null;
   },
 ): Promise<V4Result<string>> {
   return attempt(async () =>
@@ -128,6 +130,7 @@ export function saveProduct(
             p_description: input.description ?? null,
             p_product_id: input.productId ?? null,
             p_track_stock: input.trackStock ?? false,
+            p_physical: input.physical ?? null,
           }),
           "save_product",
         ),
@@ -374,19 +377,6 @@ export async function marketProducts(db: V4Db, query = ""): Promise<MarketProduc
   }));
 }
 
-export function enterGiveaway(
-  db: V4Db,
-  input: { botId: string; giveawayId: string; buyerId: string },
-): Promise<boolean> {
-  return db
-    .call("enter_giveaway", {
-      p_bot_id: input.botId,
-      p_giveaway_id: input.giveawayId,
-      p_buyer_id: input.buyerId,
-    })
-    .then((rows) => Boolean(cell(one(rows, "enter_giveaway"), "enter_giveaway")));
-}
-
 export function joinWaitlist(
   db: V4Db,
   input: { botId: string; productId: string; buyerId: string },
@@ -403,28 +393,6 @@ export function joinWaitlist(
           "join_waitlist",
         ),
         "join_waitlist",
-      ),
-    ),
-  );
-}
-
-export function enqueueBroadcast(
-  db: V4Db,
-  input: { botId: string; dedupeKey: string; text: string; by: string },
-): Promise<V4Result<boolean>> {
-  return attempt(async () =>
-    Boolean(
-      cell(
-        one(
-          await db.call("enqueue_broadcast", {
-            p_bot_id: input.botId,
-            p_dedupe_key: input.dedupeKey,
-            p_text: input.text,
-            p_created_by: input.by,
-          }),
-          "enqueue_broadcast",
-        ),
-        "enqueue_broadcast",
       ),
     ),
   );
@@ -466,8 +434,32 @@ export type PagedOrder = ListedOrder & {
   buyerName: string | null;
   items: string[];
   tracking: string | null;
+  /** Куда и когда везти (103): у заказа с доставкой или датой выдачи, иначе null. */
+  delivery: OrderDelivery | null;
+};
+export type OrderDelivery = {
+  on: string | null;
+  zone: string | null;
+  address: string | null;
+  phone: string | null;
+  slot: string | null;
+  note: string | null;
 };
 export type OrdersPage = { total: number; rows: PagedOrder[]; next: OrderCursor | null };
+
+function deliveryOf(raw: unknown): OrderDelivery | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    on: str(r.on),
+    zone: str(r.zone),
+    address: str(r.address),
+    phone: str(r.phone),
+    slot: str(r.slot),
+    note: str(r.note),
+  };
+}
 
 /** Экран «Заказы»: все заказы постранично (045), курсор (created_at, id), без обрезки. */
 export async function ordersPage(
@@ -514,6 +506,7 @@ export async function ordersPage(
       buyerName: typeof r.buyer_name === "string" ? r.buyer_name : null,
       items: Array.isArray(r.items) ? r.items.map(String) : [],
       tracking: typeof r.tracking === "string" ? r.tracking : null,
+      delivery: deliveryOf(r.delivery),
     })),
   };
 }
@@ -527,10 +520,26 @@ export type ListedProduct = {
   description: string | null;
   trackStock: boolean;
   onHand: number;
+  /** Вещь: доставка или самовывоз, не смешивается в корзине с цифровым (035, 093). */
+  physical: boolean;
+  /** Предзаказ (106): при нулевом остатке заказ принимается; from — дата отправки. */
+  preorder: { from: string | null } | null;
 };
 
+/** Страница каталога (104): PostgREST режет ответ на max_rows, поэтому читаем до конца. */
+const PRODUCTS_PAGE = 500;
+
 export async function listProducts(db: V4Db, botId: string): Promise<ListedProduct[]> {
-  const rows = await db.call("list_products", { p_bot_id: botId });
+  const rows: Record<string, unknown>[] = [];
+  for (let offset = 0; ; offset += PRODUCTS_PAGE) {
+    const page = await db.call("list_products", {
+      p_bot_id: botId,
+      p_offset: offset,
+      p_limit: PRODUCTS_PAGE,
+    });
+    rows.push(...page);
+    if (page.length < PRODUCTS_PAGE) break;
+  }
   return rows.map((r) => ({
     id: String(r.id),
     title: String(r.title),
@@ -540,7 +549,47 @@ export async function listProducts(db: V4Db, botId: string): Promise<ListedProdu
     description: (r.description as string | null) ?? null,
     trackStock: Boolean(r.track_stock),
     onHand: num(r.on_hand),
+    physical: r.physical === true,
+    preorder: r.preorder === true ? { from: dayOf(r.preorder_from) } : null,
   }));
+}
+
+/** Дата из базы: PostgREST отдаёт строку, PGlite — Date. */
+function dayOf(v: unknown): string | null {
+  if (typeof v === "string" && v) return v.slice(0, 10);
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+  }
+  return null;
+}
+
+/** Склад товара для карточки (106): нет остатка — предзаказ или «нет в наличии». */
+export async function productStock(
+  db: V4Db,
+  botId: string,
+  productId: string,
+): Promise<{ soldOut: boolean; preorder: { from: string | null } | null } | undefined> {
+  const r = (await db.call("product_stock", { p_bot_id: botId, p_product_id: productId }))[0];
+  if (!r || r.track_stock !== true) return undefined;
+  return {
+    soldOut: num(r.on_hand) < 1,
+    preorder: r.preorder === true ? { from: dayOf(r.preorder_from) } : null,
+  };
+}
+
+/** Включить или выключить предзаказ товара со складом (106). Нет такого товара — false. */
+export async function setPreorder(
+  db: V4Db,
+  input: { botId: string; productId: string; on: boolean; from: string | null },
+): Promise<boolean> {
+  const r = await db.call("set_preorder", {
+    p_bot_id: input.botId,
+    p_product_id: input.productId,
+    p_on: input.on,
+    p_from: input.on ? input.from : null,
+  });
+  return r[0]?.set_preorder === true;
 }
 
 export type SalesDay = { day: string; currency: string; amountMinor: number; entries: number };

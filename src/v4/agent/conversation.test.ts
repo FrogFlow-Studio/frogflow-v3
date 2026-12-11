@@ -2,7 +2,6 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pgliteV4, v4Db } from "../test/pg";
 import {
-  blockBuyer,
   conversationHistory,
   countAiReply,
   maskContacts,
@@ -11,7 +10,6 @@ import {
   releaseTurn,
   rememberFact,
   takeTurn,
-  unblockBuyer,
 } from "./conversation";
 
 /**
@@ -238,17 +236,6 @@ describe("память о покупателе: только безопасны�
       [b],
     );
     expect(n.rows[0]!.n).toBe(0);
-  });
-});
-
-describe("блок покупателя", () => {
-  it("блок и снятие ставятся один раз", async () => {
-    const b = await buyer();
-    expect(await blockBuyer(asA(), { botId: A, buyerId: b, by: "seller" })).toBe(true);
-    expect(await blockBuyer(asA(), { botId: A, buyerId: b, by: "seller" })).toBe(false);
-    expect(await unblockBuyer(asA(), { botId: A, buyerId: b })).toBe(true);
-    expect(await unblockBuyer(asA(), { botId: A, buyerId: b })).toBe(false);
-    expect(await blockBuyer(asB(), { botId: A, buyerId: b, by: "seller" })).toBe(false);
   });
 });
 

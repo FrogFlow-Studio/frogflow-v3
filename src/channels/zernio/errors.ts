@@ -140,6 +140,14 @@ export function classifyZernioFailure(f: ZernioFailure | null | undefined): Zern
   return "temporary";
 }
 
+/**
+ * Отказ 429 самого Zernio — лимит запросов на наш ключ (60 в минуту на всех
+ * клиентов), а не ограничение Instagram или WhatsApp: у отказа Meta есть код
+ * платформы. Продавцу так и говорим, чтобы он не искал проблему в аккаунте.
+ */
+export const zernioKeyLimited = (f: ZernioFailure | null | undefined) =>
+  f?.status === 429 && f.platformCode === undefined;
+
 /** Лимит на одного получателя (131056): остальным покупателям писать можно. */
 export const rateLimitedRecipient = (f: ZernioFailure | null | undefined) =>
   f?.platformCode === 131056;

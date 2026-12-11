@@ -1,4 +1,5 @@
 import type { TelegramApi } from "@/channels/telegram/api";
+import { reportError } from "@/lib/errors";
 import type { V4Db } from "../core/db";
 import type { Job, JobHandler } from "./runner";
 
@@ -17,7 +18,7 @@ type Lang = "ru" | "kk" | "en" | "uz";
 const INVITE_TEXT: Record<Lang, string> = {
   ru: "Ваша ссылка в закрытый чат «{title}»: {link}\nСсылка одноразовая, действует 7 дней. Не пересылайте её.",
   kk: "«{title}» жабық чатына сілтемеңіз: {link}\nСілтеме бір реттік, 7 күн жарамды. Оны ешкімге жібермеңіз.",
-  en: "Your link to the private chat «{title}»: {link}\nThe link works once and for 7 days. Please don't forward it.",
+  en: "Your link to the private chat “{title}”: {link}\nThe link works once and for 7 days. Please don't forward it.",
   uz: "«{title}» yopiq chatiga havolangiz: {link}\nHavola bir martalik, 7 kun amal qiladi. Uni hech kimga yubormang.",
 };
 export const clubInviteText = (lang: Lang, title: string, link: string) =>
@@ -144,12 +145,18 @@ export function clubRemoveHandler(deps: {
     if (plan.invite_link)
       await tg
         .call("revokeChatInviteLink", { chat_id: chat, invite_link: plan.invite_link })
-        .catch(() => undefined);
+        .catch((e: unknown) => reportError(e, { where: "v4:club:revoke-link", botId }));
     const ban = await tg
       .call("banChatMember", { chat_id: chat, user_id: Number(plan.tg_user) })
       .catch(() => ({ ok: false }) as const);
     if (!ban.ok) {
       if (job.attempts < 3) return { ok: false, error: "banChatMember не прошёл", retryInSec: 600 };
+      // Доступ кончился, а человек остался в клубе: это видно в журнале ошибок,
+      // а не только в итоге задачи (разбор 06.12, 17.12).
+      await reportError(new Error("v4 club: участник без доступа не исключён"), {
+        where: "v4:club:remove",
+        botId,
+      });
       return plan.member_chat ? done("failed") : { ok: true };
     }
     await tg
@@ -158,7 +165,16 @@ export function clubRemoveHandler(deps: {
         user_id: Number(plan.tg_user),
         only_if_banned: true,
       })
-      .catch(() => undefined);
+      // Не сняли бан — после продления по новой ссылке он не войдёт: в журнал.
+      .then((r) =>
+        r.ok
+          ? undefined
+          : reportError(new Error("v4 club: бан не снят после исключения"), {
+              where: "v4:club:unban",
+              botId,
+            }),
+      )
+      .catch((e: unknown) => reportError(e, { where: "v4:club:unban", botId }));
     return plan.member_chat ? done("removed") : { ok: true };
   };
 }

@@ -15,7 +15,8 @@ import {
   type PlaceOrderResult,
 } from "@/core/orders/orders";
 import { serverFailure } from "@/lib/server-failure";
-import { payLane } from "@/v4/core/served-by";
+import type { V4Db } from "@/v4/core/db";
+import { laneOf } from "@/core/tenant/directory";
 
 /** Оформление и выдача заказа с сайта. */
 
@@ -29,7 +30,8 @@ export const WEB_MAX_QTY = 5;
 export type WebPlaceResult =
   | PlaceOrderResult
   | { ok: true; via: "v4"; orderId: string; no: number }
-  | { ok: false; reason: "nothing_imported" | "too_many" }
+  | { ok: false; reason: "nothing_imported" | "too_many" | "gift_unavailable" }
+  | { ok: false; reason: "promo_invalid" | "promo_used" | "gift_invalid" | "out_of_stock" }
   | Extract<WebFulfillmentCheck, { ok: false }>;
 
 export function isV4WebOrder(
@@ -69,8 +71,15 @@ export async function placeWebOrder(
     claimId?: string;
   } = {},
 ): Promise<WebPlaceResult> {
-  if (payLane(ctx.tenant.settings.served_by) === "v4") {
-    return placeOnV4(ctx, customer, items, countryCode, opts.claimId);
+  if (laneOf(ctx.tenant.settings.served_by) === "v4") {
+    // Ядро витрины не тянет модуль панели (разбор 06.12, 19.8): клиент v4 — здесь же.
+    const { postgrestV4Db } = await import("@/v4/core/db");
+    const db = postgrestV4Db(ctx.db);
+    // Код сертификата — только с модулем gift_certificates, как у v3 (без модуля не смотрим).
+    return placeOnV4(db, ctx.tenant.id, customer.userKey, items, countryCode, {
+      ...opts,
+      giftCode: ctx.tenant.modules.gift_certificates ? opts.giftCode : null,
+    });
   }
   if (items.some((it) => Number(it.quantity) > WEB_MAX_QTY))
     return { ok: false, reason: "too_many" };
@@ -84,39 +93,90 @@ export async function placeWebOrder(
   }
 }
 
-function cartProductIds(items: HandoffItem[]): string[] {
+/**
+ * Товары корзины для заказа v4. Вариант — отдельный товар v4 с тем же id, что в v3
+ * (перенос, copy-from-public): берём его, иначе v4 отказал бы «выберите вариант».
+ */
+export function cartProductIds(items: HandoffItem[]): string[] {
   const ids: string[] = [];
   for (const it of items) {
     if (!it.product_id) continue;
     const qty = Math.max(1, Math.floor(Number(it.quantity) || 1));
-    for (let i = 0; i < qty; i++) ids.push(it.product_id);
+    for (let i = 0; i < qty; i++) ids.push(it.product_variant_id || it.product_id);
   }
   return ids;
 }
 
-async function placeOnV4(
-  ctx: TenantContext,
-  customer: Customer,
+/**
+ * Заказ с сайта в v4. Подарочного сертификата, «это подарок» и упаковки в v4
+ * нет — честный отказ, а не заказ без них. Промокод — v4.apply_promo после
+ * заказа; не принят — заказ отменяется, покупатель видит причину и пробует
+ * снова (новое нажатие — новый ключ).
+ */
+export async function placeOnV4(
+  db: V4Db,
+  botId: string,
+  userKey: string,
   items: HandoffItem[],
   countryCode: string,
-  claimId: string | undefined,
+  opts: Pick<
+    NonNullable<Parameters<typeof placeWebOrder>[4]>,
+    "claimId" | "promoCode" | "giftCode" | "gift" | "giftWrap"
+  >,
 ): Promise<WebPlaceResult> {
   if (items.some((it) => Number(it.quantity) > WEB_MAX_QTY))
     return { ok: false, reason: "too_many" };
+  // «Это подарок» и упаковки в v4 нет; код сертификата гасится на заказ (19.5).
+  if (opts.gift || opts.giftWrap) return { ok: false, reason: "gift_unavailable" };
   const ids = cartProductIds(items);
-  if (ids.length === 0 || !claimId) return { ok: false, reason: "nothing_imported" };
+  if (ids.length === 0 || !opts.claimId) return { ok: false, reason: "nothing_imported" };
   const { buyFromChannel } = await import("@/v4/channels/buyer");
-  const { v4DbOf } = await import("@/app/admin/v4-today.server");
-  const bought = await buyFromChannel(v4DbOf(ctx), {
-    botId: ctx.tenant.id,
+  const bought = await buyFromChannel(db, {
+    botId,
     channel: "web",
-    externalId: customer.userKey,
+    externalId: userKey,
     country: countryCode,
     productIds: ids,
-    claimId: `web:${customer.userKey}:${claimId}`,
+    claimId: `web:${userKey}:${opts.claimId}`,
     by: "web",
   });
-  if (!bought.ok) return { ok: false, reason: "order_failed" };
+  // Остатка нет и предзаказа нет (106) — «нет в наличии», как у v3.
+  if (!bought.ok)
+    return { ok: false, reason: bought.code === "sold_out" ? "out_of_stock" : "order_failed" };
+  const cancel = async (reason: string) => {
+    const { closeOrder } = await import("@/v4/core/money/money");
+    await closeOrder(db, {
+      botId,
+      orderId: bought.orderId,
+      status: "cancelled",
+      reason,
+      by: "web",
+    });
+  };
+  const code = opts.promoCode?.trim();
+  if (code) {
+    const { applyPromo } = await import("@/v4/core/promo");
+    const applied = await applyPromo(db, { botId, orderId: bought.orderId, code, by: "web" });
+    if (!applied.ok) {
+      await cancel(`promo:${applied.reason}`);
+      return { ok: false, reason: applied.reason === "used" ? "promo_used" : "promo_invalid" };
+    }
+  }
+  const giftCode = opts.giftCode?.trim();
+  if (giftCode) {
+    const { applyGift } = await import("@/v4/seller/gifts");
+    const off = await applyGift(db, {
+      botId,
+      code: giftCode,
+      orderId: bought.orderId,
+      buyerId: bought.buyerId,
+      by: "web",
+    });
+    if (!(off > 0)) {
+      await cancel("gift:invalid");
+      return { ok: false, reason: "gift_invalid" };
+    }
+  }
   return { ok: true, via: "v4", orderId: bought.orderId, no: bought.no };
 }
 

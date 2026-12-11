@@ -1,5 +1,6 @@
 import type { CardButton, CardLang, Delivery, ShopCard } from "../channels/card";
 import { CARD_LANGS, lessonCard, orderCard } from "../channels/card";
+import { BUY } from "../channels/buyer-texts";
 
 /**
  * Школа и склад: карточки, которые видят ученик и продавец.
@@ -9,7 +10,6 @@ import { CARD_LANGS, lessonCard, orderCard } from "../channels/card";
 
 type L = Record<CardLang, string>;
 
-const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
 const CLOSED: L = {
   ru: "Доступ закрыт",
   kk: "Қолжетімділік жабылды",
@@ -43,7 +43,6 @@ const BACK: L = {
   en: "Back in stock",
   uz: "Yana bor",
 };
-const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
 const PHOTO: L = { ru: "Фото", kk: "Сурет", en: "Photo", uz: "Foto" };
 const AGREE: L = { ru: "Подходит", kk: "Сәйкес", en: "Looks right", uz: "To'g'ri" };
 const REDO: L = { ru: "Переснять", kk: "Қайта түсіру", en: "Retake", uz: "Qayta" };
@@ -53,13 +52,6 @@ const LOW: L = {
   en: "Running low",
   uz: "Tugayapti",
 };
-const STALE: L = {
-  ru: "Залежалось",
-  kk: "Ескіріп қалды",
-  en: "Sitting too long",
-  uz: "Uzoq yotibdi",
-};
-const REVENUE: L = { ru: "Выручка", kk: "Түсім", en: "Revenue", uz: "Tushum" };
 const STOCK: L = { ru: "Остаток", kk: "Қалдық", en: "On hand", uz: "Qoldiq" };
 const STEP: Record<string, L> = {
   accepted: { ru: "Принят", kk: "Қабылданды", en: "Accepted", uz: "Qabul qilindi" },
@@ -166,7 +158,7 @@ export function backInStockCard(input: {
   return {
     screen: "product",
     text: `${BACK[l]}\n${input.title}`,
-    buttons: [{ label: BUY[l], data: `product:${input.productId}` }],
+    buttons: [{ label: BUY[l], data: `open:${input.productId}` }],
   };
 }
 
@@ -211,17 +203,6 @@ export function stockLowText(left: number, lang?: string): string {
   return `${LOW[l]}\n${left}`;
 }
 
-export function staleText(title: string, lang?: string): string {
-  const l = langOf(lang ?? "ru");
-  return `${STALE[l]}\n${title}`;
-}
-
-/** Выручка покупателя. Себестоимость в эту строку не входит. */
-export function revenueText(amountMinor: number, currency: string, lang?: string): string {
-  const l = langOf(lang ?? "ru");
-  return `${REVENUE[l]}\n${money(amountMinor, currency)}`;
-}
-
 export function stockLine(onHand: number, lang?: string): string {
   const l = langOf(lang ?? "ru");
   return `${STOCK[l]} ${onHand}`;
@@ -263,5 +244,3 @@ export function partialOrderCard(input: {
     lang: input.lang,
   });
 }
-
-export const SCHOOL_OPEN = OPEN;

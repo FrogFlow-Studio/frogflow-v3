@@ -226,8 +226,10 @@ describe("стол оператора", () => {
     });
     if (!billed.ok) throw new Error(billed.code);
     const desk = await loadOperatorDesk(svc());
-    expect(Number(desk.billingMinor)).toBe(9000);
-    expect(Number(desk.salesMinor)).not.toBe(Number(desk.billingMinor));
+    const book = (b: string, c: string) =>
+      desk.books.find((x) => x.book === b && x.currency === c)?.minor ?? 0;
+    expect(book("billing", "KZT")).toBe(9000);
+    expect(book("sales", "KZT")).not.toBe(book("billing", "KZT"));
     expect(Number(desk.unpaidInvoices)).toBeGreaterThanOrEqual(1);
     const board = moneyBoard({
       books: desk.books,

@@ -15,7 +15,7 @@ const A = "aaaaaaaa-0000-4000-8000-00000000a053";
 let pg: PGlite;
 const ctxOf = (served: string) =>
   ({
-    tenant: { id: A, settings: { served_by: served }, modules: {} },
+    tenant: { id: A, settings: { served_by: served }, modules: { coupons: true } },
     secrets: { telegramToken: () => "" },
   }) as unknown as TenantContext;
 const deps = () => ({

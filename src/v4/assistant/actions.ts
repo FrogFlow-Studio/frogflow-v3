@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
-import type { V4Db } from "../core/db";
+import type { ModuleKey } from "@/core/modules/registry";
+import { attempt, type V4Db } from "../core/db";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "../core/depth";
 import { caseAction, PANEL_ACTIONS, type PanelAction } from "../screens/actions";
 import { today } from "../screens/screens";
@@ -17,12 +18,20 @@ import {
   saveProduct,
   stocktake,
   type OrderFilter,
+  setPreorder,
 } from "../core/platform";
 import { listFunnels } from "../channels/funnel";
 import { createPromo, listPromos, setPromoActive } from "../core/promo";
 import { saveSellerSettings, sellerSettings } from "../seller/settings";
 import type { SellerProfile } from "../seller/prompt";
 import { setTracking } from "../core/tracking";
+import {
+  closeGiveaway,
+  drawGiveaway,
+  listGiveaways,
+  rerollGiveaway,
+  saveGiveaway,
+} from "../core/giveaways";
 
 /**
  * Действия помощника продавца (план 2А.4). Каждое — та же функция домена, что
@@ -36,6 +45,8 @@ import { setTracking } from "../core/tracking";
 /** То, что живёт за пределами базы (Telegram), подставляет вызывающий. */
 export type AssistantServices = {
   broadcast?: (input: { funnelId: string; runId: string }) => Promise<unknown>;
+  /** Telegram id сотрудников магазина: в розыгрыше они не побеждают. */
+  giveawayStaff?: () => Promise<string[]>;
 };
 
 export type ActionCtx = {
@@ -45,8 +56,8 @@ export type ActionCtx = {
   services?: AssistantServices;
   /** Номер подтверждённого предложения: ключ «один раз» для рассылки. */
   confirmId?: number;
-  /** Модули магазина: школа без модуля курсов закрыта, как в панели. */
-  modules?: { courses?: boolean };
+  /** Модули тарифа магазина: действие модуля без него закрыто, как в панели. */
+  modules?: Partial<Record<ModuleKey, boolean>>;
   /** Роль собеседника: откат чужого действия — только если роль разрешает само действие. */
   role?: AdminRole;
 };
@@ -61,6 +72,8 @@ export type AssistantAction = {
   minRole: AdminRole;
   write: boolean;
   confirm?: boolean;
+  /** Модуль тарифа, без которого действие закрыто (module_off), как кнопка в панели. */
+  module?: ModuleKey;
   run: (ctx: ActionCtx, input: Record<string, unknown>) => Promise<ActionOutcome>;
   /**
    * Откат из журнала (2А.8 п.2): вернуть «было». Нет — действие не откатывается
@@ -180,6 +193,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     name: "list_promos",
     description: "Промокоды магазина: код, скидка, лимит, сколько раз использован, включён ли.",
     input: { type: "object", properties: {} },
+    module: "coupons",
     minRole: "viewer",
     write: false,
     run: async (ctx) => ({ ok: true, data: await listPromos(ctx.db, ctx.botId) }),
@@ -200,6 +214,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       },
       required: ["code", "kind", "value"],
     },
+    module: "coupons",
     minRole: "manager",
     write: true,
     run: async (ctx, input) => {
@@ -238,6 +253,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       properties: { code: { type: "string" }, active: { type: "boolean" } },
       required: ["code", "active"],
     },
+    module: "coupons",
     minRole: "manager",
     write: true,
     run: async (ctx, input) => {
@@ -275,6 +291,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       properties: { order_no: { type: "integer", minimum: 1 }, text: { type: "string" } },
       required: ["order_no", "text"],
     },
+    module: "order_status",
     minRole: "manager",
     write: true,
     run: async (ctx, input) => {
@@ -332,7 +349,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   {
     name: "add_product",
     description:
-      "Добавить товар: название, вид (file — файл или курс, club — доступ в клуб на срок), цена в целых деньгах валюты магазина, описание.",
+      "Добавить товар: название, вид (file — файл или курс, club — доступ в клуб на срок), цена в целых деньгах валюты магазина, описание. physical: true — вещь (доставка или самовывоз: торт, букет, книга).",
     input: {
       type: "object",
       properties: {
@@ -340,6 +357,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         kind: { type: "string", enum: ["file", "club"] },
         price: { type: "number", minimum: 0 },
         description: { type: "string" },
+        physical: { type: "boolean" },
       },
       required: ["title", "kind", "price"],
     },
@@ -356,6 +374,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         kind,
         priceMinor: Math.round(price * 100),
         description: str(input.description),
+        physical: input.physical === true,
       });
       return r.ok
         ? { ok: true, data: { product_id: r.value, title } }
@@ -415,6 +434,233 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
         trackStock: p.trackStock,
       });
       return r.ok;
+    },
+  },
+  {
+    name: "list_rates",
+    description:
+      "Курсы валют магазина: сколько единиц валюты за одну единицу основной валюты. По ним бот считает цену товара в другой валюте, если у товара нет своей цены.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { listFxRates } = await import("../seller/media-rates");
+      return { ok: true, data: await listFxRates(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_rate",
+    description:
+      "Поставить курс валюты (код из трёх латинских букв, например RUB): units_per_base — сколько единиц этой валюты за одну единицу основной валюты магазина. Откат вернёт прежний курс.",
+    input: {
+      type: "object",
+      properties: {
+        currency: { type: "string" },
+        units_per_base: { type: "number", exclusiveMinimum: 0 },
+      },
+      required: ["currency", "units_per_base"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const currency = str(input.currency)?.toUpperCase() ?? null;
+      const units = num(input.units_per_base);
+      if (!currency || !/^[A-Z]{3}$/.test(currency) || units == null || !(units > 0))
+        return { ok: false, reason: "bad_input" };
+      const { listFxRates, setFxRate } = await import("../seller/media-rates");
+      const before = (await listFxRates(ctx.db, ctx.botId)).find((r) => r.currency === currency);
+      const r = await setFxRate(ctx.db, { botId: ctx.botId, currency, unitsPerBase: units });
+      return r.ok
+        ? {
+            ok: true,
+            data: { currency, units_per_base: units },
+            before: { currency, units_per_base: before?.unitsPerBase ?? null },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { currency?: unknown; units_per_base?: unknown } | null;
+      const currency = str(before?.currency);
+      const units = num(before?.units_per_base);
+      // Курса раньше не было: удалять нечем (решение 2), откат не делаем.
+      if (!currency || units == null) return false;
+      const { setFxRate } = await import("../seller/media-rates");
+      return (await setFxRate(ctx.db, { botId: ctx.botId, currency, unitsPerBase: units })).ok;
+    },
+  },
+  {
+    name: "list_variants",
+    description:
+      "Варианты товара (размер, цвет): id, название, цена, продаётся или снят. product_id — из list_products.",
+    input: {
+      type: "object",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      if (!productId) return { ok: false, reason: "bad_input" };
+      const { listVariants } = await import("../seller/variants");
+      return { ok: true, data: await listVariants(ctx.db, ctx.botId, productId) };
+    },
+  },
+  {
+    name: "save_variant",
+    description:
+      "Добавить вариант товара («M», «красный») с ценой в целых деньгах; variant_id — переименовать и сменить цену. С вариантами покупатель сначала выбирает вариант. product_id — из list_products.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string" },
+        label: { type: "string" },
+        price: { type: "number", minimum: 0 },
+        variant_id: { type: "string" },
+      },
+      required: ["product_id", "label", "price"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      const label = str(input.label);
+      const price = num(input.price);
+      if (!productId || !label || price == null || price < 0)
+        return { ok: false, reason: "bad_input" };
+      const { saveVariant } = await import("../seller/variants");
+      const variantId = str(input.variant_id);
+      const r = await saveVariant(ctx.db, {
+        botId: ctx.botId,
+        parentId: productId,
+        label,
+        priceMinor: Math.round(price * 100),
+        ...(variantId ? { variantId } : {}),
+      });
+      return r.ok
+        ? { ok: true, data: { variant_id: r.value, label } }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "set_variant_active",
+    description:
+      "Снять вариант товара с продажи (active: false) или вернуть (true). Откат вернёт как было.",
+    input: {
+      type: "object",
+      properties: { variant_id: { type: "string" }, active: { type: "boolean" } },
+      required: ["variant_id", "active"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const variantId = str(input.variant_id);
+      if (!variantId || typeof input.active !== "boolean")
+        return { ok: false, reason: "bad_input" };
+      const { setVariantActive } = await import("../seller/variants");
+      const done = await setVariantActive(ctx.db, {
+        botId: ctx.botId,
+        variantId,
+        active: input.active,
+      });
+      return done
+        ? {
+            ok: true,
+            data: { variant_id: variantId, active: input.active },
+            before: { variant_id: variantId, active: !input.active },
+          }
+        : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { variant_id?: unknown; active?: unknown } | null;
+      const variantId = str(before?.variant_id);
+      if (!variantId || typeof before?.active !== "boolean") return false;
+      const { setVariantActive } = await import("../seller/variants");
+      return setVariantActive(ctx.db, { botId: ctx.botId, variantId, active: before.active });
+    },
+  },
+  {
+    name: "currency_prices",
+    description:
+      "Цены товара в других валютах: своя цена (own) или по курсу. product_id — из list_products.",
+    input: {
+      type: "object",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      if (!productId) return { ok: false, reason: "bad_input" };
+      const { listCurrencyPrices } = await import("../seller/media-rates");
+      return { ok: true, data: await listCurrencyPrices(ctx.db, ctx.botId, productId) };
+    },
+  },
+  {
+    name: "set_currency_price",
+    description:
+      "Своя цена товара в другой валюте (не основной), в целых деньгах этой валюты: «в рублях 990». price пропущен — снова по курсу. product_id — из list_products. Откат вернёт прежнюю цену.",
+    input: {
+      type: "object",
+      properties: {
+        product_id: { type: "string" },
+        currency: { type: "string" },
+        price: { type: "number", minimum: 0 },
+      },
+      required: ["product_id", "currency"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const productId = str(input.product_id);
+      const currency = str(input.currency)?.toUpperCase() ?? null;
+      const price = input.price == null ? null : num(input.price);
+      if (!productId || !currency || !/^[A-Z]{3}$/.test(currency))
+        return { ok: false, reason: "bad_input" };
+      if (input.price != null && (price == null || price < 0))
+        return { ok: false, reason: "bad_input" };
+      const { listCurrencyPrices, setCurrencyPrice } = await import("../seller/media-rates");
+      const was = (await listCurrencyPrices(ctx.db, ctx.botId, productId)).find(
+        (p) => p.currency === currency,
+      );
+      const amountMinor = price == null ? null : Math.round(price * 100);
+      const r = await setCurrencyPrice(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        currency,
+        amountMinor,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { product_id: productId, currency, amount_minor: amountMinor },
+            before: {
+              product_id: productId,
+              currency,
+              amount_minor: was?.own ? was.amountMinor : null,
+            },
+          }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as {
+        product_id?: unknown;
+        currency?: unknown;
+        amount_minor?: unknown;
+      } | null;
+      const productId = str(before?.product_id);
+      const currency = str(before?.currency);
+      if (!productId || !currency) return false;
+      const { setCurrencyPrice } = await import("../seller/media-rates");
+      return (
+        await setCurrencyPrice(ctx.db, {
+          botId: ctx.botId,
+          productId,
+          currency,
+          amountMinor: num(before?.amount_minor),
+        })
+      ).ok;
     },
   },
   {
@@ -626,6 +872,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
     minRole: "viewer",
     write: false,
+    module: "upsell",
     run: async (ctx, input) => {
       const productId = str(input.product_id);
       if (!productId) return { ok: false, reason: "bad_input" };
@@ -647,6 +894,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
     minRole: "manager",
     write: true,
+    module: "upsell",
     run: async (ctx, input) => {
       const productId = str(input.product_id);
       const related = Array.isArray(input.related) ? input.related.map((x) => str(x)) : null;
@@ -975,6 +1223,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
     minRole: "admin",
     write: true,
+    module: "notify_in_bot",
     run: async (ctx, input) => {
       const { readSellerQuiet, saveSellerQuiet } = await import("../seller/quiet");
       const before = await readSellerQuiet(ctx.db, ctx.botId);
@@ -1097,6 +1346,39 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       return r.ok
         ? { ok: true, data: { title: found.product.title, reason, qty, stock: r.value } }
         : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "set_preorder",
+    description:
+      "Предзаказ товара со складом (по точному названию): on — принимать заказы, когда остатка нет; from — дата отправки ГГГГ-ММ-ДД (необязательно). Без предзаказа закончившийся товар не продаётся.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        on: { type: "boolean" },
+        from: { type: "string" },
+      },
+      required: ["title", "on"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      const from = str(input.from) || null;
+      if (!title || typeof input.on !== "boolean" || (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)))
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const done = await setPreorder(ctx.db, {
+        botId: ctx.botId,
+        productId: found.product.id,
+        on: input.on,
+        from,
+      });
+      return done
+        ? { ok: true, data: { title: found.product.title, on: input.on, from } }
+        : { ok: false, reason: "stock_off" };
     },
   },
   {
@@ -1661,6 +1943,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
       properties: { funnel_id: { type: "string" } },
       required: ["funnel_id"],
     },
+    module: "broadcasts",
     minRole: "manager",
     write: true,
     confirm: true,
@@ -1923,6 +2206,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     description:
       "Прибыль магазина отдельно от выручки, по каждой валюте. Тенге и доллары не складываются. Себестоимость покупателю не показывается.",
     input: { type: "object", properties: {} },
+    module: "profit",
     minRole: "viewer",
     write: false,
     run: async (ctx) => ({
@@ -1986,11 +2270,41 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "forget_buyer",
+    description:
+      "Обезличить покупателя по его просьбе: имя, почта, его тексты и адрес доставки стираются, суммы и номера заказов остаются. Не откатывается. Нужен ответ «Да»: сначала скажи, кого и что будет стёрто. При открытом заказе — отказ, сначала закрыть заказ.",
+    input: {
+      type: "object",
+      properties: { buyer_id: { type: "string" } },
+      required: ["buyer_id"],
+    },
+    minRole: "admin",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const buyer = uuid(input.buyer_id);
+      if (!buyer) return { ok: false, reason: "bad_input" };
+      if (!ctx.confirmId) return { ok: false, reason: "needs_confirmation" };
+      const r = await attempt(() =>
+        ctx.db.call("forget_buyer", {
+          p_bot_id: ctx.botId,
+          p_buyer_id: buyer,
+          p_by: ctx.actor,
+        }),
+      );
+      if (!r.ok) return { ok: false, reason: r.code };
+      return r.value[0]?.forget_buyer === true
+        ? { ok: true, data: { forgotten: true } }
+        : { ok: false, reason: "not_found" };
+    },
+  },
+  {
     name: "issue_gift",
     description: "Выпустить сертификат одному покупателю. Многим не рассылает.",
     input: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
     minRole: "manager",
     write: true,
+    module: "gift_certificates",
     run: async () => ({ ok: false, reason: "use_panel" }),
   },
   {
@@ -1999,14 +2313,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     input: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
     minRole: "viewer",
     write: false,
-    run: async () => ({ ok: false, reason: "use_panel" }),
-  },
-  {
-    name: "publish_example",
-    description: "Включить пример ниши. Пока выключен, покупатель его не видит.",
-    input: { type: "object", properties: { niche: { type: "string" } }, required: ["niche"] },
-    minRole: "manager",
-    write: true,
+    module: "gift_certificates",
     run: async () => ({ ok: false, reason: "use_panel" }),
   },
   {
@@ -2081,22 +2388,129 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     },
   },
   {
-    name: "draw_raffle",
+    name: "list_giveaways",
     description:
-      "Один победитель розыгрыша. Повтор то же сообщение не шлёт. Участник без оплаченного заказа не побеждает, если условие — оплата.",
+      "Розыгрыши магазина: название, приз, срок, сколько участников, статус (open — идёт приём, closed — приём закрыт, drawn — победители выбраны) и победители. Ссылка участия: t.me/<бот>?start=gw_<id>.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    module: "giveaways",
+    run: async (ctx) => ({ ok: true, data: await listGiveaways(ctx.db, ctx.botId) }),
+  },
+  {
+    name: "create_giveaway",
+    description:
+      "Завести розыгрыш: название, приз, условия текстом, дата окончания приёма (ISO), число победителей 1–50. require_paid — участвует только покупатель с оплаченным заказом после старта. prize_promo_percent — победителю одноразовый промокод на столько процентов (0 — продавец свяжется сам).",
     input: {
       type: "object",
-      properties: { raffle_id: { type: "string" } },
-      required: ["raffle_id"],
+      properties: {
+        title: { type: "string" },
+        prize: { type: "string" },
+        conditions: { type: "string" },
+        ends_at: { type: "string" },
+        winners: { type: "integer" },
+        require_paid: { type: "boolean" },
+        prize_promo_percent: { type: "integer" },
+      },
+      required: ["title", "prize", "ends_at", "winners"],
     },
     minRole: "manager",
     write: true,
+    module: "giveaways",
     run: async (ctx, input) => {
-      const raffle = uuid(input.raffle_id);
-      if (!raffle) return { ok: false, reason: "bad_input" };
-      const rows = await ctx.db.call("draw_raffle", { p_bot_id: ctx.botId, p_raffle_id: raffle });
-      const winner = rows[0]?.draw_raffle;
-      return { ok: true, data: { winnerId: typeof winner === "string" ? winner : null } };
+      const title = str(input.title);
+      const prize = str(input.prize);
+      const endsAt = str(input.ends_at);
+      const winners = num(input.winners);
+      if (!title || !prize || !endsAt || winners == null || Number.isNaN(Date.parse(endsAt)))
+        return { ok: false, reason: "bad_input" };
+      const r = await saveGiveaway(
+        ctx.db,
+        ctx.botId,
+        {
+          title,
+          prize,
+          conditions: str(input.conditions) ?? "",
+          endsAt: new Date(endsAt).toISOString(),
+          winners,
+          requirePaid: input.require_paid === true,
+          prizePromoPercent: num(input.prize_promo_percent) ?? 0,
+        },
+        ctx.actor,
+      );
+      return r.ok ? { ok: true, data: { id: r.id } } : { ok: false, reason: r.reason };
+    },
+  },
+  {
+    name: "close_giveaway",
+    description: "Закрыть приём участников досрочно. Участие уже записанных остаётся.",
+    input: {
+      type: "object",
+      properties: { giveaway_id: { type: "string" } },
+      required: ["giveaway_id"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "giveaways",
+    run: async (ctx, input) => {
+      const id = uuid(input.giveaway_id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      return (await closeGiveaway(ctx.db, ctx.botId, id))
+        ? { ok: true, data: { closed: true } }
+        : { ok: false, reason: "not_open" };
+    },
+  },
+  {
+    name: "draw_giveaway",
+    description:
+      "Выбрать победителей, когда приём закрыт. Выбор честный и проверяемый (зерно и хеш списка в итоге), повтор итог не меняет. Победителям уходит сообщение и промокод, если он задан. Сотрудники и заблокированные не побеждают.",
+    input: {
+      type: "object",
+      properties: { giveaway_id: { type: "string" } },
+      required: ["giveaway_id"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "giveaways",
+    run: async (ctx, input) => {
+      const id = uuid(input.giveaway_id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      const staff = (await ctx.services?.giveawayStaff?.()) ?? [];
+      const r = await drawGiveaway(ctx.db, { botId: ctx.botId, id, staff });
+      return r.ok ? { ok: true, data: r.value } : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "reroll_giveaway",
+    description:
+      "Заменить победителя следующим по месту того же выбора (например, не вышел на связь). Причина обязательна и видна в итоге. Новому победителю уходит сообщение.",
+    input: {
+      type: "object",
+      properties: {
+        giveaway_id: { type: "string" },
+        buyer_id: { type: "string" },
+        reason: { type: "string" },
+      },
+      required: ["giveaway_id", "buyer_id", "reason"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "giveaways",
+    run: async (ctx, input) => {
+      const id = uuid(input.giveaway_id);
+      const buyer = uuid(input.buyer_id);
+      const reason = str(input.reason);
+      if (!id || !buyer || !reason) return { ok: false, reason: "bad_input" };
+      const staff = (await ctx.services?.giveawayStaff?.()) ?? [];
+      const r = await rerollGiveaway(ctx.db, {
+        botId: ctx.botId,
+        id,
+        buyerId: buyer,
+        reason,
+        staff,
+        by: ctx.actor,
+      });
+      return r.ok ? { ok: true, data: { replacement: r.value } } : { ok: false, reason: r.code };
     },
   },
   {
@@ -2163,6 +2577,11 @@ export async function undoAssistantAction(
 }
 
 /** Действия, доступные этой роли (бухгалтеру помощник магазина закрыт, как панель v4). */
+/** Действие модуля без модуля закрыто: и в вызове, и при «Да» на предложение. */
+export function moduleClosed(action: AssistantAction, ctx: ActionCtx): boolean {
+  return action.module !== undefined && ctx.modules?.[action.module] !== true;
+}
+
 export function actionsFor(role: AdminRole): AssistantAction[] {
   if (role === "accountant") return [];
   return ASSISTANT_ACTIONS.filter((a) => roleAllows(role, a.minRole));

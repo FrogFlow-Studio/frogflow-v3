@@ -18,14 +18,33 @@ import {
 import {
   v4AddLessonFn,
   v4SaveProductFn,
+  v4SetPreorderFn,
   v4StockFn,
   v4StocktakeFn,
 } from "@/app/admin/v4-today.functions";
+import {
+  v4AddProductFileFn,
+  v4CurrencyPricesFn,
+  v4ProductFilesFn,
+  v4ProductPhotosFn,
+  v4RemoveProductFileFn,
+  v4SaveCurrencyPriceFn,
+  v4SetProductPhotosFn,
+} from "@/app/admin/v4-media.functions";
+import {
+  v4SaveVariantFn,
+  v4SetVariantActiveFn,
+  v4VariantsFn,
+} from "@/app/admin/v4-variants.functions";
+import { uploadFile } from "@/app/admin/upload-client";
+import { adminT } from "@/app/i18n/admin";
 import { ErrorBox, useAction } from "@/app/ui";
 import { panelT } from "@/v4/screens/panel-texts";
 import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
+import type { CurrencyPrice } from "@/v4/seller/media-rates";
+import type { Variant } from "@/v4/seller/variants";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
 import { CHAT_RE, type CourseStream } from "@/v4/seller/streams";
 
@@ -41,10 +60,13 @@ export function V4ProductDesk({
   lessons,
   lang,
   part = "all",
+  upsell = false,
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
   lang: SellerLang;
+  /** Модуль upsell: блок «С этим берут» только с ним. */
+  upsell?: boolean;
   /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
   part?: "all" | "goods" | "courses" | "stock";
 }) {
@@ -57,6 +79,7 @@ export function V4ProductDesk({
   const [price, setPrice] = useState("");
   const [about, setAbout] = useState("");
   const [track, setTrack] = useState(false);
+  const [physical, setPhysical] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const act = useAction(async () => {
     const priceMinor = minorOf(price);
@@ -69,6 +92,7 @@ export function V4ProductDesk({
         description: about.trim() || undefined,
         ...(current ? { productId: current.id } : {}),
         trackStock: track,
+        physical: physical || track,
       },
     });
     if (!r.ok) setNote(r.code);
@@ -79,6 +103,7 @@ export function V4ProductDesk({
         setPrice("");
         setAbout("");
         setTrack(false);
+        setPhysical(false);
       }
     }
     await router.invalidate();
@@ -90,6 +115,7 @@ export function V4ProductDesk({
     setPrice((p.priceMinor / 100).toFixed(2));
     setAbout(p.description ?? "");
     setTrack(p.trackStock);
+    setPhysical(p.physical);
     setNote(null);
   }
   return (
@@ -111,6 +137,7 @@ export function V4ProductDesk({
               setPrice("");
               setAbout("");
               setTrack(false);
+              setPhysical(false);
             }}
           >
             {t("productNew")}
@@ -161,6 +188,15 @@ export function V4ProductDesk({
             <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />
             {t("productTrack")}
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={physical || track}
+              disabled={track}
+              onChange={(e) => setPhysical(e.target.checked)}
+            />
+            {t("productPhysical")}
+          </label>
           <button type="submit" className="btn-primary w-fit" disabled={act.busy || !title.trim()}>
             {t("save")}
           </button>
@@ -168,7 +204,7 @@ export function V4ProductDesk({
           <ErrorBox error={act.error} />
         </form>
       ) : null}
-      {current && (part === "all" || part === "goods") ? (
+      {upsell && current && (part === "all" || part === "goods") ? (
         <LinksBox
           key={current.id}
           productId={current.id}
@@ -177,11 +213,26 @@ export function V4ProductDesk({
         />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
+        <PricesBox key={`c-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
+        <VariantsBox key={`v-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
         <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && (part === "all" || part === "goods") ? (
+        <PhotosBox key={`p-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && current.kind !== "physical" && (part === "all" || part === "goods") ? (
+        <FilesBox key={`f-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "stock") ? (
         current.trackStock ? (
-          <StockBox productId={current.id} lang={lang} />
+          <>
+            <StockBox productId={current.id} lang={lang} />
+            <PreorderBox key={`pre-${current.id}`} product={current} lang={lang} />
+          </>
         ) : (
           <p className="text-sm text-muted">{t("stockOff")}</p>
         )
@@ -197,6 +248,218 @@ export function V4ProductDesk({
         />
       ) : null}
     </div>
+  );
+}
+
+/** Варианты товара (096, разбор 22.16): добавить, переименовать с ценой, снять с продажи. */
+function VariantsBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [variants, setVariants] = useState<Variant[] | null>(null);
+  const [label, setLabel] = useState("");
+  const [price, setPrice] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4VariantsFn({ data: { productId } }).then((r) => {
+      if (live) setVariants(r.connected ? r.variants : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const reload = async () => {
+    const r = await v4VariantsFn({ data: { productId } });
+    setVariants(r.connected ? r.variants : null);
+  };
+  const add = useAction(async () => {
+    const priceMinor = minorOf(price);
+    if (!label.trim() || priceMinor == null) return;
+    const r = await v4SaveVariantFn({ data: { productId, label: label.trim(), priceMinor } });
+    setNote(r.ok ? t("saved") : r.code);
+    if (r.ok) {
+      setLabel("");
+      setPrice("");
+    }
+    await reload();
+  });
+  const toggle = useAction(async (v: Variant) => {
+    await v4SetVariantActiveFn({ data: { variantId: v.id, active: v.status !== "active" } });
+    await reload();
+  });
+  if (variants == null) return null;
+  return (
+    <div className="space-y-2" data-testid="v4-variants">
+      <p className="text-sm font-medium">{t("variantsTitle")}</p>
+      <p className="text-xs text-muted">{t("variantsHint")}</p>
+      {variants.map((v) => (
+        <div key={v.id} className="flex flex-wrap items-center gap-2 text-sm">
+          <span className={v.status === "active" ? "" : "text-muted line-through"}>
+            {v.label} — {(v.priceMinor / 100).toFixed(2)}
+          </span>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={toggle.busy}
+            onClick={() => void toggle.run(v).catch(() => {})}
+          >
+            {v.status === "active" ? t("variantOff") : t("variantOn")}
+          </button>
+        </div>
+      ))}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add.run().catch(() => {});
+        }}
+      >
+        <input
+          className="input w-40"
+          value={label}
+          maxLength={60}
+          placeholder={t("variantLabel")}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+        <input
+          className="input w-32"
+          inputMode="decimal"
+          value={price}
+          placeholder={t("productPrice")}
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        <button type="submit" className="btn-secondary" disabled={add.busy || !label.trim()}>
+          {t("variantAdd")}
+        </button>
+      </form>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={add.error ?? toggle.error} />
+    </div>
+  );
+}
+
+/** Своя цена в других валютах (094, разбор 22.16); пустое поле — по курсу. */
+function PricesBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [prices, setPrices] = useState<CurrencyPrice[] | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [note, setNote] = useState<string | null>(null);
+  const show = (r: { prices: CurrencyPrice[]; connected: boolean }) => {
+    setPrices(r.connected ? r.prices : null);
+    setDraft(
+      Object.fromEntries(
+        r.prices.map((p) => [
+          p.currency,
+          p.own && p.amountMinor != null ? (p.amountMinor / 100).toFixed(2) : "",
+        ]),
+      ),
+    );
+  };
+  useEffect(() => {
+    let live = true;
+    void v4CurrencyPricesFn({ data: { productId } }).then((r) => {
+      if (live) show(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async (currency: string) => {
+    const raw = (draft[currency] ?? "").trim();
+    const amountMinor = raw === "" ? null : minorOf(raw);
+    if (raw !== "" && amountMinor == null) return;
+    const r = await v4SaveCurrencyPriceFn({ data: { productId, currency, amountMinor } });
+    setNote(r.ok ? t("saved") : r.code);
+    show(await v4CurrencyPricesFn({ data: { productId } }));
+  });
+  if (prices == null) return null;
+  return (
+    <div className="space-y-2" data-testid="v4-fx-prices">
+      <p className="text-sm font-medium">{t("fxPricesTitle")}</p>
+      {prices.length === 0 ? (
+        <p className="text-xs text-muted">{t("fxPricesNone")}</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted">{t("fxPricesHint")}</p>
+          {prices.map((p) => (
+            <form
+              key={p.currency}
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run(p.currency).catch(() => {});
+              }}
+            >
+              <span className="w-12 text-sm">{p.currency}</span>
+              <input
+                className="input w-32"
+                inputMode="decimal"
+                aria-label={`${t("productPrice")} ${p.currency}`}
+                value={draft[p.currency] ?? ""}
+                placeholder={p.amountMinor == null ? "" : (p.amountMinor / 100).toFixed(2)}
+                onChange={(e) => setDraft({ ...draft, [p.currency]: e.target.value })}
+              />
+              <span className="text-xs text-muted">
+                {p.own ? t("fxPriceOwn") : t("fxPriceByRate")}
+              </span>
+              <button type="submit" className="btn-secondary" disabled={act.busy}>
+                {t("save")}
+              </button>
+            </form>
+          ))}
+        </>
+      )}
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </div>
+  );
+}
+
+/** Предзаказ (106, разбор 18.4): нет остатка — заказ принимается, дата отправки по желанию. */
+function PreorderBox({ product, lang }: { product: ListedProduct; lang: SellerLang }) {
+  const t = panelT(lang);
+  const router = useRouter();
+  const [on, setOn] = useState(product.preorder !== null);
+  const [from, setFrom] = useState(product.preorder?.from ?? "");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const r = await v4SetPreorderFn({
+      data: { productId: product.id, on, from: on && from ? from : null },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+    await router.invalidate();
+  });
+  return (
+    <form
+      className="flex flex-col gap-2 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+        {t("preorderOn")}
+      </label>
+      {on ? (
+        <label className="flex items-center gap-2">
+          {t("preorderFrom")}
+          <input
+            type="date"
+            className="input w-44"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+      ) : null}
+      <span className="text-muted">{t("preorderHint")}</span>
+      <span className="flex items-center gap-2">
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+        {note ? <span className="text-muted">{note}</span> : null}
+      </span>
+      <ErrorBox error={act.error} />
+    </form>
   );
 }
 
@@ -818,5 +1081,185 @@ function LessonContent({ lesson, lang }: { lesson: LessonRow; lang: SellerLang }
       </div>
       <ErrorBox error={act.error} />
     </form>
+  );
+}
+
+/**
+ * Фото товара (079): файл уходит прямо в хранилище по подписанной ссылке,
+ * затем ключи пишутся товару. Новое фото добавляется в конец списка.
+ */
+function PhotosBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const router = useRouter();
+  const [keys, setKeys] = useState<string[]>([]);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductPhotosFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      setKeys(r.keys);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const save = async (next: string[]) => {
+    const r = await v4SetProductPhotosFn({ data: { productId, keys: next } });
+    if (r.ok) setKeys(next);
+    setNote(r.ok ? t("saved") : r.code);
+    await router.invalidate();
+  };
+  const act = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const key = await uploadFile("image", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    await save([...keys, key].slice(-10));
+  });
+  const clear = useAction(async () => save([]));
+  // Пока старые фото не прочитаны, новое не пишем: оно заменило бы их.
+  if (!connected) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("photosTitle")}</p>
+      {keys.length ? (
+        <p className="text-xs text-muted">{t("photosCount").replace("{n}", String(keys.length))}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="btn-secondary cursor-pointer">
+          {t("photosAdd")}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={act.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void act.run(file).catch(() => {});
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn-ghost text-sm"
+          disabled={clear.busy}
+          onClick={() => void clear.run().catch(() => {})}
+        >
+          {t("photosClear")}
+        </button>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={act.error ?? clear.error} />
+    </div>
+  );
+}
+
+/** Файлы цифрового товара (079): выдаются в кабинете покупателя по языку. */
+function FilesBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [files, setFiles] = useState<
+    { id: string; language: TextLang | null; fileName: string; fileBytes: number | null }[]
+  >([]);
+  const [connected, setConnected] = useState(true);
+  const [fileLang, setFileLang] = useState<TextLang | "">("");
+  const [note, setNote] = useState<string | null>(null);
+  const reload = async () => {
+    const r = await v4ProductFilesFn({ data: { productId } });
+    setConnected(r.connected);
+    setFiles(r.files);
+  };
+  useEffect(() => {
+    let live = true;
+    void v4ProductFilesFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setConnected(r.connected);
+      setFiles(r.files);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const add = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const key = await uploadFile("file", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    const r = await v4AddProductFileFn({
+      data: {
+        productId,
+        key,
+        fileName: file.name.slice(0, 200) || "file",
+        fileBytes: file.size,
+        language: fileLang || null,
+      },
+    });
+    setNote(r.ok ? t("saved") : r.code);
+    await reload();
+  });
+  const remove = useAction(async (fileId: string) => {
+    await v4RemoveProductFileFn({ data: { fileId } });
+    await reload();
+  });
+  if (!connected) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("filesTitle")}</p>
+      <p className="text-xs text-muted">{t("filesHint")}</p>
+      {files.length === 0 ? (
+        <p className="text-sm text-muted">{t("filesNone")}</p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {files.map((f) => (
+            <li key={f.id} className="flex items-center gap-2">
+              <span>
+                {f.fileName}
+                {f.language ? ` · ${LANG_NAME[f.language]}` : ""}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                disabled={remove.busy}
+                onClick={() => void remove.run(f.id).catch(() => {})}
+              >
+                {t("filesRemove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className="input"
+          aria-label={t("filesAnyLang")}
+          value={fileLang}
+          onChange={(e) => setFileLang(e.target.value as TextLang | "")}
+        >
+          <option value="">{t("filesAnyLang")}</option>
+          {TEXT_LANGS.map((l) => (
+            <option key={l} value={l}>
+              {LANG_NAME[l]}
+            </option>
+          ))}
+        </select>
+        <label className="btn-secondary cursor-pointer">
+          {t("filesAdd")}
+          <input
+            type="file"
+            className="sr-only"
+            disabled={add.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void add.run(file).catch(() => {});
+            }}
+          />
+        </label>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={add.error ?? remove.error} />
+    </div>
   );
 }

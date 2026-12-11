@@ -1,9 +1,13 @@
+import { NOTIFY_JOB_TEXTS } from "../channels/buyer-texts";
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
-import { claimNotifications, finishNotification } from "../core/cases/cases";
+import { claimNotifications, finishNotification, openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { trackingMessage, trackingOf } from "../core/tracking";
 import { backInStockCard, remindCard } from "../screens/school-stock";
+import type { SendButton } from "./deliver";
 import { CASE_CARDS, type SellerLang } from "../screens/screens";
+
+const { T, LOCALE } = NOTIFY_JOB_TEXTS;
 
 /**
  * Отправка уведомлений v4 (v4.notifications, migrations/v4/003): срочные —
@@ -18,7 +22,11 @@ import { CASE_CARDS, type SellerLang } from "../screens/screens";
 
 export type NotifyTarget = {
   lang: SellerLang;
-  send: (text: string, signal: AbortSignal) => Promise<SendOutcome>;
+  send: (
+    text: string,
+    signal: AbortSignal,
+    buttons?: readonly SendButton[],
+  ) => Promise<SendOutcome>;
 };
 export type NotifyDeps = {
   db: V4Db;
@@ -33,93 +41,24 @@ export type NotifyDeps = {
   botIds?: readonly string[];
 };
 
-type L = Record<SellerLang, string>;
-const T = {
-  reminder: { ru: "Напоминание", kk: "Еске салу", en: "Reminder", uz: "Eslatma" },
-  order: { ru: "Заказ", kk: "Тапсырыс", en: "Order", uz: "Buyurtma" },
-  open: {
-    ru: "Открыть «Сегодня»",
-    kk: "«Бүгін» ашу",
-    en: "Open «Today»",
-    uz: "«Bugun»ni ochish",
-  },
-  returned: {
-    ru: "Вы не ответили покупателю вовремя — диалог снова ведёт бот",
-    kk: "Сатып алушыға уақытында жауап бермедіңіз — диалогты қайтадан бот жүргізеді",
-    en: "You didn't reply to the buyer in time — the bot is handling the chat again",
-    uz: "Xaridorga o'z vaqtida javob bermadingiz — suhbatni yana bot olib boradi",
-  },
-  digest: {
-    ru: "Сводка за ночь",
-    kk: "Түнгі қорытынды",
-    en: "Overnight summary",
-    uz: "Tungi xulosa",
-  },
-  clubEnds: {
-    ru: "Ваш доступ в клуб заканчивается {date}. Чтобы продлить, напишите нам здесь.",
-    kk: "Клубқа қолжетімділігіңіз {date} аяқталады. Ұзарту үшін бізге осында жазыңыз.",
-    en: "Your club access ends on {date}. To renew, message us here.",
-    uz: "Klubga kirishingiz {date} da tugaydi. Uzaytirish uchun bizga shu yerda yozing.",
-  },
-  escalated: {
-    ru: "Поднято оператору",
-    kk: "Операторға жіберілді",
-    en: "Escalated to the operator",
-    uz: "Operatorga yuborildi",
-  },
-  sellerSays: { ru: "Продавец", kk: "Сатушы", en: "Seller", uz: "Sotuvchi" },
-  replyHint: {
-    ru: "Ответить покупателю одной строкой: reply:{case} ваш текст",
-    kk: "Сатып алушыға бір жолмен жауап беру: reply:{case} мәтініңіз",
-    en: "Reply to the buyer in one line: reply:{case} your text",
-    uz: "Xaridorga bir qatorda javob berish: reply:{case} matningiz",
-  },
-  receiptAccepted: {
-    ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",
-    kk: "№{no} тапсырыс: чек қабылданды, төлем алынды. Рақмет!",
-    en: "Order №{no}: receipt accepted, payment received. Thank you!",
-    uz: "№{no} buyurtma: chek qabul qilindi, to'lov olindi. Rahmat!",
-  },
-  receiptRejected: {
-    ru: "Заказ №{no}: чек не принят. Причина: {reason}. Пришлите другой чек или нажмите «Человек».",
-    kk: "№{no} тапсырыс: чек қабылданбады. Себебі: {reason}. Басқа чек жіберіңіз немесе «Адам» батырмасын басыңыз.",
-    en: "Order №{no}: receipt not accepted. Reason: {reason}. Send another receipt or press «Person».",
-    uz: "№{no} buyurtma: chek qabul qilinmadi. Sababi: {reason}. Boshqa chek yuboring yoki «Odam» tugmasini bosing.",
-  },
-  cartNudge: {
-    ru: "🛒 Вы выбрали: {items} — на сумму {total}. Чтобы оформить заказ, нажмите «Купить» на карточке выше или напишите «каталог».",
-    kk: "🛒 Сіз таңдадыңыз: {items} — сомасы {total}. Тапсырыс беру үшін жоғарыдағы карточкадағы «Сатып алу» батырмасын басыңыз немесе «каталог» деп жазыңыз.",
-    en: "🛒 You picked: {items} — {total} in total. To place the order, press «Buy» on the card above or type «catalog».",
-    uz: "🛒 Siz tanladingiz: {items} — jami {total}. Buyurtma berish uchun yuqoridagi kartochkada «Sotib olish» tugmasini bosing yoki «katalog» deb yozing.",
-  },
-  studentIdle: {
-    ru: "Давно вас не было на курсе «{course}». Следующий урок ждёт: «{lesson}». Продолжим? Если что-то мешает, напишите нам здесь.",
-    kk: "«{course}» курсында сізді көптен бері көрмедік. Келесі сабақ күтіп тұр: «{lesson}». Жалғастырамыз ба? Бірдеңе кедергі болса, бізге осында жазыңыз.",
-    en: "We haven't seen you in «{course}» for a while. Your next lesson is waiting: «{lesson}». Shall we continue? If something is in the way, message us here.",
-    uz: "«{course}» kursida sizni ancha vaqtdan beri ko'rmadik. Keyingi dars kutmoqda: «{lesson}». Davom etamizmi? Biror narsa xalaqit bersa, bizga shu yerda yozing.",
-  },
-  studentIdleSeller: {
-    ru: "Ученик не занимается {days} дн.: {name}, курс «{course}» (напоминание ему отправлено)",
-    kk: "Оқушы {days} күн оқымай жүр: {name}, «{course}» курсы (оған еске салу жіберілді)",
-    en: "Student inactive for {days} days: {name}, course «{course}» (reminder sent to them)",
-    uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
-  },
-  lessonOpen: {
-    ru: "Открылся урок «{lesson}» курса «{course}». Напишите «уроки», и бот откроет его здесь. Если будут вопросы, напишите нам.",
-    kk: "«{course}» курсының «{lesson}» сабағы ашылды. «сабақтар» деп жазыңыз, бот оны осында ашады. Сұрақ болса, бізге жазыңыз.",
-    en: "Lesson «{lesson}» of «{course}» is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
-    uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
-  },
-  payRemind: {
-    ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
-    kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
-    en: "Order №{no} is awaiting payment: {due} left. If you have a question or changed your mind, message us here.",
-    uz: "№{no} buyurtma to'lovni kutmoqda: qolgani {due}. Savolingiz bo'lsa yoki fikringiz o'zgargan bo'lsa, bizga shu yerda yozing.",
-  },
-} satisfies Record<string, L>;
 export const NOTIFY_TEXTS = T;
 
-const LOCALE: L = { ru: "ru-RU", kk: "kk-KZ", en: "en-GB", uz: "uz-UZ" };
+/**
+ * Кнопки одиночного уведомления покупателю: «снова в наличии» — «Купить»
+ * (открывает товар в чате). Раньше кнопка карточки терялась: уходил только текст.
+ */
+export function notificationButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
+  if (n.audience !== "buyer") return [];
+  if (n.kind === "waitlist_back") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    if (!productId) return [];
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    return backInStockCard({ title, productId, lang }).buttons.filter((b) =>
+      b.data.startsWith("open:"),
+    );
+  }
+  return [];
+}
 
 /** Одна строка уведомления на языке адресата; null — вид неизвестен. */
 export function notificationLine(n: QueuedNotification, lang: SellerLang): string | null {
@@ -174,9 +113,40 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       `${(Number(n.params.due_minor ?? 0) / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
     return no ? T.payRemind[lang].replace("{no}", no).replace("{due}", due) : null;
   }
+  if (n.kind === "giveaway_won") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    if (!title) return null;
+    const prize = typeof n.params.prize === "string" ? n.params.prize : "";
+    const won = T.giveawayWon[lang].replace("{title}", title).replace("{prize}", prize);
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    if (!code) return won;
+    const until =
+      typeof n.params.until === "string"
+        ? new Date(n.params.until).toLocaleDateString(LOCALE[lang])
+        : "";
+    return `${won}\n${T.giveawayCode[lang]
+      .replace("{code}", code)
+      .replace("{percent}", String(n.params.percent ?? ""))
+      .replace("{until}", until)}`;
+  }
+  if (n.kind === "referral_reward") {
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    if (!code) return null;
+    return T.referralReward[lang]
+      .replace("{code}", code)
+      .replace("{percent}", String(n.params.percent ?? ""));
+  }
+  if (n.kind === "certificate") {
+    // Выдан сертификат об окончании курса (101, 18.1): покупателю — имя и курс.
+    const holder = typeof n.params.holder === "string" ? n.params.holder.trim() : "";
+    const title = typeof n.params.title === "string" ? n.params.title.trim() : "";
+    if (!holder || !title) return null;
+    return T.certificate[lang].replace("{title}", title).replace("{holder}", holder);
+  }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
-    return text ? `${T.sellerSays[lang]}: ${text}` : null;
+    // Номер заказа в начале (099, 16.3): с двумя заказами покупатель видит, о каком речь.
+    return text ? `${T.sellerSays[lang]}${orderNo}: ${text}` : null;
   }
   if (n.kind === "tracking") {
     const t = trackingOf(n.params);
@@ -195,6 +165,10 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   }
   const card = kind ? CASE_CARDS[kind] : undefined;
   if (!card) return null;
+  if (what === "case_opened" && n.params.reason === "window_closed") return T.windowClosed[lang];
+  if (what === "case_opened" && n.params.reason === "notify_undelivered")
+    return T.undelivered[lang];
+  if (what === "case_opened" && n.params.reason === "offer_not_sent") return T.offerNotSent[lang];
   if (what === "case_opened") return `${card.title[lang]}${orderNo}`;
   if (what === "case_reminder") return `${T.reminder[lang]}: ${card.title[lang]}${orderNo}`;
   if (what === "case_escalated") return `${T.escalated[lang]}: ${card.title[lang]}${orderNo}`;
@@ -284,6 +258,7 @@ export async function runNotifications(
     const target = await deps.resolve(first);
     if (!target) {
       await finishAll(group, "failed", "некуда отправить");
+      await undelivered(deps.db, group, "no_address");
       continue;
     }
     const lines = group
@@ -291,15 +266,18 @@ export async function runNotifications(
       .filter((l): l is string => l !== null);
     if (!lines.length) {
       await finishAll(group, "failed", `неизвестный вид: ${first.kind}`);
+      await undelivered(deps.db, group, "no_text");
       report.skipped += group.length;
       continue;
     }
     const url = first.audience === "seller" ? deps.panelUrl(first.botId) : null;
     let outcome: SendOutcome;
     try {
+      const buttons = group.length === 1 ? notificationButtons(first, target.lang) : [];
       outcome = await target.send(
         message(lines, target.lang, first, url),
         AbortSignal.timeout(perSend),
+        ...(buttons.length ? [buttons] : []),
       );
     } catch {
       outcome = "unknown";
@@ -307,4 +285,29 @@ export async function runNotifications(
     await finishAll(group, outcome, outcome === "sent" ? undefined : `отправка: ${outcome}`);
   }
   return report;
+}
+
+/**
+ * Покупателю уведомление не ушло (нет канала связи или текст не собрался):
+ * раньше это была тишина и для покупателя, и для продавца (разбор 16.2). Теперь
+ * продавцу дело «напишите сами», одно на уведомление. Закрытое окно Instagram
+ * дело уже открыло само (resolve) с тем же ключом — второго дела нет. Сбой дела —
+ * в журнал, не повод ронять очередь.
+ */
+async function undelivered(db: V4Db, group: QueuedNotification[], why: "no_address" | "no_text") {
+  for (const n of group) {
+    if (n.audience !== "buyer") continue;
+    const buyerId = typeof n.params.buyer_id === "string" ? n.params.buyer_id : null;
+    if (!buyerId) continue;
+    const opened = await openCase(db, {
+      botId: n.botId,
+      kind: "seller_request",
+      dedupeKey: `undelivered:n${n.id}`,
+      by: "notify",
+      buyerId,
+      ...(n.orderId ? { orderId: n.orderId } : {}),
+      detail: { reason: "notify_undelivered", why, notification: n.kind },
+    }).catch((e: unknown) => ({ ok: false as const, code: String(e) }));
+    if (!opened.ok) console.error(`[v4:notify] дело «не ушло» не открылось: ${opened.code}`);
+  }
 }

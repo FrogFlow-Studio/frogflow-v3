@@ -9,7 +9,7 @@
  */
 import type { Json } from "@/core/db-types";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { inChunks } from "@/lib/in-chunks";
 import { getSetting, setSetting } from "@/core/settings/settings";
 import {
@@ -50,6 +50,7 @@ import {
   type MatchMode,
 } from "@/core/instagram/comment-rules";
 import {
+  isEducationalZernioProfile,
   listConversationMessages,
   normalizeDmButtons,
   sendInboxMessage,
@@ -58,6 +59,7 @@ import {
 } from "./api.server";
 import type { ZernioInboxMessage } from "./inbox-types";
 import { ZernioApiError, classifyZernioFailure } from "./errors";
+import { ReadBudgetSpent, meteredAutomationApi, type ZernioReadMeter } from "./read-meter";
 import { serverFailure } from "@/lib/server-failure";
 import { fill, type UserErrorVars } from "@/core/i18n/user-error";
 import { toJson } from "@/core/json";
@@ -152,6 +154,8 @@ export type AutomationApi = {
     postId: string,
     accountId: string,
     shouldStop?: () => boolean,
+    /** Перед каждой страницей после первой (темп запросов, см. read-meter). */
+    beforePage?: () => Promise<void>,
   ) => Promise<InstagramComment[]>;
   privateReply: (
     postId: string,
@@ -181,101 +185,119 @@ export class CommentsStopped extends Error {
   }
 }
 
-export const liveAutomationApi: AutomationApi = {
-  list: async (profileId) => {
-    const r = await zernioRequest<{ automations?: CommentAutomation[] }>("/comment-automations", {
-      query: profileId ? { profileId } : undefined,
-    });
-    return r.automations ?? [];
-  },
-  create: async (body) => {
-    const r = await zernioRequest<{
-      success?: boolean;
-      automation?: CommentAutomation;
-      error?: string;
-    }>("/comment-automations", { method: "POST", body });
-    if (r.success === false || !r.automation)
-      throw new Error(r.error || "Zernio не создал правило");
-    return r.automation;
-  },
-  update: async (id, body) => {
-    const r = await zernioRequest<{
-      success?: boolean;
-      automation?: CommentAutomation;
-      error?: string;
-    }>(`/comment-automations/${encodeURIComponent(id)}`, { method: "PATCH", body });
-    if (r.success === false) throw new Error(r.error || "Zernio не обновил правило");
-    return r.automation ?? ({ id } as CommentAutomation);
-  },
-  remove: async (id) => {
-    await zernioRequest(`/comment-automations/${encodeURIComponent(id)}`, { method: "DELETE" });
-  },
-  logs: async (id, opts) => {
-    const query: Record<string, string> = {};
-    if (opts.limit) query.limit = String(opts.limit);
-    if (opts.skip) query.skip = String(opts.skip);
-    if (opts.status) query.status = opts.status;
-    const r = await zernioRequest<{ logs?: AutomationLog[] }>(
-      `/comment-automations/${encodeURIComponent(id)}/logs`,
-      Object.keys(query).length ? { query } : {},
-    );
-    return r.logs ?? [];
-  },
-  // GET /inbox/comments/{postId}: accountId — строго query; явный limit не
-  // передаём (Instagram отвечал Platform error: 100); ходим по cursor.
-  comments: async (postId, accountId, shouldStop) => {
-    const all: InstagramComment[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < COMMENTS_MAX_PAGES; page++) {
-      if (page > 0 && shouldStop?.()) throw new CommentsStopped();
-      const query: Record<string, string> = { accountId };
-      if (cursor) query.cursor = cursor;
-      const r = await zernioRequest<{
-        comments?: InstagramComment[];
-        pagination?: { hasMore?: boolean; cursor?: string };
-      }>(`/inbox/comments/${encodeURIComponent(postId)}`, { query, timeoutMs: 20_000 });
-      all.push(...(r.comments ?? []));
-      if (r.pagination?.hasMore !== true || !r.pagination.cursor) break;
-      cursor = r.pagination.cursor;
-    }
-    return all;
-  },
-  // Zernio отклоняет buttons: [] — поле либо не передаём, либо с кнопкой.
-  privateReply: async (postId, commentId, accountId, message, buttons) => {
-    const body: Record<string, unknown> = { accountId, message };
-    const b = normalizeDmButtons(buttons as DmButton[]);
-    if (b.length) body.buttons = b;
-    try {
-      await zernioRequest(
-        `/inbox/comments/${encodeURIComponent(postId)}/${encodeURIComponent(commentId)}/private-reply`,
-        { method: "POST", body, idempotencyKey: `catchup-reply:${postId}:${commentId}` },
-      );
-      return { ok: true };
-    } catch (e) {
-      const limited = rateLimitOf(e);
-      return {
-        ok: false,
-        error: explainInstagramPrivateReplyError(e instanceof Error ? e.message : String(e)),
-        ...(limited !== null ? { rateLimitedSec: limited } : {}),
-      };
-    }
-  },
-  // Тот же путь без commentId — публикация НОВОГО комментария, поэтому commentId обязателен.
-  publicReply: async (postId, commentId, accountId, message) => {
-    try {
-      await zernioRequest(`/inbox/comments/${encodeURIComponent(postId)}`, {
-        method: "POST",
-        body: { accountId, message, commentId },
-        idempotencyKey: `catchup-public-reply:${postId}:${commentId}`,
+export function makeAutomationApi(routingProfileId?: string): AutomationApi {
+  return {
+    list: async (profileId) => {
+      const r = await zernioRequest<{ automations?: CommentAutomation[] }>("/comment-automations", {
+        query: profileId ? { profileId } : undefined,
+        routingProfileId,
       });
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
-    }
-  },
-  inbox: sendInboxMessage,
-  tail: listConversationMessages,
-};
+      return r.automations ?? [];
+    },
+    create: async (body) => {
+      const r = await zernioRequest<{
+        success?: boolean;
+        automation?: CommentAutomation;
+        error?: string;
+      }>("/comment-automations", { method: "POST", body, routingProfileId });
+      if (r.success === false || !r.automation)
+        throw new Error(r.error || "Zernio не создал правило");
+      return r.automation;
+    },
+    update: async (id, body) => {
+      const r = await zernioRequest<{
+        success?: boolean;
+        automation?: CommentAutomation;
+        error?: string;
+      }>(`/comment-automations/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body,
+        routingProfileId,
+      });
+      if (r.success === false) throw new Error(r.error || "Zernio не обновил правило");
+      return r.automation ?? ({ id } as CommentAutomation);
+    },
+    remove: async (id) => {
+      await zernioRequest(`/comment-automations/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        routingProfileId,
+      });
+    },
+    logs: async (id, opts) => {
+      const query: Record<string, string> = {};
+      if (opts.limit) query.limit = String(opts.limit);
+      if (opts.skip) query.skip = String(opts.skip);
+      if (opts.status) query.status = opts.status;
+      const r = await zernioRequest<{ logs?: AutomationLog[] }>(
+        `/comment-automations/${encodeURIComponent(id)}/logs`,
+        { query: Object.keys(query).length ? query : undefined, routingProfileId },
+      );
+      return r.logs ?? [];
+    },
+    // GET /inbox/comments/{postId}: accountId — строго query; явный limit не
+    // передаём (Instagram отвечал Platform error: 100); ходим по cursor.
+    comments: async (postId, accountId, shouldStop, beforePage) => {
+      const all: InstagramComment[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < COMMENTS_MAX_PAGES; page++) {
+        if (page > 0 && shouldStop?.()) throw new CommentsStopped();
+        if (page > 0) await beforePage?.();
+        const query: Record<string, string> = { accountId };
+        if (cursor) query.cursor = cursor;
+        const r = await zernioRequest<{
+          comments?: InstagramComment[];
+          pagination?: { hasMore?: boolean; cursor?: string };
+        }>(`/inbox/comments/${encodeURIComponent(postId)}`, { query, timeoutMs: 20_000 });
+        all.push(...(r.comments ?? []));
+        if (r.pagination?.hasMore !== true || !r.pagination.cursor) break;
+        cursor = r.pagination.cursor;
+      }
+      return all;
+    },
+    // Zernio отклоняет buttons: [] — поле либо не передаём, либо с кнопкой.
+    privateReply: async (postId, commentId, accountId, message, buttons) => {
+      const body: Record<string, unknown> = { accountId, message };
+      const b = normalizeDmButtons(buttons as DmButton[]);
+      if (b.length) body.buttons = b;
+      try {
+        await zernioRequest(
+          `/inbox/comments/${encodeURIComponent(postId)}/${encodeURIComponent(commentId)}/private-reply`,
+          { method: "POST", body, idempotencyKey: `catchup-reply:${postId}:${commentId}` },
+        );
+        return { ok: true };
+      } catch (e) {
+        const limited = rateLimitOf(e);
+        return {
+          ok: false,
+          error: explainInstagramPrivateReplyError(e instanceof Error ? e.message : String(e)),
+          ...(limited !== null ? { rateLimitedSec: limited } : {}),
+        };
+      }
+    },
+    // Тот же путь без commentId — публикация НОВОГО комментария, поэтому commentId обязателен.
+    publicReply: async (postId, commentId, accountId, message) => {
+      try {
+        await zernioRequest(`/inbox/comments/${encodeURIComponent(postId)}`, {
+          method: "POST",
+          body: { accountId, message, commentId },
+          idempotencyKey: `catchup-public-reply:${postId}:${commentId}`,
+        });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    inbox: sendInboxMessage,
+    tail: listConversationMessages,
+  };
+}
+
+export const liveAutomationApi = makeAutomationApi();
+
+export function automationApiFor(ctx: TenantContext): AutomationApi {
+  const profileId = ctx.tenant.settings.zernio?.profile_id;
+  return isEducationalZernioProfile(profileId) ? makeAutomationApi(profileId) : liveAutomationApi;
+}
 
 /* ── мета правил в app_settings ──────────────────────────────────────── */
 
@@ -332,7 +354,7 @@ export function instagramAccounts(ctx: TenantContext) {
 /** Правила клиента: по его профилю Zernio, и только по его аккаунтам. */
 export async function listAutomations(
   ctx: TenantContext,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<CommentAutomation[]> {
   const z = ctx.tenant.settings.zernio;
   if (!z?.profile_id && !z?.accounts?.length && !z?.account_ids?.length) return [];
@@ -380,7 +402,8 @@ async function upgradeLegacyButtons(
   meta: Record<string, AutomationMeta>,
   api: AutomationApi,
 ): Promise<void> {
-  if (!servedByV2(ctx.tenant)) return;
+  // Правила Zernio — и у магазина v4: comment-to-DM v4 шлёт автоматизация Zernio (решение Якова 06.12).
+  if (!servedHere(ctx.tenant)) return;
   for (const a of rules) {
     const id = automationId(a);
     if (!id || a.trigger === "story_reply" || !a.buttons?.length) continue;
@@ -429,7 +452,8 @@ async function upgradeReplyPrompt(
   meta: Record<string, AutomationMeta>,
   api: AutomationApi,
 ): Promise<void> {
-  if (!servedByV2(ctx.tenant)) return;
+  // Правила Zernio — и у магазина v4: comment-to-DM v4 шлёт автоматизация Zernio (решение Якова 06.12).
+  if (!servedHere(ctx.tenant)) return;
   const legacy: readonly string[] = LEGACY_REPLY_PROMPTS;
   for (const a of rules) {
     const id = automationId(a);
@@ -480,7 +504,8 @@ async function upgradeRepeatPolicy(
   api: AutomationApi,
   now: () => Date = () => new Date(),
 ): Promise<void> {
-  if (!servedByV2(ctx.tenant)) return;
+  // Правила Zernio — и у магазина v4: comment-to-DM v4 шлёт автоматизация Zernio (решение Якова 06.12).
+  if (!servedHere(ctx.tenant)) return;
   for (const a of rules) {
     const id = automationId(a);
     if (!id || a.trigger === "story_reply" || repeatPolicyOk(a.repeatPolicy)) continue;
@@ -537,7 +562,7 @@ const POST_TAKEN_TEXT =
 export async function saveAutomation(
   ctx: TenantContext,
   input: SaveAutomationInput,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<
   { ok: true; id: string } | { ok: false; error: string; key?: string; vars?: UserErrorVars }
 > {
@@ -674,7 +699,7 @@ async function ownedAutomation(
 export async function deleteAutomation(
   ctx: TenantContext,
   id: string,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<boolean> {
   if (!(await ownedAutomation(ctx, id, api))) return false;
   await api.remove(id);
@@ -686,7 +711,7 @@ export async function toggleAutomation(
   ctx: TenantContext,
   id: string,
   isActive: boolean,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<boolean> {
   if (!(await ownedAutomation(ctx, id, api))) return false;
   await api.update(id, { isActive });
@@ -697,7 +722,7 @@ export async function automationLogs(
   ctx: TenantContext,
   id: string,
   opts: { limit?: number; skip?: number; onlyFailed?: boolean },
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<AutomationLog[]> {
   if (!(await ownedAutomation(ctx, id, api))) return [];
   return api.logs(id, {
@@ -862,7 +887,7 @@ export async function listPostComments(
   ctx: TenantContext,
   postId: string,
   accountId: string,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
 ): Promise<{ comments: AnnotatedComment[]; automation: CommentAutomation | null }> {
   if (!ownsZernioAccount(ctx, accountId)) return { comments: [], automation: null };
   const [comments, automations] = await Promise.all([
@@ -973,6 +998,8 @@ export type FallbackResult = {
   rateLimitedSec?: number;
   /** Бюджет времени кончился: правил, отложенных на следующий запуск. */
   deferred?: number;
+  /** Чтения Zernio на этот запуск кончились (read-meter): остальным клиентам — в следующий раз. */
+  readBudgetSpent?: true;
 };
 
 /** Откуда начать обход правил: id правила, до которого не дошли в прошлый раз (app_settings, маленькое поле). */
@@ -1025,17 +1052,21 @@ export function automationFreshness(a: CommentAutomation): number {
 
 export async function runCommentDmFallback(
   ctx: TenantContext,
-  api: AutomationApi = liveAutomationApi,
+  api: AutomationApi = automationApiFor(ctx),
   now = new Date(),
   /** Бюджет времени крона: правила, до которых не дошли, ждут следующего запуска (по кругу). */
   spent: () => boolean = () => false,
+  /** Темп и лимит запросов к Zernio за запуск (read-meter); общий на всех клиентов крона. */
+  meter: ZernioReadMeter | null = null,
 ): Promise<FallbackResult> {
   const result: FallbackResult = { automationsChecked: 0, commentsChecked: 0, sent: 0, failed: 0 };
   if (!ctx.tenant.modules.instagram) return result;
+  if (meter) api = meteredAutomationApi(api, meter);
   let all: CommentAutomation[];
   try {
     all = await listAutomations(ctx, api);
   } catch (e) {
+    if (e instanceof ReadBudgetSpent) return { ...result, readBudgetSpent: true };
     const limited = rateLimitOf(e);
     if (limited === null) throw e;
     return { ...result, rateLimitedSec: limited };
@@ -1073,6 +1104,13 @@ export async function runCommentDmFallback(
     const postId = automation.platformPostId!;
     if (i >= MAX_AUTOMATIONS_PER_RUN || spent()) {
       result.deferred = perPost.length - i;
+      await saveCursor(autoId);
+      return result;
+    }
+    // Правилу нужно минимум два чтения (комментарии и логи): нет — ждёт следующего запуска.
+    if (meter && meter.readsLeft() < 2) {
+      result.deferred = perPost.length - i;
+      result.readBudgetSpent = true;
       await saveCursor(autoId);
       return result;
     }
@@ -1179,6 +1217,10 @@ export async function runCommentDmFallback(
         )
           continue;
         if (commentAgeVerdict(comment.createdTime ?? "", now) !== "eligible") continue;
+        // Комментарий старше самого правила: Zernio по нему не отвечал и не мог,
+        // его логи пусты. 05.12 перенос правил AATeach в общий Zernio (новые id)
+        // так поднял 136 запасных отправок по старым комментариям и выбрал лимит ключа.
+        if (Date.parse(comment.createdTime ?? "") < automationFreshness(automation)) continue;
         if (commentPrivateReplyBlockReason(comment, now)) continue;
         // Комментарий старше прочитанных логов: был ли он обработан — не знаем.
         if (!commentCoveredByLogs(comment.createdTime ?? "", coverage)) continue;
@@ -1399,6 +1441,14 @@ export async function runCommentDmFallback(
         await saveCursor(autoId);
         return { ...result, rateLimitedSec: limited, deferred: perPost.length - i };
       }
+      if (e instanceof ReadBudgetSpent) {
+        // Чтения кончились посреди правила. Не первое в запуске — продолжим с него;
+        // первое — ему не хватает целого запуска, иначе очередь встанет на нём навсегда.
+        await saveCursor(result.automationsChecked > 1 ? autoId : nextId);
+        result.deferred = perPost.length - i;
+        result.readBudgetSpent = true;
+        return result;
+      }
       if (e instanceof CommentsStopped) {
         // Список комментариев большой и не уложился: правило пропускаем, остальным даём очередь.
         await saveCursor(nextId);
@@ -1415,7 +1465,7 @@ export async function runCommentDmFallback(
 }
 
 /** Секунды ожидания, если это 429 / лимит Zernio (Retry-After, иначе 60); иначе null. */
-function rateLimitOf(e: unknown): number | null {
+export function rateLimitOf(e: unknown): number | null {
   if (!(e instanceof ZernioApiError)) return null;
   // Только лимит на весь ключ (429): лимит одного получателя (131056) остальным не мешает.
   if (e.failure.status !== 429 || classifyZernioFailure(e.failure) !== "rate_limited") return null;

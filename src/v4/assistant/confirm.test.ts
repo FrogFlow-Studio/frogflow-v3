@@ -26,6 +26,8 @@ function input(
     role: "owner",
     channel: "telegram",
     lang: "ru",
+    // Модули тарифа, нужные действиям этих тестов (промокоды, рассылка); курсов нет.
+    modules: { coupons: true, broadcasts: true },
     ...over,
   };
 }
@@ -76,7 +78,13 @@ describe("подтверждение «Да»", () => {
   it("4 случая помечены; читать реквизиты может наблюдатель, менять — нет", () => {
     const confirm = ASSISTANT_ACTIONS.filter((a) => a.confirm).map((a) => a.name);
     // Рассылка многим: broadcast и remind_unpaid (напоминание об оплате всем неоплаченным).
-    expect(confirm.sort()).toEqual(["broadcast", "remind_unpaid", "save_payment_method"]);
+    // Удаление: forget_buyer (обезличить покупателя, не откатывается). Реквизиты: save_payment_method.
+    expect(confirm.sort()).toEqual([
+      "broadcast",
+      "forget_buyer",
+      "remind_unpaid",
+      "save_payment_method",
+    ]);
     const viewer = actionsFor("viewer").map((a) => a.name);
     expect(viewer).toContain("list_payment_methods");
     expect(viewer).not.toContain("save_payment_method");
@@ -196,5 +204,34 @@ describe("подтверждение «Да»", () => {
     expect(r.kind === "reply" && r.confirm).toBeFalsy();
     const open = await pg.query("select 1 from v4.assistant_pending where actor = 'admin:view'");
     expect(open.rows).toEqual([]);
+  });
+
+  it("кнопка под старым предложением не подтверждает новое (21.8, 098)", async () => {
+    const actor = "tg:5021";
+    const before = (await methods()).length;
+    const first = await runAssistant(input({ model: proposeCard(), actor, text: "Добавь карту" }));
+    const second = await runAssistant(input({ model: proposeCard(), actor, text: "Нет, другую" }));
+    if (first.kind !== "reply" || second.kind !== "reply") throw new Error("нет ответа");
+    const oldId = first.confirm?.id;
+    const newId = second.confirm?.id;
+    expect(oldId).toBeGreaterThan(0);
+    expect(newId).toBeGreaterThan(oldId!);
+
+    const stale = await runAssistant(
+      input({ model: scriptedAgentModel([]), actor, text: "yes", proposalId: oldId! }),
+    );
+    expect(stale).toMatchObject({ kind: "reply", text: expect.stringContaining("неактуально") });
+    expect(await methods()).toHaveLength(before);
+    const open = await pg.query<{ id: number }>(
+      "select id::int from v4.assistant_pending where actor = $1 and decided_at is null",
+      [actor],
+    );
+    expect(open.rows).toEqual([{ id: newId }]);
+
+    const done = await runAssistant(
+      input({ model: scriptedAgentModel([]), actor, text: "yes", proposalId: newId! }),
+    );
+    expect(done).toMatchObject({ kind: "reply", text: expect.stringContaining("Готово") });
+    expect(await methods()).toHaveLength(before + 1);
   });
 });

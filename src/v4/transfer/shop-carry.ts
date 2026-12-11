@@ -1,6 +1,6 @@
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
-import { createPromo } from "../core/promo";
+import { createPromo, PROMO_CODE_RE } from "../core/promo";
 
 /**
  * Вторая опись переноса. Склад, VIP и живые промокоды пишутся в v4. Открытые заказы, скидки,
@@ -54,15 +54,14 @@ export type V3Promo = {
   oncePerBuyer: boolean;
 };
 
-const PROMO_CODE = /^[A-Z0-9_-]{3,32}$/;
-
 /** Почему код v3 не переносится; null — переносится. */
 export function promoSkip(p: V3Promo, now: Date): string | null {
   const code = p.code.trim().toUpperCase();
   if (!p.isActive) return "выключен в v3";
   if (p.validUntil && Date.parse(p.validUntil) <= now.getTime()) return "срок истёк";
   if (p.maxUses !== null && p.usedCount >= p.maxUses) return "использования исчерпаны";
-  if (!PROMO_CODE.test(code)) return "код не подходит v4: латиница, цифры, _ и -, 3–32 знака";
+  if (!PROMO_CODE_RE.test(code))
+    return "код не подходит v4: буквы, цифры, _ и -, 3–32 знака, без пробелов";
   if (p.type !== "percent" && p.type !== "fixed") return `неизвестный вид скидки ${p.type}`;
   if (!Number.isFinite(p.value) || p.value <= 0) return "скидка не больше нуля";
   if (p.type === "percent" && p.value > 100) return "скидка больше 100 %";

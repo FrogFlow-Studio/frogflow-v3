@@ -12,8 +12,6 @@ import {
   advanceFulfillment,
   completeLesson,
   cutoverDecision,
-  enqueueBroadcast,
-  enterGiveaway,
   joinWaitlist,
   listProducts,
   marketProducts,
@@ -32,7 +30,6 @@ import {
 } from "./platform";
 
 const A = "aaaaaaaa-0000-4000-8000-0000000000a1";
-const GIVEAWAY = "cccccccc-0000-4000-8000-0000000000c3";
 
 let pg: PGlite;
 const svc = () => pgliteV4(pg);
@@ -144,7 +141,8 @@ describe("покупка, склад, школа, площадка и предп
     });
     expect(again.ok).toBe(false);
     if (again.ok) return;
-    expect(again.code).toBe("stock_negative");
+    // Нет остатка и нет предзаказа — «закончился» (106), заказа нет.
+    expect(again.code).toBe("sold_out");
     const cases = await pg.query<{ n: string }>(
       "select count(*)::text n from v4.cases where bot_id = $1 and kind = 'stock_low' and status = 'open'",
       [A],
@@ -215,26 +213,9 @@ describe("покупка, склад, школа, площадка и предп
     if (!listed.ok) throw new Error(listed.code);
     const found = await marketProducts(svc(), "Курс");
     expect(found.some((p) => p.productId === course.value)).toBe(true);
-    expect(await enterGiveaway(svc(), { botId: A, giveawayId: GIVEAWAY, buyerId })).toBe(true);
-    expect(await enterGiveaway(svc(), { botId: A, giveawayId: GIVEAWAY, buyerId })).toBe(false);
     const wait = await joinWaitlist(svc(), { botId: A, productId: course.value, buyerId });
     if (!wait.ok) throw new Error(wait.code);
     expect(wait.value).toBe(true);
-    const broadcast = await enqueueBroadcast(svc(), {
-      botId: A,
-      dedupeKey: "week",
-      text: "привет",
-      by: "seller",
-    });
-    const repeat = await enqueueBroadcast(svc(), {
-      botId: A,
-      dedupeKey: "week",
-      text: "привет",
-      by: "seller",
-    });
-    if (!broadcast.ok || !repeat.ok) throw new Error("broadcast");
-    expect(broadcast.value).toBe(true);
-    expect(repeat.value).toBe(false);
   });
 
   it("счёт платформы пишется в книгу billing один раз", async () => {

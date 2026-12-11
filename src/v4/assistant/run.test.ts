@@ -30,6 +30,8 @@ function input(
     role: "owner",
     channel: "telegram",
     lang: "ru",
+    // Модули тарифа, нужные действиям этих тестов (промокоды, рассылка); курсов нет.
+    modules: { coupons: true, broadcasts: true },
     ...over,
   };
 }
@@ -125,6 +127,26 @@ describe("помощник продавца", () => {
         result: "ok",
       },
     ]);
+  });
+
+  it("без модуля «Скидки и промокоды» помощник код не создаёт: module_off, в базе пусто", async () => {
+    const model = scriptedAgentModel([
+      {
+        toolCalls: [
+          {
+            id: "m1",
+            name: "create_promo",
+            input: { code: "nomod10", kind: "percent", value: 10 },
+          },
+        ],
+      },
+      { text: "Не вышло." },
+    ]);
+    const r = await runAssistant(input({ model, modules: {}, text: "Сделай промокод nomod10" }));
+    expect(r).toMatchObject({ kind: "reply", actions: [{ name: "create_promo", ok: false }] });
+    expect((await listPromos(pgliteV4(pg, { botId: A }), A)).map((p) => p.code)).not.toContain(
+      "NOMOD10",
+    );
   });
 
   it("выключить промокод: в журнале «было» — включён", async () => {

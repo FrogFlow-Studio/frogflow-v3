@@ -7,17 +7,10 @@
 
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { listProducts, touchBuyer } from "../core/platform";
+import { listProducts, productStock, touchBuyer } from "../core/platform";
 import { createOffer } from "../seller/offers";
 import { catalogCard, deliverPlan, productCard, type CardChannel, type Delivery } from "./card";
-import {
-  claimFunnelSend,
-  listFunnels,
-  stepAction,
-  waitAfterCard,
-  type Funnel,
-  type TriggerKind,
-} from "./funnel";
+import { claimFunnelSend, listFunnels, walkFunnel, type Funnel, type TriggerKind } from "./funnel";
 
 export type FunnelStart = {
   /** false — это не пуск воронки (комментарий остаётся прежним путём). */
@@ -40,12 +33,38 @@ function word(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
 
-function match(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | null {
+/** Фраза длиннее — это вопрос, а не команда: слово воронки внутри неё не ищем. */
+const KEYWORD_PHRASE_MAX = 6;
+
+function tokens(text: string): string[] {
+  return text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+/** Слова `run` идут подряд среди слов `said`. */
+function containsRun(said: string[], run: string[]): boolean {
+  if (!run.length || run.length > said.length) return false;
+  for (let i = 0; i + run.length <= said.length; i++)
+    if (run.every((t, j) => said[i + j] === t)) return true;
+  return false;
+}
+
+export function matchFunnel(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | null {
   if (kind === "comment") return null;
   if (kind === "start") return funnels.find((f) => f.triggerKind === "start") ?? null;
   if (kind === "keyword") {
     const w = word(value);
-    return funnels.find((f) => f.triggerKind === "keyword" && word(f.triggerValue) === w) ?? null;
+    const keyed = funnels.filter((f) => f.triggerKind === "keyword" && word(f.triggerValue));
+    const exact = keyed.find((f) => word(f.triggerValue) === w);
+    if (exact) return exact;
+    // «хочу прайс» включает воронку «прайс» (разбор 15.3): слово воронки целиком
+    // среди слов короткой фразы. Длинный вопрос воронку не перехватывает. Из
+    // нескольких подходящих — самое длинное слово.
+    const said = tokens(w);
+    if (!said.length || said.length > KEYWORD_PHRASE_MAX) return null;
+    const hits = keyed
+      .filter((f) => containsRun(said, tokens(word(f.triggerValue))))
+      .sort((a, b) => b.triggerValue.length - a.triggerValue.length);
+    return hits[0] ?? null;
   }
   if (kind === "button")
     return funnels.find((f) => f.triggerKind === "button" && f.triggerValue === value) ?? null;
@@ -123,6 +142,7 @@ async function shopCard(
   });
   if (!made.ok) return null;
   const item = made.offer.items[0];
+  const stock = await productStock(db, input.botId, input.productId);
   return {
     offerId: made.offer.offerId,
     delivery: deliverPlan(
@@ -134,6 +154,7 @@ async function shopCard(
         offerId: made.offer.offerId,
         productId: input.productId,
         lang: input.lang,
+        ...(stock ? { stock } : {}),
       }),
       input.messageId,
     ),
@@ -167,32 +188,40 @@ export async function startFunnel(
   const funnels = await listFunnels(db, input.botId);
   const funnel = input.funnelId
     ? (funnels.find((f) => f.id === input.funnelId && f.triggerKind === input.triggerKind) ?? null)
-    : match(funnels, input.triggerKind, value);
+    : matchFunnel(funnels, input.triggerKind, value);
   const lang = input.lang ?? "ru";
   const messageId = input.messageId ?? null;
-  if (!funnel) {
-    if (input.triggerKind !== "start") return none;
-    const card = await shopCard(db, {
-      botId: input.botId,
-      channel: input.channel,
-      chatId: input.chatId,
-      lang,
-      messageId,
-      productId: "",
-    });
-    return { taken: true, repeat: false, delivery: card?.delivery ?? null, offerId: null };
-  }
+  // Воронки на /start нет — каталог рисует ход магазина (catalog в shopTurn): там
+  // локальные названия, страница и отметка списка, по которой в Direct читается номер (9.1).
+  if (!funnel) return none;
   const closed =
     (input.channel === "instagram" || input.channel === "whatsapp") && !input.windowOpen;
-  const action = stepAction({
-    steps: funnel.steps,
-    index: 0,
-    startedAt: new Date(),
-    now: new Date(),
-    channel: input.channel,
-    windowOpen: !closed,
-  });
-  if (action.type === "window") {
+  const walk = walkFunnel(funnel.steps, 0);
+  const eventId = input.eventId ?? input.chatId;
+  const productId = walk.productId ?? (input.triggerKind === "story" ? value : "");
+  // Шаг «дело продавцу» по пути к карточке: продавец узнаёт, покупатель идёт дальше (15.1).
+  if (walk.cases > 0) {
+    await openCase(db, {
+      botId: input.botId,
+      kind: "seller_request",
+      dedupeKey: `fc:${funnel.id.slice(0, 8)}:${input.chatId.slice(0, 32)}`,
+      by: "funnel",
+      detail: { reason: "funnel_case", funnel: funnel.name, channel: input.channel },
+    });
+  }
+  if (!productId) {
+    // Карточки сейчас нет: пауза до первой карточки — задание; ответ сейчас — обычный ход магазина.
+    if (!walk.next) return none;
+    const claimed = await claimFunnelSend(db, {
+      botId: input.botId,
+      funnelId: funnel.id,
+      externalRef: funnelClaimKey(input.triggerKind, funnel.id, eventId),
+    });
+    if (!claimed) return { taken: true, repeat: true, delivery: null, offerId: null };
+    await enqueueNext(db, input, funnel.id, lang, eventId, walk.next);
+    return { taken: true, repeat: false, delivery: null, offerId: null };
+  }
+  if (closed) {
     await openCase(db, {
       botId: input.botId,
       kind: "seller_request",
@@ -202,12 +231,6 @@ export async function startFunnel(
     });
     return { taken: true, repeat: false, delivery: null, offerId: null };
   }
-  const productId =
-    action.type === "card" && typeof action.step.payload.productId === "string"
-      ? action.step.payload.productId
-      : input.triggerKind === "story"
-        ? value
-        : "";
   const card = await shopCard(db, {
     botId: input.botId,
     channel: input.channel,
@@ -220,28 +243,36 @@ export async function startFunnel(
   const claimed = await claimFunnelSend(db, {
     botId: input.botId,
     funnelId: funnel.id,
-    externalRef: funnelClaimKey(input.triggerKind, funnel.id, input.eventId ?? input.chatId),
+    externalRef: funnelClaimKey(input.triggerKind, funnel.id, eventId),
   });
   if (!claimed) return { taken: true, repeat: true, delivery: null, offerId: null };
-  const eventId = input.eventId ?? input.chatId;
-  const wait = waitAfterCard(funnel);
-  if (wait) {
-    await db.call("enqueue_job", {
-      p_kind: "funnel_wait",
-      p_dedupe_key: `w:${funnel.id}:${eventId}`,
-      p_bot_id: input.botId,
-      p_payload: {
-        funnelId: funnel.id,
-        chatId: input.chatId,
-        channel: input.channel,
-        lang,
-        productId: wait.productId,
-        eventId,
-      },
-      p_run_at: new Date(Date.now() + wait.hours * 3_600_000).toISOString(),
-    });
-  }
+  if (walk.next) await enqueueNext(db, input, funnel.id, lang, eventId, walk.next);
   return { taken: true, repeat: false, delivery: card.delivery, offerId: card.offerId };
+}
+
+/** Следующий шаг воронки — задание funnel_wait: через hours часов, с шага index. */
+async function enqueueNext(
+  db: V4Db,
+  input: { botId: string; channel: CardChannel; chatId: string },
+  funnelId: string,
+  lang: string,
+  eventId: string,
+  next: { hours: number; index: number },
+): Promise<void> {
+  await db.call("enqueue_job", {
+    p_kind: "funnel_wait",
+    p_dedupe_key: `w:${funnelId}:${eventId}:${next.index}`,
+    p_bot_id: input.botId,
+    p_payload: {
+      funnelId,
+      chatId: input.chatId,
+      channel: input.channel,
+      lang,
+      index: next.index,
+      eventId,
+    },
+    p_run_at: new Date(Date.now() + next.hours * 3_600_000).toISOString(),
+  });
 }
 
 export type WaitAddress = { conversationId: string | null; accountId: string | null };
@@ -264,12 +295,47 @@ export async function resumeWait(
     channel: CardChannel;
     chatId: string;
     lang: string;
-    productId: string;
+    /** Старое задание (до 15.1): готовый товар. Новое — шаг index. */
+    productId?: string;
+    index?: number;
     funnelId: string;
     eventId: string;
     now?: Date;
   },
 ): Promise<ResumedWait> {
+  let productId = input.productId ?? "";
+  let claimKey = `w:${input.funnelId}:${input.eventId}`;
+  let next: { hours: number; index: number } | null = null;
+  if (input.index != null) {
+    const funnel = (await listFunnels(db, input.botId)).find((f) => f.id === input.funnelId);
+    if (!funnel) return { kind: "none" };
+    const walk = walkFunnel(funnel.steps, input.index);
+    if (walk.cases > 0) {
+      await openCase(db, {
+        botId: input.botId,
+        kind: "seller_request",
+        dedupeKey: `fc:${funnel.id.slice(0, 8)}:${input.chatId.slice(0, 32)}`,
+        by: "funnel",
+        detail: { reason: "funnel_case", funnel: funnel.name, channel: input.channel },
+      });
+    }
+    claimKey = `w:${input.funnelId}:${input.eventId}:${input.index}`;
+    next = walk.next;
+    productId = walk.productId ?? "";
+    if (!productId) {
+      if (
+        next &&
+        (await claimFunnelSend(db, {
+          botId: input.botId,
+          funnelId: input.funnelId,
+          externalRef: claimKey,
+        }))
+      )
+        await enqueueNext(db, input, input.funnelId, input.lang, input.eventId, next);
+      return { kind: "none" };
+    }
+  }
+  if (!productId) return { kind: "none" };
   const row = (
     await db.call("chat_address", {
       p_bot_id: input.botId,
@@ -298,14 +364,15 @@ export async function resumeWait(
     chatId: input.chatId,
     lang: input.lang,
     messageId: null,
-    productId: input.productId,
+    productId,
   });
   if (!card) return { kind: "none" };
   const claimed = await claimFunnelSend(db, {
     botId: input.botId,
     funnelId: input.funnelId,
-    externalRef: `w:${input.funnelId}:${input.eventId}`,
+    externalRef: claimKey,
   });
   if (!claimed) return { kind: "repeat" };
+  if (next) await enqueueNext(db, input, input.funnelId, input.lang, input.eventId, next);
   return { kind: "card", delivery: card.delivery, address };
 }

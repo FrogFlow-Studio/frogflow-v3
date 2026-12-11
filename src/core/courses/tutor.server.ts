@@ -1,5 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/config/env";
 import { modelParams } from "@/core/ai/pure";
 import { updateSettingStamped } from "@/core/settings/settings";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -24,6 +22,7 @@ import {
   type TutorKind,
   type TutorRecord,
 } from "./tutor";
+import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /** Тайм-аут вызова модели: ученик ждёт на странице. */
 const TIMEOUT_MS = 25_000;
@@ -40,7 +39,7 @@ const anthropicModel =
   (apiKey: string): TutorModel =>
   async ({ system, prompt }) => {
     const { callUsd } = await import("@/core/consultant/engine.server");
-    const client = new Anthropic({ apiKey, maxRetries: 0, timeout: TIMEOUT_MS });
+    const client = aiClient({ apiKey, maxRetries: 0, timeout: TIMEOUT_MS });
     const r = await client.messages.create(
       {
         model: TUTOR_MODEL,
@@ -146,7 +145,7 @@ async function callTutor(
   model?: TutorModel,
 ): Promise<{ kind: TutorKind; a: string; answer: string }> {
   const none = { kind: "unavailable" as const, a: "", answer: "" };
-  const apiKey = env().ANTHROPIC_API_KEY?.trim();
+  const apiKey = platformAiKey();
   if (!model && (!apiKey || previewReadonly())) return none;
   const { aiReserve, aiSettle } = await import("@/core/ai/balance");
   const hold = await aiReserve(ctx, "tutor", TUTOR_RESERVE_USD);

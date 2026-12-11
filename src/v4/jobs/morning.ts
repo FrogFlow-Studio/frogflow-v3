@@ -61,7 +61,7 @@ const T = {
   open: {
     ru: "Открыть «Сегодня»",
     kk: "«Бүгін» ашу",
-    en: "Open «Today»",
+    en: "Open “Today”",
     uz: "«Bugun»ni ochish",
   },
 } satisfies Record<string, L>;

@@ -7,7 +7,7 @@ import { buildPaymentUrl } from "@/core/payments/robokassa";
 import { type Bot, send } from "./bot";
 import { sendManualInstructions } from "./checkout";
 import { starsDue } from "./payments";
-import { prodamusCopy, prodamusSum } from "../copy";
+import { prodamusCopy, prodamusHintText, prodamusSum } from "../copy";
 
 /** Кнопка «Оплатить …» под заказом: ссылка на кассу, счёт Stars или реквизиты. */
 export async function payButton(b: Bot, customer: Customer, data: string): Promise<void> {
@@ -141,7 +141,7 @@ export async function payButton(b: Bot, customer: Customer, data: string): Promi
   }
   if (kind === "pdm") {
     const { prodamusFor, prodamusOrderUrl } = await import("@/core/payments/payment");
-    const cfg = await prodamusFor(ctx, order.currency);
+    const cfg = await prodamusFor(ctx, order.currency, order.country_code ?? null);
     if (!cfg.ready) return;
     const username = ctx.tenant.settings.telegram?.username;
     const link = await prodamusOrderUrl(ctx, cfg, {
@@ -151,6 +151,7 @@ export async function payButton(b: Bot, customer: Customer, data: string): Promi
       currency: order.currency,
       back: username ? `https://t.me/${username}` : ctx.appUrl,
       email: order.customer_email,
+      items: (order.order_items ?? []).map((i) => i.name_snapshot),
     });
     if (!link) return;
     const { rubEquivalent, withRub } = await import("@/core/payments/rub-equivalent");
@@ -168,7 +169,8 @@ export async function payButton(b: Bot, customer: Customer, data: string): Promi
       pending_display_no: no,
     });
     const pc = prodamusCopy(b.m, link.currency, order.currency);
-    await send(b, `${b.m.manualTitleNew(no)}\n\n${b.m.amountToPay(sum)}\n\n${pc.hint}`, {
+    const hint = prodamusHintText(pc.hint, cfg.payHint);
+    await send(b, `${b.m.manualTitleNew(no)}\n\n${b.m.amountToPay(sum)}\n\n${hint}`, {
       reply_markup: { inline_keyboard: [[{ text: pc.btn, url: link.url }]] },
     });
     return;

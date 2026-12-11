@@ -27,11 +27,8 @@ export type OperatorDesk = {
   channel: DeskCase[];
   preflight: DeskShop[];
   delivery: DeskCase[];
+  /** Деньги по книгам и валютам: валюты не складываются, итога «в тенге» нет (23.4). */
   books: MoneyBook[];
-  /** Сумма книги платформы в KZT. Другие валюты остаются в books. */
-  billingMinor: number;
-  /** Сумма выручки магазина в KZT. Другие валюты остаются в books. */
-  salesMinor: number;
   confirmedInvoices: number;
   unpaidInvoices: number;
 };
@@ -63,10 +60,6 @@ function booksOf(raw: unknown): MoneyBook[] {
   });
 }
 
-function minorOf(books: MoneyBook[], book: MoneyBook["book"], currency: string): number {
-  return books.find((b) => b.book === book && b.currency === currency)?.minor ?? 0;
-}
-
 function shops(raw: unknown): DeskShop[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((r) => {
@@ -89,8 +82,6 @@ export function parseDesk(raw: Row): OperatorDesk {
     preflight: shops(raw.preflight),
     delivery: cases(raw.delivery),
     books: booksOf(raw.books),
-    billingMinor: minorOf(booksOf(raw.books), "billing", "KZT"),
-    salesMinor: minorOf(booksOf(raw.books), "sales", "KZT"),
     confirmedInvoices: Number(raw.confirmed_invoices ?? 0),
     unpaidInvoices: Number(raw.unpaid_invoices ?? 0),
   };

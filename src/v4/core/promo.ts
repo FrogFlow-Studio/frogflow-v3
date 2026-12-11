@@ -25,9 +25,12 @@ export type PromoApplied =
   | { ok: false; reason: PromoRefusal };
 
 /** Как код хранится: верхний регистр, без пробелов по краям; не по правилам — null. */
+/** Буквы кода (102, 24.2): латиница и кириллица (рус., каз., узб., кырг.), цифры, _ и -. */
+export const PROMO_CODE_RE = /^[A-Z0-9А-ЯЁӘҒҚҢӨҰҮҺІЎҲ_-]{3,32}$/u;
+
 export function normalizePromoCode(text: string): string | null {
   const code = text.trim().toUpperCase();
-  return /^[A-Z0-9_-]{3,32}$/.test(code) ? code : null;
+  return PROMO_CODE_RE.test(code) ? code : null;
 }
 
 export async function applyPromo(
@@ -96,7 +99,8 @@ export async function createPromo(
 ): Promise<{ ok: true; id: number } | { ok: false; reason: "bad" | "taken" }> {
   const rows = await db.call("create_promo", {
     p_bot_id: p.botId,
-    p_code: p.code,
+    // Верхний регистр — здесь: upper() базы кириллицу может не поднять (локаль C).
+    p_code: p.code.trim().toUpperCase(),
     p_kind: p.kind,
     p_value: Math.round(p.value),
     p_currency: p.currency,

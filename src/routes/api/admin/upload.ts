@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/admin/upload")({
         let ctx;
         try {
           // Загрузка — это изменение: роль «просмотр» файлы не кладёт.
-          ctx = await requireAdminRole("manager");
+          ctx = await requireAdminRole("manager", { v4: true });
         } catch {
           return new Response("unauthorized", { status: 401 });
         }

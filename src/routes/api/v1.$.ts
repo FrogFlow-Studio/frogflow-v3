@@ -13,7 +13,8 @@ import { pageAll } from "@/core/db/page";
  *                                 (только ключ с правом «write»; «read» — 403)
  *
  * Ключ — `Authorization: Bearer ffk_<bot_id>_<секрет>`, магазин берётся из
- * ключа. Клиент прежней платформы (servedByV2) и выключенный модуль — 404,
+ * ключа. Магазин на v4 — данные v4 (core/api/public-api-v4). Клиент прежней
+ * платформы (ни v2, ни v4) и выключенный модуль — 404,
  * неверный ключ — 401, больше 120 запросов в минуту — 429.
  */
 export const Route = createFileRoute("/api/v1/$")({
@@ -44,10 +45,11 @@ async function handle(request: Request, path: string): Promise<Response> {
   const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
   const tenant = await resolveTenant({ by: "id", value: key.botId });
   // Магазин прежней платформы для v2 невидим (servedByV2); без модуля API нет.
+  const servedBy = tenant?.settings.served_by;
   if (
     !tenant ||
     tenant.archived ||
-    tenant.settings.served_by !== "v2" ||
+    (servedBy !== "v2" && servedBy !== "v4") ||
     !tenant.modules.public_api
   )
     return fail(404, "not_found");
@@ -62,6 +64,21 @@ async function handle(request: Request, path: string): Promise<Response> {
 
   const parts = path.split("/").filter(Boolean);
   const method = request.method.toUpperCase();
+  if (servedBy === "v4") {
+    // Магазин на v4: данные — из схемы v4 (core/api/public-api-v4, решение 06.12).
+    try {
+      const [{ handleV4Api }, { postgrestV4Db }] = await Promise.all([
+        import("@/core/api/public-api-v4"),
+        import("@/v4/core/db"),
+      ]);
+      const db = postgrestV4Db(ctx.db);
+      const r = await handleV4Api(db, ctx.tenant.id, method, parts, new URL(request.url));
+      return json(r.body, r.status);
+    } catch (e) {
+      console.error(`[api:${ctx.tenant.id}] v4 ${method} /${path}`, e);
+      return fail(500, "internal_error");
+    }
+  }
   try {
     if (parts[0] === "orders" && method === "GET") {
       if (parts.length === 1) return await listOrders(ctx, new URL(request.url));

@@ -4,7 +4,8 @@ import { parkedAgentModel, scriptedAgentModel } from "../agent/model";
 import { openCase } from "../core/cases/cases";
 import { saveProduct } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
-import { adaptComment, adaptDirect, adaptTelegram, marketingOpen, zernioIntent } from "./adapt";
+import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
+import { marketingAllowed as marketingOpen } from "./inbound";
 import { buyFromChannel } from "./buyer";
 
 const A = "bbbbbbbb-0000-4000-8000-0000000000b2";

@@ -71,7 +71,7 @@ describe("сигнал оператору о сбое модели консул�
   });
 });
 
-describe("затяжной сбой Anthropic — оператору", () => {
+describe("затяжной сбой сервиса ИИ — оператору", () => {
   const overload = (min: number) =>
     `${new Date(NOW - min * 60_000).toISOString()} — HTTP 529: overloaded`;
   const setError = (v: string) => {
@@ -101,7 +101,8 @@ describe("затяжной сбой Anthropic — оператору", () => {
       sent: 1,
       kinds: ["outage"],
     });
-    expect(sent[0]).toContain("Anthropic не отвечает больше 30 минут");
+    expect(sent[0]).toContain("сбои ответов модели продолжаются больше 30 минут");
+    expect(sent[0]).not.toMatch(/Anthropic|anthropic\.com/i);
     expect(sent[0]).toContain("Клиент a");
     setError(overload(1));
     await runConsultantModelAlerts([tenant("a")], NOW + 15 * 60_000);

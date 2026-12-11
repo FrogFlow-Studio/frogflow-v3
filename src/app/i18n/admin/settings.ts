@@ -380,7 +380,22 @@ export const ru = {
   "settings.prodamus.rate":
     "Курс: сколько тенге за 1 единицу валюты кассы (у кассы в тенге — за 1 ₽)",
   "settings.prodamus.currencyHint":
-    "Заказ в валюте кассы оплачивается как есть. Если цены в тенге, а касса в рублях, укажите курс: сумма в тенге делится на него и округляется вверх до целого рубля, покупатель видит сумму в рублях. Без курса у заказов в тенге кнопки Продамуса нет. Курс не обновляется сам — меняйте его здесь. Форма с адресом на .kz считает только в тенге: для неё валюта кассы всегда тенге. Если у неё задан курс (сколько тенге за 1 ₽), заказ в рублях (страна оплаты Россия) выставляется в тенге по нему, вверх до тенге, а банк покупателя списывает рубли по курсу Продамуса. Ставьте курс Продамуса, а не биржевой, иначе с карты спишется больше рублёвой цены.",
+    "Заказ в валюте кассы оплачивается как есть. Если цены в тенге, а касса в рублях, укажите курс: сумма в тенге делится на него и округляется вверх до целого рубля, покупатель видит сумму в рублях. Без курса у заказов в тенге кнопки Продамуса нет. Курс не обновляется сам — меняйте его здесь. Форма с адресом на .kz считает только в тенге: для неё валюта кассы всегда тенге. Если у неё задан курс (сколько тенге за 1 ₽), заказ в рублях (страна оплаты Россия) выставляется в тенге по нему, вверх до тенге, а банк покупателя списывает рубли по курсу Продамуса. Ставьте курс Продамуса, а не биржевой, иначе с карты спишется больше рублёвой цены. Цена в рублях у товара без своей «Цены для России» считается по этому же курсу (цена в тенге делится на курс), а не по биржевому — сколько ₽ видит покупатель, столько ₸ и спишет форма.",
+  "settings.prodamus.payHint": "Своя инструкция по оплате (необязательно)",
+  "settings.prodamus.payHintPlaceholder":
+    "Например: 1) Укажите номер телефона 2) Нажмите «Оплатить» 3) Выберите СБП или карту РФ",
+  "settings.prodamus.payHintHelp":
+    "Если заполнено, бот в Telegram и Instagram пишет этот текст под суммой в сообщении «Заказ оформлен» вместо нашей подсказки. Текст уходит как есть, на всех языках одинаково. Оплата Продамусом подтверждается сама, чек присылать не обязательно.",
+  "settings.prodamus.ruOnly": "Кнопка «Картой РФ» только покупателям из России",
+  "settings.prodamus.ruOnlyHelp":
+    "Покупатели других стран (например, Казахстана) её не видят и платят своим способом. Если страна в заказе не выбрана, кнопка остаётся.",
+  "settings.prodamus.ruNoManual":
+    "Покупателям из России только «Картой РФ», без перевода по реквизитам",
+  "settings.prodamus.ruNoManualHelp":
+    "У заказов со страной оплаты «Россия» кнопки ручного перевода нет — только оплата формой Продамуса. Если форма не настроена или не принимает валюту заказа, перевод по реквизитам остаётся.",
+  "settings.prodamus.itemName": "Название материала в форме оплаты",
+  "settings.prodamus.itemNameHelp":
+    "Вместо «Заказ №N» форма покажет «573 Новогодний фотостенд Заказ №N»: только буквы, цифры и пробелы. После включения откройте одну ссылку на оплату: если форма пишет «Ошибка подписи», выключите галочку.",
   "settings.stripe.title": "Иностранная карта: Stripe",
   "settings.stripe.intro":
     "В кабинете Stripe (Developers → Webhooks) добавьте вебхук с событиями checkout.session.completed и checkout.session.async_payment_succeeded на адрес:",
@@ -1000,7 +1015,22 @@ export const kk: SectionDict<typeof ru> = {
   "settings.prodamus.rate":
     "Бағам: касса валютасының 1 бірлігі неше теңге (касса теңгеде болса — 1 ₽)",
   "settings.prodamus.currencyHint":
-    "Касса валютасындағы тапсырыс сол күйінде төленеді. Бағалар теңгеде, ал касса рубльде болса, бағамды көрсетіңіз: теңгедегі сома оған бөлініп, бүтін рубльге дейін жоғары дөңгелектенеді, сатып алушы соманы рубльмен көреді. Бағамсыз теңгедегі тапсырыстарда Продамус түймесі жоқ. Бағам өздігінен жаңармайды — оны осы жерде өзгертіңіз. Мекенжайы .kz болатын форма тек теңгемен есептейді: ол үшін касса валютасы әрқашан теңге. Онда бағам (1 ₽ неше теңге) көрсетілсе, рубльдегі тапсырыс (төлем елі Ресей) осы бағаммен теңгеге шығарылады, теңгеге дейін жоғары дөңгелектенеді, ал сатып алушының банкі Продамус бағамымен рубль шешеді. Биржалық емес, Продамус бағамын қойыңыз, әйтпесе картадан рубльдегі бағадан көп шешіледі.",
+    "Касса валютасындағы тапсырыс сол күйінде төленеді. Бағалар теңгеде, ал касса рубльде болса, бағамды көрсетіңіз: теңгедегі сома оған бөлініп, бүтін рубльге дейін жоғары дөңгелектенеді, сатып алушы соманы рубльмен көреді. Бағамсыз теңгедегі тапсырыстарда Продамус түймесі жоқ. Бағам өздігінен жаңармайды — оны осы жерде өзгертіңіз. Мекенжайы .kz болатын форма тек теңгемен есептейді: ол үшін касса валютасы әрқашан теңге. Онда бағам (1 ₽ неше теңге) көрсетілсе, рубльдегі тапсырыс (төлем елі Ресей) осы бағаммен теңгеге шығарылады, теңгеге дейін жоғары дөңгелектенеді, ал сатып алушының банкі Продамус бағамымен рубль шешеді. Биржалық емес, Продамус бағамын қойыңыз, әйтпесе картадан рубльдегі бағадан көп шешіледі. Өз «Ресей үшін бағасы» жоқ тауардың рубльдегі бағасы да осы бағаммен есептеледі (теңгедегі баға бағамға бөлінеді), биржалық бағаммен емес — сатып алушы неше ₽ көрсе, форма соншалық ₸ шешеді.",
+  "settings.prodamus.payHint": "Төлем бойынша өз нұсқаулығыңыз (міндетті емес)",
+  "settings.prodamus.payHintPlaceholder":
+    "Мысалы: 1) Телефон нөміріңізді жазыңыз 2) «Төлеу» батырмасын басыңыз 3) СБП немесе РФ картасын таңдаңыз",
+  "settings.prodamus.payHintHelp":
+    "Толтырылса, Telegram мен Instagram-дағы бот «Тапсырыс рәсімделді» хабарламасында сомадан кейін біздің кеңестің орнына осы мәтінді жазады. Мәтін сол күйінде, барлық тілде бірдей жіберіледі. Продамус арқылы төлем өзі расталады, чек жіберу міндетті емес.",
+  "settings.prodamus.ruOnly": "«РФ картасымен» батырмасы тек Ресейден келген сатып алушыларға",
+  "settings.prodamus.ruOnlyHelp":
+    "Басқа елдердің (мысалы, Қазақстанның) сатып алушылары оны көрмейді және өз тәсілімен төлейді. Тапсырыста ел таңдалмаса, батырма қалады.",
+  "settings.prodamus.ruNoManual":
+    "Ресейден келген сатып алушыларға тек «РФ картасымен», деректемелер бойынша аударымсыз",
+  "settings.prodamus.ruNoManualHelp":
+    "Төлем елі «Ресей» болатын тапсырыстарда қолмен аудару батырмасы жоқ — тек Продамус формасы арқылы төлем. Форма бапталмаса немесе тапсырыс валютасын қабылдамаса, деректемелер бойынша аударым қалады.",
+  "settings.prodamus.itemName": "Төлем формасында материал атауы",
+  "settings.prodamus.itemNameHelp":
+    "«Заказ №N» орнына форма «573 Новогодний фотостенд Заказ №N» көрсетеді: тек әріптер, сандар және бос орындар. Қосқаннан кейін бір төлем сілтемесін ашыңыз: форма «Ошибка подписи» деп жазса, белгіні алып тастаңыз.",
   "settings.stripe.title": "Шетелдік карта: Stripe",
   "settings.stripe.intro":
     "Stripe кабинетінде (Developers → Webhooks) checkout.session.completed және checkout.session.async_payment_succeeded оқиғалары бар вебхук қосыңыз, мекенжайы:",
@@ -1615,7 +1645,22 @@ export const en: SectionDict<typeof ru> = {
   "settings.prodamus.rate":
     "Rate: tenge per 1 unit of the checkout currency (for a tenge checkout, per 1 ₽)",
   "settings.prodamus.currencyHint":
-    "Orders in the checkout currency are paid as is. If prices are in tenge and the checkout is in rubles, set the rate: the tenge amount is divided by it and rounded up to a whole ruble, and the buyer sees the ruble amount. Without a rate, orders in tenge get no Prodamus button. The rate does not update itself — change it here. A form on a .kz address charges only in tenge: for it the checkout currency is always tenge. If it has a rate (tenge per 1 ₽), an order in rubles (payment country Russia) is billed in tenge at that rate, rounded up to a whole tenge, and the buyer's bank charges rubles at Prodamus's rate. Use Prodamus's rate, not the exchange rate, or the card is charged more than the ruble price.",
+    "Orders in the checkout currency are paid as is. If prices are in tenge and the checkout is in rubles, set the rate: the tenge amount is divided by it and rounded up to a whole ruble, and the buyer sees the ruble amount. Without a rate, orders in tenge get no Prodamus button. The rate does not update itself — change it here. A form on a .kz address charges only in tenge: for it the checkout currency is always tenge. If it has a rate (tenge per 1 ₽), an order in rubles (payment country Russia) is billed in tenge at that rate, rounded up to a whole tenge, and the buyer's bank charges rubles at Prodamus's rate. Use Prodamus's rate, not the exchange rate, or the card is charged more than the ruble price. The ruble price of a product without its own “Price for Russia” is calculated at this same rate (tenge price divided by the rate), not the exchange rate, so the form charges exactly the tenge equivalent of the rubles the buyer sees.",
+  "settings.prodamus.payHint": "Your own payment instructions (optional)",
+  "settings.prodamus.payHintPlaceholder":
+    "For example: 1) Enter your phone number 2) Tap “Pay” 3) Choose SBP or a Russian card",
+  "settings.prodamus.payHintHelp":
+    "If filled in, the bot in Telegram and Instagram shows this text under the amount in the “Order placed” message instead of our hint. It is sent as is, the same in every language. Prodamus payments are confirmed automatically; a receipt is not required.",
+  "settings.prodamus.ruOnly": "Show «Russian card» only to buyers from Russia",
+  "settings.prodamus.ruOnlyHelp":
+    "Buyers from other countries (e.g. Kazakhstan) don't see it and pay their own way. If the order has no country, the button stays.",
+  "settings.prodamus.ruNoManual":
+    "Buyers from Russia: only «Russian card», no bank-details transfer",
+  "settings.prodamus.ruNoManualHelp":
+    "Orders with payment country Russia get no manual transfer button — only the Prodamus form. If the form isn't set up or doesn't accept the order currency, the transfer stays.",
+  "settings.prodamus.itemName": "Item name in the payment form",
+  "settings.prodamus.itemNameHelp":
+    "Instead of «Заказ №N» the form shows «573 New Year photo stand Заказ №N»: letters, digits and spaces only. After turning it on, open one payment link: if the form says «Ошибка подписи» (signature error), turn it off.",
   "settings.stripe.title": "Foreign cards: Stripe",
   "settings.stripe.intro":
     "In your Stripe dashboard (Developers → Webhooks) add a webhook with the checkout.session.completed and checkout.session.async_payment_succeeded events pointing to:",
@@ -2234,7 +2279,22 @@ export const uz: SectionDict<typeof ru> = {
   "settings.prodamus.rate":
     "Kurs: kassa valyutasining 1 birligi necha tenge (kassa tengeda boʻlsa — 1 ₽)",
   "settings.prodamus.currencyHint":
-    "Kassa valyutasidagi buyurtma oʻz holicha toʻlanadi. Narxlar tengeda, kassa esa rublda boʻlsa, kursni koʻrsating: tengedagi summa unga boʻlinadi va butun rublgacha yuqoriga yaxlitlanadi, xaridor summani rublda koʻradi. Kurssiz tengedagi buyurtmalarda Prodamus tugmasi yoʻq. Kurs oʻzi yangilanmaydi — uni shu yerda oʻzgartiring. Manzili .kz boʻlgan forma faqat tengeda hisoblaydi: u uchun kassa valyutasi doim tenge. Unda kurs (1 ₽ necha tenge) koʻrsatilsa, rubldagi buyurtma (toʻlov mamlakati Rossiya) shu kurs boʻyicha tengeda chiqariladi, butun tengegacha yuqoriga yaxlitlanadi, xaridorning banki esa Prodamus kursi boʻyicha rubl yechadi. Birja kursini emas, Prodamus kursini qoʻying, aks holda kartadan rubldagi narxdan koʻp yechiladi.",
+    "Kassa valyutasidagi buyurtma oʻz holicha toʻlanadi. Narxlar tengeda, kassa esa rublda boʻlsa, kursni koʻrsating: tengedagi summa unga boʻlinadi va butun rublgacha yuqoriga yaxlitlanadi, xaridor summani rublda koʻradi. Kurssiz tengedagi buyurtmalarda Prodamus tugmasi yoʻq. Kurs oʻzi yangilanmaydi — uni shu yerda oʻzgartiring. Manzili .kz boʻlgan forma faqat tengeda hisoblaydi: u uchun kassa valyutasi doim tenge. Unda kurs (1 ₽ necha tenge) koʻrsatilsa, rubldagi buyurtma (toʻlov mamlakati Rossiya) shu kurs boʻyicha tengeda chiqariladi, butun tengegacha yuqoriga yaxlitlanadi, xaridorning banki esa Prodamus kursi boʻyicha rubl yechadi. Birja kursini emas, Prodamus kursini qoʻying, aks holda kartadan rubldagi narxdan koʻp yechiladi. Oʻz «Rossiya uchun narxi» boʻlmagan mahsulotning rubldagi narxi ham shu kurs boʻyicha hisoblanadi (tengedagi narx kursga boʻlinadi), birja kursi boʻyicha emas — xaridor necha ₽ koʻrsa, forma shuncha ₸ yechadi.",
+  "settings.prodamus.payHint": "Toʻlov boʻyicha oʻz yoʻriqnomangiz (ixtiyoriy)",
+  "settings.prodamus.payHintPlaceholder":
+    "Masalan: 1) Telefon raqamingizni kiriting 2) «Toʻlash» tugmasini bosing 3) SBP yoki RF kartasini tanlang",
+  "settings.prodamus.payHintHelp":
+    "Toʻldirilsa, Telegram va Instagramdagi bot «Buyurtma rasmiylashtirildi» xabarida summadan keyin bizning maslahat oʻrniga shu matnni yozadi. Matn oʻz holicha, barcha tillarda bir xil yuboriladi. Prodamus orqali toʻlov oʻzi tasdiqlanadi, chek yuborish shart emas.",
+  "settings.prodamus.ruOnly": "«Rossiya kartasi» tugmasi faqat Rossiyadan xaridorlarga",
+  "settings.prodamus.ruOnlyHelp":
+    "Boshqa mamlakatlar (masalan, Qozogʻiston) xaridorlari uni koʻrmaydi va oʻz usulida toʻlaydi. Buyurtmada mamlakat tanlanmagan boʻlsa, tugma qoladi.",
+  "settings.prodamus.ruNoManual":
+    "Rossiyadan xaridorlarga faqat «Rossiya kartasi», rekvizitlar boʻyicha oʻtkazmasiz",
+  "settings.prodamus.ruNoManualHelp":
+    "Toʻlov mamlakati «Rossiya» boʻlgan buyurtmalarda qoʻlda oʻtkazma tugmasi yoʻq — faqat Prodamus formasi. Forma sozlanmagan yoki buyurtma valyutasini qabul qilmasa, rekvizitlar boʻyicha oʻtkazma qoladi.",
+  "settings.prodamus.itemName": "Toʻlov formasida material nomi",
+  "settings.prodamus.itemNameHelp":
+    "«Заказ №N» oʻrniga forma «573 Новогодний фотостенд Заказ №N» koʻrsatadi: faqat harflar, raqamlar va boʻshliqlar. Yoqqandan keyin bitta toʻlov havolasini oching: forma «Ошибка подписи» desa, belgini oʻchiring.",
   "settings.stripe.title": "Xorijiy karta: Stripe",
   "settings.stripe.intro":
     "Stripe kabinetida (Developers → Webhooks) checkout.session.completed va checkout.session.async_payment_succeeded hodisalari bilan vebhuk qoʻshing, manzil:",

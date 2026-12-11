@@ -147,6 +147,8 @@ export interface RoomOptions {
   full?: boolean;
   /** Instagram/WhatsApp: отправка покупателю не прошла (обрыв, тайм-аут) — дошло ли, неизвестно. */
   sendFails?: boolean;
+  /** Instagram/WhatsApp: ключ Zernio упёрся в лимит (429, Retry-After 40 с) — ничего не принято. */
+  rateLimited?: boolean;
   /** Instagram/WhatsApp: канал отклоняет любые кнопки (400), текст без кнопок проходит. */
   rejectButtons?: boolean;
   /** Добавка к bots.settings клиента (например, консультант по прайсу). */
@@ -335,6 +337,12 @@ async function sellerTrackReply(
 const queuedOf = (db: FakeDb) =>
   (db.tables.zernio_logs ?? []).filter((r) => r.event_type === "outbox.admin_notice").length;
 
+/** Сообщения покупателю, отложенные в очередь исходящих (карточка оплаты после лимита). */
+export const customerQueuedOf = (db: FakeDb) =>
+  (db.tables.zernio_logs ?? []).filter(
+    (r) => r.event_type === "outbox.pay_card" || r.event_type === "outbox.consultant_reply",
+  ).length;
+
 const reasonsOf = (db: FakeDb) =>
   (db.tables.manager_chat_reasons ?? []).map((r) => String(r.reason ?? ""));
 
@@ -364,6 +372,12 @@ function directRoom(o: RoomOptions): Room {
       ) => {
         // Обрыв: покупатель (насколько известно) ничего не получил.
         if (o.sendFails) return { ok: false, error: "timeout" };
+        if (o.rateLimited)
+          return {
+            ok: false,
+            error: "Сервис отправки сообщений перегружен",
+            failure: { status: 429, retryAfterSec: 40 },
+          };
         // Meta: с кнопками текст не длиннее 640 знаков, иначе отказ и ничего не уходит
         // (заказ #10 Дидактики 07.10, заказ #15 Копилки 09.10).
         if (opts.buttons?.length && (o.rejectButtons || text.length > 640))

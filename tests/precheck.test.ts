@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ALWAYS_TESTS, plan, steps, verdict } from "../scripts/precheck.ts";
+import {
+  ALWAYS_TESTS,
+  BASES,
+  baseRef,
+  pickBase,
+  plan,
+  steps,
+  verdict,
+} from "../scripts/precheck.ts";
 
 describe("npm run precheck", () => {
   const changed = [
@@ -92,5 +100,45 @@ describe("npm run precheck", () => {
         { name: "typecheck", ok: false },
       ]),
     ).toBe("не готово к PR: упало typecheck");
+  });
+});
+
+describe("база precheck", () => {
+  it("ветка v4 сравнивается с v4, а не с master: иначе изменёнными считаются сотни файлов", () => {
+    expect(
+      pickBase([
+        { ref: "origin/master", ahead: 1655 },
+        { ref: "origin/v4", ahead: 3 },
+      ]),
+    ).toBe("origin/v4");
+  });
+
+  it("ветка от master сравнивается с master", () => {
+    expect(
+      pickBase([
+        { ref: "origin/master", ahead: 2 },
+        { ref: "origin/v4", ahead: 22 },
+      ]),
+    ).toBe("origin/master");
+  });
+
+  it("ветки v4 нет или поровну — master, как раньше", () => {
+    expect(
+      pickBase([
+        { ref: "origin/master", ahead: 4 },
+        { ref: "origin/v4", ahead: null },
+      ]),
+    ).toBe("origin/master");
+    expect(
+      pickBase([
+        { ref: "origin/master", ahead: 0 },
+        { ref: "origin/v4", ahead: 0 },
+      ]),
+    ).toBe("origin/master");
+    expect(pickBase([{ ref: "origin/v4", ahead: null }])).toBe(BASES[0]);
+  });
+
+  it("--base задаёт базу явно", () => {
+    expect(baseRef(["node", "scripts/precheck.ts", "--base", "origin/v4"])).toBe("origin/v4");
   });
 });

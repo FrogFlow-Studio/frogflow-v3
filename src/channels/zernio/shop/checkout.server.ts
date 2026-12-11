@@ -36,6 +36,7 @@ import {
   robokassaReceipt,
 } from "@/core/payments/payment";
 import { buildPaymentUrl } from "@/core/payments/robokassa";
+import { manualHiddenFor } from "@/core/payments/prodamus";
 import { checkoutPaymentButtons } from "./payment-choice";
 import { loadQuiz, quizResult, type Quiz } from "@/core/quiz/quiz";
 import { isDeliveryLangChoice } from "@/core/catalog/materials";
@@ -47,13 +48,14 @@ import {
   manualPayBtn,
   minOrderText,
   prodamusCopy,
+  prodamusHintText,
   prodamusAnyCardLine,
   prodamusSum,
 } from "@/channels/telegram/copy";
 import { adminTelegramApi, notifyAdminsHtml } from "@/channels/telegram/notify";
 import { claimOrderEvent } from "@/core/orders/events";
 import { SELLER_PAY_CARD_FAILED } from "../phone-notice";
-import { PLATFORM_LABEL } from "../platform";
+import { PLATFORM_LABEL, type ZernioPlatform } from "../platform";
 import { isMailConfigured } from "@/core/mail/mail.server";
 import { emailStep, languagePickerText, WA_LIST_MAX_ROWS, clipRowTitle, plain } from "../shop-flow";
 import { BTN, type Shop, memory, photoFor, remember, reply, setMode } from "./context.server";
@@ -718,7 +720,7 @@ export async function finishCheckout(s: Shop, countryCode: string) {
   const { foreignOrderHold } = await import("./pay-trouble.server");
   if (await foreignOrderHold(s, order, rest)) return;
   const rk = await robokassaFor(s.ctx, order.currency);
-  const pdm = await prodamusFor(s.ctx, order.currency);
+  const pdm = await prodamusFor(s.ctx, order.currency, order.country_code ?? null);
   const kaspi = await kaspiApipayFor(s.ctx, order.currency);
   if (rk.ready || pdm.ready || kaspi.ready) {
     s.customer = await setState(s.ctx, s.customer, {
@@ -732,6 +734,7 @@ export async function finishCheckout(s: Shop, countryCode: string) {
       no,
       due,
       currency: order.currency,
+      country: order.country_code ?? null,
       instructions: method.instructions,
       items: (order.order_items ?? []).map((i) => i.name_snapshot),
     });
@@ -765,32 +768,58 @@ export async function finishCheckout(s: Shop, countryCode: string) {
 /**
  * Заказ оформлен, а сообщение с суммой и оплатой Zernio не принял: у
  * покупателя тишина, отказ был только в логе функции (Копилка 14.10, #217 —
- * «Купить» → заказ, карточки нет). Отправку не повторяем: обрыв или тайм-аут
- * могли дойти, второй карточки покупатель видеть не должен. Причина — в
+ * «Купить» → заказ, карточки нет). Обрыв или тайм-аут не повторяем: могли
+ * дойти, второй карточки покупатель видеть не должен. Лимит (429) повторяется
+ * сразу и через очередь (reply, queueOnLimit) — сюда он доходит, только если
+ * очередь не записалась. Причина — в
  * историю заказа, продавцу — написать самому; один раз на заказ (условная
  * отметка до уведомления).
  */
 async function payCardFailed(s: Shop, orderId: number, no: number, total: string): Promise<void> {
-  const reason = (s.sendError ?? "Zernio не принял отправку").slice(0, 300);
-  if (!(await claimOrderEvent(s.ctx, orderId, "pay_card_failed", "once", { error: reason })))
-    return;
-  const { sellerLocale } = await import("@/core/catalog/low-stock");
-  const locale = await sellerLocale(s.ctx).catch(
-    () => s.ctx.tenant.settings.default_locale ?? "ru",
-  );
   const who = s.customer.username
     ? `@${s.customer.username}`
     : s.customer.firstName || s.customer.userKey;
+  await notifyPayCardFailed(s.ctx, {
+    orderId,
+    no,
+    total,
+    who,
+    platform: s.platform,
+    reason: s.sendError ?? "Zernio не принял отправку",
+  });
+}
+
+/**
+ * Продавцу: «сообщение с оплатой до покупателя не дошло, напишите сами» —
+ * сразу (отказ без повтора) или из очереди, когда попытки кончились
+ * (app/outbox). Один раз на заказ: условная отметка до уведомления.
+ */
+export async function notifyPayCardFailed(
+  ctx: Shop["ctx"],
+  p: {
+    orderId: number;
+    no: number;
+    total: string;
+    who: string;
+    platform: ZernioPlatform;
+    reason: string;
+  },
+): Promise<void> {
+  const reason = p.reason.slice(0, 300);
+  if (!(await claimOrderEvent(ctx, p.orderId, "pay_card_failed", "once", { error: reason })))
+    return;
+  const { sellerLocale } = await import("@/core/catalog/low-stock");
+  const locale = await sellerLocale(ctx).catch(() => ctx.tenant.settings.default_locale ?? "ru");
   await notifyAdminsHtml(
-    s.ctx,
+    ctx,
     SELLER_PAY_CARD_FAILED[locale](
-      escapeHtml(who),
-      PLATFORM_LABEL[s.platform],
-      no,
-      escapeHtml(total),
+      escapeHtml(p.who),
+      PLATFORM_LABEL[p.platform],
+      p.no,
+      escapeHtml(p.total),
       escapeHtml(reason),
     ),
-    { orderId, kind: "question" },
+    { orderId: p.orderId, kind: "question" },
   ).catch(() => 0);
 }
 
@@ -806,12 +835,13 @@ async function sendPayChoice(
     no: number;
     due: number;
     currency: string;
+    country: string | null;
     instructions: string | null;
     items?: string[];
   },
 ): Promise<boolean> {
   const rk = await robokassaFor(s.ctx, p.currency);
-  const pdm = await prodamusFor(s.ctx, p.currency);
+  const pdm = await prodamusFor(s.ctx, p.currency, p.country);
   const kaspi = await kaspiApipayFor(s.ctx, p.currency);
   const online = [
     ...(kaspi.ready
@@ -836,11 +866,17 @@ async function sendPayChoice(
         ]
       : []),
   ];
-  const buttons = checkoutPaymentButtons(online, {
-    type: "postback",
-    title: plain(manualPayBtn(s.m, p.instructions)),
-    payload: "PAY:manual",
-  });
+  // «России — только картой РФ» (AATeach 07.12): без перевода по реквизитам.
+  const buttons = checkoutPaymentButtons(
+    online,
+    manualHiddenFor(pdm, p.country)
+      ? null
+      : {
+          type: "postback",
+          title: plain(manualPayBtn(s.m, p.instructions)),
+          payload: "PAY:manual",
+        },
+  );
   // Форма Продамуса *.kz принимает только карты РФ (скрин формы Копилки, 10.10): говорим это прямо.
   const notes: string[] = [];
   if (rk.ready && buttons.some((b) => b.payload === "PAY:rk")) {
@@ -861,7 +897,11 @@ async function sendPayChoice(
     ? await rubEquivalent(s.ctx, pdm, { id: p.orderId, due: p.due, currency: p.currency })
     : null;
   const text = `${plain(s.m.manualTitleNew(p.no))}\n${itemsLine(p.items)}\n${plain(s.m.amountToPay(withRub(formatMoney(p.due, p.currency), rub)))}\n\n${plain(s.m.choosePayMethodNamed(buttons.map((b) => b.title)))}${notesBlock}`;
-  const sent = await reply(s, text, { force: true, buttons });
+  const sent = await reply(s, text, {
+    force: true,
+    buttons,
+    queueOnLimit: { orderId: p.orderId, meta: payCardMeta(p) },
+  });
   if (sent) await remember(s, { pay_card: { order: p.orderId, text } });
   return sent;
 }
@@ -901,6 +941,7 @@ export async function resumePendingPayChoice(s: Shop): Promise<boolean> {
     no: displayNo(order),
     due,
     currency: order.currency,
+    country: order.country_code ?? null,
     instructions: method?.instructions ?? null,
     items: (order.order_items ?? []).map((i) => i.name_snapshot),
   });
@@ -1033,6 +1074,7 @@ export async function sendManualInstructions(
     plain(p.physical ? s.m.afterProofPhysical : s.m.afterProofManual);
   const sent = await reply(s, text, {
     force: true,
+    queueOnLimit: { orderId: p.orderId, meta: payCardMeta(p) },
     attachmentUrl: await photoFor(s, [p.qr]),
     ...(link && s.platform !== "whatsapp"
       ? {
@@ -1045,6 +1087,17 @@ export async function sendManualInstructions(
   });
   if (sent) await remember(s, { pay_card: { order: p.orderId, text } });
   return sent;
+}
+
+/** Для продавца, если карточка так и не уйдёт из очереди (app/outbox, onDead). */
+function payCardMeta(p: { no: number; due: number; currency: string }) {
+  return { no: p.no, total: formatMoney(p.due, p.currency) };
+}
+
+/** Заказ, к которому относится ссылка на оплату: очередь после лимита — только с ним. */
+function pendingOrderQueue(s: Shop) {
+  const orderId = Number(s.customer.state.pending_order_id);
+  return Number.isInteger(orderId) && orderId > 0 ? { queueOnLimit: { orderId } } : {};
 }
 
 /** Первая ссылка https из реквизитов продавца — для кнопки оплаты. */
@@ -1074,7 +1127,7 @@ export async function sendPayLink(
   // В WhatsApp Direct URL-кнопка может отображаться, но не открывать браузер.
   // Обычная ссылка в тексте надёжно распознаётся клиентом и остаётся доступной.
   if (s.platform === "whatsapp") {
-    await reply(s, fullText, { force: true });
+    await reply(s, fullText, { force: true, ...pendingOrderQueue(s) });
     return;
   }
   // В Instagram сообщение с кнопками не принимает больше 640 знаков текста.
@@ -1085,6 +1138,7 @@ export async function sendPayLink(
     force: true,
     buttons: [{ type: "url", title, url }],
     textWithoutButtons: fullText,
+    ...pendingOrderQueue(s),
   });
 }
 
@@ -1166,7 +1220,7 @@ export async function choosePayment(
     return;
   }
   if (kind === "pdm") {
-    const cfg = await prodamusFor(s.ctx, order.currency);
+    const cfg = await prodamusFor(s.ctx, order.currency, order.country_code ?? null);
     if (!cfg.ready) return;
     const { orderPageUrl } = await import("@/core/storefront/web-order");
     const link = await prodamusOrderUrl(s.ctx, cfg, {
@@ -1176,6 +1230,7 @@ export async function choosePayment(
       currency: order.currency,
       back: (await orderPageUrl(s.ctx, order.id)) ?? s.ctx.appUrl,
       email: order.customer_email,
+      items: (order.order_items ?? []).map((i) => i.name_snapshot),
     });
     if (!link) return;
     // Форма в тенге: рядом рубли, иначе 1700 принимают за рубли (Копилка, 10.10).
@@ -1185,11 +1240,21 @@ export async function choosePayment(
         ? await rubEquivalent(s.ctx, cfg, { id: order.id, due, currency: order.currency })
         : null,
     );
-    const url = link.url;
+    // Instagram дописывает к ссылке fbclid, и форма Продамуса отвечает «Ошибкой
+    // подписи» (AATeach #4361, #4395, 08.12): в Instagram — через наш адрес,
+    // он хвост отбрасывает и ведёт на ту же чистую ссылку.
+    const url =
+      s.platform === "instagram"
+        ? await (
+            await import("@/core/payments/prodamus-redirect")
+          ).prodamusRedirectUrl(s.ctx, order.id)
+        : link.url;
     const copy = prodamusCopy(s.m, link.currency, order.currency);
     // Форма в тенге, покупатель из России: карта РФ подходит, банк спишет рубли.
-    const hint =
-      opts.ruCard && link.currency.toUpperCase() !== "RUB" ? s.m.prodamusRubViaKztHint : copy.hint;
+    const hint = prodamusHintText(
+      opts.ruCard && link.currency.toUpperCase() !== "RUB" ? s.m.prodamusRubViaKztHint : copy.hint,
+      cfg.payHint,
+    );
     await setMode(s, {
       mode: "awaiting_payment",
       pending_order_id: order.id,
