@@ -193,6 +193,25 @@ describe("copy_from_public", () => {
     expect(usd.rows).toEqual([]);
   });
 
+  it("магазин цветов: каждый товар — вещь, признак один, у товара (3.5)", async () => {
+    const FLOW = "f10e0000-0000-4000-8000-000000000001";
+    const ROSE = "f10e0000-0000-4000-8000-0000000000a1";
+    await pg.query(
+      "insert into public.bots (id, settings, vertical) values ($1, '{}', 'flowers')",
+      [FLOW],
+    );
+    await pg.query(
+      "insert into public.products (id, bot_id, name, price, currency, is_active) values ($1, $2, 'Розы', 15000, 'KZT', true)",
+      [ROSE, FLOW],
+    );
+    await pg.query("select v4.copy_from_public($1)", [FLOW]);
+    const r = await pg.query<{ physical: boolean }>(
+      "select physical from v4.products where id = $1",
+      [ROSE],
+    );
+    expect(r.rows).toEqual([{ physical: true }]);
+  });
+
   it("цены, файлы по языку, вариант и часовой пояс как в v3", async () => {
     const q = async <T>(sql: string, args: unknown[] = []) =>
       (await pg.query<T & Record<string, unknown>>(sql, args)).rows;

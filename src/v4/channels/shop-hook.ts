@@ -172,6 +172,8 @@ function payLabel(kind: string): Record<CardLang, string> {
  * способ без страны (не перевод) открыт для всех стран, тогда в списке и страна
  * базовой валюты. Способы на шаге оплаты — только для выбранной страны.
  * Физический товар — шаг получения: только включённые виды, зоны и рабочие даты магазина.
+ * «Вещь» — один признак: `physical` у товаров магазина (разбор 3.5). Ниша цветов
+ * добавляет только свои шаги (срочность, время, открытка), а не признак вещи.
  */
 export function buttonShop(
   tenant: Pick<Tenant, "vertical"> & Partial<Pick<Tenant, "modules">>,
@@ -197,7 +199,7 @@ export function buttonShop(
   if (handover.pickup) handoverKinds.push("pickup");
   if (handover.delivery) handoverKinds.push("delivery");
   return {
-    physical: flowers || v4.physical,
+    physical: v4.physical,
     flowers,
     countries: countries.map((id) => ({ id, label: countryLabel(id) })),
     payMethods: kinds.map((id) => ({ id, label: payLabel(id) })),

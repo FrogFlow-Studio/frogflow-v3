@@ -121,6 +121,46 @@ describe("«Сегодня (v4)»", () => {
     expect((await listProducts(db, A)).find((p) => p.id === course.value)?.physical).toBe(false);
   });
 
+  it("новый товар магазина цветов — вещь, пока продавец не снимет галочку (3.5)", async () => {
+    const db = pgliteV4(pg, { botId: A });
+    const ctx = { tenant: { id: A, vertical: "flowers" } } as unknown as TenantContext;
+    const rose = await saveV4Product(
+      ctx,
+      { title: "Розы", kind: "file", priceMinor: 1_500_000 },
+      db,
+    );
+    if (!rose.ok) throw new Error(rose.code);
+    const physicalOf = async (id: string) =>
+      (await listProducts(db, A)).find((p) => p.id === id)?.physical;
+    expect(await physicalOf(rose.value)).toBe(true);
+    await saveV4Product(
+      ctx,
+      {
+        title: "Розы алые",
+        kind: "file",
+        priceMinor: 1_600_000,
+        productId: rose.value,
+        physical: false,
+      },
+      db,
+    );
+    expect(await physicalOf(rose.value)).toBe(false);
+    // Правка без галочки признак не трогает и нишей его не возвращает.
+    await saveV4Product(
+      ctx,
+      { title: "Розы белые", kind: "file", priceMinor: 1_600_000, productId: rose.value },
+      db,
+    );
+    expect(await physicalOf(rose.value)).toBe(false);
+    const card = await saveV4Product(
+      ctx,
+      { title: "Открытка онлайн", kind: "file", priceMinor: 50_000, physical: false },
+      db,
+    );
+    if (!card.ok) throw new Error(card.code);
+    expect(await physicalOf(card.value)).toBe(false);
+  });
+
   it("товар виден в списке, повторный пересчёт с тем же ключом не двигает склад, урок и способ оплаты записываются", async () => {
     const db = pgliteV4(pg, { botId: A });
     const ctx = ctxOf(A);
