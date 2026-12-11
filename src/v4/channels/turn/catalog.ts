@@ -1,0 +1,456 @@
+/**
+ * Каталог, карточка товара, поиск, метки, корзина, повтор заказа.
+ */
+
+import { WORD_TEXTS } from "../buyer-texts";
+import { listVariants } from "../../seller/variants";
+import { imagePath } from "@/core/catalog/image-url";
+import type { V4Db } from "../../core/db";
+import { listProducts, productStock } from "../../core/platform";
+import { createOffer, peekOffer } from "../../seller/offers";
+import { productLinks, type RelatedProduct } from "../../seller/product-links";
+import { localTitles } from "../../seller/product-texts";
+import {
+  cartCard,
+  catalogCard,
+  foundCard,
+  offerHeadLine,
+  productCard,
+  variantsCard,
+  type CardChannel,
+  type CardLang,
+} from "../card";
+import {
+  hashTags,
+  NO_REORDER,
+  OFFER_GONE,
+  offerGoneKey,
+  OWNED,
+  pickNumbers,
+  searchWords,
+  titleMatches,
+} from "../words";
+import { emptyDraft, type CheckoutShop } from "../checkout-card";
+import {
+  ShopModules,
+  ShopReferral,
+  moduleOn,
+  VARIANTS_MAX,
+  ShopMemory,
+  LIST_HINT_MS,
+  FOUND_MAX,
+  ShopTurnResult,
+} from "./memory";
+import { spokenLang, quiet, show, buyerOf, cardLang, referralPercent, langKey } from "./common";
+
+export async function catalog(
+  db: V4Db,
+  botId: string,
+  channel: CardChannel,
+  memory: ShopMemory,
+  /** Язык, если покупатель его ещё не выбрал: его язык или язык магазина (085, 9.11). */
+  spoken?: string,
+  /** Почему каталог вместо карточки (10.1, 10.3) — строка над списком. */
+  notice?: keyof typeof OFFER_GONE,
+): Promise<ShopTurnResult> {
+  const lang = memory.draft.lang ?? spoken;
+  const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
+  const page = Math.min(memory.page, Math.max(products.length - 1, 0));
+  memory.page = page;
+  delete memory.found;
+  if (channel !== "telegram") {
+    memory.listedAt = Date.now();
+    delete memory.listHinted;
+  }
+  const names = await localNames(
+    db,
+    botId,
+    products.map((p) => p.id),
+    lang,
+  );
+  const card = catalogCard({
+    items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
+    page,
+    lang: lang ?? "ru",
+  });
+  const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
+  const head = notice ? OFFER_GONE[notice][key] : "";
+  return show(channel, memory, head ? { ...card, text: `${head}\n\n${card.text}` } : card);
+}
+
+/**
+ * «С этим берут» (064) на языке покупателя; модуль upsell (без него пусто, как
+ * core/upsell в v3). Нет функции в базе — сбой «v4 не подключён» (db.ts).
+ */
+export async function relatedOf(
+  db: V4Db,
+  botId: string,
+  productId: string,
+  lang: string | null | undefined,
+  mods: ShopModules,
+): Promise<RelatedProduct[]> {
+  if (!moduleOn(mods, "upsell")) return [];
+  const related = await productLinks(db, botId, productId);
+  const names = await localNames(
+    db,
+    botId,
+    related.map((r) => r.id),
+    lang,
+  );
+  return related.map((r) => ({ id: r.id, title: names.get(r.id) ?? r.title }));
+}
+
+/** Названия на языке покупателя (065). Языка нет — исходные. */
+export async function localNames(
+  db: V4Db,
+  botId: string,
+  ids: string[],
+  lang: string | null | undefined,
+): Promise<Map<string, string>> {
+  if (!lang || ids.length === 0) return new Map();
+  return localTitles(db, botId, ids, lang);
+}
+
+export async function photoUrl(
+  db: V4Db,
+  botId: string,
+  productId: string,
+  appUrl?: string,
+): Promise<string | undefined> {
+  if (!appUrl) return undefined;
+  const row = await db.call("product_photo", { p_bot_id: botId, p_product_id: productId });
+  const path = row[0]?.product_photo;
+  if (typeof path !== "string" || path === "") return undefined;
+  return `${appUrl.replace(/\/$/, "")}${imagePath(botId, path)}`;
+}
+
+export async function openProduct(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    shopBase?: string;
+    appUrl?: string;
+    memory: ShopMemory;
+    productId: string;
+    shop: Pick<CheckoutShop, "modules">;
+  },
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const made = await createOffer(db, {
+    botId: input.botId,
+    buyerId,
+    productIds: [input.productId],
+    mode: "live",
+  });
+  if (!made.ok && made.reason === "choose_variant") return chooseVariant(db, input);
+  if (!made.ok)
+    return catalog(
+      db,
+      input.botId,
+      input.channel,
+      input.memory,
+      undefined,
+      offerGoneKey(made.reason),
+    );
+  delete input.memory.variants;
+  const lang = input.memory.draft.lang ?? "ru";
+  input.memory.offerId = made.offer.offerId;
+  input.memory.orderId = null;
+  input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
+  const item = made.offer.items[0];
+  const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
+  const related = await relatedOf(
+    db,
+    input.botId,
+    input.productId,
+    input.memory.draft.lang,
+    input.shop.modules,
+  );
+  const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
+  const stock = await productStock(db, input.botId, input.productId);
+  return show(
+    input.channel,
+    input.memory,
+    productCard({
+      title: local.get(input.productId) ?? item?.title ?? "",
+      totalMinor: made.offer.totalMinor,
+      currency: made.offer.currency,
+      offerId: made.offer.offerId,
+      lang,
+      productId: input.productId,
+      related,
+      ...(stock ? { stock } : {}),
+      ...(photo ? { photoUrl: photo } : {}),
+      ...(input.shopBase ? { shopBase: input.shopBase } : {}),
+    }),
+  );
+}
+
+/**
+ * Товар с вариантами (096): сам не продаётся — карточка «выберите вариант»,
+ * кнопка на каждый вариант (в Direct — номера). Раньше покупателя молча
+ * возвращало в каталог.
+ */
+async function chooseVariant(
+  db: V4Db,
+  input: Parameters<typeof openProduct>[1],
+): Promise<ShopTurnResult> {
+  const variants = (await listVariants(db, input.botId, input.productId)).filter(
+    (v) => v.status === "active",
+  );
+  if (!variants.length) return catalog(db, input.botId, input.channel, input.memory);
+  const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
+  const title =
+    local.get(input.productId) ??
+    (await listProducts(db, input.botId)).find((p) => p.id === input.productId)?.title ??
+    "";
+  input.memory.variants = variants.slice(0, VARIANTS_MAX).map((v) => v.id);
+  if (input.channel !== "telegram") {
+    input.memory.listedAt = Date.now();
+    delete input.memory.listHinted;
+  }
+  return show(
+    input.channel,
+    input.memory,
+    variantsCard({
+      title,
+      items: variants.slice(0, VARIANTS_MAX).map((v) => ({ id: v.id, title: v.label })),
+      lang: input.memory.draft.lang ?? "ru",
+    }),
+  );
+}
+
+/** Короткая реплика — поиск по названию: один товар открывается, несколько — списком. */
+/**
+ * «Хочу приобрести #кпп»: товар, у которого метка в ключевых словах. Один —
+ * карточка товара, несколько — список с номерами. Нет совпадения — null.
+ */
+export async function byTag(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  const found = new Map<string, string>();
+  for (const tag of hashTags(text)) {
+    const rows = await db.call("products_by_tag", { p_bot_id: input.botId, p_tag: tag });
+    const list = rows[0]?.products_by_tag;
+    if (Array.isArray(list))
+      for (const p of list as Array<{ id: unknown; title: unknown }>)
+        found.set(String(p.id), String(p.title));
+  }
+  if (found.size === 0) return null;
+  if (found.size === 1) return openProduct(db, { ...input, productId: [...found.keys()][0]! });
+  return showFound(
+    input.channel,
+    memory,
+    [...found].map(([id, title]) => ({ id, title })),
+  );
+}
+
+/** Выдача поиска или метки: номера в ней потом читаются как номера этой выдачи (cart). */
+function showFound(
+  channel: CardChannel,
+  memory: ShopMemory,
+  items: { id: string; title: string }[],
+): ShopTurnResult {
+  memory.found = items.slice(0, FOUND_MAX).map((it) => it.id);
+  memory.listedAt = Date.now();
+  delete memory.listHinted;
+  return show(
+    channel,
+    memory,
+    foundCard({ items: items.slice(0, FOUND_MAX), lang: memory.draft.lang ?? "ru" }),
+  );
+}
+
+export async function search(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  const words = searchWords(text);
+  if (!words) return null;
+  const hits = (await listProducts(db, input.botId)).filter(
+    (p) => p.status === "active" && titleMatches(p.title, words),
+  );
+  if (hits.length === 0) return null;
+  if (hits.length === 1) return openProduct(db, { ...input, productId: hits[0]!.id });
+  return showFound(
+    input.channel,
+    memory,
+    hits.map((p) => ({ id: p.id, title: p.title })),
+  );
+}
+
+/** Товары и сумма открытого предложения; закрытое, просроченное или чужое — null. */
+export async function offerHead(
+  db: V4Db,
+  input: { botId: string; channel: CardChannel; chatId: string; memory: ShopMemory },
+  memory: ShopMemory,
+): Promise<string | null> {
+  if (!memory.offerId) return null;
+  const buyerId = memory.buyerId ?? (await buyerOf(db, input));
+  const peek = await peekOffer(db, { botId: input.botId, buyerId, offerId: memory.offerId });
+  if (!peek.ok || peek.state !== "open") return null;
+  const titles = new Map((await listProducts(db, input.botId)).map((p) => [p.id, p.title]));
+  const names = peek.productIds.map((id) => titles.get(id)).filter((t): t is string => !!t);
+  return names.length ? offerHeadLine(names, peek.totalMinor, peek.currency) : null;
+}
+
+/** «1, 3» — корзина из товаров каталога с этими номерами одним предложением. */
+export async function cart(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  text: string,
+): Promise<ShopTurnResult | null> {
+  if (!/\d/.test(text)) return null;
+  const active = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
+  // После выдачи поиска номера — номера этой выдачи (одна функция «что значит номер»).
+  const fresh = memory.listedAt !== undefined && Date.now() - memory.listedAt < LIST_HINT_MS;
+  const byId = new Map(active.map((p) => [p.id, p]));
+  const products =
+    fresh && memory.found?.length
+      ? memory.found.map((id) => byId.get(id)).filter((p): p is (typeof active)[number] => !!p)
+      : active;
+  // Direct: после списка один номер — карточка этого товара (как v3 «напишите номер»).
+  const single = /^\s*(\d{1,3})\s*$/.exec(text);
+  // Номер после «выберите вариант» — вариант, а не товар каталога.
+  if (single && fresh && memory.variants?.length) {
+    const id = memory.variants[Number(single[1]) - 1];
+    if (id) return openProduct(db, { ...input, productId: id });
+  }
+  if (single && fresh && (input.channel !== "telegram" || memory.found?.length)) {
+    const n = Number(single[1]);
+    const product = products[n - 1];
+    if (product) return openProduct(db, { ...input, productId: product.id });
+  }
+  const picked = pickNumbers(text, products.length);
+  if (!picked) return null;
+  return offerOf(
+    db,
+    input,
+    memory,
+    picked.map((n) => products[n - 1]!.id),
+  );
+}
+
+/**
+ * «Как в прошлый раз»: товары последнего оплаченного заказа одним предложением.
+ * Оплаченных нет — честный ответ и каталог, а не тишина.
+ */
+export async function reorder(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("last_paid_products", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+  });
+  const raw = rows[0]?.last_paid_products;
+  const ids = Array.isArray(raw) ? raw.map(String) : [];
+  if (ids.length) return offerOf(db, input, memory, ids);
+  const list = await catalog(db, input.botId, input.channel, memory);
+  const plan = list.delivery;
+  if (plan)
+    plan.card = { ...plan.card, text: `${NO_REORDER[langKey(memory)]}\n\n${plan.card.text}` };
+  return list;
+}
+
+/**
+ * «Купить» по цифровому товару, который покупатель только что получил или чей
+ * чек уже на проверке: второй заказ не создаётся (Копилка #221/#222). Сказали
+ * один раз — повтор молчит. null — можно покупать.
+ */
+export async function ownedGuard(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  productId: string,
+): Promise<ShopTurnResult | null> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("owned_order", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+    p_product_id: productId,
+  });
+  const hit = rows[0]?.owned_order as { no?: unknown; state?: unknown } | null | undefined;
+  if (!hit || (hit.state !== "fulfilled" && hit.state !== "paid" && hit.state !== "review"))
+    return null;
+  const key = `${productId}:${String(hit.no)}:${hit.state}`;
+  if (memory.ownedKey === key) return quiet(memory);
+  memory.ownedKey = key;
+  return show(input.channel, memory, {
+    screen: "catalog",
+    text: OWNED[hit.state][langKey(memory)].replace("{no}", String(hit.no)),
+    buttons: [],
+  });
+}
+
+/** Одно предложение на эти товары: карточка корзины с итогом. */
+async function offerOf(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+  productIds: string[],
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const made = await createOffer(db, {
+    botId: input.botId,
+    buyerId,
+    productIds,
+    mode: "live",
+  });
+  if (!made.ok)
+    return catalog(db, input.botId, input.channel, memory, undefined, offerGoneKey(made.reason));
+  memory.offerId = made.offer.offerId;
+  memory.orderId = null;
+  memory.draft = { ...emptyDraft(), lang: memory.draft.lang };
+  return show(
+    input.channel,
+    memory,
+    cartCard({
+      items: made.offer.items,
+      totalMinor: made.offer.totalMinor,
+      currency: made.offer.currency,
+      offerId: made.offer.offerId,
+      lang: memory.draft.lang ?? "ru",
+    }),
+  );
+}
+
+/** «Пригласить друга» словами: своя ссылка ref_<telegram id> и сколько друзей пришло. */
+export async function inviteTurn(
+  db: V4Db,
+  input: {
+    botId: string;
+    channel: CardChannel;
+    chatId: string;
+    memory: ShopMemory;
+    referral?: ShopReferral;
+  },
+): Promise<ShopTurnResult | null> {
+  const bot = input.referral?.botUsername?.replace(/^@/, "");
+  if (input.channel !== "telegram" || !bot || !/^\d{1,20}$/.test(input.chatId)) return null;
+  const buyerId = await buyerOf(db, input);
+  const stats = (
+    await db.call("referral_stats", { p_bot_id: input.botId, p_buyer_id: buyerId })
+  )[0];
+  const percent = await referralPercent(input.referral);
+  const l = cardLang(await spokenLang(db, input));
+  return show(input.channel, input.memory, {
+    screen: "catalog",
+    text: WORD_TEXTS.REF_LINK[l]
+      .replace("{link}", `https://t.me/${bot}?start=ref_${input.chatId}`)
+      .replace("{percent}", String(percent))
+      .replace("{came}", String(Number(stats?.came ?? 0)))
+      .replace("{bought}", String(Number(stats?.bought ?? 0))),
+    buttons: [],
+  });
+}

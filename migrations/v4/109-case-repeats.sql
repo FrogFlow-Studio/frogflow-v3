@@ -52,3 +52,9 @@ end $$;
 grant update (detail) on v4.cases to tenant_bot;
 
 select v4.bump_schema(109);
+
+-- Проверка (после применения): повтор пишет счётчик, право на detail выдано.
+--   select pg_get_functiondef('v4.open_case'::regproc) like '%repeats%';
+--   select privilege_type from information_schema.column_privileges
+--    where table_schema = 'v4' and table_name = 'cases' and column_name = 'detail'
+--      and grantee = 'tenant_bot';
