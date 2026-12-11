@@ -16,6 +16,7 @@ import { afterEdit, type CardChannel, type CardLang, type Delivery } from "./car
 import { emptyDraft, type CheckoutShop } from "./checkout-card";
 import {
   emptyMemory,
+  keepAccepted,
   shopTurn,
   type PayLinker,
   type SaveProof,
@@ -709,12 +710,7 @@ export async function runShopHook(
       // Карточку покупатель не видел. Шаг памяти возвращаем, как при failed:
       // следующее нажатие читается от экрана, который у него на самом деле.
       // Предложение и заказ остаются, повтор не создаст вторые.
-      const back: ShopMemory = {
-        ...before,
-        buyerId: turn.memory.buyerId,
-        offerId: turn.memory.offerId,
-        orderId: turn.memory.orderId,
-      };
+      const back = keepAccepted(before, turn.memory);
       await saveMemory(db, {
         botId: input.botId,
         channel: event.channel,
@@ -733,12 +729,7 @@ export async function runShopHook(
     // Покупатель, предложение и заказ, созданные ходом, остаются: они уже в книге,
     // и повтор нажатия должен найти их, а не создать второй заказ.
     if (posted.outcome === "failed") {
-      const back: ShopMemory = {
-        ...before,
-        buyerId: turn.memory.buyerId,
-        offerId: turn.memory.offerId,
-        orderId: turn.memory.orderId,
-      };
+      const back = keepAccepted(before, turn.memory);
       await saveMemory(db, {
         botId: input.botId,
         channel: event.channel,

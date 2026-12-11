@@ -388,3 +388,31 @@ describe("изоляция и права", () => {
     ]);
   });
 });
+
+describe("повтор открытого дела виден продавцу (8.12)", () => {
+  it("второе событие с тем же ключом: дело одно, на карточке «ещё N раз»", async () => {
+    const { today } = await import("../../screens/screens");
+    const key = "noaddr:test-repeat";
+    const open = () =>
+      openCase(asA(), {
+        botId: A,
+        kind: "seller_request",
+        dedupeKey: key,
+        by: "shop",
+        detail: { reason: "no_address", line: "Некуда ответить" },
+      });
+    expect(await open()).toMatchObject({ ok: true });
+    await open();
+    await open();
+    const rows = await pg.query<{ n: number; repeats: string; reason: string }>(
+      `select count(*)::int n, max(detail->>'repeats') repeats, max(detail->>'reason') reason
+         from v4.cases where bot_id = $1 and dedupe_key = $2`,
+      [A, key],
+    );
+    expect(rows.rows).toEqual([{ n: 1, repeats: "2", reason: "no_address" }]);
+    const ru = (await today(asA(), A, "ru")).cards.find((c) => c.subject?.startsWith("Некуда"));
+    expect(ru?.subject).toBe("Некуда ответить · ещё 2 раза");
+    const en = (await today(asA(), A, "en")).cards.find((c) => c.subject?.startsWith("Некуда"));
+    expect(en?.subject).toBe("Некуда ответить · 2 more times");
+  });
+});

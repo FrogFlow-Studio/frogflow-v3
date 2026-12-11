@@ -4,6 +4,7 @@ import { saveProduct } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { runShopHook } from "./shop-hook";
+import { emptyMemory, keepAccepted } from "./shop-turn";
 import { pickNumbers } from "./words";
 
 /**
@@ -167,5 +168,53 @@ describe("корзина в чате", () => {
     // Покупатель видел только каталог: «2» — второй товар каталога, а не невидимой выдачи.
     await tap("b-3", "2");
     expect(calls.at(-1)).toContain("Чек-лист");
+  });
+
+  it("ответ «позову человека» не дошёл — передача продавцу остаётся (8.8)", async () => {
+    let fail = false;
+    const tap = (eventId: string, text: string) =>
+      runShopHook(db(), {
+        botId: A,
+        shop,
+        send: async () =>
+          fail
+            ? { outcome: "failed" as const, messageId: null }
+            : { outcome: "sent" as const, messageId: "m1" },
+        event: {
+          eventId,
+          channel: "instagram",
+          chatId: "ig-human",
+          windowOpen: true,
+          tap: { kind: "text", text },
+        },
+      });
+    await tap("h-1", "каталог");
+    fail = true;
+    const lost = await tap("h-2", "позовите человека");
+    expect(lost.sent).toBe(false);
+    // Дело продавцу уже в книге — бот не говорит поверх продавца.
+    expect(lost.memory.handoff).toBe(true);
+    // А экран прежний: страница каталога та же.
+    expect(lost.memory.page).toBe(0);
+  });
+
+  it("keepAccepted: экран прежний, принятое — из хода", () => {
+    const before = { ...emptyMemory(), page: 2, listedAt: 1 };
+    const after = {
+      ...emptyMemory(),
+      page: 0,
+      found: ["p1"],
+      buyerId: "b",
+      offerId: "OFF",
+      orderId: "o",
+      handoff: true,
+    };
+    expect(keepAccepted(before, after)).toEqual({
+      ...before,
+      buyerId: "b",
+      offerId: "OFF",
+      orderId: "o",
+      handoff: true,
+    });
   });
 });
