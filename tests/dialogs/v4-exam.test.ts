@@ -7,7 +7,7 @@ import { laneOf } from "@/core/tenant/directory";
 import { runShopHook, type ShopEvent } from "@/v4/channels/shop-hook";
 import type { CheckoutShop } from "@/v4/channels/checkout-card";
 import type { ShopTap } from "@/v4/channels/shop-turn";
-import type { CardChannel } from "@/v4/channels/card";
+import { orderActOf, type CardChannel } from "@/v4/channels/card";
 import { setTracking } from "@/v4/core/tracking";
 import { runNotifications } from "@/v4/jobs/notify";
 import { recordPayment } from "@/v4/core/money/money";
@@ -94,7 +94,8 @@ function room(
         sent.push({
           chatId,
           text: m.text,
-          buttons: m.buttons.map((b) => b.url || b.data || ""),
+          // Кнопки заказа несут id (12.8): сравниваем по действию.
+          buttons: m.buttons.map((b) => b.url || (orderActOf(b.data)?.act ?? b.data) || ""),
           ...(m.editMessageId ? { edit: m.editMessageId } : {}),
         });
         return { outcome: "sent", messageId: id };

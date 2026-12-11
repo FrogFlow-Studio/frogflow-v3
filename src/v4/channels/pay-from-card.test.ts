@@ -1,3 +1,4 @@
+import { orderActOf } from "./card";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TelegramApi, TgResult } from "@/channels/telegram/api";
@@ -58,14 +59,16 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => pg.close());
 
-type Seen = { text: string; data: string[]; urls: (string | undefined)[] };
+type Seen = { text: string; data: string[]; raw: string[]; urls: (string | undefined)[] };
 
 function chat(botId: string, shop: CheckoutShop, chatId: string, payLink?: PayLinker) {
   const seen: Seen[] = [];
   const send = async (m: CardPost) => {
     seen.push({
       text: m.text,
-      data: m.buttons.map((b) => b.data),
+      // Кнопки заказа несут id (12.8): сравниваем по действию.
+      data: m.buttons.map((b) => orderActOf(b.data)?.act ?? b.data),
+      raw: m.buttons.map((b) => b.data),
       urls: m.buttons.map((b) => b.url),
     });
     return { outcome: "sent" as const, messageId: `m${seen.length}` };
@@ -707,5 +710,71 @@ describe("Stripe и NOWPayments: покупатель получает ссыл�
       [foreign.value.id],
     );
     expect(locked.rows[0]!.n).toBe(0);
+  });
+});
+
+describe("кнопки карточки заказа несут id заказа (12.8)", () => {
+  it("старая карточка действует на свой заказ, а не на тот, что в памяти; чужой id ничего не делает", async () => {
+    const c = chat(T, await shopOf(T), "tg-old-card");
+    await placeOrder(c, ids.course!, "transfer");
+    const first = c.last();
+    const orderA = (
+      await pg.query<{ id: string; no: string }>(
+        `select o.id, o.no::text from v4.orders o
+           join v4.buyer_channels bc on bc.buyer_id = o.buyer_id and bc.bot_id = o.bot_id
+          where o.bot_id = $1 and bc.external_id = 'tg-old-card'`,
+        [T],
+      )
+    ).rows[0]!;
+    expect(first.raw).toContain(`receipt:${orderA.id}`);
+    expect(first.raw).toContain(`cancel:${orderA.id}`);
+
+    const buyer = (
+      await pg.query<{ id: string }>(
+        "select buyer_id id from v4.buyer_channels where bot_id = $1 and external_id = 'tg-old-card'",
+        [T],
+      )
+    ).rows[0]!.id;
+    const orderB = await createOrder(pgliteV4(pg, { botId: T }), {
+      botId: T,
+      buyerId: buyer,
+      country: "KZ",
+      productIds: [ids.course!],
+      by: "seller",
+    });
+    if (!orderB.ok) throw new Error(orderB.code);
+    // Память переходит на заказ B через его кнопку.
+    await c.press(`receipt:${orderB.value.id}`);
+    expect(c.last().text).toContain(`№${orderB.value.no}`);
+
+    // «Отменить» со старой карточки A отменяет A, а не B из памяти.
+    await c.press(`cancel:${orderA.id}`);
+    expect(c.last().text).toContain(`№${orderA.no}`);
+    const statuses = await pg.query<{ id: string; status: string }>(
+      "select id, status from v4.orders where id = any($1::uuid[])",
+      [[orderA.id, orderB.value.id]],
+    );
+    const byId = new Map(statuses.rows.map((r) => [r.id, r.status]));
+    expect(byId.get(orderA.id)).toBe("cancelled");
+    expect(byId.get(orderB.value.id)).toBe("open");
+
+    // Чужой заказ: кнопка с его id не отменяет и не переключает память.
+    const other = (
+      await pg.query<{ id: string }>("insert into v4.buyers (bot_id) values ($1) returning id", [T])
+    ).rows[0]!.id;
+    const foreign = await createOrder(pgliteV4(pg, { botId: T }), {
+      botId: T,
+      buyerId: other,
+      country: "KZ",
+      productIds: [ids.course!],
+      by: "seller",
+    });
+    if (!foreign.ok) throw new Error(foreign.code);
+    await c.press(`cancel:${foreign.value.id}`);
+    expect(c.last().text).toContain(`№${orderA.no}`);
+    const kept = await pg.query<{ status: string }>("select status from v4.orders where id = $1", [
+      foreign.value.id,
+    ]);
+    expect(kept.rows[0]!.status).toBe("open");
   });
 });

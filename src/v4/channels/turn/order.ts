@@ -78,6 +78,7 @@ export async function orderFace(
     memory,
     orderCard({
       no: money.no,
+      orderId: memory.orderId,
       state: money.state,
       paidMinor: money.paidMinor,
       dueMinor: money.dueMinor,

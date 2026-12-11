@@ -170,10 +170,12 @@ describe("диалог v4 через вебхук Telegram", () => {
     await dispatchV4Telegram(BOT, press(BUYER, "country:KZ"), tenant);
     await dispatchV4Telegram(BOT, press(BUYER, "pay:transfer"), tenant);
     expect(last().text).toContain("Kaspi Gold 4400 0000 1111 2222");
-    expect(last().data[0]).toBe("receipt");
+    // Кнопка чека несёт id заказа (12.8) — жмём её как есть.
+    const receiptButton = last().data[0]!;
+    expect(receiptButton).toMatch(/^receipt:[0-9a-f-]{36}$/);
     // Повтор того же апдейта (Telegram переслал) второй карточки не даёт.
     const before = calls.length;
-    const again = press(BUYER, "receipt");
+    const again = press(BUYER, receiptButton);
     await dispatchV4Telegram(BOT, again, tenant);
     await dispatchV4Telegram(BOT, again, tenant);
     expect(calls.length).toBe(before + 1);

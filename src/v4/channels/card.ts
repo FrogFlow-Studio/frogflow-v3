@@ -108,7 +108,8 @@ export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardBut
       b.url ||
       b.data === "paynow" ||
       b.data.startsWith("paynow:") ||
-      b.data === "receipt",
+      b.data === "receipt" ||
+      b.data.startsWith("receipt:"),
   );
   // Страница каталога (9.8): листать важнее, товар выбирают номером.
   const navs = rest.filter((b) => b.data.startsWith("nav:"));
@@ -312,8 +313,25 @@ export type OrderPay = {
   link?: string | null;
 };
 
+/** Действия карточки заказа, которые несут id заказа (12.8). */
+export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo"] as const;
+export type OrderAct = (typeof ORDER_ACTS)[number];
+
+/** «receipt:<id>» → действие и id; без id — id из памяти хода (старые карточки). */
+export function orderActOf(data: string): { act: OrderAct; orderId: string | null } | null {
+  const [head, id] = data.split(":", 2) as [string, string | undefined];
+  const act = ORDER_ACTS.find((a) => a === head);
+  if (!act) return null;
+  return { act, orderId: id ?? null };
+}
+
 export function orderCard(input: {
   no: number;
+  /**
+   * id заказа (12.8): кнопки оплаты, чека, отмены и промокода несут его, и
+   * нажатие на старой карточке идёт к своему заказу, а не к тому, что в памяти.
+   */
+  orderId?: string;
   state: "unpaid" | "partial" | "paid" | "overpaid";
   paidMinor: number;
   dueMinor: number;
@@ -332,6 +350,7 @@ export function orderCard(input: {
   promo?: OrderPromoView;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
+  const withOrder = (kind: OrderAct) => (input.orderId ? `${kind}:${input.orderId}` : kind);
   const lines = [
     `№${input.no}`,
     ...(input.cancelled ? [CANCELLED[l]] : []),
@@ -368,13 +387,13 @@ export function orderCard(input: {
         lines.push("", pay.receipt.reason ? `${REJECTED[l]}: ${pay.receipt.reason}` : REJECTED[l]);
       if (waiting) lines.push("", CHECKING[l]);
       else if (pay.askReceipt) lines.push("", SEND_PHOTO[l]);
-      else payButtons.push({ label: RECEIPT[l], data: "receipt" });
+      else payButtons.push({ label: RECEIPT[l], data: withOrder("receipt") });
     } else if (pay.link) {
-      payButtons.push({ label: PAY_NOW[l], data: "paynow", url: pay.link });
+      payButtons.push({ label: PAY_NOW[l], data: withOrder("paynow"), url: pay.link });
     } else if (pay.link === null) {
       lines.push("", LINK_FAILED[l]);
     } else {
-      payButtons.push({ label: PAY_NOW[l], data: "paynow" });
+      payButtons.push({ label: PAY_NOW[l], data: withOrder("paynow") });
     }
   }
   return {
@@ -382,8 +401,8 @@ export function orderCard(input: {
     text: lines.join("\n"),
     buttons: [
       ...payButtons,
-      ...(input.cancellable ? [{ label: CANCEL[l], data: "cancel" }] : []),
-      ...(promoOpen && !promo?.ask ? [{ label: PROMO_BTN[l], data: "promo" }] : []),
+      ...(input.cancellable ? [{ label: CANCEL[l], data: withOrder("cancel") }] : []),
+      ...(promoOpen && !promo?.ask ? [{ label: PROMO_BTN[l], data: withOrder("promo") }] : []),
       // Ведёт в каталог (корзины строками в v4 нет, 10.6) — и называется «Каталог».
       { label: CATALOG[l], data: "cart" },
       { label: BACK[l], data: "back" },
