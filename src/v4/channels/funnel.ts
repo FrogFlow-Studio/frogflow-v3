@@ -8,14 +8,13 @@ import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { CARD_LANGS, type CardChannel, type CardLang } from "./card";
 
-export const TRIGGER_KINDS = [
-  "start",
-  "keyword",
-  "button",
-  "comment",
-  "story",
-  "broadcast",
-] as const;
+/**
+ * Комментария среди пусков нет (разбор 6.5): комментарий ведут правила
+ * комментариев (comments.ts — публичный ответ и две ступени Direct). База
+ * ещё принимает старое значение `comment`, но v4 такую воронку не сохраняет и
+ * не показывает.
+ */
+export const TRIGGER_KINDS = ["start", "keyword", "button", "story", "broadcast"] as const;
 export type TriggerKind = (typeof TRIGGER_KINDS)[number];
 
 export const STEP_KINDS = ["card", "wait", "branch", "case"] as const;
@@ -75,6 +74,8 @@ export async function saveFunnel(
     rev?: number;
   },
 ): Promise<SaveResult> {
+  if (!(TRIGGER_KINDS as readonly string[]).includes(input.triggerKind))
+    throw serverFailure(`v4.save_funnel: пуск «${String(input.triggerKind)}» не поддерживается`);
   const args: Record<string, unknown> = {
     p_bot_id: input.botId,
     p_name: input.name,
@@ -97,7 +98,9 @@ export async function saveFunnel(
 export async function listFunnels(db: V4Db, botId: string): Promise<Funnel[]> {
   const row = (await db.call("list_funnels", { p_bot_id: botId }))[0]?.list_funnels;
   const list = (typeof row === "string" ? JSON.parse(row) : row) as unknown[] | null;
-  return (list ?? []).map(asFunnel);
+  return (list ?? [])
+    .map(asFunnel)
+    .filter((f) => (TRIGGER_KINDS as readonly string[]).includes(f.triggerKind));
 }
 
 /** true — эту отправку ещё не заявляли. false — уже ушло, второе сообщение не шлём. */
