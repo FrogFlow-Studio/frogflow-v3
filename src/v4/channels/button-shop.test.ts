@@ -215,7 +215,7 @@ describe("кнопки, книга и воронка", () => {
     const first = await saveFunnel(asA(), {
       botId: A,
       name: "Старт",
-      triggerKind: "comment",
+      triggerKind: "keyword",
       triggerValue: "хочу",
       steps: [{ kind: "card", payload: { title: "Палитра" } }, { kind: "case" }],
     });
@@ -223,7 +223,7 @@ describe("кнопки, книга и воронка", () => {
     const again = await saveFunnel(asA(), {
       botId: A,
       name: "Старт",
-      triggerKind: "comment",
+      triggerKind: "keyword",
       triggerValue: "хочу",
       funnelId: first.id,
       rev: first.rev,
@@ -236,7 +236,7 @@ describe("кнопки, книга и воронка", () => {
     const stale = await saveFunnel(asA(), {
       botId: A,
       name: "Старт",
-      triggerKind: "comment",
+      triggerKind: "keyword",
       triggerValue: "хочу",
       funnelId: first.id,
       rev: first.rev,

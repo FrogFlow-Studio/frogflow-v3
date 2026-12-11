@@ -13,7 +13,7 @@ import { catalogCard, deliverPlan, productCard, type CardChannel, type Delivery 
 import { claimFunnelSend, listFunnels, walkFunnel, type Funnel, type TriggerKind } from "./funnel";
 
 export type FunnelStart = {
-  /** false — это не пуск воронки (комментарий остаётся прежним путём). */
+  /** false — подходящей воронки нет. */
   taken: boolean;
   /** Повтор: карточка уже заявлялась, вторую не шлём. */
   repeat: boolean;
@@ -21,7 +21,7 @@ export type FunnelStart = {
   offerId: string | null;
 };
 
-const KEY: Record<Exclude<TriggerKind, "comment">, string> = {
+const KEY: Record<TriggerKind, string> = {
   start: "s",
   keyword: "k",
   button: "b",
@@ -49,7 +49,6 @@ function containsRun(said: string[], run: string[]): boolean {
 }
 
 export function matchFunnel(funnels: Funnel[], kind: TriggerKind, value: string): Funnel | null {
-  if (kind === "comment") return null;
   if (kind === "start") return funnels.find((f) => f.triggerKind === "start") ?? null;
   if (kind === "keyword") {
     const w = word(value);
@@ -82,11 +81,7 @@ export function matchFunnel(funnels: Funnel[], kind: TriggerKind, value: string)
 }
 
 /** Буква пуска, полный номер воронки и номер события. Тот же номер — одна отправка. */
-export function funnelClaimKey(
-  kind: Exclude<TriggerKind, "comment">,
-  funnelId: string,
-  eventId: string,
-) {
+export function funnelClaimKey(kind: TriggerKind, funnelId: string, eventId: string) {
   return `${KEY[kind]}:${funnelId}:${eventId}`;
 }
 
@@ -162,7 +157,7 @@ async function shopCard(
 }
 
 /**
- * Пуск. Комментарий не берём: его ведёт прежний путь (ответ под постом и Direct).
+ * Пуск. Комментарий сюда не приходит: его ведут правила комментариев (6.5).
  * За краем 24 часов у Instagram и WhatsApp карточка не уходит и строка отправки не пишется.
  */
 export async function startFunnel(
@@ -183,7 +178,6 @@ export async function startFunnel(
   },
 ): Promise<FunnelStart> {
   const none: FunnelStart = { taken: false, repeat: false, delivery: null, offerId: null };
-  if (input.triggerKind === "comment") return none;
   const value = input.triggerValue ?? "";
   const funnels = await listFunnels(db, input.botId);
   const funnel = input.funnelId

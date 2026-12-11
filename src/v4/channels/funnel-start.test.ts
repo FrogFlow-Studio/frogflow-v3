@@ -5,7 +5,7 @@ import { pgliteV4, v4Db } from "../test/pg";
 import { emptyMemory, shopTurn } from "./shop-turn";
 import type { CheckoutShop } from "./checkout-card";
 import { funnelClaimKey, startFunnel } from "./funnel-start";
-import { funnelEmpty, funnelScreen, funnelStepLabel, saveFunnel } from "./funnel";
+import { funnelEmpty, funnelScreen, funnelStepLabel, listFunnels, saveFunnel } from "./funnel";
 
 /**
  * Пуски воронки. Откуда: план недели, вторник. Та же карточка, что в
@@ -223,16 +223,22 @@ describe("пуски воронки", () => {
     expect(castNew.delivery?.op === "send" && castNew.delivery.card.text).toContain("Палитра");
   });
 
-  it("комментарий воронка не забирает, резерв Direct по-прежнему минута", async () => {
-    const comment = await startFunnel(db(), {
-      botId: A,
-      channel: "instagram",
-      chatId: "c1",
-      triggerKind: "comment",
-      triggerValue: "хочу",
-      windowOpen: true,
-    });
-    expect(comment).toEqual({ taken: false, repeat: false, delivery: null, offerId: null });
+  it("комментарий не пуск воронки (6.5): v4 его не сохраняет и старую такую не показывает", async () => {
+    await expect(
+      saveFunnel(db(), {
+        botId: A,
+        name: "по комментарию",
+        triggerKind: "comment" as never,
+        triggerValue: "хочу",
+        steps: [{ kind: "card", payload: { text: { ru: "x" } } }],
+      }),
+    ).rejects.toThrow();
+    // Старая строка в базе (база ещё принимает `comment`) в список не попадает.
+    await pg.query(
+      "insert into v4.funnels (bot_id, name, trigger_kind, trigger_value) values ($1, 'старая', 'comment', 'хочу')",
+      [A],
+    );
+    expect((await listFunnels(db(), A)).map((f) => f.triggerKind)).not.toContain("comment");
     expect(FALLBACK_MIN_AGE_MS).toBe(60_000);
   });
 
