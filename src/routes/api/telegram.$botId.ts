@@ -37,7 +37,9 @@ export const Route = createFileRoute("/api/telegram/$botId")({
         const tenant = await resolveTenant({ by: "id", value: botId });
         const { laneOf } = await import("@/core/tenant/directory");
         if (tenant && laneOf(tenant.settings.served_by) === "v4") {
-          const { dispatchV4Telegram } = await import("@/v4/channels/dispatch.server");
+          // v4: только поставить апдейт в очередь (одна вставка) и ответить; ход — в фоне,
+          // недожитое добирает крон v4 (v4/channels/telegram-queue, разбор 4.6).
+          const { queueV4Telegram } = await import("@/v4/channels/dispatch.server");
           // Лимит частоты от одного покупателя — как у v2 (разбор 4.2): спам не бьёт
           // в ход магазина и базу без потолка; продавцы лимиту не подчиняются.
           const { telegramInboundAllowed } = await import("@/channels/telegram/inbound-limit");
@@ -49,8 +51,9 @@ export const Route = createFileRoute("/api/telegram/$botId")({
             }, "telegram.flood");
           });
           if (!admitted) return new Response("ok");
+          let queued: { run: () => Promise<void> } | null;
           try {
-            await dispatchV4Telegram(botId, update, tenant);
+            queued = await queueV4Telegram(tenant, update);
           } catch (e) {
             if (e instanceof Error && e.message === "v4 not connected") {
               // Схема v4 не открыта или миграция не накатана: Telegram повторит, оператор видит.
@@ -63,6 +66,7 @@ export const Route = createFileRoute("/api/telegram/$botId")({
             }
             throw e;
           }
+          if (queued) await runInBackground(queued.run, "telegram.v4");
           return new Response("ok");
         }
         // Клиент на v1: его вебхук не должен быть здесь. Не найден или ни

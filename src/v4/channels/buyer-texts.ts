@@ -557,10 +557,10 @@ export const NOTIFY_JOB_TEXTS = {
       uz: "24 soatlik oyna yopiq — xaridorga yozmadik. O'zingiz yozing.",
     },
     replyHint: {
-      ru: "Ответить покупателю одной строкой: reply:{case} ваш текст",
-      kk: "Сатып алушыға бір жолмен жауап беру: reply:{case} мәтініңіз",
-      en: "Reply to the buyer in one line: reply:{case} your text",
-      uz: "Xaridorga bir qatorda javob berish: reply:{case} matningiz",
+      ru: "Ответить покупателю: ответьте на это сообщение (свайп «Ответить») или одной строкой reply:{case} ваш текст",
+      kk: "Сатып алушыға жауап беру: осы хабарламаға жауап беріңіз («Жауап беру» свайпы) немесе бір жолмен reply:{case} мәтініңіз",
+      en: "To reply to the buyer: reply to this message (swipe “Reply”) or write one line reply:{case} your text",
+      uz: "Xaridorga javob berish: shu xabarga javob bering («Javob berish» svaypi) yoki bir qatorda reply:{case} matningiz",
     },
     receiptAccepted: {
       ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",

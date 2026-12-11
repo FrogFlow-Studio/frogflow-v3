@@ -105,6 +105,12 @@ export async function runV4CronJob(
         const { dispatchV4Zernio } = await import("@/v4/channels/dispatch.server");
         await dispatchV4Zernio(botId, payload, t);
       },
+      telegramInbound: async (botId, update) => {
+        const t = tenants.find((x) => x.id === botId);
+        if (!t) return; // магазин ушёл с v4 — апдейт не наш
+        const { dispatchV4Telegram } = await import("@/v4/channels/dispatch.server");
+        await dispatchV4Telegram(botId, update, t);
+      },
       ...over,
     });
   } catch (e) {

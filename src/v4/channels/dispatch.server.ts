@@ -12,7 +12,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, V4_NOT_READY } from "../core/db";
-import { adaptComment, adaptDirect, adaptTelegram, zernioIntent } from "./adapt";
+import { adaptComment, adaptDirect, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
 import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
@@ -127,7 +127,8 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     const loadPhoto =
       photoId && api ? async () => (await downloadTelegramFile(api, photoId))?.bytes : undefined;
     // Продавец пишет боту из своего чата уведомлений: он не покупатель — ни каталога,
-    // ни заказа, ни эха его текста. «reply:<дело> текст» уходит покупателю, иначе подсказка.
+    // ни заказа, ни эха его текста. Ответ на уведомление о деле или «reply:<дело> текст»
+    // уходит покупателю, иначе — помощнику или подсказка.
     const from = chatOf(update);
     const said = (update as { message?: { text?: string } }).message?.text?.trim() ?? "";
     // Проверка покупки (4.13): /buyer — чат продавца идёт ходом покупателя до /seller.
@@ -157,7 +158,11 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     if (from && chats.includes(from) && !asBuyer) {
       const { getSettings } = await import("@/core/settings/settings");
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
-      const u = update as { message?: { text?: string }; callback_query?: { data?: string } };
+      const u = update as {
+        message?: { text?: string; reply_to_message?: { text?: string; caption?: string } };
+        callback_query?: { data?: string };
+      };
+      const repliedTo = u.message?.reply_to_message;
       // Кнопки «Да» / «Нет» под предложением помощника — тот же ответ словом.
       const tap = assistantTap(u.callback_query?.data);
       const text = tap ? tap.text : (u.message?.text ?? null);
@@ -169,6 +174,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
           botId,
           text,
           lang,
+          replyTo: repliedTo?.text ?? repliedTo?.caption ?? null,
           assistant: (asked) =>
             sellerAssistant({
               botId,
@@ -225,32 +231,10 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       });
       return { kind: "silent" as const, reason: "shop" };
     }
-    const result = await adaptTelegram(db(botId), {
-      botId,
-      update: update as Parameters<typeof adaptTelegram>[1]["update"],
-      claimId: `tg:${id}`,
-      model: parkedAgentModel,
-      mode: "live",
-      walletDb: walletDb(),
-      sellerChatIds: asBuyer ? chats.filter((c) => c !== from) : chats,
-      ...(api
-        ? {
-            loadFile: async (fileId: string) =>
-              (await downloadTelegramFile(api, fileId))?.bytes ?? null,
-            saveFile: savePaymentProof,
-          }
-        : {}),
-    });
-    const chat = chatOf(update);
-    const shop =
-      tenant.modules.telegram_mini_app && tenant.modules.shop
-        ? storefrontBase(tenant, ctx.appUrl)
-        : undefined;
-    // Запасной ответ — на языке магазина по умолчанию, не всегда по-русски.
-    const fallbackLang =
-      (["ru", "kk", "en", "uz"] as const).find((l) => l === tenant.settings.default_locale) ?? "ru";
-    if (send && chat) await sendOnce(send, outboundOf(result, chat, fallbackLang, shop));
-    return result;
+    // Всё остальное (служебные апдейты, стикеры, файлы без текста) — не ход покупателя.
+    // Второго обработчика «на потом, когда включат модель» нет (разбор 4.3, 4.7):
+    // модель войдёт в тот же ход магазина, а не в обходной путь.
+    return { kind: "ignore" as const };
   } catch (e) {
     if (e instanceof Error && SCHEMA.test(e.message))
       throw new Error("v4 not connected", { cause: e });
@@ -515,6 +499,34 @@ export async function queueV4Zernio(
   return {
     run: async () => {
       await drainZernio(jobs, tenant.id, (botId, p) => dispatchV4Zernio(botId, p, tenant));
+    },
+  };
+}
+
+/**
+ * Вебхук Telegram для магазина v4: поставить апдейт в очередь и вернуть ход для фона
+ * (разбор 4.6). null — повтор доставки или апдейт без update_id (делать нечего: ход
+ * без update_id и раньше молчал). Схема v4 не открыта — «v4 not connected» (вебхук
+ * ответит 503).
+ */
+export async function queueV4Telegram(
+  tenant: Tenant,
+  update: unknown,
+): Promise<{ run: () => Promise<void> } | null> {
+  const { enqueueTelegram, drainTelegram } = await import("./telegram-queue");
+  const jobs = walletDb();
+  let fresh: boolean | null;
+  try {
+    fresh = await enqueueTelegram(jobs, tenant.id, update);
+  } catch (e) {
+    if (e instanceof Error && SCHEMA.test(e.message))
+      throw new Error("v4 not connected", { cause: e });
+    throw e;
+  }
+  if (!fresh) return null;
+  return {
+    run: async () => {
+      await drainTelegram(jobs, tenant.id, (botId, u) => dispatchV4Telegram(botId, u, tenant));
     },
   };
 }

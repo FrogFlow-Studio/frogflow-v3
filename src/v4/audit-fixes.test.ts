@@ -1,9 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parkedAgentModel } from "./agent/model";
-import { adaptTelegram } from "./channels/adapt";
 import { buyFromChannel } from "./channels/buyer";
-import { handleTelegramUpdate } from "./channels/inbound";
 import { outboundOf, sendOnce } from "./channels/reply";
 import { saveProduct } from "./core/platform";
 import { pgliteV4, v4Db } from "./test/pg";
@@ -19,43 +16,6 @@ beforeAll(async () => {
 afterAll(async () => pg.close());
 
 describe("замечания проверки", () => {
-  it("две фотографии одного чата — один покупатель, чужой reply не ответ продавца", async () => {
-    const photo = (claim: string) =>
-      adaptTelegram(svc(), {
-        botId: A,
-        claimId: claim,
-        model: parkedAgentModel,
-        loadFile: async () => new TextEncoder().encode(claim),
-        update: { message: { chat: { id: 42 }, photo: [{ file_id: claim }] } },
-      });
-    await photo("m1");
-    await photo("m2");
-    const buyers = await pg.query<{ n: number }>(
-      "select count(*)::int n from v4.buyers where bot_id = $1",
-      [A],
-    );
-    expect(buyers.rows[0]!.n).toBe(1);
-    const opened = await svc().call("open_case", {
-      p_bot_id: A,
-      p_kind: "handoff",
-      p_dedupe_key: "hand",
-      p_created_by: "t",
-    });
-    const caseId = String(opened[0]?.case_id);
-    const reply = await adaptTelegram(svc(), {
-      botId: A,
-      claimId: "m3",
-      model: parkedAgentModel,
-      update: { message: { chat: { id: 42 }, text: `reply:${caseId} привет` } },
-    });
-    expect(reply.kind).not.toBe("seller_reply");
-    const rows = await pg.query<{ n: number }>(
-      "select count(*)::int n from v4.seller_replies where bot_id = $1",
-      [A],
-    );
-    expect(rows.rows[0]!.n).toBe(0);
-  });
-
   it("сбой снимает заявку, повтор того же id обрабатывается", async () => {
     const first = await svc().call("claim_inbound", {
       p_bot_id: A,
@@ -196,34 +156,5 @@ describe("замечания проверки", () => {
     }, message);
     expect(calls).toEqual(["offer:ABCDEFGH"]);
     expect(message?.text).toContain("1500.00 KZT");
-  });
-
-  it("чек без файла не садится с общим отпечатком", async () => {
-    const saved = await saveProduct(svc(), {
-      botId: A,
-      title: "Ещё",
-      kind: "file",
-      priceMinor: 500,
-    });
-    if (!saved.ok) throw new Error(saved.code);
-    await buyFromChannel(svc(), {
-      botId: A,
-      channel: "telegram",
-      externalId: "55",
-      country: "KZ",
-      productIds: [saved.value],
-      claimId: "tg:pay",
-      by: "test",
-    });
-    const unread = await handleTelegramUpdate(svc(), {
-      botId: A,
-      update: { message: { chat: { id: 55 }, photo: [{ file_id: "x" }] } },
-    });
-    expect(unread).toEqual({ type: "refused", code: "receipt_unread" });
-    const n = await pg.query<{ n: number }>(
-      "select count(*)::int n from v4.receipts where bot_id = $1 and fingerprint = $2",
-      [A, "ab".repeat(32)],
-    );
-    expect(n.rows[0]!.n).toBe(0);
   });
 });

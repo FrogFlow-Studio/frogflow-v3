@@ -18,9 +18,12 @@ let allowed = true;
 let lane = "v2";
 const v4Handled: unknown[] = [];
 vi.mock("@/v4/channels/dispatch.server", () => ({
-  dispatchV4Telegram: async (_b: string, u: unknown) => {
-    v4Handled.push(u);
-  },
+  // Апдейт v4 встаёт в очередь, ход — в фоне (4.6); фон здесь выполняется сразу.
+  queueV4Telegram: async (_t: unknown, u: unknown) => ({
+    run: async () => {
+      v4Handled.push(u);
+    },
+  }),
 }));
 vi.mock("@/channels/telegram/inbound-limit", () => ({
   telegramInboundAllowed: async () => allowed,

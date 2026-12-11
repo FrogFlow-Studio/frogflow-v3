@@ -1,16 +1,15 @@
 import { serverFailure } from "@/lib/server-failure";
 import type { AgentModel } from "../agent/model";
 import { isParkedModel } from "../agent/model";
-import type { IncomingMedia, Transcriber } from "../agent/media";
 import type { AgentMode } from "../agent/conversation";
 import { runAgent } from "../agent/run";
 import type { V4Db } from "../core/db";
-import { claimInbound, sellerReply } from "../core/depth";
+import { claimInbound } from "../core/depth";
 import { touchBuyer } from "../core/platform";
 import { createOffer, pressBuy } from "../seller/offers";
 import { sellerRole } from "../seller/role";
 import { acceptComment } from "./comments";
-import { handleTelegramUpdate, parseTelegramUpdate, type BuyerChannel } from "./inbound";
+import type { BuyerChannel } from "./inbound";
 
 /**
  * Тонкий адаптер каналов. Разбирает сообщение и зовёт ядро.
@@ -19,7 +18,6 @@ import { handleTelegramUpdate, parseTelegramUpdate, type BuyerChannel } from "./
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SELLER_REPLY = /^reply:([0-9a-f-]{36})\s+([\s\S]+)$/i;
 
 export type AdaptResult =
   | { kind: "ignore" }
@@ -173,126 +171,6 @@ async function claimShown(
       productId: pressed.offer.items[0]?.productId,
     };
   return { kind: "refused", code: pressed.reason };
-}
-
-export async function adaptTelegram(
-  db: V4Db,
-  input: {
-    botId: string;
-    update: Parameters<typeof parseTelegramUpdate>[0];
-    claimId: string;
-    model: AgentModel;
-    mode?: AgentMode;
-    media?: IncomingMedia;
-    transcribe?: Transcriber;
-    country?: string | null;
-    /** Чаты продавца. reply: принимает только отсюда, не от любого покупателя. */
-    sellerChatIds?: readonly string[];
-    loadFile?: (fileId: string) => Promise<Uint8Array | null>;
-    saveFile?: (path: string, bytes: Uint8Array) => Promise<void>;
-    /** Наценка в базисных пунктах. Без неё читается настройка оператора. */
-    markupBp?: () => Promise<number>;
-    /** Сервисная роль: расчёт брони. Арендатор цену не передаёт. */
-    walletDb?: V4Db;
-  },
-): Promise<AdaptResult> {
-  return claimed(db, input.botId, "telegram", input.claimId, () => adaptTelegramBody(db, input));
-}
-
-async function adaptTelegramBody(
-  db: V4Db,
-  input: {
-    botId: string;
-    update: Parameters<typeof parseTelegramUpdate>[0];
-    claimId: string;
-    model: AgentModel;
-    mode?: AgentMode;
-    media?: IncomingMedia;
-    transcribe?: Transcriber;
-    country?: string | null;
-    sellerChatIds?: readonly string[];
-    loadFile?: (fileId: string) => Promise<Uint8Array | null>;
-    saveFile?: (path: string, bytes: Uint8Array) => Promise<void>;
-    markupBp?: () => Promise<number>;
-    walletDb?: V4Db;
-  },
-): Promise<AdaptResult> {
-  const intent = parseTelegramUpdate(input.update);
-  if (intent.type === "ignore") return { kind: "ignore" };
-  const sellers = new Set(input.sellerChatIds ?? []);
-  const reply = intent.type === "text" ? SELLER_REPLY.exec(intent.text) : null;
-  if (reply && UUID.test(reply[1]!) && sellers.has(intent.chatId)) {
-    const wrote = await sellerReply(db, {
-      botId: input.botId,
-      caseId: reply[1]!,
-      text: reply[2]!.trim(),
-      by: "telegram",
-    });
-    if (!wrote.ok) return { kind: "refused", code: wrote.code };
-    return { kind: "seller_reply", wrote: wrote.value };
-  }
-  if (intent.type === "offer") {
-    return claimShown(db, {
-      botId: input.botId,
-      channel: "telegram",
-      externalId: intent.chatId,
-      country: input.country ?? null,
-      offerId: intent.offerId,
-    });
-  }
-  if (intent.type === "buy") {
-    return showOffer(db, {
-      botId: input.botId,
-      channel: "telegram",
-      externalId: intent.chatId,
-      country: input.country ?? null,
-      productId: intent.productId,
-      mode: input.mode,
-    });
-  }
-  const ai = await buyerAiOn(db, input.botId);
-  if (intent.type === "receipt" || (input.media?.kind === "photo" && !ai)) {
-    const receipt = await handleTelegramUpdate(db, {
-      botId: input.botId,
-      update: input.update,
-      country: input.country,
-      ...(input.loadFile ? { loadFile: input.loadFile } : {}),
-      ...(input.saveFile ? { saveFile: input.saveFile } : {}),
-    });
-    if (receipt.type === "receipt")
-      return { kind: "receipt", buyerId: receipt.buyerId, orderId: receipt.orderId };
-    if (receipt.type === "refused") return { kind: "refused", code: receipt.code };
-    return { kind: "refused", code: "order_not_found" };
-  }
-  if (intent.type !== "text" && !input.media) return { kind: "ignore" };
-  const externalId = intent.chatId;
-  const text = intent.type === "text" ? intent.text : "";
-  const buyerId = await touchBuyer(db, {
-    botId: input.botId,
-    channel: "telegram",
-    externalId,
-    country: input.country ?? null,
-  });
-  if (!ai) return { kind: "buttons", buyerId, text };
-  if (isParkedModel(input.model)) return { kind: "silent", reason: "model_parked" };
-  const result = await runAgent({
-    db,
-    role: sellerRole(),
-    model: input.model,
-    markupBp: input.markupBp ?? (() => shopMarkupBp(db, input.botId)),
-    ...(input.walletDb ? { walletDb: input.walletDb } : {}),
-    botId: input.botId,
-    buyerId,
-    mode: input.mode ?? "live",
-    channel: "telegram",
-    externalId: input.claimId,
-    text,
-    sleep: async () => undefined,
-    ...(input.media ? { media: input.media } : {}),
-    ...(input.transcribe ? { transcribe: input.transcribe } : {}),
-  });
-  if (result.kind === "silent") return { kind: "silent", reason: result.reason };
-  return { kind: "reply", buyerId, text: result.replies[0]?.text ?? "" };
 }
 
 export async function adaptComment(

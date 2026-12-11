@@ -92,6 +92,53 @@ describe("сообщения продавца в бот", () => {
     expect(tg).toHaveLength(1);
   });
 
+  it("ответ на уведомление о деле (свайп «Ответить») уходит покупателю без номера дела (4.14)", async () => {
+    const db = pgliteV4(pg, { botId: S });
+    const opened = await openCase(db, {
+      botId: S,
+      kind: "seller_request",
+      dedupeKey: "swipe-reply",
+      by: "buyer",
+      buyerId,
+    });
+    if (!opened.ok) throw new Error(opened.code);
+    const caseId = opened.value.caseId;
+    const tg: { chat: string; text: string }[] = [];
+    await runV4Cron("notify-now", deps(tg));
+    const notice = tg.find((m) => m.chat === "seller-1" && m.text.includes(caseId));
+    if (!notice) throw new Error("нет уведомления продавцу");
+
+    const asked: string[] = [];
+    const answer = await sellerChatTurn(db, {
+      botId: S,
+      text: "Да, размер M есть",
+      lang: "ru",
+      replyTo: notice.text,
+      assistant: async (t) => {
+        asked.push(t);
+        return "помощник";
+      },
+    });
+    expect(answer).toBe(SELLER_CHAT_TEXTS.sent.ru);
+    // Ответ на уведомление — покупателю, не помощнику.
+    expect(asked).toEqual([]);
+
+    tg.length = 0;
+    await runV4Cron("notify-now", deps(tg));
+    expect(tg.map((m) => m.text)).toContain("Сатушы: Да, размер M есть");
+
+    // Ответ на сообщение без номера дела — как обычный текст: помощнику.
+    expect(
+      await sellerChatTurn(db, {
+        botId: S,
+        text: "Сколько заказов сегодня?",
+        lang: "ru",
+        replyTo: "Сегодня заказов нет.",
+        assistant: async () => "Ноль.",
+      }),
+    ).toBe("Ноль.");
+  });
+
   it("обычный текст продавца — подсказка, не каталог и не эхо; закрытое дело — честный отказ", async () => {
     const db = pgliteV4(pg, { botId: S });
     expect(await sellerChatTurn(db, { botId: S, text: "/start", lang: "kk" })).toBe(
