@@ -37,6 +37,42 @@ describe("карточка в чате", () => {
     expect(chatOnly.buttons.map((b) => b.label)).toEqual(["Купить", "Назад"]);
   });
 
+  it("каталог страницей названий: номера по всему каталогу, в Direct — листать (9.8)", () => {
+    const items = Array.from({ length: 14 }, (_, i) => ({
+      id: `p${i + 1}`,
+      title: `Товар ${i + 1}`,
+    }));
+    const second = catalogCard({ items, page: 1 });
+    expect(second.text.split("\n").slice(0, 7)).toEqual([
+      "2/3",
+      "7. Товар 7",
+      "8. Товар 8",
+      "9. Товар 9",
+      "10. Товар 10",
+      "11. Товар 11",
+      "12. Товар 12",
+    ]);
+    expect(second.buttons.map((b) => b.data)).toEqual([
+      "open:p7",
+      "open:p8",
+      "open:p9",
+      "open:p10",
+      "open:p11",
+      "open:p12",
+      "nav:0",
+      "nav:2",
+    ]);
+    expect(fitButtons("instagram", second.buttons).map((b) => b.data)).toEqual([
+      "nav:0",
+      "nav:2",
+      "open:p7",
+    ]);
+    const last = catalogCard({ items, page: 9 });
+    expect(last.text.split("\n").slice(0, 3)).toEqual(["3/3", "13. Товар 13", "14. Товар 14"]);
+    expect(last.buttons.map((b) => b.data)).toEqual(["open:p13", "open:p14", "nav:1"]);
+    expect(catalogCard({ items: [], page: 0 }).text).toBe("1/1\n—");
+  });
+
   it("листание каталога правит то же сообщение", () => {
     const first = catalogCard({
       items: [

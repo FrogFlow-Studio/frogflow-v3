@@ -685,8 +685,11 @@ describe("диалог v4: магазин на кнопках", () => {
         memory: { ...emptyMemory(), draft: { ...emptyMemory().draft, lang: lang as "ru" } },
         tap: { kind: "start" },
       });
-      const next = step.delivery?.op === "send" ? step.delivery.card.buttons.at(-1)?.label : "";
-      expect(next).toBe({ ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" }[lang]);
+      // Каталог страницей (9.8): два товара — одна страница, язык виден в подсказке номеров.
+      const hint = step.delivery?.op === "send" ? step.delivery.card.text.split("\n").at(-1) : "";
+      expect(hint).toContain(
+        { ru: "номера", kk: "нөмірлерін", en: "numbers", uz: "raqamlarini" }[lang],
+      );
       step = await shopTurn(db(), {
         botId: A,
         channel: "telegram",
