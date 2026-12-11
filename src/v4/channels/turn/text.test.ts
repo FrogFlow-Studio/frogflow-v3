@@ -8,6 +8,7 @@ describe("порядок разбора слов покупателя (8.9)", ()
       "automation",
       "choice",
       "checkout_text",
+      "checkout_date",
       "seller_talking",
       "checkout_lang",
       "human",

@@ -154,6 +154,40 @@ describe("корзина в чате", () => {
     expect(box.calls.at(-1)!.text.split("\n")[0]).toBe(rest[1]![1]);
   });
 
+  it("Direct: дату доставки пишут словами — «27.12» выбирает её (11.7)", async () => {
+    const week: CheckoutShop = {
+      ...shop,
+      physical: true,
+      dates: ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"],
+      minDate: "2026-12-24",
+    };
+    const box = poster();
+    const tap = (eventId: string, t: Parameters<typeof runShopHook>[1]["event"]["tap"]) =>
+      runShopHook(db(), {
+        botId: A,
+        shop: week,
+        send: box.send,
+        event: { eventId, channel: "instagram", chatId: "ig-date", windowOpen: true, tap: t },
+      });
+    await tap("d-1", { kind: "text", text: "1, 2" });
+    const buy = box.calls.at(-1)!.buttons.find((b) => b.data.startsWith("offer:"));
+    await tap("d-2", { kind: "button", data: buy!.data });
+    for (let i = 0; i < 5 && box.calls.at(-1)!.text.split("\n")[0] !== "Дата"; i++) {
+      const next = box.calls.at(-1)!.buttons.find((b) => b.data !== "back" && b.data !== "human");
+      if (!next) break;
+      await tap(`d-step-${i}`, { kind: "button", data: next.data });
+    }
+    expect(box.calls.at(-1)!.text.split("\n")[0]).toBe("Дата");
+    await tap("d-3", { kind: "text", text: "27.12" });
+    expect(box.calls.at(-1)!.text).not.toMatch(/^Дата/);
+    const saved = await pg.query<{ date: string | null }>(
+      `select shop_memory->'draft'->>'date' as date from v4.buyer_channels
+        where bot_id = $1 and channel = 'instagram' and external_id = 'ig-date'`,
+      [A],
+    );
+    expect(saved.rows[0]?.date).toBe("2026-12-27");
+  });
+
   it("Direct: после выдачи поиска номер — из выдачи, не из каталога", async () => {
     const saved = await saveProduct(db(), {
       botId: A,

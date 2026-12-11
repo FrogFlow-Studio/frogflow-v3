@@ -152,6 +152,8 @@ export type Phrase = {
   address: string;
   phone: string;
   phoneBad: string;
+  /** Дата словами есть, но её нет в списке магазина (11.7). */
+  dateBad: string;
   note: string;
   noNote: string;
   urgent: string;
@@ -403,4 +405,56 @@ export function typeCheckout(draft: CheckoutDraft, text: string, shop: CheckoutS
   }
   if (step === "note") return checkoutView({ ...view.draft, note: trimmed.slice(0, 500) }, shop);
   return checkoutView({ ...view.draft, address: trimmed.slice(0, 500) }, shop);
+}
+
+/**
+ * Дата словами на шаге даты (11.7): «24.12», «24.12.2026», «2026-12-24». В Direct
+ * трёх кнопок на горизонт в неделю не хватает — дату пишут. Не дата — null, фраза
+ * идёт дальше; дата не из списка магазина — тот же шаг со строкой «нет в списке».
+ */
+export function typeDate(
+  draft: CheckoutDraft,
+  text: string,
+  shop: CheckoutShop,
+): CheckoutView | null {
+  const view = checkoutView(draft, shop);
+  if (stepOf(view.draft, shop) !== "date") return null;
+  const date = parseDate(text, shop.minDate);
+  if (!date) return null;
+  const open = shop.dates.filter((d) => d >= shop.minDate);
+  if (open.includes(date)) return checkoutView({ ...view.draft, date }, shop);
+  const t = L(view.draft);
+  return { ...view, card: { ...view.card, text: `${t.dateBad}\n\n${view.card.text}` } };
+}
+
+/** ГГГГ-ММ-ДД из «24.12», «24.12.2026», «24/12», «2026-12-24». Год без года — ближайший от minDate. */
+export function parseDate(text: string, minDate: string): string | null {
+  const t = text.trim();
+  let y: number, m: number, d: number;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const dmy = /^(\d{1,2})[./](\d{1,2})(?:[./](\d{2}|\d{4}))?$/.exec(t);
+  if (iso) {
+    y = Number(iso[1]);
+    m = Number(iso[2]);
+    d = Number(iso[3]);
+  } else if (dmy) {
+    d = Number(dmy[1]);
+    m = Number(dmy[2]);
+    const minYear = Number(minDate.slice(0, 4));
+    if (dmy[3]) y = dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3]);
+    else {
+      y = minYear;
+      if (iso2(y, m, d) < minDate) y += 1;
+    }
+  } else return null;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const out = iso2(y, m, d);
+  // 31.02 и подобное: Date перекатит в март — такой даты нет.
+  const check = new Date(`${out}T00:00:00Z`);
+  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== out) return null;
+  return out;
+}
+
+function iso2(y: number, m: number, d: number): string {
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
