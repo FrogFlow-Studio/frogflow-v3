@@ -53,6 +53,18 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/platform.ts:marketProducts": "площадка",
   "src/v4/core/platform.ts:setMarketListing": "площадка",
   // ИИ
+  // ИИ-продавец покупателю: обходной adaptDirect убран (5.5), до живого пути он не
+  // доходил; войдёт в shopTurn вместе с ИИ-пунктами (4.7, 9.12).
+  "src/v4/agent/checks.ts": "ИИ",
+  "src/v4/agent/conversation.ts": "ИИ",
+  "src/v4/agent/media.ts": "ИИ",
+  "src/v4/agent/route.ts": "ИИ",
+  "src/v4/agent/run.ts": "ИИ",
+  "src/v4/agent/run.ts:runAgent": "ИИ",
+  "src/v4/channels/reply.ts:outboundOf": "ИИ",
+  "src/v4/seller/role.ts": "ИИ",
+  "src/v4/seller/role.ts:sellerRole": "ИИ",
+  "src/v4/seller/tools.ts": "ИИ",
   "src/v4/seller/milestone.ts:dealStepText": "ИИ",
   "src/v4/agent/anthropic.server.ts": "ИИ",
   "src/v4/agent/anthropic.server.ts:FAST_AGENT_MODEL": "ИИ",
@@ -237,6 +249,12 @@ const SHARED: Record<string, string> = {
   "@/channels/zernio/api.server": "клиент Zernio",
   "@/channels/zernio/errors": "клиент Zernio: разбор ошибок",
   "@/channels/zernio/automations.server": "Zernio: мета правил комментариев (решение 06.12)",
+  "@/channels/zernio/inbox-poll":
+    "Zernio: добор пропущенных сообщений (5.9) — какое входящее без ответа",
+  "@/channels/zernio/inbox-poll.server":
+    "Zernio: добор пропущенных сообщений (5.9) — аккаунты и событие опроса",
+  "@/channels/zernio/inbox-types": "Zernio: тип сообщения ящика для добора (5.9)",
+  "@/channels/zernio/platform": "Zernio: тип площадки для добора (5.9)",
   "@/core/instagram/comment-rules": "Zernio: вторая ступень и пауза резерва",
   "@/core/payments/payment": "шлюзы: ключи магазина",
   "@/core/payments/stripe": "шлюз Stripe",

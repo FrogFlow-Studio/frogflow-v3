@@ -719,7 +719,9 @@ describe("проверка недели", () => {
       .map((p) => p.slice("/api/v4/cron/".length))
       .sort();
     // comments не по расписанию: в Direct по комментарию пишет Zernio (решение 06.12).
+    // inbox — добор пропущенных вебхуков Zernio (5.9), только магазинам v4.
     expect(v4Crons).toEqual([
+      "inbox",
       "jobs",
       "morning",
       "notify-digest",

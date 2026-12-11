@@ -1,9 +1,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parkedAgentModel } from "../agent/model";
-import { saveProduct } from "../core/platform";
+import { saveProduct, touchBuyer } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
-import { adaptComment, adaptDirect, zernioIntent } from "./adapt";
+import { adaptComment, zernioIntent } from "./adapt";
 import { marketingAllowed as marketingOpen } from "./inbound";
 import { buyFromChannel } from "./buyer";
 
@@ -85,22 +84,16 @@ describe("один товар из трёх каналов", () => {
 
   it("WhatsApp и Instagram вне 24 часов закрыты, внутри окна открыты", async () => {
     const then = new Date("2026-11-01T00:00:00Z");
-    await adaptDirect(svc(), {
+    await touchBuyer(svc(), {
       botId: A,
       channel: "whatsapp",
-      claimId: "wa:hi",
       externalId: "wa-9",
-      text: "привет",
-      model: parkedAgentModel,
       country: "KZ",
     });
-    await adaptDirect(svc(), {
+    await touchBuyer(svc(), {
       botId: A,
       channel: "instagram",
-      claimId: "ig:hi",
       externalId: "ig-9",
-      text: "привет",
-      model: parkedAgentModel,
       country: "KZ",
     });
     await pg.query(
