@@ -9,9 +9,17 @@ import { getSettings } from "@/core/settings/settings";
 import { servedByV4 } from "@/core/tenant/directory";
 import { tenantContext, tenantDirectory } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
-import { soleZernioAccount } from "@/v4/channels/senders.server";
+import { startWhatsAppConversation } from "@/channels/zernio/api.server";
+import { parseNotifyTemplate, templateParam } from "@/channels/zernio/outbox.server";
+import { soleZernioAccount, zernioOutcome } from "@/v4/channels/senders.server";
 import { postgrestV4Db, type V4Db } from "@/v4/core/db";
-import { runV4Cron, type V4CronDeps, type V4CronJob, type V4Shop } from "@/v4/jobs/cron.server";
+import {
+  runV4Cron,
+  type V4CronDeps,
+  type V4CronJob,
+  type V4Shop,
+  type WhatsAppTemplateSend,
+} from "@/v4/jobs/cron.server";
 import type { SendOutcome } from "@/v4/core/cases/cases";
 
 /**
@@ -27,7 +35,11 @@ export { servedByV4 };
 
 async function shopOf(t: Tenant): Promise<V4Shop> {
   const ctx = tenantContext(t);
-  const st = await getSettings(ctx, ["admin_chat_id", "admin_locale"]);
+  const st = await getSettings(ctx, [
+    "admin_chat_id",
+    "admin_locale",
+    "whatsapp_bot_notify_template",
+  ]);
   let telegram: V4Shop["telegram"] = null;
   try {
     telegram = telegramApi(ctx.secrets.telegramToken(), env().TELEGRAM_API_BASE);
@@ -44,8 +56,28 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
     },
     sellerChatIds: sellerIds(st.admin_chat_id, t.ownerTelegramId),
     sellerLang: locale,
+    waTemplate: parseNotifyTemplate(st.whatsapp_bot_notify_template),
   };
 }
+
+/** WhatsApp вне суток: шаблон продавца, текст — его параметр одной строкой (7.6). */
+const whatsappTemplate: WhatsAppTemplateSend = async ({
+  accountId,
+  phone,
+  template,
+  text,
+  scope,
+}) =>
+  zernioOutcome(
+    await startWhatsAppConversation({
+      accountId,
+      phone,
+      templateName: template.name,
+      ...(template.language ? { templateLanguage: template.language } : {}),
+      templateParams: [templateParam(text)],
+      idempotencyScope: scope,
+    }),
+  );
 
 /**
  * Магазины прохода. Сбой настроек одного магазина не валит проход остальным:
@@ -96,6 +128,7 @@ export async function runV4CronJob(
       botIds: tenants.map((t) => t.id),
       shops: () => shopsOf(tenants),
       cartReminderHours: () => cartReminderHours(tenants),
+      whatsappTemplate,
       moduleOn: (botId, key) => tenants.find((t) => t.id === botId)?.modules[key] === true,
       appUrl: env().APP_URL,
       operator: operatorSend,
