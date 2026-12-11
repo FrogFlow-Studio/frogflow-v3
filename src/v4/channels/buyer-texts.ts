@@ -44,7 +44,6 @@ export const CARD_TEXTS = {
     en: "A voice note does not place an order. Press a button or write the address.",
     uz: "Ovozli xabar buyurtma qilmaydi. Tugmani bosing yoki manzil yozing.",
   } satisfies L,
-  CART: { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" } satisfies L,
   CANCEL: {
     ru: "Отменить заказ",
     kk: "Тапсырысты болдырмау",

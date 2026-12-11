@@ -6,14 +6,13 @@
 
 import type { PromoRefusal } from "../core/promo";
 import { trackingLines, type Tracking } from "../core/tracking";
-import { BACK, BUY, CARD_TEXTS, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./buyer-texts";
+import { BACK, BUY, CARD_TEXTS, CATALOG, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./buyer-texts";
 
 const {
   TOTAL,
   MANY,
   NEXT,
   VOICE,
-  CART,
   CANCEL,
   CANCELLED,
   RECEIPT,
@@ -385,7 +384,8 @@ export function orderCard(input: {
       ...payButtons,
       ...(input.cancellable ? [{ label: CANCEL[l], data: "cancel" }] : []),
       ...(promoOpen && !promo?.ask ? [{ label: PROMO_BTN[l], data: "promo" }] : []),
-      { label: CART[l], data: "cart" },
+      // Ведёт в каталог (корзины строками в v4 нет, 10.6) — и называется «Каталог».
+      { label: CATALOG[l], data: "cart" },
       { label: BACK[l], data: "back" },
       { label: HUMAN[l], data: "human" },
     ],
