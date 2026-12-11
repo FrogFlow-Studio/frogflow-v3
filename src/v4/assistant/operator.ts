@@ -23,6 +23,10 @@ export type OperatorServices = {
   names?: () => Promise<Array<{ id: string; name: string }>>;
   /** Карточка клиента (v4ClientCardFn): текст. */
   clientCard?: (botId: string) => Promise<string>;
+  /** Подготовка переезда (v4MovePrepareFn): копия, опись, предполёт; флаг не пишет. */
+  prepareMove?: (botId: string, by: string) => Promise<unknown>;
+  /** Переключение или откат (v4MoveSwitchFn); пока переключение выключено — отказ. */
+  switchMove?: (botId: string, action: "switch" | "rollback", by: string) => Promise<unknown>;
 };
 
 export type OperatorCtx = { db: V4Db; actor: string; services: OperatorServices };
@@ -123,6 +127,48 @@ export const OPERATOR_ACTIONS: OperatorAction[] = [
           orders_paid: value.ordersPaid,
         },
       };
+    },
+  },
+  {
+    name: "prepare_move",
+    description:
+      "Подготовить переезд магазина с v3 на v4 (та же кнопка, что в пульте «Переезд»): копия в v4, ИИ-продавец, опись, предполёт, отчёт. Магазин остаётся на v3, флаг обслуживания не пишется; повтор ничего не задваивает.",
+    input: botIdInput,
+    write: true,
+    run: async (ctx, input) => {
+      const botId = uuid(input.bot_id);
+      if (!botId) return { ok: false, reason: "bad_input" };
+      if (!ctx.services.prepareMove) return { ok: false, reason: "not_allowed" };
+      const r = (await ctx.services.prepareMove(botId, ctx.actor)) as {
+        ok: boolean;
+        reason?: string;
+      };
+      return r.ok ? { ok: true, data: r } : { ok: false, reason: r.reason ?? "refused" };
+    },
+  },
+  {
+    name: "switch_move",
+    description:
+      "Переключить магазин на v4 (action=switch) или вернуть на v3 (action=rollback). Пока переключение выключено, ответ — switch_off и флаг не пишется.",
+    input: {
+      type: "object",
+      properties: {
+        bot_id: { type: "string" },
+        action: { type: "string", enum: ["switch", "rollback"] },
+      },
+      required: ["bot_id", "action"],
+    },
+    write: true,
+    run: async (ctx, input) => {
+      const botId = uuid(input.bot_id);
+      const action = input.action === "switch" || input.action === "rollback" ? input.action : null;
+      if (!botId || !action) return { ok: false, reason: "bad_input" };
+      if (!ctx.services.switchMove) return { ok: false, reason: "not_allowed" };
+      const r = (await ctx.services.switchMove(botId, action, ctx.actor)) as {
+        ok: boolean;
+        reason?: string;
+      };
+      return r.ok ? { ok: true, data: r } : { ok: false, reason: r.reason ?? "refused" };
     },
   },
   {

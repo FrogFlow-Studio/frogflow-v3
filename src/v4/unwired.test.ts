@@ -29,7 +29,6 @@ const UNWIRED: Record<string, string> = {
   // этап 4
   "src/v4/core/access/access.ts:cabinetItems": "этап 4",
   "src/v4/core/access/access.ts:revokeAccess": "этап 4",
-  "src/v4/core/platform.ts:cutoverDecision": "этап 4",
   "src/v4/core/platform.ts:vipActiveAccess": "этап 4",
   "src/v4/screens/school-stock.ts:accessClosedCard": "этап 4",
   "src/v4/screens/school-stock.ts:flowerCard": "этап 4",
@@ -40,18 +39,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/day-summary.ts:claimDaySummary": "этап 4",
   "src/v4/seller/streams.ts:STREAMS_MAX": "этап 4",
   "src/v4/seller/streams.ts:studentLessons": "этап 4",
-  "src/v4/transfer/apply.ts": "этап 4",
   "src/v4/transfer/apply.ts:revertTransferBalance": "этап 4",
-  "src/v4/transfer/cutover.ts": "этап 4",
-  "src/v4/transfer/cutover.ts:canCutOver": "этап 4",
-  "src/v4/transfer/cutover.ts:servedByAfter": "этап 4",
-  "src/v4/transfer/plan.ts": "этап 4",
-  "src/v4/transfer/plan.ts:planTransfer": "этап 4",
-  "src/v4/transfer/read-v3.server.ts": "этап 4",
-  "src/v4/transfer/read-v3.server.ts:readV3Promos": "этап 4",
-  "src/v4/transfer/read-v3.server.ts:readV3Snapshot": "этап 4",
-  "src/v4/transfer/shop-carry.ts": "этап 4",
-  "src/v4/transfer/shop-carry.ts:applyShopCarry": "этап 4",
   // этап 5
   "src/app/admin/v4-chat-invoice.functions.ts": "этап 5",
   "src/app/admin/v4-gifts.functions.ts": "этап 5",
@@ -90,6 +78,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/jobs/morning.ts:MORNING_TEXTS": "тест",
   "src/v4/jobs/notify.ts:NOTIFY_TEXTS": "тест",
   "src/v4/test/kopilka.ts": "тест",
+  "src/v4/test/public-v3.ts": "тест",
   "src/v4/test/pg.ts": "тест",
 };
 
@@ -261,6 +250,7 @@ const SHARED: Record<string, string> = {
   "@/core/consultant/profile": "перенос: анкета v3",
   "@/core/consultant/knowledge": "перенос: знания v3",
   "@/core/discounts/promo-once": "перенос: промокоды v3",
+  "@/core/orders/order-model": "перенос: какие заказы v3 ещё открыты",
   "@/core/consultant/engine.server": "ИИ: цена вызова",
   "@/core/ai/pure": "ИИ: параметры модели",
 };

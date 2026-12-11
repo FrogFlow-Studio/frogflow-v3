@@ -24,7 +24,11 @@ describe("миграции v4", () => {
         .split("\n")
         .filter((l) => !l.trim().startsWith("--"))
         .join("\n");
-      expect(sql, f).not.toMatch(/\bpublic\./i);
+      // 107 (перенос): public только читается — каждое упоминание стоит после from/join.
+      const reads = f.startsWith("107-")
+        ? sql.replace(/\b(from|join)\s+public\./gi, "$1 v3.")
+        : sql;
+      expect(reads, f).not.toMatch(/\bpublic\./i);
       expect(sql, f).not.toMatch(
         /\b(alter|drop|truncate|delete\s+from|update)\s+(table\s+)?(?!v4\.)[a-z_]+\./i,
       );

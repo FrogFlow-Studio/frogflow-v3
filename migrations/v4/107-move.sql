@@ -1,28 +1,24 @@
--- Перенос одного клиента из public (v3) в v4. Запускает Яков в SQL-редакторе Supabase
--- в день переезда, ПОСЛЕ всех миграций v4 и только по своему «да»:
+-- Перенос магазина одной операцией (разбор 06.12: 1.9, 1.10, 1.2, 24.14).
 --
---   1) выполнить этот файл целиком (создаёт функцию v4.copy_from_public);
---   2) select v4.copy_from_public('<bot_id>');  -- вернёт отчёт: сколько перенесено и что осталось;
---   3) повторный вызов безопасен: уже перенесённое не дублируется.
+-- 1) v4.copy_from_public — перенос одного клиента из public (v3) в v4. Раньше жил в
+--    scripts/v4/copy-from-public.sql и создавался руками в день переезда, версия в базе
+--    не отслеживалась (24.14). Теперь — обычная миграция: тело то же, номер схемы его
+--    сверяет. public только ЧИТАЕТСЯ (from/join), ни одна строка v3 не меняется.
+--    Клиента на v4 функция не переключает. Вызывает её операция переноса оператора
+--    (src/v4/transfer/move.server.ts) — подготовка, повтор безопасен.
+-- 2) v4.move_report — что v4 держит по магазину с момента переключения: открытые заказы,
+--    заказы, оплаты по валютам, выданные доступы, баллы. Откат флага (1.2, 36.19) строки
+--    назад в public не копирует (v4 не пишет public) — он отказывает, пока есть открытые
+--    заказы v4, и отдаёт эту опись оператору.
 --
--- public только ЧИТАЕТСЯ: ни одна строка v3 не меняется. Клиента на v4 эта функция
--- не переключает (settings.served_by меняет оператор отдельно).
---
--- Что переносится:
---   магазин; покупатели и их аккаунты в каналах; баллы — одной записью «migrated»
---   (баланс на момент переноса; после переезда баллы ведёт только v4);
---   товары и варианты (id те же) с описанием, фото, видом (физический / цифровой) и
---   остатком склада; цены по странам, файлы по языкам; реквизиты оплаты;
---   VIP-тариф — товар-клуб с чатом группы VIP, активные подписки — доступ до их срока
---   (основной бот магазина должен быть админом группы: он выдаёт ссылки и выводит);
---   выданные заказы — доступ к купленному (для кабинета «потерял файл»);
---   счётчик номеров заказов — с последнего номера v3, чтобы номера не повторились.
--- Валюта магазина — валюта большинства его товаров (у Копилки KZT); товары и тарифы в
---   другой валюте не переносятся (в отчёте products_other_currency): у v4 одна базовая
---   цена на товар, а курса для пересчёта нет.
--- Что НЕ переносится (в отчёте — сколько): открытые заказы (закрыть в v3 до переезда),
---   VIP-заявки без оплаты и истёкшие подписки, строки заказов без товара, категории
---   (в v4 их нет: поиск по названию и метки #тег).
+-- Что переносится copy_from_public:
+--   магазин; покупатели и их аккаунты в каналах; баллы — одной записью «migrated»;
+--   товары и варианты (id те же) с описанием, фото, видом и остатком склада; цены по
+--   странам, файлы по языкам; реквизиты оплаты; автооплаты по модулям; VIP-тариф —
+--   товар-клуб с чатом группы, активные подписки — доступ до их срока; выданные заказы —
+--   доступ к купленному; счётчик номеров заказов — с последнего номера v3.
+-- Что НЕ переносится (в отчёте — сколько): открытые заказы, VIP без оплаты и истёкшие,
+--   строки заказов без товара, товары в чужой валюте, категории.
 
 create or replace function v4.copy_from_public(p_bot_id uuid) returns jsonb
 language plpgsql as $$
@@ -297,3 +293,35 @@ begin
 end $$;
 
 revoke all on function v4.copy_from_public(uuid) from public, anon, authenticated, tenant_bot;
+
+-- Опись v4 по магазину с момента p_since (момент переключения флага).
+create or replace function v4.move_report(p_bot_id uuid, p_since timestamptz) returns jsonb
+language sql stable as $$
+  select jsonb_build_object(
+    'open_orders', (select count(*) from v4.orders o
+                    where o.bot_id = p_bot_id and o.status = 'open' and not o.is_test),
+    'open_order_nos', coalesce((select jsonb_agg(o.no order by o.no) from v4.orders o
+                    where o.bot_id = p_bot_id and o.status = 'open' and not o.is_test), '[]'::jsonb),
+    'orders_since', (select count(*) from v4.orders o
+                     where o.bot_id = p_bot_id and not o.is_test and o.created_at >= p_since),
+    'money_since', coalesce((select jsonb_object_agg(x.currency, x.minor) from (
+                       select l.currency, sum(l.amount_minor) minor from v4.ledger l
+                       where l.bot_id = p_bot_id and l.book = 'sales' and l.created_at >= p_since
+                         and l.kind in ('payment', 'refund', 'chargeback')
+                       group by l.currency) x), '{}'::jsonb),
+    'access_since', (select count(*) from v4.access a
+                     where a.bot_id = p_bot_id and a.source = 'order' and a.created_at >= p_since),
+    'points_since', (select coalesce(sum(p.delta), 0) from v4.points p
+                     where p.bot_id = p_bot_id and p.kind <> 'migrated' and p.created_at >= p_since)
+  );
+$$;
+
+revoke all on function v4.move_report(uuid, timestamptz) from public, anon, authenticated, tenant_bot;
+grant execute on function v4.copy_from_public(uuid), v4.move_report(uuid, timestamptz) to service_role;
+
+select v4.bump_schema(107);
+
+-- Проверка (должно вернуть 107 и 2):
+-- select v4.schema_version();
+-- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--   where n.nspname = 'v4' and p.proname in ('copy_from_public', 'move_report');

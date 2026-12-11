@@ -1,23 +1,173 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { v4MoveFn } from "@/app/operator/v4-desk.functions";
-import { Card, PageTitle } from "@/app/ui";
+import { useState } from "react";
+import { v4MoveFn, v4MovePrepareFn, v4MoveSwitchFn } from "@/app/operator/v4-desk.functions";
+import { Badge, Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 
 /**
- * Переезд на v4 выключен. Кнопки, которая пишет флаг обслуживания, нет.
+ * Переезд магазина v3 → v4 одной кнопкой (разбор 1.9, 1.10): копия, ИИ-продавец, опись,
+ * предполёт и один отчёт. Магазин остаётся на v3. Переключение флага выключено, пока
+ * Яков отдельно его не включит (`MOVE_SWITCH_ON`).
  */
 export const Route = createFileRoute("/operator/_authed/v4-move")({
   loader: () => v4MoveFn(),
   component: V4MovePage,
 });
 
+type Prepared = Awaited<ReturnType<typeof v4MovePrepareFn>>;
+type Switched = Awaited<ReturnType<typeof v4MoveSwitchFn>>;
+
+const REFUSAL: Record<string, string> = {
+  not_v2: "Магазин не на v3: переезд готовится только для магазинов v3.",
+  already_v4: "Магазин уже на v4.",
+  not_found: "Магазин не найден.",
+  switch_off: "Переключение выключено. Флаг обслуживания отсюда не пишется.",
+  not_ready: "Магазин не готов: сначала уберите то, что мешает.",
+  open_orders_v4: "У магазина есть открытые заказы v4: откат подождёт их закрытия.",
+  not_v4: "Магазин не на v4: возвращать нечего.",
+};
+
 function V4MovePage() {
   const view = Route.useLoaderData();
+  const [result, setResult] = useState<{
+    botId: string;
+    prepared?: Prepared;
+    switched?: Switched;
+  }>();
+  const prepare = useAction(v4MovePrepareFn);
+  const doSwitch = useAction(v4MoveSwitchFn);
+
   return (
     <>
-      <PageTitle title="Переезд" subtitle="Предполёт читается, перевод не включается" />
-      <Card title="Предполёт">
-        <p>{view.text}</p>
-      </Card>
+      <PageTitle
+        title="Переезд"
+        subtitle="Подготовка копирует магазин в v4 и проверяет его. Магазин остаётся на v3."
+      />
+      {!view.switchOn && (
+        <Card title="Переключение">
+          <p className="text-sm">{view.text}</p>
+        </Card>
+      )}
+      <div className="mt-4">
+        <Card title="Магазины">
+          {view.shops.length === 0 ? (
+            <Empty>Магазинов v3 и v4 нет.</Empty>
+          ) : (
+            <ul className="text-sm">
+              {view.shops.map((s) => (
+                <li key={s.botId} className="flex flex-wrap items-center gap-2 py-1">
+                  <span>{s.name}</span>
+                  <Badge tone={s.lane === "v4" ? "ok" : "neutral"}>
+                    {s.lane === "v4" ? "v4" : "v3"}
+                  </Badge>
+                  {s.lane === "v2" && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={prepare.busy}
+                      onClick={async () =>
+                        setResult({
+                          botId: s.botId,
+                          prepared: (await prepare.run({ data: { botId: s.botId } })) as Prepared,
+                        })
+                      }
+                    >
+                      Подготовить
+                    </button>
+                  )}
+                  {view.switchOn && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={doSwitch.busy}
+                      onClick={async () =>
+                        setResult({
+                          botId: s.botId,
+                          switched: (await doSwitch.run({
+                            data: {
+                              botId: s.botId,
+                              action: s.lane === "v2" ? "switch" : "rollback",
+                            },
+                          })) as Switched,
+                        })
+                      }
+                    >
+                      {s.lane === "v2" ? "Переключить на v4" : "Вернуть на v3"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {prepare.error ? <ErrorBox error={prepare.error} /> : null}
+          {doSwitch.error ? <ErrorBox error={doSwitch.error} /> : null}
+        </Card>
+      </div>
+      {result?.prepared && <PreparedView prepared={result.prepared} />}
+      {result?.switched && (
+        <div className="mt-4">
+          <Card title="Переключение">
+            <p className="text-sm">
+              {result.switched.ok
+                ? `Магазин обслуживает ${result.switched.servedBy === "v4" ? "v4" : "v3"}.`
+                : (REFUSAL[result.switched.reason] ?? result.switched.reason)}
+            </p>
+          </Card>
+        </div>
+      )}
     </>
+  );
+}
+
+function PreparedView({ prepared }: { prepared: Prepared }) {
+  if (!prepared.ok)
+    return (
+      <div className="mt-4">
+        <Card title="Отчёт">
+          <p className="text-sm">{REFUSAL[prepared.reason] ?? prepared.reason}</p>
+        </Card>
+      </div>
+    );
+  const r = prepared.report;
+  return (
+    <div className="mt-4">
+      <Card title={r.ready ? "Отчёт: магазин готов к переключению" : "Отчёт: переключать рано"}>
+        {r.blockers.length > 0 && (
+          <>
+            <p className="text-sm font-medium">Мешает</p>
+            <ul className="text-sm">
+              {r.blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="mt-2 text-sm font-medium">Скопировано</p>
+        <ul className="text-sm">
+          {Object.entries(r.copied).map(([k, n]) => (
+            <li key={k}>
+              {k}: {n}
+            </li>
+          ))}
+          <li>
+            продавец: знаний {r.seller.knowledge}, товаров {r.seller.products}, историй{" "}
+            {r.seller.histories}, блоков {r.seller.blocked}
+          </li>
+          <li>вторая опись: {r.carried}</li>
+          {r.currency && <li>валюта: {r.currency}</li>}
+        </ul>
+        {r.check.length > 0 && (
+          <>
+            <p className="mt-2 text-sm font-medium">Проверить руками</p>
+            <ul className="text-sm">
+              {r.check.map((c, i) => (
+                <li key={`${c.area}-${c.item}-${i}`}>
+                  {c.area}: {c.item} — {c.reason}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+    </div>
   );
 }
