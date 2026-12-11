@@ -13,6 +13,7 @@ import {
 } from "../channels/senders.server";
 import type { SellerLang } from "../screens/screens";
 import { runDueWaits, type WaitPost } from "../channels/funnel-wait";
+import { TELEGRAM_IN, telegramHandler } from "../channels/telegram-queue";
 import { ZERNIO_IN, zernioHandler } from "../channels/zernio-queue";
 import { OFFER_CARD, offerCardHandler } from "../channels/offer-card";
 import { CLUB_INVITE, CLUB_REMOVE, clubInviteHandler, clubRemoveHandler } from "./club-chat";
@@ -80,6 +81,8 @@ export type V4CronDeps = {
    * (zernio_in, v4/channels/zernio-queue). Нет — такие задачи ждут.
    */
   inbound?: (botId: string, payload: unknown) => Promise<unknown>;
+  /** Ход по апдейту Telegram из очереди telegram_in (разбор 4.6); не задан — задачи ждут. */
+  telegramInbound?: (botId: string, update: unknown) => Promise<unknown>;
   /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
   instagram?: (accountId: string) => import("../channels/channel").InstagramChannel;
   budgetMs?: number;
@@ -296,6 +299,7 @@ export async function runV4Cron(
       {
         deliver: (j, signal) => handler(j.botId)(j, signal),
         ...(deps.inbound ? { [ZERNIO_IN]: zernioHandler(deps.inbound) } : {}),
+        ...(deps.telegramInbound ? { [TELEGRAM_IN]: telegramHandler(deps.telegramInbound) } : {}),
         [OFFER_CARD]: offerCardHandler(deps.db, waitPoster(deps), deps.now),
         [CLUB_INVITE]: clubInviteHandler(club),
         [CLUB_REMOVE]: clubRemoveHandler(club),

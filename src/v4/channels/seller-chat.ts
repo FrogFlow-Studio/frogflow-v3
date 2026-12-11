@@ -3,11 +3,14 @@ import type { V4Db } from "../core/db";
 
 /**
  * Сообщение продавца боту магазина (его чат уведомлений). Продавец — не
- * покупатель: каталога и оформления ему нет. «reply:<дело> текст» уходит
- * покупателю по делу (крон notify-now), остальное — подсказка, как ответить.
+ * покупатель: каталога и оформления ему нет. Ответ на уведомление о деле (свайп
+ * «Ответить» в Telegram, как в v3) или «reply:<дело> текст» уходит покупателю по
+ * делу (крон notify-now), остальное — помощнику или подсказка, как ответить.
  */
 
 const SELLER_REPLY = /^reply:([0-9a-f-]{36})\s+([\s\S]+)$/i;
+/** Номер дела в уведомлении бота — строка «reply:<дело>» (notify.ts, replyHint). */
+const CASE_IN_NOTICE = /reply:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Lang = "ru" | "kk" | "en" | "uz";
@@ -33,10 +36,10 @@ export const SELLER_CHAT_TEXTS = {
     uz: "Bu ish allaqachon yopilgan — javob yuborilmadi.",
   },
   hint: {
-    ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, напишите одной строкой: reply:<номер дела> ваш текст (номер — в уведомлении). Все дела — в панели «Сегодня». Проверить магазин глазами покупателя: /buyer",
-    kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз (нөмір хабарламада). Барлық істер — «Бүгін» панелінде. Дүкенді сатып алушы көзімен тексеру: /buyer",
-    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, write one line: reply:<case number> your text (the number is in the notification). All cases are in the “Today” panel. To check the shop as a buyer: /buyer",
-    uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun bir qatorda yozing: reply:<ish raqami> matningiz (raqam bildirishnomada). Barcha ishlar — «Bugun» panelida. Do'konni xaridor ko'zi bilan tekshirish: /buyer",
+    ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, ответьте на уведомление о его сообщении (свайп «Ответить») или напишите одной строкой: reply:<номер дела> ваш текст. Все дела — в панели «Сегодня». Проверить магазин глазами покупателя: /buyer",
+    kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін оның хабарламасы туралы хабарландыруға жауап беріңіз («Жауап беру» свайпы) немесе бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз. Барлық істер — «Бүгін» панелінде. Дүкенді сатып алушы көзімен тексеру: /buyer",
+    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, reply to the notification about their message (swipe “Reply”) or write one line: reply:<case number> your text. All cases are in the “Today” panel. To check the shop as a buyer: /buyer",
+    uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun uning xabari haqidagi bildirishnomaga javob bering («Javob berish» svaypi) yoki bir qatorda yozing: reply:<ish raqami> matningiz. Barcha ishlar — «Bugun» panelida. Do'konni xaridor ko'zi bilan tekshirish: /buyer",
   },
   buyerOn: {
     ru: "Теперь в этом чате вы — покупатель: /start откроет магазин, заказы будут настоящими. Вернуться к продавцу: /seller",
@@ -64,6 +67,11 @@ export async function sellerChatTurn(
     lang: string;
     by?: string;
     /**
+     * Текст сообщения, на которое продавец ответил (reply_to_message). Ответ на
+     * уведомление о деле — ответ покупателю по этому делу, номер перепечатывать не надо.
+     */
+    replyTo?: string | null;
+    /**
      * ИИ-помощник продавца (assistant/run.ts): любой текст, кроме reply:, — ему.
      * null — помощник не ответил (модель на стоянке, нет доступа): подсказка, как раньше.
      */
@@ -71,9 +79,16 @@ export async function sellerChatTurn(
   },
 ): Promise<string> {
   const lang = langOf(input.lang);
-  const m = input.text ? SELLER_REPLY.exec(input.text.trim()) : null;
-  if (!m || !UUID.test(m[1]!)) {
-    const text = input.text?.trim();
+  const text = input.text?.trim() ?? "";
+  const m = text ? SELLER_REPLY.exec(text) : null;
+  const typed = m && UUID.test(m[1]!) ? { caseId: m[1]!, text: m[2]!.trim() } : null;
+  const noticed = input.replyTo ? CASE_IN_NOTICE.exec(input.replyTo)?.[1] : undefined;
+  const target =
+    typed ??
+    (noticed && text && !text.toLowerCase().startsWith("reply:")
+      ? { caseId: noticed, text }
+      : null);
+  if (!target) {
     if (text && !text.toLowerCase().startsWith("reply:") && input.assistant) {
       const said = await input.assistant(text);
       if (said) return said;
@@ -82,8 +97,8 @@ export async function sellerChatTurn(
   }
   const wrote = await sellerReply(db, {
     botId: input.botId,
-    caseId: m[1]!,
-    text: m[2]!.trim(),
+    caseId: target.caseId,
+    text: target.text,
     by: input.by ?? "telegram",
   });
   if (!wrote.ok) return SELLER_CHAT_TEXTS.closed[lang];

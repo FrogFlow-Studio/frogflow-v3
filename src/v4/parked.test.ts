@@ -54,7 +54,7 @@ describe("отложенное до отдельного да", () => {
 
   it("вебхук v4 спит впереди ветки v2 и не занимает заявку v3", () => {
     const tg = readFileSync("src/routes/api/telegram.$botId.ts", "utf8");
-    const v4At = tg.indexOf("dispatchV4Telegram");
+    const v4At = tg.indexOf("queueV4Telegram");
     const claimAt = tg.indexOf("claimTelegramUpdate");
     expect(v4At).toBeGreaterThan(-1);
     expect(v4At).toBeLessThan(claimAt);
