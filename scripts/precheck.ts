@@ -1,8 +1,14 @@
 /**
  * Проверка разработчика перед PR одной командой: только то, что изменено
- * относительно `origin/master`, без ключей живой базы.
+ * относительно своей базы, без ключей живой базы.
  *
  *   npm run precheck
+ *   npm run precheck -- --base origin/v4   # база явно
+ *
+ * База — та из `origin/master` и `origin/v4`, от которой ветка ушла меньше всего
+ * коммитов: работа над v3 сравнивается с master, работа над v4 — с веткой v4.
+ * Раньше база была всегда master, и на ветках v4 (больше тысячи коммитов от
+ * master) «изменёнными» считались сотни файлов: precheck гонял почти все тесты.
  *
  * Шаги: prettier --write по изменённым файлам, затем одновременно eslint, tsc --noEmit, vitest по
  * тестам, которых коснулись изменения (`vitest related`), плюс всегда `src/lib` и
@@ -109,10 +115,40 @@ function git(args: string[]): string[] {
   return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
 }
 
-/** Изменения относительно origin/master: закоммиченные, в рабочем дереве и новые файлы. */
-export function changedFiles(): string[] {
+/** Возможные базы: прод (v3) и ветка v4. */
+export const BASES = ["origin/master", "origin/v4"];
+
+/**
+ * Ближайшая база: меньше всего своих коммитов поверх неё. Ветки, которой нет
+ * (`ahead` равен null), не берём; при равенстве — первая в списке.
+ */
+export function pickBase(candidates: { ref: string; ahead: number | null }[]): string {
+  let best: { ref: string; ahead: number } | null = null;
+  for (const c of candidates) {
+    if (c.ahead === null) continue;
+    if (!best || c.ahead < best.ahead) best = { ref: c.ref, ahead: c.ahead };
+  }
+  return best?.ref ?? BASES[0]!;
+}
+
+/** `--base <ref>` из аргументов или ближайшая из `BASES`. */
+export function baseRef(argv: string[] = process.argv): string {
+  const i = argv.indexOf("--base");
+  const given = i >= 0 ? argv[i + 1] : undefined;
+  if (given) return given;
+  return pickBase(
+    BASES.map((ref) => {
+      const out = git(["rev-list", "--count", `${ref}..HEAD`]);
+      const n = Number(out[0]);
+      return { ref, ahead: out.length && Number.isFinite(n) ? n : null };
+    }),
+  );
+}
+
+/** Изменения относительно базы: закоммиченные, в рабочем дереве и новые файлы. */
+export function changedFiles(base: string = baseRef()): string[] {
   const all = [
-    ...git(["diff", "--name-only", "--diff-filter=d", "origin/master...HEAD"]),
+    ...git(["diff", "--name-only", "--diff-filter=d", `${base}...HEAD`]),
     ...git(["diff", "--name-only", "--diff-filter=d", "HEAD"]),
     ...git(["ls-files", "--others", "--exclude-standard"]),
   ];
@@ -120,9 +156,10 @@ export function changedFiles(): string[] {
 }
 
 async function main(): Promise<number> {
-  const p = plan(changedFiles());
+  const base = baseRef();
+  const p = plan(changedFiles(base));
   console.log(
-    `Изменено: форматирование ${p.format.length}, eslint ${p.lint.length}, тесты по изменённым ${p.related.length}.`,
+    `База ${base}. Изменено: форматирование ${p.format.length}, eslint ${p.lint.length}, тесты по изменённым ${p.related.length}.`,
   );
   // Сначала чиним первую ошибку: после упавшей пачки дальше не идём.
   const results = await runSteps(steps(p));

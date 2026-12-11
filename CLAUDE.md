@@ -95,7 +95,8 @@ FrogFlow v3 — продолжение v2, переписывания платф
   сторон и следить, чтобы тесты не задвоились (Playwright падает на одинаковых
   именах).
 - **`npm run precheck` перед каждым PR.** Одна команда: prettier и eslint по изменённым
-  относительно `origin/master` файлам, типы, тесты по изменённым, `src/lib` и
+  относительно базы файлам (база — `origin/master` или `origin/v4`, от какой
+  ветка ушла меньше; явно — `-- --base <ветка>`), типы, тесты по изменённым, `src/lib` и
   `tests/db-columns.test.ts`, золотые диалоги `tests/dialogs`, сканирующие тесты (подписи аудита, роли, `JOBS` кронов, переводы), всё без ключей Supabase; в конце «готово к PR» или что упало.
   Дважды PR возвращали из-за prettier, один раз master покраснел из-за
   `tests/db-columns.test.ts` (#240).
@@ -154,7 +155,7 @@ FrogFlow v3 — продолжение v2, переписывания платф
 ```bash
 npm run gate        # перед вливанием: precheck + e2e затронутых разделов
 npm run gate -- --full  # раз в день: verify + все e2e
-npm run check       # lint + typecheck + test
+npm run check       # полная: lint + typecheck + все тесты (npm сам запускает precheck перед ней)
 npm run build       # typecheck + vite build (Nitro, Vercel preset)
 
 # Сквозной прогон в браузере (Playwright) против подставной базы:
