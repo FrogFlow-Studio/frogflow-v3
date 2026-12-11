@@ -9,7 +9,7 @@ import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
 import { peekOffer } from "../seller/offers";
-import { deliverPlan, voiceCard } from "./card";
+import { deliverPlan, orderActOf, voiceCard } from "./card";
 import { PHOTO_TO_SELLER, RECEIPT_REPEAT } from "./words";
 import { checkoutView, pressCheckout } from "./checkout-card";
 import {
@@ -238,51 +238,61 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     memory.offerId = memory.orderId ? memory.offerId : null;
     return catalog(db, input.botId, input.channel, memory);
   }
-  if (data === "cancel" && memory.orderId) {
-    // Отмена только своего открытого заказа без денег и без чека на проверке: решает
-    // база под замком строки заказа (v4.cancel_by_buyer). Иначе карточка показывает заказ как есть.
-    const money = await orderMoney(db, input.botId, memory.orderId);
-    if (money) {
+  const act = orderActOf(data);
+  if (act) {
+    // Кнопка карточки заказа несёт id заказа (12.8): старая карточка действует на
+    // свой заказ. Чужой id не переключает память и ничего не делает.
+    if (act.orderId) {
       const buyerId = await buyerOf(db, input);
-      await db.call("cancel_by_buyer", {
-        p_bot_id: input.botId,
-        p_buyer_id: buyerId,
-        p_order_no: money.no,
-      });
+      const own =
+        ORDER_UUID.test(act.orderId) &&
+        (
+          await db.call("order_for_buyer", {
+            p_bot_id: input.botId,
+            p_order_id: act.orderId,
+            p_buyer_id: buyerId,
+          })
+        )[0]?.order_for_buyer === true;
+      if (!own)
+        return memory.orderId
+          ? orderFace(db, input.botId, input.channel, memory, input.shop.modules)
+          : catalog(db, input.botId, input.channel, memory);
+      if (memory.orderId !== act.orderId) {
+        memory.orderId = act.orderId;
+        memory.askReceipt = false;
+        memory.askPromo = false;
+      }
     }
-    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
-  }
-  if (data === "promo" && memory.orderId && moduleOn(input.shop.modules, "coupons")) {
-    memory.askPromo = true;
-    memory.askReceipt = false;
-    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
-  }
-  if (data === "receipt" && memory.orderId) {
-    memory.askReceipt = true;
-    return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
-  }
-  const payOrder =
-    data === "paynow" ? memory.orderId : data.startsWith("paynow:") ? data.slice(7) : null;
-  if (payOrder && ORDER_UUID.test(payOrder)) {
-    // Счёт из чата несёт id заказа. Чужой id не переключает память и не держит отмену.
-    const buyerId = await buyerOf(db, input);
-    const own = await db.call("order_for_buyer", {
-      p_bot_id: input.botId,
-      p_order_id: payOrder,
-      p_buyer_id: buyerId,
-    });
-    if (own[0]?.order_for_buyer !== true)
-      return memory.orderId
-        ? orderFace(db, input.botId, input.channel, memory, input.shop.modules)
-        : catalog(db, input.botId, input.channel, memory);
-    memory.orderId = payOrder;
+    if (!memory.orderId) return catalog(db, input.botId, input.channel, memory);
+    const orderId = memory.orderId;
+    if (act.act === "cancel") {
+      // Отмена только своего открытого заказа без денег и без чека на проверке: решает
+      // база под замком строки заказа (v4.cancel_by_buyer). Иначе карточка показывает заказ как есть.
+      const money = await orderMoney(db, input.botId, orderId);
+      if (money) {
+        const buyerId = await buyerOf(db, input);
+        await db.call("cancel_by_buyer", {
+          p_bot_id: input.botId,
+          p_buyer_id: buyerId,
+          p_order_no: money.no,
+        });
+      }
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
+    }
+    if (act.act === "promo" && moduleOn(input.shop.modules, "coupons")) {
+      memory.askPromo = true;
+      memory.askReceipt = false;
+    }
+    if (act.act === "receipt") memory.askReceipt = true;
+    if (act.act !== "paynow")
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
     return orderFace(
       db,
       input.botId,
       input.channel,
       memory,
       input.shop.modules,
-      await payLinkFor(db, input.botId, payOrder, input.payLink),
+      await payLinkFor(db, input.botId, orderId, input.payLink),
     );
   }
   if (data === "human") {

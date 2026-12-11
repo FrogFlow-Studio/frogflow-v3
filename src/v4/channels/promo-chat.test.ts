@@ -5,6 +5,7 @@ import { createPromo } from "../core/promo";
 import { issueGift } from "../seller/gifts";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
+import { orderActOf } from "./card";
 import { runShopHook } from "./shop-hook";
 
 /**
@@ -86,17 +87,20 @@ async function toOrder(c: ReturnType<typeof chat>) {
   expect(c.last().text).toMatch(/^№\d/);
 }
 
+const isPromo = (data: string) => orderActOf(data)?.act === "promo";
+
 describe("промокод на карточке заказа", () => {
   it("«Промокод» → неверный код — отказ, верный — скидка и меньший долг", async () => {
     const c = chat("telegram", "tg-promo");
     await toOrder(c);
     expect(c.last().text).toContain("Осталось оплатить: 5000.00 KZT");
-    const btn = c.last().buttons.find((b) => b.data === "promo");
+    const btn = c.last().buttons.find((b) => isPromo(b.data));
     expect(btn?.label).toBe("Промокод");
 
-    await c.tap({ kind: "button", data: "promo" });
+    // Кнопка несёт id заказа (12.8) — жмём её как есть.
+    await c.tap({ kind: "button", data: btn!.data });
     expect(c.last().text).toContain("Напишите промокод одним сообщением.");
-    expect(c.last().buttons.some((b) => b.data === "promo")).toBe(false);
+    expect(c.last().buttons.some((b) => isPromo(b.data))).toBe(false);
 
     await c.tap({ kind: "text", text: "LETO" });
     expect(c.last().text).toContain("Такого промокода нет.");
@@ -105,7 +109,7 @@ describe("промокод на карточке заказа", () => {
     await c.tap({ kind: "text", text: "vesna20" });
     expect(c.last().text).toContain("Промокод VESNA20: −1000.00 KZT");
     expect(c.last().text).toContain("Осталось оплатить: 4000.00 KZT");
-    expect(c.last().buttons.some((b) => b.data === "promo")).toBe(false);
+    expect(c.last().buttons.some((b) => isPromo(b.data))).toBe(false);
   });
 
   it("Direct: код без кнопки применяется; обычное слово латиницей не считается кодом-отказом", async () => {
@@ -123,7 +127,7 @@ describe("промокод на карточке заказа", () => {
     const off = { modules: { coupons: false } };
     const c = chat("telegram", "tg-promo-off", off);
     await toOrder(c);
-    expect(c.last().buttons.some((b) => b.data === "promo")).toBe(false);
+    expect(c.last().buttons.some((b) => isPromo(b.data))).toBe(false);
     await c.tap({ kind: "button", data: "promo" });
     expect(c.last().text).not.toContain("Напишите промокод");
     await c.tap({ kind: "text", text: "VESNA20" });

@@ -1,3 +1,4 @@
+import { orderActOf } from "./card";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TelegramApi, TgResult } from "@/channels/telegram/api";
@@ -64,7 +65,8 @@ function recorder() {
     seen.push({
       chatId: m.chatId,
       text: m.text,
-      data: m.buttons.map((b) => b.data),
+      // Кнопки заказа несут id (12.8): сравниваем по действию.
+      data: m.buttons.map((b) => orderActOf(b.data)?.act ?? b.data),
       labels: m.buttons.map((b) => b.label),
     });
     return { outcome: "sent" as const, messageId: `m${seen.length}` };
