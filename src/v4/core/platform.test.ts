@@ -298,6 +298,18 @@ describe("каналы", () => {
         now: later,
       }),
     ).toBe(false);
+    // Заказ, который покупатель оформляет сам, окном не отказывается (7.2, 7.5):
+    // окно — правило только для исходящих.
+    const own = await checkout(svc(), {
+      botId: A,
+      channel: "whatsapp",
+      externalId: "wa-1",
+      country: "KZ",
+      productIds: [product.id],
+      by: "whatsapp",
+      now: later,
+    });
+    expect(own.type).toBe("order");
     expect(
       await marketingAllowed(svc(), {
         botId: A,

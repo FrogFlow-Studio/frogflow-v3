@@ -346,7 +346,80 @@ describe("окно 24 часов для уведомлений покупате�
         where bot_id = $1 and buyer_id = $2 and detail->>'reason' = 'window_closed' order by 1`,
       [T, stale],
     );
-    expect(cases.rows.map((r) => r.kind)).toEqual(["fulfill_remind", "waitlist_back"]);
+    // Одно дело на покупателя (7.6): второе напоминание нового дела не заводит.
+    expect(cases.rows).toHaveLength(1);
+  });
+
+  it("WhatsApp за окном: шаблон продавца по номеру; без шаблона — одно дело (7.6)", async () => {
+    const asT = pgliteV4(pg, { botId: T });
+    const wa = async (phone: string) => {
+      const id = (
+        await pg.query<{ id: string }>("select v4.touch_buyer($1, 'whatsapp', $2) id", [T, phone])
+      ).rows[0]!.id;
+      await asT.call("remember_conversation", {
+        p_bot_id: T,
+        p_channel: "whatsapp",
+        p_external_id: phone,
+        p_conversation_id: `conv-${phone}`,
+        p_account_id: "acc-wa",
+      });
+      await pg.query(
+        "update v4.buyer_channels set last_inbound_at = now() - interval '3 days' where external_id = $1",
+        [phone],
+      );
+      return id;
+    };
+    const notify = (b: string, key: string) =>
+      pg.query(
+        "select v4.notify($1, 'buyer', 'now', 'fulfill_remind', $2, null, null, $3::jsonb)",
+        [T, key, JSON.stringify({ buyer_id: b, title: "Курс", product_id: ids.course, on: today })],
+      );
+    const withTpl = await wa("77010000001");
+    await notify(withTpl, "wa-tpl:1");
+    const sent: { phone: string; template: string; text: string; scope: string }[] = [];
+    const dm: unknown[] = [];
+    const deps = cronDeps(T, []);
+    const shopWithTpl = async () =>
+      (await deps.shops()).map((sh) => ({ ...sh, waTemplate: { name: "notify", language: "ru" } }));
+    await runV4Cron("notify-now", {
+      ...deps,
+      shops: shopWithTpl,
+      sendInbox: async (...args): Promise<SendResult> => {
+        dm.push(args);
+        return { ok: true };
+      },
+      whatsappTemplate: async ({ phone, template, text, scope }) => {
+        sent.push({ phone, template: template.name, text, scope });
+        return "sent";
+      },
+    });
+    expect(dm).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ phone: "77010000001", template: "notify" });
+    expect(sent[0]!.scope).toMatch(/^v4-notify:\d+$/);
+    expect(sent[0]!.text).toContain(today);
+    const status = await pg.query<{ status: string }>(
+      "select status from v4.notifications where bot_id = $1 and dedupe_key = 'wa-tpl:1'",
+      [T],
+    );
+    expect(status.rows).toEqual([{ status: "sent" }]);
+
+    // Шаблона нет: не шлём вслепую, продавцу одно дело на покупателя.
+    const noTpl = await wa("77010000002");
+    await notify(noTpl, "wa-none:1");
+    await notify(noTpl, "wa-none:2");
+    await runV4Cron("notify-now", {
+      ...deps,
+      whatsappTemplate: async () => {
+        throw new Error("шаблона нет — не звать");
+      },
+    });
+    const cases = await pg.query<{ n: number }>(
+      `select count(*)::int n from v4.cases
+        where bot_id = $1 and buyer_id = $2 and detail->>'reason' = 'window_closed'`,
+      [T, noTpl],
+    );
+    expect(cases.rows[0]!.n).toBe(1);
   });
 });
 

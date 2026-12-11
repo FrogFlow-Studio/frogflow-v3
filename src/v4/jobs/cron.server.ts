@@ -60,7 +60,29 @@ export type V4Shop = {
   zernio: { instagram: string | null; whatsapp: string | null };
   sellerChatIds: readonly string[];
   sellerLang: SellerLang;
+  /**
+   * Одобренный шаблон WhatsApp продавца для сообщений вне суток (настройка v3
+   * «Шаблон для сообщений вне 24-часового окна», whatsapp_bot_notify_template).
+   * null — не задан: вне суток продавцу одно дело на покупателя.
+   */
+  waTemplate?: { name: string; language?: string } | null;
 };
+
+/** Отправка шаблоном WhatsApp вне суток: текст уведомления — параметр шаблона. */
+export type WhatsAppTemplateSend = (input: {
+  accountId: string;
+  phone: string;
+  template: { name: string; language?: string };
+  text: string;
+  /** Область ключа идемпотентности: одно уведомление — одна отправка. */
+  scope: string;
+}) => Promise<SendOutcome>;
+
+/** Номер WhatsApp покупателя: его id в WhatsApp — номер, только цифры. */
+export function whatsappPhone(externalId: unknown): string | null {
+  const digits = String(externalId ?? "").replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 ? digits : null;
+}
 
 export type V4CronDeps = {
   db: V4Db;
@@ -71,6 +93,8 @@ export type V4CronDeps = {
   /** Чат оператора платформы; null — не настроен. */
   operator: ((text: string) => Promise<SendOutcome>) | null;
   sendInbox?: typeof sendInboxMessage;
+  /** WhatsApp вне суток шаблоном продавца (7.6). Нет — продавцу дело. */
+  whatsappTemplate?: WhatsAppTemplateSend;
   /**
    * Напоминание о брошенной корзине (048): магазин → порог в часах. Только магазины
    * с модулем cart_reminder; грузится лениво, на шаге tick.
@@ -342,7 +366,8 @@ export async function runV4Cron(
     )[0]?.buyer_address as Record<string, unknown> | null | undefined;
     if (!addr?.channel) return null;
     // Instagram и WhatsApp без шаблона пишут только в течение суток после сообщения
-    // покупателя. Окно закрыто — не шлём вслепую: «некуда отправить», без повтора.
+    // покупателя. Окно закрыто: WhatsApp — одобренным шаблоном продавца (7.6), иначе
+    // не шлём вслепую — «некуда отправить», без повтора.
     if (addr.channel !== "telegram") {
       const win = await deps.db.call("chat_address", {
         p_bot_id: n.botId,
@@ -351,12 +376,30 @@ export async function runV4Cron(
         ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
       });
       if (win[0]?.window_open !== true) {
-        // Продавцу дело: покупателю нужно написать самому (чек, напоминание, «снова в наличии»).
+        const template = addr.channel === "whatsapp" ? (shop.waTemplate ?? null) : null;
+        const account = (addr.account_id as string | null) ?? shop.zernio.whatsapp;
+        const phone = whatsappPhone(addr.external_id);
+        const viaTemplate = deps.whatsappTemplate;
+        if (template && account && phone && viaTemplate) {
+          return {
+            lang: langOf(addr.language),
+            // Кнопки шаблон не несёт: у Meta они часть одобренного шаблона.
+            send: (text) =>
+              viaTemplate({
+                accountId: account,
+                phone,
+                template,
+                text,
+                scope: `v4-notify:${n.id}`,
+              }),
+          };
+        }
+        // Продавцу одно дело на покупателя (7.6): «напишите ему сами». Пока оно
+        // открыто, следующие напоминания тому же покупателю новых дел не заводят.
         const opened = await openCase(deps.db, {
           botId: n.botId,
           kind: "seller_request",
-          // Тот же ключ, что у «не ушло» (notify.ts): одно дело на уведомление (продавец видит, что именно не ушло).
-          dedupeKey: `undelivered:n${n.id}`,
+          dedupeKey: `window_closed:b${buyerId}`,
           by: "notify",
           buyerId,
           ...(n.orderId ? { orderId: n.orderId } : {}),

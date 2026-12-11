@@ -4,8 +4,12 @@ import type { Order } from "../core/money/money";
 
 /**
  * Входящие WhatsApp и витрины. Один и тот же заказ: touch_buyer и
- * place_order (Telegram — ходом магазина, shop-hook). Окно 24 часа проверяется у WhatsApp и Instagram: вне суток
- * заказ из этих каналов не создаётся. Telegram и витрина окно не закрывают.
+ * place_order (Telegram — ходом магазина, shop-hook).
+ *
+ * Окно 24 часа — правило только для исходящих (разбор 7.2, 7.5): на входящее
+ * покупателя ответить можно всегда, поэтому заказ, который он оформляет сам,
+ * окном не отказывается. Исходящее без входящих суток не шлётся (marketingAllowed,
+ * уведомления крона, пауза воронки, карточка из панели).
  */
 
 export type BuyerChannel = "telegram" | "instagram" | "whatsapp" | "web";
@@ -40,15 +44,6 @@ export async function checkout(
     country: input.country,
     ...(input.now ? { now: input.now } : {}),
   });
-  if (input.channel === "whatsapp" || input.channel === "instagram") {
-    const open = await replyWindowOpen(db, {
-      botId: input.botId,
-      channel: input.channel,
-      externalId: input.externalId,
-      ...(input.now ? { now: input.now } : {}),
-    });
-    if (!open) return { type: "refused", code: "window_closed" };
-  }
   const order = await placeOrder(db, {
     botId: input.botId,
     buyerId,
