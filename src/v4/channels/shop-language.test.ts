@@ -58,8 +58,8 @@ describe("язык магазина по умолчанию", () => {
       memory: { ...emptyMemory(), draft: { ...emptyMemory().draft, lang: "ru" } },
       tap: { kind: "start" },
     });
-    const labels = (r: typeof uzStart) => r.delivery?.card.buttons.map((b) => b.label).join("|");
-    expect(labels(uzStart)).toBeTruthy();
-    expect(labels(uzStart)).not.toBe(labels(ruCard));
+    const text = (r: typeof uzStart) => r.delivery?.card.text;
+    expect(text(uzStart)).toContain("raqamlarini");
+    expect(text(uzStart)).not.toBe(text(ruCard));
   });
 });

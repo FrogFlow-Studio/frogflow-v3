@@ -109,6 +109,51 @@ describe("корзина в чате", () => {
     expect(items.rows[0]).toEqual({ n: 2 });
   });
 
+  it("Direct: каталог страницей названий, «дальше» листает, номер со второй страницы открывает товар (9.8)", async () => {
+    const B = "abababab-0000-4000-8000-00000000ca02";
+    await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [B]);
+    const dbB = pgliteV4(pg, { botId: B });
+    for (let i = 1; i <= 8; i++) {
+      const saved = await saveProduct(dbB, {
+        botId: B,
+        title: `Урок ${i}`,
+        kind: "file",
+        priceMinor: 100_000 * i,
+      });
+      if (!saved.ok) throw new Error(saved.code);
+    }
+    const box = poster();
+    const tap = (eventId: string, t: Parameters<typeof runShopHook>[1]["event"]["tap"]) =>
+      runShopHook(dbB, {
+        botId: B,
+        shop,
+        send: box.send,
+        event: { eventId, channel: "instagram", chatId: "ig-pages", windowOpen: true, tap: t },
+      });
+    await tap("p-1", { kind: "text", text: "каталог" });
+    // Товары, созданные в одну миллисекунду, идут по id — порядок читаем из списка.
+    const numbered = (text: string) =>
+      text
+        .split("\n")
+        .map((l) => /^(\d+)\. (Урок \d)$/.exec(l))
+        .filter((m): m is RegExpExecArray => m !== null)
+        .map((m) => [Number(m[1]), m[2]!] as const);
+    const first = box.calls.at(-1)!;
+    expect(first.text.split("\n")[0]).toBe("1/2");
+    expect(numbered(first.text).map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6]);
+    const next = first.buttons.find((b) => b.data === "nav:1");
+    expect(next).toBeTruthy();
+    await tap("p-2", { kind: "button", data: next!.data });
+    const second = box.calls.at(-1)!;
+    expect(second.text.split("\n")[0]).toBe("2/2");
+    const rest = numbered(second.text);
+    expect(rest.map(([n]) => n)).toEqual([7, 8]);
+    const seen = new Set([...numbered(first.text), ...rest].map(([, t]) => t));
+    expect(seen.size).toBe(8);
+    await tap("p-3", { kind: "text", text: "8" });
+    expect(box.calls.at(-1)!.text.split("\n")[0]).toBe(rest[1]![1]);
+  });
+
   it("Direct: после выдачи поиска номер — из выдачи, не из каталога", async () => {
     const saved = await saveProduct(db(), {
       botId: A,

@@ -13,6 +13,7 @@ import { localTitles } from "../../seller/product-texts";
 import {
   cartCard,
   catalogCard,
+  catalogPages,
   foundCard,
   offerHeadLine,
   productCard,
@@ -55,7 +56,7 @@ export async function catalog(
 ): Promise<ShopTurnResult> {
   const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
-  const page = Math.min(memory.page, Math.max(products.length - 1, 0));
+  const page = Math.min(memory.page, catalogPages(products.length) - 1);
   memory.page = page;
   delete memory.found;
   if (channel !== "telegram") {

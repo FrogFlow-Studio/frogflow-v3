@@ -111,6 +111,10 @@ export function fitButtons(channel: CardChannel, buttons: CardButton[]): CardBut
       b.data.startsWith("paynow:") ||
       b.data === "receipt",
   );
+  // Страница каталога (9.8): листать важнее, товар выбирают номером.
+  const navs = rest.filter((b) => b.data.startsWith("nav:"));
+  if (navs.length && rest.length > 3)
+    return [...navs, ...rest.filter((b) => !navs.includes(b))].slice(0, 3);
   const back = rest.find((b) => b.data === "back" || b.data.startsWith("nav:"));
   const picked: CardButton[] = [];
   if (buy) picked.push(buy);
@@ -196,6 +200,20 @@ export function productCard(input: {
 
 export type CatalogItem = { id: string; title: string };
 
+/** Названий на странице каталога (9.8): список текстом, кнопка на каждое. */
+export const CATALOG_PAGE = 6;
+
+/** Сколько страниц у каталога из n товаров (пустой — одна). */
+export function catalogPages(n: number): number {
+  return Math.max(1, Math.ceil(n / CATALOG_PAGE));
+}
+
+/**
+ * Каталог страницей (9.8): до CATALOG_PAGE названий с номерами и кнопка на каждое.
+ * Номер — место товара во всём каталоге, тот же, что покупатель пишет для
+ * корзины («1, 3») и в Direct (одна функция «что значит номер», 9.7). В Direct
+ * трёх кнопок хватает на «назад/дальше» — товар выбирают номером.
+ */
 export function catalogCard(input: {
   items: CatalogItem[];
   page: number;
@@ -204,15 +222,20 @@ export function catalogCard(input: {
   many?: boolean;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
-  const page = Math.max(0, input.page);
-  const item = input.items[page];
-  const buttons: CardButton[] = [];
+  const pages = catalogPages(input.items.length);
+  const page = Math.min(Math.max(0, input.page), pages - 1);
+  const from = page * CATALOG_PAGE;
+  const onPage = input.items.slice(from, from + CATALOG_PAGE);
+  const buttons: CardButton[] = onPage.map((it, i) => ({
+    label: `${from + i + 1}. ${it.title}`,
+    data: `open:${it.id}`,
+  }));
   if (page > 0) buttons.push({ label: BACK[l], data: `nav:${page - 1}` });
-  if (item) buttons.push({ label: item.title, data: `open:${item.id}` });
-  if (page + 1 < input.items.length) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
-  const title = item ? item.title : "—";
-  const lines = [`${page + 1}/${Math.max(input.items.length, 1)}`, title];
-  // Номер в каталоге — тот, что покупатель пишет для корзины («1, 3»).
+  if (page + 1 < pages) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
+  const lines = [
+    `${page + 1}/${pages}`,
+    ...(onPage.length ? onPage.map((it, i) => `${from + i + 1}. ${it.title}`) : ["—"]),
+  ];
   if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
   return { screen: "catalog", text: lines.join("\n"), buttons };
 }
