@@ -1,0 +1,215 @@
+import { laneOf } from "@/core/tenant/directory";
+import type { TenantContext } from "@/core/tenant/resolve.server";
+import { serverFailure } from "@/lib/server-failure";
+import type { V4Db } from "../core/db";
+import { cutoverDecision, shopPreflight, type Preflight } from "../core/platform";
+import { applyTransfer } from "./apply";
+import { canCutOver, servedByAfter } from "./cutover";
+import { planTransfer } from "./plan";
+import { readV3Shop, readV3Snapshot } from "./read-v3.server";
+import { applyShopCarry } from "./shop-carry";
+
+/**
+ * Переезд магазина v3 → v4 одной операцией (разбор 06.12: 1.9, 1.10, 1.2, 36.19).
+ *
+ * Раньше переезд был тремя ручными шагами в трёх местах: SQL-скрипт в редакторе
+ * Supabase, код переноса ИИ-продавца, до которого не дотянуться из прода, и правка флага
+ * в базе. Теперь `prepareMove` делает всё, кроме флага, по порядку и с одним отчётом:
+ *   1. копия каталога, покупателей, баллов, клубов и доступов (`v4.copy_from_public`, 107);
+ *   2. ИИ-продавец: анкета, знания, флажки, история, блоки, описания и фото (`transfer_from_v3`);
+ *   3. вторая опись: склад, VIP, живые промокоды; открытые заказы и рассылки — в «проверить»;
+ *   4. предполёт v4 и решение «можно ли переключать».
+ * Повтор безопасен: каждый шаг ничего не задваивает. public только читается.
+ *
+ * Переключение и откат флага (`switchMove`) написаны, но выключены `MOVE_SWITCH_ON`:
+ * флаг обслуживания ставится только отдельным «да» Якова (решение 06.12: никаких живых
+ * запусков до конца всех работ). Откат строки v4 в public не копирует (v4 не пишет public):
+ * он отказывает, пока у магазина есть открытые заказы v4, и отдаёт опись того, что
+ * осталось в v4 с момента переключения.
+ */
+
+/** Переключение флага из панели оператора. Включает только отдельное «да» Якова. */
+export const MOVE_SWITCH_ON = false;
+
+export type MoveLine = { area: string; item: string; reason: string };
+
+export type MoveReport = {
+  /** Почему переключать нельзя; пусто — можно (при включённом переключении). */
+  blockers: string[];
+  ready: boolean;
+  copied: Record<string, number>;
+  notCopied: Record<string, number>;
+  currency: string | null;
+  seller: { knowledge: number; products: number; histories: number; blocked: number };
+  carried: number;
+  /** Что проверить руками: каждая строка с причиной, молча не теряется ничего. */
+  check: MoveLine[];
+  preflight: Preflight;
+};
+
+export type MoveRefusal = { ok: false; reason: "not_v2" | "already_v4" | "not_found" };
+
+type Deps = {
+  ctx: Pick<TenantContext, "db" | "tenant">;
+  /** v4 под сервисной ролью: перенос и опись только у неё. */
+  v4: V4Db;
+  by: string;
+  now?: Date;
+};
+
+const num = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+function counts(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (v && typeof v === "object")
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = num(x);
+  return out;
+}
+
+const PREFLIGHT_WORDS: Record<string, string> = {
+  no_products: "в v4 нет ни одного активного товара",
+  no_payment_method: "в v4 нет ни одного способа оплаты",
+  empty_descriptions: "у части товаров пустое описание",
+  open_cases: "есть открытые дела продавца",
+};
+
+/** Подготовить переезд: всё, кроме флага. Магазин продолжает работать на v3. */
+export async function prepareMove(
+  d: Deps,
+): Promise<{ ok: true; report: MoveReport } | MoveRefusal> {
+  const botId = d.ctx.tenant.id;
+  const lane = laneOf(d.ctx.tenant.settings.served_by);
+  if (lane === "v4") return { ok: false, reason: "already_v4" };
+  if (lane !== "v2") return { ok: false, reason: "not_v2" };
+  const now = d.now ?? new Date();
+
+  const copyRaw = (await d.v4.call("copy_from_public", { p_bot_id: botId }))[0]?.copy_from_public;
+  if (!copyRaw || typeof copyRaw !== "object")
+    throw serverFailure("v4.copy_from_public: пустой ответ");
+  const copy = copyRaw as Record<string, unknown>;
+  const notCopied = counts(copy.not_copied);
+
+  const snapshot = await readV3Snapshot(d.ctx, d.v4);
+  const plan = planTransfer(snapshot);
+  const seller = await applyTransfer(d.v4, botId, plan, { withBalance: false, by: d.by, now });
+
+  const shop = await readV3Shop(d.ctx);
+  const carry = await applyShopCarry(d.v4, botId, shop, now);
+
+  const preflight = await shopPreflight(d.v4, botId);
+
+  const check: MoveLine[] = [
+    ...seller.report,
+    ...carry.checks.map((c) => ({ area: c.area, item: c.item, reason: c.reason })),
+    {
+      area: "уроки",
+      item: "курсы v3",
+      reason: "уроки и прогресс курсов v3 этим шагом не переносятся",
+    },
+  ];
+  for (const [k, n] of Object.entries(notCopied))
+    if (n > 0) check.push({ area: "копия", item: `${k}: ${n}`, reason: "не перенесено" });
+  for (const w of preflight.warnings)
+    check.push({ area: "предполёт", item: w, reason: PREFLIGHT_WORDS[w] ?? w });
+
+  const blockers = preflight.blockers.map((b) => PREFLIGHT_WORDS[b] ?? b);
+  if (shop.openOrders.length > 0)
+    blockers.push(
+      `в v3 ${shop.openOrders.length} открытых заказов: закрыть их в v3 до переключения`,
+    );
+  const ready = canCutOver({
+    buttonsGreen: cutoverDecision(preflight).ready,
+    bookGreen: shop.openOrders.length === 0,
+    aiOn: false,
+    shadowGreen: false,
+  });
+
+  return {
+    ok: true,
+    report: {
+      blockers,
+      ready,
+      copied: counts(copy.copied),
+      notCopied,
+      currency: typeof copy.currency === "string" ? copy.currency : null,
+      seller: {
+        knowledge: seller.knowledge,
+        products: seller.products,
+        histories: seller.histories,
+        blocked: seller.blocked,
+      },
+      carried: carry.carried,
+      check,
+      preflight,
+    },
+  };
+}
+
+export type LeftInV4 = {
+  openOrders: number;
+  openOrderNos: number[];
+  ordersSince: number;
+  moneySince: Record<string, number>;
+  accessSince: number;
+  pointsSince: number;
+};
+
+/** Что v4 держит по магазину с момента переключения: опись для отката. */
+export async function leftInV4(v4: V4Db, botId: string, since: string): Promise<LeftInV4> {
+  const r = (await v4.call("move_report", { p_bot_id: botId, p_since: since }))[0]?.move_report;
+  if (!r || typeof r !== "object") throw serverFailure("v4.move_report: пустой ответ");
+  const o = r as Record<string, unknown>;
+  return {
+    openOrders: num(o.open_orders),
+    openOrderNos: Array.isArray(o.open_order_nos) ? o.open_order_nos.map(num) : [],
+    ordersSince: num(o.orders_since),
+    moneySince: counts(o.money_since),
+    accessSince: num(o.access_since),
+    pointsSince: num(o.points_since),
+  };
+}
+
+export type SwitchResult =
+  | { ok: true; servedBy: "v4" | "v2"; left?: LeftInV4 }
+  | {
+      ok: false;
+      reason: "switch_off" | "not_ready" | "not_v2" | "not_v4" | "open_orders_v4";
+      blockers?: string[];
+      left?: LeftInV4;
+    };
+
+/**
+ * Переключить магазин на v4 или вернуть на v3. Запись флага — `write` (в проде —
+ * patchTenantSettings с условием на версию настроек). Пока `on` ложно, ничего не пишет.
+ */
+export async function switchMove(
+  d: Deps & {
+    action: "switch" | "rollback";
+    on: boolean;
+    write: (patch: { served_by: "v4" | "v2"; served_by_since: string }) => Promise<void>;
+  },
+): Promise<SwitchResult> {
+  if (!d.on) return { ok: false, reason: "switch_off" };
+  const now = d.now ?? new Date();
+  const lane = laneOf(d.ctx.tenant.settings.served_by);
+  if (d.action === "switch") {
+    if (lane !== "v2") return { ok: false, reason: "not_v2" };
+    const prepared = await prepareMove(d);
+    if (!prepared.ok) return { ok: false, reason: "not_v2" };
+    if (!prepared.report.ready)
+      return { ok: false, reason: "not_ready", blockers: prepared.report.blockers };
+    const to = servedByAfter("switch", true)!;
+    await d.write({ served_by: to as "v4", served_by_since: now.toISOString() });
+    return { ok: true, servedBy: "v4" };
+  }
+  if (lane !== "v4") return { ok: false, reason: "not_v4" };
+  const since = d.ctx.tenant.settings.served_by_since ?? new Date(0).toISOString();
+  const left = await leftInV4(d.v4, d.ctx.tenant.id, since);
+  if (left.openOrders > 0) return { ok: false, reason: "open_orders_v4", left };
+  const to = servedByAfter("rollback", true)!;
+  await d.write({ served_by: to as "v2", served_by_since: now.toISOString() });
+  return { ok: true, servedBy: "v2", left };
+}

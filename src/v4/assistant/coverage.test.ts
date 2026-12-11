@@ -181,6 +181,8 @@ const OPERATOR_COVERED: Record<string, string> = {
   v4ClientCardFn: "client_card",
   v4LookFn: "client_card",
   v4MoveFn: "shop_check",
+  v4MovePrepareFn: "prepare_move",
+  v4MoveSwitchFn: "switch_move",
 };
 const OPERATOR_SELF = new Set(["v4OperatorAssistantFn"]);
 

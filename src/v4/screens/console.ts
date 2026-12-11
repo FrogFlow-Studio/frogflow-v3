@@ -37,7 +37,8 @@ export function isBurningQuestion(text: string): boolean {
   return text.trim().toLowerCase().replace(/[?!.]/g, "") === "что горит";
 }
 
-export const MOVE_OFF = "Перевод выключен. Флаг обслуживания отсюда не пишется.";
+export const MOVE_OFF =
+  "Перевод выключен: подготовка копирует магазин в v4, флаг обслуживания отсюда не пишется.";
 
 /** Чтение глазами продавца: строка в журнале, заказа и настройки нет, флаг тот же. */
 export async function lookAsSeller(

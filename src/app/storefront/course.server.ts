@@ -262,7 +262,7 @@ async function homeworkView(
 }
 
 /**
- * id покупателя v4, которого перенос (scripts/v4/copy-from-public.sql) завёл
+ * id покупателя v4, которого перенос (v4.copy_from_public, миграция 107) завёл
  * по ключу покупателя v3: md5('v4buyer:' || bot || ':' || user_key)::uuid.
  */
 export function v4BuyerIdOf(botId: string, userKey: string): string {

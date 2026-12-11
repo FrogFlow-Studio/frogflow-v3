@@ -5,8 +5,9 @@ import { pageAll } from "@/core/db/page";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import type { V3Snapshot } from "./plan";
-import type { V3Promo } from "./shop-carry";
+import type { ShopSnapshot, V3Promo } from "./shop-carry";
 import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
+import { DELIVERABLE_STATUSES } from "@/core/orders/order-model";
 
 /**
  * Снимок v3 для переноса (Спецификация, раздел 3): анкета и знания
@@ -186,4 +187,69 @@ export async function readV3Promos(ctx: Pick<TenantContext, "db">): Promise<V3Pr
     isActive: r.is_active,
     oncePerBuyer: once.has(String(r.id)),
   }));
+}
+
+/**
+ * Вторая опись переноса (разбор 24.11): что из v3 копирует `applyShopCarry` и что
+ * только называет. Открытые заказы — все, что v3 ещё должен довести (ждут оплаты,
+ * проверки чека или оплачены, но не выданы): после флага v3 их больше не увидит.
+ * Склад — товары с учётом остатка. VIP — группа и число активных подписок. Рассылки —
+ * те, что ещё стоят в очереди. Скидок, уроков и файлов кабинета отдельными строками
+ * v3 не хранит: области остаются пустыми, отчёт их всё равно называет.
+ * Каждая ошибка чтения — сбой, а не «пусто».
+ */
+export async function readV3Shop(ctx: Pick<TenantContext, "db">): Promise<ShopSnapshot> {
+  const open = await pageAll<{ id: number | string }>(
+    (from, to) =>
+      ctx.db
+        .from("orders")
+        .select("id")
+        .in("status", [...DELIVERABLE_STATUSES])
+        .order("id")
+        .range(from, to),
+    "перенос v3: открытые заказы",
+  );
+  const stock = await pageAll<{ id: string; stock_quantity: number | null }>(
+    (from, to) =>
+      ctx.db
+        .from("products")
+        .select("id, stock_quantity")
+        .not("stock_quantity", "is", null)
+        .order("id")
+        .range(from, to),
+    "перенос v3: склад",
+  );
+  const promos = await readV3Promos(ctx);
+  const { data: group, error: groupError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", "vip_group_id")
+    .maybeSingle();
+  if (groupError) throw serverFailure("перенос v3: vip_group_id");
+  const chatId = (group?.value ?? "").trim();
+  let vip: ShopSnapshot["vip"] = [];
+  if (chatId) {
+    const { count, error } = await ctx.db
+      .from("vip_subscriptions")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString());
+    if (error || count == null) throw serverFailure("перенос v3: vip_subscriptions");
+    vip = [{ chatId, count }];
+  }
+  const queued = await pageAll<{ id: string }>(
+    (from, to) =>
+      ctx.db.from("broadcasts").select("id").eq("status", "pending").order("id").range(from, to),
+    "перенос v3: рассылки в очереди",
+  );
+  return {
+    openOrders: open.map((o) => ({ id: String(o.id) })),
+    stock: stock.map((p) => ({ productId: p.id, onHand: Math.max(0, p.stock_quantity ?? 0) })),
+    discounts: [],
+    promos,
+    students: [],
+    vip,
+    broadcasts: queued.map((b) => ({ id: b.id })),
+    cabinetFiles: [],
+  };
 }

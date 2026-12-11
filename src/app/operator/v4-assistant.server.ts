@@ -46,7 +46,14 @@ export async function askV4OperatorAssistant(
     actor: input.actor,
     text: input.text,
     lang: "ru",
-    services: deps.services ?? { names: tenantDirectory, clientCard: v4ClientCardText },
+    services: deps.services ?? {
+      names: tenantDirectory,
+      clientCard: v4ClientCardText,
+      prepareMove: async (botId, by) =>
+        (await import("./v4-move.server")).prepareMoveFor(botId, by),
+      switchMove: async (botId, action, by) =>
+        (await import("./v4-move.server")).switchMoveFor(botId, action, by),
+    },
   });
   if (r.kind === "parked") return { state: "off" };
   return { state: "reply", text: r.text, actions: r.kind === "reply" ? r.actions : [] };
