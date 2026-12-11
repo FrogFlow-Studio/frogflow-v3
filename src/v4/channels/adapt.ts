@@ -1,20 +1,13 @@
 import { serverFailure } from "@/lib/server-failure";
-import type { AgentModel } from "../agent/model";
-import { isParkedModel } from "../agent/model";
-import type { AgentMode } from "../agent/conversation";
-import { runAgent } from "../agent/run";
 import type { V4Db } from "../core/db";
 import { claimInbound } from "../core/depth";
-import { touchBuyer } from "../core/platform";
-import { createOffer, pressBuy } from "../seller/offers";
-import { sellerRole } from "../seller/role";
 import { acceptComment } from "./comments";
-import type { BuyerChannel } from "./inbound";
 
 /**
- * Тонкий адаптер каналов. Разбирает сообщение и зовёт ядро.
- * Без флажка ИИ текст в runAgent не попадает. Записанная модель передаётся
- * снаружи; живой API этот файл не импортирует.
+ * Тонкий адаптер каналов: разбор события Zernio и запись комментария Instagram.
+ * Сообщения покупателя (Telegram, Direct, WhatsApp) идут ходом магазина
+ * (telegramShopEvent / zernioShopEvent → shopTurn); обходного обработчика нет
+ * (разбор 4.3, 4.7, 5.5).
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,14 +34,6 @@ export type AdaptResult =
   | { kind: "seller_reply"; wrote: boolean }
   | { kind: "silent"; reason: string }
   | { kind: "refused"; code: string };
-
-async function buyerAiOn(db: V4Db, botId: string): Promise<boolean> {
-  const rows = await db.call("seller_readiness", { p_bot_id: botId });
-  const raw = rows[0]?.seller_readiness;
-  if (raw == null) return false;
-  const r = (typeof raw === "string" ? JSON.parse(raw) : raw) as { ai_on?: boolean };
-  return r.ai_on === true;
-}
 
 async function once(db: V4Db, botId: string, channel: string, claimId: string): Promise<boolean> {
   return claimInbound(db, { botId, channel, externalId: claimId });
@@ -100,79 +85,6 @@ export async function shopMarkupBp(db: V4Db, botId: string): Promise<number> {
   return (await markupBp(v4MarkupSource(db, readPercent, botId), markupState)).bp;
 }
 
-/** Карточка с ценой на 72 часа. Заказа ещё нет: его создаёт нажатие на код. */
-async function showOffer(
-  db: V4Db,
-  input: {
-    botId: string;
-    channel: BuyerChannel;
-    externalId: string;
-    country: string | null;
-    productId: string;
-    mode?: AgentMode;
-  },
-): Promise<AdaptResult> {
-  const buyerId = await touchBuyer(db, {
-    botId: input.botId,
-    channel: input.channel,
-    externalId: input.externalId,
-    country: input.country,
-  });
-  const made = await createOffer(db, {
-    botId: input.botId,
-    buyerId,
-    productIds: [input.productId],
-    mode: input.mode ?? "live",
-  });
-  if (!made.ok) return { kind: "refused", code: made.reason };
-  return {
-    kind: "offer",
-    buyerId,
-    offerId: made.offer.offerId,
-    currency: made.offer.currency,
-    totalMinor: made.offer.totalMinor,
-    title: made.offer.items[0]?.title ?? "",
-    productId: input.productId,
-  };
-}
-
-/** Восемь нажатий одного кода — один заказ. Модель не вызывается. */
-async function claimShown(
-  db: V4Db,
-  input: {
-    botId: string;
-    channel: BuyerChannel;
-    externalId: string;
-    country: string | null;
-    offerId: string;
-  },
-): Promise<AdaptResult> {
-  const buyerId = await touchBuyer(db, {
-    botId: input.botId,
-    channel: input.channel,
-    externalId: input.externalId,
-    country: input.country,
-  });
-  const pressed = await pressBuy(db, {
-    botId: input.botId,
-    buyerId,
-    offerId: input.offerId.toUpperCase(),
-  });
-  if (pressed.kind === "order")
-    return { kind: "order", buyerId, orderId: pressed.orderId, reused: pressed.reused };
-  if (pressed.kind === "new_offer")
-    return {
-      kind: "offer",
-      buyerId,
-      offerId: pressed.offer.offerId,
-      currency: pressed.offer.currency,
-      totalMinor: pressed.offer.totalMinor,
-      title: pressed.offer.items[0]?.title ?? "",
-      productId: pressed.offer.items[0]?.productId,
-    };
-  return { kind: "refused", code: pressed.reason };
-}
-
 export async function adaptComment(
   db: V4Db,
   input: {
@@ -183,96 +95,13 @@ export async function adaptComment(
     commenterId: string;
     text: string;
     commentedAt: Date;
+    accountId?: string | null;
   },
 ): Promise<AdaptResult> {
   return claimed(db, input.botId, "instagram", input.claimId, async () => {
     const row = await acceptComment(db, input);
     return { kind: "comment" as const, buyerId: row.buyerId, verdict: row.verdict };
   });
-}
-
-export async function adaptDirect(
-  db: V4Db,
-  input: {
-    botId: string;
-    channel: BuyerChannel;
-    claimId: string;
-    externalId: string;
-    text: string;
-    productId?: string;
-    offerId?: string;
-    model: AgentModel;
-    mode?: AgentMode;
-    country?: string | null;
-    walletDb?: V4Db;
-  },
-): Promise<AdaptResult> {
-  return claimed(db, input.botId, input.channel, input.claimId, () => adaptDirectBody(db, input));
-}
-
-async function adaptDirectBody(
-  db: V4Db,
-  input: {
-    botId: string;
-    channel: BuyerChannel;
-    claimId: string;
-    externalId: string;
-    text: string;
-    productId?: string;
-    offerId?: string;
-    model: AgentModel;
-    mode?: AgentMode;
-    country?: string | null;
-    walletDb?: V4Db;
-  },
-): Promise<AdaptResult> {
-  if (input.offerId && /^[A-HJ-NP-Z2-9]{8}$/i.test(input.offerId)) {
-    return claimShown(db, {
-      botId: input.botId,
-      channel: input.channel,
-      externalId: input.externalId,
-      country: input.country ?? null,
-      offerId: input.offerId,
-    });
-  }
-  if (input.productId && UUID.test(input.productId)) {
-    return showOffer(db, {
-      botId: input.botId,
-      channel: input.channel,
-      externalId: input.externalId,
-      country: input.country ?? null,
-      productId: input.productId,
-      mode: input.mode,
-    });
-  }
-  const ai = await buyerAiOn(db, input.botId);
-  const buyerId = await touchBuyer(db, {
-    botId: input.botId,
-    channel: input.channel,
-    externalId: input.externalId,
-    country: input.country ?? null,
-  });
-  if (!ai || isParkedModel(input.model)) {
-    return ai
-      ? { kind: "silent", reason: "model_parked" }
-      : { kind: "buttons", buyerId, text: input.text };
-  }
-  const result = await runAgent({
-    db,
-    role: sellerRole(),
-    model: input.model,
-    markupBp: () => shopMarkupBp(db, input.botId),
-    ...(input.walletDb ? { walletDb: input.walletDb } : {}),
-    botId: input.botId,
-    buyerId,
-    mode: input.mode ?? "live",
-    channel: input.channel === "web" ? "web" : input.channel,
-    externalId: input.claimId,
-    text: input.text,
-    sleep: async () => undefined,
-  });
-  if (result.kind === "silent") return { kind: "silent", reason: result.reason };
-  return { kind: "reply", buyerId, text: result.replies[0]?.text ?? "" };
 }
 
 export type ZernioIntent =

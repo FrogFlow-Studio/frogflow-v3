@@ -88,3 +88,25 @@ describe("очередь входящих Zernio (v4)", () => {
     expect((await status(`${B}:evt-b3`))?.status).toBe("queued");
   });
 });
+
+describe("ключ задачи zernio_in (5.9)", () => {
+  it("входящее сообщение — по id сообщения, остальное — по id события", async () => {
+    const { zernioEventKey } = await import("./zernio-queue");
+    const incoming = (id: string) => ({
+      id,
+      event: "message.received",
+      message: { id: "z9", platformMessageId: "mid-9", direction: "incoming" },
+    });
+    expect(zernioEventKey(incoming("evt-1"))).toBe("msg:mid-9");
+    expect(zernioEventKey(incoming("evt-2"))).toBe(zernioEventKey(incoming("evt-1")));
+    expect(
+      zernioEventKey({
+        id: "evt-3",
+        event: "message.received",
+        message: { id: "z", direction: "outgoing" },
+      }),
+    ).toBe("evt-3");
+    expect(zernioEventKey({ id: "evt-4", event: "comment.received" })).toBe("evt-4");
+    expect(zernioEventKey({ event: "comment.received" })).toBeNull();
+  });
+});

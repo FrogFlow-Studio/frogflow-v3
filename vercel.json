@@ -79,6 +79,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/v4/cron/inbox",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/v4/cron/notify-now",
       "schedule": "* * * * *"
     },

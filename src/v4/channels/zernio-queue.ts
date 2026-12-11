@@ -17,10 +17,28 @@ import { runJobs, type JobHandler, type RunReport } from "../jobs/runner";
 
 export const ZERNIO_IN = "zernio_in";
 
-/** Ключ события Zernio: его id, иначе задачу не ставим (как v3 без event_id). */
+/**
+ * Ключ события Zernio. Входящее сообщение — по id сообщения (сначала id у Meta, он
+ * один в вебхуке и в списке ящика): вебхук и добор опросом (inbox-poll.server, 5.9)
+ * одного сообщения ставят одну задачу. Остальное — по id события; без id задачу не
+ * ставим (как v3 без event_id).
+ */
 export function zernioEventKey(payload: unknown): string | null {
-  const id = (payload as { id?: unknown } | null)?.id;
-  return typeof id === "string" && id.trim() ? id.trim().slice(0, 200) : null;
+  const p = payload as {
+    id?: unknown;
+    event?: unknown;
+    message?: { id?: unknown; platformMessageId?: unknown; direction?: unknown };
+  } | null;
+  const id = p?.id;
+  if (typeof id !== "string" || !id.trim()) return null;
+  const m = p?.message;
+  if (p?.event === "message.received" && m?.direction !== "outgoing") {
+    const key = [m?.platformMessageId, m?.id].find(
+      (k): k is string => typeof k === "string" && k.trim() !== "",
+    );
+    if (key) return `msg:${key.trim()}`.slice(0, 200);
+  }
+  return id.trim().slice(0, 200);
 }
 
 /**

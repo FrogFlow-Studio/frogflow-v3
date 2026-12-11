@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeDmButtons } from "@/channels/zernio/api.server";
 import { ZernioApiError } from "@/channels/zernio/errors";
 import { zernioInstagram } from "./zernio.server";
 
@@ -36,22 +37,34 @@ describe("zernioInstagram", () => {
     expect(calls[1]!.opts.body).toEqual({ accountId: "acc1", message: "Ответьте «+»" });
   });
 
-  it("карточка — одно сообщение с postback-кнопкой, заголовок в пределе 20 знаков", async () => {
+  it("карточка — одно сообщение тем же отправителем, что ход магазина (5.5), кнопка v4buy в пределе 20 знаков", async () => {
     const { calls, request } = fakeRequest();
-    const ch = zernioInstagram("acc1", request);
-    await ch.sendCard(
+    const sent: Array<{ conv: string; acc: string; text: string; opts: unknown }> = [];
+    const sendInbox = (async (conv: string, acc: string, text: string, opts: unknown) => {
+      sent.push({ conv, acc, text, opts });
+      return { ok: true, messageId: "m1" };
+    }) as unknown as Parameters<typeof zernioInstagram>[2];
+    const ch = zernioInstagram("acc1", request, sendInbox);
+    const outcome = await ch.sendCard(
       "conv1",
       "Тетрадь — 4 500 ₸",
       [{ kind: "buy", productId: "prod-1", label: "Купить прямо сейчас со скидкой" }],
       signal,
     );
-    expect(calls[0]!.endpoint).toBe("/inbox/conversations/conv1/messages");
-    const body = calls[0]!.opts.body as {
-      buttons: Array<{ type: string; title: string; payload: string }>;
+    expect(outcome).toBe("sent");
+    expect(calls).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ conv: "conv1", acc: "acc1", text: "Тетрадь — 4 500 ₸" });
+    const opts = sent[0]!.opts as {
+      platform: string;
+      buttons: Parameters<typeof normalizeDmButtons>[0];
     };
-    expect(body.buttons).toHaveLength(1);
-    expect(body.buttons[0]).toMatchObject({ type: "postback", payload: "v4buy:prod-1" });
-    expect(body.buttons[0]!.title.length).toBeLessThanOrEqual(20);
+    expect(opts.platform).toBe("instagram");
+    // sendInboxMessage нормализует кнопки так же, как для карточки хода магазина.
+    const buttons = normalizeDmButtons(opts.buttons);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toMatchObject({ type: "postback", payload: "v4buy:prod-1" });
+    expect(buttons[0]!.title.length).toBeLessThanOrEqual(20);
   });
 
   it("500 и тайм-аут — unknown (могло дойти), 400 и 403 — failed", async () => {

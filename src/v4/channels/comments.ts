@@ -32,6 +32,8 @@ export async function acceptComment(
     commentedAt: Date;
     nested?: boolean;
     now?: Date;
+    /** Аккаунт магазина, под чей пост пришёл комментарий (5.11). */
+    accountId?: string | null;
   },
 ): Promise<AcceptedComment> {
   const args: Record<string, unknown> = {
@@ -45,6 +47,7 @@ export async function acceptComment(
     p_nested: input.nested ?? false,
   };
   if (input.now) args.p_now = input.now.toISOString();
+  if (input.accountId) args.p_account_id = input.accountId;
   const r = (await db.call("accept_comment", args))[0];
   if (!r) throw serverFailure("v4.accept_comment: пустой ответ");
   return {
@@ -80,7 +83,8 @@ export type CommentRunStats = Record<"public" | "dm", Record<SendOutcome, number
  */
 export async function runCommentSends(
   db: V4Db,
-  channelFor: (botId: string) => InstagramChannel | null,
+  /** Канал магазина: с аккаунта комментария, иначе с единственного аккаунта (5.11). */
+  channelFor: (botId: string, accountId: string | null) => InstagramChannel | null,
   opts: { now?: () => Date; budgetMs?: number; perCallMs?: number } = {},
 ): Promise<CommentRunStats> {
   const now = opts.now ?? (() => new Date());
@@ -98,7 +102,7 @@ export async function runCommentSends(
     if (rows.length === 0) break;
     for (const r of rows) {
       const kind = r.kind as "public" | "dm";
-      const ch = channelFor(String(r.bot_id));
+      const ch = channelFor(String(r.bot_id), r.account_id ? String(r.account_id) : null);
       let outcome: SendOutcome = "failed";
       if (ch) {
         const signal = AbortSignal.timeout(perCall);

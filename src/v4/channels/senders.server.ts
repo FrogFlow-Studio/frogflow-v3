@@ -118,7 +118,7 @@ export function zernioOutcome(r: SendResult): SendOutcome {
   return classifyZernioFailure(r.failure) === "ambiguous" ? "unknown" : "failed";
 }
 
-type SendInbox = typeof sendInboxMessage;
+export type SendInbox = typeof sendInboxMessage;
 
 /**
  * Отправитель покупателю: Telegram — ботом магазина, Instagram и WhatsApp —

@@ -3,7 +3,6 @@ import { reportError } from "@/lib/errors";
 import { readCapped } from "@/lib/read-capped";
 import { telegramApi } from "@/channels/telegram/api";
 import { serverFailure } from "@/lib/server-failure";
-import { sendInboxMessage } from "@/channels/zernio/api.server";
 import { env } from "@/config/env";
 import { serviceDb, tenantDb } from "@/core/db/client.server";
 import { adminRecipients } from "@/core/notify/recipients";
@@ -12,12 +11,12 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, V4_NOT_READY } from "../core/db";
-import { adaptComment, adaptDirect, zernioIntent } from "./adapt";
+import { adaptComment, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
 import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
 import { secondStepOf } from "./zernio-second-step";
-import { outboundOf, sendOnce, zernioButton, type Outbound } from "./reply";
+import { sendOnce, type Outbound } from "./reply";
 import type { ShopReferral } from "./shop-turn";
 import {
   buttonShop,
@@ -33,12 +32,7 @@ import {
   type CardPost,
 } from "./shop-hook";
 import { handoverFacts, legalLinks } from "./shop-config.server";
-import {
-  postTelegramCard,
-  postZernioCard,
-  sendTelegramCard,
-  zernioOutcome,
-} from "./senders.server";
+import { postTelegramCard, postZernioCard, sendTelegramCard } from "./senders.server";
 
 /**
  * Ветка вебхука для магазина с served_by = v4. Модель припаркована: текст
@@ -424,50 +418,20 @@ export async function dispatchV4Zernio(botId: string, payload: unknown, tenant: 
       });
       return { kind: "silent" as const, reason: "shop" };
     }
-    const result =
-      intent.type === "comment"
-        ? await adaptComment(db(botId), {
-            botId,
-            claimId,
-            externalId: intent.externalId,
-            postId: intent.postId,
-            commenterId: intent.commenterId,
-            text: intent.text,
-            commentedAt: new Date(),
-          })
-        : await adaptDirect(db(botId), {
-            botId,
-            channel: intent.channel,
-            claimId,
-            externalId: intent.externalId,
-            text: intent.type === "text" ? intent.text : "",
-            mode: "live",
-            walletDb: walletDb(),
-            ...(intent.type === "buy" ? { productId: intent.productId } : {}),
-            ...(intent.type === "offer" ? { offerId: intent.offerId } : {}),
-            model: parkedAgentModel,
-          });
-    if (intent.type !== "comment") {
-      const conversationId = body.message?.conversationId;
-      const accountId = body.account?.accountId || body.account?.id;
-      const out = outboundOf(result, intent.externalId);
-      if (out && conversationId && accountId) {
-        await sendOnce(async (message) => {
-          const sent = await sendInboxMessage(conversationId, accountId, message.text, {
-            platform: intent.channel,
-            idempotencyScope: "v4",
-            ...(message.photoUrl
-              ? { attachmentUrl: message.photoUrl, attachmentType: "image" as const }
-              : {}),
-            buttons: message.buttons
-              .filter((b) => !b.webAppUrl)
-              .slice(0, 3)
-              .map(zernioButton),
-          });
-          return zernioOutcome(sent);
-        }, out);
-      }
-    }
+    // Сообщение покупателя забрал ход магазина выше (zernioShopEvent): сюда доходит
+    // только комментарий Instagram. Обходного ответа в Direct больше нет (разбор 5.5):
+    // карточка уходит одним отправителем — postZernioCard.
+    if (intent.type !== "comment") return { kind: "ignore" as const };
+    const result = await adaptComment(db(botId), {
+      botId,
+      claimId,
+      externalId: intent.externalId,
+      postId: intent.postId,
+      commenterId: intent.commenterId,
+      text: intent.text,
+      commentedAt: new Date(),
+      accountId: body.account?.accountId || body.account?.id || null,
+    });
     return result;
   } catch (e) {
     if (e instanceof Error && SCHEMA.test(e.message))

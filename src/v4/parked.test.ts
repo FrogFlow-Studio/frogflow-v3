@@ -31,6 +31,7 @@ describe("отложенное до отдельного да", () => {
       .sort();
     // comments не по расписанию: в Direct по комментарию пишет Zernio (решение 06.12).
     expect(v4Crons).toEqual([
+      "inbox",
       "jobs",
       "morning",
       "notify-digest",

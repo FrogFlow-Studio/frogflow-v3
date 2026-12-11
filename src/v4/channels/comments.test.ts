@@ -437,3 +437,48 @@ describe("«+» в Direct → карточка с кнопкой, один ра�
     expect(sent).toHaveLength(0);
   });
 });
+
+describe("два аккаунта Instagram у магазина (5.11)", () => {
+  it("комментарий запоминает аккаунт поста: отправщик шлёт с него, покупатель получает его", async () => {
+    // Покупатель уже был без аккаунта (написал раньше, до 108) — комментарий его дописывает.
+    const old = await comment("просто так", { commenterId: "two-acc-old" });
+    const c1 = await comment("хочу", { externalId: "two-acc-1", accountId: "ig-second" });
+    const c2 = await comment("хочу", {
+      externalId: "two-acc-2",
+      commenterId: "two-acc-old",
+      accountId: "ig-second",
+    });
+    const acc = async (ext: string) =>
+      (
+        await pg.query<{ account_id: string | null }>(
+          "select account_id from v4.buyer_channels where bot_id = $1 and external_id = $2",
+          [A, ext],
+        )
+      ).rows[0]?.account_id;
+    expect(old.verdict).toBe("no_rule");
+    expect(await acc("two-acc-old")).toBe("ig-second");
+    const commenter = (
+      await pg.query<{ commenter_external_id: string; account_id: string }>(
+        "select commenter_external_id, account_id from v4.comments where id = $1",
+        [c1.commentId],
+      )
+    ).rows[0]!;
+    expect(commenter.account_id).toBe("ig-second");
+    expect(await acc(commenter.commenter_external_id)).toBe("ig-second");
+
+    const used: Array<{ account: string | null; to: string }> = [];
+    await runCommentSends(
+      svc(),
+      (_bot, account) => ({
+        publicReply: async (_p, to) => (used.push({ account, to }), "sent"),
+        privateReply: async (_p, to) => (used.push({ account, to }), "sent"),
+        sendCard: async () => "sent",
+      }),
+      { now: () => at(3600) },
+    );
+    const mine = used.filter((u) => u.to === "two-acc-1" || u.to === "two-acc-2");
+    expect(mine.length).toBeGreaterThanOrEqual(2);
+    expect(mine.every((u) => u.account === "ig-second")).toBe(true);
+    expect((await statusOf(c2.commentId)).public_status).toBe("sent");
+  });
+});

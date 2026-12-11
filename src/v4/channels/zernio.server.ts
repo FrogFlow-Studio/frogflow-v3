@@ -1,7 +1,8 @@
-import { zernioRequest, normalizeDmButtons, capButtonText } from "@/channels/zernio/api.server";
+import { sendInboxMessage, zernioRequest } from "@/channels/zernio/api.server";
 import { classifyZernioFailure, zernioFailureOf } from "@/channels/zernio/errors";
 import type { SendOutcome } from "../core/cases/cases";
 import type { InstagramChannel } from "./channel";
+import { postZernioCard, type SendInbox } from "./senders.server";
 
 /**
  * Instagram через Zernio для ядра v4. Те же пути и поля, что у v3
@@ -22,6 +23,7 @@ export function outcomeOf(e: unknown): SendOutcome {
 export function zernioInstagram(
   accountId: string,
   request: Request = zernioRequest,
+  sendInbox: SendInbox = sendInboxMessage,
 ): InstagramChannel {
   const send = async (endpoint: string, body: Record<string, unknown>, key: string) => {
     try {
@@ -52,21 +54,18 @@ export function zernioInstagram(
         { accountId, message: text },
         `v4-private:${postId}:${commentId}`,
       ),
-    sendCard: (conversationId, text, buttons) =>
-      send(
-        `/inbox/conversations/${encodeURIComponent(conversationId)}/messages`,
-        {
-          accountId,
-          message: capButtonText(text),
-          buttons: normalizeDmButtons(
-            buttons.map((b) => ({
-              type: "postback",
-              title: b.label,
-              payload: `v4buy:${b.productId}`,
-            })),
-          ),
-        },
-        `v4-card:${conversationId}:${buttons.map((b) => b.productId).join(",")}`,
-      ),
+    // Карточка после «+» — тем же отправителем, что карточки хода магазина (разбор 5.5):
+    // одна обработка кнопок (не больше трёх, подпись в пределе Instagram) и итога.
+    sendCard: async (conversationId, text, buttons) =>
+      (
+        await postZernioCard(
+          { conversationId, accountId, channel: "instagram" },
+          {
+            text,
+            buttons: buttons.map((b) => ({ label: b.label, data: `v4buy:${b.productId}` })),
+          },
+          sendInbox,
+        )
+      ).outcome,
   };
 }

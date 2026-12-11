@@ -105,6 +105,21 @@ export async function runV4CronJob(
         const { dispatchV4Zernio } = await import("@/v4/channels/dispatch.server");
         await dispatchV4Zernio(botId, payload, t);
       },
+      pollInbox: async () => {
+        const api = await import("@/channels/zernio/api.server");
+        if (!api.zernioConfigured()) return { skipped: "zernio not configured" };
+        const { pollV4Inbox } = await import("@/v4/channels/inbox-poll.server");
+        // Общий срок меньше 120 с функции (CLAUDE.md).
+        return pollV4Inbox(
+          db,
+          tenants,
+          {
+            listConversations: api.listInboxConversations,
+            tail: (account, convo) => api.listConversationMessages(account, convo),
+          },
+          { deadline: Date.now() + 90_000 },
+        );
+      },
       telegramInbound: async (botId, update) => {
         const t = tenants.find((x) => x.id === botId);
         if (!t) return; // магазин ушёл с v4 — апдейт не наш

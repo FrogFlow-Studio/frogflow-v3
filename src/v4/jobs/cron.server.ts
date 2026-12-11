@@ -42,6 +42,11 @@ export const V4_CRON_JOBS = [
    * на «+» второй ступенью её правила (shop-turn, automationStep).
    */
   "comments",
+  /**
+   * Добор входящих Instagram/WhatsApp, которые не донёс вебхук (разбор 5.9): раз в
+   * минуту ставит пропущенное в очередь zernio_in, ход делает «jobs».
+   */
+  "inbox",
 ] as const;
 export type V4CronJob = (typeof V4_CRON_JOBS)[number];
 export const isV4CronJob = (j: string): j is V4CronJob =>
@@ -81,6 +86,8 @@ export type V4CronDeps = {
    * (zernio_in, v4/channels/zernio-queue). Нет — такие задачи ждут.
    */
   inbound?: (botId: string, payload: unknown) => Promise<unknown>;
+  /** Опрос ящика Zernio магазинов v4 (inbox, 5.9); не задан — опроса нет. */
+  pollInbox?: () => Promise<Record<string, unknown>>;
   /** Ход по апдейту Telegram из очереди telegram_in (разбор 4.6); не задан — задачи ждут. */
   telegramInbound?: (botId: string, update: unknown) => Promise<unknown>;
   /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
@@ -238,16 +245,22 @@ export async function runV4Cron(
     }
     return { shops: deps.botIds.length, counted, missed };
   }
+  if (job === "inbox") {
+    if (!deps.pollInbox) return { shops: deps.botIds.length, skipped: "no poller" };
+    return { shops: deps.botIds.length, ...(await deps.pollInbox()) };
+  }
   if (job === "comments") {
     // Comment-to-DM (006/008): ответ под комментарием и первое сообщение в Direct.
-    // Магазин не в списке v4 или без единственного аккаунта Instagram — отправки
-    // нет («failed»), а не «могло дойти».
+    // Магазин не в списке v4 или без аккаунта (ни у комментария, ни единственного
+    // у магазина) — отправки нет («failed»), а не «могло дойти».
     const { runCommentSends } = await import("../channels/comments");
     const { zernioInstagram } = await import("../channels/zernio.server");
     const stats = await runCommentSends(
       deps.db,
-      (botId) => {
-        const account = shops.get(botId)?.zernio.instagram;
+      (botId, recorded) => {
+        // Аккаунт комментария (108), иначе единственный аккаунт магазина (5.11).
+        if (!shops.has(botId)) return null;
+        const account = recorded ?? shops.get(botId)?.zernio.instagram;
         if (!account) return null;
         return deps.instagram ? deps.instagram(account) : zernioInstagram(account);
       },
