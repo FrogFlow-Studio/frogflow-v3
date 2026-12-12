@@ -42,6 +42,7 @@ import { CommunityCard } from "@/app/admin/settings/community";
 import { FreeDeliveryCard } from "@/app/admin/settings/free-delivery";
 import { Print3dCard } from "@/app/admin/settings/print3d";
 import { LowStockCard, NotifyCard } from "@/app/admin/settings/notify";
+import { V4NotifyCard } from "@/app/admin/settings/notify-v4";
 import {
   PaymentMethods,
   ReceiptOcrCard,
@@ -672,6 +673,11 @@ function SettingsPage() {
               {shop.modules.notify_in_bot && (
                 <SettingsSection id="notify">
                   <NotifyCard />
+                </SettingsSection>
+              )}
+              {shop.platform === "v4" && (
+                <SettingsSection id="notify-v4">
+                  <V4NotifyCard />
                 </SettingsSection>
               )}
               {shop.modules.stock && (

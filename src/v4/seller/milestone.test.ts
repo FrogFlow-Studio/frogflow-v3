@@ -11,7 +11,7 @@ import { laneOf } from "@/core/tenant/directory";
 import { pgliteV4, v4Db } from "../test/pg";
 import { NOTIFY_TEXTS, notificationLine } from "../jobs/notify";
 import { closeGiveaway, drawGiveaway, enterGiveaway, saveGiveaway } from "../core/giveaways";
-import { earnPoints, bundleCard, dealStepText, profitByCurrency, showProfit } from "./milestone";
+import { bundleCard, dealStepText, profitByCurrency, showProfit } from "./milestone";
 
 const A = "a1730000-0000-4000-8000-000000000001";
 const OTHER = "b1730000-0000-4000-8000-000000000002";
@@ -278,49 +278,28 @@ describe("баллы", () => {
       by: "t",
     });
     if (!open.ok) throw new Error(open.code);
-    expect(
-      await earnPoints(db(), {
+    // Баллы начисляет сама запись оплаты (record_payment): процент магазина от итога.
+    await pg.query("update v4.shops set points_earn_pct = 5 where bot_id = $1", [A]);
+    const pay = (ref: string, amountMinor: number) =>
+      recordPayment(db(), {
         botId: A,
         orderId: open.value.id,
-        delta: 5,
-        emailConfirmed: null,
-      }),
+        amountMinor,
+        currency: "KZT",
+        method: "manual",
+        externalRef: ref,
+        by: "t",
+      });
+    await pay("pts-0", 1_000);
+    expect(
+      (await pg.query<{ b: number }>("select v4.points_balance($1, $2) b", [A, who])).rows[0]!.b,
     ).toBe(0);
-    await recordPayment(db(), {
-      botId: A,
-      orderId: open.value.id,
-      amountMinor: 2_000,
-      currency: "KZT",
-      method: "manual",
-      externalRef: "pts-1",
-      by: "t",
-    });
-    expect(
-      await earnPoints(db(), {
-        botId: A,
-        orderId: open.value.id,
-        delta: 5,
-        emailConfirmed: false,
-      }),
-    ).toBe(0);
-    expect(
-      await earnPoints(db(), {
-        botId: A,
-        orderId: open.value.id,
-        delta: 5,
-        emailConfirmed: true,
-      }),
-    ).toBe(5);
-    expect(
-      await earnPoints(db(), {
-        botId: A,
-        orderId: open.value.id,
-        delta: 5,
-        emailConfirmed: true,
-      }),
-    ).toBe(0);
+    await pay("pts-1", 1_000);
+    await pay("pts-1", 1_000);
+    await pay("pts-2", 500);
+    // 5% от 20 ₸ — 1 балл; повтор того же платежа и переплата второй прибавки не дают.
     const balance = await pg.query<{ b: number }>("select v4.points_balance($1, $2) b", [A, who]);
-    expect(balance.rows[0]!.b).toBe(5);
+    expect(balance.rows[0]!.b).toBe(1);
     // v4 схему v3 не пишет: поле v1 осталось как было (2.13).
     const untouched = await pg.query<{ loyalty_points: number }>(
       "select loyalty_points from public.bot_users where user_key = 'u1'",

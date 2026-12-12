@@ -1,6 +1,34 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+const KINDS = ["receipts", "questions", "orders", "stock"] as const;
+
+/**
+ * Галочки уведомлений магазина v4 сейчас: та же функция базы (notify_allowed),
+ * что решает, пускать ли сообщение продавцу. Видят все роли, кроме бухгалтера.
+ */
+export const v4NotifyPrefsReadFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await (
+    await import("@/app/auth/guards.server")
+  ).requireAdminRole("viewer", { v4: true });
+  const { v4DbOf } = await import("@/v4/core/db");
+  const { serverFailure } = await import("@/lib/server-failure");
+  const db = v4DbOf(ctx);
+  const out: Record<(typeof KINDS)[number], boolean> = {
+    receipts: true,
+    questions: true,
+    orders: true,
+    stock: true,
+  };
+  for (const k of KINDS) {
+    const v = (await db.call("notify_allowed", { p_bot_id: ctx.tenant.id, p_kind: k }))[0]
+      ?.notify_allowed;
+    if (typeof v !== "boolean") throw serverFailure("v4.notify_allowed: пустой ответ");
+    out[k] = v;
+  }
+  return out;
+});
+
 /** Галочки уведомлений продавцу. Снятая галочка сообщение не пускает. */
 export const v4NotifyPrefsFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>

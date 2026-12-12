@@ -150,7 +150,7 @@ describe("поиск и «изменено недавно»", () => {
     expect(visibleThemes({ role: "owner", modules: all, sells: false })).toContain("money");
     // Продаёт или не сказано — видно всё, как раньше.
     // (разделы своей ниши, например студии 3D-печати, — только этой нише).
-    const general = SETTINGS_REGISTRY.filter((e) => !e.vertical).map((e) => e.id);
+    const general = SETTINGS_REGISTRY.filter((e) => !e.vertical && !e.v4Only).map((e) => e.id);
     expect(visible(true)).toEqual(general);
     expect(visible(undefined)).toEqual(general);
     expect(
@@ -211,6 +211,7 @@ describe("настройки магазина на v4", () => {
         "instagram-whatsapp",
         "kaspi",
         "legal",
+        "notify-v4",
         "prodamus",
         "robokassa",
         "shop",
@@ -221,6 +222,10 @@ describe("настройки магазина на v4", () => {
         "zones",
       ].sort(),
     );
+    // Галочки уведомлений v4 — данные v4: магазину на v3 их не видно, у него своя таблица.
+    const v4Notify = all.find((e) => e.id === "notify-v4")!;
+    expect(visible(v4Notify, { role: "owner", modules })).toBe(false);
+    expect(visible(v4Notify, { role: "viewer", modules, platform: "v4" })).toBe(true);
     // Тот же магазин на v3 видит и разделы v3 (реквизиты, оформление).
     expect(
       visible(

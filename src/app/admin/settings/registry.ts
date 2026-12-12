@@ -53,6 +53,8 @@ export type SettingsEntry = {
    * магазину на v4 видны только такие разделы, остальные читают и пишут данные v3.
    */
   v4?: boolean;
+  /** Раздел только магазина на v4 (свои данные v4): магазину на v3 не виден. */
+  v4Only?: boolean;
 };
 
 /** Что о магазине нужно, чтобы решить, виден ли раздел. Нет `sells` — продаёт. */
@@ -442,6 +444,14 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     wide: true,
   }),
   E({
+    v4: true,
+    v4Only: true,
+    id: "notify-v4",
+    theme: "bots",
+    title: "settings.notify.title",
+    wide: true,
+  }),
+  E({
     id: "low-stock",
     sellsOnly: true,
     theme: "bots",
@@ -556,6 +566,7 @@ export function recentEntries(recentKeys: readonly string[]): Set<string> {
 /** Раздел виден роли, набору модулей и тому, продаёт ли клиент. */
 export function entryVisible(e: SettingsEntry, shop: SettingsShop): boolean {
   if (shop.platform === "v4" && !e.v4) return false;
+  if (e.v4Only && shop.platform !== "v4") return false;
   if (
     shop.vertical === "print3d" &&
     (!roleAllows(shop.role as AdminRole, "admin") || !PRINT3D_SETTINGS.has(e.id))

@@ -1,5 +1,5 @@
-import type { CardButton, CardLang, Delivery, ShopCard } from "../channels/card";
-import { CARD_LANGS, orderCard } from "../channels/card";
+import type { CardLang, ShopCard } from "../channels/card";
+import { CARD_LANGS } from "../channels/card";
 import { BUY } from "../channels/buyer-texts";
 
 /**
@@ -10,12 +10,6 @@ import { BUY } from "../channels/buyer-texts";
 
 type L = Record<CardLang, string>;
 
-const CLOSED: L = {
-  ru: "Доступ закрыт",
-  kk: "Қолжетімділік жабылды",
-  en: "Access is closed",
-  uz: "Kirish yopildi",
-};
 const CERT: L = { ru: "Сертификат", kk: "Сертификат", en: "Certificate", uz: "Sertifikat" };
 const STUDENT: L = { ru: "Ученик", kk: "Оқушы", en: "Student", uz: "O'quvchi" };
 const LESSONS: L = { ru: "Уроки", kk: "Сабақтар", en: "Lessons", uz: "Darslar" };
@@ -44,9 +38,6 @@ const BACK: L = {
   en: "Back in stock",
   uz: "Yana bor",
 };
-const PHOTO: L = { ru: "Фото", kk: "Сурет", en: "Photo", uz: "Foto" };
-const AGREE: L = { ru: "Подходит", kk: "Сәйкес", en: "Looks right", uz: "To'g'ri" };
-const REDO: L = { ru: "Переснять", kk: "Қайта түсіру", en: "Retake", uz: "Qayta" };
 const LOW: L = {
   ru: "Заканчивается",
   kk: "Аяқталуда",
@@ -68,15 +59,6 @@ const MOVE: Record<string, L> = {
 
 function langOf(lang: string): CardLang {
   return (CARD_LANGS as readonly string[]).includes(lang) ? (lang as CardLang) : "ru";
-}
-
-function money(minor: number, currency: string): string {
-  return `${(minor / 100).toFixed(2)} ${currency}`;
-}
-
-export function accessClosedCard(lang?: string): ShopCard {
-  const l = langOf(lang ?? "ru");
-  return { screen: "lesson", text: CLOSED[l], buttons: [] };
 }
 
 export function certificateCard(holder: string, lang?: string): ShopCard {
@@ -187,40 +169,22 @@ export function backInStockCard(input: {
   };
 }
 
-export function flowerCard(input: {
-  recipient: string;
-  card: string;
-  photo: boolean;
+/**
+ * Покупателю о шаге выдачи (35.3, 118): номер заказа, шаг и кнопка «Заказ» на свой
+ * заказ. Каждый шаг — отдельное уведомление из очереди (вид fulfill_step).
+ */
+export function fulfillmentStepCard(input: {
+  no: number;
+  step: string;
+  orderId: string;
   lang?: string;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
-  const lines = [input.recipient, input.card];
-  if (input.photo) lines.push(PHOTO[l]);
   return {
-    screen: "checkout",
-    text: lines.join("\n"),
-    buttons: [
-      { label: AGREE[l], data: "flower:yes" },
-      { label: REDO[l], data: "flower:no" },
-    ],
-  };
-}
-
-/** Первый шаг — новое сообщение, следующие — правка той же карточки. */
-export function fulfillmentDelivery(input: {
-  no: number;
-  step: "accepted" | "working" | "ready" | "handed";
-  messageId: string | null;
-  lang?: string;
-}): Delivery {
-  const l = langOf(input.lang ?? "ru");
-  const card: ShopCard = {
     screen: "order",
     text: `№${input.no}\n${STEP[input.step]?.[l] ?? input.step}`,
-    buttons: [{ label: ORDER[l], data: "order" }],
+    buttons: [{ label: ORDER[l], data: `order:${input.orderId}` }],
   };
-  if (!input.messageId) return { op: "send", card };
-  return { op: "edit", messageId: input.messageId, card };
 }
 
 export function stockLowText(left: number, lang?: string): string {
@@ -236,36 +200,4 @@ export function stockLine(onHand: number, lang?: string): string {
 export function warehouseLine(moves: { reason: string }[], lang?: string): string {
   const l = langOf(lang ?? "ru");
   return moves.map((m) => MOVE[m.reason]?.[l] ?? m.reason).join("\n");
-}
-
-/** Зона и комиссия — одна кнопка, не поле ввода. */
-export function zoneButton(input: {
-  id: string;
-  name: L;
-  feeMinor: number;
-  currency: string;
-  lang?: string;
-}): CardButton {
-  const l = langOf(input.lang ?? "ru");
-  return {
-    label: `${input.name[l]} · ${money(input.feeMinor, input.currency)}`,
-    data: `zone:${input.id}`,
-  };
-}
-
-export function partialOrderCard(input: {
-  no: number;
-  paidMinor: number;
-  dueMinor: number;
-  currency: string;
-  lang?: string;
-}): ShopCard {
-  return orderCard({
-    no: input.no,
-    state: "partial",
-    paidMinor: input.paidMinor,
-    dueMinor: input.dueMinor,
-    currency: input.currency,
-    lang: input.lang,
-  });
 }

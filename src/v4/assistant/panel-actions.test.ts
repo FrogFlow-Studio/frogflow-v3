@@ -123,6 +123,18 @@ describe("действия помощника вместо «сделайте в
     expect(await allowed("stock")).toBe(true);
   });
 
+  it("get_notify_prefs: показывает галочки как есть, снятая видна снятой", async () => {
+    expect(await act("get_notify_prefs").run(ctx(), {})).toEqual({
+      ok: true,
+      data: { receipts: true, questions: true, orders: true, stock: true },
+    });
+    await act("set_notify_prefs").run(ctx(), { questions: false });
+    expect(await act("get_notify_prefs").run(ctx(), {})).toMatchObject({
+      data: { questions: false, stock: true },
+    });
+    await act("set_notify_prefs").run(ctx(), { questions: true });
+  });
+
   it("save_bundle: набор с составом и ценой в рублях/тенге", async () => {
     const r = await act("save_bundle").run(ctx(), {
       title: "Набор 211",

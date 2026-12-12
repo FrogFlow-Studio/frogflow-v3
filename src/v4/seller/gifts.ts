@@ -1,11 +1,10 @@
 import type { V4Db } from "../core/db";
 import { laneOf } from "@/core/tenant/directory";
-import type { CardLang, ShopCard } from "../channels/card";
-import { DEPOSIT, PAID } from "../channels/buyer-texts";
+import type { CardLang } from "../channels/card";
 
 /**
- * Сертификаты и лицо оплаты заказа (задаток, рассрочка): «Оплачено» только когда
- * книга закрыла остаток. Магазин не на v4 эти записи не получает. Реферал —
+ * Сертификаты. Задаток и остаток заказа показывает карточка заказа (orderCard):
+ * «Оплачено» только когда книга закрыла остаток. Магазин не на v4 эти записи не получает. Реферал —
  * `referral.ts`, пример ниши — `niches.ts` (раньше всё лежало в `friday.ts`).
  */
 type L = Record<CardLang, string>;
@@ -18,7 +17,6 @@ const GIFT: L = {
   en: "Certificate {code}: face {face}, balance {left}",
   uz: "Sertifikat {code}: nominal {face}, qoldiq {left}",
 };
-const LEFT: L = { ru: "Остаток", kk: "Қалдық", en: "Left", uz: "Qoldiq" };
 
 const money = (minor: number, currency: string) => `${(minor / 100).toFixed(2)} ${currency}`;
 
@@ -34,30 +32,6 @@ export function giftText(input: {
     .replace("{code}", input.code)
     .replace("{face}", money(input.faceMinor, input.currency))
     .replace("{left}", money(input.balanceMinor, input.currency));
-}
-
-export function moneyFace(input: {
-  paidMinor: number;
-  totalMinor: number;
-  currency: string;
-  paymentRef: string | null;
-  kind: "deposit" | "installment";
-  /** Задаток, который назначил продавец; без него и без оплат сумму задатка не показываем. */
-  depositMinor?: number | null;
-  lang?: string;
-}): ShopCard {
-  const l = langOf(input.lang);
-  const due = input.totalMinor - input.paidMinor;
-  const closed = due <= 0 && input.paymentRef;
-  const head = closed ? PAID[l] : input.kind === "deposit" ? DEPOSIT[l] : LEFT[l];
-  // Сумма — только настоящая: оплачено или назначенный задаток. Половину итога
-  // больше не выдумываем (разбор 18.5).
-  const shown = input.paidMinor > 0 ? input.paidMinor : (input.depositMinor ?? null);
-  const lines = [head];
-  if (shown != null && shown > 0) lines.push(money(shown, input.currency));
-  if (!closed) lines.push(`${LEFT[l]} ${money(Math.max(due, 0), input.currency)}`);
-  if (closed) lines.push(input.paymentRef!);
-  return { screen: "order", text: lines.join("\n"), buttons: [] };
 }
 
 /** Сертификаты на продажу (111, 19.6): товары вида gift, цена — номинал. */

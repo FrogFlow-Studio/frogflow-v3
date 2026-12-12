@@ -56,6 +56,7 @@ const COVERED: Record<string, string> = {
   v4IssueGiftFn: "issue_gift",
   v4RedeemGiftFn: "redeem_gift",
   v4NotifyPrefsFn: "set_notify_prefs",
+  v4NotifyPrefsReadFn: "get_notify_prefs",
   // Черновик перевода в панели — один вызов модели; помощник сам и есть модель: переводит и сохраняет.
   v4TranslateProductFn: "set_product_text",
   v4SaveProductTextFn: "set_product_text",
@@ -104,10 +105,6 @@ const PENDING = new Set<string>([
   "v4SetProductPhotosFn",
   // Файл чека (14.7): ссылка на 10 минут открывается в браузере продавца — в чат её не передать.
   "v4ReceiptLinkFn",
-  // Счёт в чат покупателя (21.1, 21.4): нужен чат покупателя и отправка в его
-  // Telegram. Раньше здесь стояло действие, которое всегда отвечало «сделайте в
-  // панели», — модель видела его доступным. Пока отправки нет, в инструментах его нет.
-  "v4PayRequestFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */

@@ -11,7 +11,7 @@ import { moveV4Stock } from "@/app/admin/v4-today.server";
 import { createOrder, recordPayment, refund } from "@/v4/core/money/money";
 import { notificationButtons, notificationLine } from "@/v4/jobs/notify";
 import { placeOrder, touchBuyer } from "@/v4/core/platform";
-import { backInStockCard, flowerCard, studentCardText } from "../screens/school-stock";
+import { backInStockCard, studentCardText } from "../screens/school-stock";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { emptyMemory, shopTurn } from "./shop-turn";
@@ -292,10 +292,6 @@ describe("пятница: школа и склад на экране", () => {
       [A],
     );
     expect(ledger.rows[0]!.n).toBe(before.rows[0]!.n);
-    const flower = flowerCard({ recipient: "Ане", card: "С днём", photo: true, lang: "ru" });
-    expect(flower.text).toContain("Ане");
-    expect(flower.text).toContain("С днём");
-    expect(flower.text).toContain("Фото");
     const back = backInStockCard({ title: "Лампа", productId: lamp, lang: "ru" });
     expect(
       notificationLine(

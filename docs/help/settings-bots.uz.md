@@ -10,6 +10,10 @@ order: 430
 
 «Xabarnomalarni takrorlash» moduli bo‘lganda bor. Sizga nima va qayerga keladi. Telegram — «Buyurtma bildirishnomalari uchun Telegram ID» maydonidagi («Do‘kon» mavzusi) barcha oluvchilarga; pochta — pastdagi manzilga. «Saqlash» tugmasi bilan saqlanadi.
 
+## v4 do'koni bildirishnomalari {#notify-v4}
+
+To'rtta belgi: tekshiriladigan cheklar, xaridorlar savollari va sotuvchini chaqirish, yangi buyurtmalar, omborda tovar kam. Belgi olib tashlansa, bunday xabarlar Telegram'ga kelmaydi; qolganlari avvalgidek keladi. Menejer va undan yuqori o'zgartira oladi, «Saqlash» tugmasi.
+
 ## Qaysi hodisalar va qayerga {#notify-kinds}
 
 «Hodisa / Telegram / Pochta» jadvali. Belgi — bu hodisa shu kanalga keladi.

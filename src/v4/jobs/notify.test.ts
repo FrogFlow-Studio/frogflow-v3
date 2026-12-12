@@ -134,6 +134,21 @@ describe("уведомления v4", () => {
         notificationButtons(buyer("fulfill_remind", { on: "2026-12-20" }), lang).map((b) => b.data),
       ).toEqual([`order:${order}`]);
     }
+    for (const lang of ["ru", "kk", "en", "uz"] as const) {
+      const step: QueuedNotification = {
+        ...buyer("fulfill_step", { step: "ready", order_no: 41 }),
+        orderId: order,
+      };
+      expect(notificationButtons(step, lang).map((b) => b.data)).toEqual([`order:${order}`]);
+      expect(notificationLine(step, lang)).toMatch(/^№41\n\S/);
+    }
+    expect(
+      notificationLine(
+        { ...buyer("fulfill_step", { step: "ready", order_no: 41 }), orderId: order },
+        "ru",
+      ),
+    ).toBe("№41\nГотов");
+    expect(notificationLine(buyer("fulfill_step", { step: "ready" }), "ru")).toBeNull();
     // Без заказа кнопке открывать нечего — её нет.
     expect(
       notificationButtons(
