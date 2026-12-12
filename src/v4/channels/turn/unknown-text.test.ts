@@ -1,0 +1,112 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pgliteV4, v4Db } from "../../test/pg";
+import { REPLY_TEXTS } from "../buyer-texts";
+import type { CheckoutShop } from "../checkout-card";
+import { emptyMemory, shopTurn } from "../shop-turn";
+
+/**
+ * Слова, которые не съел ни один шаг (разбор 20.1, 20.2): раньше бот молчал.
+ * Telegram: дело продавцу и один ответ «передал продавцу». Direct: продавец
+ * видит переписку сам — бот не вмешивается, как в v3 (золотые диалоги
+ * stranger-question-ig-ru, awaiting-proof-question-silent-ig-ru).
+ */
+
+const A = "dddddddd-0000-4000-8000-000000000201";
+const shop: CheckoutShop = {
+  physical: false,
+  flowers: false,
+  countries: [],
+  payMethods: [],
+  zones: [],
+  dates: [],
+  minDate: "2026-12-01",
+};
+
+let pg: PGlite;
+const db = () => pgliteV4(pg);
+
+beforeAll(async () => {
+  pg = await v4Db();
+  await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [A]);
+}, 60_000);
+afterAll(async () => pg.close());
+
+const text = (r: Awaited<ReturnType<typeof shopTurn>>) =>
+  r.delivery?.op === "send" ? r.delivery.card.text : null;
+const openCases = async () =>
+  (
+    await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.cases where bot_id = $1 and kind = 'seller_request' and closed_at is null",
+      [A],
+    )
+  ).rows[0]!.n;
+
+describe("слова без ответа больше не молчат", () => {
+  it("Telegram: дело продавцу и один ответ «передал продавцу»; второе слово — тишина", async () => {
+    const memory = { ...emptyMemory(), messageId: "m1" };
+    const first = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "501",
+      shop,
+      memory,
+      tap: { kind: "text", text: "а вы работаете в выходные дни" },
+    });
+    expect(first.silent).toBe(false);
+    expect(text(first)).toBe(REPLY_TEXTS.handedOff.ru);
+    expect(await openCases()).toBe(1);
+    const second = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "501",
+      shop,
+      memory: first.memory,
+      tap: { kind: "text", text: "и в праздники тоже" },
+    });
+    expect(second.silent).toBe(true);
+    expect(await openCases()).toBe(1);
+  });
+
+  it("язык покупателя: казахский слышит ответ на казахском", async () => {
+    const memory = { ...emptyMemory(), messageId: "m2" };
+    memory.draft = { ...memory.draft, lang: "kk" };
+    const r = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "502",
+      shop,
+      memory,
+      tap: { kind: "text", text: "демалыс күндері жұмыс істейсіздер ме" },
+    });
+    expect(text(r)).toBe(REPLY_TEXTS.handedOff.kk);
+  });
+
+  it("Direct: бот не вмешивается и дела не заводит, как в v3", async () => {
+    const before = await openCases();
+    const r = await shopTurn(db(), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-501",
+      shop,
+      memory: emptyMemory(),
+      windowOpen: true,
+      tap: { kind: "text", text: "а вы работаете в выходные дни" },
+    });
+    expect(r.silent).toBe(true);
+    expect(await openCases()).toBe(before);
+  });
+
+  it("Direct с закрытым окном — не пишем", async () => {
+    const r = await shopTurn(db(), {
+      botId: A,
+      channel: "instagram",
+      chatId: "ig-502",
+      shop,
+      memory: emptyMemory(),
+      windowOpen: false,
+      tap: { kind: "text", text: "а вы работаете в выходные дни" },
+    });
+    expect(r.delivery).toBeNull();
+  });
+});

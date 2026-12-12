@@ -3,7 +3,8 @@
  * приветствие, «спасибо», «где мой заказ» — быстрая дешёвая модель; всё, где
  * есть товар, цена, выбор, сомнение, фото, — сильная. Правило осторожное:
  * быстрая только когда сообщение целиком из простых фраз. Лишнее слово, цифра,
- * кнопка на последнем ответе бота (тогда «ок» может значить «беру») — сильная.
+ * кнопка на последнем ответе бота (тогда «ок» может значить «беру»), вопрос
+ * в конце последнего ответа («Оформить заказ?» — «хорошо» значит «да») — сильная.
  * Ответ быстрой модели не прошёл проверку — исправляет сильная (run.ts).
  */
 
@@ -92,12 +93,20 @@ export function isSimpleMessage(text: string): boolean {
   return rest.trim() === "";
 }
 
+/** Ответ бота кончается вопросом (смайлики, кавычки и пробелы в конце не в счёт). */
+function endsWithQuestion(text: string): boolean {
+  return /[?？؟]$/u.test(text.replace(/[^\p{L}\p{N}\p{P}]+$/gu, "").replace(/[»"”'’)]+$/u, ""));
+}
+
 export function routeTurn(a: {
   text: string;
   photo: boolean;
   /** Последний ответ бота показал кнопку: «ок», «хорошо» могут значить «беру». */
   lastReplyHadButtons: boolean;
+  /** Текст последнего ответа бота: если он кончается вопросом, «ок» — ответ на него. */
+  lastReplyText?: string;
 }): ModelRoute {
   if (a.photo || a.lastReplyHadButtons) return "strong";
+  if (a.lastReplyText && endsWithQuestion(a.lastReplyText)) return "strong";
   return isSimpleMessage(a.text) ? "fast" : "strong";
 }

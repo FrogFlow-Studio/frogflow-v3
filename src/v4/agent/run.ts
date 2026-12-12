@@ -541,6 +541,7 @@ async function answerOnce(
         text,
         photo: Boolean(args.photo),
         lastReplyHadButtons: Boolean(lastOut?.buttons.length),
+        lastReplyText: lastOut?.text ?? "",
       }) === "fast"
         ? "fast"
         : "strong";
