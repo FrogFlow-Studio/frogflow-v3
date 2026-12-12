@@ -778,3 +778,46 @@ describe("кнопки карточки заказа несут id заказа 
     expect(kept.rows[0]!.status).toBe("open");
   });
 });
+
+describe("кнопка «Заказ» из напоминания открывает свой заказ (16.4)", () => {
+  it("order:<id> своего заказа показывает его карточку; чужой id память не переключает", async () => {
+    const c = chat(T, await shopOf(T), "tg-remind");
+    await placeOrder(c, ids.course!, "transfer");
+    const mine = (
+      await pg.query<{ id: string; no: string; buyer: string }>(
+        `select o.id, o.no::text, o.buyer_id buyer from v4.orders o
+           join v4.buyer_channels bc on bc.buyer_id = o.buyer_id and bc.bot_id = o.bot_id
+          where o.bot_id = $1 and bc.external_id = 'tg-remind'`,
+        [T],
+      )
+    ).rows[0]!;
+    // У покупателя два заказа: кнопка напоминания открывает свой, а не тот, что в памяти.
+    const later = await createOrder(pgliteV4(pg, { botId: T }), {
+      botId: T,
+      buyerId: mine.buyer,
+      country: "KZ",
+      productIds: [ids.course!],
+      by: "seller",
+    });
+    if (!later.ok) throw new Error(later.code);
+    await c.press(`order:${later.value.id}`);
+    expect(c.last().text).toContain(`№${later.value.no}`);
+    await c.press(`order:${mine.id}`);
+    expect(c.last().text).toContain(`№${mine.no}`);
+
+    const other = (
+      await pg.query<{ id: string }>("insert into v4.buyers (bot_id) values ($1) returning id", [T])
+    ).rows[0]!.id;
+    const foreign = await createOrder(pgliteV4(pg, { botId: T }), {
+      botId: T,
+      buyerId: other,
+      country: "KZ",
+      productIds: [ids.course!],
+      by: "seller",
+    });
+    if (!foreign.ok) throw new Error(foreign.code);
+    await c.press(`order:${foreign.value.id}`);
+    expect(c.last().text).toContain(`№${mine.no}`);
+    expect(c.last().text).not.toContain(`№${foreign.value.no} `);
+  });
+});

@@ -286,6 +286,20 @@ export function submitReceipt(
   });
 }
 
+/**
+ * Путь файла чека в бакете payment-proofs (14.7): продавец открывает сам чек,
+ * а не только отпечаток. null — чека нет или он чужого магазина.
+ */
+export async function receiptFile(
+  db: V4Db,
+  input: { botId: string; receiptId: string },
+): Promise<string | null> {
+  const r = (
+    await db.call("receipt_file", { p_bot_id: input.botId, p_receipt_id: input.receiptId })
+  )[0]?.receipt_file;
+  return typeof r === "string" && r !== "" ? r : null;
+}
+
 export function decideReceipt(
   db: V4Db,
   input: {

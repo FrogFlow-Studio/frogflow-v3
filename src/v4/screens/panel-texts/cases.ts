@@ -15,6 +15,18 @@ export const CASES = {
     en: "Confirm the money arrived? The order will be marked paid for the full amount due.",
     uz: "Pul tushganini tasdiqlaysizmi? Buyurtma to'lanadigan butun summaga to'langan bo'ladi.",
   },
+  openReceipt: {
+    ru: "Открыть чек",
+    kk: "Түбіртекті ашу",
+    en: "Open receipt",
+    uz: "Chekni ochish",
+  },
+  receiptMissing: {
+    ru: "Файл чека не открылся. Попросите покупателя прислать чек ещё раз.",
+    kk: "Түбіртек файлы ашылмады. Сатып алушыдан түбіртекті қайта жіберуді сұраңыз.",
+    en: "The receipt file didn't open. Ask the buyer to send the receipt again.",
+    uz: "Chek fayli ochilmadi. Xaridordan chekni qayta yuborishini so'rang.",
+  },
   already: {
     ru: "Это дело уже решено.",
     kk: "Бұл іс шешіліп қойған.",

@@ -3,7 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { QueuedNotification, SendOutcome } from "../core/cases/cases";
 import { openCase } from "../core/cases/cases";
 import { pgliteV4, v4Db } from "../test/pg";
-import { NOTIFY_TEXTS, notificationLine, runNotifications, type NotifyDeps } from "./notify";
+import {
+  NOTIFY_TEXTS,
+  notificationButtons,
+  notificationLine,
+  runNotifications,
+  type NotifyDeps,
+} from "./notify";
 
 /**
  * Уведомления v4 на настоящем Postgres: дело открылось → продавцу одно
@@ -96,7 +102,45 @@ describe("уведомления v4", () => {
       expect(
         notificationLine(n("case_opened:seller_request", { reason: "window_closed" }), lang),
       ).toBe(NOTIFY_TEXTS.windowClosed[lang]);
+      // Шаг воронки не исполнить (15.7): продавец узнаёт, какая воронка.
+      const broken = notificationLine(
+        n("case_opened:seller_request", { reason: "funnel_broken", funnel: "Весна" }),
+        lang,
+      );
+      expect(broken).toBe(NOTIFY_TEXTS.funnelBroken[lang].replace("{funnel}", "Весна"));
     }
+  });
+
+  it("«снова в наличии» и «напоминание» уходят покупателю с кнопкой карточки (16.4)", () => {
+    const order = "11111111-0000-4000-8000-000000000016";
+    const product = "22222222-0000-4000-8000-000000000016";
+    const buyer = (kind: string, params: Record<string, unknown>): QueuedNotification => ({
+      id: 1,
+      botId: A,
+      audience: "buyer",
+      kind,
+      caseId: null,
+      orderId: kind === "fulfill_remind" ? order : null,
+      params,
+    });
+    for (const lang of ["ru", "kk", "en", "uz"] as const) {
+      expect(
+        notificationButtons(
+          buyer("waitlist_back", { product_id: product, title: "Торт" }),
+          lang,
+        ).map((b) => b.data),
+      ).toEqual([`open:${product}`]);
+      expect(
+        notificationButtons(buyer("fulfill_remind", { on: "2026-12-20" }), lang).map((b) => b.data),
+      ).toEqual([`order:${order}`]);
+    }
+    // Без заказа кнопке открывать нечего — её нет.
+    expect(
+      notificationButtons(
+        { ...buyer("fulfill_remind", { on: "2026-12-20" }), orderId: null },
+        "ru",
+      ),
+    ).toEqual([]);
   });
 
   it("окно закрыто: продавцу пишем, что покупателю не отправили", async () => {

@@ -43,12 +43,14 @@ describe("проход воронки по шагам", () => {
       { position: 5, kind: "card", payload: { productId: "c" } },
     ];
     expect(walkFunnel(steps, 0)).toEqual({
+      broken: 0,
       cases: 1,
       productId: "a",
       cardIndex: 1,
       next: { hours: 0, index: 2 },
     });
     expect(walkFunnel(steps, 2)).toEqual({
+      broken: 0,
       cases: 0,
       productId: "b",
       cardIndex: 2,
@@ -57,11 +59,62 @@ describe("проход воронки по шагам", () => {
     expect(walkFunnel(steps, 4).next).toBeNull();
     // Пауза первой — карточки сейчас нет, следующий шаг заданием.
     expect(walkFunnel([steps[3]!, steps[4]!], 0)).toEqual({
+      broken: 0,
       cases: 0,
       productId: null,
       cardIndex: null,
       next: { hours: 2, index: 1 },
     });
+  });
+
+  it("карточка без товара — шаг сломан и считается, а не пропускается молча (15.7)", () => {
+    const steps: FunnelStep[] = [
+      { position: 1, kind: "card", payload: {} },
+      { position: 2, kind: "card", payload: { productId: "b" } },
+    ];
+    expect(walkFunnel(steps, 0)).toMatchObject({ broken: 1, productId: "b", cardIndex: 1 });
+  });
+
+  it("товар шага снят с продажи: каталог вместо него не уходит, продавцу дело (15.7)", async () => {
+    const gone = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Снят', 'file', 5000) returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    await saveFunnel(db(), {
+      botId: A,
+      name: "Сломанная",
+      triggerKind: "keyword",
+      triggerValue: "сломано",
+      steps: [{ kind: "card", payload: { productId: gone } }],
+    });
+    await pg.query(
+      "update v4.products set status = 'archived', archived_at = now() where id = $1",
+      [gone],
+    );
+    const r = await startFunnel(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "broken-1",
+      triggerKind: "keyword",
+      triggerValue: "сломано",
+      windowOpen: true,
+      eventId: "e-broken-1",
+    });
+    // Воронка ход не забирает: дальше обычный ход магазина, а не каталог от воронки.
+    expect(r).toEqual({ taken: false, repeat: false, delivery: null, offerId: null });
+    const cases = await pg.query<{ reason: string; line: string }>(
+      `select detail->>'reason' reason, detail->>'line' line from v4.cases
+        where bot_id = $1 and dedupe_key like 'fb:%'`,
+      [A],
+    );
+    expect(cases.rows).toEqual([{ reason: "funnel_broken", line: "Сломанная" }]);
+    const sent = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.funnel_sends where bot_id = $1 and external_ref like '%e-broken-1%'",
+      [A],
+    );
+    expect(sent.rows[0]!.n).toBe(0);
   });
 
   it("ветка с несуществующим шагом идёт дальше, а не в конец (15.2)", () => {

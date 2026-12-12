@@ -1,6 +1,7 @@
 import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { attempt, v4DbOf, type V4Db, type V4Refusal, type V4Result } from "@/v4/core/db";
+import { receiptFile } from "@/v4/core/money/money";
 import { setTracking, trackingOf, type TrackOutcome } from "@/v4/core/tracking";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
@@ -184,6 +185,36 @@ export async function runV4CaseAction(
 ): Promise<ActionOutcome> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "case_not_found" };
   return caseAction(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Ссылка на файл чека в бакете payment-proofs на 10 минут; null — подписать не вышло. */
+async function signProof(path: string): Promise<string | null> {
+  const { serviceDb } = await import("@/core/db/client.server");
+  const { data, error } = await serviceDb()
+    .storage.from("payment-proofs")
+    .createSignedUrl(path, 600);
+  if (error) {
+    console.error(`[v4] чек ${path}: ${error.message}`);
+    return null;
+  }
+  return data?.signedUrl ?? null;
+}
+
+/**
+ * Чек дела продавца — файлом, а не только отпечатком (14.7). Путь берётся из
+ * строки чека этого магазина (RLS) и должен лежать в папке магазина: чужой
+ * путь не подписываем. null — магазина нет, чека нет или файл не открылся.
+ */
+export async function v4ReceiptLink(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  receiptId: string,
+  db: V4Db = v4DbOf(ctx),
+  sign: (path: string) => Promise<string | null> = signProof,
+): Promise<string | null> {
+  if (!(await shopReady(db, ctx.tenant.id))) return null;
+  const path = await receiptFile(db, { botId: ctx.tenant.id, receiptId });
+  if (!path || !path.startsWith(`${ctx.tenant.id}/`) || path.includes("..")) return null;
+  return sign(path);
 }
 
 /** Следующий шаг физического заказа. После «передан» шага нет. */

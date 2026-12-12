@@ -4,7 +4,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { serverFailure } from "@/lib/server-failure";
 import { handToSeller } from "@/v4/core/cases/cases";
 import type { V4Db } from "@/v4/core/db";
-import { recordPayment } from "@/v4/core/money/money";
+import { recordPayment, submitReceipt } from "@/v4/core/money/money";
 import { placeOrder, touchBuyer } from "@/v4/core/platform";
 import { listProducts } from "@/v4/core/platform";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
@@ -16,6 +16,7 @@ import {
   saveV4Method,
   saveV4Product,
   stocktakeV4,
+  v4ReceiptLink,
 } from "./v4-today.server";
 
 /**
@@ -305,5 +306,48 @@ describe("«Сегодня (v4)»", () => {
     const after = await loadV4Today(ctx, "ru", db);
     if (after.state !== "ready") throw new Error(after.state);
     expect(after.orders.find((o) => o.orderId === order.value.id)?.nextStep).toBeNull();
+  });
+});
+
+describe("чек в деле продавца открывается файлом (14.7)", () => {
+  const signed: string[] = [];
+  const sign = async (path: string) => {
+    signed.push(path);
+    return `https://files.test/${path}?t=1`;
+  };
+
+  it("свой чек — ссылка на файл; чужой или неизвестный — null, подпись не просим", async () => {
+    const db = pgliteV4(pg, { botId: A });
+    const buyerId = await touchBuyer(db, { botId: A, channel: "telegram", externalId: "r-14-7" });
+    const p = await saveV4Product(
+      ctxOf(A),
+      { title: "Чек-товар", kind: "file", priceMinor: 10_000 },
+      db,
+    );
+    if (!p.ok) throw new Error(p.code);
+    const productId = p.value;
+    const o = await placeOrder(db, {
+      botId: A,
+      buyerId,
+      country: "KZ",
+      productIds: [productId],
+      by: "bot",
+    });
+    if (!o.ok) throw new Error(o.code);
+    const fp = "ab".repeat(32);
+    const r = await submitReceipt(db, {
+      botId: A,
+      orderId: o.value.id,
+      storagePath: `${A}/receipt-${fp}`,
+      fingerprint: fp,
+    });
+    if (!r.ok) throw new Error(r.code);
+
+    expect(await v4ReceiptLink(ctxOf(A), r.value.id, db, sign)).toBe(
+      `https://files.test/${A}/receipt-${fp}?t=1`,
+    );
+    const other = pgliteV4(pg, { botId: NONE });
+    expect(await v4ReceiptLink(ctxOf(NONE), r.value.id, other, sign)).toBeNull();
+    expect(signed).toEqual([`${A}/receipt-${fp}`]);
   });
 });

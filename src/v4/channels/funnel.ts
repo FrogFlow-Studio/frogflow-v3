@@ -176,9 +176,12 @@ export function stepAction(input: {
  * Проход воронки от шага index (разбор 15.1): дела продавцу по пути открываются,
  * первая карточка уходит, а следующий шаг после неё (с паузой или без) ставится
  * заданием. Пауза до первой карточки — тоже задание, каталог вместо неё не шлём.
+ * Карточка без товара не исполняется: она считается сломанной, продавцу дело (15.7).
  * Ветка без нажатой кнопки идёт дальше по порядку.
  */
 export type FunnelWalk = {
+  /** Сколько карточек без товара пройдено: их не исполнить, продавцу дело (15.7). */
+  broken: number;
   /** Сколько шагов «дело продавцу» встретилось до карточки (или до конца). */
   cases: number;
   /** Карточка товара; null — карточки сейчас нет. */
@@ -192,6 +195,7 @@ export type FunnelWalk = {
 const WALK_LIMIT = 50;
 
 export function walkFunnel(steps: FunnelStep[], index: number): FunnelWalk {
+  let broken = 0;
   let cases = 0;
   let i = index;
   for (let n = 0; n < WALK_LIMIT && i < steps.length; n += 1) {
@@ -201,6 +205,7 @@ export function walkFunnel(steps: FunnelStep[], index: number): FunnelWalk {
       i += 1;
     } else if (step.kind === "wait") {
       return {
+        broken,
         cases,
         productId: null,
         cardIndex: null,
@@ -211,13 +216,14 @@ export function walkFunnel(steps: FunnelStep[], index: number): FunnelWalk {
     } else {
       const productId = typeof step.payload.productId === "string" ? step.payload.productId : "";
       if (!productId) {
+        broken += 1;
         i += 1;
         continue;
       }
-      return { cases, productId, cardIndex: i, next: after(steps, i + 1) };
+      return { broken, cases, productId, cardIndex: i, next: after(steps, i + 1) };
     }
   }
-  return { cases, productId: null, cardIndex: null, next: null };
+  return { broken, cases, productId: null, cardIndex: null, next: null };
 }
 
 function hoursOf(step: FunnelStep): number {

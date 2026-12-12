@@ -187,12 +187,11 @@ describe("диалог v4 через вебхук Telegram", () => {
     await dispatchV4Telegram(BOT, shot, tenant);
     expect(downloads).toBe(1);
     expect(last().text).toContain("Чек сатушыда тексерілуде");
-    const receipt = await pg.query<{ path: string; n: number | null }>(
-      "select storage_path path, octet_length(body)::int n from v4.receipts where bot_id = $1",
+    const receipt = await pg.query<{ path: string }>(
+      "select storage_path path from v4.receipts where bot_id = $1",
       [BOT],
     );
     expect(receipt.rows).toHaveLength(1);
-    expect(receipt.rows[0]!.n).toBeNull();
     expect(Array.from(proofs.get(`payment-proofs/${receipt.rows[0]!.path}`) ?? [])).toEqual([
       3, 1, 4, 1, 5,
     ]);
