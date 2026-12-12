@@ -4,7 +4,7 @@ import { parseProfile } from "@/core/consultant/profile";
 import { pageAll } from "@/core/db/page";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
-import type { V3Snapshot } from "./plan";
+import type { HistoryChannel, V3Snapshot } from "./plan";
 import type { ShopSnapshot, V3Promo } from "./shop-carry";
 import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
 import { DELIVERABLE_STATUSES } from "@/core/orders/order-model";
@@ -76,8 +76,8 @@ export async function readV3Snapshot(
         (m) => (m.role === "customer" || m.role === "assistant") && typeof m.text === "string",
       )
       .map((m) => ({ role: m.role as "customer" | "assistant", text: String(m.text) }));
-    if (msgs.length && u.telegram_id > 0)
-      histories.push({ telegramId: String(u.telegram_id), recent: msgs });
+    const who = historyChannelOf(u.user_key, u.telegram_id);
+    if (msgs.length && who) histories.push({ ...who, recent: msgs });
   }
 
   const blocked = await pageAll<{ telegram_id: number }>(
@@ -195,7 +195,8 @@ export async function readV3Promos(ctx: Pick<TenantContext, "db">): Promise<V3Pr
  * проверки чека или оплачены, но не выданы): после флага v3 их больше не увидит.
  * Склад — товары с учётом остатка. VIP — группа и число активных подписок. Рассылки —
  * те, что ещё стоят в очереди. Скидок, уроков и файлов кабинета отдельными строками
- * v3 не хранит: области остаются пустыми, отчёт их всё равно называет.
+ * v3 не хранит: области остаются пустыми, отчёт их всё равно называет. Зоны доставки —
+ * только в отчёт: в v4 их нет.
  * Каждая ошибка чтения — сбой, а не «пусто».
  */
 export async function readV3Shop(ctx: Pick<TenantContext, "db">): Promise<ShopSnapshot> {
@@ -242,6 +243,17 @@ export async function readV3Shop(ctx: Pick<TenantContext, "db">): Promise<ShopSn
       ctx.db.from("broadcasts").select("id").eq("status", "pending").order("id").range(from, to),
     "перенос v3: рассылки в очереди",
   );
+  const zones = await pageAll<{ id: string; name: string; price: number }>(
+    (from, to) =>
+      ctx.db
+        .from("delivery_zones")
+        .select("id, name, price")
+        .eq("is_active", true)
+        .order("sort_order")
+        .order("id")
+        .range(from, to),
+    "перенос v3: зоны доставки",
+  );
   return {
     openOrders: open.map((o) => ({ id: String(o.id) })),
     stock: stock.map((p) => ({ productId: p.id, onHand: Math.max(0, p.stock_quantity ?? 0) })),
@@ -251,5 +263,23 @@ export async function readV3Shop(ctx: Pick<TenantContext, "db">): Promise<ShopSn
     vip,
     broadcasts: queued.map((b) => ({ id: b.id })),
     cabinetFiles: [],
+    deliveryZones: zones.map((z) => ({ name: z.name, price: Number(z.price) })),
   };
+}
+
+/**
+ * Канал и id покупателя v3 по user_key — так же, как copy_from_public (v4/107)
+ * заводит buyer_channels: `ig_…` — Instagram, `wa_…` — WhatsApp, `tg_…` — Telegram;
+ * старые строки без приставки — Telegram по telegram_id.
+ */
+export function historyChannelOf(
+  userKey: string,
+  telegramId: number,
+): { channel: HistoryChannel; externalId: string } | null {
+  const m = /^(ig|tg|wa)_(.+)$/.exec(userKey);
+  if (m) {
+    const channel = m[1] === "ig" ? "instagram" : m[1] === "wa" ? "whatsapp" : "telegram";
+    return { channel, externalId: m[2]! };
+  }
+  return telegramId > 0 ? { channel: "telegram", externalId: String(telegramId) } : null;
 }

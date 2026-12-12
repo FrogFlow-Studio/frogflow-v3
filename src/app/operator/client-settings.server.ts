@@ -17,7 +17,12 @@ import { ensureTelegramWebhook, type WebhookState } from "@/channels/telegram/we
 import type { Tenant } from "@/core/tenant/types";
 import { foreignZernioAccounts } from "@/core/tenant/zernio-accounts";
 import { pricelistDefaultFor } from "@/core/consultant/pricelist/mode";
-import { addressConflict, telegramBotTaken, vipBotTaken } from "@/core/tenant/directory";
+import {
+  addressConflict,
+  servedByV4,
+  telegramBotTaken,
+  vipBotTaken,
+} from "@/core/tenant/directory";
 import { UserError } from "@/core/i18n/user-error";
 import { adminLoginTaken } from "@/core/auth/roles";
 import { hashPassword } from "@/app/auth/password";
@@ -44,7 +49,7 @@ export async function preflightAll(): Promise<MigrationCandidate[]> {
   const { preflight } = await import("./migration.server");
   const { preflightBlockers } = await import("@/core/tenant/preflight");
   const tenants = (await tenantDirectory(true)).filter(
-    (t) => !t.archived && t.settings.served_by !== "v2",
+    (t) => !t.archived && t.settings.served_by !== "v2" && !servedByV4(t),
   );
   const out: MigrationCandidate[] = [];
   for (const t of tenants) {
@@ -236,6 +241,9 @@ export async function disconnectVipBot(botId: string, actor = "operator") {
 }
 
 export async function setServedBy(botId: string, servedBy: "v1" | "v2", actor = "operator") {
+  const { manualServedByRefused, MANUAL_SERVED_BY_REFUSAL } = await import("@/v4/transfer/cutover");
+  const current = await requireTenant({ by: "id", value: botId });
+  if (manualServedByRefused(current.settings.served_by)) throw new Error(MANUAL_SERVED_BY_REFUSAL);
   if (servedBy === "v2") {
     // Переезд только после предполётной проверки: с непернесённым модулем
     // или без токена клиент остался бы без бота.

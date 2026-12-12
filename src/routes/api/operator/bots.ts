@@ -176,6 +176,11 @@ export const Route = createFileRoute("/api/operator/bots")({
         // Существующий клиент переезжает на v2 только после предполётной
         // проверки — её делаем ниже, когда токен уже записан.
         const prevServedBy = settings.served_by;
+        // Магазин на v4 снимается с v4 только откатом из пульта переезда (24.4).
+        const { manualServedByRefused, MANUAL_SERVED_BY_REFUSAL } =
+          await import("@/v4/transfer/cutover");
+        if (input.served_by && manualServedByRefused(prevServedBy))
+          return Response.json({ error: MANUAL_SERVED_BY_REFUSAL, bot_id: botId }, { status: 409 });
         const needsPreflight =
           input.served_by === "v2" &&
           prevServedBy !== "v2" &&

@@ -18,6 +18,7 @@ export const CARRY_AREAS = [
   "vip",
   "broadcasts",
   "cabinet",
+  "delivery",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -38,6 +39,8 @@ export type ShopSnapshot = {
   students: { buyerId: string; lessonId: string }[];
   vip: { chatId: string; count: number }[];
   broadcasts: { id: string }[];
+  /** delivery_zones v3 (включённые): в v4 зон доставки нет — только в отчёт. */
+  deliveryZones: { name: string; price: number }[];
   cabinetFiles: { id: string }[];
 };
 
@@ -73,6 +76,7 @@ const REASON = {
   discounts: "скидка не стала ценой v4",
   broadcasts: "история не ставится в очередь повторно",
   cabinet: "файл остаётся в хранилище v3",
+  delivery: "в v4 нет зон доставки: цену доставки продавец называет покупателю сам",
 } as const;
 
 function linesOf(
@@ -150,6 +154,12 @@ export function planShopCarry(s: ShopSnapshot, now = new Date()): CarryLine[] {
       s.cabinetFiles.map((f) => f.id),
       "check",
       REASON.cabinet,
+    ),
+    ...linesOf(
+      "delivery",
+      s.deliveryZones.map((z) => `${z.name}: ${z.price}`),
+      "check",
+      REASON.delivery,
     ),
   ];
 }

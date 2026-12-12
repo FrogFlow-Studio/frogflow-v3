@@ -27,9 +27,10 @@ describe("вторая опись переноса", () => {
       vip: [],
       broadcasts: [],
       cabinetFiles: [],
+      deliveryZones: [],
     };
     const lines = planShopCarry(empty);
-    expect(new Set(lines.map((l) => l.area)).size).toBe(8);
+    expect(new Set(lines.map((l) => l.area)).size).toBe(9);
     expect(lines.every((l) => l.action === "check")).toBe(true);
     expect(lines.find((l) => l.area === "orders")!.reason).toContain("оплат");
     expect(lines.find((l) => l.area === "broadcasts")!.reason).toContain("очеред");
@@ -89,8 +90,15 @@ describe("вторая опись переноса", () => {
       vip: [{ chatId: "-100", count: 12 }],
       broadcasts: [{ id: "bcast-1" }],
       cabinetFiles: [{ id: "file-1" }],
+      deliveryZones: [{ name: "Алматы", price: 1500 }],
     };
     const plan = planShopCarry(snap);
+    // В v4 зон доставки нет: зона v3 не теряется молча, а уходит в «проверить» (24.9).
+    expect(plan.find((l) => l.area === "delivery")).toMatchObject({
+      action: "check",
+      item: "Алматы: 1500",
+    });
+    expect(plan.find((l) => l.area === "delivery")!.reason).toContain("доставк");
     expect(plan.find((l) => l.area === "orders")!.action).toBe("check");
     expect(plan.find((l) => l.area === "discounts")!.reason).toContain("ценой");
     expect(plan.find((l) => l.area === "cabinet")!.reason).toContain("хранилищ");
@@ -162,6 +170,7 @@ describe("вторая опись переноса", () => {
       vip: [],
       broadcasts: [],
       cabinetFiles: [],
+      deliveryZones: [],
     };
     const plan = planShopCarry(snap, now).filter((l) => l.area === "promos");
     // Кириллический код v3 переходит (102, 24.2); код с пробелом — нет.
