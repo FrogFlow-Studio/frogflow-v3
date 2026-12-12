@@ -31,17 +31,16 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "ensure-webhook:avatar": { status: "platform", where: "аватар бота и магазинам v4" },
   "ensure-webhook:ice_breakers": {
     status: "todo",
-    stage: "8",
-    what: "ледоколы Instagram магазина v4",
+    stage: "9",
+    what: "быстрые вопросы Instagram: настройка в панели v4 и ответ на нажатие",
   },
   "ensure-webhook:zernio": { status: "platform", where: "один вебхук Zernio на платформу" },
 
   // broadcast (минутная сетка)
   "broadcast:telegram": { status: "v4", where: "рассылка воронкой v4 (039, v4-funnels)" },
   "broadcast:whatsapp": {
-    status: "todo",
-    stage: "8",
-    what: "рассылка WhatsApp шаблоном Meta (broadcast_audience v4 — только Telegram, 15.5)",
+    status: "none",
+    why: "вне 24 часов Meta писать запрещает (15.5, решение); рассылка v4 — Telegram",
   },
   "broadcast:outbox": { status: "v4", where: "очередь v4.jobs (крон jobs)" },
   "broadcast:orderNotify": { status: "v4", where: "уведомления v4 (notify-now)" },
@@ -83,19 +82,22 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "fulfillment-reminder:webOrders": { status: "v4", where: "expire_orders в tick (002)" },
   "fulfillment-reminder:webReminders": {
     status: "todo",
-    stage: "8",
+    stage: "10",
     what: "письмо покупателю сайта через 3 часа без оплаты",
   },
   "fulfillment-reminder:chatPayReminders": { status: "v4", where: "pay_remind (notify)" },
   "fulfillment-reminder:marketplace": {
-    status: "todo",
-    stage: "8",
-    what: "каталог площадки /market (setMarketListing, 22.11)",
+    status: "none",
+    why: "площадка /market — после выхода v4 (22.11, решение Якова 12.12)",
   },
 
   giveaways: { status: "v4", where: "runDueGiveaways в tick (этап 8)" },
   vip: { status: "v4", where: "клуб v4: напоминание и исключение (club-chat)" },
-  "course-lives": { status: "todo", stage: "8", what: "напоминания об эфирах потока" },
+  "course-lives": {
+    status: "todo",
+    stage: "9",
+    what: "эфиры потока: в v4 их нет совсем, сначала модуль, потом напоминания",
+  },
   observer: { status: "none", why: "ИИ-наблюдатель — после всех работ (решение 06.12)" },
   "comment-dm-fallback": {
     status: "none",
@@ -107,7 +109,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
   // health (стадии)
   "health:health": { status: "platform", where: "снимки здоровья по всем магазинам v3 и v4" },
   "health:zernio": { status: "platform", where: "сверка аккаунтов Zernio и у магазинов v4" },
-  "health:channelGuard": { status: "todo", stage: "8", what: "сторож каналов магазина v4" },
+  "health:channelGuard": {
+    status: "platform",
+    where: "страж каналов по магазинам v3 и v4; профили v4 — в записи вебхука",
+  },
   "health:zernioRetry": { status: "none", why: "у v4 свой добор (zernio_in, inbox)" },
   "health:platformAlerts": { status: "platform", where: "оповещения платформы" },
   "health:consultantModel": { status: "none", why: "консультант v3; ИИ v4 после всех работ" },
@@ -135,7 +140,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
     where: "журналы v3 по магазинам v3 и v4 (servedHere)",
   },
   "retention:v4Queues": { status: "v4", where: "очереди входящих v4 старше 14 дней (120)" },
-  "retention:deletion": { status: "todo", stage: "8", what: "удаление магазина v4 по запросу" },
+  "retention:deletion": {
+    status: "platform",
+    where: "архив и файлы по запросу и для магазинов v4 (денежные таблицы не трогаем)",
+  },
 
   "leads:leads": { status: "none", why: "конвейер лидов оператора, не магазин" },
 };

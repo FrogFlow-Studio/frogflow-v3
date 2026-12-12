@@ -397,9 +397,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   id: "channelGuard",
                   run: async () => {
                     const { tenantDirectory } = await import("@/core/tenant/resolve.server");
-                    const fresh = (await tenantDirectory(true)).filter(
-                      (t) => t.settings.served_by === "v2",
-                    );
+                    const fresh = (await tenantDirectory(true)).filter(servedHere);
                     const inUse = fresh.some((t) => t.settings.zernio?.accounts?.length);
                     const { v2WebhookStatus } = await import("@/channels/zernio/connect.server");
                     const hook = inUse ? await v2WebhookStatus().catch(() => null) : null;
@@ -548,7 +546,7 @@ export const Route = createFileRoute("/api/cron/$job")({
               }
               // Удаление магазина по запросу владельца: холд 30 дней истёк — архив и файлы.
               const { finalizeDueDeletions } = await import("@/app/admin/deletion.server");
-              results.deletion = await finalizeDueDeletions(tenants);
+              results.deletion = await finalizeDueDeletions(here);
               break;
             }
             case "leads": {

@@ -61,6 +61,11 @@ describe("пары кронов v3 → v4", () => {
     expect(Object.keys(CRON_PARITY).filter((k) => !works.includes(k))).toEqual([]);
   });
 
+  it("этап 8 закрыт: пары ещё нет только у модулей этапов 9 и 10", () => {
+    const left = Object.values(CRON_PARITY).filter((p) => p.status === "todo");
+    expect(left.filter((p) => p.status === "todo" && p.stage === "8")).toEqual([]);
+  });
+
   it("пары ещё нет — точный список (сделали — запись меняется на v4)", () => {
     const todo = Object.entries(CRON_PARITY)
       .filter(([, p]) => p.status === "todo")
@@ -68,19 +73,15 @@ describe("пары кронов v3 → v4", () => {
       .sort();
     expect(todo).toEqual([
       "broadcast:overdueTickets",
-      "broadcast:whatsapp",
       "course-lives",
       "ensure-webhook:ice_breakers",
       "fulfillment-reminder:birthdays",
-      "fulfillment-reminder:marketplace",
       "fulfillment-reminder:reviewAsk",
       "fulfillment-reminder:saleEnding",
       "fulfillment-reminder:similar",
       "fulfillment-reminder:subscriptions",
       "fulfillment-reminder:webReminders",
       "fulfillment-reminder:winback",
-      "health:channelGuard",
-      "retention:deletion",
       "subscriptions:sheet",
     ]);
   });
