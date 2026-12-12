@@ -87,6 +87,15 @@ describe("витрина клиента открыта или «не найде�
     expect(/async function orderCtx[\s\S]*?legacySalesOpen\(/.test(checkout)).toBe(true);
   });
 
+  it("магазин на v4 продаёт сертификат своим товаром, а не путём v3 (19.6)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const gift = readFileSync("src/app/storefront/gift.functions.ts", "utf8");
+    const v4Branch = gift.slice(gift.indexOf("const offer = (await v4Offers"));
+    expect(v4Branch.indexOf("placeWebOrder")).toBeGreaterThan(0);
+    expect(v4Branch.indexOf("placeWebOrder")).toBeLessThan(v4Branch.indexOf("placeGiftOrder"));
+    expect(/if \(!legacySalesOpen\(t\)\) return \{ ctx, v4: true/.test(gift)).toBe(true);
+  });
+
   it("шапка открыта по юр. страницам, каталог — только с оплаченной витриной", () => {
     const basic = { ...shop, modules: { shop: true, legal_docs: true } };
     expect(storefrontOpen(basic, "info")).toBe(true);

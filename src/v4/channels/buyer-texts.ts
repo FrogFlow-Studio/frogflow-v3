@@ -625,6 +625,12 @@ export const NOTIFY_JOB_TEXTS = {
       en: "🎁 Your friend has received their purchase — thanks for inviting them! Your promo code: {code}, {percent}% off one order.",
       uz: "🎁 Do'stingiz xaridini oldi — taklif qilganingiz uchun rahmat! Promokodingiz: {code}, bitta buyurtmaga {percent}% chegirma.",
     },
+    giftSold: {
+      ru: "🎁 Подарочный сертификат «{title}» оплачен. Код: {code}, номинал {face}. Код вводят при оформлении заказа в этом магазине — можно подарить.",
+      kk: "🎁 «{title}» сыйлық сертификаты төленді. Код: {code}, номинал {face}. Кодты осы дүкенде тапсырыс рәсімдегенде енгізеді — сыйлауға болады.",
+      en: "🎁 Gift certificate “{title}” is paid. Code: {code}, value {face}. The code is entered when ordering in this shop, so you can give it as a gift.",
+      uz: "🎁 «{title}» sovg'a sertifikati to'landi. Kod: {code}, nominal {face}. Kod shu do'konda buyurtma berishda kiritiladi — sovg'a qilish mumkin.",
+    },
     certificate: {
       ru: "🎓 Курс «{title}» пройден! Сертификат выдан на имя: {holder}.",
       kk: "🎓 «{title}» курсы аяқталды! Сертификат мына атқа берілді: {holder}.",

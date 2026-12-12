@@ -93,7 +93,7 @@ export const v4TrackFn = createServerFn({ method: "POST" })
     return setV4Tracking(ctx, { ...data, by });
   });
 
-const productKind = z.enum(["file", "club"]);
+const productKind = z.enum(["file", "club", "gift"]);
 const payKind = z.enum([
   "transfer",
   "prodamus",

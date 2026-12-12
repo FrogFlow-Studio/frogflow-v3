@@ -60,6 +60,19 @@ export function moneyFace(input: {
   return { screen: "order", text: lines.join("\n"), buttons: [] };
 }
 
+/** Сертификаты на продажу (111, 19.6): товары вида gift, цена — номинал. */
+export type GiftOffer = { id: string; title: string; priceMinor: number; currency: string };
+
+export async function giftOffers(db: V4Db, botId: string): Promise<GiftOffer[]> {
+  const rows = await db.call("gift_offers", { p_bot_id: botId });
+  return rows.map((r) => ({
+    id: String(r.id),
+    title: String(r.title),
+    priceMinor: Number(r.price_minor),
+    currency: String(r.currency),
+  }));
+}
+
 export type Gate = { ok: false; code: "not_v4" } | { ok: true };
 
 export function gate(servedBy: string | null | undefined): Gate {

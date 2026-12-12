@@ -11,6 +11,10 @@ import type { Locale } from "@/core/i18n/locale";
  * оформление на сайте включено; сверху — продажа сертификатов включена
  * продавцом. Против ботов — та же задача для браузера и те же лимиты.
  * Страница заказа, оплата и чек — общие с обычным заказом (checkout.functions).
+ *
+ * Магазин на v4 (111, разбор 19.6): номиналы — его товары вида «сертификат»
+ * (v4.gift_offers), заказ — обычный заказ v4 (placeWebOrder → placeOnV4).
+ * Код приходит покупателю после оплаты; путь v3 (legacySalesOpen) ему закрыт.
  */
 const slug = z.string().regex(SHOP_SLUG_RE);
 
@@ -28,13 +32,22 @@ async function giftCtx(s: string) {
   const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
   const { legacySalesOpen, storefrontOpen } = await import("@/core/storefront/access");
   const t = await resolveTenant({ by: "slug", value: s });
-  // Магазин на v4: сертификат продаётся через v3, а оплату его шлюз несёт в книгу v4.
-  if (!t || !storefrontOpen(t, "web_checkout") || !legacySalesOpen(t)) throw notFound();
+  if (!t || !storefrontOpen(t, "web_checkout")) throw notFound();
   const ctx = tenantContext(t);
-  const { giftSaleOpen } = await import("@/core/discounts/gift-sale");
   const { webCheckoutSettings } = await import("@/core/storefront/web-order");
-  if (!giftSaleOpen(ctx) || !(await webCheckoutSettings(ctx)).enabled) throw notFound();
-  return ctx;
+  if (!ctx.tenant.modules.gift_certificates || !(await webCheckoutSettings(ctx)).enabled)
+    throw notFound();
+  // Магазин на v4: путь v3 закрыт (колбэк шлюза уходит в книгу v4), продаём товаром v4.
+  if (!legacySalesOpen(t)) return { ctx, v4: true as const };
+  const { giftSaleOpen } = await import("@/core/discounts/gift-sale");
+  if (!giftSaleOpen(ctx)) throw notFound();
+  return { ctx, v4: false as const };
+}
+
+async function v4Offers(ctx: { db: unknown; tenant: { id: string } }) {
+  const { postgrestV4Db } = await import("@/v4/core/db");
+  const { giftOffers } = await import("@/v4/seller/gifts");
+  return giftOffers(postgrestV4Db(ctx.db as never), ctx.tenant.id);
 }
 
 /** Номиналы, страны оплаты в валюте сертификата и свежая задача для браузера. */
@@ -42,17 +55,35 @@ export const giftSaleInfoFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ slug }).parse(d))
   .handler(async ({ data }) => {
     let ctx;
+    let v4 = false;
     try {
-      ctx = await giftCtx(data.slug);
+      ({ ctx, v4 } = await giftCtx(data.slug));
     } catch {
       return { open: false as const };
+    }
+    const { issueChallenge } = await import("@/app/signup/challenge");
+    if (v4) {
+      const offers = await v4Offers(ctx);
+      const { listActivePaymentMethods } = await import("@/core/orders/orders");
+      const methods = await listActivePaymentMethods(ctx);
+      const countries = [...new Map(methods.map((m) => [m.country_code, m.country_name])).entries()]
+        .filter(([code]) => Boolean(code))
+        .map(([code, name]) => ({ code, name: name || code }));
+      if (offers.length === 0 || countries.length === 0) return { open: false as const };
+      return {
+        open: true as const,
+        amounts: offers.map((o) => o.priceMinor / 100),
+        currency: offers[0]!.currency,
+        offers: offers.map((o) => ({ id: o.id, title: o.title, amount: o.priceMinor / 100 })),
+        countries,
+        challenge: issueChallenge(await secret(), Date.now(), "checkout"),
+      };
     }
     const { giftSaleSettings } = await import("@/core/discounts/gift-sale");
     const { giftSaleCountries } = await import("@/core/storefront/gift-order");
     const countries = await giftSaleCountries(ctx);
     if (countries.length === 0) return { open: false as const };
     const { amounts, currency } = giftSaleSettings(ctx);
-    const { issueChallenge } = await import("@/app/signup/challenge");
     return {
       open: true as const,
       amounts,
@@ -64,7 +95,9 @@ export const giftSaleInfoFn = createServerFn({ method: "GET" })
 
 const giftInput = z.object({
   slug,
-  amount: z.number().int().positive(),
+  amount: z.number().positive(),
+  /** Магазин на v4: выбранный товар-сертификат (v4.gift_offers). */
+  productId: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(64),
   email: z.string().max(254),
   phone: z.string().max(32).optional(),
@@ -78,7 +111,7 @@ const giftInput = z.object({
 export const giftCheckoutFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => giftInput.parse(d))
   .handler(async ({ data }) => {
-    const ctx = await giftCtx(data.slug);
+    const { ctx, v4 } = await giftCtx(data.slug);
     const t = await shopT(ctx);
     if (ctx.tenant.status !== "active") throw shownError(t("layout.paused"));
     const { CHALLENGE_TOO_FAST, challengeNonce, verifyChallenge, POW_BITS } =
@@ -114,6 +147,23 @@ export const giftCheckoutFn = createServerFn({ method: "POST" })
     const { placeGiftOrder } = await import("@/core/storefront/gift-order");
     const phone = data.phone?.trim() ? normalizePhone(data.phone) : null;
     const customer = await webCustomer(ctx, { email, name: data.name, phone });
+    if (v4) {
+      const offer = (await v4Offers(ctx)).find((o) => o.id === data.productId);
+      if (!offer) throw shownError(t("gift.error.amount"));
+      const { isV4WebOrder, placeWebOrder } = await import("@/core/storefront/web-place");
+      const placed = await placeWebOrder(
+        ctx,
+        customer,
+        [{ product_id: offer.id, quantity: 1 }],
+        data.country,
+        {
+          contact: { name: data.name, phone },
+          claimId: challengeNonce(data.challenge) ?? undefined,
+        },
+      );
+      if (!isV4WebOrder(placed)) throw shownError(t("checkout.error.failed"));
+      return { via: "v4" as const, no: placed.no };
+    }
     const r = await placeGiftOrder(ctx, customer, data.amount, data.country, {
       name: data.name,
       phone,

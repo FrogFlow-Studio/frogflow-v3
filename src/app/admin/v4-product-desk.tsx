@@ -48,6 +48,9 @@ import type { Variant } from "@/v4/seller/variants";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
 import { CHAT_RE, type CourseStream } from "@/v4/seller/streams";
 
+type ProductKind = "file" | "club" | "gift";
+const kindOf = (v: string): ProductKind => (v === "club" || v === "gift" ? v : "file");
+
 function minorOf(raw: string): number | null {
   const n = Number(raw.replace(",", "."));
   if (!Number.isFinite(n) || n < 0) return null;
@@ -61,12 +64,15 @@ export function V4ProductDesk({
   lang,
   part = "all",
   upsell = false,
+  gifts = false,
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
   lang: SellerLang;
   /** Модуль upsell: блок «С этим берут» только с ним. */
   upsell?: boolean;
+  /** Модуль сертификатов: вид «Подарочный сертификат» (111, 19.6) только с ним. */
+  gifts?: boolean;
   /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
   part?: "all" | "goods" | "courses" | "stock";
 }) {
@@ -75,7 +81,7 @@ export function V4ProductDesk({
   const [productId, setProductId] = useState<string | null>(null);
   const current = products.find((p) => p.id === productId) ?? null;
   const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<"file" | "club">("file");
+  const [kind, setKind] = useState<ProductKind>("file");
   const [price, setPrice] = useState("");
   const [about, setAbout] = useState("");
   const [track, setTrack] = useState(false);
@@ -91,8 +97,9 @@ export function V4ProductDesk({
         priceMinor,
         description: about.trim() || undefined,
         ...(current ? { productId: current.id } : {}),
-        trackStock: track,
-        physical: physical || track,
+        // Сертификат — не вещь и без склада (111).
+        trackStock: kind === "gift" ? false : track,
+        physical: kind === "gift" ? false : physical || track,
       },
     });
     if (!r.ok) setNote(r.code);
@@ -111,7 +118,7 @@ export function V4ProductDesk({
   function edit(p: ListedProduct) {
     setProductId(p.id);
     setTitle(p.title);
-    setKind(p.kind === "club" ? "club" : "file");
+    setKind(kindOf(p.kind));
     setPrice((p.priceMinor / 100).toFixed(2));
     setAbout(p.description ?? "");
     setTrack(p.trackStock);
@@ -164,10 +171,11 @@ export function V4ProductDesk({
               className="input"
               aria-label={t("productKind")}
               value={kind}
-              onChange={(e) => setKind(e.target.value === "club" ? "club" : "file")}
+              onChange={(e) => setKind(kindOf(e.target.value))}
             >
               <option value="file">{t("kindFile")}</option>
               <option value="club">{t("kindClub")}</option>
+              {gifts || kind === "gift" ? <option value="gift">{t("kindGift")}</option> : null}
             </select>
             <input
               className="input w-32"
@@ -184,19 +192,29 @@ export function V4ProductDesk({
             placeholder={t("productAbout")}
             onChange={(e) => setAbout(e.target.value)}
           />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} />
-            {t("productTrack")}
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={physical || track}
-              disabled={track}
-              onChange={(e) => setPhysical(e.target.checked)}
-            />
-            {t("productPhysical")}
-          </label>
+          {kind === "gift" ? (
+            <p className="text-sm text-muted">{t("kindGiftHint")}</p>
+          ) : (
+            <>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={track}
+                  onChange={(e) => setTrack(e.target.checked)}
+                />
+                {t("productTrack")}
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={physical || track}
+                  disabled={track}
+                  onChange={(e) => setPhysical(e.target.checked)}
+                />
+                {t("productPhysical")}
+              </label>
+            </>
+          )}
           <button type="submit" className="btn-primary w-fit" disabled={act.busy || !title.trim()}>
             {t("save")}
           </button>

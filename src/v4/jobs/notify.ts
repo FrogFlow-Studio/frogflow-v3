@@ -142,6 +142,18 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       .replace("{code}", code)
       .replace("{percent}", String(n.params.percent ?? ""));
   }
+  if (n.kind === "gift_sold") {
+    // Проданный сертификат (111, 19.6): покупателю — код и номинал.
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    const face = Number(n.params.face_minor);
+    const currency = typeof n.params.currency === "string" ? n.params.currency : "";
+    if (!code || !(face > 0) || !currency) return null;
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    return T.giftSold[lang]
+      .replace("{title}", title)
+      .replace("{code}", code)
+      .replace("{face}", `${(face / 100).toFixed(2)} ${currency}`);
+  }
   if (n.kind === "certificate") {
     // Выдан сертификат об окончании курса (101, 18.1): покупателю — имя и курс.
     const holder = typeof n.params.holder === "string" ? n.params.holder.trim() : "";

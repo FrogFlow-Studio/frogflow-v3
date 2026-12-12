@@ -51,6 +51,18 @@ export const CATALOG = {
   productKind: { ru: "Вид", kk: "Түрі", en: "Kind", uz: "Turi" },
   kindFile: { ru: "Файл", kk: "Файл", en: "File", uz: "Fayl" },
   kindClub: { ru: "Клуб", kk: "Клуб", en: "Club", uz: "Klub" },
+  kindGift: {
+    ru: "Подарочный сертификат",
+    kk: "Сыйлық сертификаты",
+    en: "Gift certificate",
+    uz: "Sovg'a sertifikati",
+  },
+  kindGiftHint: {
+    ru: "Цена — номинал. После оплаты покупатель получает код на эту сумму; код вводят при заказе в вашем магазине.",
+    kk: "Баға — номинал. Төлемнен кейін сатып алушы осы сомаға код алады; кодты сіздің дүкенде тапсырыс бергенде енгізеді.",
+    en: "The price is the face value. After payment the buyer gets a code for this amount, entered when ordering in your shop.",
+    uz: "Narx — nominal. To'lovdan keyin xaridor shu summaga kod oladi; kod do'koningizda buyurtma berishda kiritiladi.",
+  },
   productPrice: { ru: "Цена", kk: "Баға", en: "Price", uz: "Narx" },
   productAbout: { ru: "Описание", kk: "Сипаттама", en: "Description", uz: "Tavsif" },
   fxPricesTitle: {

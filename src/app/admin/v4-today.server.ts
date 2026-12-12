@@ -283,7 +283,7 @@ export async function saveV4Product(
   ctx: Pick<TenantContext, "db" | "tenant">,
   input: {
     title: string;
-    kind: "file" | "club";
+    kind: "file" | "club" | "gift";
     priceMinor: number;
     description?: string | null;
     productId?: string | null;
@@ -293,6 +293,16 @@ export async function saveV4Product(
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "shop_not_found" };
+  // Сертификат продаётся только с модулем сертификатов, как у v3 (111, 19.6).
+  if (input.kind === "gift" && ctx.tenant.modules?.gift_certificates !== true)
+    return { ok: false, code: "bad_status" };
+  if (input.kind === "gift")
+    return saveProduct(db, {
+      botId: ctx.tenant.id,
+      ...input,
+      trackStock: false,
+      physical: false,
+    });
   // Новый товар магазина цветов — вещь, пока продавец не снял галочку (разбор 3.5:
   // признак вещи один — у товара, ниша его только подставляет).
   const physical =

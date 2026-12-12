@@ -141,6 +141,7 @@ function V4CatalogPage() {
               lang={lang}
               part="goods"
               upsell={shop.modules.upsell === true}
+              gifts={shop.modules.gift_certificates === true}
             />
           ) : null}
         </Card>
