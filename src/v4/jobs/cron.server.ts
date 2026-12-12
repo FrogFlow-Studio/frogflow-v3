@@ -19,6 +19,7 @@ import { OFFER_CARD, offerCardHandler } from "../channels/offer-card";
 import { CLUB_INVITE, CLUB_REMOVE, clubInviteHandler, clubRemoveHandler } from "./club-chat";
 import { deliverHandler } from "./deliver";
 import { runNotifications, type NotifyTarget } from "./notify";
+import { runDueGiveaways } from "./giveaways-due";
 import { runJobs } from "./runner";
 
 /**
@@ -100,6 +101,11 @@ export type V4CronDeps = {
    * с модулем cart_reminder; грузится лениво, на шаге tick.
    */
   cartReminderHours?: () => Promise<ReadonlyMap<string, number>>;
+  /**
+   * Telegram id сотрудников магазина (не побеждают в розыгрыше). Не задан —
+   * розыгрыши по сроку в этот проход не разыгрываются (ждут следующего).
+   */
+  giveawayStaff?: (botId: string) => Promise<readonly string[]>;
   /**
    * Модуль тарифа включён у магазина (tenant.modules). Работа модуля без него
    * не идёт: лист ожидания, курсы, воронки. Нет — всё включено (тесты).
@@ -232,9 +238,20 @@ export async function runV4Cron(
       new Date(deps.now ? deps.now() : Date.now()),
       waitPoster(deps),
     );
+    // Розыгрыши по сроку (пара крона v3 `giveaways`).
+    const giveaways = deps.giveawayStaff
+      ? await runDueGiveaways(
+          deps.db,
+          deps.botIds.filter((b) => on(b, "giveaways")),
+          new Date(deps.now ? deps.now() : Date.now()),
+          deps.giveawayStaff,
+        )
+      : { drawn: 0, failed: 0 };
     return {
       shops: deps.botIds.length,
       ...r,
+      giveawaysDrawn: giveaways.drawn,
+      giveawaysFailed: giveaways.failed,
       walletDrift,
       reminded,
       waitlist,

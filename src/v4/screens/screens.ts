@@ -206,10 +206,10 @@ export const CASE_CARDS: Record<
   },
   giveaway: {
     title: {
-      ru: "Розыгрыш: выбрать победителя",
-      kk: "Ұтыс ойыны: жеңімпазды таңдаңыз",
-      en: "Giveaway: pick a winner",
-      uz: "O'yin: g'olibni tanlang",
+      ru: "Розыгрыш завершён: проверьте победителей",
+      kk: "Ұтыс ойыны аяқталды: жеңімпаздарды тексеріңіз",
+      en: "Giveaway finished: check the winners",
+      uz: "O'yin yakunlandi: g'oliblarni tekshiring",
     },
     primary: "close_case",
     secondary: "close_case",

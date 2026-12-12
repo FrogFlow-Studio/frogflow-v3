@@ -128,6 +128,12 @@ export async function runV4CronJob(
       botIds: tenants.map((t) => t.id),
       shops: () => shopsOf(tenants),
       cartReminderHours: () => cartReminderHours(tenants),
+      giveawayStaff: async (botId) => {
+        const t = tenants.find((x) => x.id === botId);
+        if (!t) return [];
+        const { giveawayStaff } = await import("@/app/admin/v4-giveaways.server");
+        return giveawayStaff(tenantContext(t));
+      },
       whatsappTemplate,
       moduleOn: (botId, key) => tenants.find((t) => t.id === botId)?.modules[key] === true,
       appUrl: env().APP_URL,
