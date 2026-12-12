@@ -15,6 +15,7 @@ import { pgliteV4, v4Db } from "../test/pg";
 import type { CheckoutShop } from "./checkout-card";
 import { applyVerifiedGateway } from "./gateway.server";
 import { payLinker, ROBOKASSA_V4_INV_OFFSET, type PayLinkDeps } from "./pay-link.server";
+import { payLinkFor } from "./turn/order";
 import { buttonShop, runShopHook, v4ShopFacts, type CardPost, type ShopEvent } from "./shop-hook";
 import type { PayLinker } from "./shop-turn";
 import { telegramButton, zernioButton } from "./reply";
@@ -595,6 +596,7 @@ describe("Stripe и NOWPayments: покупатель получает ссыл�
             : { ready: false },
         nowpayments: async () =>
           which === "nowpayments" ? { ready: true, apiKey: "k", ipnSecret: "s" } : { ready: false },
+        page: (o) => `https://frogflow.tech/api/v4/pay/${S}/${o.orderId}?t=page`,
         fetch: (async (url: string, init?: RequestInit) => {
           seen.body = String(init?.body ?? "");
           const orderId =
@@ -619,18 +621,34 @@ describe("Stripe и NOWPayments: покупатель получает ссыл�
     );
   }
 
-  it("Stripe: в сообщении ссылка, пока шлюз думает замок короткий, потом на сутки", async () => {
-    const seen = { holdMs: null as number | null, body: "" };
-    const c = chat(S, await shopOf(S), "tg-stripe", gateway("stripe", seen));
+  /** Два онлайн-шлюза (116): в чате ссылка на страницу оплаты, шлюз выбран на ней. */
+  async function viaPage(c: ReturnType<typeof chat>, linker: PayLinker, kind: string) {
     await c.tap({ kind: "start" });
     await c.press(`open:${product}`);
     await c.press("lang:ru");
     await c.press("country:KZ");
-    await c.press("pay:stripe");
+    expect(c.last().data).toContain("pay:online");
+    expect(c.last().data).not.toContain(`pay:${kind}`);
+    await c.press("pay:online");
     const no = c.last().text.match(/№(\d+)/)![1]!;
     await c.press("paynow");
     expect(c.last().text).toContain(`№${no}`);
-    expect(c.last().urls[0]).toBe("https://checkout.stripe.com/c/cs_1");
+    const page = c.last().urls[0]!;
+    const orderId = page.match(/\/api\/v4\/pay\/[^/]+\/([0-9a-f-]{36})\?/)![1]!;
+    return {
+      no,
+      page,
+      orderId,
+      url: await payLinkFor(pgliteV4(pg, { botId: S }), S, orderId, linker, kind),
+    };
+  }
+
+  it("Stripe: на странице оплаты ссылка, пока шлюз думает замок короткий, потом на сутки", async () => {
+    const seen = { holdMs: null as number | null, body: "" };
+    const linker = gateway("stripe", seen);
+    const c = chat(S, await shopOf(S), "tg-stripe", linker);
+    const picked = await viaPage(c, linker, "stripe");
+    expect(picked.url).toBe("https://checkout.stripe.com/c/cs_1");
     expect(seen.holdMs).not.toBeNull();
     expect(seen.holdMs!).toBeLessThan(3 * 60_000);
     const orderId = new URLSearchParams(seen.body).get("metadata[v4_order_id]")!;
@@ -642,23 +660,19 @@ describe("Stripe и NOWPayments: покупатель получает ссыл�
     );
     expect(left.rows[0]!.n).toBe(1);
     expect(left.rows[0]!.left_h).toBeGreaterThanOrEqual(23);
+    expect(orderId).toBe(picked.orderId);
+    await c.press(`order:${orderId}`);
     expect(c.last().data).not.toContain("cancel");
   });
 
-  it("NOWPayments: в сообщении ссылка, в счёте uuid заказа v4", async () => {
+  it("NOWPayments: на странице оплаты ссылка, в счёте uuid заказа v4", async () => {
     const seen = { holdMs: null as number | null, body: "" };
-    const c = chat(S, await shopOf(S), "tg-crypto", gateway("nowpayments", seen));
-    await c.tap({ kind: "start" });
-    await c.press(`open:${product}`);
-    await c.press("lang:ru");
-    await c.press("country:KZ");
-    await c.press("pay:nowpayments");
-    await c.press("paynow");
-    expect(c.last().text).toMatch(/№\d+/);
-    expect(c.last().urls[0]).toBe("https://nowpayments.io/p/77");
+    const linker = gateway("nowpayments", seen);
+    const c = chat(S, await shopOf(S), "tg-crypto", linker);
+    const picked = await viaPage(c, linker, "nowpayments");
+    expect(picked.url).toBe("https://nowpayments.io/p/77");
     const orderId = (JSON.parse(seen.body) as { order_id: string }).order_id;
-    expect(orderId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(c.last().text).toContain("№");
+    expect(orderId).toBe(picked.orderId);
     const row = await pg.query<{ id: string }>("select id from v4.orders where id = $1", [orderId]);
     expect(row.rows).toHaveLength(1);
   });

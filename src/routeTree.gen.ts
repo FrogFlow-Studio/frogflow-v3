@@ -181,6 +181,7 @@ import { Route as SSlugOrderIdRouteImport } from './routes/s.$slug.order.$id'
 import { Route as SSlugPIdRouteImport } from './routes/s.$slug.p.$id'
 import { Route as SSlugIconSizeRouteImport } from './routes/s.$slug_.icon.$size'
 import { Route as ApiCBotIdTokenFileIdRouteImport } from './routes/api/c.$botId.$token.$fileId'
+import { Route as ApiV4PayBotIdOrderIdRouteImport } from './routes/api/v4.pay.$botId.$orderId'
 import { Route as SSlugCertCodePdfRouteImport } from './routes/s.$slug_.cert.$code.pdf'
 import { Route as ApiCourseFileSlugProductIdNoIdxRouteImport } from './routes/api/course-file.$slug.$productId.$no.$idx'
 
@@ -1060,6 +1061,11 @@ const ApiCBotIdTokenFileIdRoute = ApiCBotIdTokenFileIdRouteImport.update({
   path: '/api/c/$botId/$token/$fileId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV4PayBotIdOrderIdRoute = ApiV4PayBotIdOrderIdRouteImport.update({
+  id: '/api/v4/pay/$botId/$orderId',
+  path: '/api/v4/pay/$botId/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SSlugCertCodePdfRoute = SSlugCertCodePdfRouteImport.update({
   id: '/s/$slug_/cert/$code/pdf',
   path: '/s/$slug/cert/$code/pdf',
@@ -1243,6 +1249,7 @@ export interface FileRoutesByFullPath {
   '/admin/warehouse/': typeof AdminAuthedWarehouseIndexRoute
   '/operator/clients/': typeof OperatorAuthedClientsIndexRoute
   '/api/c/$botId/$token/$fileId': typeof ApiCBotIdTokenFileIdRoute
+  '/api/v4/pay/$botId/$orderId': typeof ApiV4PayBotIdOrderIdRoute
   '/s/$slug/cert/$code/pdf': typeof SSlugCertCodePdfRoute
   '/api/course-file/$slug/$productId/$no/$idx': typeof ApiCourseFileSlugProductIdNoIdxRoute
 }
@@ -1413,6 +1420,7 @@ export interface FileRoutesByTo {
   '/admin/warehouse': typeof AdminAuthedWarehouseIndexRoute
   '/operator/clients': typeof OperatorAuthedClientsIndexRoute
   '/api/c/$botId/$token/$fileId': typeof ApiCBotIdTokenFileIdRoute
+  '/api/v4/pay/$botId/$orderId': typeof ApiV4PayBotIdOrderIdRoute
   '/s/$slug/cert/$code/pdf': typeof SSlugCertCodePdfRoute
   '/api/course-file/$slug/$productId/$no/$idx': typeof ApiCourseFileSlugProductIdNoIdxRoute
 }
@@ -1590,6 +1598,7 @@ export interface FileRoutesById {
   '/admin/_authed/warehouse/': typeof AdminAuthedWarehouseIndexRoute
   '/operator/_authed/clients/': typeof OperatorAuthedClientsIndexRoute
   '/api/c/$botId/$token/$fileId': typeof ApiCBotIdTokenFileIdRoute
+  '/api/v4/pay/$botId/$orderId': typeof ApiV4PayBotIdOrderIdRoute
   '/s/$slug_/cert/$code/pdf': typeof SSlugCertCodePdfRoute
   '/api/course-file/$slug/$productId/$no/$idx': typeof ApiCourseFileSlugProductIdNoIdxRoute
 }
@@ -1766,6 +1775,7 @@ export interface FileRouteTypes {
     | '/admin/warehouse/'
     | '/operator/clients/'
     | '/api/c/$botId/$token/$fileId'
+    | '/api/v4/pay/$botId/$orderId'
     | '/s/$slug/cert/$code/pdf'
     | '/api/course-file/$slug/$productId/$no/$idx'
   fileRoutesByTo: FileRoutesByTo
@@ -1936,6 +1946,7 @@ export interface FileRouteTypes {
     | '/admin/warehouse'
     | '/operator/clients'
     | '/api/c/$botId/$token/$fileId'
+    | '/api/v4/pay/$botId/$orderId'
     | '/s/$slug/cert/$code/pdf'
     | '/api/course-file/$slug/$productId/$no/$idx'
   id:
@@ -2112,6 +2123,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/warehouse/'
     | '/operator/_authed/clients/'
     | '/api/c/$botId/$token/$fileId'
+    | '/api/v4/pay/$botId/$orderId'
     | '/s/$slug_/cert/$code/pdf'
     | '/api/course-file/$slug/$productId/$no/$idx'
   fileRoutesById: FileRoutesById
@@ -2163,6 +2175,7 @@ export interface RootRouteChildren {
   ApiV4CronJobRoute: typeof ApiV4CronJobRoute
   SSlugIconSizeRoute: typeof SSlugIconSizeRoute
   ApiCBotIdTokenFileIdRoute: typeof ApiCBotIdTokenFileIdRoute
+  ApiV4PayBotIdOrderIdRoute: typeof ApiV4PayBotIdOrderIdRoute
   SSlugCertCodePdfRoute: typeof SSlugCertCodePdfRoute
   ApiCourseFileSlugProductIdNoIdxRoute: typeof ApiCourseFileSlugProductIdNoIdxRoute
 }
@@ -3373,6 +3386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCBotIdTokenFileIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v4/pay/$botId/$orderId': {
+      id: '/api/v4/pay/$botId/$orderId'
+      path: '/api/v4/pay/$botId/$orderId'
+      fullPath: '/api/v4/pay/$botId/$orderId'
+      preLoaderRoute: typeof ApiV4PayBotIdOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$slug_/cert/$code/pdf': {
       id: '/s/$slug_/cert/$code/pdf'
       path: '/s/$slug/cert/$code/pdf'
@@ -3762,6 +3782,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV4CronJobRoute: ApiV4CronJobRoute,
   SSlugIconSizeRoute: SSlugIconSizeRoute,
   ApiCBotIdTokenFileIdRoute: ApiCBotIdTokenFileIdRoute,
+  ApiV4PayBotIdOrderIdRoute: ApiV4PayBotIdOrderIdRoute,
   SSlugCertCodePdfRoute: SSlugCertCodePdfRoute,
   ApiCourseFileSlugProductIdNoIdxRoute: ApiCourseFileSlugProductIdNoIdxRoute,
 }

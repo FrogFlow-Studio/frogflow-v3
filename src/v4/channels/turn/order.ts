@@ -207,14 +207,28 @@ export async function payLinkFor(
   botId: string,
   orderId: string,
   linker: PayLinker | undefined,
+  /** Шлюз, выбранный на странице оплаты (116): только у заказа со способом «online». */
+  gateway?: string,
 ): Promise<string | null> {
   const money = await orderMoney(db, botId, orderId);
   const pay = (await db.call("order_pay", { p_bot_id: botId, p_order_id: orderId }))[0]
     ?.order_pay as { kind?: string | null } | null | undefined;
-  const kind = pay?.kind;
+  const own = pay?.kind;
+  if (gateway !== undefined && (own !== "online" || gateway === "online")) return null;
+  const kind = gateway ?? own;
   if (!money || !linker || !kind || kind === "transfer" || !(money.dueMinor > 0)) return null;
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
   if (status[0]?.order_status !== "open") return null;
+  const order = { orderId, no: money.no, kind, dueMinor: money.dueMinor, currency: money.currency };
+  // Страница оплаты (116) денег не принимает: отмену держит только ссылка шлюза,
+  // которую покупатель возьмёт уже на странице.
+  if (kind === "online") {
+    try {
+      return await linker(order);
+    } catch {
+      return null;
+    }
+  }
   // Пока шлюз отвечает, отмену держит короткий замок (2 минуты): обрыв между
   // выдачей и снятием не запирает заказ на сутки (054, разбор 12.2). Сутки —
   // только когда ссылка уже есть и покупатель её получит.
@@ -227,13 +241,7 @@ export async function payLinkFor(
   )[0]?.issue_pay_link;
   let url: string | null = null;
   try {
-    url = await linker({
-      orderId,
-      no: money.no,
-      kind,
-      dueMinor: money.dueMinor,
-      currency: money.currency,
-    });
+    url = await linker(order);
   } catch {
     url = null;
   }
