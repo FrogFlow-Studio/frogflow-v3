@@ -1,3 +1,5 @@
+import type { ZernioInteractiveMetadata } from "@/channels/zernio/message";
+import { zernioAttachment, zernioTap } from "./shop-hook";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { claimInbound } from "../core/depth";
@@ -126,8 +128,11 @@ export function zernioIntent(payload: {
     text?: string | null;
     direction?: string;
     sender?: { id?: string };
-    metadata?: { postbackPayload?: string; buttonPayload?: string };
+    metadata?: ZernioInteractiveMetadata;
+    attachments?: Parameters<typeof zernioAttachment>[0];
   };
+  /** Настоящее место нажатия у Zernio — корень события (как в v3). */
+  metadata?: ZernioInteractiveMetadata;
   post?: { id?: string; platformPostId?: string };
   comment?: {
     id?: string;
@@ -162,13 +167,19 @@ export function zernioIntent(payload: {
   const channel = platform === "whatsapp" || platform === "instagram" ? platform : null;
   const externalId = payload.message?.sender?.id;
   if (!channel || !externalId) return { type: "ignore" };
-  const button =
-    payload.message?.metadata?.postbackPayload ?? payload.message?.metadata?.buttonPayload ?? "";
+  const button = zernioTap(payload);
   const offer = /^offer:([A-HJ-NP-Z2-9]{8})$/i.exec(button);
   if (offer) return { type: "offer", channel, externalId, offerId: offer[1]!.toUpperCase() };
   const buy = /^buy:([0-9a-f-]{36})$/i.exec(button);
   if (buy && UUID.test(buy[1]!)) return { type: "buy", channel, externalId, productId: buy[1]! };
   const text = payload.message?.text?.trim();
   if (text) return { type: "text", channel, externalId, text };
+  // Нажатие без подписи (Instagram postback) — тоже реплика покупателя: его
+  // разбирает ход магазина (zernioShopEvent), а не «игнор» до него (34.4).
+  if (button) return { type: "text", channel, externalId, text: button };
+  // Фото (чек) и голосовое приходят вложением без подписи: без этой строки событие
+  // становилось «игнором», и чек из Direct или WhatsApp не доходил до заказа (34.4).
+  if (zernioAttachment(payload.message?.attachments))
+    return { type: "text", channel, externalId, text: "" };
   return { type: "ignore" };
 }
