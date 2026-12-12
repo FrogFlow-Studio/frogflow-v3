@@ -11,7 +11,7 @@ import { intlLocale } from "@/app/i18n/admin";
 import { Badge, ErrorBox, useAction } from "@/app/ui";
 import { canEdit, type AdminRole } from "@/core/auth/roles";
 import type { Locale } from "@/core/i18n/locale";
-import { isPanelAction, type PanelAction } from "@/v4/screens/actions";
+import { caseLinkOf, isPanelAction, type PanelAction } from "@/v4/screens/actions";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
 import type { CaseCard, Light } from "@/v4/screens/screens";
 
@@ -28,6 +28,7 @@ const OUTCOME_TEXT: Partial<Record<string, PanelKey>> = {
   case_not_found: "already",
   nothing_due: "nothingDue",
   reason_required: "reasonRequired",
+  no_access: "noAccess",
 };
 
 /** Дело магазина v4 с кнопками (чек, ответ покупателю, шаг заказа): «Сегодня» и «Разговоры». */
@@ -58,7 +59,7 @@ export function V4CaseRow({
     if (!r.ok) {
       const k = OUTCOME_TEXT[r.code];
       setNote(k ? t(k) : r.code);
-    }
+    } else if ("queued" in r && r.queued) setNote(t("retryQueued"));
     await router.invalidate();
   });
   // Чек дела — сам файл (14.7): продавец смотрит его перед «Деньги пришли».
@@ -81,8 +82,14 @@ export function V4CaseRow({
     }
   });
   const buttons = [card.primary, card.secondary].filter((b) => isPanelAction(b.action));
-  // «Открыть заказ» — переход на «Заказы (v4)» с номером заказа дела (22.9).
-  const open = [card.primary, card.secondary].find((b) => b.action === "open_order");
+  // Кнопки-переходы (22.9): «Открыть заказ» — «Заказы (v4)» с номером заказа дела,
+  // «Способы оплаты» и «Проверить канал» — страница, где это меняют.
+  const links = [card.primary, card.secondary]
+    .map((b) => ({ b, link: caseLinkOf(b.action, shop.role) }))
+    .filter(
+      (x): x is { b: typeof card.primary; link: NonNullable<typeof x.link> } =>
+        x.link !== null && (x.link.to !== "/admin/v4-orders" || card.orderNo != null),
+    );
   const fmt = (d: Date) =>
     new Date(d).toLocaleString(intlLocale(shop.locale), { dateStyle: "short", timeStyle: "short" });
   return (
@@ -112,9 +119,7 @@ export function V4CaseRow({
       {canEdit(shop.role) && card.primary.action === "reply_buyer" && products?.length ? (
         <OfferBox caseId={card.id} locale={shop.locale} products={products} />
       ) : null}
-      {(canEdit(shop.role) && buttons.length > 0) ||
-      (open && card.orderNo != null) ||
-      card.receiptId ? (
+      {(canEdit(shop.role) && buttons.length > 0) || links.length > 0 || card.receiptId ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {card.receiptId ? (
             <button
@@ -126,15 +131,27 @@ export function V4CaseRow({
               {t("openReceipt")}
             </button>
           ) : null}
-          {open && card.orderNo != null ? (
-            <Link
-              to="/admin/v4-orders"
-              search={{ no: card.orderNo }}
-              className={open === card.primary ? "btn-primary" : "btn-secondary"}
-            >
-              {open.label}
-            </Link>
-          ) : null}
+          {links.map(({ b, link }) =>
+            link.to === "/admin/v4-orders" ? (
+              <Link
+                key={b.action}
+                to="/admin/v4-orders"
+                search={{ no: card.orderNo ?? undefined }}
+                className={b === card.primary ? "btn-primary" : "btn-secondary"}
+              >
+                {b.label}
+              </Link>
+            ) : (
+              <Link
+                key={b.action}
+                to={link.to}
+                hash={link.hash}
+                className={b === card.primary ? "btn-primary" : "btn-secondary"}
+              >
+                {b.label}
+              </Link>
+            ),
+          )}
           {(canEdit(shop.role) ? buttons : []).map((b, i) => (
             <button
               key={b.action}

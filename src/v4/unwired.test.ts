@@ -32,8 +32,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/screens/school-stock.ts:fulfillmentDelivery": "этап 4",
   "src/v4/screens/school-stock.ts:partialOrderCard": "этап 4",
   "src/v4/screens/school-stock.ts:zoneButton": "этап 4",
-  "src/v4/seller/day-summary.ts": "этап 4",
-  "src/v4/seller/day-summary.ts:claimDaySummary": "этап 4",
   "src/v4/seller/streams.ts:STREAMS_MAX": "этап 4",
   "src/v4/transfer/apply.ts:revertTransferBalance": "этап 4",
   // этап 5
