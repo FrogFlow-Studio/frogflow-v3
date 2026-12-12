@@ -147,6 +147,56 @@ describe("вебхук карточки", () => {
     expect(out.calls.at(-1)!.buttons).toContain("Купить");
   });
 
+  it("отправка упала исключением после записи памяти: повтор события не шлёт второй раз (Дыры 14)", async () => {
+    await db().call("touch_buyer", {
+      p_bot_id: A,
+      p_channel: "telegram",
+      p_external_id: "714",
+      p_language: "ru",
+      p_country: "KZ",
+    });
+    let calls = 0;
+    const throwing = async () => {
+      calls++;
+      throw new Error("socket hang up");
+    };
+    const event = {
+      eventId: "d14-1",
+      channel: "telegram" as const,
+      chatId: "714",
+      tap: { kind: "start" as const },
+    };
+    // Обрыв мог дойти до покупателя: не повторять и не откатывать шаг — как «unknown».
+    const first = await runShopHook(db(), { botId: A, shop, event, send: throwing });
+    expect(first).toMatchObject({ sent: true, duplicate: false, lost: false });
+    const again = await runShopHook(db(), { botId: A, shop, event, send: throwing });
+    expect(again.duplicate).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  it("ход упал до записи памяти: событие отпущено, повтор проходит заново", async () => {
+    const event = {
+      eventId: "d14-2",
+      channel: "telegram" as const,
+      chatId: "714",
+      tap: { kind: "start" as const },
+    };
+    const broken = {
+      ...db(),
+      call: async (fn: string, args: Record<string, unknown>) => {
+        if (fn === "save_shop_memory") throw new Error("connection reset");
+        return db().call(fn as never, args as never);
+      },
+    } as unknown as V4Db;
+    await expect(
+      runShopHook(broken, { botId: A, shop, event, send: poster().send }),
+    ).rejects.toThrow("connection reset");
+    const out = poster();
+    const retry = await runShopHook(db(), { botId: A, shop, event, send: out.send });
+    expect(retry.duplicate).toBe(false);
+    expect(out.calls).toHaveLength(1);
+  });
+
   it("голос и реакция заказ не создают", async () => {
     const before = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.orders where bot_id = $1",

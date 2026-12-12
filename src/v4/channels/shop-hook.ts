@@ -755,7 +755,17 @@ export async function runShopHook(
     }
     if (saved.state !== "saved" || !card || !input.send)
       return { sent: false, duplicate: false, lost: saved.state !== "saved", memory: turn.memory };
-    const posted = await postCard(card, event.chatId, input.send);
+    // Отправка бросила исключение (обрыв, сбой клиента) — она могла дойти. Память уже
+    // записана, событие отмечено: не отпускаем его на повтор и не откатываем шаг,
+    // как при «unknown» (Дыры 14). Иначе повтор вебхука прислал бы вторую карточку
+    // от уже сдвинутого шага.
+    let posted: Awaited<ReturnType<typeof postCard>>;
+    try {
+      posted = await postCard(card, event.chatId, input.send);
+    } catch (e) {
+      console.error(`[v4:shop] отправка карточки оборвалась, считаем «неизвестно»`, e);
+      return { sent: true, duplicate: false, lost: false, memory: turn.memory };
+    }
     // Память записана до отправки (выигравший шлёт один раз). Отправка точно не дошла
     // («failed», не «unknown») — возвращаем прежний шаг тем же условием на rev: на
     // экране у покупателя старое сообщение, и следующее нажатие читается от него.

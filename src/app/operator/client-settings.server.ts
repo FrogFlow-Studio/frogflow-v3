@@ -242,6 +242,9 @@ export async function disconnectVipBot(botId: string, actor = "operator") {
 
 export async function setServedBy(botId: string, servedBy: "v1" | "v2", actor = "operator") {
   const { manualServedByRefused, MANUAL_SERVED_BY_REFUSAL } = await import("@/v4/transfer/cutover");
+  // На v4 магазин переводит только пульт переезда (подготовка, предполёт, открытые заказы v3).
+  if (servedBy !== "v1" && servedBy !== "v2")
+    throw new Error("На v4 магазин переводит только пульт переезда.");
   const current = await requireTenant({ by: "id", value: botId });
   if (manualServedByRefused(current.settings.served_by)) throw new Error(MANUAL_SERVED_BY_REFUSAL);
   if (servedBy === "v2") {
