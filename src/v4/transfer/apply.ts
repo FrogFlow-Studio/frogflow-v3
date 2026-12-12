@@ -48,7 +48,11 @@ export async function applyTransfer(
           keywords: p.keywords,
           photos: p.photos,
         })),
-        histories: plan.histories.map((h) => ({ telegram_id: h.telegramId, messages: h.messages })),
+        histories: plan.histories.map((h) => ({
+          channel: h.channel,
+          external_id: h.externalId,
+          messages: h.messages,
+        })),
         blocked_telegram_ids: plan.blockedTelegramIds,
       },
       ...now,
@@ -65,12 +69,19 @@ export async function applyTransfer(
   if (!r) throw serverFailure("v4.transfer_from_v3: пустой ответ");
 
   const report = [...plan.report];
-  if (r.missing_buyers.length)
+  if (r.missing_buyers.length) {
+    const byChannel = new Map<string, number>();
+    for (const m of r.missing_buyers) {
+      const ch = m.includes(":") ? m.slice(0, m.indexOf(":")) : "telegram";
+      byChannel.set(ch, (byChannel.get(ch) ?? 0) + 1);
+    }
+    const parts = [...byChannel].map(([ch, n]) => `${ch}: ${n}`).join(", ");
     report.push({
       area: "история",
-      item: `${r.missing_buyers.length} покупателей Telegram`,
+      item: `${r.missing_buyers.length} покупателей (${parts})`,
       reason: "нет в v4 (не перенесены с каталогом) — их история консультанта не перенесена",
     });
+  }
 
   let balanceMicroUsd: number | null = null;
   if (opts.withBalance && plan.balanceUsd !== null) {

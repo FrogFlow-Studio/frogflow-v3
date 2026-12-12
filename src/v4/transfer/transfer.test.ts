@@ -7,8 +7,9 @@ import { sellerContext } from "../seller/role";
 import { seedKopilka } from "../test/kopilka";
 import { pgliteV4, v4Db } from "../test/pg";
 import { applyTransfer, revertTransferBalance } from "./apply";
+import { HISTORY_TURNS } from "@/core/consultant/engine.server";
 import { HISTORY_PER_BUYER, planTransfer, type V3Snapshot } from "./plan";
-import { readV3Promos, readV3Snapshot } from "./read-v3.server";
+import { readV3Promos, readV3Shop, readV3Snapshot } from "./read-v3.server";
 
 /**
  * Перенос v3 → v4 (Спецификация, раздел 3): каждое поле либо переносится,
@@ -65,13 +66,14 @@ function snapshot(over: Partial<V3Snapshot> = {}): V3Snapshot {
     })),
     histories: [
       {
-        telegramId: "777",
+        channel: "telegram",
+        externalId: "777",
         recent: Array.from({ length: 30 }, (_, i) => ({
           role: i % 2 ? ("assistant" as const) : ("customer" as const),
           text: `реплика ${i}`,
         })),
       },
-      { telegramId: "999", recent: [{ role: "customer", text: "нет в v4" }] },
+      { channel: "telegram", externalId: "999", recent: [{ role: "customer", text: "нет в v4" }] },
     ],
     blockedTelegramIds: ["888"],
     v3Products: [
@@ -93,6 +95,10 @@ function snapshot(over: Partial<V3Snapshot> = {}): V3Snapshot {
 }
 
 async function buyerWithTelegram(tg: string) {
+  return buyerWith("telegram", tg);
+}
+
+async function buyerWith(channel: "telegram" | "instagram" | "whatsapp", id: string) {
   const b = (
     await pg.query<{ id: string }>(
       "insert into v4.buyers (bot_id, country) values ($1, 'KZ') returning id",
@@ -100,8 +106,8 @@ async function buyerWithTelegram(tg: string) {
     )
   ).rows[0]!.id;
   await pg.query(
-    "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, 'telegram', $2, $3)",
-    [K, tg, b],
+    "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, $2, $3, $4)",
+    [K, channel, id, b],
   );
   return b;
 }
@@ -193,6 +199,10 @@ describe("план переноса", () => {
     });
   });
 
+  it("v3 хранит не больше реплик, чем переносим: ничего не режется (24.3)", () => {
+    expect(HISTORY_PER_BUYER).toBeGreaterThanOrEqual(HISTORY_TURNS);
+  });
+
   it("история — последние 24 на покупателя; анкеты нет — строка отчёта", () => {
     const p = planTransfer(snapshot({ profile: null }));
     expect(p.histories[0]!.messages).toHaveLength(HISTORY_PER_BUYER);
@@ -204,6 +214,51 @@ describe("план переноса", () => {
 });
 
 describe("запись в v4", () => {
+  it("история Instagram и WhatsApp ложится в свой канал; нет покупателя — строка отчёта (24.3)", async () => {
+    const ig = await buyerWith("instagram", "ig-24-3");
+    const wa = await buyerWith("whatsapp", "wa-24-3");
+    const svc = pgliteV4(pg);
+    const plan = planTransfer(
+      snapshot({
+        histories: [
+          {
+            channel: "instagram",
+            externalId: "ig-24-3",
+            recent: [{ role: "customer", text: "Direct" }],
+          },
+          {
+            channel: "whatsapp",
+            externalId: "wa-24-3",
+            recent: [{ role: "assistant", text: "WA" }],
+          },
+          {
+            channel: "instagram",
+            externalId: "ig-none",
+            recent: [{ role: "customer", text: "нет" }],
+          },
+        ],
+        blockedTelegramIds: [],
+      }),
+    );
+    const r = await applyTransfer(svc, K, plan, { withBalance: false, by: "operator" });
+    expect(r.histories).toBe(2);
+    const rows = await pg.query<{
+      buyer_id: string;
+      channel: string;
+      direction: string;
+      text: string;
+    }>(
+      "select buyer_id, channel, direction, text from v4.messages where buyer_id = any($1) and source = 'v3' order by created_at",
+      [[ig, wa]],
+    );
+    expect(rows.rows).toEqual([
+      { buyer_id: ig, channel: "instagram", direction: "in", text: "Direct" },
+      { buyer_id: wa, channel: "whatsapp", direction: "out", text: "WA" },
+    ]);
+    const miss = r.report.find((x) => x.area === "история");
+    expect(miss?.item).toBe("1 покупателей (instagram: 1)");
+  });
+
   it("всё на месте, повторный запуск ничего не задваивает", async () => {
     const b777 = await buyerWithTelegram("777");
     const b888 = await buyerWithTelegram("888");
@@ -341,13 +396,27 @@ describe("чтение v3", () => {
       },
       { bot_id: K, key: "shop_tagline", value: "не нужно" },
     ];
-    db.tables.bot_users = Array.from({ length: 1500 }, (_, i) => ({
-      bot_id: K,
-      user_key: `tg:${i + 1}`,
-      telegram_id: i + 1,
-      state:
-        i === 1499 ? { consultant: { recent: [{ role: "customer", text: "последний" }] } } : {},
-    }));
+    db.tables.bot_users = [
+      ...Array.from({ length: 1500 }, (_, i) => ({
+        bot_id: K,
+        user_key: `tg:${i + 1}`,
+        telegram_id: i + 1,
+        state:
+          i === 1499 ? { consultant: { recent: [{ role: "customer", text: "последний" }] } } : {},
+      })),
+      {
+        bot_id: K,
+        user_key: "ig_17841",
+        telegram_id: 0,
+        state: { consultant: { recent: [{ role: "customer", text: "из Direct" }] } },
+      },
+      {
+        bot_id: K,
+        user_key: "wa_77011234567",
+        telegram_id: 0,
+        state: { consultant: { recent: [{ role: "assistant", text: "из WhatsApp" }] } },
+      },
+    ];
     db.tables.products = [
       { bot_id: K, id: "p1", description: "Описание", keywords: ["к1"] },
       { bot_id: K, id: "p2", description: null, keywords: [] },
@@ -370,7 +439,21 @@ describe("чтение v3", () => {
     });
     expect(s.balanceUsd).toBe(1.25);
     expect(s.histories).toEqual([
-      { telegramId: "1500", recent: [{ role: "customer", text: "последний" }] },
+      {
+        channel: "instagram",
+        externalId: "17841",
+        recent: [{ role: "customer", text: "из Direct" }],
+      },
+      {
+        channel: "telegram",
+        externalId: "1500",
+        recent: [{ role: "customer", text: "последний" }],
+      },
+      {
+        channel: "whatsapp",
+        externalId: "77011234567",
+        recent: [{ role: "assistant", text: "из WhatsApp" }],
+      },
     ]);
     expect(s.blockedTelegramIds).toEqual(["42"]);
     expect(s.v3Products).toEqual([
@@ -378,6 +461,26 @@ describe("чтение v3", () => {
       { id: "p2", description: null, keywords: [], photos: [] },
     ]);
     expect(s.products.length).toBe(ids.size);
+  });
+
+  it("зоны доставки v3 — только включённые, постранично, в опись (24.9)", async () => {
+    const db = fakeDb({ maxRows: 1000 });
+    db.tables.delivery_zones = [
+      ...Array.from({ length: 1001 }, (_, i) => ({
+        bot_id: K,
+        id: `z${String(i).padStart(4, "0")}`,
+        name: `Зона ${i}`,
+        price: 100 + i,
+        sort_order: i,
+        is_active: true,
+      })),
+      { bot_id: K, id: "zoff", name: "Выключенная", price: 1, sort_order: 0, is_active: false },
+    ];
+    const ctx = { db, tenant: { id: K } } as unknown as TenantContext;
+    const s = await readV3Shop(ctx);
+    expect(s.deliveryZones).toHaveLength(1001);
+    expect(s.deliveryZones[0]).toEqual({ name: "Зона 0", price: 100 });
+    expect(s.deliveryZones.some((z) => z.name === "Выключенная")).toBe(false);
   });
 
   it("промокоды v3 — постранично, с отметкой «один раз на покупателя»", async () => {

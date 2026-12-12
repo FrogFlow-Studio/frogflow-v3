@@ -34,9 +34,10 @@ export type V3Snapshot = {
     keywords: string[];
     photos: string[];
   }>;
-  /** state.consultant.recent по покупателям Telegram. */
+  /** state.consultant.recent по покупателям всех каналов: канал и id — из user_key (`tg_`, `ig_`, `wa_`). */
   histories: Array<{
-    telegramId: string;
+    channel: HistoryChannel;
+    externalId: string;
     recent: Array<{ role: "customer" | "assistant"; text: string }>;
   }>;
   /** blocked_users: telegram_id. */
@@ -58,13 +59,17 @@ export type TransferPlan = {
   }>;
   balanceUsd: number | null;
   histories: Array<{
-    telegramId: string;
+    channel: HistoryChannel;
+    externalId: string;
     messages: Array<{ direction: "in" | "out"; text: string }>;
   }>;
   blockedTelegramIds: string[];
   report: ReportLine[];
 };
 
+export type HistoryChannel = "telegram" | "instagram" | "whatsapp";
+
+/** Сколько реплик на покупателя переносим. v3 сам хранит не больше HISTORY_TURNS (16) — тест сверяет. */
 export const HISTORY_PER_BUYER = 24;
 
 const TONE_WORDS: Record<ConsultantProfile["tone"], string> = {
@@ -256,7 +261,8 @@ export function planTransfer(v3: V3Snapshot): TransferPlan {
   // ── История и блок ──
   const histories = v3.histories
     .map((h) => ({
-      telegramId: h.telegramId,
+      channel: h.channel,
+      externalId: h.externalId,
       messages: h.recent
         .slice(-HISTORY_PER_BUYER)
         .map((m) => ({
