@@ -13,6 +13,14 @@ import { parkedAgentModel } from "../agent/model";
 import { postgrestV4Db, V4_NOT_READY } from "../core/db";
 import { adaptComment, zernioIntent } from "./adapt";
 import { v4PayLinker } from "./pay-link.server";
+import {
+  preCheckoutOk,
+  recordStarsPayment,
+  staleText,
+  STARS_KIND,
+  type PreCheckoutQuery,
+  type SuccessfulPayment,
+} from "./stars";
 import { sellerChatTurn, sellerOnce } from "./seller-chat";
 import { zernioInstagram } from "./zernio.server";
 import { secondStepOf } from "./zernio-second-step";
@@ -30,6 +38,7 @@ import {
   zernioSellerEvent,
   zernioShopEvent,
   type CardPost,
+  type V4ShopFacts,
 } from "./shop-hook";
 import { handoverFacts, legalLinks } from "./shop-config.server";
 import { postTelegramCard, postZernioCard, sendTelegramCard } from "./senders.server";
@@ -60,15 +69,29 @@ function sellerChats(ctx: TenantContext): Promise<string[]> {
 }
 
 /** Магазин карточки из настроек: оплаты и страны — схема v4, выдача, зоны и даты — настройки магазина. */
-async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string) {
+async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string, telegram = false) {
   const { v4GatewayReady } = await import("./pay-link.server");
   const [v4, handover, legal] = await Promise.all([
-    v4ShopFacts(db(botId), botId).then((f) => liveMethods(f, v4GatewayReady(ctx))),
+    v4ShopFacts(db(botId), botId).then((f) =>
+      liveMethods(
+        withStars(f, telegram && tenant.modules.telegram_stars === true),
+        v4GatewayReady(ctx),
+      ),
+    ),
     handoverFacts(ctx),
     legalLinks(ctx),
   ]);
   const shop = buttonShop(tenant, v4, handover);
   return legal ? { ...shop, legal } : shop;
+}
+
+/**
+ * Звёзды Telegram — способ без страны, только в чате Telegram и только с модулем
+ * telegram_stars (114). Курс проверяет liveMethods: без курса кнопки нет.
+ */
+export function withStars(facts: V4ShopFacts, on: boolean): V4ShopFacts {
+  if (!on || facts.methods.some((m) => m.kind === STARS_KIND)) return facts;
+  return { ...facts, methods: [...facts.methods, { kind: STARS_KIND, country: null }] };
 }
 
 /** «Пригласи друга»: имя бота для ссылки и процент продавца (как v3, core/referrals). */
@@ -113,6 +136,10 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
   }
   const api = token ? telegramApi(token, env().TELEGRAM_API_BASE) : null;
   try {
+    // Звёзды Telegram (114): проверка перед списанием и запись платежа — до чата
+    // продавца и хода покупателя, это не реплика.
+    const stars = await starsUpdate(ctx, botId, update, api);
+    if (stars) return stars;
     const photoId = (update as { message?: { photo?: { file_id?: string }[] } }).message?.photo?.at(
       -1,
     )?.file_id;
@@ -203,10 +230,10 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       await runShopHook(db(botId), {
         botId,
         event,
-        shop: await shopOf(ctx, tenant, botId),
+        shop: await shopOf(ctx, tenant, botId, true),
         ...(shopBase ? { shopBase } : {}),
         appUrl: ctx.appUrl,
-        payLink: await v4PayLinker(ctx),
+        payLink: await v4PayLinker(ctx, event.chatId),
         ...(loadPhoto ? { loadPhoto } : {}),
         saveProof: savePaymentProof,
         ...(tenant.modules.referral ? { referral: referralOf(ctx, tenant) } : {}),
@@ -321,6 +348,52 @@ export function sellerChatRole(
   const sender = u.callback_query?.from?.id ?? u.message?.from?.id;
   const owner = ownerTelegramId == null ? "" : String(ownerTelegramId).trim();
   return owner !== "" && sender != null && String(sender) === owner ? "owner" : "manager";
+}
+
+/**
+ * pre_checkout_query — ответ Telegram за 10 секунд: можно ли списать звёзды.
+ * successful_payment — запись в книгу; выдачу и «оплачено» дальше ведёт база,
+ * как после шлюза. Не про звёзды — null, апдейт идёт обычным путём.
+ */
+async function starsUpdate(
+  ctx: TenantContext,
+  botId: string,
+  update: unknown,
+  api: ReturnType<typeof telegramApi> | null,
+): Promise<{ kind: "silent"; reason: "stars" } | null> {
+  const u = update as {
+    pre_checkout_query?: PreCheckoutQuery;
+    message?: { from?: { id?: number }; successful_payment?: SuccessfulPayment };
+  };
+  if (u.pre_checkout_query) {
+    const q = u.pre_checkout_query;
+    const { v4StarsFor } = await import("./pay-link.server");
+    let ok = false;
+    try {
+      ok = await preCheckoutOk(db(botId), botId, q, v4StarsFor(ctx));
+    } catch (e) {
+      // Сбой чтения — отказ: списать звёзды по заказу, который не прочитали, нельзя.
+      reportError(e, { where: "v4:stars:pre-checkout", botId });
+    }
+    if (api)
+      await api.call(
+        "answerPreCheckoutQuery",
+        ok
+          ? { pre_checkout_query_id: q.id, ok: true }
+          : {
+              pre_checkout_query_id: q.id,
+              ok: false,
+              error_message: staleText(q.from?.language_code),
+            },
+      );
+    return { kind: "silent", reason: "stars" };
+  }
+  const pay = u.message?.successful_payment;
+  if (pay) {
+    await recordStarsPayment(db(botId), botId, u.message?.from?.id, pay);
+    return { kind: "silent", reason: "stars" };
+  }
+  return null;
 }
 
 function chatOf(update: unknown): string | null {

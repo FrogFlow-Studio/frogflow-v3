@@ -143,6 +143,12 @@ const PAY_LABEL: Record<string, Record<CardLang, string>> = {
     uz: `${CARD_WORD.uz} · Stripe`,
   },
   nowpayments: { ru: "Криптовалюта", kk: "Криптовалюта", en: "Crypto", uz: "Kriptovalyuta" },
+  stars: {
+    ru: "Звёзды Telegram",
+    kk: "Telegram жұлдыздары",
+    en: "Telegram Stars",
+    uz: "Telegram yulduzlari",
+  },
   apipay: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
   prodamus: {
     ru: `${CARD_WORD.ru} · Prodamus`,

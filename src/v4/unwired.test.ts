@@ -257,6 +257,7 @@ const SHARED: Record<string, string> = {
   "@/core/payments/prodamus": "шлюз Продамус",
   "@/core/payments/nowpayments": "шлюз NOWPayments",
   "@/core/payments/kaspi-apipay": "шлюз Kaspi",
+  "@/core/payments/stars": "звёзды Telegram: курс и пересчёт долга",
   "@/core/fulfillment/fulfillment": "доставка: зоны и настройки магазина",
   "@/core/fulfillment/pure": "доставка: даты в поясе магазина",
   "@/core/fulfillment/closed-days": "доставка: выходные дни",

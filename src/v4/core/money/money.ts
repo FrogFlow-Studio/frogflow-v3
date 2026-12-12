@@ -31,7 +31,8 @@ export const PAYMENT_METHOD_KINDS = [
 ] as const;
 export type PaymentMethodKind = (typeof PAYMENT_METHOD_KINDS)[number];
 
-export const LEDGER_METHODS = [...PAYMENT_METHOD_KINDS, "manual", "legacy"] as const;
+/** Звёзды Telegram — метод платежа, но не строка способа продавца (модуль telegram_stars, 114). */
+export const LEDGER_METHODS = [...PAYMENT_METHOD_KINDS, "stars", "manual", "legacy"] as const;
 export type LedgerMethod = (typeof LEDGER_METHODS)[number];
 
 export const RECEIPT_STATUSES = ["waiting", "accepted", "rejected"] as const;
