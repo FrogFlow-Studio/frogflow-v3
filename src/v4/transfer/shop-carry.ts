@@ -1,6 +1,8 @@
+import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
 import { createPromo, PROMO_CODE_RE } from "../core/promo";
+import type { CourseCarry } from "./course-carry";
 
 /**
  * Вторая опись переноса. Склад, VIP и живые промокоды пишутся в v4. Открытые заказы, скидки,
@@ -15,6 +17,7 @@ export const CARRY_AREAS = [
   "discounts",
   "promos",
   "students",
+  "courses",
   "vip",
   "broadcasts",
   "cabinet",
@@ -37,6 +40,8 @@ export type ShopSnapshot = {
   /** promo_codes v3; fixed — в целых единицах валюты магазина, как в v3. */
   promos: V3Promo[];
   students: { buyerId: string; lessonId: string }[];
+  /** Курсы v3 с уроками (course-carry.ts): уроки, потоки, пройденные уроки. */
+  courses: CourseCarry[];
   vip: { chatId: string; count: number }[];
   broadcasts: { id: string }[];
   /** delivery_zones v3 (включённые): в v4 зон доставки нет — только в отчёт. */
@@ -137,6 +142,22 @@ export function planShopCarry(s: ShopSnapshot, now = new Date()): CarryLine[] {
       "carry",
       "урок отмечается пройденным, если доступ уже есть",
     ),
+    ...(s.courses.length === 0
+      ? linesOf("courses", [], "carry", "курсов с уроками в v3 нет")
+      : s.courses.flatMap((c) => [
+          {
+            area: "courses" as const,
+            action: "carry" as const,
+            item: c.title,
+            reason: `уроков ${c.lessons.length}, потоков ${c.streams.length}, учеников с пройденными уроками ${c.done.length}; доступ бессрочный`,
+          },
+          ...c.left.map((reason) => ({
+            area: "courses" as const,
+            action: "check" as const,
+            item: c.title,
+            reason,
+          })),
+        ])),
     ...linesOf(
       "vip",
       s.vip.map((v) => v.chatId),
@@ -231,6 +252,36 @@ export async function applyShopCarry(
         reason: r.code === "no_access" ? "доступа к курсу нет, урок не отмечен" : r.code,
       });
     } else if (r.value) carried += 1;
+  }
+
+  for (const c of s.courses) {
+    const r = (
+      await db.call("carry_course", {
+        p_bot_id: botId,
+        p_course: {
+          product_id: c.productId,
+          lessons: c.lessons,
+          streams: c.streams,
+          done: c.done,
+        },
+      })
+    )[0]?.carry_course as { targets?: number; no_access?: number } | undefined;
+    if (!r || typeof r !== "object") throw serverFailure("v4.carry_course: пустой ответ");
+    if (!r.targets)
+      checks.push({
+        area: "courses",
+        action: "check",
+        item: c.title,
+        reason: "товара курса нет в v4: уроки не перенесены",
+      });
+    else carried += 1;
+    if (r.no_access)
+      checks.push({
+        area: "courses",
+        action: "check",
+        item: c.title,
+        reason: `учеников без доступа в v4: ${r.no_access}, их пройденные уроки не отмечены`,
+      });
   }
 
   const vip = s.vip[0];
