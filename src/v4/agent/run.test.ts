@@ -668,6 +668,15 @@ describe("две модели", () => {
     expect(one(r).route).toBe("strong");
   });
 
+  it("«хорошо» в ответ на вопрос бота — ответ по делу: сильная модель", async () => {
+    const b = await buyer();
+    await run(b, "Палитра?", [{ text: "Палитра есть. Оформить заказ на одну?" }]);
+    const fast = scriptedAgentModel([]);
+    const { r } = await run(b, "хорошо", [{ text: "Оформляю." }], { fastModel: fast });
+    expect(fast.requests).toHaveLength(0);
+    expect(one(r).route).toBe("strong");
+  });
+
   it("ответ быстрой не прошёл проверку — исправляет сильная", async () => {
     const b = await buyer();
     const fast = scriptedAgentModel([{ text: "Привет! У нас скидка 25 000 ₸" }]);

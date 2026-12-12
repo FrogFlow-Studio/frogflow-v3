@@ -5,10 +5,11 @@
  * промокод раньше «я оплатил», воронка раньше корзины и поиска.
  */
 
-import { WORD_TEXTS } from "../buyer-texts";
+import { REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
 import { orderPromo } from "../../core/promo";
+import { deliverPlan } from "../card";
 import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
 import {
@@ -243,24 +244,36 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
     },
   ],
   // Telegram: продавец не видит переписку бота. Вопрос без ответа — ему дело,
-  // ответ — «reply:<дело> текст» из чата уведомлений. В Instagram и WhatsApp
-  // продавец видит Direct сам, там дела не заводим (как v3).
+  // ответ — «reply:<дело> текст» из чата уведомлений; покупатель один раз слышит
+  // «передал продавцу» (дело уже открыто — тишина, продавец ответит; разбор 20.1,
+  // 20.2). В Instagram и WhatsApp продавец видит Direct сам: дела не заводим и
+  // не вмешиваемся (как v3, золотые диалоги stranger-question-*, awaiting-proof-*).
   [
     "seller_case",
     async (t) => {
-      if (t.input.channel === "telegram" && t.memory.messageId) {
-        const buyerId = await buyerOf(t.db, t.input);
-        await openCase(t.db, {
-          botId: t.input.botId,
-          kind: "seller_request",
-          dedupeKey: `text:${buyerId}`,
-          by: t.input.channel,
-          buyerId,
-          ...(t.memory.orderId ? { orderId: t.memory.orderId } : {}),
-          detail: { reason: "buyer_text", channel: t.input.channel, text: t.text.slice(0, 500) },
-        });
-      }
-      return quiet(t.memory);
+      if (t.input.channel !== "telegram" || !t.memory.messageId) return quiet(t.memory);
+      const buyerId = await buyerOf(t.db, t.input);
+      const opened = await openCase(t.db, {
+        botId: t.input.botId,
+        kind: "seller_request",
+        dedupeKey: `text:${buyerId}`,
+        by: t.input.channel,
+        buyerId,
+        ...(t.memory.orderId ? { orderId: t.memory.orderId } : {}),
+        detail: { reason: "buyer_text", channel: t.input.channel, text: t.text.slice(0, 500) },
+      });
+      if (!opened.ok || !opened.value.created) return quiet(t.memory);
+      // Отдельным сообщением, как ответ на голосовое: карточка, на которой
+      // стоит покупатель, остаётся на экране.
+      return {
+        memory: t.memory,
+        delivery: deliverPlan(
+          t.input.channel,
+          { screen: "catalog", text: REPLY_TEXTS.handedOff[langKey(t.memory)], buttons: [] },
+          null,
+        ),
+        silent: false,
+      };
     },
   ],
 ];

@@ -264,7 +264,8 @@ const SHARED: Record<string, string> = {
   "@/core/consultant/knowledge": "перенос: знания v3",
   "@/core/discounts/promo-once": "перенос: промокоды v3",
   "@/core/orders/order-model": "перенос: какие заказы v3 ещё открыты",
-  "@/core/consultant/engine.server": "ИИ: цена вызова",
+  "@/core/ai/client.server": "ИИ: общий клиент (шлюз Vercel, обход на Gemini), разбор 20.8",
+  "@/core/ai/price": "ИИ: ставки моделей, одна таблица с v3, разбор 20.9",
   "@/core/ai/pure": "ИИ: параметры модели",
 };
 
