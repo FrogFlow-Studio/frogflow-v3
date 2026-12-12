@@ -1,4 +1,5 @@
 import { serviceDb } from "@/core/db/client.server";
+import { servedHere } from "@/core/tenant/directory";
 import { computeState, readPolicy, type OverduePolicy } from "@/core/billing/subscription";
 import type { Tenant } from "@/core/tenant/types";
 import { logEvent, notifyOwner } from "./operator.server";
@@ -145,7 +146,7 @@ export async function sweepSubscriptions(
   const { tenantDirectory, invalidateTenantDirectory } =
     await import("@/core/tenant/resolve.server");
   const tenants = (await tenantDirectory(true)).filter((t) =>
-    onlyBotId ? t.id === onlyBotId : t.settings.served_by === "v2" && !t.archived,
+    onlyBotId ? t.id === onlyBotId : servedHere(t) && !t.archived,
   );
   const ids = tenants.map((t) => t.id);
   // Не прочиталось — не «срока нет»: иначе обход молча пропустит всех просроченных.

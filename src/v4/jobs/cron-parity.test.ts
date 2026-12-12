@@ -70,9 +70,7 @@ describe("пары кронов v3 → v4", () => {
       "broadcast:overdueTickets",
       "broadcast:whatsapp",
       "course-lives",
-      "ensure-webhook:avatar",
       "ensure-webhook:ice_breakers",
-      "ensure-webhook:telegram",
       "fulfillment-reminder:birthdays",
       "fulfillment-reminder:marketplace",
       "fulfillment-reminder:reviewAsk",
@@ -82,13 +80,9 @@ describe("пары кронов v3 → v4", () => {
       "fulfillment-reminder:webReminders",
       "fulfillment-reminder:winback",
       "health:channelGuard",
-      "health:morning",
-      "health:zernio",
       "retention:deletion",
       "retention:retention",
-      "subscriptions:renewals",
       "subscriptions:sheet",
-      "subscriptions:trials",
     ]);
   });
 });

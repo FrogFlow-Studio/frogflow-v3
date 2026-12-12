@@ -21,12 +21,14 @@ export type CronPair =
 export const CRON_PARITY: Record<string, CronPair> = {
   // ensure-webhook
   "ensure-webhook:telegram": {
-    status: "todo",
-    stage: "8",
-    what: "вебхук Telegram бота магазина v4 (тот же маршрут, крон берёт только v2)",
+    status: "platform",
+    where: "крон v3 ставит вебхук и магазинам v4 (servedHere)",
   },
-  "ensure-webhook:vip": { status: "none", why: "VIP v4 — клуб основного бота (решение 07.12)" },
-  "ensure-webhook:avatar": { status: "todo", stage: "8", what: "аватар бота магазина v4" },
+  "ensure-webhook:vip": {
+    status: "platform",
+    where: "VIP-бот магазина v4 отвечает ссылкой на основной (07.12): вебхук ставит крон v3",
+  },
+  "ensure-webhook:avatar": { status: "platform", where: "аватар бота и магазинам v4" },
   "ensure-webhook:ice_breakers": {
     status: "todo",
     stage: "8",
@@ -103,8 +105,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "inbox-poll:cacheWarm": { status: "none", why: "кеш консультанта по прайсу v3" },
 
   // health (стадии)
-  "health:health": { status: "platform", where: "снимки здоровья по всем магазинам" },
-  "health:zernio": { status: "todo", stage: "8", what: "сверка аккаунтов Zernio магазина v4" },
+  "health:health": { status: "platform", where: "снимки здоровья по всем магазинам v3 и v4" },
+  "health:zernio": { status: "platform", where: "сверка аккаунтов Zernio и у магазинов v4" },
   "health:channelGuard": { status: "todo", stage: "8", what: "сторож каналов магазина v4" },
   "health:zernioRetry": { status: "none", why: "у v4 свой добор (zernio_in, inbox)" },
   "health:platformAlerts": { status: "platform", where: "оповещения платформы" },
@@ -113,16 +115,18 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "health:buyReminder": { status: "v4", where: "pay_remind / nudge_offers v4" },
   "health:digest": { status: "v4", where: "сводка продавцу notify-digest" },
   "health:weekly": { status: "v4", where: "итог недели в morning (073)" },
-  "health:morning": {
-    status: "todo",
-    stage: "8",
-    what: "утренняя сводка оператору: магазины v4 в ней",
-  },
+  "health:morning": { status: "platform", where: "утренняя сводка оператору с магазинами v4" },
 
   // subscriptions (тарифы платформы)
-  "subscriptions:subscriptions": { status: "platform", where: "sweepSubscriptions по всем" },
-  "subscriptions:trials": { status: "todo", stage: "8", what: "напоминание о пробном периоде" },
-  "subscriptions:renewals": { status: "todo", stage: "8", what: "напоминания о продлении тарифа" },
+  "subscriptions:subscriptions": {
+    status: "platform",
+    where: "sweepSubscriptions по магазинам v3 и v4",
+  },
+  "subscriptions:trials": {
+    status: "platform",
+    where: "напоминание о пробном периоде и магазинам v4",
+  },
+  "subscriptions:renewals": { status: "platform", where: "напоминания о продлении и магазинам v4" },
   "subscriptions:sheet": { status: "todo", stage: "9", what: "каталог из Google Таблицы (9.8)" },
 
   // retention

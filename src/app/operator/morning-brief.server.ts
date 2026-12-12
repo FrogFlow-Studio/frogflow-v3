@@ -1,4 +1,5 @@
 import { env } from "@/config/env";
+import { servedHere } from "@/core/tenant/directory";
 import { serviceDb } from "@/core/db/client.server";
 import type { Tenant } from "@/core/tenant/types";
 import { serverFailure } from "@/lib/server-failure";
@@ -63,9 +64,7 @@ export async function runMorningBrief(
   if ((await readMark()) === day) return "already";
 
   const { listClients } = await import("./operator.server");
-  const ids = new Set(
-    tenants.filter((t) => t.settings.served_by === "v2" && !t.archived).map((t) => t.id),
-  );
+  const ids = new Set(tenants.filter((t) => servedHere(t) && !t.archived).map((t) => t.id));
   const v2 = (await listClients()).filter((c) => ids.has(c.id));
   const text = morningText(
     morningRows(v2),

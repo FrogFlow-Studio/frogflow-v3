@@ -1,4 +1,5 @@
 import { env } from "@/config/env";
+import { servedHere } from "@/core/tenant/directory";
 import { serviceDb } from "@/core/db/client.server";
 import { pageAll } from "@/core/db/page";
 import { telegramApi } from "@/channels/telegram/api";
@@ -79,7 +80,7 @@ export async function recordHealthSnapshots(onlyBotId?: string): Promise<{
   alerts?: Awaited<ReturnType<typeof processHealthAlertsSafe>>;
 }> {
   const tenants = (await tenantDirectory(true)).filter((t) =>
-    onlyBotId ? t.id === onlyBotId : t.settings.served_by === "v2" && !t.archived,
+    onlyBotId ? t.id === onlyBotId : servedHere(t) && !t.archived,
   );
   const rows = await probeAndInsert(tenants);
   const summary = {

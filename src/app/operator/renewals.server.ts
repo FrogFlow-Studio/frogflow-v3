@@ -4,7 +4,7 @@ import { inChunks } from "@/lib/in-chunks";
 import { reportError } from "@/lib/errors";
 import { updateSettingAtomic, getSetting } from "@/core/settings/settings";
 import { tenantContext, tenantDirectory } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import type { Tenant } from "@/core/tenant/types";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
@@ -134,7 +134,7 @@ export async function runRenewals(
   deps: RenewalDeps = realDeps(),
 ): Promise<Record<string, RenewalOutcome | "failed">> {
   const out: Record<string, RenewalOutcome | "failed"> = {};
-  const candidates = tenants.filter((t) => servedByV2(t) && !t.archived && t.status === "active");
+  const candidates = tenants.filter((t) => servedHere(t) && !t.archived && t.status === "active");
   if (!candidates.length) return out;
   const rows = await inChunks(
     candidates.map((t) => t.id),

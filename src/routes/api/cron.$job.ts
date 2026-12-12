@@ -25,7 +25,12 @@ export const Route = createFileRoute("/api/cron/$job")({
         const preview = previewWebhookResponse();
         if (preview) return preview;
         const { tenantDirectory } = await import("@/core/tenant/resolve.server");
-        const tenants = (await tenantDirectory(true)).filter((t) => t.settings.served_by === "v2");
+        const { servedHere } = await import("@/core/tenant/directory");
+        const directory = await tenantDirectory(true);
+        const tenants = directory.filter((t) => t.settings.served_by === "v2");
+        // Работы платформы (вебхук и аватар бота, тариф, сводка оператору) нужны и
+        // магазину v4: пары у v4 нет, это тот же бот и тот же тариф (v4/jobs/cron-parity).
+        const here = directory.filter(servedHere);
         const results: Record<string, unknown> = {};
         const startedAt = Date.now();
         const { recordCronRun, summarizeResults, readCronResume } =
@@ -34,7 +39,7 @@ export const Route = createFileRoute("/api/cron/$job")({
         // функции, следующий запуск продолжает с первого пропущенного (lib/cron-budget).
         const budget = cronBudget(startedAt);
         const resumeFrom = await readCronResume(params.job).catch(() => null);
-        const ordered = inTurn(tenants, resumeFrom);
+        const ordered = inTurn(params.job === "ensure-webhook" ? here : tenants, resumeFrom);
         const skipped = new Set<string>();
         let resume: string | null = null;
         const finish = async (ok: boolean, error: string | null) => {
@@ -111,6 +116,8 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Быстрые вопросы Instagram: только клиентам v2 и только когда набор сменился.
               const { ensureIceBreakers } = await import("@/channels/zernio/ice-breakers.server");
               await eachWithin(ordered, budget, skipped, async (t) => {
+                // Ледоколы Instagram — только v3: у v4 своя пара не проверена (cron-parity).
+                if (t.settings.served_by !== "v2") return;
                 if (!t.settings.zernio?.accounts?.length) return;
                 try {
                   const r = await ensureIceBreakers(t);
@@ -381,7 +388,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   run: async () => {
                     const { syncZernioAccountsFor } =
                       await import("@/channels/zernio/health.server");
-                    results.zernio = await syncZernioAccountsFor(tenants);
+                    results.zernio = await syncZernioAccountsFor(here);
                   },
                 },
                 {
@@ -476,7 +483,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   id: "morning",
                   run: async () => {
                     const { runMorningBrief } = await import("@/app/operator/morning-brief.server");
-                    results.morning = await runMorningBrief(tenants);
+                    results.morning = await runMorningBrief(here);
                   },
                 },
               ];
@@ -492,14 +499,14 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Пробный период: одно напоминание за 3 дня и одно в последний день.
               try {
                 const { remindTrials } = await import("@/app/operator/trial-remind.server");
-                results.trials = await remindTrials(tenants);
+                results.trials = await remindTrials(here);
               } catch (e) {
                 results.trials = await tenantFailure("trial", e);
               }
               // Платящим: напоминание за 7, 3 и 1 день и в день окончания (воронка продлений).
               try {
                 const { runRenewals } = await import("@/app/operator/renewals.server");
-                results.renewals = await runRenewals(tenants);
+                results.renewals = await runRenewals(here);
               } catch (e) {
                 results.renewals = await tenantFailure("renewals", e);
               }
