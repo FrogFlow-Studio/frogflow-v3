@@ -97,7 +97,9 @@ export async function liveMethods(
 export type HandoverFacts = {
   pickup: boolean;
   delivery: boolean;
-  zones: { id: string; name: string }[];
+  /** Цена зоны — в домашней валюте продавца (`zoneCurrency`), как в v3. */
+  zones: { id: string; name: string; price?: number }[];
+  zoneCurrency?: string;
   /** Ближайшие рабочие даты, по возрастанию. */
   dates: string[];
   today: string;
@@ -243,6 +245,9 @@ export function buttonShop(
     zones: handover.zones.map((z) => ({
       id: z.id,
       label: { ru: z.name, kk: z.name, en: z.name, uz: z.name },
+      ...(z.price && z.price > 0 && handover.zoneCurrency
+        ? { feeMinor: Math.round(z.price * 100), currency: handover.zoneCurrency }
+        : {}),
     })),
     dates: handover.dates,
     minDate: handover.today,

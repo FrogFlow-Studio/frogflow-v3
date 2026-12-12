@@ -31,12 +31,27 @@ export type CheckoutDraft = {
 
 export type Choice = { id: string; label: Record<CardLang, string> };
 
+/**
+ * Зона доставки (119): цена в копейках и валюте, в которой её задал продавец.
+ * Плата прибавляется к заказу при оформлении (`set_fulfillment`).
+ */
+export type ZoneChoice = Choice & { feeMinor?: number; currency?: string };
+
+/** Подпись кнопки зоны: платная зона показывает цену. */
+export function zoneLabel(z: ZoneChoice, lang: CardLang): string {
+  const name = z.label[lang];
+  if (!z.feeMinor || z.feeMinor <= 0 || !z.currency) return name;
+  const units = z.feeMinor / 100;
+  const amount = Number.isInteger(units) ? String(units) : units.toFixed(2);
+  return `${name} · +${amount} ${z.currency}`;
+}
+
 export type CheckoutShop = {
   physical: boolean;
   flowers: boolean;
   countries: Choice[];
   payMethods: Choice[];
-  zones: Choice[];
+  zones: ZoneChoice[];
   dates: string[];
   minDate: string;
   /** Способы оплаты по стране (id страны → id способов). Нет записи — все способы. */
@@ -255,7 +270,7 @@ function buttonsOf(step: string, draft: CheckoutDraft, shop: CheckoutShop): Card
   }
   if (step === "zone") {
     return [
-      ...shop.zones.map((z) => ({ label: z.label[draft.lang ?? "ru"], data: `zone:${z.id}` })),
+      ...shop.zones.map((z) => ({ label: zoneLabel(z, draft.lang ?? "ru"), data: `zone:${z.id}` })),
       back,
     ];
   }

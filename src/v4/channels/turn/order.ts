@@ -182,6 +182,8 @@ export async function place(
       p_kind: draft.payMethod,
     });
   if (input.shop.physical && draft.date) {
+    // Плата за зону (119): цена в валюте продавца, в валюту заказа её переводит база.
+    const zone = draft.zone ? input.shop.zones.find((z) => z.id === draft.zone) : undefined;
     await db.call("set_fulfillment", {
       p_bot_id: input.botId,
       p_order_id: pressed.orderId,
@@ -192,6 +194,8 @@ export async function place(
         ? { urgency: draft.urgency, slot: draft.slot, note: draft.note || null }
         : null,
       p_phone: draft.phone,
+      p_zone_fee_minor: zone?.feeMinor ?? 0,
+      p_zone_fee_currency: zone?.currency ?? null,
     });
   }
   return orderFace(db, input.botId, input.channel, input.memory, input.shop.modules);
