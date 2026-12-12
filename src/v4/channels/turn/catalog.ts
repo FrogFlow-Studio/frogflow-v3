@@ -8,6 +8,7 @@ import { imagePath } from "@/core/catalog/image-url";
 import type { V4Db } from "../../core/db";
 import { listProducts, productStock } from "../../core/platform";
 import { createOffer, peekOffer } from "../../seller/offers";
+import { cartProductIds, markCartOffered, readCart } from "../../core/cart/cart";
 import { productLinks, type RelatedProduct } from "../../seller/product-links";
 import { localTitles } from "../../seller/product-texts";
 import {
@@ -69,10 +70,16 @@ export async function catalog(
     products.map((p) => p.id),
     lang,
   );
+  // Общая корзина с Mini App (115) — только в Telegram: Mini App есть только там.
+  const basket =
+    channel === "telegram" && memory.buyerId
+      ? (await readCart(db, botId, memory.buyerId)).lines.reduce((n, l) => n + l.qty, 0)
+      : 0;
   const card = catalogCard({
     items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
     page,
     lang: lang ?? "ru",
+    ...(basket > 0 ? { basket } : {}),
   });
   const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
   const head = notice ? OFFER_GONE[notice][key] : "";
@@ -392,6 +399,27 @@ export async function ownedGuard(
     text: OWNED[hit.state][langKey(memory)].replace("{no}", String(hit.no)),
     buttons: [],
   });
+}
+
+/**
+ * «Корзина (N)» в чате (115): то, что покупатель собрал в Mini App, одним
+ * предложением с итогом и «Купить». Предложение помечается в корзине: его
+ * оплата корзину очистит, а Mini App до тех пор видит те же товары.
+ */
+export async function basketTurn(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const cart = await readCart(db, input.botId, buyerId);
+  const ids = cartProductIds(cart.lines);
+  if (ids.length === 0) return catalog(db, input.botId, input.channel, memory);
+  const before = memory.offerId;
+  const shown = await offerOf(db, input, memory, ids);
+  if (memory.offerId && memory.offerId !== before)
+    await markCartOffered(db, input.botId, buyerId, cart.rev, memory.offerId);
+  return shown;
 }
 
 /** Одно предложение на эти товары: карточка корзины с итогом. */

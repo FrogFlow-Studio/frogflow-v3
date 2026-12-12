@@ -373,7 +373,7 @@ async function starsUpdate(
       ok = await preCheckoutOk(db(botId), botId, q, v4StarsFor(ctx));
     } catch (e) {
       // Сбой чтения — отказ: списать звёзды по заказу, который не прочитали, нельзя.
-      reportError(e, { where: "v4:stars:pre-checkout", botId });
+      await reportError(e, { where: "v4:stars:pre-checkout", botId });
     }
     if (api)
       await api.call(

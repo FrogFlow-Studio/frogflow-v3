@@ -16,6 +16,8 @@ export const BACK: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Or
 export const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
 export const HUMAN: L = { ru: "Человек", kk: "Адам", en: "Person", uz: "Odam" };
 export const CATALOG: L = { ru: "Каталог", kk: "Каталог", en: "Catalog", uz: "Katalog" };
+/** Общая корзина чата и Mini App (115). */
+export const BASKET: L = { ru: "Корзина", kk: "Себет", en: "Cart", uz: "Savat" };
 export const PAID: L = { ru: "Оплачено", kk: "Төленді", en: "Paid", uz: "To'landi" };
 export const UNPAID: L = { ru: "Не оплачено", kk: "Төленбеген", en: "Unpaid", uz: "To'lanmagan" };
 export const DEPOSIT: L = {
