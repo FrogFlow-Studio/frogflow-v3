@@ -2,6 +2,7 @@ import type { V4Db } from "../core/db";
 import { claimInbound } from "../core/depth";
 import { touchBuyer } from "../core/platform";
 import { createOffer, peekOffer, pressBuy } from "../seller/offers";
+import { cartProductIds, clearCartAfterOrder, readCart } from "../core/cart/cart";
 
 /**
  * Покупка из Mini App. Покупатель тот же, что в чате Telegram: канал telegram
@@ -57,6 +58,9 @@ export async function buyInShop(
       ...now,
     });
     let offerId = input.offerId?.toUpperCase();
+    // Общая корзина (115): заказ собран ровно из неё — после заказа она пустеет.
+    const cart = await readCart(db, input.botId, buyerId);
+    const fromCart = cart.lines.length > 0 && sameBag(cartProductIds(cart.lines), ids);
     if (offerId) {
       const seen = await peekOffer(db, { botId: input.botId, buyerId, offerId, ...now });
       if (!seen.ok || !sameBag(seen.productIds, ids)) {
@@ -79,6 +83,8 @@ export async function buyInShop(
     }
     const pressed = await pressBuy(db, { botId: input.botId, buyerId, offerId, ...now });
     if (pressed.kind === "order") {
+      if (fromCart && !pressed.reused)
+        await clearCartAfterOrder(db, input.botId, buyerId, { rev: cart.rev });
       return { ok: true, orderId: pressed.orderId, no: pressed.orderNo, reused: pressed.reused };
     }
     await release(db, input.botId, input.claimId);

@@ -4,13 +4,18 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { mergeCartLines } from "./cart-merge";
 import { captureLaunchParams, pickInitData } from "./tg-init-data";
 
-/** Корзина витрины: в браузере покупателя, по магазину. Сервер её не видит до оформления. */
+/**
+ * Корзина витрины: в браузере покупателя, по магазину. В Mini App магазина на v4
+ * она общая с чатом (115): та же строка в базе, кнопка «Корзина» в чате видит те же
+ * товары, второе устройство — тоже. Запись условная по версии: другое окно не затирается.
+ */
 export type CartLine = {
   productId: string;
   variantId: string | null;
@@ -39,15 +44,12 @@ const Ctx = createContext<CartApi | null>(null);
 export function CartProvider({ slug, children }: { slug: string; children: ReactNode }) {
   const key = `ff-cart-${slug}`;
   const [lines, setLines] = useState<CartLine[]>([]);
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw) setLines(JSON.parse(raw) as CartLine[]);
-    } catch {
-      /* пусто */
-    }
-  }, [key]);
-  const persist = useCallback(
+  const wa = useTelegramWebApp();
+  /** Версия общей корзины; null — корзина только в браузере. */
+  const shared = useRef<number | null>(null);
+  /** Записи по очереди: каждая со свежей версией предыдущей. */
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const keep = useCallback(
     (next: CartLine[]) => {
       setLines(next);
       try {
@@ -57,6 +59,70 @@ export function CartProvider({ slug, children }: { slug: string; children: React
       }
     },
     [key],
+  );
+  const push = useCallback(
+    (next: CartLine[], initData: string) => {
+      queue.current = queue.current.then(async () => {
+        const rev = shared.current;
+        if (rev === null) return;
+        try {
+          const { storeCartSaveFn } = await import("./shop-order.functions");
+          const r = await storeCartSaveFn({ data: { slug, initData, lines: next, rev } });
+          if (!r.shared) shared.current = null;
+          else if (r.saved) shared.current = r.rev;
+          else {
+            // Корзину поменяли в другом окне или в чате: показываем её, свою не навязываем.
+            shared.current = r.rev;
+            keep(r.lines as CartLine[]);
+          }
+        } catch {
+          /* сеть: корзина в браузере остаётся, следующая запись попробует снова */
+        }
+      });
+    },
+    [slug, keep],
+  );
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) setLines(JSON.parse(raw) as CartLine[]);
+    } catch {
+      /* пусто */
+    }
+  }, [key]);
+  const initData = wa?.initData ?? "";
+  useEffect(() => {
+    if (!initData) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const { storeCartFn } = await import("./shop-order.functions");
+        const r = await storeCartFn({ data: { slug, initData } });
+        if (!alive || !r.shared) return;
+        shared.current = r.rev;
+        let local: CartLine[] = [];
+        try {
+          local = JSON.parse(localStorage.getItem(key) ?? "[]") as CartLine[];
+        } catch {
+          local = [];
+        }
+        // Общей корзины ещё не было — кладём в неё то, что собрано в этом браузере.
+        if (r.rev === 0 && local.length) push(local, initData);
+        else keep(r.lines as CartLine[]);
+      } catch {
+        /* магазин не на v4 или сеть: корзина в браузере */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [initData, slug, key, keep, push]);
+  const persist = useCallback(
+    (next: CartLine[]) => {
+      keep(next);
+      if (initData && shared.current !== null) push(next, initData);
+    },
+    [keep, push, initData],
   );
   const api = useMemo<CartApi>(() => {
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);

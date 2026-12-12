@@ -8,6 +8,7 @@ import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from ".
 import { applyGift } from "../../seller/gifts";
 import { trackingOf } from "../../core/tracking";
 import { pressBuy } from "../../seller/offers";
+import { clearCartAfterOrder, markCartOffered, readCart } from "../../core/cart/cart";
 import { orderCard, productCard, type CardChannel, type OrderPay } from "../card";
 import { OFFER_RENEWED, offerGoneKey } from "../words";
 import { type CheckoutShop } from "../checkout-card";
@@ -129,6 +130,10 @@ export async function place(
   });
   const pressed = await pressBuy(db, { botId: input.botId, buyerId, offerId });
   if (pressed.kind === "new_offer") {
+    // Предложение из «Корзины» обновилось (цена, срок): корзина ждёт новое.
+    const cart = await readCart(db, input.botId, buyerId);
+    if (cart.offerId === offerId.toUpperCase())
+      await markCartOffered(db, input.botId, buyerId, cart.rev, pressed.offer.offerId);
     input.memory.offerId = pressed.offer.offerId;
     input.memory.orderId = null;
     const item = pressed.offer.items[0];
@@ -165,6 +170,8 @@ export async function place(
       offerGoneKey(pressed.reason),
     );
   input.memory.orderId = pressed.orderId;
+  // Заказ из «Корзины» (115): корзина Mini App пустеет, другое предложение её не трогает.
+  if (!pressed.reused) await clearCartAfterOrder(db, input.botId, buyerId, { offerId });
   input.memory.askReceipt = false;
   input.memory.askPromo = false;
   const draft = input.memory.draft;

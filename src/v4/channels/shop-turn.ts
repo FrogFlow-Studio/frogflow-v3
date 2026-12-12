@@ -33,7 +33,7 @@ import {
   langKey,
   keepProof,
 } from "./turn/common";
-import { catalog, openProduct, offerHead, ownedGuard } from "./turn/catalog";
+import { basketTurn, catalog, openProduct, offerHead, ownedGuard } from "./turn/catalog";
 import { orderFace, place, payLinkFor } from "./turn/order";
 import { lessonsTurn, startPayload, blockedTurn } from "./turn/entry";
 
@@ -230,6 +230,9 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
       productId: data.slice(5),
       ...(input.appUrl ? { appUrl: input.appUrl } : {}),
     });
+  }
+  if (data === "basket") {
+    return basketTurn(db, { ...input, ...(input.appUrl ? { appUrl: input.appUrl } : {}) }, memory);
   }
   if (data === "cart" || (data === "back" && memory.orderId)) {
     return catalog(db, input.botId, input.channel, memory);

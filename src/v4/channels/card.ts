@@ -6,7 +6,18 @@
 
 import type { PromoRefusal } from "../core/promo";
 import { trackingLines, type Tracking } from "../core/tracking";
-import { BACK, BUY, CARD_TEXTS, CATALOG, DEPOSIT, HUMAN, OPEN, PAID, UNPAID } from "./buyer-texts";
+import {
+  BACK,
+  BASKET,
+  BUY,
+  CARD_TEXTS,
+  CATALOG,
+  DEPOSIT,
+  HUMAN,
+  OPEN,
+  PAID,
+  UNPAID,
+} from "./buyer-texts";
 
 const {
   TOTAL,
@@ -219,6 +230,8 @@ export function catalogCard(input: {
   lang?: string;
   /** Подсказка «напишите номера»: номера совпадают с каталогом магазина; у выдачи поиска — нет. */
   many?: boolean;
+  /** Товаров в общей корзине (115): кнопка «Корзина (N)». */
+  basket?: number;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const pages = catalogPages(input.items.length);
@@ -231,6 +244,8 @@ export function catalogCard(input: {
   }));
   if (page > 0) buttons.push({ label: BACK[l], data: `nav:${page - 1}` });
   if (page + 1 < pages) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
+  if (input.basket && input.basket > 0)
+    buttons.push({ label: `${BASKET[l]} (${input.basket})`, data: "basket" });
   const lines = [
     `${page + 1}/${pages}`,
     ...(onPage.length ? onPage.map((it, i) => `${from + i + 1}. ${it.title}`) : ["—"]),

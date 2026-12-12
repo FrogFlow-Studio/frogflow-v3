@@ -14,6 +14,8 @@ export const MINI_APP_BUDGETS = {
   orders: { limit: 20, windowMs: 60_000 },
   /** Дописка в обращение: своя корзина, чтобы переписка не съедала лимит оформления. */
   ticket: { limit: 10, windowMs: 60_000 },
+  /** Общая корзина магазина v4 (115): чтение и запись на каждое изменение. */
+  cart: { limit: 60, windowMs: 60_000 },
 } as const satisfies Record<string, Budget>;
 
 /**

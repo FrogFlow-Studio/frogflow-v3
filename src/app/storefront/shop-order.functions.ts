@@ -126,6 +126,82 @@ export const storeOfferPeekFn = createServerFn({ method: "POST" })
     }
   });
 
+const cartLine = z.object({
+  productId: z.string().uuid(),
+  variantId: z.string().uuid().nullable(),
+  name: z.string().max(200),
+  price: z.number().min(0).max(1e9),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  image: z.string().max(500).nullable(),
+  qty: z.number().int().min(1).max(99),
+  kind: z.enum(["digital", "physical"]),
+});
+
+/**
+ * Общая корзина Mini App и чата для магазина на v4 (115). Покупатель — по initData.
+ * Магазин не на v4 или подпись не сошлась — { shared: false }: корзина остаётся в браузере.
+ */
+async function cartBuyer(s: string, initData: string) {
+  const ctx = await miniCtx(s);
+  if (laneOf(ctx.tenant.settings.served_by) !== "v4") return null;
+  const { validateInitData } = await import("@/core/storefront/init-data");
+  const v = validateInitData(initData, ctx.secrets.telegramToken());
+  if (!v.ok) return null;
+  const { takeMiniApp } = await import("@/core/storefront/rate-limit");
+  if (!(await takeMiniApp(ctx, v.user.id, "cart"))) return null;
+  const db = await v4(ctx);
+  const { touchBuyer } = await import("@/v4/core/platform");
+  const buyerId = await touchBuyer(db, {
+    botId: ctx.tenant.id,
+    channel: "telegram",
+    externalId: String(v.user.id),
+    country: null,
+  });
+  return { db, botId: ctx.tenant.id, buyerId };
+}
+
+export const storeCartFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ slug, initData: z.string().min(1).max(8000) }).parse(d))
+  .handler(async ({ data }) => {
+    try {
+      const b = await cartBuyer(data.slug, data.initData);
+      if (!b) return { shared: false as const };
+      const { readCart } = await import("@/v4/core/cart/cart");
+      const cart = await readCart(b.db, b.botId, b.buyerId);
+      return { shared: true as const, lines: cart.lines, rev: cart.rev };
+    } catch (e) {
+      if (e instanceof Error && SCHEMA.test(e.message)) return { shared: false as const };
+      throw e;
+    }
+  });
+
+/** Записать корзину целиком, если её не меняли с rev. Меняли — свежая корзина в ответе. */
+export const storeCartSaveFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        slug,
+        initData: z.string().min(1).max(8000),
+        lines: z.array(cartLine).max(10),
+        rev: z.number().int().min(0),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const b = await cartBuyer(data.slug, data.initData);
+      if (!b) return { shared: false as const };
+      const { readCart, saveCart } = await import("@/v4/core/cart/cart");
+      const rev = await saveCart(b.db, b.botId, b.buyerId, data.lines, data.rev);
+      if (rev !== null) return { shared: true as const, saved: true as const, rev };
+      const fresh = await readCart(b.db, b.botId, b.buyerId);
+      return { shared: true as const, saved: false as const, lines: fresh.lines, rev: fresh.rev };
+    } catch (e) {
+      if (e instanceof Error && SCHEMA.test(e.message)) return { shared: false as const };
+      throw e;
+    }
+  });
+
 /** Оформить корзину Mini App в книгу v4. */
 export const shopOrderFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
