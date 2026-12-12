@@ -2317,7 +2317,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
     run: async () => ({ ok: false, reason: "use_panel" }),
   },
   {
-    name: "issue_invoice",
+    name: "issue_pay_request",
     description:
       "Выставить счёт в чат покупателя: сумма и кнопка «Оплатить». Товар этим не отправляется.",
     input: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"] },

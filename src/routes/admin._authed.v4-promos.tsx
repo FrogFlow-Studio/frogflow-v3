@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { v4IssueGiftFn } from "@/app/admin/v4-gifts.functions";
 import { v4CreatePromoFn, v4PromosFn, v4TogglePromoFn } from "@/app/admin/v4-promos.functions";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, PageTitle, useAction } from "@/app/ui";
@@ -10,6 +11,7 @@ import { panelT } from "@/v4/screens/panel-texts";
 /**
  * «Промокоды (v4)» (047): список кодов с использованиями, новый код, выключить.
  * Покупатель вводит код на карточке заказа в чате, пока заказ не оплачен.
+ * С модулем сертификатов — выпуск подарочного сертификата (18.9): код гасится в чате.
  */
 export const Route = createFileRoute("/admin/_authed/v4-promos")({
   beforeLoad: ({ context }) => {
@@ -34,6 +36,7 @@ function V4PromosPage() {
       ) : (
         <>
           {canEdit(shop.role) ? <NewPromo /> : null}
+          {canEdit(shop.role) && shop.modules.gift_certificates ? <NewGift /> : null}
           <Card title={t("promosLink")}>
             {view.rows.length === 0 ? (
               <Empty>{t("promoNone")}</Empty>
@@ -149,6 +152,78 @@ function NewPromo() {
           </label>
           <button type="submit" className="btn-primary" disabled={act.busy}>
             {t("promoCreate")}
+          </button>
+          {note ? <span className="text-muted">{note}</span> : null}
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function NewGift() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const [code, setCode] = useState("");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("KZT");
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const face = Math.round(Number(amount.replace(",", ".")) * 100);
+    const r = await v4IssueGiftFn({
+      data: { code, faceMinor: face, currency: currency.trim().toUpperCase(), buyerId: null },
+    });
+    if (!r.ok) setNote(t("giftNotV4"));
+    else if (!r.id) setNote(t("promoTaken"));
+    else {
+      setNote(t("giftIssued"));
+      setCode("");
+      setAmount("");
+    }
+  });
+  return (
+    <div className="mb-4">
+      <Card title={t("giftTitle")}>
+        <p className="mb-2 text-sm text-muted">{t("giftHint")}</p>
+        <form
+          className="flex flex-wrap items-end gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act.run().catch(() => setNote(t("giftBad")));
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            {t("promoCode")}
+            <input
+              className="input w-36"
+              value={code}
+              required
+              minLength={3}
+              maxLength={32}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("giftAmount")}
+            <input
+              className="input w-28"
+              inputMode="decimal"
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("giftCurrency")}
+            <input
+              className="input w-20"
+              required
+              maxLength={3}
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            />
+          </label>
+          <button type="submit" className="btn-primary" disabled={act.busy}>
+            {t("giftIssue")}
           </button>
           {note ? <span className="text-muted">{note}</span> : null}
         </form>

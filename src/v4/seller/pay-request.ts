@@ -10,6 +10,11 @@ import { PAID } from "../channels/buyer-texts";
  * Счёт в чат (среда): карточка с суммой и «Оплатить». Это не «отправить товар».
  * Отметка до отправки, ключ — заказ и чат. Повтор и обрыв вторую карточку не шлют.
  * «Оплачено» пишется только после строки книги.
+ *
+ * Имя — «запрос оплаты» (pay request), не «счёт»: счёт платформы продавцу —
+ * `v4.invoices` в `platform.ts`, другие таблицы и другие деньги (18.8).
+ * Канал отметки в `claim_inbound` остаётся "invoice", чтобы прежние отметки
+ * не дали второй карточки.
  */
 type L = Record<CardLang, string>;
 const TITLE: L = {
@@ -23,7 +28,7 @@ const PAY: L = { ru: "Оплатить", kk: "Төлеу", en: "Pay", uz: "To'la
 const langOf = (lang?: string): CardLang =>
   lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
 
-export function invoiceCard(input: {
+export function payRequestCard(input: {
   amountMinor: number;
   currency: string;
   orderId: string;
@@ -38,7 +43,7 @@ export function invoiceCard(input: {
   };
 }
 
-export function paidInvoiceCard(input: {
+export function paidPayRequestCard(input: {
   amountMinor: number;
   currency: string;
   lang?: string;
@@ -48,9 +53,9 @@ export function paidInvoiceCard(input: {
   return { screen: "order", text: `${PAID[l]}\n${money}`, buttons: [] };
 }
 
-export type InvoicePost = (card: ShopCard) => Promise<SendOutcome>;
+export type PayRequestPost = (card: ShopCard) => Promise<SendOutcome>;
 
-export async function issueChatInvoice(
+export async function issuePayRequest(
   db: V4Db,
   input: {
     botId: string;
@@ -61,7 +66,7 @@ export async function issueChatInvoice(
     lang?: string;
     servedBy?: string | null;
   },
-  post: InvoicePost,
+  post: PayRequestPost,
 ): Promise<
   { ok: true; sent: boolean; repeat: boolean } | { ok: false; code: "not_v4" | "bad_input" }
 > {
@@ -76,7 +81,7 @@ export async function issueChatInvoice(
   )[0]?.claim_inbound;
   if (claimed !== true) return { ok: true, sent: false, repeat: true };
   const outcome = await post(
-    invoiceCard({
+    payRequestCard({
       amountMinor: input.amountMinor,
       currency: input.currency,
       orderId: input.orderId,
@@ -95,7 +100,7 @@ export async function issueChatInvoice(
 }
 
 /** Книга раньше слова «оплачено». Тот же номер платежа — одна строка. */
-export async function payChatInvoice(
+export async function settlePayRequest(
   db: V4Db,
   input: {
     botId: string;
@@ -121,7 +126,7 @@ export async function payChatInvoice(
   return {
     ok: true,
     entryId: paid.value.entryId,
-    card: paidInvoiceCard({
+    card: paidPayRequestCard({
       amountMinor: input.amountMinor,
       currency: input.currency,
       ...(input.lang ? { lang: input.lang } : {}),
