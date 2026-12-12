@@ -57,7 +57,12 @@ function minorOf(raw: string): number | null {
   return Math.round(n * 100);
 }
 
-/** Товары v4: создать, править, склад и уроки клуба (страница «Каталог (v4)»). */
+/** Уроки и потоки — у клуба и у товара-файла (курс с вечным доступом, 117), не у вещи. */
+function hasLessons(p: ListedProduct): boolean {
+  return p.kind === "club" || (p.kind === "file" && !p.physical);
+}
+
+/** Товары v4: создать, править, склад и уроки курсов (страница «Каталог (v4)»). */
 export function V4ProductDesk({
   products,
   lessons,
@@ -255,10 +260,10 @@ export function V4ProductDesk({
           <p className="text-sm text-muted">{t("stockOff")}</p>
         )
       ) : null}
-      {current?.kind === "club" && (part === "all" || part === "courses") ? (
+      {current && hasLessons(current) && (part === "all" || part === "courses") ? (
         <StreamsBox key={`s-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
-      {current?.kind === "club" && (part === "all" || part === "courses") ? (
+      {current && hasLessons(current) && (part === "all" || part === "courses") ? (
         <LessonBox
           lang={lang}
           productId={current.id}

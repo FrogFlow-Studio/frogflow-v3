@@ -8,6 +8,10 @@ import type { HistoryChannel, V3Snapshot } from "./plan";
 import type { ShopSnapshot, V3Promo } from "./shop-carry";
 import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
 import { DELIVERABLE_STATUSES } from "@/core/orders/order-model";
+import { COURSE_KEY_PREFIX, parseCourse } from "@/core/courses/course";
+import { RUN_KEY_PREFIX, parseRun } from "@/core/courses/run.server";
+import { selectIn } from "@/core/courses/db.server";
+import { planCourseCarry, type CourseCarry, type V3CourseRun } from "./course-carry";
 
 /**
  * Снимок v3 для переноса (Спецификация, раздел 3): анкета и знания
@@ -199,7 +203,9 @@ export async function readV3Promos(ctx: Pick<TenantContext, "db">): Promise<V3Pr
  * только в отчёт: в v4 их нет.
  * Каждая ошибка чтения — сбой, а не «пусто».
  */
-export async function readV3Shop(ctx: Pick<TenantContext, "db">): Promise<ShopSnapshot> {
+export async function readV3Shop(
+  ctx: Pick<TenantContext, "db"> & { timezone?: string },
+): Promise<ShopSnapshot> {
   const open = await pageAll<{ id: number | string }>(
     (from, to) =>
       ctx.db
@@ -254,12 +260,14 @@ export async function readV3Shop(ctx: Pick<TenantContext, "db">): Promise<ShopSn
         .range(from, to),
     "перенос v3: зоны доставки",
   );
+  const courses = await readV3Courses(ctx, ctx.timezone ?? "UTC");
   return {
     openOrders: open.map((o) => ({ id: String(o.id) })),
     stock: stock.map((p) => ({ productId: p.id, onHand: Math.max(0, p.stock_quantity ?? 0) })),
     discounts: [],
     promos,
     students: [],
+    courses,
     vip,
     broadcasts: queued.map((b) => ({ id: b.id })),
     cabinetFiles: [],
@@ -282,4 +290,66 @@ export function historyChannelOf(
     return { channel, externalId: m[2]! };
   }
   return telegramId > 0 ? { channel: "telegram", externalId: String(telegramId) } : null;
+}
+
+const COURSE_KEY = new RegExp(`^${COURSE_KEY_PREFIX}([0-9a-f-]{36})$`, "i");
+const RUN_KEY = new RegExp(`^${RUN_KEY_PREFIX}(.+)$`);
+
+/**
+ * Курсы v3 с уроками (разбор 17.10): курс — `app_settings.course_<товар>`, прохождение
+ * покупки — `course_run_<позиция заказа>`. Позиция связывает прохождение с курсом
+ * (order_items.product_id). Курс без уроков не переносится. Ошибка чтения — сбой.
+ */
+export async function readV3Courses(
+  ctx: Pick<TenantContext, "db">,
+  tz: string,
+): Promise<CourseCarry[]> {
+  const rows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${COURSE_KEY_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: курсы",
+  );
+  const courses = new Map<string, ReturnType<typeof parseCourse>>();
+  const runs = new Map<string, string[]>();
+  for (const r of rows) {
+    const run = RUN_KEY.exec(r.key);
+    if (run) {
+      const parsed = parseRun(r.value);
+      if (parsed && parsed.done.length > 0) runs.set(run[1]!, parsed.done);
+      continue;
+    }
+    const c = COURSE_KEY.exec(r.key);
+    if (!c) continue;
+    const course = parseCourse(r.value);
+    if (course.lessons.length > 0) courses.set(c[1]!.toLowerCase(), course);
+  }
+  if (courses.size === 0) return [];
+  const items = await selectIn<{ id: number | string; product_id: string | null }>(
+    "перенос v3: позиции курсов",
+    [...runs.keys()],
+    (chunk) => ctx.db.from("order_items").select("id, product_id").in("id", chunk.map(String)),
+  );
+  const byCourse = new Map<string, V3CourseRun[]>();
+  for (const it of items) {
+    const pid = it.product_id?.toLowerCase();
+    const done = runs.get(String(it.id));
+    if (!pid || !done || !courses.has(pid)) continue;
+    byCourse.set(pid, [...(byCourse.get(pid) ?? []), { item: String(it.id), done }]);
+  }
+  const names = await selectIn<{ id: string; name: string | null }>(
+    "перенос v3: названия курсов",
+    [...courses.keys()],
+    (chunk) => ctx.db.from("products").select("id, name").in("id", chunk.map(String)),
+  );
+  const nameOf = new Map(names.map((n) => [n.id.toLowerCase(), n.name?.trim() || n.id]));
+  return [...courses.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, course]) =>
+      planCourseCarry(id, nameOf.get(id) ?? id, course, byCourse.get(id) ?? [], tz),
+    );
 }

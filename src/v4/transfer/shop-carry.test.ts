@@ -24,13 +24,14 @@ describe("вторая опись переноса", () => {
       discounts: [],
       promos: [],
       students: [],
+      courses: [],
       vip: [],
       broadcasts: [],
       cabinetFiles: [],
       deliveryZones: [],
     };
     const lines = planShopCarry(empty);
-    expect(new Set(lines.map((l) => l.area)).size).toBe(9);
+    expect(new Set(lines.map((l) => l.area)).size).toBe(10);
     expect(lines.every((l) => l.action === "check")).toBe(true);
     expect(lines.find((l) => l.area === "orders")!.reason).toContain("оплат");
     expect(lines.find((l) => l.area === "broadcasts")!.reason).toContain("очеред");
@@ -87,6 +88,7 @@ describe("вторая опись переноса", () => {
         { buyerId, lessonId: lesson.value },
         { buyerId: stranger, lessonId: lesson.value },
       ],
+      courses: [],
       vip: [{ chatId: "-100", count: 12 }],
       broadcasts: [{ id: "bcast-1" }],
       cabinetFiles: [{ id: "file-1" }],
@@ -167,6 +169,7 @@ describe("вторая опись переноса", () => {
         promo({ code: "ЛЕТО 2026" }),
       ],
       students: [],
+      courses: [],
       vip: [],
       broadcasts: [],
       cabinetFiles: [],
