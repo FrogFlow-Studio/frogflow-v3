@@ -1,13 +1,15 @@
 import { serverFailure } from "@/lib/server-failure";
 import type { ModuleKey } from "@/core/modules/registry";
 import type { TelegramApi } from "@/channels/telegram/api";
-import type { sendInboxMessage } from "@/channels/zernio/api.server";
+import { sendInboxMessage, type SendResult } from "@/channels/zernio/api.server";
 import type { DeliveryChannel } from "../core/access/access";
 import { openCase, tick, type QueuedNotification, type SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import {
+  accountsFor,
   postTelegramCard,
   postZernioCard,
+  sendThroughAccounts,
   v4BuyerSender,
   v4SellerTarget,
 } from "../channels/senders.server";
@@ -58,6 +60,8 @@ export type V4Shop = {
   telegram: TelegramApi | null;
   /** Единственный аккаунт Zernio на площадке (если у покупателя свой не записан). */
   zernio: { instagram: string | null; whatsapp: string | null };
+  /** Все действующие аккаунты площадки: пробуем по очереди, если единственного нет (5.11). */
+  zernioAll?: { instagram: readonly string[]; whatsapp: readonly string[] };
   sellerChatIds: readonly string[];
   sellerLang: SellerLang;
   /**
@@ -123,10 +127,24 @@ export type V4CronDeps = {
 const LANGS = ["ru", "kk", "en", "uz"] as const;
 const langOf = (v: unknown): SellerLang => LANGS.find((l) => l === v) ?? "ru";
 
+/** Запомнить угаданный аккаунт Zernio у покупателя: дальше пишем сразу через него. */
+function rememberAccount(db: V4Db, botId: string) {
+  return (channel: "instagram" | "whatsapp", externalId: string, accountId: string) =>
+    db.call("remember_conversation", {
+      p_bot_id: botId,
+      p_channel: channel,
+      p_external_id: externalId,
+      p_conversation_id: "",
+      p_account_id: accountId,
+    });
+}
+
 function senderOf(shop: V4Shop, deps: V4CronDeps) {
   return v4BuyerSender({
     telegram: shop.telegram,
     zernioAccount: shop.zernio,
+    ...(shop.zernioAll ? { zernioAccounts: shop.zernioAll } : {}),
+    remember: rememberAccount(deps.db, shop.botId),
     sendInbox: deps.sendInbox,
   });
 }
@@ -136,7 +154,7 @@ function senderOf(shop: V4Shop, deps: V4CronDeps) {
  * через Zernio в переписку покупателя (её аккаунт, иначе единственный аккаунт
  * магазина на площадке). Магазины грузятся один раз и только если пауза подошла.
  */
-export function waitPoster(deps: Pick<V4CronDeps, "shops" | "sendInbox">): WaitPost {
+export function waitPoster(deps: Pick<V4CronDeps, "shops" | "sendInbox" | "db">): WaitPost {
   let loaded: Promise<Map<string, V4Shop>> | null = null;
   const shopOf = async (botId: string) => {
     loaded ??= deps.shops().then((list) => new Map(list.map((s) => [s.botId, s])));
@@ -149,15 +167,25 @@ export function waitPoster(deps: Pick<V4CronDeps, "shops" | "sendInbox">): WaitP
       if (!shop.telegram) return "failed";
       return (await postTelegramCard(shop.telegram, { ...card, chatId })).outcome;
     }
-    const account = address.accountId ?? shop.zernio[channel];
-    if (!account || !address.conversationId) return "failed";
-    return (
-      await postZernioCard(
-        { conversationId: address.conversationId, accountId: account, channel },
-        card,
-        deps.sendInbox,
-      )
-    ).outcome;
+    const conversationId = address.conversationId;
+    const pick = accountsFor(address.accountId, shop.zernio[channel], shop.zernioAll?.[channel]);
+    if (!pick.ids.length || !conversationId) return "failed";
+    const done = await sendThroughAccounts(
+      pick,
+      async (accountId) => {
+        // Ответ Zernio нужен, чтобы отличить «не тот аккаунт» от прочих отказов.
+        let raw: SendResult | null = null;
+        const inner = deps.sendInbox ?? sendInboxMessage;
+        const r = await postZernioCard(
+          { conversationId, accountId, channel },
+          card,
+          async (...args) => (raw = await inner(...args)),
+        );
+        return { result: r, raw };
+      },
+      (accountId) => rememberAccount(deps.db, botId)(channel, chatId, accountId),
+    );
+    return done?.outcome ?? "failed";
   };
 }
 

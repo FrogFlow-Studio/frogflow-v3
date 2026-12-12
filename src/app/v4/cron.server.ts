@@ -11,7 +11,7 @@ import { tenantContext, tenantDirectory } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { startWhatsAppConversation } from "@/channels/zernio/api.server";
 import { parseNotifyTemplate, templateParam } from "@/channels/zernio/outbox.server";
-import { soleZernioAccount, zernioOutcome } from "@/v4/channels/senders.server";
+import { soleZernioAccount, zernioAccountsOf, zernioOutcome } from "@/v4/channels/senders.server";
 import { postgrestV4Db, type V4Db } from "@/v4/core/db";
 import {
   runV4Cron,
@@ -53,6 +53,10 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
     zernio: {
       instagram: soleZernioAccount(t.settings.zernio, "instagram"),
       whatsapp: soleZernioAccount(t.settings.zernio, "whatsapp"),
+    },
+    zernioAll: {
+      instagram: zernioAccountsOf(t.settings.zernio, "instagram"),
+      whatsapp: zernioAccountsOf(t.settings.zernio, "whatsapp"),
     },
     sellerChatIds: sellerIds(st.admin_chat_id, t.ownerTelegramId),
     sellerLang: locale,

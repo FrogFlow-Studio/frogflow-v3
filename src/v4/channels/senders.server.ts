@@ -120,15 +120,79 @@ export function zernioOutcome(r: SendResult): SendOutcome {
 
 export type SendInbox = typeof sendInboxMessage;
 
+/** Сколько аккаунтов площадки пробуем, когда аккаунт покупателя не записан. */
+export const MAX_ACCOUNT_GUESS = 3;
+
+/**
+ * Отказ Zernio без кода Meta (400/403/404): переписка не этого аккаунта.
+ * Только тогда пробуем следующий аккаунт: лимит, окно 24 часа, недоступный
+ * получатель и «могло дойти» на другом аккаунте не изменятся.
+ */
+function wrongAccount(r: SendResult): boolean {
+  const f = r.ok ? null : r.failure;
+  return (
+    !!f &&
+    f.platformCode === undefined &&
+    f.status !== null &&
+    [400, 403, 404].includes(f.status) &&
+    classifyZernioFailure(f) === "permanent"
+  );
+}
+
+/**
+ * Через какие аккаунты писать в переписку: записанный у покупателя; иначе
+ * единственный на площадке; иначе до MAX_ACCOUNT_GUESS действующих (5.11 —
+ * у магазина два Instagram, а покупатель перенесён из v3 без аккаунта).
+ */
+export function accountsFor(
+  recorded: string | null,
+  sole: string | null | undefined,
+  all: readonly string[] | undefined,
+): { ids: string[]; guessed: boolean } {
+  if (recorded) return { ids: [recorded], guessed: false };
+  if (sole) return { ids: [sole], guessed: true };
+  return { ids: [...new Set(all ?? [])].slice(0, MAX_ACCOUNT_GUESS), guessed: true };
+}
+
+/**
+ * Пробует аккаунты по очереди: следующий — только при отказе «не тот аккаунт»
+ * (wrongAccount); «могло дойти» не повторяет. Удачный угаданный аккаунт
+ * запоминается у покупателя (remember), чтобы дальше писать сразу через него.
+ */
+export async function sendThroughAccounts<T extends { outcome: SendOutcome }>(
+  pick: { ids: string[]; guessed: boolean },
+  attempt: (accountId: string) => Promise<{ result: T; raw: SendResult | null }>,
+  remember?: (accountId: string) => Promise<unknown>,
+): Promise<T | null> {
+  let last: T | null = null;
+  for (const id of pick.ids) {
+    const { result, raw } = await attempt(id);
+    last = result;
+    if (result.outcome === "sent" && pick.guessed && remember)
+      await remember(id).catch(() => undefined); // не записали — в следующий раз угадаем снова
+    if (result.outcome !== "failed" || !pick.guessed || !raw || !wrongAccount(raw)) return result;
+  }
+  return last;
+}
+
 /**
  * Отправитель покупателю: Telegram — ботом магазина, Instagram и WhatsApp —
  * через Zernio, с того аккаунта магазина, куда покупатель писал; если он не
- * записан — с единственного аккаунта магазина на этой площадке.
+ * записан — с единственного аккаунта площадки, а при нескольких — по очереди
+ * (sendThroughAccounts), удачный запоминается.
  */
 export function v4BuyerSender(deps: {
   telegram: TelegramApi | null;
   /** Единственный аккаунт магазина на площадке; null — нет или их несколько. */
   zernioAccount: { instagram?: string | null; whatsapp?: string | null };
+  /** Все действующие аккаунты площадки — когда единственного нет. */
+  zernioAccounts?: { instagram?: readonly string[]; whatsapp?: readonly string[] };
+  /** Запомнить аккаунт покупателя (v4.remember_conversation). */
+  remember?: (
+    channel: "instagram" | "whatsapp",
+    externalId: string,
+    accountId: string,
+  ) => Promise<unknown>;
   sendInbox?: SendInbox;
 }): BuyerSender {
   const sendInbox = deps.sendInbox ?? sendInboxMessage;
@@ -146,17 +210,39 @@ export function v4BuyerSender(deps: {
         }),
       );
     }
-    const account = to.accountId ?? deps.zernioAccount[channel];
-    // Без аккаунта или переписки писать некуда — это «не отправлено», не «могло дойти».
-    if (!account || !to.conversationId) return "failed";
-    return zernioOutcome(
-      await sendInbox(to.conversationId, account, text, {
-        platform: channel,
-        idempotencyScope: "v4",
-        ...(keys.length ? { buttons: keys.slice(0, 3).map(zernioButton) } : {}),
-      }),
+    const conversationId = to.conversationId;
+    const pick = accountsFor(
+      to.accountId,
+      deps.zernioAccount[channel],
+      deps.zernioAccounts?.[channel],
     );
+    // Без аккаунта или переписки писать некуда — это «не отправлено», не «могло дойти».
+    if (!pick.ids.length || !conversationId) return "failed";
+    const done = await sendThroughAccounts(
+      pick,
+      async (account) => {
+        const raw = await sendInbox(conversationId, account, text, {
+          platform: channel,
+          idempotencyScope: "v4",
+          ...(keys.length ? { buttons: keys.slice(0, 3).map(zernioButton) } : {}),
+        });
+        return { result: { outcome: zernioOutcome(raw) }, raw };
+      },
+      deps.remember ? (account) => deps.remember!(channel, to.externalId, account) : undefined,
+    );
+    return done?.outcome ?? "failed";
   };
+}
+
+/** Все действующие аккаунты магазина на площадке (снимок settings.zernio). */
+export function zernioAccountsOf(
+  zernio: { account_ids?: string[]; accounts?: ZernioAccountSnapshot[] } | undefined,
+  platform: "instagram" | "whatsapp",
+): string[] {
+  const own = new Set(zernio?.account_ids ?? []);
+  return (zernio?.accounts ?? [])
+    .filter((a) => a.platform === platform && !a.expired && own.has(a.id))
+    .map((a) => a.id);
 }
 
 /** Единственный действующий аккаунт магазина на площадке (снимок settings.zernio). */
@@ -164,10 +250,7 @@ export function soleZernioAccount(
   zernio: { account_ids?: string[]; accounts?: ZernioAccountSnapshot[] } | undefined,
   platform: "instagram" | "whatsapp",
 ): string | null {
-  const own = new Set(zernio?.account_ids ?? []);
-  const ids = (zernio?.accounts ?? [])
-    .filter((a) => a.platform === platform && !a.expired && own.has(a.id))
-    .map((a) => a.id);
+  const ids = zernioAccountsOf(zernio, platform);
   return ids.length === 1 ? ids[0]! : null;
 }
 

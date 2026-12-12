@@ -399,3 +399,80 @@ describe("адресат уведомлений продавца", () => {
     ).toBe("unknown");
   });
 });
+
+describe("два аккаунта Instagram, у покупателя аккаунт не записан (5.11)", () => {
+  const to = { externalId: "u", conversationId: "c", accountId: null };
+
+  it("первый ответил «не та переписка» — пишем через второй и запоминаем его", async () => {
+    const calls: string[] = [];
+    const remembered: unknown[][] = [];
+    const send = v4BuyerSender({
+      telegram: null,
+      zernioAccount: { instagram: null },
+      zernioAccounts: { instagram: ["acc-a", "acc-b"] },
+      remember: async (...args) => remembered.push(args),
+      sendInbox: async (_c, account) => {
+        calls.push(account);
+        return account === "acc-a"
+          ? { ok: false, error: "not found", failure: { status: 404 } }
+          : { ok: true };
+      },
+    });
+    expect(await send("instagram", to, "x", signal)).toBe("sent");
+    expect(calls).toEqual(["acc-a", "acc-b"]);
+    expect(remembered).toEqual([["instagram", "u", "acc-b"]]);
+  });
+
+  it("«могло дойти», лимит или окно 24 часа — второй аккаунт не пробуем", async () => {
+    for (const failure of [
+      { status: 500 },
+      { status: 429 },
+      { status: 400, platformCode: 10, platformSubcode: 2018278 },
+    ]) {
+      const calls: string[] = [];
+      const send = v4BuyerSender({
+        telegram: null,
+        zernioAccount: {},
+        zernioAccounts: { instagram: ["acc-a", "acc-b"] },
+        sendInbox: async (_c, account) => {
+          calls.push(account);
+          return { ok: false, error: "x", failure };
+        },
+      });
+      await send("instagram", to, "x", signal);
+      expect(calls).toEqual(["acc-a"]);
+    }
+  });
+
+  it("записанный аккаунт не подменяем: его отказ — failed, без перебора", async () => {
+    const calls: string[] = [];
+    const send = v4BuyerSender({
+      telegram: null,
+      zernioAccount: {},
+      zernioAccounts: { instagram: ["acc-a", "acc-b"] },
+      sendInbox: async (_c, account) => {
+        calls.push(account);
+        return { ok: false, error: "x", failure: { status: 404 } };
+      },
+    });
+    expect(await send("instagram", { ...to, accountId: "acc-b" }, "x", signal)).toBe("failed");
+    expect(calls).toEqual(["acc-b"]);
+  });
+
+  it("все аккаунты отказали — failed; аккаунтов нет — без вызова Zernio", async () => {
+    let n = 0;
+    const send = v4BuyerSender({
+      telegram: null,
+      zernioAccount: {},
+      zernioAccounts: { instagram: ["acc-a", "acc-b"], whatsapp: [] },
+      sendInbox: async () => {
+        n++;
+        return { ok: false, error: "x", failure: { status: 403 } };
+      },
+    });
+    expect(await send("instagram", to, "x", signal)).toBe("failed");
+    expect(n).toBe(2);
+    expect(await send("whatsapp", to, "x", signal)).toBe("failed");
+    expect(n).toBe(2);
+  });
+});
