@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sha256Hex } from "@/lib/hash";
 import { loadV4BuyerCard } from "@/app/admin/v4-buyer.server";
-import { loadV4School, submitV4Homework } from "@/app/admin/v4-school.server";
+import { loadV4School, loadV4Student, submitV4Homework } from "@/app/admin/v4-school.server";
 import { loadV4Money } from "@/app/operator/v4-attention.server";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { recordPayment } from "../core/money/money";
@@ -433,5 +433,28 @@ describe("среда: заказ из вебхука", () => {
     const screen = await loadV4School(ctx, "kk", db());
     expect(screen.state).toBe("ready");
     if (screen.state === "ready") expect(screen.text).toContain("Мектеп");
+
+    // Карточка ученика показывает уроки курса: пройден, открыт, закрыт (17.10).
+    const lessons = (
+      await pg.query<{ id: string; title: string; position: number }>(
+        "select id, title, position from v4.lessons where product_id = $1 order by position",
+        [course],
+      )
+    ).rows;
+    await db().call("buyer_complete_lesson", {
+      p_bot_id: A,
+      p_buyer_id: buyer,
+      p_lesson_id: lessons[0]!.id,
+    });
+    await pg.query("update v4.lessons set open_day = 5 where id = $1", [lessons[1]!.id]);
+    const card = await loadV4Student(ctx, { buyerId: buyer, lang: "ru" }, db());
+    expect(card.state).toBe("ready");
+    if (card.state === "ready") {
+      expect(card.text).toContain("«Клуб»");
+      expect(card.text).toContain(`✓ 1. ${lessons[0]!.title}`);
+      expect(card.text).toMatch(
+        new RegExp(`2\\. ${lessons[1]!.title} — откроется \\d{4}-\\d{2}-\\d{2}`),
+      );
+    }
   });
 });

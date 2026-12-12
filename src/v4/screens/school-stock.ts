@@ -1,5 +1,5 @@
 import type { CardButton, CardLang, Delivery, ShopCard } from "../channels/card";
-import { CARD_LANGS, lessonCard, orderCard } from "../channels/card";
+import { CARD_LANGS, orderCard } from "../channels/card";
 import { BUY } from "../channels/buyer-texts";
 
 /**
@@ -29,6 +29,7 @@ const QUIZ: L = {
   uz: "Testni qayta boshlash",
 };
 const PAUSE: L = { ru: "Пауза", kk: "Кідірту", en: "Pause", uz: "Pauza" };
+const OPENS_ON: L = { ru: "откроется", kk: "ашылады", en: "opens", uz: "ochiladi" };
 const EXTEND: L = { ru: "Продлить", kk: "Ұзарту", en: "Extend", uz: "Uzaytirish" };
 const REMIND: L = {
   ru: "Напоминание",
@@ -73,11 +74,6 @@ function money(minor: number, currency: string): string {
   return `${(minor / 100).toFixed(2)} ${currency}`;
 }
 
-/** Чат и Mini App открывают один и тот же урок. Второй курс не создаётся. */
-export function lessonOpen(input: { title: string; lessonId: string; lang?: string }): ShopCard {
-  return lessonCard(input);
-}
-
 export function accessClosedCard(lang?: string): ShopCard {
   const l = langOf(lang ?? "ru");
   return { screen: "lesson", text: CLOSED[l], buttons: [] };
@@ -106,6 +102,34 @@ export function studentCardText(input: {
   ].join("\n");
 }
 
+/**
+ * Уроки ученика по курсам на его карточке (17.10): «✓» — пройден, «○» — открыт,
+ * без значка — ещё закрыт, с датой открытия. Курс без доступа не показывается.
+ */
+export function studentLessonsText(
+  courses: {
+    title: string;
+    lessons: { title: string; position: number; opensAt: string; open: boolean; done: boolean }[];
+  }[],
+  lang?: string,
+): string {
+  const l = langOf(lang ?? "ru");
+  const out: string[] = [];
+  for (const c of courses) {
+    if (c.lessons.length === 0) continue;
+    out.push(`«${c.title}»`);
+    for (const x of c.lessons)
+      out.push(
+        x.done
+          ? `✓ ${x.position}. ${x.title}`
+          : x.open
+            ? `○ ${x.position}. ${x.title}`
+            : `${x.position}. ${x.title} — ${OPENS_ON[l]} ${x.opensAt.slice(0, 10)}`,
+      );
+  }
+  return out.join("\n");
+}
+
 export function schoolDeskText(lang?: string): {
   title: string;
   homework: string;
@@ -127,17 +151,18 @@ export function schoolDeskText(lang?: string): {
   };
 }
 
+/**
+ * Экран школы продавца: уроки по порядку. Карточку урока покупателю рисует только
+ * чат (`lessonChatCard`, 17.6) — здесь её копии нет.
+ */
 export function schoolScreen(input: {
-  lessons: { title: string; id: string }[];
+  lessons: { title: string; id: string; position?: number }[];
   lang?: string;
 }): string {
   const l = langOf(input.lang ?? "ru");
-  const lines = [SCHOOL[l]];
-  for (const lesson of input.lessons) {
-    const card = lessonOpen({ title: lesson.title, lessonId: lesson.id, lang: l });
-    lines.push(card.text, card.buttons.map((b) => b.label).join(" · "));
-  }
-  return lines.join("\n");
+  return [SCHOOL[l], ...input.lessons.map((x, i) => `${x.position ?? i + 1}. ${x.title}`)].join(
+    "\n",
+  );
 }
 
 export function remindCard(input: { on: string; orderId: string; lang?: string }): ShopCard {

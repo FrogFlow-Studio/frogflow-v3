@@ -1,8 +1,14 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { attempt, type V4Db, type V4Result } from "@/v4/core/db";
-import { listLessons } from "@/v4/core/platform";
+import { listLessons, listProducts } from "@/v4/core/platform";
+import { studentLessons } from "@/v4/seller/streams";
 import { shopReady } from "@/v4/screens/actions";
-import { certificateCard, schoolScreen, studentCardText } from "@/v4/screens/school-stock";
+import {
+  certificateCard,
+  schoolScreen,
+  studentCardText,
+  studentLessonsText,
+} from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import { v4DbOf } from "@/v4/core/db";
 
@@ -102,15 +108,38 @@ export async function loadV4Student(
     | { name?: string | null; lessons?: number; ends_at?: string | null; language?: string | null }
     | undefined;
   if (!row) return { state: "no_shop" };
+  // Уроки по каждому курсу с уроками; без доступа к курсу список пуст и не выводится.
+  const courseIds = [...new Set((await listLessons(db, ctx.tenant.id)).map((l) => l.productId))];
+  const titles = new Map(
+    courseIds.length > 0
+      ? (await listProducts(db, ctx.tenant.id)).map((p) => [p.id, p.title] as const)
+      : [],
+  );
+  const courses = [];
+  for (const productId of courseIds)
+    courses.push({
+      title: titles.get(productId) ?? "—",
+      lessons: await studentLessons(db, {
+        botId: ctx.tenant.id,
+        buyerId: input.buyerId,
+        productId,
+      }),
+    });
+  const lessons = studentLessonsText(courses, input.lang);
   return {
     state: "ready",
-    text: studentCardText({
-      name: row.name ?? null,
-      lessons: Number(row.lessons ?? 0),
-      endsAt: row.ends_at ?? null,
-      language: row.language ?? null,
-      lang: input.lang,
-    }),
+    text: [
+      studentCardText({
+        name: row.name ?? null,
+        lessons: Number(row.lessons ?? 0),
+        endsAt: row.ends_at ?? null,
+        language: row.language ?? null,
+        lang: input.lang,
+      }),
+      lessons,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
   };
 }
 

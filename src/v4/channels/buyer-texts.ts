@@ -170,12 +170,6 @@ export const CARD_TEXTS = {
     ready: { ru: "Готов", kk: "Дайын", en: "Ready", uz: "Tayyor" },
     handed: { ru: "Передан", kk: "Тапсырылды", en: "Handed over", uz: "Topshirildi" },
   } as Record<string, L>,
-  LESSON: {
-    ru: "Урок открыт",
-    kk: "Сабақ ашылды",
-    en: "Lesson is open",
-    uz: "Dars ochildi",
-  } satisfies L,
   PREORDER: {
     ru: "Предзаказ: отправка с {date}",
     kk: "Алдын ала тапсырыс: жөнелту {date} бастап",

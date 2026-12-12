@@ -1,6 +1,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as cards from "../channels/card";
 import { CARD_LANGS } from "../channels/card";
+import { buyerLessons, lessonChatCard } from "../channels/lessons-chat";
 import { checkoutView, emptyDraft, pressCheckout, typeCheckout } from "../channels/checkout-card";
 import { closeOrder, createOrder, recordPayment, refund } from "../core/money/money";
 import {
@@ -13,13 +15,13 @@ import {
   stocktake,
 } from "../core/platform";
 import { pgliteV4, v4Db } from "../test/pg";
+import * as school from "./school-stock";
 import {
   accessClosedCard,
   backInStockCard,
   certificateCard,
   flowerCard,
   fulfillmentDelivery,
-  lessonOpen,
   partialOrderCard,
   remindCard,
   schoolScreen,
@@ -115,13 +117,13 @@ describe("школа и склад", () => {
     );
     expect(access.rows).toHaveLength(1);
     expect(access.rows[0]!.ends_at).toBeTruthy();
-    const chat = lessonOpen({ title: "Первый урок", lessonId: lesson.value, lang: "ru" });
-    const mini = lessonOpen({ title: "Первый урок", lessonId: lesson.value, lang: "ru" });
-    expect(mini).toEqual(chat);
-    expect(chat.buttons[0]?.data).toBe(`lesson:${lesson.value}`);
-    expect(chat.buttons[0]?.label).toBe("Открыть");
+    // Карточка урока одна — та, что рисует чат (17.6).
+    const [mine] = await buyerLessons(db(), A, who);
+    expect(mine?.lessonId).toBe(lesson.value);
+    const chat = lessonChatCard(mine!, "ru", "telegram");
+    expect(chat.buttons.map((b) => b.data)).toContain(`ldone:${lesson.value}`);
     expect(chat.text.startsWith("Урок открыт")).toBe(true);
-    expect(chat.text.includes("\n")).toBe(true);
+    expect(chat.text).toContain("Первый урок");
     const after = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.products where bot_id = $1",
       [A],
@@ -190,9 +192,9 @@ describe("школа и склад", () => {
       submitted_by: "seller:Анна",
       body: "сдала устно, записал продавец",
     });
-    const opened = lessonOpen({ title: "Тест", lessonId: second.value });
-    expect(opened.text).toContain("Урок открыт");
-    expect(opened.buttons[0]?.data).toBe(`lesson:${second.value}`);
+    const opened = (await buyerLessons(db(), A, who)).find((l) => l.lessonId === second.value);
+    expect(opened?.open).toBe(true);
+    expect(lessonChatCard(opened!, "ru", "telegram").text).toContain("Урок открыт");
 
     await expect(
       db().call("pause_quiz", {
@@ -277,7 +279,7 @@ describe("школа и склад", () => {
     });
     expect(screen).toContain("Школа");
     expect(screen).toContain("Домашка");
-    expect(screen).toContain("Открыть");
+    expect(screen).toContain(`1. ${positions.rows[0]!.title}`);
     for (const lang of CARD_LANGS) {
       const card = studentCardText({
         name: "Айгерим",
@@ -935,5 +937,12 @@ describe("школа и склад", () => {
       p_by: "buyer:a",
     });
     expect(passed[0]?.submit_quiz).toBeNull();
+  });
+});
+
+describe("одна карточка урока (17.6)", () => {
+  it("второй копии карточки урока нет: ни lessonCard, ни lessonOpen", () => {
+    expect("lessonCard" in cards).toBe(false);
+    expect("lessonOpen" in school).toBe(false);
   });
 });
