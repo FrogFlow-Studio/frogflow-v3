@@ -7,6 +7,7 @@ import {
   buildAdminNav,
   consultantWorkspace,
   v4PageOf,
+  V4_SHARED_PAGES,
   WORKSPACE_PAGES,
   type NavShop,
 } from "./nav-model";
@@ -55,6 +56,30 @@ describe("места панели v4 — настоящие маршруты (р
     expect(v4PageOf(v4, "/admin/customers/1")).toBe("/admin/v4-buyers");
     expect(v4PageOf(v4, "/admin/broadcasts")).toBe("/admin/v4-growth");
     expect(v4PageOf(v4, "/admin/help/start")).toBeNull();
+  });
+
+  it("страница v3 без пары в v4 магазину v4 не показывается — «Сегодня» (22.4)", () => {
+    const v4 = { platform: "v4" as const };
+    for (const p of ["/admin/analytics", "/admin/reports", "/admin/consultant", "/admin/vip"])
+      expect(v4PageOf(v4, p)).toBe("/admin/v4-today");
+    expect(v4PageOf({ ...v4, role: "accountant" }, "/admin/analytics")).toBe("/admin/v4-orders");
+    for (const p of [...V4_SHARED_PAGES, "/admin/settings/channels", "/admin/v4-money"])
+      expect(v4PageOf(v4, p)).toBeNull();
+    expect(v4PageOf({ platform: "v3" as const }, "/admin/analytics")).toBeNull();
+  });
+
+  it("каждый пункт меню магазина v4 открывается, а не уводит на «Сегодня»", () => {
+    for (const role of ["owner", "admin", "manager", "viewer", "accountant"] as const) {
+      const n = buildAdminNav(
+        shop({
+          platform: "v4",
+          role,
+          modules: { broadcasts: true, coupons: true, giveaways: true, instagram: true },
+        }),
+      );
+      const items = [n.overview, ...n.groups.flatMap((g) => g.items)];
+      expect(items.filter((i) => v4PageOf({ platform: "v4", role }, i.to) !== null)).toEqual([]);
+    }
   });
 });
 
@@ -178,7 +203,7 @@ describe("меню магазина v4", () => {
 });
 
 describe("магазин на v4: старые адреса", () => {
-  it("ведут на готовые страницы v4, остальное как есть, v3 не трогается", () => {
+  it("ведут на готовые страницы v4, прочее v3 — «Сегодня», v3 не трогается", () => {
     const v4 = shop({ platform: "v4" });
     expect(v4PageOf(v4, "/admin")).toBe("/admin/v4-today");
     expect(v4PageOf(v4, "/admin/")).toBe("/admin/v4-today");
@@ -191,7 +216,7 @@ describe("магазин на v4: старые адреса", () => {
     expect(v4PageOf(v4, "/admin/products")).toBe("/admin/v4-catalog");
     expect(v4PageOf(v4, "/admin/warehouse")).toBe("/admin/v4-catalog");
     expect(v4PageOf(v4, "/admin/students")).toBe("/admin/v4-today");
-    expect(v4PageOf(v4, "/admin/ordersx")).toBeNull();
+    expect(v4PageOf(v4, "/admin/ordersx")).toBe("/admin/v4-today");
     expect(v4PageOf(v4, "/admin/v4-orders")).toBeNull();
     expect(v4PageOf(v4, "/admin/help/start")).toBeNull();
     expect(v4PageOf(shop(), "/admin/orders")).toBeNull();

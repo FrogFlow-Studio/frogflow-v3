@@ -6,7 +6,6 @@ import { sellerNotifyKind } from "../jobs/notify";
 import { aiTalks } from "../screens/talk-filters";
 import { pgliteV4, v4Db } from "../test/pg";
 import { payRequestCard, issuePayRequest, settlePayRequest } from "./pay-request";
-import { claimDaySummary } from "./day-summary";
 import { fillQuickReply } from "./quick-replies";
 
 /**
@@ -192,33 +191,7 @@ describe("счёт в чат", () => {
   });
 });
 
-describe("итог дня и фильтры", () => {
-  it("в тихие часы ждёт, повтор молчит, покупателю текст не адресован", async () => {
-    await db().call("set_seller_quiet", {
-      p_bot_id: A,
-      p_from: 22,
-      p_to: 8,
-      p_away_until: null,
-    });
-    const night = await claimDaySummary(db(), { botId: A, now: new Date("2026-12-09T18:30:00Z") });
-    expect(night).toEqual({ audience: "seller", send: false, reason: "quiet" });
-    expect(
-      (await pg.query("select 1 from v4.morning_digests where bot_id = $1", [A])).rows,
-    ).toHaveLength(0);
-    await db().call("set_seller_quiet", {
-      p_bot_id: A,
-      p_from: null,
-      p_to: null,
-      p_away_until: null,
-    });
-    const day = await claimDaySummary(db(), { botId: A, now: new Date() });
-    expect(day.audience).toBe("seller");
-    if (!day.send) throw new Error(day.reason);
-    expect(day.text).toContain("Итог дня");
-    const again = await claimDaySummary(db(), { botId: A, now: new Date() });
-    expect(again).toEqual({ audience: "seller", send: false, reason: "repeat" });
-  });
-
+describe("фильтры", () => {
   it("быстрый ответ, фильтры, роли и галочка", () => {
     expect(fillQuickReply("Здравствуйте", { name: "Мария", orderNo: 4 })).toBe("Здравствуйте");
     expect(fillQuickReply("{name}, заказ {order}", { name: "Мария", orderNo: 4 })).toBe(

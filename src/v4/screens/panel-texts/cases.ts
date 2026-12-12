@@ -39,6 +39,18 @@ export const CASES = {
     en: "Nothing is due on this order — close the case.",
     uz: "Buyurtma bo'yicha to'lanadigan narsa yo'q — ishni yoping.",
   },
+  retryQueued: {
+    ru: "Отправим снова в ближайшие минуты. Дело закроется, когда материал дойдёт.",
+    kk: "Жақын минуттарда қайта жібереміз. Материал жеткенде іс жабылады.",
+    en: "We'll send it again within minutes. The case closes once the item arrives.",
+    uz: "Yaqin daqiqalarda qayta yuboramiz. Material yetib borganda ish yopiladi.",
+  },
+  noAccess: {
+    ru: "Доступ по этому делу уже закрыт — отправлять нечего.",
+    kk: "Бұл іс бойынша қолжетімділік жабылған — жіберетін ештеңе жоқ.",
+    en: "Access for this case is already closed — there's nothing to send.",
+    uz: "Bu ish bo'yicha kirish yopilgan — yuboradigan narsa yo'q.",
+  },
   reasonRequired: {
     ru: "Напишите причину.",
     kk: "Себебін жазыңыз.",

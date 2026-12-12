@@ -421,8 +421,26 @@ export function v4PageOf(
   )
     return "/admin/v4-catalog";
   if (["/admin/students", "/admin/homework"].some(under)) return "/admin/v4-today";
-  return null;
+  // Остальные страницы v3 магазину v4 не показываем вовсе (22.4): их серверные
+  // функции закрыты (`err.auth.v4Closed`), и вместо смеси двух панелей — «Сегодня».
+  if (path.startsWith("/admin/v4-") || V4_SHARED_PAGES.some(under)) return null;
+  return shop.role === "accountant" ? "/admin/v4-orders" : "/admin/v4-today";
 }
+
+/**
+ * Общие страницы, открытые магазину на v4: настройки (каналы, команда, выдача,
+ * ключи), тариф и модули, журнал команды, помощь, правила Instagram и экран
+ * «модуль не подключён». Их серверные функции принимают `{ v4: true }`.
+ */
+export const V4_SHARED_PAGES = [
+  "/admin/settings",
+  "/admin/billing",
+  "/admin/modules",
+  "/admin/locked",
+  "/admin/log",
+  "/admin/help",
+  "/admin/instagram",
+] as const;
 
 /**
  * Меню магазина на v4 — разделы новой панели (большой план v4, 7 разделов). В меню

@@ -21,7 +21,13 @@ export const v4CaseActionFn = createServerFn({ method: "POST" })
     z
       .object({
         caseId: z.string().uuid(),
-        action: z.enum(["receipt_accept", "receipt_reject", "return_to_bot", "close_case"]),
+        action: z.enum([
+          "receipt_accept",
+          "receipt_reject",
+          "return_to_bot",
+          "close_case",
+          "retry_delivery",
+        ]),
         reason: z.string().max(500).optional(),
       })
       .parse(d),

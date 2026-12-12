@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cabinetItems } from "../core/access/access";
 import type { SendOutcome } from "../core/cases/cases";
 import { createOrder, recordPayment } from "../core/money/money";
+import { caseAction } from "../screens/actions";
 import { pgliteV4, v4Db } from "../test/pg";
 import { deliverHandler, deliveryText, type BuyerSender } from "./deliver";
 import { runJobs, type Job } from "./runner";
@@ -268,5 +269,83 @@ describe("исполнитель задач", () => {
       { kind: "demo", status: "queued", last_error: "сломалось" },
       { kind: "demo", status: "queued", last_error: "не успели в бюджет" },
     ]);
+  });
+});
+
+describe("«Отправить снова» на деле «материал не дошёл» (22.9)", () => {
+  const caseOf = async (buyer: string) =>
+    (
+      await pg.query<{ id: string }>(
+        "select id from v4.cases where buyer_id = $1 and status = 'open' and kind = 'delivery_failed'",
+        [buyer],
+      )
+    ).rows[0]!.id;
+  const retry = (caseId: string, db = asA()) =>
+    caseAction(db, { botId: A, caseId, action: "retry_delivery", by: "seller:test" });
+
+  it("продавец жмёт — материал уходит снова, дело закрывается; второй клик — already", async () => {
+    const { buyer, accessId } = await paidBuyer();
+    const fail = sender("failed");
+    await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: fail.send, cabinetUrl }) });
+    expect(await deliveries(accessId)).toEqual([{ channel: "instagram", status: "failed" }]);
+    const caseId = await caseOf(buyer);
+
+    expect(await retry(caseId)).toEqual({ ok: true, queued: true });
+    expect(await retry(caseId)).toEqual({ ok: false, code: "already" });
+
+    const ok = sender("sent");
+    await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: ok.send, cabinetUrl }) });
+    expect(ok.sent.filter((x) => x.text.includes("Рабочая тетрадь"))).toHaveLength(1);
+    expect(await deliveries(accessId)).toEqual([{ channel: "instagram", status: "sent" }]);
+    expect(await openCases(buyer)).toEqual([]);
+    // Дело закрыто: повтор больше не ставится.
+    expect(await retry(caseId)).toEqual({ ok: false, code: "case_not_found" });
+  });
+
+  it("снова не дошло — то же дело, и повтор можно ещё раз", async () => {
+    const { buyer, accessId } = await paidBuyer();
+    const fail = sender("unknown");
+    await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: fail.send, cabinetUrl }) });
+    const caseId = await caseOf(buyer);
+    expect(await retry(caseId)).toEqual({ ok: true, queued: true });
+    await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: fail.send, cabinetUrl }) });
+    expect(await deliveries(accessId)).toEqual([{ channel: "instagram", status: "unknown" }]);
+    expect(await caseOf(buyer)).toBe(caseId);
+    expect(await retry(caseId)).toEqual({ ok: true, queued: true });
+    expect(await retry(caseId)).toEqual({ ok: false, code: "already" });
+  });
+
+  it("два клика одновременно — одна задача", async () => {
+    const { buyer, accessId } = await paidBuyer();
+    const fail = sender("failed");
+    await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: fail.send, cabinetUrl }) });
+    const caseId = await caseOf(buyer);
+    const rs = await Promise.all([retry(caseId), retry(caseId)]);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    const jobs = await pg.query(
+      "select 1 from v4.jobs where kind = 'deliver' and status = 'queued' and payload->>'access_id' = $1",
+      [accessId],
+    );
+    expect(jobs.rows).toHaveLength(1);
+  });
+
+  it("чужой магазин повторить не может; закрытый доступ — отправлять нечего", async () => {
+    const { buyer, accessId } = await paidBuyer();
+    const fail = sender("failed");
+    await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: fail.send, cabinetUrl }) });
+    const caseId = await caseOf(buyer);
+    const B = "bbbbbbbb-0000-4000-8000-0000000000c9";
+    await expect(
+      pgliteV4(pg, { botId: B }).call("retry_delivery", {
+        p_bot_id: A,
+        p_case_id: caseId,
+        p_by: "x",
+      }),
+    ).rejects.toThrow(/foreign_bot/);
+    await pg.query(
+      "update v4.access set status = 'revoked', closed_at = now(), close_reason = 'тест' where id = $1",
+      [accessId],
+    );
+    expect(await retry(caseId)).toEqual({ ok: false, code: "no_access" });
   });
 });

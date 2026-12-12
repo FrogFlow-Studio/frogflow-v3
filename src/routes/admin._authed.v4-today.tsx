@@ -136,7 +136,7 @@ function V4TodayPage() {
             ) : null}
           </div>
           {canEdit(shop.role) ? (
-            <div className="mt-4">
+            <div className="mt-4" id="methods">
               <Card title={t("methodTitle")}>
                 {view.methods.length === 0 ? (
                   <Empty>{t("empty")}</Empty>

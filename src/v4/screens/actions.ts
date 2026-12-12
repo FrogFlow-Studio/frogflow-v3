@@ -5,10 +5,10 @@ import { decideReceipt, orderMoney } from "../core/money/money";
 import { CASE_CARDS, today, type CaseAction } from "./screens";
 
 /**
- * Кнопки дел на «Сегодня (v4)». Работают только те действия, что меняют
- * данные v4 здесь же; остальные (ответить покупателю, способы оплаты,
- * открыть заказ…) появятся вместе со своими страницами v4, и до тех пор
- * панель их не показывает: текст не обещает больше кода (CLAUDE.md).
+ * Кнопки дел на «Сегодня (v4)», которые меняют данные v4 здесь же. Остальные —
+ * переходы (`caseLinkOf`): «открыть заказ», «способы оплаты», «проверить канал»;
+ * «ответить покупателю» — поле ответа под делом. «Пополнить» ИИ-баланс панель не
+ * показывает, пока ИИ магазина v4 выключен: текст не обещает больше кода (CLAUDE.md).
  *
  * «Один раз» обеспечивает SQL: close_case и decide_receipt — условные записи
  * (status = 'open' / 'waiting'), второй клик получает already.
@@ -19,6 +19,7 @@ export const PANEL_ACTIONS = [
   "receipt_reject",
   "return_to_bot",
   "close_case",
+  "retry_delivery",
 ] as const satisfies readonly CaseAction[];
 export type PanelAction = (typeof PANEL_ACTIONS)[number];
 
@@ -26,7 +27,7 @@ export const isPanelAction = (a: CaseAction): a is PanelAction =>
   (PANEL_ACTIONS as readonly string[]).includes(a);
 
 export type ActionOutcome =
-  | { ok: true; becamePaid?: boolean }
+  | { ok: true; becamePaid?: boolean; queued?: true }
   | {
       ok: false;
       code:
@@ -35,7 +36,8 @@ export type ActionOutcome =
         | "already"
         | "reason_required"
         | "nothing_due"
-        | "order_not_found";
+        | "order_not_found"
+        | "no_access";
     };
 
 const NOTES: Record<"close_case" | "return_to_bot", string> = {
@@ -64,6 +66,21 @@ export async function caseAction(
     });
     if (!r.ok) throw serverFailure(`v4 caseAction: close_case отказ ${r.code}`);
     return r.value ? { ok: true } : { ok: false, code: "already" };
+  }
+
+  if (input.action === "retry_delivery") {
+    // «Отправить снова» (112): условная запись — задача по неудачной попытке.
+    const rows = await db.call("retry_delivery", {
+      p_bot_id: input.botId,
+      p_case_id: card.id,
+      p_by: input.by,
+    });
+    const r = rows[0]?.retry_delivery;
+    if (r === "queued") return { ok: true, queued: true };
+    if (r === "already") return { ok: false, code: "already" };
+    if (r === "not_found") return { ok: false, code: "case_not_found" };
+    if (r === "no_access") return { ok: false, code: "no_access" };
+    throw serverFailure(`v4 caseAction: retry_delivery ответ ${String(r)}`);
   }
 
   if (!card.receiptId || !card.orderId) return { ok: false, code: "not_allowed" };
@@ -98,6 +115,31 @@ export async function caseAction(
   return r.value.decided
     ? { ok: true, becamePaid: r.value.becamePaid }
     : { ok: false, code: "already" };
+}
+
+/** Переход вместо действия: кнопка дела ведёт на страницу, где это делают. */
+export type CaseLink = {
+  to: "/admin/v4-orders" | "/admin/v4-today" | "/admin/settings";
+  hash?: string;
+};
+
+/**
+ * Куда ведёт кнопка дела, которая сама ничего не меняет. null — кнопки нет.
+ * Реквизиты меняет владелец, каналы — владелец и администратор (сервер проверяет
+ * сам): остальным такой кнопки нет.
+ */
+export function caseLinkOf(action: CaseAction, role: string): CaseLink | null {
+  const settings = role === "owner" || role === "admin";
+  switch (action) {
+    case "open_order":
+      return { to: "/admin/v4-orders" };
+    case "payment_settings":
+      return role === "owner" ? { to: "/admin/v4-today", hash: "methods" } : null;
+    case "check_channel":
+      return settings ? { to: "/admin/settings" } : null;
+    default:
+      return null;
+  }
 }
 
 /** Есть ли магазин в v4. Под ролью арендатора — только свой (RLS, 010-panel.sql). */
