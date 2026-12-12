@@ -5,6 +5,7 @@ import type { ProdamusConfig } from "@/core/payments/prodamus";
 import type { RobokassaConfig } from "@/core/payments/robokassa";
 import type { StripeConfig } from "@/core/payments/stripe";
 import type { PayLinker } from "./shop-turn";
+import { starsInvoiceLink, type StarsFor } from "./stars";
 
 /**
  * Ссылка шлюза на оплату заказа v4 из настроек продавца. Колбэк шлюза
@@ -27,6 +28,13 @@ export type PayLinkDeps = {
   kaspi: (currency: string) => Promise<Ready<KaspiApipayConfig>>;
   stripe?: () => Promise<Ready<StripeConfig>>;
   nowpayments?: () => Promise<Ready<NowPaymentsConfig>>;
+  /** Счёт в звёздах Telegram (только чат Telegram, модуль telegram_stars, 114). */
+  stars?: (order: {
+    orderId: string;
+    no: number;
+    dueMinor: number;
+    currency: string;
+  }) => Promise<string | null>;
   fetch?: typeof fetch;
 };
 
@@ -39,6 +47,7 @@ export function payLinker(
     const amount = order.dueMinor / 100;
     if (!(amount > 0)) return null;
     const description = `№${order.no}`;
+    if (order.kind === "stars") return deps.stars ? deps.stars(order) : null;
     if (order.kind === "robokassa") {
       const rk = await deps.robokassa(order.currency);
       if (!rk.ready) return null;
@@ -123,10 +132,43 @@ export function payLinker(
   };
 }
 
-/** Ссылки по настройкам продавца (ключи шлюзов читает core/payments/payment). */
-export async function v4PayLinker(ctx: TenantContext): Promise<PayLinker> {
+/** Звёзды за долг заказа v4 по курсу продавца (как v3, core/payments/stars). */
+export function v4StarsFor(ctx: TenantContext): StarsFor {
+  return async (dueMinor, currency) => {
+    if (!ctx.tenant.modules.telegram_stars) return null;
+    const { starsForOrder } = await import("@/core/payments/stars");
+    return starsForOrder(ctx, dueMinor / 100, currency);
+  };
+}
+
+/** Счёт в звёздах для чата Telegram покупателя: createInvoiceLink, одна попытка. */
+function starsLinker(ctx: TenantContext, chatId: string) {
+  return async (order: { orderId: string; no: number; dueMinor: number; currency: string }) => {
+    let token = "";
+    try {
+      token = ctx.secrets.telegramToken();
+    } catch {
+      return null;
+    }
+    if (!token) return null;
+    const { telegramApi } = await import("@/channels/telegram/api");
+    const { env } = await import("@/config/env");
+    const api = telegramApi(token, env().TELEGRAM_API_BASE);
+    return starsInvoiceLink({ ...order, chatId }, v4StarsFor(ctx), async (params) => {
+      const r = await api.call<string>("createInvoiceLink", params);
+      return r.ok && typeof r.result === "string" ? r.result : null;
+    });
+  };
+}
+
+/**
+ * Ссылки по настройкам продавца (ключи шлюзов читает core/payments/payment).
+ * telegramChat — чат покупателя в Telegram: только там есть счёт в звёздах.
+ */
+export async function v4PayLinker(ctx: TenantContext, telegramChat?: string): Promise<PayLinker> {
   const pay = await import("@/core/payments/payment");
   return payLinker(ctx, {
+    ...(telegramChat ? { stars: starsLinker(ctx, telegramChat) } : {}),
     robokassa: (c) => pay.robokassaFor(ctx, c) as Promise<Ready<RobokassaConfig>>,
     prodamus: (c) => pay.prodamusFor(ctx, c) as Promise<Ready<ProdamusConfig>>,
     kaspi: (c) => pay.kaspiApipayFor(ctx, c) as Promise<Ready<KaspiApipayConfig>>,
@@ -144,6 +186,10 @@ export function v4GatewayReady(ctx: TenantContext): (kind: string) => Promise<bo
     if (kind === "apipay" || kind === "kaspi") return (await pay.kaspiApipayFor(ctx)).ready;
     if (kind === "stripe") return (await pay.stripeFor(ctx)).ready;
     if (kind === "nowpayments") return (await pay.nowpaymentsFor(ctx)).ready;
+    if (kind === "stars") {
+      const { starsRate } = await import("@/core/payments/stars");
+      return (await starsRate(ctx)) !== null;
+    }
     return false;
   };
 }
