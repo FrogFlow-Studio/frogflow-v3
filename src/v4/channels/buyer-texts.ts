@@ -553,6 +553,12 @@ export const NOTIFY_JOB_TEXTS = {
       en: "The product card didn’t reach the buyer, or went without confirmation. Check the chat and write to them yourself.",
       uz: "Mahsulot kartasi xaridorga yetmadi yoki tasdiqsiz ketdi. Suhbatni tekshirib, o'zingiz yozing.",
     },
+    funnelBroken: {
+      ru: "Воронка «{funnel}»: шаг не сработал — товара в нём нет или он снят с продажи. Покупатель карточку не получил. Проверьте воронку и напишите ему сами.",
+      kk: "«{funnel}» воронкасы: қадам орындалмады — онда тауар жоқ немесе сатылымнан алынған. Сатып алушы карточканы алмады. Воронканы тексеріп, өзіңіз жазыңыз.",
+      en: "Funnel “{funnel}”: a step didn't run — it has no product, or the product is off sale. The buyer didn't get the card. Check the funnel and write to them yourself.",
+      uz: "«{funnel}» voronkasi: qadam ishlamadi — unda mahsulot yo'q yoki sotuvdan olingan. Xaridor kartani olmadi. Voronkani tekshirib, o'zingiz yozing.",
+    },
     windowClosed: {
       ru: "Окно 24 часа закрыто — покупателю не написали. Напишите ему сами.",
       kk: "24 сағаттық терезе жабық — сатып алушыға жазбадық. Өзіңіз жазыңыз.",

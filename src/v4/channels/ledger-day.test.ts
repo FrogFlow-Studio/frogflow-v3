@@ -345,13 +345,13 @@ describe("книга: одна сумма у покупателя и прода�
     const fingerprint = sha256Hex(bytes);
     const path = `${A}/receipt-${fingerprint}`;
     expect(Array.from(stored.get(path) ?? [])).toEqual(Array.from(bytes));
-    const receipt = await pg.query<{ fingerprint: string; path: string; n: number | null }>(
-      "select fingerprint, storage_path path, octet_length(body)::int n from v4.receipts where order_id = $1",
+    // Байтов чека в базе нет (14.6): только путь и хеш.
+    const receipt = await pg.query<{ fingerprint: string; path: string }>(
+      "select fingerprint, storage_path path from v4.receipts where order_id = $1",
       [made.value.id],
     );
     expect(receipt.rows[0]?.fingerprint).toBe(fingerprint);
     expect(receipt.rows[0]?.path).toBe(path);
-    expect(receipt.rows[0]!.n).toBeNull();
     const decided = await decideReceipt(db(), {
       botId: A,
       receiptId: (

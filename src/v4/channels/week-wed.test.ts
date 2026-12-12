@@ -232,11 +232,11 @@ describe("среда: заказ из вебхука", () => {
     const fingerprint = sha256Hex(bytes);
     const path = `${A}/receipt-${fingerprint}`;
     expect(Array.from(s.proofs.get(path) ?? [])).toEqual(Array.from(bytes));
-    const body = await pg.query<{ n: number | null; status: string; path: string }>(
-      "select octet_length(body)::int n, status, storage_path path from v4.receipts where order_id = $1",
+    // Байтов чека в базе нет (14.6): только путь и хеш.
+    const body = await pg.query<{ status: string; path: string }>(
+      "select status, storage_path path from v4.receipts where order_id = $1",
       [order],
     );
-    expect(body.rows[0]!.n).toBeNull();
     expect(body.rows[0]!.path).toBe(path);
     expect(body.rows[0]!.status).toBe("waiting");
     const paid = await pg.query<{ status: string }>("select status from v4.orders where id = $1", [

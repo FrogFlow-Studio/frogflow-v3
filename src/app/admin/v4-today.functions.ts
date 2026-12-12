@@ -34,6 +34,15 @@ export const v4CaseActionFn = createServerFn({ method: "POST" })
     return runV4CaseAction(ctx, { ...data, by });
   });
 
+/** Файл чека дела (14.7): ссылка на 10 минут. Смотреть чек может вся команда магазина. */
+export const v4ReceiptLinkFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ receiptId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+    const { v4ReceiptLink } = await import("./v4-today.server");
+    return { url: await v4ReceiptLink(ctx, data.receiptId) };
+  });
+
 const fulfillStep = z.enum(["accepted", "working", "ready", "handed"]);
 
 export const v4AdvanceFn = createServerFn({ method: "POST" })

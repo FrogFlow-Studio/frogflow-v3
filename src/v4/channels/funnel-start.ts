@@ -7,9 +7,9 @@
 
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
-import { listProducts, productStock, touchBuyer } from "../core/platform";
+import { productStock, touchBuyer } from "../core/platform";
 import { createOffer } from "../seller/offers";
-import { catalogCard, deliverPlan, productCard, type CardChannel, type Delivery } from "./card";
+import { deliverPlan, productCard, type CardChannel, type Delivery } from "./card";
 import { claimFunnelSend, listFunnels, walkFunnel, type Funnel, type TriggerKind } from "./funnel";
 
 export type FunnelStart = {
@@ -85,6 +85,30 @@ export function funnelClaimKey(kind: TriggerKind, funnelId: string, eventId: str
   return `${KEY[kind]}:${funnelId}:${eventId}`;
 }
 
+/**
+ * Шаг воронки не исполнить (карточка без товара, товар снят или не продаётся):
+ * каталог вместо него не шлём, продавцу — дело с названием воронки (15.7).
+ * Одно дело на воронку и чат, пока открыто.
+ */
+async function brokenStep(
+  db: V4Db,
+  input: { botId: string; channel: CardChannel; chatId: string },
+  funnel: { id: string; name: string },
+): Promise<void> {
+  await openCase(db, {
+    botId: input.botId,
+    kind: "seller_request",
+    dedupeKey: `fb:${funnel.id.slice(0, 8)}:${input.chatId.slice(0, 32)}`,
+    by: "funnel",
+    detail: {
+      reason: "funnel_broken",
+      funnel: funnel.name,
+      channel: input.channel,
+      ...(funnel.name ? { line: funnel.name } : {}),
+    },
+  });
+}
+
 async function shopCard(
   db: V4Db,
   input: {
@@ -96,21 +120,6 @@ async function shopCard(
     productId: string;
   },
 ): Promise<{ delivery: Delivery; offerId: string | null } | null> {
-  if (!input.productId) {
-    const products = (await listProducts(db, input.botId)).filter((p) => p.status === "active");
-    return {
-      offerId: null,
-      delivery: deliverPlan(
-        input.channel,
-        catalogCard({
-          items: products.map((p) => ({ id: p.id, title: p.title })),
-          page: 0,
-          lang: input.lang,
-        }),
-        input.messageId,
-      ),
-    };
-  }
   // Исходящая карточка (пауза, рассылка) не отметка входящего: окно 24 часа не продлеваем.
   const found = (
     await db.call("find_buyer", {
@@ -203,6 +212,7 @@ export async function startFunnel(
       detail: { reason: "funnel_case", funnel: funnel.name, channel: input.channel },
     });
   }
+  if (walk.broken > 0) await brokenStep(db, input, funnel);
   if (!productId) {
     // Карточки сейчас нет: пауза до первой карточки — задание; ответ сейчас — обычный ход магазина.
     if (!walk.next) return none;
@@ -233,7 +243,11 @@ export async function startFunnel(
     messageId,
     productId,
   });
-  if (!card) return { taken: true, repeat: false, delivery: null, offerId: null };
+  if (!card) {
+    // Товар шага не продаётся: продавцу дело, покупателю — обычный ход магазина (15.7).
+    await brokenStep(db, input, funnel);
+    return none;
+  }
   const claimed = await claimFunnelSend(db, {
     botId: input.botId,
     funnelId: funnel.id,
@@ -300,9 +314,11 @@ export async function resumeWait(
   let productId = input.productId ?? "";
   let claimKey = `w:${input.funnelId}:${input.eventId}`;
   let next: { hours: number; index: number } | null = null;
+  let named: { id: string; name: string } = { id: input.funnelId, name: "" };
   if (input.index != null) {
     const funnel = (await listFunnels(db, input.botId)).find((f) => f.id === input.funnelId);
     if (!funnel) return { kind: "none" };
+    named = funnel;
     const walk = walkFunnel(funnel.steps, input.index);
     if (walk.cases > 0) {
       await openCase(db, {
@@ -313,6 +329,7 @@ export async function resumeWait(
         detail: { reason: "funnel_case", funnel: funnel.name, channel: input.channel },
       });
     }
+    if (walk.broken > 0) await brokenStep(db, input, funnel);
     claimKey = `w:${input.funnelId}:${input.eventId}:${input.index}`;
     next = walk.next;
     productId = walk.productId ?? "";
@@ -360,7 +377,10 @@ export async function resumeWait(
     messageId: null,
     productId,
   });
-  if (!card) return { kind: "none" };
+  if (!card) {
+    await brokenStep(db, input, named);
+    return { kind: "none" };
+  }
   const claimed = await claimFunnelSend(db, {
     botId: input.botId,
     funnelId: input.funnelId,

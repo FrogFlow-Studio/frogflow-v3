@@ -45,7 +45,8 @@ export const NOTIFY_TEXTS = T;
 
 /**
  * Кнопки одиночного уведомления покупателю: «снова в наличии» — «Купить»
- * (открывает товар в чате). Раньше кнопка карточки терялась: уходил только текст.
+ * (открывает товар в чате), напоминание о выдаче — «Заказ». Текст и кнопки берутся
+ * из одной карточки (school-stock), раньше кнопка терялась: уходил только текст.
  */
 export function notificationButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
   if (n.audience !== "buyer") return [];
@@ -56,6 +57,11 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
     return backInStockCard({ title, productId, lang }).buttons.filter((b) =>
       b.data.startsWith("open:"),
     );
+  }
+  // Напоминание о выдаче — с кнопкой «Заказ» на свой заказ (16.4).
+  if (n.kind === "fulfill_remind") {
+    if (!n.orderId) return [];
+    return remindCard({ on: "", orderId: n.orderId, lang }).buttons;
   }
   return [];
 }
@@ -169,6 +175,8 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   if (what === "case_opened" && n.params.reason === "notify_undelivered")
     return T.undelivered[lang];
   if (what === "case_opened" && n.params.reason === "offer_not_sent") return T.offerNotSent[lang];
+  if (what === "case_opened" && n.params.reason === "funnel_broken")
+    return T.funnelBroken[lang].replace("{funnel}", String(n.params.funnel ?? ""));
   if (what === "case_opened") return `${card.title[lang]}${orderNo}`;
   if (what === "case_reminder") return `${T.reminder[lang]}: ${card.title[lang]}${orderNo}`;
   if (what === "case_escalated") return `${T.escalated[lang]}: ${card.title[lang]}${orderNo}`;

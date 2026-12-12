@@ -15,6 +15,7 @@ import {
   RECEIPT_STATUSES,
   recordChargeback,
   recordPayment,
+  receiptFile,
   refund,
   submitReceipt,
 } from "./money";
@@ -414,6 +415,28 @@ describe("возврат и отмена оплаты (решения 51, 54)", 
 });
 
 describe("чеки переводов (решения 3, 21, 55)", () => {
+  it("чек — файл в хранилище: путь своего чека видно, чужого нет, байтов в базе нет (14.6, 14.7)", async () => {
+    const o = await order(A, await buyer(A), [p500]);
+    const r = await submitReceipt(asA(), {
+      botId: A,
+      orderId: o.id,
+      storagePath: `${A}/receipt-${fp(40)}`,
+      fingerprint: fp(40),
+    });
+    if (!r.ok) throw new Error(r.code);
+    expect(await receiptFile(asA(), { botId: A, receiptId: r.value.id })).toBe(
+      `${A}/receipt-${fp(40)}`,
+    );
+    expect(await receiptFile(asA(), { botId: B, receiptId: r.value.id })).toBeNull();
+    expect(await receiptFile(asB(), { botId: A, receiptId: r.value.id })).toBeNull();
+    const old = await pg.query(
+      `select (select count(*) from pg_proc where proname = 'submit_receipt_file')::int as fn,
+              (select count(*) from information_schema.columns
+                where table_schema = 'v4' and table_name = 'receipts' and column_name = 'body')::int as col`,
+    );
+    expect(old.rows[0]).toEqual({ fn: 0, col: 0 });
+  });
+
   it("тот же чек во втором заказе помечается номером первого", async () => {
     const o1 = await order(A, await buyer(A), [p500]);
     const o2 = await order(A, await buyer(A), [p500]);

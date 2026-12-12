@@ -314,7 +314,8 @@ export type OrderPay = {
 };
 
 /** Действия карточки заказа, которые несут id заказа (12.8). */
-export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo"] as const;
+/** order — открыть заказ (кнопка напоминания о выдаче, 16.4). */
+export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo", "order"] as const;
 export type OrderAct = (typeof ORDER_ACTS)[number];
 
 /** «receipt:<id>» → действие и id; без id — id из памяти хода (старые карточки). */

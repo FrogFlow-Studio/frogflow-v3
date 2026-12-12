@@ -1,6 +1,11 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { v4CaseActionFn, v4OfferToCaseFn, v4ReplyFn } from "@/app/admin/v4-today.functions";
+import {
+  v4CaseActionFn,
+  v4OfferToCaseFn,
+  v4ReceiptLinkFn,
+  v4ReplyFn,
+} from "@/app/admin/v4-today.functions";
 import { fillQuickReply } from "@/v4/seller/quick-replies";
 import { intlLocale } from "@/app/i18n/admin";
 import { Badge, ErrorBox, useAction } from "@/app/ui";
@@ -56,6 +61,25 @@ export function V4CaseRow({
     }
     await router.invalidate();
   });
+  // Чек дела — сам файл (14.7): продавец смотрит его перед «Деньги пришли».
+  const receipt = useAction(async () => {
+    if (!card.receiptId) return;
+    // Окно открываем сразу по нажатию: после ожидания браузер его заблокирует.
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const r = await v4ReceiptLinkFn({ data: { receiptId: card.receiptId } });
+      if (r.url && tab) tab.location.href = r.url;
+      else if (r.url) window.open(r.url, "_blank", "noopener,noreferrer");
+      else {
+        tab?.close();
+        setNote(t("receiptMissing"));
+      }
+    } catch (e) {
+      tab?.close();
+      throw e;
+    }
+  });
   const buttons = [card.primary, card.secondary].filter((b) => isPanelAction(b.action));
   // «Открыть заказ» — переход на «Заказы (v4)» с номером заказа дела (22.9).
   const open = [card.primary, card.secondary].find((b) => b.action === "open_order");
@@ -88,8 +112,20 @@ export function V4CaseRow({
       {canEdit(shop.role) && card.primary.action === "reply_buyer" && products?.length ? (
         <OfferBox caseId={card.id} locale={shop.locale} products={products} />
       ) : null}
-      {(canEdit(shop.role) && buttons.length > 0) || (open && card.orderNo != null) ? (
+      {(canEdit(shop.role) && buttons.length > 0) ||
+      (open && card.orderNo != null) ||
+      card.receiptId ? (
         <div className="mt-3 flex flex-wrap gap-2">
+          {card.receiptId ? (
+            <button
+              type="button"
+              disabled={receipt.busy}
+              className="btn-secondary"
+              onClick={() => void receipt.run().catch(() => {})}
+            >
+              {t("openReceipt")}
+            </button>
+          ) : null}
           {open && card.orderNo != null ? (
             <Link
               to="/admin/v4-orders"
@@ -113,7 +149,7 @@ export function V4CaseRow({
         </div>
       ) : null}
       {note ? <div className="mt-2 text-sm text-muted">{note}</div> : null}
-      <ErrorBox error={act.error} />
+      <ErrorBox error={act.error ?? receipt.error} />
     </div>
   );
 }

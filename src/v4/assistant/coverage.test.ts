@@ -103,6 +103,8 @@ const PENDING = new Set<string>([
   "v4RemoveProductFileFn",
   "v4ProductPhotosFn",
   "v4SetProductPhotosFn",
+  // Файл чека (14.7): ссылка на 10 минут открывается в браузере продавца — в чат её не передать.
+  "v4ReceiptLinkFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */
