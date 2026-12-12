@@ -150,6 +150,13 @@ const PAY_LABEL: Record<string, Record<CardLang, string>> = {
     uz: "Telegram yulduzlari",
   },
   apipay: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
+  kaspi: { ru: "Kaspi", kk: "Kaspi", en: "Kaspi", uz: "Kaspi" },
+  online: {
+    ru: "Оплатить онлайн",
+    kk: "Онлайн төлеу",
+    en: "Pay online",
+    uz: "Onlayn to'lash",
+  },
   prodamus: {
     ru: `${CARD_WORD.ru} · Prodamus`,
     kk: `${CARD_WORD.kk} · Prodamus`,
@@ -175,7 +182,23 @@ function countryLabel(code: string): Record<CardLang, string> {
   return { ru: name("ru"), kk: name("kk"), en: name("en"), uz: name("uz") };
 }
 
-function payLabel(kind: string): Record<CardLang, string> {
+/**
+ * Онлайн-шлюзы: ссылка на оплату открывается в браузере. Два и больше в стране
+ * покупателя — на шаге оплаты одна кнопка «Оплатить онлайн», шлюз выбирают на
+ * странице оплаты (116, разбор 12.9). Перевод и звёзды Telegram — свои кнопки.
+ */
+export const ONLINE_KINDS = ["prodamus", "apipay", "kaspi", "robokassa", "stripe", "nowpayments"];
+
+/** Способы страны: онлайн-шлюзов два и больше — вместо них один «online» на их месте. */
+export function onePayPage(kinds: string[]): string[] {
+  const online = kinds.filter((k) => ONLINE_KINDS.includes(k));
+  if (online.length < 2) return kinds;
+  const at = kinds.findIndex((k) => ONLINE_KINDS.includes(k));
+  const rest = kinds.filter((k) => !ONLINE_KINDS.includes(k));
+  return [...rest.slice(0, at), "online", ...rest.slice(at)];
+}
+
+export function payLabel(kind: string): Record<CardLang, string> {
   return PAY_LABEL[kind] ?? { ru: kind, kk: kind, en: kind, uz: kind };
 }
 
@@ -202,9 +225,9 @@ export function buttonShop(
   if (anywhere.length && v4.home && !countries.includes(v4.home)) countries.unshift(v4.home);
   const payFor: Record<string, string[]> = {};
   for (const c of countries) {
-    payFor[c] = [
+    payFor[c] = onePayPage([
       ...new Set([...v4.methods.filter((m) => m.country === c).map((m) => m.kind), ...anywhere]),
-    ];
+    ]);
   }
   const kinds = [...new Set(Object.values(payFor).flat())];
   const handoverKinds: ("pickup" | "delivery")[] = [];

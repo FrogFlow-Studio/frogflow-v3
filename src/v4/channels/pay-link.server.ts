@@ -35,6 +35,8 @@ export type PayLinkDeps = {
     dueMinor: number;
     currency: string;
   }) => Promise<string | null>;
+  /** Страница оплаты со списком шлюзов (116): ссылка по заказу. */
+  page?: (order: { orderId: string }) => string;
   fetch?: typeof fetch;
 };
 
@@ -48,6 +50,7 @@ export function payLinker(
     if (!(amount > 0)) return null;
     const description = `№${order.no}`;
     if (order.kind === "stars") return deps.stars ? deps.stars(order) : null;
+    if (order.kind === "online") return deps.page ? deps.page(order) : null;
     if (order.kind === "robokassa") {
       const rk = await deps.robokassa(order.currency);
       if (!rk.ready) return null;
@@ -167,8 +170,12 @@ function starsLinker(ctx: TenantContext, chatId: string) {
  */
 export async function v4PayLinker(ctx: TenantContext, telegramChat?: string): Promise<PayLinker> {
   const pay = await import("@/core/payments/payment");
+  const { env } = await import("@/config/env");
+  const { payPageUrl } = await import("./pay-page");
+  const secret = env().SESSION_SECRET;
   return payLinker(ctx, {
     ...(telegramChat ? { stars: starsLinker(ctx, telegramChat) } : {}),
+    page: (order) => payPageUrl(ctx.appUrl, secret, ctx.tenant.id, order.orderId),
     robokassa: (c) => pay.robokassaFor(ctx, c) as Promise<Ready<RobokassaConfig>>,
     prodamus: (c) => pay.prodamusFor(ctx, c) as Promise<Ready<ProdamusConfig>>,
     kaspi: (c) => pay.kaspiApipayFor(ctx, c) as Promise<Ready<KaspiApipayConfig>>,
