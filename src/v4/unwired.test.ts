@@ -247,6 +247,8 @@ const SHARED: Record<string, string> = {
   "@/channels/zernio/inbox-poll.server":
     "Zernio: добор пропущенных сообщений (5.9) — аккаунты и событие опроса",
   "@/channels/zernio/inbox-types": "Zernio: тип сообщения ящика для добора (5.9)",
+  "@/channels/zernio/message":
+    "Zernio: где лежит нажатие кнопки (корень события, как в v3) — один разбор на обе версии (34.4)",
   "@/channels/zernio/platform": "Zernio: тип площадки для добора (5.9)",
   "@/core/instagram/comment-rules": "Zernio: вторая ступень и пауза резерва",
   "@/core/payments/payment": "шлюзы: ключи магазина",

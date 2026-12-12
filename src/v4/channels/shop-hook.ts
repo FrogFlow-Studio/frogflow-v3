@@ -4,6 +4,11 @@
  * вторую карточку не шлёт. Проигравшая запись карточку не шлёт.
  */
 
+import {
+  parseZernioMessage,
+  type ZernioInteractiveMetadata,
+  type ZernioWebhookMessagePayload,
+} from "@/channels/zernio/message";
 import type { Tenant } from "@/core/tenant/types";
 import { openCase } from "../core/cases/cases";
 import { claimInbound } from "../core/depth";
@@ -285,10 +290,14 @@ type ZernioShopPayload = {
     broadcastId?: string | null;
     executionId?: string | null;
     sender?: { id?: string };
-    metadata?: { postbackPayload?: string; buttonPayload?: string; storyProductId?: string };
+    metadata?: ZernioTapMetadata;
     attachments?: ZernioAttachment[] | null;
   };
+  /** Настоящее место нажатия у Zernio — корень события (как в v3). */
+  metadata?: ZernioTapMetadata;
 };
+
+type ZernioTapMetadata = ZernioInteractiveMetadata & { storyProductId?: string };
 
 /**
  * Исходящее сообщение в переписке Zernio. Это не покупатель: ни отвечать на
@@ -352,6 +361,31 @@ export function legacyPayload(payload: string): string {
   return payload;
 }
 
+/**
+ * Нажатая кнопка в Direct или WhatsApp — тем же разбором, что v3
+ * (`channels/zernio/message.ts`): настоящее место нажатия — корень события
+ * (`metadata`), `message.metadata` — запасное; строка списка и кнопка WhatsApp —
+ * `interactiveId`; служебный «0» — не нажатие. Раньше v4 читал только
+ * `message.metadata`, и нажатие на карточке v4 становилось словами (разбор v4, 34.4).
+ */
+export function zernioTap(payload: ZernioShopPayload): string {
+  const parsed = parseZernioMessage({
+    ...(payload as ZernioWebhookMessagePayload),
+    event: payload.event ?? "message.received",
+  }).postbackPayload;
+  if (parsed?.trim()) return parsed.trim();
+  // Кнопка шаблона WhatsApp без подписи: v3 считает нажатием только свой вид
+  // («CATALOG», «PROD:…»), а данные кнопок v4 — строчные (`open:…`, `pay:…`).
+  // Своё не равное подписи значение — нажатие.
+  const template = (
+    payload.metadata?.buttonPayload ??
+    payload.message?.metadata?.buttonPayload ??
+    ""
+  ).trim();
+  const text = payload.message?.text?.trim() ?? "";
+  return template && template !== "0" && template !== text ? template : "";
+}
+
 export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   if (payload.event === "comment.received") return null;
   if (zernioOutgoing(payload)) return zernioAutomationEvent(payload) ?? zernioSellerEvent(payload);
@@ -360,10 +394,9 @@ export function zernioShopEvent(payload: ZernioShopPayload): ShopEvent | null {
   const chatId = payload.message?.sender?.id;
   const eventId = payload.id;
   if (!channel || !chatId || !eventId) return null;
-  const story = payload.message?.metadata?.storyProductId;
+  const story = payload.metadata?.storyProductId ?? payload.message?.metadata?.storyProductId;
   if (story) return { eventId, channel, chatId, tap: { kind: "story", productId: story } };
-  const button =
-    payload.message?.metadata?.postbackPayload ?? payload.message?.metadata?.buttonPayload ?? "";
+  const button = zernioTap(payload);
   if (button)
     return { eventId, channel, chatId, tap: { kind: "button", data: legacyPayload(button) } };
   const text = payload.message?.text?.trim() ?? "";
