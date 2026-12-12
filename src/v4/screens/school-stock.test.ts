@@ -17,19 +17,15 @@ import {
 import { pgliteV4, v4Db } from "../test/pg";
 import * as school from "./school-stock";
 import {
-  accessClosedCard,
   backInStockCard,
   certificateCard,
-  flowerCard,
-  fulfillmentDelivery,
-  partialOrderCard,
+  fulfillmentStepCard,
   remindCard,
   schoolScreen,
   stockLine,
   stockLowText,
   studentCardText,
   warehouseLine,
-  zoneButton,
 } from "./school-stock";
 
 /**
@@ -366,11 +362,11 @@ describe("школа и склад", () => {
       [A, old.rows[0]!.id],
     );
     expect(jobs.rows[0]!.n).toBe(1);
-    expect(accessClosedCard("ru").text).toBe("Доступ закрыт");
-    expect(accessClosedCard("kk").text).toContain("Қолжетімділік");
+    // Урок без доступа в чате — та же карточка, что у живого хода (lessonChatCard).
+    expect(lessonChatCard(null, "ru", "telegram").buttons).toEqual([]);
   });
 
-  it("шаги выдачи без перескока, покупатель видит правку той же карточки", async () => {
+  it("шаги выдачи без перескока, покупателю — уведомление на каждый шаг", async () => {
     const bouquet = await product({ title: "Букет", kind: "file", price: 5000, track: true });
     await moveStock(db(), {
       botId: A,
@@ -395,10 +391,6 @@ describe("школа и склад", () => {
       by: "seller",
     });
     if (!first.ok) throw new Error(first.code);
-    const sent = fulfillmentDelivery({ no: placed.value.no, step: "accepted", messageId: null });
-    expect(sent.op).toBe("send");
-    if (sent.op !== "send") return;
-    expect(sent.card.text).toContain("Принят");
     const skip = await advanceFulfillment(db(), {
       botId: A,
       orderId: placed.value.id,
@@ -406,7 +398,6 @@ describe("школа и склад", () => {
       by: "seller",
     });
     expect(skip.ok).toBe(false);
-    const messageId = "card-1";
     for (const step of ["working", "ready", "handed"] as const) {
       const moved = await advanceFulfillment(db(), {
         botId: A,
@@ -415,15 +406,33 @@ describe("школа и склад", () => {
         by: "seller",
       });
       if (!moved.ok) throw new Error(moved.code);
-      const edit = fulfillmentDelivery({
-        no: placed.value.no,
-        step,
-        messageId,
-        lang: "ru",
-      });
-      expect(edit.op).toBe("edit");
-      if (edit.op === "edit") expect(edit.messageId).toBe(messageId);
     }
+    // Покупателю — по уведомлению на каждый шаг (35.3, 118), пропуск шага ничего не ставит.
+    const notes = await pg.query<{ kind: string; params: { step: string; order_no: number } }>(
+      "select kind, params from v4.notifications where order_id = $1 and audience = 'buyer' order by id",
+      [placed.value.id],
+    );
+    expect(notes.rows.map((r) => [r.kind, r.params.step])).toEqual([
+      ["fulfill_step", "accepted"],
+      ["fulfill_step", "working"],
+      ["fulfill_step", "ready"],
+      ["fulfill_step", "handed"],
+    ]);
+    expect(notes.rows[0]!.params.order_no).toBe(placed.value.no);
+    // Повтор того же шага второго сообщения не ставит: ключ — заказ и шаг.
+    const again = await pg.query<{ v: boolean }>(
+      "select v4.notify($1, 'buyer', 'now', 'fulfill_step', $2) v",
+      [A, `fulfill_step:${placed.value.id}:ready`],
+    );
+    expect(again.rows[0]!.v).toBe(false);
+    const card = fulfillmentStepCard({
+      no: placed.value.no,
+      step: "ready",
+      orderId: placed.value.id,
+      lang: "ru",
+    });
+    expect(card.text).toBe(`№${placed.value.no}\nГотов`);
+    expect(card.buttons.map((b) => b.data)).toEqual([`order:${placed.value.id}`]);
     const steps = await pg.query<{ step: string }>(
       "select step from v4.fulfillment_steps where order_id = $1 order by id",
       [placed.value.id],
@@ -484,24 +493,8 @@ describe("школа и склад", () => {
     );
     expect(row.rows[0]!.flower).toMatchObject(flower);
     expect(row.rows[0]!.fulfill_address).toBe("Абая 1");
-    const photo = flowerCard({
-      recipient: flower.recipient,
-      card: flower.card,
-      photo: true,
-      lang: "ru",
-    });
-    expect(photo.text).toContain("Маме");
-    expect(photo.text).toContain("С днём рождения");
-    expect(photo.text).toContain("Фото");
-    expect(photo.buttons.map((b) => b.data)).toEqual(["flower:yes", "flower:no"]);
-
     const name = { ru: "Центр", kk: "Орталық", en: "Center", uz: "Markaz" };
-    const labels = {
-      ru: zoneButton({ id: "center", name, feeMinor: 150000, currency: "KZT", lang: "ru" }).label,
-      kk: zoneButton({ id: "center", name, feeMinor: 150000, currency: "KZT", lang: "kk" }).label,
-      en: zoneButton({ id: "center", name, feeMinor: 150000, currency: "KZT", lang: "en" }).label,
-      uz: zoneButton({ id: "center", name, feeMinor: 150000, currency: "KZT", lang: "uz" }).label,
-    };
+    const labels = name;
     const shop = {
       physical: true,
       flowers: false,
@@ -528,7 +521,7 @@ describe("школа и склад", () => {
     view = pressCheckout(view.draft, "get:delivery", shop);
     view = pressCheckout(view.draft, `date:${ready}`, shop);
     expect(view.card.buttons.some((b) => b.data === `date:${early}`)).toBe(false);
-    expect(view.card.buttons.some((b) => b.label.includes("1500.00 KZT"))).toBe(true);
+    expect(view.card.buttons.some((b) => b.data === "zone:center")).toBe(true);
     view = pressCheckout(view.draft, "zone:center", shop);
     expect(view.needText).toBe(true);
     expect(view.card.text).toContain("одним сообщением");
@@ -622,8 +615,9 @@ describe("школа и склад", () => {
     );
     expect(Number(ledger.rows[0]!.amount_minor)).toBe(3000);
     for (const lang of CARD_LANGS) {
-      const card = partialOrderCard({
+      const card = cards.orderCard({
         no: order.value.no,
+        state: "partial",
         paidMinor: 3000,
         dueMinor: 7000,
         currency: "KZT",

@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openCase } from "../core/cases/cases";
 import { closeOrder, createOrder, recordPayment, refund } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
-import { giftText, issueGift, moneyFace, redeemGift } from "./gifts";
+import { giftText, issueGift, redeemGift } from "./gifts";
+import { orderCard } from "../channels/card";
 
 /**
  * Пятница: сертификат гасится один раз, бонус только у оплаченного,
@@ -205,14 +206,15 @@ describe("пятница", () => {
       by: "seller",
     });
     if (!deposit.ok) throw new Error(deposit.code);
-    const card = moneyFace({
+    // Задаток в живой карточке заказа (orderCard): «Задаток» и остаток, не «Оплачено».
+    const card = orderCard({
+      no: 1,
+      state: "partial",
       paidMinor: 40000,
-      totalMinor: 100000,
+      dueMinor: 60000,
       currency: "KZT",
-      paymentRef: "dep-1",
-      kind: "deposit",
     });
-    expect(card.text.startsWith("Задаток")).toBe(true);
+    expect(card.text).toContain("Задаток: 400.00 KZT");
     expect(card.text).not.toContain("Оплачено");
     const rest = await recordPayment(db(), {
       botId: A,
@@ -224,45 +226,15 @@ describe("пятница", () => {
       by: "seller",
     });
     if (!rest.ok) throw new Error(rest.code);
-    const paid = moneyFace({
+    const paid = orderCard({
+      no: 1,
+      state: "paid",
       paidMinor: 100000,
-      totalMinor: 100000,
+      dueMinor: 0,
       currency: "KZT",
-      paymentRef: "dep-2",
-      kind: "deposit",
     });
-    expect(paid.text.startsWith("Оплачено")).toBe(true);
-    expect(paid.text).toContain("dep-2");
-    const half = moneyFace({
-      paidMinor: 50000,
-      totalMinor: 100000,
-      currency: "KZT",
-      paymentRef: "half-1",
-      kind: "installment",
-      lang: "en",
-    });
-    expect(half.text).toContain("Left");
-    expect(half.text).not.toContain("Paid");
-    // Ничего не оплачено и задаток не назначен — выдуманной половины нет (18.5).
-    const none = moneyFace({
-      paidMinor: 0,
-      totalMinor: 100000,
-      currency: "KZT",
-      paymentRef: null,
-      kind: "deposit",
-    });
-    expect(none.text).not.toMatch(/500(\s|\u00a0)?00|50 000|50000/);
-    const set = moneyFace({
-      paidMinor: 0,
-      totalMinor: 100000,
-      currency: "KZT",
-      paymentRef: null,
-      kind: "deposit",
-      depositMinor: 30000,
-    });
-    expect(set.text.split("\n")).toHaveLength(3);
-    expect(set.text.split("\n")[1]).toMatch(/300/);
-    expect(none.text.split("\n")).toHaveLength(2);
+    expect(paid.text).toContain("1000.00 KZT");
+    expect(paid.text).not.toContain("Задаток");
     const back = await refund(db(), {
       botId: A,
       orderId: order,

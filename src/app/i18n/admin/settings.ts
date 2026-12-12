@@ -186,6 +186,12 @@ export const ru = {
   "settings.dbot.notifyTemplateHint":
     "Имя одобренного Meta шаблона с одним параметром {{1}} и язык через двоеточие. Без него бот попробует служебную отправку без шаблона.",
   "settings.notify.title": "Уведомления",
+  "settings.notify.v4.intro":
+    "Что из сообщений бота приходит вам в Telegram. Снятая галочка — такие сообщения не приходят.",
+  "settings.notify.v4.receipts": "Чеки на проверку",
+  "settings.notify.v4.questions": "Вопросы покупателей и просьбы позвать продавца",
+  "settings.notify.v4.orders": "Новые заказы",
+  "settings.notify.v4.stock": "Мало товара на складе",
   "settings.notify.intro":
     "Что и куда вам приходит. Telegram — всем получателям из «Telegram ID для уведомлений»; почта — на адрес ниже.",
   "settings.notify.col.event": "Событие",
@@ -824,6 +830,12 @@ export const kk: SectionDict<typeof ru> = {
   "settings.dbot.notifyTemplateHint":
     "Бір {{1}} параметрі бар Meta бекіткен шаблон атауы және қос нүкте арқылы тілі. Онсыз бот шаблонсыз қызметтік жіберуді сынайды.",
   "settings.notify.title": "Хабарландырулар",
+  "settings.notify.v4.intro":
+    "Боттың қай хабарлары сізге Telegram-ға келеді. Белгі алынса — ондай хабарлар келмейді.",
+  "settings.notify.v4.receipts": "Тексеруге түскен чектер",
+  "settings.notify.v4.questions": "Сатып алушылардың сұрақтары және сатушыны шақыру",
+  "settings.notify.v4.orders": "Жаңа тапсырыстар",
+  "settings.notify.v4.stock": "Қоймада тауар аз",
   "settings.notify.intro":
     "Сізге не және қайда келеді. Telegram — «Хабарландырулар үшін Telegram ID» ішіндегі барлық алушыларға; пошта — төмендегі мекенжайға.",
   "settings.notify.col.event": "Оқиға",
@@ -1454,6 +1466,12 @@ export const en: SectionDict<typeof ru> = {
   "settings.dbot.notifyTemplateHint":
     "Name of an approved Meta template with one {{1}} parameter and the language after a colon. Without it the bot tries a utility send without a template.",
   "settings.notify.title": "Notifications",
+  "settings.notify.v4.intro":
+    "Which bot messages reach you in Telegram. Untick a box and those messages stop.",
+  "settings.notify.v4.receipts": "Receipts to check",
+  "settings.notify.v4.questions": "Buyer questions and requests to talk to the seller",
+  "settings.notify.v4.orders": "New orders",
+  "settings.notify.v4.stock": "Low stock",
   "settings.notify.intro":
     "What reaches you and where. Telegram goes to every recipient in “Telegram ID for notifications”; e-mail goes to the address below.",
   "settings.notify.col.event": "Event",
@@ -2086,6 +2104,12 @@ export const uz: SectionDict<typeof ru> = {
   "settings.dbot.notifyTemplateHint":
     "Bitta {{1}} parametrli Meta tasdiqlagan shablon nomi va ikki nuqtadan keyin til. Usiz bot shablonsiz xizmat yuborishni sinab ko‘radi.",
   "settings.notify.title": "Bildirishnomalar",
+  "settings.notify.v4.intro":
+    "Botning qaysi xabarlari sizga Telegram'da keladi. Belgi olib tashlansa, bunday xabarlar kelmaydi.",
+  "settings.notify.v4.receipts": "Tekshiriladigan cheklar",
+  "settings.notify.v4.questions": "Xaridorlar savollari va sotuvchini chaqirish",
+  "settings.notify.v4.orders": "Yangi buyurtmalar",
+  "settings.notify.v4.stock": "Omborda tovar kam",
   "settings.notify.intro":
     "Sizga nima va qayerga keladi. Telegram — «Bildirishnomalar uchun Telegram ID» dagi barcha qabul qiluvchilarga; pochta — quyidagi manzilga.",
   "settings.notify.col.event": "Hodisa",

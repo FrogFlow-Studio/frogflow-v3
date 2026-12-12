@@ -10,6 +10,10 @@ The "Bots" topic on the [Payment and settings](/admin/settings) page: which noti
 
 Available with the "Duplicate notifications" module. What comes to you and where. Telegram: to all recipients from the "Telegram ID for order notifications" field (the "Shop" topic); email: to the address below. Saved with the "Save" button.
 
+## Notifications for a v4 shop {#notify-v4}
+
+Four boxes: receipts to check, buyer questions and requests to talk to the seller, new orders, low stock. Untick a box and those Telegram messages stop; the rest arrive as before. A manager or above can change them with the Save button.
+
 ## Which events and where {#notify-kinds}
 
 The "Event / Telegram / E-mail" table. A tick means this event comes to this channel.

@@ -3,7 +3,7 @@ import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/ca
 import { claimNotifications, finishNotification, openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { trackingMessage, trackingOf } from "../core/tracking";
-import { backInStockCard, remindCard } from "../screens/school-stock";
+import { backInStockCard, fulfillmentStepCard, remindCard } from "../screens/school-stock";
 import type { SendButton } from "./deliver";
 import { CASE_CARDS, type SellerLang } from "../screens/screens";
 
@@ -63,6 +63,11 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
     if (!n.orderId) return [];
     return remindCard({ on: "", orderId: n.orderId, lang }).buttons;
   }
+  // Шаг выдачи (35.3) — та же кнопка «Заказ».
+  if (n.kind === "fulfill_step") {
+    if (!n.orderId) return [];
+    return fulfillmentStepCard({ no: 0, step: "", orderId: n.orderId, lang }).buttons;
+  }
   return [];
 }
 
@@ -74,6 +79,12 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
   if (n.kind === "fulfill_remind") {
     const on = typeof n.params.on === "string" ? n.params.on.slice(0, 10) : "";
     return remindCard({ on, orderId: n.orderId ?? "", lang }).text;
+  }
+  if (n.kind === "fulfill_step") {
+    const step = typeof n.params.step === "string" ? n.params.step : "";
+    const no = Number(n.params.order_no);
+    if (!step || !Number.isFinite(no) || !n.orderId) return null;
+    return fulfillmentStepCard({ no, step, orderId: n.orderId, lang }).text;
   }
   if (n.kind === "waitlist_back") {
     const title = typeof n.params.title === "string" ? n.params.title : "";

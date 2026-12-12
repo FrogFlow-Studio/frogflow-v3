@@ -58,16 +58,6 @@ export async function acceptComment(
   };
 }
 
-/** Автоматизация Zernio уже написала в Direct — наш резерв не отправляет. */
-export async function noteExternalDm(db: V4Db, botId: string, externalId: string) {
-  const r = await db.call("note_external_dm", {
-    p_bot_id: botId,
-    p_channel: "instagram",
-    p_external_id: externalId,
-  });
-  return Boolean(r[0]?.note_external_dm);
-}
-
 /** Общий бюджет одного прохода, мс: меньше 120 с функции (CLAUDE.md). */
 const RUN_BUDGET_MS = 100_000;
 const PER_CALL_MS = 10_000;

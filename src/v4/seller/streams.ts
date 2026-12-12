@@ -21,7 +21,6 @@ export type StudentLesson = {
   open: boolean;
   done: boolean;
 };
-export const STREAMS_MAX = 20;
 
 const iso = (v: unknown) => new Date(String(v)).toISOString();
 

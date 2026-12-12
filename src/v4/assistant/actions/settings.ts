@@ -262,6 +262,18 @@ export const SETTINGS_ACTIONS: AssistantAction[] = [
     }),
   },
   {
+    name: "get_notify_prefs",
+    description:
+      "Какие уведомления продавцу включены сейчас: чеки (receipts), вопросы (questions), новые заказы (orders), остатки (stock).",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const p = await notifyPrefs(ctx);
+      return p ? { ok: true, data: p } : { ok: false, reason: "not_found" };
+    },
+  },
+  {
     name: "set_notify_prefs",
     description:
       "Галочки уведомлений продавцу: чеки (receipts), вопросы (questions), новые заказы (orders), остатки (stock). Не названные остаются как были.",

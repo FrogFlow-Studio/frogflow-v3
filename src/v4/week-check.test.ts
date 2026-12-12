@@ -18,7 +18,7 @@ import { orderCard } from "@/v4/channels/card";
 import { loadOperatorDesk, operatorPress, unbookedLine } from "@/v4/screens/operator-desk";
 import { PANEL_TEXTS } from "@/v4/screens/panel-texts";
 import { catalogShelf, channelDesk } from "@/v4/screens/seller-day";
-import { accessClosedCard, stockLine } from "@/v4/screens/school-stock";
+import { stockLine } from "@/v4/screens/school-stock";
 import { buyerLessons, lessonChatCard } from "@/v4/channels/lessons-chat";
 
 /**
@@ -522,7 +522,6 @@ describe("проверка недели", () => {
       [order.value.id],
     );
     expect(access.rows.map((r) => r.status)).toEqual(["revoked"]);
-    expect(accessClosedCard("ru").text).toBe("Доступ закрыт");
   });
 
   it("отмена физического заказа возвращает одну единицу остатка", async () => {

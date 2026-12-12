@@ -211,7 +211,7 @@ describe("что видит администратор в интерфейсе",
     const all = new Proxy({}, { get: () => true }) as Record<string, boolean>;
     const hiddenForAdmin = SETTINGS_REGISTRY.filter(
       // раздел своей ниши (студия 3D-печати) скрыт нишей, а не ролью
-      (e) => !e.vertical && !entryVisible(e, { role: "admin", modules: all }),
+      (e) => !e.vertical && !e.v4Only && !entryVisible(e, { role: "admin", modules: all }),
     ).map((e) => e.id);
     expect(hiddenForAdmin.sort()).toEqual(
       [
@@ -231,7 +231,7 @@ describe("что видит администратор в интерфейсе",
         "team",
       ].sort(),
     );
-    for (const e of SETTINGS_REGISTRY.filter((x) => !x.vertical))
+    for (const e of SETTINGS_REGISTRY.filter((x) => !x.vertical && !x.v4Only))
       expect(entryVisible(e, { role: "owner", modules: all }), e.id).toBe(true);
     for (const id of ["shop", "zones", "telegram", "invite", "design"])
       expect(hiddenForAdmin, id).not.toContain(id);

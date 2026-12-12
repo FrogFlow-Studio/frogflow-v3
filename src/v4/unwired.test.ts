@@ -13,30 +13,10 @@ import { describe, expect, it } from "vitest";
  * Сделки и наборы в панели — действия помощника (`assistant/actions.ts`), отдельной страницы нет.
  */
 const UNWIRED: Record<string, string> = {
-  // этап 2
-  "src/v4/seller/milestone.ts:bundleCard": "этап 2",
-  "src/v4/channels/comments.ts:noteExternalDm": "этап 2",
-  "src/v4/channels/funnel.ts:funnelScreen": "этап 2",
-  // этап 3
-  "src/v4/core/money/money.ts:createOrder": "этап 3",
-  "src/v4/core/money/money.ts:recordChargeback": "этап 3",
-  "src/v4/core/platform.ts:recordPlatformPayment": "этап 3",
-  "src/v4/seller/pay-request.ts": "этап 3",
-  "src/v4/seller/pay-request.ts:settlePayRequest": "этап 3",
-  "src/v4/seller/gifts.ts:moneyFace": "этап 3",
-  "src/v4/seller/milestone.ts:earnPoints": "этап 3",
-  "src/v4/seller/milestone.ts:pointsLine": "этап 3",
-  // этап 4
-  "src/v4/screens/school-stock.ts:accessClosedCard": "этап 4",
-  "src/v4/screens/school-stock.ts:flowerCard": "этап 4",
-  "src/v4/screens/school-stock.ts:fulfillmentDelivery": "этап 4",
-  "src/v4/screens/school-stock.ts:partialOrderCard": "этап 4",
-  "src/v4/screens/school-stock.ts:zoneButton": "этап 4",
-  "src/v4/seller/streams.ts:STREAMS_MAX": "этап 4",
-  "src/v4/transfer/apply.ts:revertTransferBalance": "этап 4",
-  // этап 5
-  "src/app/admin/v4-pay-request.functions.ts": "этап 5",
-  "src/app/admin/v4-notify-prefs.functions.ts": "этап 5",
+  // Решения Якова 12.12: воронки — после переезда; наборы — модуль, которого в v4 нет,
+  // заводится по спросу первых переехавших клиентов (studio-exchange, modules-parity).
+  "src/v4/channels/funnel.ts:funnelScreen": "после переезда",
+  "src/v4/seller/milestone.ts:bundleCard": "после переезда",
   // розыгрыш (092): пересчёт выбора по зерну — сверка с v3 в тестах; страница итогов показывает зерно и хеш
   "src/v4/channels/buyer-texts.ts:PHRASES": "тест",
   "src/v4/screens/panel-texts.ts:PANEL_PAGES": "тест",
@@ -46,6 +26,9 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/platform.ts:marketProducts": "площадка",
   "src/v4/core/platform.ts:setMarketListing": "площадка",
   // ИИ
+  // Остаток ИИ-баланса переносится вместе с ИИ (prepareMove — withBalance: false);
+  // его откат нужен, когда перенос начнёт переносить баланс.
+  "src/v4/transfer/apply.ts:revertTransferBalance": "ИИ",
   // ИИ-продавец покупателю: обходной adaptDirect убран (5.5), до живого пути он не
   // доходил; войдёт в shopTurn вместе с ИИ-пунктами (4.7, 9.12).
   "src/v4/agent/checks.ts": "ИИ",
@@ -77,6 +60,12 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/offers.ts:attachOffers": "ИИ",
   // тест
   "src/v4/core/platform.ts:addLesson": "тест",
+  // Заказ в проде создаёт предложение и place_order (ход), createOrder — короткий путь
+  // тестов. Возврат платежа банком и оплату счёта платформы v4 в проде пока не пишет
+  // никто (биллинг платформы — v3); обёртки готовят такие строки книги для тестов пульта.
+  "src/v4/core/money/money.ts:createOrder": "тест",
+  "src/v4/core/money/money.ts:recordChargeback": "тест",
+  "src/v4/core/platform.ts:recordPlatformPayment": "тест",
   // Истечение заказов делает v4.tick (крон «tick»); обёртка — для тестов.
   "src/v4/core/money/money.ts:expireOrders": "тест",
   "src/v4/core/db.ts:resetV4SchemaCheck": "тест",

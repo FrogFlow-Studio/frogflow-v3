@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SendOutcome } from "../core/cases/cases";
 import { pgliteV4, v4Db } from "../test/pg";
 import type { BuyButton, InstagramChannel } from "./channel";
-import { acceptComment, noteExternalDm, onDirectMessage, runCommentSends } from "./comments";
+import { acceptComment, onDirectMessage, runCommentSends } from "./comments";
 import type { CheckoutShop } from "./checkout-card";
 import { runShopHook } from "./shop-hook";
 import { isPlusReply } from "./words";
@@ -199,15 +199,6 @@ describe("отправщик: ответ под комментарием сра�
     // Следующий проход ничего не повторяет.
     await runCommentSends(svc(), () => ch, { now: () => at(120) });
     expect(sent).toHaveLength(2);
-  });
-
-  it("Zernio успел сам — наш Direct не уходит", async () => {
-    const c = await comment("хочу");
-    expect(await noteExternalDm(svc(), A, `c${seq}`)).toBe(true);
-    const { ch, sent } = fakeChannel();
-    await runCommentSends(svc(), () => ch, { now: () => at(90) });
-    expect(sent.map((s) => s.kind)).toEqual(["public"]);
-    expect((await statusOf(c.commentId)).dm_status).toBe("external");
   });
 
   it("обрыв при отправке — unknown, повтора нет (могло дойти)", async () => {
