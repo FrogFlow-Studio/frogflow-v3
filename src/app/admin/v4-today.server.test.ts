@@ -87,6 +87,27 @@ describe("«Сегодня (v4)»", () => {
     expect(after.state === "ready" && after.screen.cards).toEqual([]);
   });
 
+  it("сертификат (111, 19.6): только с модулем, без склада и не вещь", async () => {
+    const db = pgliteV4(pg, { botId: A });
+    const off = await saveV4Product(
+      ctxOf(A),
+      { title: "Сертификат", kind: "gift", priceMinor: 500_000 },
+      db,
+    );
+    expect(off).toEqual({ ok: false, code: "bad_status" });
+    const on = {
+      tenant: { id: A, modules: { gift_certificates: true } },
+    } as unknown as TenantContext;
+    const gift = await saveV4Product(
+      on,
+      { title: "Сертификат", kind: "gift", priceMinor: 500_000, trackStock: true, physical: true },
+      db,
+    );
+    if (!gift.ok) throw new Error(gift.code);
+    const row = (await listProducts(db, A)).find((p) => p.id === gift.value);
+    expect(row).toMatchObject({ kind: "gift", trackStock: false, physical: false });
+  });
+
   it("вещь без склада: галочка «Вещь» ставит и снимает physical, правка без неё не трогает", async () => {
     const db = pgliteV4(pg, { botId: A });
     const ctx = ctxOf(A);

@@ -109,7 +109,7 @@ export function saveProduct(
   input: {
     botId: string;
     title: string;
-    kind: "file" | "club";
+    kind: "file" | "club" | "gift";
     priceMinor: number;
     description?: string | null;
     productId?: string | null;
