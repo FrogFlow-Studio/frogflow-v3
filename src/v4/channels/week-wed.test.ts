@@ -35,7 +35,14 @@ const physical: CheckoutShop = {
   ...digital,
   physical: true,
   dates: ["2026-12-20"],
-  zones: [{ id: "center", label: { ru: "Центр", kk: "Орталық", en: "Center", uz: "Markaz" } }],
+  zones: [
+    {
+      id: "center",
+      label: { ru: "Центр", kk: "Орталық", en: "Center", uz: "Markaz" },
+      feeMinor: 150000,
+      currency: "KZT",
+    },
+  ],
 };
 
 let pg: PGlite;
@@ -174,8 +181,12 @@ describe("среда: заказ из вебхука", () => {
       kind: string | null;
       address: string | null;
       phone: string | null;
+      delivery: string;
+      sub: string;
+      total: string;
     }>(
-      `select fulfill_on::text as on, pay_kind as kind, fulfill_address as address, fulfill_phone as phone
+      `select fulfill_on::text as on, pay_kind as kind, fulfill_address as address, fulfill_phone as phone,
+              delivery_minor::text as delivery, subtotal_minor::text as sub, total_minor::text as total
          from v4.orders where bot_id = $1 order by created_at desc, id desc limit 1`,
       [A],
     );
@@ -183,6 +194,9 @@ describe("среда: заказ из вебхука", () => {
     expect(row.rows[0]?.kind).toBe("transfer");
     expect(row.rows[0]?.address).toBe("Абая 3");
     expect(row.rows[0]?.phone).toBe("+77010000003");
+    // Платная зона (119): плата в сумме заказа, повтор после обрыва не удвоил её.
+    expect(row.rows[0]?.delivery).toBe("150000");
+    expect(Number(row.rows[0]?.total)).toBe(Number(row.rows[0]?.sub) + 150000);
   });
 
   it("цифровой и складской товар в одной корзине не собираются", async () => {

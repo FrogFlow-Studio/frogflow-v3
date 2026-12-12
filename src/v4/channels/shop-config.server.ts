@@ -2,6 +2,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { closedRules, nextOpenDay, type ClosedRules } from "@/core/fulfillment/closed-days";
 import { activeDeliveryZones, fulfillmentSettings } from "@/core/fulfillment/fulfillment";
 import { addDaysToIso, todayInTz } from "@/core/fulfillment/pure";
+import { currencyForCountry, defaultCountryCode } from "@/core/pricing/pricing";
 import { legalConsentNeeded } from "@/core/storefront/consent";
 import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { CheckoutShop } from "./checkout-card";
@@ -24,18 +25,22 @@ export function openDates(today: string, rules: ClosedRules, count = OPEN_DATES)
 /**
  * Выдача магазина из его настроек: виды получения, активные зоны доставки и
  * рабочие даты (нерабочие дни недели и даты из настроек не предлагаются).
+ * Цена зоны задана в домашней валюте продавца (валюта первой страны в
+ * реквизитах, как `zoneFee` в v3); в заказ её переводит `set_fulfillment` (119).
  */
 export async function handoverFacts(ctx: TenantContext, now = new Date()): Promise<HandoverFacts> {
-  const [fs, zones, rules] = await Promise.all([
+  const [fs, zones, rules, home] = await Promise.all([
     fulfillmentSettings(ctx),
     activeDeliveryZones(ctx),
     closedRules(ctx),
+    defaultCountryCode(ctx).then((c) => currencyForCountry(ctx, c)),
   ]);
   const today = todayInTz(ctx.timezone, now);
   return {
     pickup: fs.pickup,
     delivery: fs.delivery,
-    zones: zones.map((z) => ({ id: z.id, name: z.name })),
+    zones: zones.map((z) => ({ id: z.id, name: z.name, price: z.price })),
+    zoneCurrency: home || "KZT",
     dates: openDates(today, rules),
     today,
     timezone: ctx.timezone,
