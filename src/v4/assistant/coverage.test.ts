@@ -53,7 +53,6 @@ const COVERED: Record<string, string> = {
   v4CloseGiveawayFn: "close_giveaway",
   v4DrawGiveawayFn: "draw_giveaway",
   v4RerollGiveawayFn: "reroll_giveaway",
-  v4PayRequestFn: "issue_pay_request",
   v4IssueGiftFn: "issue_gift",
   v4RedeemGiftFn: "redeem_gift",
   v4NotifyPrefsFn: "set_notify_prefs",
@@ -105,6 +104,10 @@ const PENDING = new Set<string>([
   "v4SetProductPhotosFn",
   // Файл чека (14.7): ссылка на 10 минут открывается в браузере продавца — в чат её не передать.
   "v4ReceiptLinkFn",
+  // Счёт в чат покупателя (21.1, 21.4): нужен чат покупателя и отправка в его
+  // Telegram. Раньше здесь стояло действие, которое всегда отвечало «сделайте в
+  // панели», — модель видела его доступным. Пока отправки нет, в инструментах его нет.
+  "v4PayRequestFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */
@@ -149,15 +152,29 @@ function panelRoles(): Map<string, string> {
       .slice(1)) {
       const name = /^(\w+)/.exec(part)?.[1];
       if (!name) continue;
+      // Деньги с правкой (requireAdminFinance({ edit: true })) — всё, кроме
+      // наблюдателя; бухгалтеру помощник не положен вовсе (actionsFor).
       const role =
         /requireAdminRole\("(\w+)"/.exec(part)?.[1] ??
         /requireAdminModule\("\w+", "(\w+)"/.exec(part)?.[1] ??
+        (/requireAdminFinance\(\{ edit: true/.test(part) ? "manager" : null) ??
         "viewer";
       roles.set(name, role);
     }
   }
   return roles;
 }
+
+describe("в инструментах модели только то, что действие правда делает (21.1, 21.4)", () => {
+  it("ни одно действие не отвечает «сделайте в панели»", () => {
+    for (const f of [
+      "src/v4/assistant/actions.ts",
+      ...readdirSync("src/v4/assistant/actions").map((n) => `src/v4/assistant/actions/${n}`),
+      "src/v4/assistant/operator.ts",
+    ])
+      expect(readFileSync(f, "utf8")).not.toMatch(/use_panel/);
+  });
+});
 
 describe("роль помощника = роль кнопки панели", () => {
   it("действие требует ту же минимальную роль, что и функция панели", () => {
@@ -202,5 +219,54 @@ describe("помощник оператора покрывает пульт v4",
     expect(fns.filter((f) => !OPERATOR_COVERED[f])).toEqual([]);
     const names = new Set(OPERATOR_ACTIONS.map((a) => a.name));
     for (const action of Object.values(OPERATOR_COVERED)) expect(names.has(action)).toBe(true);
+  });
+});
+
+/** Модуль тарифа функции панели по её гварду: requireAdminModule("x", …). */
+function panelModules(): Map<string, string | null> {
+  const dir = "src/app/admin";
+  const mods = new Map<string, string | null>();
+  for (const f of readdirSync(dir).filter((f) => /^v4-.*\.functions\.ts$/.test(f))) {
+    for (const part of readFileSync(join(dir, f), "utf8")
+      .split(/^export const /m)
+      .slice(1)) {
+      const name = /^(\w+)/.exec(part)?.[1];
+      if (!name) continue;
+      mods.set(
+        name,
+        /requireAdminModule\("(\w+)"/.exec(part)?.[1] ?? /modules\.(\w+)\)/.exec(part)?.[1] ?? null,
+      );
+    }
+  }
+  return mods;
+}
+
+describe("модуль тарифа помощника = модуль кнопки панели (21.3)", () => {
+  it("функция панели закрыта модулем — действие помощника закрыто тем же модулем", () => {
+    const mods = panelModules();
+    const mismatch = Object.entries(COVERED)
+      .map(([fn, action]) => ({
+        fn,
+        action,
+        panel: mods.get(fn) ?? null,
+        assistant: ASSISTANT_ACTIONS.find((a) => a.name === action)?.module ?? null,
+      }))
+      .filter((r) => r.panel !== null && r.panel !== r.assistant);
+    expect(mismatch).toEqual([]);
+  });
+});
+
+describe("действия помощника разложены по разделам (21.7)", () => {
+  it("ни один файл действий не разрастается в один список на всё", () => {
+    const files = [
+      "src/v4/assistant/actions.ts",
+      ...readdirSync("src/v4/assistant/actions").map((n) => `src/v4/assistant/actions/${n}`),
+    ];
+    for (const f of files) expect(readFileSync(f, "utf8").split("\n").length).toBeLessThan(800);
+  });
+
+  it("у каждого действия одно имя", () => {
+    const names = ASSISTANT_ACTIONS.map((a) => a.name);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

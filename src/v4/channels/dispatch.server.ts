@@ -175,7 +175,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
               text: asked,
               lang,
               chat: from,
-              owner: String(tenant.ownerTelegramId ?? "") === from,
+              owner: sellerChatRole(update, tenant.ownerTelegramId) === "owner",
               modules: tenant.modules ?? {},
               ...(tap?.id !== undefined ? { proposalId: tap.id } : {}),
             }).then((r) => {
@@ -303,6 +303,24 @@ export function assistantTap(data: string | undefined): { text: string; id?: num
   const m = /^v4a:(yes|no)(?::(\d{1,15}))?$/.exec(data ?? "");
   if (!m) return null;
   return { text: m[1]!, ...(m[2] ? { id: Number(m[2]) } : {}) };
+}
+
+/**
+ * Роль в чате уведомлений (21.9): владелец — тот, кто пишет или жмёт кнопку
+ * со своего Telegram, а не сам чат. В группе уведомлений id чата — группа:
+ * владелец там — владелец, другие участники — менеджеры.
+ */
+export function sellerChatRole(
+  update: unknown,
+  ownerTelegramId: string | number | null | undefined,
+): "owner" | "manager" {
+  const u = update as {
+    message?: { from?: { id?: number | string } };
+    callback_query?: { from?: { id?: number | string } };
+  };
+  const sender = u.callback_query?.from?.id ?? u.message?.from?.id;
+  const owner = ownerTelegramId == null ? "" : String(ownerTelegramId).trim();
+  return owner !== "" && sender != null && String(sender) === owner ? "owner" : "manager";
 }
 
 function chatOf(update: unknown): string | null {
