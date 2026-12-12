@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -90,5 +91,27 @@ describe("флаг магазина v4 вручную не меняется (24.
     expect(src.indexOf("manualServedByRefused(prevServedBy)")).toBeLessThan(
       src.indexOf('db.from("bots").update(patch)'),
     );
+  });
+
+  it("флаг v4 ставит только переключение пульта переезда, а ручные входы его не принимают (1.2)", async () => {
+    // Ручной вход: функция оператора и API принимают только v1 и v2.
+    await expect(setServedBy("v1shop", "v4" as never, "op")).rejects.toThrow(/пульт/);
+    expect(tenants[1]!.settings.served_by).not.toBe("v4");
+    const api = readFileSync("src/routes/api/operator/bots.ts", "utf8");
+    expect(api).toContain('served_by: z.enum(["v1", "v2"])');
+    // Во всём src запись served_by «v4» — только в move.server (подготовка и предполёт).
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const f of readdirSync(d)) {
+        const p = join(d, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)) files.push(p);
+      }
+    };
+    walk("src");
+    const writers = files.filter((f) =>
+      /served_by:\s*(?:"v4"|to as "v4"|\(?["']v4["'])/.test(readFileSync(f, "utf8")),
+    );
+    expect(writers).toEqual(["src/v4/transfer/move.server.ts"]);
   });
 });
