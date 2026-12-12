@@ -81,7 +81,6 @@ describe("пары кронов v3 → v4", () => {
       "fulfillment-reminder:winback",
       "health:channelGuard",
       "retention:deletion",
-      "retention:retention",
       "subscriptions:sheet",
     ]);
   });

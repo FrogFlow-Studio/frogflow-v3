@@ -130,7 +130,11 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "subscriptions:sheet": { status: "todo", stage: "9", what: "каталог из Google Таблицы (9.8)" },
 
   // retention
-  "retention:retention": { status: "todo", stage: "8", what: "срок хранения журналов v4" },
+  "retention:retention": {
+    status: "platform",
+    where: "журналы v3 по магазинам v3 и v4 (servedHere)",
+  },
+  "retention:v4Queues": { status: "v4", where: "очереди входящих v4 старше 14 дней (120)" },
   "retention:deletion": { status: "todo", stage: "8", what: "удаление магазина v4 по запросу" },
 
   "leads:leads": { status: "none", why: "конвейер лидов оператора, не магазин" },

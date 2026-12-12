@@ -534,6 +534,18 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Один проход на всех клиентов: журналы, переписка, попытки входа.
               const { runRetention } = await import("@/core/retention/retention");
               results.retention = await runRetention();
+              // Очереди v4 (входящие и их заявки) — только когда магазины v4 есть:
+              // без них схема v4 может быть не открыта (v4/jobs/retention).
+              if (here.some((t) => t.settings.served_by === "v4")) {
+                try {
+                  const { pruneV4Queues } = await import("@/v4/jobs/retention");
+                  const { postgrestV4Db } = await import("@/v4/core/db");
+                  const { serviceDb } = await import("@/core/db/client.server");
+                  results.v4Queues = await pruneV4Queues(postgrestV4Db(serviceDb()));
+                } catch (e) {
+                  results.v4Queues = await tenantFailure("v4", e);
+                }
+              }
               // Удаление магазина по запросу владельца: холд 30 дней истёк — архив и файлы.
               const { finalizeDueDeletions } = await import("@/app/admin/deletion.server");
               results.deletion = await finalizeDueDeletions(tenants);
