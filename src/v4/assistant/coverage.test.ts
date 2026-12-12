@@ -53,7 +53,7 @@ const COVERED: Record<string, string> = {
   v4CloseGiveawayFn: "close_giveaway",
   v4DrawGiveawayFn: "draw_giveaway",
   v4RerollGiveawayFn: "reroll_giveaway",
-  v4InvoiceFn: "issue_invoice",
+  v4PayRequestFn: "issue_pay_request",
   v4IssueGiftFn: "issue_gift",
   v4RedeemGiftFn: "redeem_gift",
   v4NotifyPrefsFn: "set_notify_prefs",

@@ -21,8 +21,8 @@ const UNWIRED: Record<string, string> = {
   "src/v4/core/money/money.ts:createOrder": "этап 3",
   "src/v4/core/money/money.ts:recordChargeback": "этап 3",
   "src/v4/core/platform.ts:recordPlatformPayment": "этап 3",
-  "src/v4/seller/chat-invoice.ts": "этап 3",
-  "src/v4/seller/chat-invoice.ts:payChatInvoice": "этап 3",
+  "src/v4/seller/pay-request.ts": "этап 3",
+  "src/v4/seller/pay-request.ts:settlePayRequest": "этап 3",
   "src/v4/seller/gifts.ts:moneyFace": "этап 3",
   "src/v4/seller/milestone.ts:earnPoints": "этап 3",
   "src/v4/seller/milestone.ts:pointsLine": "этап 3",
@@ -37,8 +37,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/streams.ts:STREAMS_MAX": "этап 4",
   "src/v4/transfer/apply.ts:revertTransferBalance": "этап 4",
   // этап 5
-  "src/app/admin/v4-chat-invoice.functions.ts": "этап 5",
-  "src/app/admin/v4-gifts.functions.ts": "этап 5",
+  "src/app/admin/v4-pay-request.functions.ts": "этап 5",
   "src/app/admin/v4-notify-prefs.functions.ts": "этап 5",
   // розыгрыш (092): пересчёт выбора по зерну — сверка с v3 в тестах; страница итогов показывает зерно и хеш
   "src/v4/channels/buyer-texts.ts:PHRASES": "тест",

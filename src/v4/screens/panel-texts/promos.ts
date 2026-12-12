@@ -110,4 +110,37 @@ export const PROMOS = {
     en: "No promo codes yet.",
     uz: "Hozircha promokodlar yo'q.",
   },
+  giftTitle: {
+    ru: "Подарочный сертификат",
+    kk: "Сыйлық сертификаты",
+    en: "Gift certificate",
+    uz: "Sovg'a sertifikati",
+  },
+  giftHint: {
+    ru: "Покупатель присылает код в чат, пока заказ не оплачен, — сумма заказа уменьшается.",
+    kk: "Сатып алушы тапсырыс төленбей тұрып кодты чатқа жібереді — тапсырыс сомасы азаяды.",
+    en: "The buyer sends the code in the chat before paying, and the order total goes down.",
+    uz: "Xaridor buyurtma to'lanmaguncha kodni chatga yuboradi — buyurtma summasi kamayadi.",
+  },
+  giftAmount: { ru: "Номинал", kk: "Номинал", en: "Face value", uz: "Nominal" },
+  giftCurrency: { ru: "Валюта", kk: "Валюта", en: "Currency", uz: "Valyuta" },
+  giftIssue: { ru: "Выпустить", kk: "Шығару", en: "Issue", uz: "Chiqarish" },
+  giftIssued: {
+    ru: "Сертификат выпущен",
+    kk: "Сертификат шығарылды",
+    en: "Certificate issued",
+    uz: "Sertifikat chiqarildi",
+  },
+  giftNotV4: {
+    ru: "Магазин ещё на прежней платформе — сертификат v4 не выпущен",
+    kk: "Дүкен әлі бұрынғы платформада — v4 сертификаты шығарылмады",
+    en: "The shop is still on the previous platform, so no v4 certificate was issued",
+    uz: "Do'kon hali oldingi platformada — v4 sertifikati chiqarilmadi",
+  },
+  giftBad: {
+    ru: "Код — 3–32 буквы или цифры; номинал больше нуля; валюта — три буквы",
+    kk: "Код — 3–32 әріп немесе сан; номинал нөлден үлкен; валюта — үш әріп",
+    en: "Code: 3–32 letters or digits; face value above zero; currency: three letters",
+    uz: "Kod — 3–32 harf yoki raqam; nominal noldan katta; valyuta — uchta harf",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;

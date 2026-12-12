@@ -5,7 +5,7 @@ import { createOrder } from "../core/money/money";
 import { sellerNotifyKind } from "../jobs/notify";
 import { aiTalks } from "../screens/talk-filters";
 import { pgliteV4, v4Db } from "../test/pg";
-import { invoiceCard, issueChatInvoice, payChatInvoice } from "./chat-invoice";
+import { payRequestCard, issuePayRequest, settlePayRequest } from "./pay-request";
 import { claimDaySummary } from "./day-summary";
 import { fillQuickReply } from "./quick-replies";
 
@@ -51,7 +51,7 @@ describe("счёт в чат", () => {
       seen.push(card);
       return "sent" as const;
     };
-    const first = await issueChatInvoice(
+    const first = await issuePayRequest(
       db(),
       {
         botId: A,
@@ -68,7 +68,7 @@ describe("счёт в чат", () => {
     expect(seen[0]!.text).toContain("1500.00 KZT");
     expect(seen[0]!.text).not.toContain("отправлен");
     expect(seen[0]!.buttons[0]?.label).toBe("Оплатить");
-    const again = await issueChatInvoice(
+    const again = await issuePayRequest(
       db(),
       {
         botId: A,
@@ -83,7 +83,7 @@ describe("счёт в чат", () => {
     expect(again).toMatchObject({ sent: false, repeat: true });
     expect(seen).toHaveLength(1);
     let calls = 0;
-    const broken = await issueChatInvoice(
+    const broken = await issuePayRequest(
       db(),
       {
         botId: A,
@@ -99,7 +99,7 @@ describe("счёт в чат", () => {
       },
     );
     expect(broken).toMatchObject({ sent: false, repeat: false });
-    const retry = await issueChatInvoice(
+    const retry = await issuePayRequest(
       db(),
       {
         botId: A,
@@ -125,11 +125,11 @@ describe("счёт в чат", () => {
       currency: "KZT",
       servedBy: "v4",
     };
-    const refused = await issueChatInvoice(db(), args, async () => "failed" as const);
+    const refused = await issuePayRequest(db(), args, async () => "failed" as const);
     expect(refused).toMatchObject({ sent: false, repeat: false });
-    const second = await issueChatInvoice(db(), args, async () => "sent" as const);
+    const second = await issuePayRequest(db(), args, async () => "sent" as const);
     expect(second).toEqual({ ok: true, sent: true, repeat: false });
-    const skipped = await issueChatInvoice(
+    const skipped = await issuePayRequest(
       db(),
       {
         botId: A,
@@ -143,7 +143,7 @@ describe("счёт в чат", () => {
     );
     expect(skipped).toEqual({ ok: false, code: "not_v4" });
     expect(seen).toHaveLength(1);
-    const paid = await payChatInvoice(db(), {
+    const paid = await settlePayRequest(db(), {
       botId: A,
       orderId: order.value.id,
       amountMinor: 150000,
@@ -154,7 +154,7 @@ describe("счёт в чат", () => {
     });
     if (!paid.ok) throw new Error(paid.code);
     expect(paid.card.text.startsWith("Оплачено")).toBe(true);
-    const twice = await payChatInvoice(db(), {
+    const twice = await settlePayRequest(db(), {
       botId: A,
       orderId: order.value.id,
       amountMinor: 150000,
@@ -172,7 +172,7 @@ describe("счёт в чат", () => {
     expect(rows.rows[0]!.n).toBe(1);
     for (const lang of ["kk", "en", "uz"] as const)
       expect(
-        invoiceCard({ amountMinor: 100, currency: "KZT", orderId: order.value.id, lang })
+        payRequestCard({ amountMinor: 100, currency: "KZT", orderId: order.value.id, lang })
           .buttons[0],
       ).toMatchObject({ label: expect.any(String), data: `paynow:${order.value.id}` });
     await pg.query(
@@ -231,5 +231,12 @@ describe("итог дня и фильтры", () => {
     expect(aiTalks(rows, false)).toEqual({ rows: [], modelOff: true });
     expect(sellerNotifyKind("receipt_decided")).toBe("receipts");
     expect(sellerNotifyKind("lesson_open")).toBeNull();
+  });
+});
+
+describe("имя не путается со счётом платформы (18.8)", () => {
+  it("модуль запроса оплаты не называет ничего «invoice»", async () => {
+    const mod = await import("./pay-request");
+    expect(Object.keys(mod).filter((k) => /invoice/i.test(k))).toEqual([]);
   });
 });
