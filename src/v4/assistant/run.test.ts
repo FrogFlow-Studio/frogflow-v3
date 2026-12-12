@@ -254,13 +254,13 @@ describe("помощник продавца", () => {
     expect(x.ok ? y : x).toEqual({ ok: false, reason: "not_found" });
     expect((await listPromos(db, A)).find((p) => p.code === "OOPS")?.active).toBe(false);
 
-    // Запись без отката (как отправленный трек): отказ, отметка снята — запись цела.
+    // Отправленный трек не откатить: ответ прямо говорит, что сообщение уже у покупателя (21.2).
     const fake = await pg.query<{ id: string }>(
       "select v4.assistant_note($1, 'admin:owner', 'panel', 'трек', 'send_tracking', '{}', 'ok', '{}', null)::text as id",
       [A],
     );
     const fid = Number(fake.rows[0]!.id);
-    expect(await undoAssistantAction(ctx, fid)).toEqual({ ok: false, reason: "not_undoable" });
+    expect(await undoAssistantAction(ctx, fid)).toEqual({ ok: false, reason: "sent_to_buyer" });
     const mark = await pg.query<{ undone_at: string | null }>(
       "select undone_at from v4.assistant_log where id = $1",
       [fid],
