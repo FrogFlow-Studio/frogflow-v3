@@ -18,7 +18,8 @@ import { orderCard } from "@/v4/channels/card";
 import { loadOperatorDesk, operatorPress, unbookedLine } from "@/v4/screens/operator-desk";
 import { PANEL_TEXTS } from "@/v4/screens/panel-texts";
 import { catalogShelf, channelDesk } from "@/v4/screens/seller-day";
-import { accessClosedCard, lessonOpen, stockLine } from "@/v4/screens/school-stock";
+import { accessClosedCard, stockLine } from "@/v4/screens/school-stock";
+import { buyerLessons, lessonChatCard } from "@/v4/channels/lessons-chat";
 
 /**
  * Итог недели. Проверки видят строку в базе и текст, который читает
@@ -498,9 +499,10 @@ describe("проверка недели", () => {
       by: "seller",
     });
     if (!pay.ok) throw new Error(pay.code);
-    const open = lessonOpen({ title: "Первый урок", lessonId: lesson.value, lang: "ru" });
+    const [mine] = await buyerLessons(db(), A, who);
+    const open = lessonChatCard(mine!, "ru", "telegram");
     expect(open.text.startsWith("Урок открыт")).toBe(true);
-    expect(open.buttons[0]?.label).toBe("Открыть");
+    expect(open.buttons.map((b) => b.data)).toContain(`ldone:${lesson.value}`);
     const active = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.access where order_id = $1 and status = 'active'",
       [order.value.id],

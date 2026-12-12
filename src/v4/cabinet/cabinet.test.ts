@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cabinetFileResponse } from "@/app/cabinet/cabinet.server";
-import { issueCabinetLink, revokeAccess } from "../core/access/access";
+import { issueCabinetLink } from "../core/access/access";
 import { createOrder, recordPayment } from "../core/money/money";
 import { pgliteV4, v4Db } from "../test/pg";
 import { cabinetFile, openCabinet } from "./cabinet";
@@ -119,8 +119,13 @@ describe("кабинет покупателя", () => {
     const access = (
       await pg.query<{ id: string }>("select id from v4.access where buyer_id = $1", [b])
     ).rows[0]!.id;
-    const r = await revokeAccess(svc(), { botId: A, accessId: access, reason: "возврат", by: "t" });
-    expect(r.ok).toBe(true);
+    const r = await svc().call("revoke_access", {
+      p_bot_id: A,
+      p_access_id: access,
+      p_reason: "возврат",
+      p_created_by: "t",
+    });
+    expect(r[0]?.revoke_access).toBe(true);
     expect(await cabinetFile(svc(), A, token, fileRu)).toBeNull();
     expect(await openCabinet(svc(), A, token)).toBeNull();
   });

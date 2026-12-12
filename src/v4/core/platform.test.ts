@@ -21,7 +21,6 @@ import {
   setMarketListing,
   shopPreflight,
   touchBuyer,
-  vipActiveAccess,
 } from "./platform";
 
 const A = "aaaaaaaa-0000-4000-8000-0000000000a1";
@@ -203,7 +202,8 @@ describe("покупка, склад, школа, площадка и предп
     expect(again.value).toBe(false);
     const noted = await noteVipCount(svc(), { botId: A, chatId: "-100", count: 12 });
     if (!noted.ok) throw new Error(noted.code);
-    expect(await vipActiveAccess(svc(), A)).toBe(1);
+    const vip = await svc().call("vip_active_access", { p_bot_id: A });
+    expect(Number(vip[0]?.vip_active_access)).toBe(1);
     const listed = await setMarketListing(svc(), A, true);
     if (!listed.ok) throw new Error(listed.code);
     const found = await marketProducts(svc(), "Курс");

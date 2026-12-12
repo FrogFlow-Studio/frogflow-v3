@@ -53,25 +53,6 @@ export function deliveryResult(
   );
 }
 
-export function revokeAccess(
-  db: V4Db,
-  input: { botId: string; accessId: string; reason: string; by: string },
-): Promise<V4Result<boolean>> {
-  return attempt(async () =>
-    Boolean(
-      one(
-        await db.call("revoke_access", {
-          p_bot_id: input.botId,
-          p_access_id: input.accessId,
-          p_reason: input.reason,
-          p_created_by: input.by,
-        }),
-        "revoke_access",
-      ).revoke_access,
-    ),
-  );
-}
-
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Ссылка в кабинет (решение 12): токен уходит покупателю, в базе только его sha256. */

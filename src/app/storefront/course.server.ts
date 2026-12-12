@@ -288,15 +288,12 @@ export async function v4CourseCabinet(
   if (error) throw serverFailure(`Курс → кабинет v4: ${error.message}`);
   const userKey = (data as { user_key?: string | null } | null)?.user_key;
   if (!userKey) return null;
-  const [{ postgrestV4Db }, { issueCabinetLink }] = await Promise.all([
+  const [{ postgrestV4Db }, { cabinetItems, issueCabinetLink }] = await Promise.all([
     import("@/v4/core/db"),
     import("@/v4/core/access/access"),
   ]);
   const db = postgrestV4Db(ctx.db);
   const { token } = await issueCabinetLink(db, ctx.tenant.id, v4BuyerIdOf(ctx.tenant.id, userKey));
-  const items = await db.call("cabinet_items", {
-    p_bot_id: ctx.tenant.id,
-    p_token_sha256: createHash("sha256").update(token).digest("hex"),
-  });
+  const items = await cabinetItems(db, ctx.tenant.id, token);
   return items.length > 0 ? `/c/${ctx.tenant.id}/${token}` : null;
 }

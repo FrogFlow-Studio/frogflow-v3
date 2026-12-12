@@ -4,7 +4,6 @@ import {
   catalogCard,
   deliverPlan,
   fitButtons,
-  lessonCard,
   moneyWord,
   orderCard,
   productCard,
@@ -187,12 +186,11 @@ describe("карточка в чате", () => {
     expect(paid.text.split("\n").some((line) => line.trim() === "0.00 KZT")).toBe(false);
   });
 
-  it("голос и реакция заказ не создают, урок — карточка с кнопкой", () => {
+  it("голос и реакция заказ не создают, урок рисует чат (lessonChatCard)", () => {
     expect(voiceCard("kk").buttons).toEqual([]);
     expect(voiceCard("kk").text).toContain("мекенжай");
     expect(voiceCard().text).toContain("адрес");
     expect(voiceCard().text).not.toMatch(/offer:/);
-    expect(lessonCard({ title: "Урок 1", lessonId: "L1" }).buttons[0]?.data).toBe("lesson:L1");
   });
 
   it("подписи карточки на ru, kk, en, uz", () => {

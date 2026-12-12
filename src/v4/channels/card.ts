@@ -30,7 +30,6 @@ const {
   DUE,
   OTHER,
   STEP,
-  LESSON,
   WITH_IT,
   PREORDER,
   PREORDER_NO_DATE,
@@ -409,15 +408,6 @@ export function orderCard(input: {
       { label: BACK[l], data: "back" },
       { label: HUMAN[l], data: "human" },
     ],
-  };
-}
-
-export function lessonCard(input: { title: string; lessonId: string; lang?: string }): ShopCard {
-  const l = langOf(input.lang ?? "ru");
-  return {
-    screen: "lesson",
-    text: `${LESSON[l]}\n${input.title}`,
-    buttons: [{ label: OPEN[l], data: `lesson:${input.lessonId}` }],
   };
 }
 

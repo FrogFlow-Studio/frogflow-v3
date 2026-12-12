@@ -27,9 +27,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/milestone.ts:earnPoints": "этап 3",
   "src/v4/seller/milestone.ts:pointsLine": "этап 3",
   // этап 4
-  "src/v4/core/access/access.ts:cabinetItems": "этап 4",
-  "src/v4/core/access/access.ts:revokeAccess": "этап 4",
-  "src/v4/core/platform.ts:vipActiveAccess": "этап 4",
   "src/v4/screens/school-stock.ts:accessClosedCard": "этап 4",
   "src/v4/screens/school-stock.ts:flowerCard": "этап 4",
   "src/v4/screens/school-stock.ts:fulfillmentDelivery": "этап 4",
@@ -38,7 +35,6 @@ const UNWIRED: Record<string, string> = {
   "src/v4/seller/day-summary.ts": "этап 4",
   "src/v4/seller/day-summary.ts:claimDaySummary": "этап 4",
   "src/v4/seller/streams.ts:STREAMS_MAX": "этап 4",
-  "src/v4/seller/streams.ts:studentLessons": "этап 4",
   "src/v4/transfer/apply.ts:revertTransferBalance": "этап 4",
   // этап 5
   "src/app/admin/v4-chat-invoice.functions.ts": "этап 5",

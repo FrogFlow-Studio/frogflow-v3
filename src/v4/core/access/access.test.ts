@@ -15,8 +15,26 @@ import {
   deliveryResult,
   DELIVERY_CHANNELS,
   issueCabinetLink,
-  revokeAccess,
 } from "./access";
+import { attempt, type V4Db } from "../db";
+
+/** Закрыть доступ — SQL revoke_access (в TS-обёртке нужды нет: возврат закрывает доступ триггером, 17.13). */
+const revokeAccess = (
+  db: V4Db,
+  x: { botId: string; accessId: string; reason: string; by: string },
+) =>
+  attempt(async () =>
+    Boolean(
+      (
+        await db.call("revoke_access", {
+          p_bot_id: x.botId,
+          p_access_id: x.accessId,
+          p_reason: x.reason,
+          p_created_by: x.by,
+        })
+      )[0]?.revoke_access,
+    ),
+  );
 
 /**
  * Выдача и доступы v4 на настоящем Postgres (PGlite). Примеры из разборов:

@@ -332,14 +332,6 @@ export async function vipSummary(db: V4Db, botId: string): Promise<VipSummary | 
   };
 }
 
-export async function vipActiveAccess(db: V4Db, botId: string, now?: Date): Promise<number> {
-  const args: Record<string, unknown> = { p_bot_id: botId };
-  if (now) args.p_now = now.toISOString();
-  return num(
-    cell(one(await db.call("vip_active_access", args), "vip_active_access"), "vip_active_access"),
-  );
-}
-
 export function setMarketListing(
   db: V4Db,
   botId: string,
