@@ -127,7 +127,13 @@ describe("строки документа", () => {
 
 describe("PDF", () => {
   it("счёт до оплаты; акт — только после полной оплаты", async () => {
-    const deps = { db: db(), requisites: async () => "ИП Гүлдер\nБИН 990101300123\nIBAN KZ00" };
+    const deps = {
+      db: db(),
+      requisites: async () => ({
+        requisites: "ИП Гүлдер\nБИН 990101300123\nIBAN KZ00",
+        vat: "12",
+      }),
+    };
     expect((await v4OrderLegal(ctx, orderId, db()))?.canAct).toBe(false);
     for (const lang of ["ru", "kk", "en", "uz"] as const) {
       const r = await v4OrderDocPdf(ctx, { orderId, kind: "invoice", lang }, deps);
@@ -173,14 +179,14 @@ describe("PDF", () => {
       await v4OrderDocPdf(
         ctx,
         { orderId: bare.value.id, kind: "invoice", lang: "ru" },
-        { db: db(), requisites: async () => "" },
+        { db: db(), requisites: async () => ({ requisites: "", vat: "" }) },
       ),
     ).toEqual({ ok: false, code: "no_legal" });
     expect(
       await v4OrderDocPdf(
         ctx,
         { orderId: "00000000-0000-4000-8000-000000000000", kind: "invoice", lang: "ru" },
-        { db: db(), requisites: async () => "" },
+        { db: db(), requisites: async () => ({ requisites: "", vat: "" }) },
       ),
     ).toEqual({ ok: false, code: "not_found" });
   });

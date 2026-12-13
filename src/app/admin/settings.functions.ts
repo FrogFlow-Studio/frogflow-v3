@@ -179,6 +179,14 @@ export const saveSettingsFn = createServerFn({ method: "POST" })
         parseWeeklySections(data.weekly_report_sections),
       );
     }
+    // Ставка НДС (вопрос 10): число 0–30 или пусто — «без НДС»; иное — отказ, а не тихий ноль.
+    if (data.legal_vat !== undefined) {
+      const { parseVatRate } = await import("@/v4/core/money-words");
+      const rate = parseVatRate(data.legal_vat);
+      if (data.legal_vat.trim() && rate === null)
+        throw new UserError("err.settings.vat", "Ставка НДС — число от 0 до 30 или пусто.");
+      out.legal_vat = rate === null ? "" : String(rate);
+    }
     for (const key of ["fulfillment_day_limit", "fulfillment_slot_limit"] as const)
       if (data[key] !== undefined) out[key] = String(parseLimit(data[key]) ?? "");
     for (const [k, v] of Object.entries(out)) await setSetting(ctx, k, v);

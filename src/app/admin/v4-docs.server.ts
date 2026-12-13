@@ -44,7 +44,7 @@ export function saveV4OrderLegal(
 export async function v4OrderDocPdf(
   ctx: Pick<TenantContext, "db" | "tenant" | "timezone">,
   input: { orderId: string; kind: DocKind; lang: SellerLang },
-  deps: { db?: V4Db; requisites?: () => Promise<string> } = {},
+  deps: { db?: V4Db; requisites?: () => Promise<{ requisites: string; vat: string }> } = {},
 ): Promise<
   | { ok: true; filename: string; base64: string }
   | { ok: false; code: "not_found" | "no_legal" | "bad_status" }
@@ -54,17 +54,20 @@ export async function v4OrderDocPdf(
   if (!d) return { ok: false, code: "not_found" };
   const refused = docRefusal(d, input.kind);
   if (refused) return { ok: false, code: refused };
-  const requisites: string = deps.requisites
+  const legal = deps.requisites
     ? await deps.requisites()
-    : ((
-        await (
+    : await (async () => {
+        const s = await (
           await import("@/core/settings/settings")
-        ).getSettingsStrict(ctx as TenantContext, ["legal_requisites"])
-      ).legal_requisites ?? "");
+        ).getSettingsStrict(ctx as TenantContext, ["legal_requisites", "legal_vat"]);
+        return { requisites: s.legal_requisites ?? "", vat: s.legal_vat ?? "" };
+      })();
+  const { parseVatRate } = await import("@/v4/core/money-words");
   const { orderDocPdf } = await import("./v4-docs-pdf.server");
   const pdf = await orderDocPdf(input.kind, d, {
     name: ctx.tenant.name,
-    requisites,
+    requisites: legal.requisites,
+    vatRate: parseVatRate(legal.vat),
     timezone: ctx.timezone ?? "Asia/Almaty",
     lang: input.lang,
   });

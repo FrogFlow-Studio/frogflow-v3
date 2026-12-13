@@ -15,6 +15,7 @@ export const ru = {
     "Настройка не сохранилась. Попробуйте ещё раз; если повторится — напишите в поддержку.",
   "err.settings.tooLong":
     "Текст в поле «{field}» слишком длинный: {length} символов, допустимо не больше {max}.",
+  "err.settings.vat": "Ставка НДС — число от 0 до 30 или пусто.",
   "err.orders.zoneNotFound": "Зона доставки не найдена",
   "err.orders.noItems": "Добавьте хотя бы одну позицию",
   "err.orders.deliveryZoneRequired": "Для доставки выберите зону",
@@ -66,6 +67,7 @@ export const kk: SectionDict<typeof ru> = {
     "Баптау сақталмады. Қайта көріңіз; қайталанса — қолдау қызметіне жазыңыз.",
   "err.settings.tooLong":
     "«{field}» өрісіндегі мәтін тым ұзын: {length} таңба, ең көбі {max} рұқсат етіледі.",
+  "err.settings.vat": "ҚҚС мөлшерлемесі — 0-ден 30-ға дейінгі сан немесе бос.",
   "err.orders.zoneNotFound": "Жеткізу аймағы табылмады",
   "err.orders.noItems": "Кемінде бір позиция қосыңыз",
   "err.orders.deliveryZoneRequired": "Жеткізу үшін аймақты таңдаңыз",
@@ -117,6 +119,7 @@ export const en: SectionDict<typeof ru> = {
     "The setting was not saved. Please try again; if it happens again, contact support.",
   "err.settings.tooLong":
     "The text in field “{field}” is too long: {length} characters, the limit is {max}.",
+  "err.settings.vat": "VAT rate must be a number from 0 to 30, or empty.",
   "err.orders.zoneNotFound": "Delivery zone not found",
   "err.orders.noItems": "Add at least one item",
   "err.orders.deliveryZoneRequired": "Choose a zone for delivery",
@@ -170,6 +173,7 @@ export const uz: SectionDict<typeof ru> = {
     "Sozlama saqlanmadi. Qayta urinib koʻring; takrorlansa — qoʻllab-quvvatlash xizmatiga yozing.",
   "err.settings.tooLong":
     "«{field}» maydonidagi matn juda uzun: {length} belgi, ruxsat etilgani {max} tadan oshmasligi kerak.",
+  "err.settings.vat": "QQS stavkasi — 0 dan 30 gacha son yoki bo'sh.",
   "err.orders.zoneNotFound": "Yetkazib berish hududi topilmadi",
   "err.orders.noItems": "Kamida bitta pozitsiya qoʻshing",
   "err.orders.deliveryZoneRequired": "Yetkazib berish uchun hududni tanlang",

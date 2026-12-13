@@ -155,6 +155,15 @@ export const DOC_TEXTS = {
   sum: { ru: "Сумма", kk: "Сомасы", en: "Amount", uz: "Summa" },
   total: { ru: "Итого", kk: "Барлығы", en: "Total", uz: "Jami" },
   paid: PAID,
+  // Сумма прописью и НДС (вопрос 10).
+  inWords: { ru: "Всего к оплате", kk: "Барлығы төлеуге", en: "Total due", uz: "Jami to'lovga" },
+  vatIncl: {
+    ru: "В том числе НДС {rate}%",
+    kk: "Оның ішінде ҚҚС {rate}%",
+    en: "Including VAT {rate}%",
+    uz: "Shu jumladan QQS {rate}%",
+  },
+  noVat: { ru: "Без НДС", kk: "ҚҚС-сыз", en: "VAT not applicable", uz: "QQSsiz" },
   delivery: { ru: "Доставка", kk: "Жеткізу", en: "Delivery", uz: "Yetkazib berish" },
   discount: { ru: "Скидка", kk: "Жеңілдік", en: "Discount", uz: "Chegirma" },
   extra: { ru: "Доплата", kk: "Қосымша төлем", en: "Surcharge", uz: "Qo'shimcha to'lov" },

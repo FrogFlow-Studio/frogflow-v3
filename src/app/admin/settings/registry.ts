@@ -115,7 +115,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     title: "settings.legal.title",
     module: "legal_docs",
     wide: true,
-    keys: ["legal_offer", "legal_privacy", "legal_requisites", "legal_about"],
+    keys: ["legal_offer", "legal_privacy", "legal_requisites", "legal_about", "legal_vat"],
   }),
   E({ id: "about", sellsOnly: true, theme: "shop", title: "settings.about.title" }),
   E({ id: "design", sellsOnly: true, theme: "shop", title: "settings.design.title" }),

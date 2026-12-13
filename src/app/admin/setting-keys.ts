@@ -67,6 +67,8 @@ export const SETTING_KEYS = [
   "legal_privacy",
   "legal_requisites",
   "legal_about",
+  /** Ставка НДС для счёта и акта v4 (вопрос 10): пусто — без НДС. */
+  "legal_vat",
   "vip_group_id",
   "vip_auto_confirm",
   "vip_payment_instructions",

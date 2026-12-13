@@ -320,6 +320,9 @@ export const ru = {
   "settings.legal.offer": "Публичная оферта",
   "settings.legal.privacy": "Политика конфиденциальности",
   "settings.legal.requisites": "Реквизиты продавца",
+  "settings.legal.vat": "Ставка НДС, %",
+  "settings.legal.vatHint":
+    "Для счёта и акта. Пусто — «Без НДС» (упрощёнка). Сумма прописью пишется всегда.",
   "settings.legal.templateSchool": "Вставить шаблон для онлайн-школы (РФ)",
   "settings.legal.templateReplace": "Заменить текущий текст шаблоном?",
   "settings.legal.templateHint":
@@ -967,6 +970,9 @@ export const kk: SectionDict<typeof ru> = {
   "settings.legal.offer": "Жария оферта",
   "settings.legal.privacy": "Құпиялылық саясаты",
   "settings.legal.requisites": "Сатушының реквизиттері",
+  "settings.legal.vat": "ҚҚС мөлшерлемесі, %",
+  "settings.legal.vatHint":
+    "Шот пен акт үшін. Бос — «ҚҚС-сыз» (оңайлатылған режим). Сома жазбаша әрқашан жазылады.",
   "settings.legal.templateSchool": "Онлайн-мектепке арналған үлгіні қою (РФ)",
   "settings.legal.templateReplace": "Ағымдағы мәтінді үлгімен ауыстыру керек пе?",
   "settings.legal.templateHint":
@@ -1612,6 +1618,9 @@ export const en: SectionDict<typeof ru> = {
   "settings.legal.offer": "Public offer",
   "settings.legal.privacy": "Privacy policy",
   "settings.legal.requisites": "Seller details",
+  "settings.legal.vat": "VAT rate, %",
+  "settings.legal.vatHint":
+    "For the invoice and act. Empty means “VAT not applicable” (simplified regime). The amount in words is always printed.",
   "settings.legal.templateSchool": "Insert the online school template (Russia)",
   "settings.legal.templateReplace": "Replace the current text with the template?",
   "settings.legal.templateHint":
@@ -2259,6 +2268,9 @@ export const uz: SectionDict<typeof ru> = {
   "settings.legal.offer": "Ommaviy oferta",
   "settings.legal.privacy": "Maxfiylik siyosati",
   "settings.legal.requisites": "Sotuvchi rekvizitlari",
+  "settings.legal.vat": "QQS stavkasi, %",
+  "settings.legal.vatHint":
+    "Hisob va dalolatnoma uchun. Bo'sh — «QQSsiz» (soddalashtirilgan rejim). Summa so'z bilan har doim yoziladi.",
   "settings.legal.templateSchool": "Onlayn maktab uchun shablonni qo‘yish (RF)",
   "settings.legal.templateReplace": "Joriy matn shablon bilan almashtirilsinmi?",
   "settings.legal.templateHint":

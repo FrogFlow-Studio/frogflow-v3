@@ -7,6 +7,7 @@ import {
   type OrderDocument,
 } from "@/v4/core/order-docs";
 import type { SellerLang } from "@/v4/screens/screens";
+import { amountInWords, vatIncluded } from "@/v4/core/money-words";
 
 /**
  * PDF счёта и акта магазина v4 (136, этап 10.5): A4, шрифт DejaVu Sans
@@ -58,6 +59,8 @@ export type DocShop = {
   requisites: string;
   timezone: string;
   lang: SellerLang;
+  /** Ставка НДС из настройки legal_vat; null — «Без НДС». */
+  vatRate: number | null;
 };
 
 export async function orderDocPdf(
@@ -140,10 +143,21 @@ export async function orderDocPdf(
   ensure(40);
   right(`${T.total[l]}: ${docMoney(d.totalMinor, d.currency)}`, W - M, 11);
   y -= 16;
+  // НДС: «в том числе» по ставке продавца или «Без НДС».
+  right(
+    shop.vatRate
+      ? `${T.vatIncl[l].replace("{rate}", String(shop.vatRate))}: ${docMoney(vatIncluded(d.totalMinor, shop.vatRate), d.currency)}`
+      : T.noVat[l],
+    W - M,
+    9,
+  );
+  y -= 14;
   if (d.paidMinor > 0) {
     right(`${T.paid[l]}: ${docMoney(d.paidMinor, d.currency)}`, W - M, 9);
     y -= 14;
   }
+  y -= 4;
+  para(`${T.inWords[l]}: ${amountInWords(d.totalMinor, d.currency, l)}`, 10);
   y -= 10;
   para(kind === "act" ? T.actNote[l] : T.invoiceNote[l], 9, MUTED);
   y -= 30;
