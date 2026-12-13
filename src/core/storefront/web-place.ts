@@ -16,7 +16,9 @@ import {
 } from "@/core/orders/orders";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "@/v4/core/db";
+import type { HandoverFacts } from "@/v4/channels/shop-hook";
 import { laneOf } from "@/core/tenant/directory";
+import { isClosedDay, nextOpenDay, type ClosedRules } from "@/core/fulfillment/closed-days";
 
 /** Оформление и выдача заказа с сайта. */
 
@@ -76,10 +78,15 @@ export async function placeWebOrder(
     const { postgrestV4Db } = await import("@/v4/core/db");
     const db = postgrestV4Db(ctx.db);
     // Код сертификата — только с модулем gift_certificates, как у v3 (без модуля не смотрим).
-    return placeOnV4(db, ctx.tenant.id, customer.userKey, items, countryCode, {
-      ...opts,
-      giftCode: ctx.tenant.modules.gift_certificates ? opts.giftCode : null,
-    });
+    return placeOnV4(
+      db,
+      ctx.tenant.id,
+      customer.userKey,
+      items,
+      countryCode,
+      { ...opts, giftCode: ctx.tenant.modules.gift_certificates ? opts.giftCode : null },
+      await v4Handover(ctx, db, items),
+    );
   }
   if (items.some((it) => Number(it.quantity) > WEB_MAX_QTY))
     return { ok: false, reason: "too_many" };
@@ -91,6 +98,86 @@ export async function placeWebOrder(
   } finally {
     if (botCart) await restoreBotCart(ctx, customer, botCart);
   }
+}
+
+/** Выдача магазина v4 для заказа с сайта: есть ли в корзине вещи и что разрешено продавцом. */
+export type V4WebHandover = {
+  physical: boolean;
+  facts: HandoverFacts;
+  rules: ClosedRules;
+  /** Слоты получения из настроек магазина (как в v3); пусто — только дата. */
+  slots: string[];
+};
+
+async function v4Handover(
+  ctx: TenantContext,
+  db: V4Db,
+  items: HandoffItem[],
+): Promise<V4WebHandover | null> {
+  const { v4StoreRows } = await import("./v4-catalog");
+  const ids = new Set(cartProductIds(items));
+  if (ids.size === 0) return null;
+  const physical = (await v4StoreRows(db, ctx.tenant.id)).some((r) => ids.has(r.id) && r.physical);
+  if (!physical) return null;
+  const [{ handoverFacts }, { closedRules }, { fulfillmentSlots }] = await Promise.all([
+    import("@/v4/channels/shop-config.server"),
+    import("@/core/fulfillment/closed-days"),
+    import("@/core/fulfillment/slots"),
+  ]);
+  const [facts, rules, slots] = await Promise.all([
+    handoverFacts(ctx),
+    closedRules(ctx),
+    fulfillmentSlots(ctx),
+  ]);
+  return { physical, facts, rules, slots };
+}
+
+export type V4Fulfillment = {
+  on: string;
+  zone: string | null;
+  address: string | null;
+  slot: string | null;
+  note: string | null;
+};
+
+/**
+ * Способ, дата, слот, зона и адрес заказа с сайта для магазина v4 — те же правила,
+ * что у формы v3 (resolveWebFulfillment): вид получения разрешён продавцом, дата не
+ * раньше сегодняшней и не в нерабочий день, слот из списка, для доставки — адрес и
+ * зона из списка. Срок изготовления товаров проверяет база (`set_fulfillment`).
+ */
+export function checkV4Handover(
+  req: WebFulfillmentRequest | null | undefined,
+  h: V4WebHandover,
+): { ok: true; value: V4Fulfillment } | Extract<WebFulfillmentCheck, { ok: false }> {
+  if (!req) return { ok: false, reason: "missing" };
+  if (req.type === "pickup" ? !h.facts.pickup : !h.facts.delivery)
+    return { ok: false, reason: "type" };
+  if (!validIsoDate(req.date)) return { ok: false, reason: "date" };
+  if (req.date < h.facts.today) return { ok: false, reason: "date_early", minDate: h.facts.today };
+  if (isClosedDay(req.date, h.rules))
+    return { ok: false, reason: "date_closed", nextDate: nextOpenDay(req.date, h.rules) };
+  const slot = req.slot?.trim() || null;
+  if (h.slots.length && !h.slots.includes(slot ?? "")) return { ok: false, reason: "slot" };
+  const note = req.note?.trim().slice(0, 500) || null;
+  const value = { on: req.date, slot: h.slots.length ? slot : null, note };
+  if (req.type === "pickup") return { ok: true, value: { ...value, zone: null, address: null } };
+  const address = req.address?.trim().slice(0, 500) ?? "";
+  if (!address) return { ok: false, reason: "address" };
+  let zone: string | null = null;
+  if (h.facts.zones.length > 0) {
+    if (!h.facts.zones.some((z) => z.id === req.zoneId)) return { ok: false, reason: "zone" };
+    zone = req.zoneId!;
+  }
+  return { ok: true, value: { ...value, zone, address } };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function validIsoDate(s: string): boolean {
+  if (!ISO_DATE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
 /**
@@ -121,8 +208,10 @@ export async function placeOnV4(
   countryCode: string,
   opts: Pick<
     NonNullable<Parameters<typeof placeWebOrder>[4]>,
-    "claimId" | "promoCode" | "giftCode" | "gift" | "giftWrap"
+    "claimId" | "promoCode" | "giftCode" | "gift" | "giftWrap" | "fulfillment" | "contact"
   >,
+  /** Есть вещи в корзине — выдача магазина; null — только цифровое. */
+  handover: V4WebHandover | null = null,
 ): Promise<WebPlaceResult> {
   if (items.some((it) => Number(it.quantity) > WEB_MAX_QTY))
     return { ok: false, reason: "too_many" };
@@ -130,6 +219,9 @@ export async function placeOnV4(
   if (opts.gift || opts.giftWrap) return { ok: false, reason: "gift_unavailable" };
   const ids = cartProductIds(items);
   if (ids.length === 0 || !opts.claimId) return { ok: false, reason: "nothing_imported" };
+  // Способ, дата и адрес — до заказа: неверная форма не оставляет открытых заказов.
+  const ff = handover ? checkV4Handover(opts.fulfillment, handover) : null;
+  if (ff && !ff.ok) return ff;
   const { buyFromChannel } = await import("@/v4/channels/buyer");
   const bought = await buyFromChannel(db, {
     botId,
@@ -153,6 +245,41 @@ export async function placeOnV4(
       by: "web",
     });
   };
+  if (ff?.ok && handover) {
+    // Куда и когда (103) и плата за зону (119, 141) — как у заказа из чата.
+    const { zoneMoney } = await import("@/v4/channels/shop-hook");
+    const money = zoneMoney(handover.facts, ff.value.zone);
+    const set = await db
+      .call("set_fulfillment", {
+        p_bot_id: botId,
+        p_order_id: bought.orderId,
+        p_on: ff.value.on,
+        p_zone: ff.value.zone,
+        p_address: ff.value.address,
+        p_flower:
+          ff.value.slot || ff.value.note
+            ? { urgency: null, slot: ff.value.slot, note: ff.value.note }
+            : null,
+        p_phone: opts.contact?.phone ?? null,
+        p_zone_fee_minor: money.feeMinor,
+        p_zone_fee_currency: money.currency,
+        p_free_from_minor: money.freeFromMinor,
+        p_free_currency: money.freeCurrency,
+      })
+      .then(
+        (rows) => (rows[0]?.set_fulfillment === false ? "missing" : "ok"),
+        (e: unknown) => {
+          if (String((e as Error)?.message).includes("v4:date_early")) return "early";
+          console.error(`[web-order-v4:${botId}] выдача не записана`, (e as Error)?.message);
+          return "failed";
+        },
+      );
+    if (set !== "ok") {
+      await cancel(`fulfillment:${set}`);
+      // Срок изготовления товара длиннее выбранной даты: ближайшую покажет форма.
+      return set === "early" ? { ok: false, reason: "date" } : { ok: false, reason: "missing" };
+    }
+  }
   const code = opts.promoCode?.trim();
   if (code) {
     const { applyPromo } = await import("@/v4/core/promo");

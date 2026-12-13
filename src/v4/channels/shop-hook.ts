@@ -259,8 +259,36 @@ export function buttonShop(
   };
 }
 
+/**
+ * Плата и порог бесплатной доставки зоны для `set_fulfillment` (119, 141): цена в
+ * домашней валюте продавца, в валюту заказа её переводит база. Та же, что на кнопке
+ * зоны в чате (buttonShop), — для заказа с сайта.
+ */
+export function zoneMoney(
+  handover: HandoverFacts,
+  zoneId: string | null,
+): {
+  feeMinor: number;
+  currency: string | null;
+  freeFromMinor: number | null;
+  freeCurrency: string | null;
+} {
+  const z = zoneId ? handover.zones.find((x) => x.id === zoneId) : undefined;
+  const paid = Boolean(z?.price && z.price > 0 && handover.zoneCurrency);
+  const free = z ? freeOf(handover, z.id) : {};
+  return {
+    feeMinor: paid ? Math.round(z!.price! * 100) : 0,
+    currency: paid ? handover.zoneCurrency! : null,
+    freeFromMinor: free.freeFromMinor ?? null,
+    freeCurrency: free.freeCurrency ?? null,
+  };
+}
+
 /** Порог бесплатной доставки зоны в копейках: свой у зоны, иначе общий; 0 — нет. */
-function freeOf(handover: HandoverFacts, zoneId: string) {
+function freeOf(
+  handover: HandoverFacts,
+  zoneId: string,
+): { freeFromMinor?: number; freeCurrency?: string } {
   const f = handover.freeFrom;
   if (!f) return {};
   const units = f.zones[zoneId.toLowerCase()] ?? f.general;
