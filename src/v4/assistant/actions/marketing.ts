@@ -385,6 +385,70 @@ export const MARKETING_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "get_winback",
+    description:
+      "Возвратные продажи: включено ли, через сколько дней после последнего заказа первое (days1) и второе (days2, может не быть) сообщение, их тексты ({name}, {promo}) и промокод.",
+    input: { type: "object", properties: {} },
+    module: "winback",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { winbackSettings } = await import("../../core/winback");
+      return { ok: true, data: await winbackSettings(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_winback",
+    description:
+      "Настроить возвратные продажи: enabled, days1 (3–365), text1, days2 (больше days1, до 365, или null — без второго), text2, promo (до 40 знаков, можно пусто). В тексте {name} — имя, {promo} — промокод; строка с {promo} без промокода не уходит. Пишем днём, не чаще одного сообщения в сутки, не старше 180 дней. Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        days1: { type: "integer", minimum: 3, maximum: 365 },
+        text1: { type: "string", maxLength: 1000 },
+        days2: { type: ["integer", "null"], minimum: 4, maximum: 365 },
+        text2: { type: "string", maxLength: 1000 },
+        promo: { type: "string", maxLength: 40 },
+      },
+      required: ["enabled", "days1", "text1", "days2", "text2", "promo"],
+    },
+    module: "winback",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const days1 = num(input.days1);
+      const days2 = input.days2 === null ? null : num(input.days2);
+      if (days1 === null || (input.days2 !== null && days2 === null))
+        return { ok: false, reason: "bad_input" };
+      const { setWinback, winbackSettings } = await import("../../core/winback");
+      const before = await winbackSettings(ctx.db, ctx.botId);
+      const r = await setWinback(ctx.db, ctx.botId, {
+        enabled: input.enabled === true,
+        days1,
+        text1: str(input.text1) ?? "",
+        days2,
+        text2: str(input.text2) ?? "",
+        promo: typeof input.promo === "string" ? input.promo : "",
+      });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as Record<string, unknown> | null;
+      if (!b) return false;
+      const { setWinback } = await import("../../core/winback");
+      const r = await setWinback(ctx.db, ctx.botId, {
+        enabled: b.enabled === true,
+        days1: Number(b.days1),
+        text1: String(b.text1 ?? ""),
+        days2: b.days2 == null ? null : Number(b.days2),
+        text2: String(b.text2 ?? ""),
+        promo: String(b.promo ?? ""),
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "set_points_rates",
     description:
       "Поставить проценты баллов: earn_pct (0–100) — начисление от оплаченного заказа, redeem_pct (0–100) — сколько процентов суммы товаров можно списать баллами. 0 выключает. Откат вернёт прежние проценты.",

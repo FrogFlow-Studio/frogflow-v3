@@ -1,6 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4BuyersFn } from "@/app/admin/v4-buyer.functions";
+import { v4WinbackFn } from "@/app/admin/v4-winback.functions";
+import { WinbackCard } from "@/app/admin/v4-winback-card";
 import {
   v4BlockBuyerFn,
   v4ForgetBuyerFn,
@@ -17,12 +19,18 @@ import { panelT } from "@/v4/screens/panel-texts";
  * страницами по 50 («Показать ещё» берёт следующую по ключу, ничего не теряя).
  */
 export const Route = createFileRoute("/admin/_authed/v4-buyers")({
-  loader: () => v4BuyersFn({ data: {} }),
+  loader: async ({ context }) => {
+    const [buyers, winback] = await Promise.all([
+      v4BuyersFn({ data: {} }),
+      context.shop.modules.winback ? v4WinbackFn() : Promise.resolve(null),
+    ]);
+    return { buyers, winback };
+  },
   component: V4BuyersPage,
 });
 
 function V4BuyersPage() {
-  const first = Route.useLoaderData();
+  const { buyers: first, winback } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   const loc = intlLocale(shop.locale);
@@ -47,6 +55,9 @@ function V4BuyersPage() {
   return (
     <>
       <PageTitle title={t("buyersTitle")} subtitle={t("buyersSubtitle")} />
+      {winback ? (
+        <WinbackCard initial={winback} locale={shop.locale} role={shop.role as AdminRole} />
+      ) : null}
       <Card>
         {rows.length === 0 ? (
           <Empty>{t("empty")}</Empty>

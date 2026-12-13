@@ -101,6 +101,8 @@ const COVERED: Record<string, string> = {
   v4SetRenewDaysFn: "set_renew_days",
   v4ReviewsFn: "list_reviews",
   v4SaveReviewAskDaysFn: "set_review_ask_days",
+  v4WinbackFn: "get_winback",
+  v4SaveWinbackFn: "set_winback",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */

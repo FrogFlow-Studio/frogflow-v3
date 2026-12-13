@@ -1,3 +1,4 @@
+import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
 import { LOYALTY_MAX_REDEEM_KEY, parseMaxRedeemPercent } from "@/core/discounts/discounts";
@@ -312,6 +313,12 @@ export async function readV3Shop(
         .range(from, to),
     "перенос v3: оценки товаров",
   );
+  const { data: wb, error: wbError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", WINBACK_KEY)
+    .maybeSingle();
+  if (wbError) throw serverFailure("перенос v3: возвратные продажи");
   const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
   for (const r of bundleRows) {
     const items = parseBundle(r.value);
@@ -325,6 +332,7 @@ export async function readV3Shop(
     // Как в v3 (core/discounts): начисление не задано — 5 %, потолок списания — 100 %.
     bundles,
     renewals,
+    ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
     reviews: reviewRows.map((r) => ({
       telegramId: Number(r.telegram_id),
       productId: r.product_id,

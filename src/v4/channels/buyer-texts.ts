@@ -646,6 +646,7 @@ export const NOTIFY_JOB_TEXTS = {
       en: "How do you like “{title}”? Please rate it from 1 to 5 — it takes a second.",
       uz: "«{title}» sizga yoqdimi? Iltimos, 1 dan 5 gacha baholang — bir soniya oladi.",
     },
+    winbackBtn: CATALOG,
     renewBtn: { ru: "Продлить", kk: "Ұзарту", en: "Renew", uz: "Uzaytirish" },
     renewOffBtn: {
       ru: "Не напоминать",

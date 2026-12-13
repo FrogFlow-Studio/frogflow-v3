@@ -58,6 +58,8 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
       b.data.startsWith("open:"),
     );
   }
+  // Возвратная продажа (125): текст продавца и кнопка в каталог.
+  if (n.kind === "winback") return [{ label: T.winbackBtn[lang], data: "catalog" }];
   // Просьба оценить (124): кнопки 1–5 на первый не оценённый товар заказа.
   if (n.kind === "review_ask") {
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
@@ -138,6 +140,10 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     return course && lesson
       ? T.lessonOpen[lang].replace("{lesson}", lesson).replace("{course}", course)
       : null;
+  }
+  if (n.kind === "winback") {
+    const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
+    return text || null;
   }
   if (n.kind === "review_ask") {
     const title = typeof n.params.title === "string" ? n.params.title : "";

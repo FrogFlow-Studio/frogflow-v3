@@ -2,6 +2,7 @@ import { setPointsRates } from "../core/points";
 import { setProductBundle } from "../core/bundle-product";
 import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
+import { setWinback, type WinbackConfig } from "../core/winback";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -29,6 +30,7 @@ export const CARRY_AREAS = [
   "bundles",
   "renewals",
   "reviews",
+  "winback",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -76,6 +78,8 @@ export type ShopSnapshot = {
   }[];
   /** Через сколько дней после выдачи просить оценку (v3 settings.review_ask_days). */
   reviewAskDays?: number;
+  /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
+  winback?: WinbackConfig;
 };
 
 export type V3Promo = {
@@ -290,6 +294,18 @@ export async function applyShopCarry(
   if (s.reviewAskDays !== undefined) {
     const d = await setReviewAskDays(db, { botId, days: s.reviewAskDays });
     if (d.ok) carried += 1;
+  }
+
+  if (s.winback) {
+    const w = await setWinback(db, botId, s.winback);
+    if (w.ok) carried += 1;
+    else
+      checks.push({
+        area: "winback",
+        action: "check",
+        item: "winback",
+        reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
+      });
   }
 
   if (s.points) {

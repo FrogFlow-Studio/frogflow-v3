@@ -100,6 +100,8 @@ export async function prepareMove(
   const shop = await readV3Shop(d.ctx);
   // Проценты баллов переносятся только магазину с модулем лояльности (121).
   if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
+  // Возвратные продажи (125) — только магазину с модулем.
+  if (d.ctx.tenant.modules?.winback !== true) delete shop.winback;
   // Срок просьбы оценить (124) — как в v3 (1–30, по умолчанию 3), если модуль включён.
   if (d.ctx.tenant.modules?.review_request === true)
     shop.reviewAskDays = reviewAskDaysOf(d.ctx.tenant.settings.review_ask_days);

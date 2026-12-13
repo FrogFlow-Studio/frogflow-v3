@@ -63,7 +63,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
     stage: "9",
     what: "поздравление с днём рождения",
   },
-  "fulfillment-reminder:winback": { status: "todo", stage: "9", what: "возвратные продажи (9.5)" },
+  "fulfillment-reminder:winback": {
+    status: "v4",
+    where: "queue_winback в tick (125): до двух сообщений давно не заказывавшим",
+  },
   "fulfillment-reminder:similar": { status: "todo", stage: "9", what: "«похожие материалы»" },
   "fulfillment-reminder:reviewAsk": {
     status: "v4",

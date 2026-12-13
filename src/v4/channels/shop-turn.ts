@@ -265,6 +265,8 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
   if (data === "cart" || (data === "back" && memory.orderId)) {
     return catalog(db, input.botId, input.channel, memory);
   }
+  // Кнопка «Каталог» под возвратной продажей (125): всегда каталог, начатое оформление не трогаем.
+  if (data === "catalog") return catalog(db, input.botId, input.channel, memory);
   if (data === "back" && !draftStarted(memory.draft)) {
     memory.offerId = memory.orderId ? memory.offerId : null;
     return catalog(db, input.botId, input.channel, memory);

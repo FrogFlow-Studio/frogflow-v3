@@ -262,6 +262,7 @@ const SHARED: Record<string, string> = {
   "@/core/bundles/bundle": "перенос: составы наборов v3 (122)",
   "@/core/catalog/subscription": "перенос: сроки товаров-подписок v3 (123)",
   "@/core/reviews/ask": "перенос: срок просьбы оценить v3 (124)",
+  "@/core/winback/winback": "перенос: возвратные продажи v3 (125)",
   "@/core/orders/order-model": "перенос: какие заказы v3 ещё открыты",
   "@/core/courses/course": "перенос: курсы v3 (17.10)",
   "@/core/courses/cohort": "перенос: потоки курсов v3 (17.10)",

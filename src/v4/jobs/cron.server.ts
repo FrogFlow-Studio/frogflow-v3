@@ -260,6 +260,19 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_review_asks: пустой ответ");
       reviewAsks += Number(q);
     }
+    // Возвратные продажи (125, пара v3 fulfillment-reminder:winback): днём, до 50 за проход.
+    let winback = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "winback")) continue;
+      const q = (
+        await deps.db.call("queue_winback", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_winback;
+      if (q === undefined) throw serverFailure("v4.queue_winback: пустой ответ");
+      winback += Number(q);
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
@@ -288,6 +301,7 @@ export async function runV4Cron(
       cartNudged,
       renewals,
       reviewAsks,
+      winback,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,
