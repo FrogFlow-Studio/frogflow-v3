@@ -79,6 +79,32 @@ describe("сайт → v4: имя и почта покупателя", () => {
     expect(await buyerOf(id)).toEqual({ name: "Аня Ким", email: "anya@example.com", by: "web" });
   });
 
+  it("вошёл через Telegram — заказ на его покупателя из бота, имя из Telegram не затёрто", async () => {
+    const b = (
+      await pg.query<{ id: string }>(
+        "insert into v4.buyers (bot_id, name) values ($1, 'Тимур') returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    await pg.query(
+      "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, 'telegram', '777', $2)",
+      [A, b],
+    );
+    const r = await placeOnV4(db(), A, "tg_777", [{ product_id: product, quantity: 1 }], "KZ", {
+      claimId: "tg1",
+      contact: { name: "С сайта", phone: null },
+      email: "t@example.com",
+    });
+    if (!r.ok || !("via" in r)) throw new Error(JSON.stringify(r));
+    const row = (
+      await pg.query<{ buyer_id: string }>("select buyer_id from v4.orders where id = $1", [
+        r.orderId,
+      ])
+    ).rows[0]!;
+    expect(row.buyer_id).toBe(b);
+    expect(await buyerOf(r.orderId)).toEqual({ name: "Тимур", email: "t@example.com", by: "web" });
+  });
+
   it("неверная почта не роняет заказ и не пишется", async () => {
     const id = await order("not-an-email");
     expect(await buyerOf(id)).toMatchObject({ name: "Аня", email: null });

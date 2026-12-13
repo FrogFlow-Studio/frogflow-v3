@@ -4,8 +4,9 @@
 --
 -- Схема public не меняется: всё в схеме v4.
 
--- 1. Имя и почта, введённые при оформлении на сайте. Пустое не затирает
--- записанное, неверная почта не пишется (проверка столбца из 004 не роняет заказ).
+-- 1. Имя и почта, введённые при оформлении на сайте. Имя — только если его ещё нет
+-- (имя из Telegram не затирается), почта — последняя введённая (на неё письмо об
+-- оплате). Неверная почта не пишется (проверка столбца из 004 не роняет заказ).
 create or replace function v4.set_web_contact(
   p_bot_id uuid, p_buyer_id uuid, p_name text, p_email text
 ) returns boolean language plpgsql security invoker set search_path = v4, pg_temp as $$
@@ -16,7 +17,7 @@ begin
   if em is not null and (length(em) > 254 or em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then
     em := null;
   end if;
-  update v4.buyers set name = coalesce(nm, name), email = coalesce(em, email)
+  update v4.buyers set name = coalesce(name, nm), email = coalesce(em, email)
    where bot_id = p_bot_id and id = p_buyer_id;
   return found;
 end $$;
