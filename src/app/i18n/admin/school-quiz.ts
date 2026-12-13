@@ -6,6 +6,8 @@ export const ru = {
   "school.quizTitle": "Тест к уроку",
   "school.quizPass": "Проходной балл:",
   "school.quizRemove": "Убрать тест",
+  "school.quizHintV4":
+    "Ученик проходит тест в чате бота: кнопка «Пройти тест» в уроке. До 10 вопросов, в каждом 2–6 вариантов, отметьте верные: один или несколько. Вопрос засчитывается, только если выбраны ровно верные варианты. Верные ответы ученик не видит; урок засчитывает только пройденный тест.",
   "school.quizHint":
     "До 10 вопросов, в каждом 2–6 вариантов. Отметьте галочкой верные: один или несколько. Вопрос засчитывается, только если выбраны ровно верные варианты. Верные ответы ученик не видит; пройденный тест засчитывает урок как принятое задание (в режиме «по заданиям» откроет следующий урок).",
   "school.quizQuestion": "Текст вопроса",
@@ -30,6 +32,8 @@ export const kk: SectionDict<typeof ru> = {
   "school.quizTitle": "Сабаққа тест",
   "school.quizPass": "Өту балы:",
   "school.quizRemove": "Тестті алып тастау",
+  "school.quizHintV4":
+    "Оқушы тестті бот чатында тапсырады: сабақтағы «Тестті тапсыру» түймесі. 10 сұраққа дейін, әрқайсысында 2–6 нұсқа, дұрыстарын белгілеңіз: біреу немесе бірнеше. Сұрақ тек дәл дұрыс нұсқалар таңдалғанда есептеледі. Оқушы дұрыс жауаптарды көрмейді; сабақты тек тапсырылған тест есептейді.",
   "school.quizHint":
     "10 сұраққа дейін, әрқайсысында 2–6 нұсқа. Дұрыс нұсқаларды белгілеңіз: біреу немесе бірнеше. Сұрақ тек дәл дұрыс нұсқалар таңдалғанда есептеледі. Оқушы дұрыс жауаптарды көрмейді; өтілген тест сабақты қабылданған тапсырма ретінде есептейді («тапсырмалар бойынша» режимінде келесі сабақты ашады).",
   "school.quizQuestion": "Сұрақ мәтіні",
@@ -55,6 +59,8 @@ export const en: SectionDict<typeof ru> = {
   "school.quizTitle": "Lesson quiz",
   "school.quizPass": "Passing score:",
   "school.quizRemove": "Remove the quiz",
+  "school.quizHintV4":
+    "The student takes the quiz in the bot chat: the “Take the quiz” button in the lesson. Up to 10 questions, 2–6 options each; tick the correct ones: one or several. A question counts only if exactly the correct options are chosen. The student does not see the correct answers; only a passed quiz counts the lesson.",
   "school.quizHint":
     "Up to 10 questions, 2–6 options each. Tick the correct ones: one or several. A question counts only when exactly the correct options are chosen. Students never see the correct answers; a passed quiz counts the lesson like an accepted homework (in the “by tasks” mode it opens the next lesson).",
   "school.quizQuestion": "Question text",
@@ -79,6 +85,8 @@ export const uz: SectionDict<typeof ru> = {
   "school.quizTitle": "Dars testi",
   "school.quizPass": "O‘tish bali:",
   "school.quizRemove": "Testni olib tashlash",
+  "school.quizHintV4":
+    "Oʻquvchi testni bot chatida topshiradi: darsdagi «Testni topshirish» tugmasi. 10 tagacha savol, har birida 2–6 variant; toʻgʻrilarini belgilang: bitta yoki bir nechta. Savol faqat aynan toʻgʻri variantlar tanlansa hisoblanadi. Oʻquvchi toʻgʻri javoblarni koʻrmaydi; darsni faqat topshirilgan test hisoblaydi.",
   "school.quizHint":
     "10 tagacha savol, har birida 2–6 variant. To‘g‘rilarini belgilang: bitta yoki bir nechta. Savol faqat aynan to‘g‘ri variantlar tanlansa hisoblanadi. O‘quvchi to‘g‘ri javoblarni ko‘rmaydi; topshirilgan test darsni qabul qilingan vazifa kabi hisoblaydi («vazifalar bo‘yicha» rejimida keyingi darsni ochadi).",
   "school.quizQuestion": "Savol matni",

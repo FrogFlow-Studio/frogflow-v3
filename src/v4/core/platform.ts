@@ -1,3 +1,4 @@
+import { parseQuiz, type LessonQuiz } from "@/core/courses/lesson-quiz";
 import { serverFailure } from "@/lib/server-failure";
 import { attempt, type V4Db, type V4Result } from "./db";
 import { recordPayment, type Order, type PaymentOutcome } from "./money/money";
@@ -715,6 +716,8 @@ export type LessonRow = {
   /** Текст и ссылка урока (067). */
   body: string | null;
   link: string | null;
+  /** Тест к уроку (156), с верными ответами — только для продавца. */
+  quiz: LessonQuiz | null;
 };
 
 export async function listLessons(db: V4Db, botId: string): Promise<LessonRow[]> {
@@ -727,6 +730,7 @@ export async function listLessons(db: V4Db, botId: string): Promise<LessonRow[]>
     openDay: r.open_day == null ? null : num(r.open_day),
     body: typeof r.body === "string" ? r.body : null,
     link: typeof r.link === "string" ? r.link : null,
+    quiz: parseQuiz(r.quiz),
   }));
 }
 

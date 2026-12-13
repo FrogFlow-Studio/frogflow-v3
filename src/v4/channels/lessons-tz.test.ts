@@ -15,6 +15,7 @@ const lesson: BuyerLesson = {
   done: false,
   body: null,
   link: null,
+  quiz: false,
 };
 
 describe("дата урока в поясе магазина", () => {

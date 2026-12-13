@@ -912,3 +912,110 @@ export const WORD_TEXTS = {
     uz: "Do'stlaringiz uchun havola: {link}\nDo'stingiz birinchi buyurtmaga {percent}% chegirma oladi, siz esa u xaridini olganda promokod olasiz.\nHavola orqali keldi: {came}, sotib oldi: {bought}.",
   },
 } satisfies Record<string, L>;
+
+/** Тест к уроку в чате (156, как v3 channels/telegram/course-quiz). */
+export const LESSON_QUIZ_TEXTS = {
+  BTN: {
+    ru: "🧪 Пройти тест",
+    kk: "🧪 Тестті тапсыру",
+    en: "🧪 Take the quiz",
+    uz: "🧪 Testni topshirish",
+  } satisfies L,
+  ASK: {
+    ru: "🧪 Вопрос {n} из {total}",
+    kk: "🧪 {total} сұрақтың {n}-і",
+    en: "🧪 Question {n} of {total}",
+    uz: "🧪 {total} ta savoldan {n}-si",
+  } satisfies L,
+  MULTI: {
+    ru: "Можно выбрать несколько ответов, затем нажмите «Готово».",
+    kk: "Бірнеше жауап таңдауға болады, содан кейін «Дайын» түймесін басыңыз.",
+    en: "You can pick several answers, then tap “Done”.",
+    uz: "Bir nechta javobni tanlash mumkin, so'ng «Tayyor» tugmasini bosing.",
+  } satisfies L,
+  READY: { ru: "✅ Готово", kk: "✅ Дайын", en: "✅ Done", uz: "✅ Tayyor" } satisfies L,
+  PASSED: {
+    ru: "🎉 Тест пройден: {score} из {total}. Урок засчитан.",
+    kk: "🎉 Тест тапсырылды: {total}-нің {score}-і. Сабақ есептелді.",
+    en: "🎉 Quiz passed: {score} of {total}. The lesson is counted.",
+    uz: "🎉 Test topshirildi: {total} tadan {score} tasi. Dars hisoblandi.",
+  } satisfies L,
+  FAILED: {
+    ru: "Результат: {score} из {total}. Нужно верных ответов: {pass}%.",
+    kk: "Нәтиже: {total}-нің {score}-і. Дұрыс жауап керек: {pass}%.",
+    en: "Result: {score} of {total}. Correct answers needed: {pass}%.",
+    uz: "Natija: {total} tadan {score} tasi. To'g'ri javoblar kerak: {pass}%.",
+  } satisfies L,
+  LEFT: {
+    ru: "Осталось попыток: {n}.",
+    kk: "Қалған әрекет: {n}.",
+    en: "Attempts left: {n}.",
+    uz: "Qolgan urinishlar: {n}.",
+  } satisfies L,
+  ALREADY: {
+    ru: "Этот тест вы уже прошли.",
+    kk: "Бұл тестті сіз тапсырып қойдыңыз.",
+    en: "You have already passed this quiz.",
+    uz: "Bu testni allaqachon topshirgansiz.",
+  } satisfies L,
+  LIMIT: {
+    ru: "Попытки теста закончились. Если нужна ещё одна — напишите продавцу.",
+    kk: "Тест әрекеттері бітті. Тағы бір әрекет керек болса, сатушыға жазыңыз.",
+    en: "No quiz attempts left. If you need another one, write to the seller.",
+    uz: "Test urinishlari tugadi. Yana bittasi kerak bo'lsa, sotuvchiga yozing.",
+  } satisfies L,
+  WAIT: {
+    ru: "Следующая попытка будет доступна через {min} мин.",
+    kk: "Келесі әрекет {min} мин өткен соң қолжетімді болады.",
+    en: "The next attempt will be available in {min} min.",
+    uz: "Keyingi urinish {min} daqiqadan keyin mavjud bo'ladi.",
+  } satisfies L,
+  PAUSED: {
+    ru: "Тест к этому уроку сейчас приостановлен. Напишите продавцу.",
+    kk: "Бұл сабақтың тесті қазір тоқтатылған. Сатушыға жазыңыз.",
+    en: "The quiz for this lesson is paused right now. Write to the seller.",
+    uz: "Bu dars testi hozir to'xtatilgan. Sotuvchiga yozing.",
+  } satisfies L,
+  UNAVAILABLE: {
+    ru: "Тест сейчас недоступен: урок закрыт или у него нет теста.",
+    kk: "Тест қазір қолжетімсіз: сабақ жабық немесе тесті жоқ.",
+    en: "The quiz is not available now: the lesson is closed or has no quiz.",
+    uz: "Test hozir mavjud emas: dars yopiq yoki testi yo'q.",
+  } satisfies L,
+  CHANGED: {
+    ru: "Продавец изменил тест, пока вы отвечали. Начните его заново.",
+    kk: "Сіз жауап беріп жатқанда сатушы тестті өзгертті. Қайтадан бастаңыз.",
+    en: "The seller changed the quiz while you were answering. Please start again.",
+    uz: "Siz javob berayotganingizda sotuvchi testni o'zgartirdi. Qaytadan boshlang.",
+  } satisfies L,
+  NEEDED: {
+    ru: "Этот урок засчитывается после теста.",
+    kk: "Бұл сабақ тесттен кейін есептеледі.",
+    en: "This lesson is counted once you pass the quiz.",
+    uz: "Bu dars testdan keyin hisoblanadi.",
+  } satisfies L,
+  AGAIN: {
+    ru: "Пройти ещё раз",
+    kk: "Қайта тапсыру",
+    en: "Try again",
+    uz: "Qayta topshirish",
+  } satisfies L,
+  NEXT_LESSON: {
+    ru: "Следующий урок",
+    kk: "Келесі сабақ",
+    en: "Next lesson",
+    uz: "Keyingi dars",
+  } satisfies L,
+  TO_LESSON: {
+    ru: "К уроку",
+    kk: "Сабаққа",
+    en: "Back to the lesson",
+    uz: "Darsga",
+  } satisfies L,
+  IN_CHAT: {
+    ru: "Тест к уроку — в чате бота: напишите «уроки» и откройте урок.",
+    kk: "Сабақтың тесті — бот чатында: «сабақтар» деп жазып, сабақты ашыңыз.",
+    en: "The lesson quiz is in the bot chat: write “lessons” and open the lesson.",
+    uz: "Dars testi — bot chatida: «darslar» deb yozing va darsni oching.",
+  } satisfies L,
+};

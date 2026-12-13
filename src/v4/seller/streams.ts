@@ -1,3 +1,4 @@
+import { parseQuiz, quizProblem, type LessonQuiz } from "@/core/courses/lesson-quiz";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 
@@ -128,6 +129,51 @@ export async function setLessonContent(
   if (typeof r !== "string") throw serverFailure("v4.set_lesson_content: пустой ответ");
   if (r === "ok") return { ok: true };
   return { ok: false, code: r === "bad_link" || r === "too_long" ? r : "no_lesson" };
+}
+
+/**
+ * Тест к уроку (156), как в v3: до 10 вопросов, у каждого 2–6 вариантов и хотя бы
+ * один верный, порог в процентах, лимит попыток и пауза по желанию. null — убрать
+ * тест (урок снова закрывается кнопкой «Пройдено»). bad_quiz с номером вопроса —
+ * что поправить. Ученик верных ответов не видит: оценивает сервер.
+ */
+export async function setLessonQuiz(
+  db: V4Db,
+  input: { botId: string; lessonId: string; quiz: unknown; by: string },
+): Promise<
+  | { ok: true; quiz: LessonQuiz | null }
+  | { ok: false; code: "no_lesson" | "bad_quiz"; question?: number }
+> {
+  let quiz: LessonQuiz | null = null;
+  if (input.quiz !== null && input.quiz !== undefined) {
+    quiz = parseQuiz(input.quiz);
+    // Разбор молча пропускает битые вопросы: сохраняем только то, что прислали целиком.
+    const sent = (input.quiz as { questions?: unknown }).questions;
+    const count = Array.isArray(sent) ? sent.length : 0;
+    if (!quiz) return { ok: false, code: "bad_quiz", question: 1 };
+    const problem = quizProblem(quiz);
+    if (problem !== null) return { ok: false, code: "bad_quiz", question: problem };
+    if (quiz.questions.length !== count)
+      return { ok: false, code: "bad_quiz", question: firstBroken(input.quiz) };
+  }
+  const r = (
+    await db.call("set_lesson_quiz", {
+      p_bot_id: input.botId,
+      p_lesson_id: input.lessonId,
+      p_quiz: quiz,
+      p_by: input.by,
+    })
+  )[0]?.set_lesson_quiz;
+  if (typeof r !== "string") throw serverFailure("v4.set_lesson_quiz: пустой ответ");
+  if (r === "ok") return { ok: true, quiz };
+  return { ok: false, code: r === "bad_quiz" ? "bad_quiz" : "no_lesson" };
+}
+
+/** Номер первого присланного вопроса, который разбор отбросил бы как битый. */
+function firstBroken(sent: unknown): number {
+  const qs = (sent as { questions: unknown[] }).questions;
+  const i = qs.findIndex((q) => parseQuiz({ questions: [q] }) === null);
+  return i >= 0 ? i + 1 : Math.min(qs.length, 11);
 }
 
 /** Закрытый чат (068): id группы «-100…» или @имя; бот магазина — админ чата. */

@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { cabinetCompleteFn, cabinetFn } from "@/app/cabinet/cabinet.functions";
 import { CABINET_TEXTS, type CabinetLang, type CabinetLesson } from "@/v4/cabinet/cabinet";
+import { LESSON_QUIZ_TEXTS } from "@/v4/channels/buyer-texts";
 
 /** Кабинет покупателя v4 по ссылке из сообщения (решение 12). */
 export const Route = createFileRoute("/c/$botId/$token")({
@@ -105,7 +106,9 @@ function LessonItem({
           {t("openLink")}
         </a>
       ) : null}
-      {!lesson.done ? (
+      {!lesson.done && lesson.quiz ? (
+        <div className="mt-1 text-sm text-muted">{LESSON_QUIZ_TEXTS.IN_CHAT[lang]}</div>
+      ) : !lesson.done ? (
         <div className="mt-1">
           <button
             type="button"

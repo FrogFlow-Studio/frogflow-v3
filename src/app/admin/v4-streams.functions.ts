@@ -77,6 +77,44 @@ export const v4LessonContentFn = createServerFn({ method: "POST" })
     return setV4LessonContent(ctx, { ...data, by });
   });
 
+/**
+ * Тест к уроку (156): ученик проходит его в чате бота, урок засчитывает только
+ * пройденный тест. Вопросы проверяет сервер (quizProblem), null — убрать тест.
+ */
+export const v4LessonQuizFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        lessonId: z.string().uuid(),
+        quiz: z
+          .object({
+            questions: z
+              .array(
+                z.object({
+                  text: z.string().max(300),
+                  options: z.array(z.string().max(150)).max(6),
+                  correct: z.array(z.number().int().min(0).max(5)).max(6),
+                }),
+              )
+              .min(1)
+              .max(10),
+            pass: z.number().int().min(1).max(100),
+            maxAttempts: z.number().int().min(1).max(20).optional(),
+            pauseMin: z.number().int().min(1).max(1440).optional(),
+          })
+          .nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { setV4LessonQuiz } = await import("./v4-streams.server");
+    const r = await setV4LessonQuiz(ctx, { ...data, by });
+    return r.ok ? { ok: true as const } : r;
+  });
+
 const chatId = z.string().trim().max(40).nullable();
 
 /** Закрытый чат клуба (068): ученик с живым доступом получает одноразовую ссылку. */

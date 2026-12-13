@@ -682,6 +682,13 @@ export async function applyShopCarry(
         item: c.title,
         reason: `учеников без доступа в v4: ${r.no_access}, их пройденные уроки не отмечены`,
       });
+    // Тесты уроков (156): только на уроки, которые есть; заданный в v4 тест не затирается.
+    if (r.targets && c.quizzes.length > 0)
+      await db.call("carry_lesson_quizzes", {
+        p_bot_id: botId,
+        p_product_id: c.productId,
+        p_quizzes: c.quizzes,
+      });
   }
 
   const vip = s.vip[0];

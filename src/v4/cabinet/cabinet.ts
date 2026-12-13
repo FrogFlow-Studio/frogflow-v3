@@ -29,6 +29,8 @@ export type CabinetLesson = {
   done: boolean;
   body: string | null;
   link: string | null;
+  /** У урока тест (156): «Пройдено» засчитывает только сданный тест в чате. */
+  quiz: boolean;
 };
 export type Cabinet = { lang: CabinetLang; entries: CabinetEntry[] } | null;
 
@@ -87,11 +89,12 @@ async function cabinetLessons(
       done: r.done === true,
       body: typeof r.body === "string" ? r.body : null,
       link: typeof r.link === "string" ? r.link : null,
+      quiz: r.quiz === true,
     },
   }));
 }
 
-export type CompleteResult = "ok" | "already" | "closed" | "no_access";
+export type CompleteResult = "ok" | "already" | "closed" | "quiz" | "no_access";
 
 /** «Пройдено» из кабинета: только свой открытый урок по живой ссылке. */
 export async function cabinetComplete(
@@ -108,7 +111,7 @@ export async function cabinetComplete(
       p_lesson_id: lessonId,
     })
   )[0]?.cabinet_complete;
-  return r === "ok" || r === "already" || r === "closed" ? r : "no_access";
+  return r === "ok" || r === "already" || r === "closed" || r === "quiz" ? r : "no_access";
 }
 
 /** Путь файла в хранилище, если ссылка жива и доступ к товару действует; иначе null. */
