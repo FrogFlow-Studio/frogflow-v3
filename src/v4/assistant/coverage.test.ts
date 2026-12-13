@@ -23,6 +23,7 @@ const COVERED: Record<string, string> = {
   v4AdvanceFn: "advance_order",
   v4BulkAdvanceFn: "advance_order",
   v4SaveProductFn: "add_product",
+  v4PublishProductFn: "publish_product",
   v4CaseActionFn: "case_action",
   v4ReplyFn: "reply_case",
   v4QuickRepliesFn: "list_quick_replies",
@@ -139,6 +140,8 @@ const PENDING = new Set<string>([
   "v4TestCrmFn",
   // PDF счёта и акта (136): файл скачивается в браузере продавца — в чат его не передать.
   "v4OrderDocFn",
+  // Примеры ниши (137): набор из шаблонов v3 кладёт кнопка пустого каталога.
+  "v4ApplyStarterFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */

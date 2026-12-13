@@ -442,4 +442,40 @@ export const CATALOG = {
     uz: "Barcha rasmlarni olib tashlash",
   },
   photosCount: { ru: "Фото: {n}", kk: "Сурет: {n}", en: "Photos: {n}", uz: "Rasmlar: {n}" },
+  stTitle: {
+    ru: "Начать с примеров",
+    kk: "Үлгілерден бастау",
+    en: "Start with examples",
+    uz: "Namunalardan boshlash",
+  },
+  stHint: {
+    ru: "Положим примеры товаров вашей ниши. Покупатели их не увидят, пока вы не поправите цену, текст и фото и не нажмёте «Показать покупателям».",
+    kk: "Саладағы тауар үлгілерін саламыз. Бағасын, мәтінін және суретін түзетіп, «Сатып алушыларға көрсету» батырмасын баспайынша, сатып алушылар оларды көрмейді.",
+    en: "We will add example products for your niche. Buyers will not see them until you fix the price, text and photos and press «Show to buyers».",
+    uz: "Sohangizga mos namunaviy mahsulotlarni qo‘shamiz. Narx, matn va rasmni to‘g‘rilab, «Xaridorlarga ko‘rsatish»ni bosmaguningizcha xaridorlar ularni ko‘rmaydi.",
+  },
+  stApply: {
+    ru: "Добавить примеры",
+    kk: "Үлгілерді қосу",
+    en: "Add examples",
+    uz: "Namunalarni qo‘shish",
+  },
+  stNotEmpty: {
+    ru: "В каталоге уже есть товары — примеры кладутся только в пустой",
+    kk: "Каталогта тауарлар бар — үлгілер тек бос каталогқа салынады",
+    en: "The catalog already has products — examples go only into an empty one",
+    uz: "Katalogda allaqachon mahsulotlar bor — namunalar faqat bo‘sh katalogga qo‘shiladi",
+  },
+  stHidden: {
+    ru: "скрыт от покупателей",
+    kk: "сатып алушылардан жасырылған",
+    en: "hidden from buyers",
+    uz: "xaridorlardan yashirilgan",
+  },
+  stPublish: {
+    ru: "Показать покупателям",
+    kk: "Сатып алушыларға көрсету",
+    en: "Show to buyers",
+    uz: "Xaridorlarga ko‘rsatish",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;

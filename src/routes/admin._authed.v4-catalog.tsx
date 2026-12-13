@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4StockForecastFn } from "@/app/admin/v4-forecast.functions";
 import { v4ExtendFn, v4StudentFn } from "@/app/admin/v4-school.functions";
+import { v4ApplyStarterFn, v4PublishProductFn } from "@/app/admin/v4-starter.functions";
 import { v4TodayFn } from "@/app/admin/v4-today.functions";
 import { V4ProductDesk } from "@/app/admin/v4-product-desk";
 import { QuizCard } from "@/app/admin/v4-quiz-card";
@@ -126,7 +127,10 @@ function V4CatalogPage() {
       ) : (
         <Card title={t("deskCatalog")}>
           {view.products.length === 0 ? (
-            <Empty>{t("empty")}</Empty>
+            <>
+              <Empty>{t("empty")}</Empty>
+              {canEdit(shop.role) ? <StarterCard /> : null}
+            </>
           ) : (
             <ul className="space-y-1 text-sm">
               {view.products.map((p) => (
@@ -140,6 +144,9 @@ function V4CatalogPage() {
                     productId: p.id,
                     ...(view.shopUrl ? { shopBase: view.shopUrl } : {}),
                   })}
+                  {p.status === "archived" ? (
+                    <HiddenMark productId={p.id} editable={canEdit(shop.role)} />
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -267,5 +274,64 @@ function ForecastCard({ forecast, lang }: { forecast: StockForecast; lang: Selle
         <p className="mt-2 text-xs text-muted">{t("forecastHint")}</p>
       </Card>
     </div>
+  );
+}
+
+/** Пустой каталог: примеры ниши (137). Покупатель их не видит до «Показать покупателям». */
+function StarterCard() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const [note, setNote] = useState<string | null>(null);
+  const apply = useAction(async () => {
+    const r = await v4ApplyStarterFn();
+    if (!r.ok) {
+      setNote(r.code === "catalog_not_empty" ? t("stNotEmpty") : r.code);
+      return;
+    }
+    await router.invalidate();
+  });
+  return (
+    <div className="mt-3 rounded border border-line p-3">
+      <p className="text-sm font-medium">{t("stTitle")}</p>
+      <p className="mb-2 text-xs text-muted">{t("stHint")}</p>
+      <button
+        type="button"
+        className="btn-primary"
+        disabled={apply.busy}
+        onClick={() => void apply.run().catch(() => undefined)}
+      >
+        {t("stApply")}
+      </button>
+      {note ? <p className="mt-2 text-xs text-muted">{note}</p> : null}
+      <ErrorBox error={apply.error} />
+    </div>
+  );
+}
+
+/** Архивный товар или пример: пометка и «Показать покупателям». */
+function HiddenMark({ productId, editable }: { productId: string; editable: boolean }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const publish = useAction(async () => {
+    await v4PublishProductFn({ data: { productId } });
+    await router.invalidate();
+  });
+  return (
+    <span className="ml-2 text-xs text-muted">
+      · {t("stHidden")}
+      {editable ? (
+        <button
+          type="button"
+          className="btn-secondary ml-2"
+          disabled={publish.busy}
+          onClick={() => void publish.run().catch(() => undefined)}
+        >
+          {t("stPublish")}
+        </button>
+      ) : null}
+      <ErrorBox error={publish.error} />
+    </span>
   );
 }

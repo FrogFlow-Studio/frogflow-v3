@@ -1,5 +1,6 @@
 import { attempt } from "../../core/db";
 import { listProducts, moveStock, saveProduct, stocktake, setPreorder } from "../../core/platform";
+import { publishProduct } from "../../core/starter";
 import { str, num, productByTitle, uuid, type AssistantAction } from "./kit";
 
 /** Каталог: товары, цены, курсы, варианты, ссылки и тексты, склад, предзаказ, наборы. */
@@ -537,6 +538,29 @@ export const CATALOG_ACTIONS: AssistantAction[] = [
       return r.ok
         ? { ok: true, data: { title: found.product.title, reason, qty, stock: r.value } }
         : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "publish_product",
+    description:
+      "Показать покупателям товар, который сейчас скрыт (архивный или пример ниши «Пример · …»), по точному названию.",
+    input: {
+      type: "object",
+      properties: { title: { type: "string" } },
+      required: ["title"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const title = str(input.title);
+      if (!title) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const r = await publishProduct(ctx.db, ctx.botId, found.product.id);
+      if (!r.ok) return { ok: false, reason: r.code };
+      return r.value
+        ? { ok: true, data: { title: found.product.title } }
+        : { ok: false, reason: "already_active" };
     },
   },
   {
