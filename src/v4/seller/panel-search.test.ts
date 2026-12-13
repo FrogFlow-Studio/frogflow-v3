@@ -67,6 +67,36 @@ describe("поиск панели", () => {
     expect(phone.buyers.some((b) => b.id === buyer)).toBe(true);
     expect(nick.buyers.some((b) => b.id === buyer)).toBe(true);
     expect(pay.orders.some((o) => o.order_id === order.value.id)).toBe(true);
+
+    // 134: заказ «по любому слову» — телефон покупателя, товар в заказе, трек-номер.
+    await pg.query(
+      "insert into v4.shipments (bot_id, order_id, number, track_key, created_by) values ($1, $2, 'CDEK-55120', 't1', 'seller')",
+      [A, order.value.id],
+    );
+    const orders = async (q: string) =>
+      (
+        (await db().call("panel_search", { p_bot_id: A, p_q: q, p_limit: 5 }))[0]?.panel_search as {
+          orders: { order_id: string }[];
+        }
+      ).orders.map((o) => o.order_id);
+    expect(await orders("1112233")).toContain(order.value.id);
+    expect(await orders("ручк")).toContain(order.value.id);
+    expect(await orders("cdek-551")).toContain(order.value.id);
+    expect(await orders("ру")).not.toContain(order.value.id); // два знака — только имя покупателя
+    expect(await orders("Карандаш")).toEqual([]);
+  });
+
+  it("чужой магазин по телефону и треку не находится", async () => {
+    const B = "b1750000-0000-4000-8000-000000000175";
+    await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [B]);
+    const r = (
+      await pgliteV4(pg, { botId: B }).call("panel_search", {
+        p_bot_id: B,
+        p_q: "CDEK-55120",
+        p_limit: 5,
+      })
+    )[0]?.panel_search as { orders: unknown[] };
+    expect(r.orders).toEqual([]);
   });
 });
 
