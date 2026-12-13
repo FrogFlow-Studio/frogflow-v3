@@ -155,3 +155,8 @@ grant execute on function v4.set_points_rates(uuid, numeric, numeric) to tenant_
 grant execute on function v4.points_settings(uuid) to tenant_bot, service_role;
 
 select v4.bump_schema(121);
+
+-- Проверка (должно вернуть 121 и 5 функций):
+-- select v4.schema_version();
+-- select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--   where n.nspname = 'v4' and p.proname in ('points_offer', 'order_points', 'apply_points', 'set_points_rates', 'points_settings');
