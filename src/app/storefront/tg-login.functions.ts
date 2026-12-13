@@ -108,10 +108,10 @@ export const tgLogoutFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ slug }).parse(d))
   .handler(async ({ data }) => {
     const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
-    const { servedByV2 } = await import("@/core/tenant/directory");
+    const { servedHere } = await import("@/core/tenant/directory");
     const t = await resolveTenant({ by: "slug", value: data.slug });
-    // Выйти можно и после того, как продавец выключил вход; клиента v1 не трогаем.
-    if (!t || !servedByV2(t)) return { ok: true };
+    // Выйти можно и после того, как продавец выключил вход; клиента v1 не трогаем, магазин v4 — да.
+    if (!t || !servedHere(t)) return { ok: true };
     const { endBuyerSession } = await import("./tg-login.server");
     endBuyerSession(tenantContext(t));
     return { ok: true };

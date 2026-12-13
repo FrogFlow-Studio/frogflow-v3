@@ -386,6 +386,8 @@ describe("клиенты прежней платформы", () => {
     expect(planWriteBlock({ settings: {} })).toMatch(/после переезда/);
     expect(planWriteBlock({ settings: { served_by: "v1" } })).toMatch(/после переезда/);
     expect(planWriteBlock({ settings: { served_by: "v2" } })).toBeNull();
+    // Магазин v4: тариф и модули тоже меняет оператор (этап 5, точка входа пропускала v4).
+    expect(planWriteBlock({ settings: { served_by: "v4" } })).toBeNull();
   });
 });
 

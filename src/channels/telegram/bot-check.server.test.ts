@@ -179,6 +179,14 @@ describe("Проверить бота", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("магазин v4 проверяется так же, как v3 (страница «Каналы» общая)", async () => {
+    const v4 = make({ settings: { served_by: "v4", telegram: {} } });
+    // Ответы Telegram здесь не заданы — важно только, что проверка пошла в Telegram, а не «not_v2».
+    const r = await checkBot(v4).catch(() => null);
+    expect(r?.skipped).toBeUndefined();
+    expect(calls[0]).toBe("getMe");
+  });
+
   it("клиент v1 или без токена — Telegram не трогаем", async () => {
     const v1 = make({ settings: { telegram: {} } });
     expect(await checkBot(v1)).toMatchObject({ skipped: "not_v2" });

@@ -3,7 +3,7 @@ import { telegramApi, type TelegramApi } from "./api";
 import { telegramWebhookUrl } from "./secret";
 import { tenantContext } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { botCommandNames, botCommandsVersion } from "./commands";
 import { sellsNowOrShop } from "@/core/tenant/sells.server";
 import { allowedUpdatesFor } from "./webhook-setup.server";
@@ -37,7 +37,7 @@ export async function checkBot(
   tenant: Tenant,
   opts: { now?: () => number; api?: TelegramApi } = {},
 ): Promise<BotCheck> {
-  if (!servedByV2(tenant)) return { skipped: "not_v2", items: [], ok: false };
+  if (!servedHere(tenant)) return { skipped: "not_v2", items: [], ok: false };
   if (!tenant.telegramTokenEnc) return { skipped: "no_token", items: [], ok: false };
   const now = opts.now ?? Date.now;
   const started = now();
@@ -158,7 +158,7 @@ export async function repairBot(
   const { reinstallWebhook } = await import("@/app/operator/operator.server");
   const { requireTenant } = await import("@/core/tenant/resolve.server");
   const before = await requireTenant({ by: "id", value: tenantId });
-  if (!servedByV2(before) || !before.telegramTokenEnc) return { check: await checkBot(before) };
+  if (!servedHere(before) || !before.telegramTokenEnc) return { check: await checkBot(before) };
   let installError: InstallError | undefined;
   try {
     const r = await reinstallWebhook(tenantId, actor);
