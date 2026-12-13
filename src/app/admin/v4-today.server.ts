@@ -2,7 +2,13 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { attempt, v4DbOf, type V4Db, type V4Refusal, type V4Result } from "@/v4/core/db";
 import { receiptFile } from "@/v4/core/money/money";
-import { setTracking, trackingOf, type TrackOutcome } from "@/v4/core/tracking";
+import {
+  setCourier,
+  setTracking,
+  trackingOf,
+  type CourierProvider,
+  type TrackOutcome,
+} from "@/v4/core/tracking";
 import { lastFulfillmentStep, nextFulfillmentStep, sellerReply } from "@/v4/core/depth";
 import {
   advanceFulfillment,
@@ -276,6 +282,17 @@ export async function setV4Tracking(
 ): Promise<V4Result<TrackOutcome>> {
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
   const r = await setTracking(db, { botId: ctx.tenant.id, ...input });
+  return r.ok ? { ok: true, value: r.value.outcome } : r;
+}
+
+/** Курьер с экрана (130): записать передачу и поставить уведомление покупателю. */
+export async function setV4Courier(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { orderId: string; provider: CourierProvider; url?: string; phone?: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<TrackOutcome>> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
+  const r = await setCourier(db, { botId: ctx.tenant.id, ...input });
   return r.ok ? { ok: true, value: r.value.outcome } : r;
 }
 

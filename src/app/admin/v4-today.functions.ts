@@ -99,6 +99,26 @@ export const v4TrackFn = createServerFn({ method: "POST" })
     return setV4Tracking(ctx, { ...data, by });
   });
 
+/** Передать заказ курьеру (130, модуль courier): служба, ссылка https, телефон. */
+export const v4CourierFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        orderId: z.string().uuid(),
+        provider: z.enum(["yandex", "indrive", "own", "other"]),
+        url: z.string().trim().max(500).optional(),
+        phone: z.string().trim().max(40).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminModule("courier", "manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { setV4Courier } = await import("./v4-today.server");
+    return setV4Courier(ctx, { ...data, by });
+  });
+
 const productKind = z.enum(["file", "club", "gift"]);
 const payKind = z.enum([
   "transfer",

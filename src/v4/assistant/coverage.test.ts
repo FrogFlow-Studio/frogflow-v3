@@ -18,6 +18,7 @@ const COVERED: Record<string, string> = {
   v4CreatePromoFn: "create_promo",
   v4TogglePromoFn: "set_promo_active",
   v4TrackFn: "send_tracking",
+  v4CourierFn: "hand_to_courier",
   v4TodayFn: "shop_brief",
   v4AdvanceFn: "advance_order",
   v4BulkAdvanceFn: "advance_order",

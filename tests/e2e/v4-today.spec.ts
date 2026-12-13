@@ -41,5 +41,16 @@ test("«Сегодня (v4)»: чек с экрана — заказ оплач�
   await expect(orders.first().getByRole("status")).toHaveText("Трек-номер отправлен покупателю");
   await page.reload();
   await expect(orders.first()).toContainText("трек-номер: RR123456789KZ");
+
+  // Курьер (модуль courier, 130): служба и телефон — покупателю сообщение, в листе заказа видно.
+  const courier = orders.first().getByRole("form", { name: "Передать курьеру", exact: true });
+  await courier.getByRole("combobox", { name: "Служба", exact: true }).selectOption("indrive");
+  await courier
+    .getByRole("textbox", { name: "Телефон курьера", exact: true })
+    .fill("+7 701 000 00 01");
+  await courier.getByRole("button", { name: "Передать курьеру", exact: true }).click();
+  await expect(courier.getByRole("status")).toHaveText("Покупатель получил сообщение о курьере");
+  await page.reload();
+  await expect(orders.first()).toContainText("🚚 inDrive · +7 701 000 00 01");
   expect(errors).toEqual([]);
 });

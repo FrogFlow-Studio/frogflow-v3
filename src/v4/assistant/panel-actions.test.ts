@@ -189,6 +189,7 @@ describe("откат не обещает вернуть сообщение по�
     const marked = ASSISTANT_ACTIONS.filter((a) => a.sendsToBuyer).map((a) => a.name);
     expect(marked.sort()).toEqual([
       "broadcast",
+      "hand_to_courier",
       "offer_to_case",
       "remind_unpaid",
       "reply_case",

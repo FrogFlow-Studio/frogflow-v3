@@ -5,7 +5,7 @@ import {
   ordersPage,
   type OrderFilter,
 } from "../../core/platform";
-import { setTracking } from "../../core/tracking";
+import { COURIER_PROVIDERS, setCourier, setTracking } from "../../core/tracking";
 import { str, num, orderByNo, type AssistantAction } from "./kit";
 
 /** Заказы: сводка, поиск, отправка, этапы, виды списка, напоминание об оплате. */
@@ -90,6 +90,47 @@ export const ORDERS_ACTIONS: AssistantAction[] = [
         botId: ctx.botId,
         orderId: order.orderId,
         text,
+        by: ctx.actor,
+      });
+      return r.ok
+        ? {
+            ok: true,
+            data: { order_no: order.no, outcome: r.value.outcome, tracking: r.value.tracking },
+            before: { tracking: order.tracking },
+          }
+        : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "hand_to_courier",
+    description:
+      "Передать заказ курьеру по номеру заказа (как форма «Курьер» на «Заказах»): служба yandex / indrive / own (свой курьер) / other, ссылка на отслеживание https и телефон курьера — по желанию. Покупатель получает сообщение; то же самое второй раз не уходит. Отменить нельзя: сообщение уже у покупателя.",
+    input: {
+      type: "object",
+      properties: {
+        order_no: { type: "integer", minimum: 1 },
+        provider: { type: "string", enum: [...COURIER_PROVIDERS] },
+        url: { type: "string" },
+        phone: { type: "string" },
+      },
+      required: ["order_no", "provider"],
+    },
+    module: "courier",
+    minRole: "manager",
+    write: true,
+    sendsToBuyer: true,
+    run: async (ctx, input) => {
+      const no = num(input.order_no);
+      const provider = COURIER_PROVIDERS.find((p) => p === input.provider);
+      if (!no || !provider) return { ok: false, reason: "bad_input" };
+      const order = await orderByNo(ctx, Math.trunc(no));
+      if (!order) return { ok: false, reason: "not_found" };
+      const r = await setCourier(ctx.db, {
+        botId: ctx.botId,
+        orderId: order.orderId,
+        provider,
+        url: str(input.url),
+        phone: str(input.phone),
         by: ctx.actor,
       });
       return r.ok
