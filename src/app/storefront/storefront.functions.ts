@@ -50,7 +50,7 @@ export const storeInfoFn = createServerFn({ method: "GET" })
       /** Ссылка «Подобрать товар» на главной: модуль quiz включён и вопросы настроены. */
       quiz:
         storefrontOpen(ctx.tenant, "quiz") &&
-        (await (await import("@/core/quiz/quiz")).loadQuiz(ctx)).questions.length > 0,
+        (await (await import("./quiz.server")).shopQuiz(ctx)).questions.length > 0,
       paused: ctx.tenant.status !== "active",
       /** Нижняя кнопка Telegram и сдвиг вкладок — только у магазина на v4. */
       v4Shop: laneOf(ctx.tenant.settings.served_by) === "v4",
