@@ -1,3 +1,4 @@
+import { storefrontBase } from "@/core/tenant/custom-domain";
 import { telegramApi } from "@/channels/telegram/api";
 import { escapeHtml } from "@/channels/telegram/copy";
 import { env } from "@/config/env";
@@ -57,6 +58,7 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
     sellerChatIds: sellerIds(st.admin_chat_id, t.ownerTelegramId),
     sellerLang: locale,
     waTemplate: parseNotifyTemplate(st.whatsapp_bot_notify_template),
+    shopBase: storefrontBase(t, env().APP_URL),
   };
 }
 

@@ -39,6 +39,8 @@ export type NotifyDeps = {
   panelUrl: (botId: string) => string;
   /** Адрес картинки из хранилища магазина (фото упаковки); не задан — фото не шлём. */
   imageUrl?: (botId: string, path: string) => string;
+  /** Адрес витрины магазина (storefrontBase); нет — ссылки на страницы витрины не добавляются. */
+  shopBase?: (botId: string) => string | null;
   budgetMs?: number;
   perSendMs?: number;
   now?: () => number;
@@ -127,7 +129,12 @@ function kindButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
 }
 
 /** Одна строка уведомления на языке адресата; null — вид неизвестен. */
-export function notificationLine(n: QueuedNotification, lang: SellerLang): string | null {
+export function notificationLine(
+  n: QueuedNotification,
+  lang: SellerLang,
+  /** Адрес витрины магазина (/s/<магазин>): к сертификату — ссылка проверки. */
+  shopBase?: string | null,
+): string | null {
   const [what, kind] = n.kind.split(":") as [string, CaseKind | undefined];
   const orderNo =
     n.params.order_no != null ? ` · ${T.order[lang]} №${String(n.params.order_no)}` : "";
@@ -262,7 +269,10 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const holder = typeof n.params.holder === "string" ? n.params.holder.trim() : "";
     const title = typeof n.params.title === "string" ? n.params.title.trim() : "";
     if (!holder || !title) return null;
-    return T.certificate[lang].replace("{title}", title).replace("{holder}", holder);
+    const line = T.certificate[lang].replace("{title}", title).replace("{holder}", holder);
+    // Код проверки (154): страница /cert/<код> с PDF, как в v3.
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    return code && shopBase ? `${line}\n${shopBase}/cert/${code}` : line;
   }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
@@ -390,7 +400,7 @@ export async function runNotifications(
       continue;
     }
     const lines = group
-      .map((n) => notificationLine(n, target.lang))
+      .map((n) => notificationLine(n, target.lang, deps.shopBase?.(n.botId)))
       .filter((l): l is string => l !== null);
     if (!lines.length) {
       await finishAll(group, "failed", `неизвестный вид: ${first.kind}`);

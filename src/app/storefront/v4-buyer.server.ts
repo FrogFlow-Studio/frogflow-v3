@@ -35,7 +35,13 @@ type Page = {
   currency: string;
   points: { balance: number; earn_pct: number; redeem_pct: number };
   invite: { came: number; bought: number } | null;
-  tickets: { no: number; status: string; subject: string; updated_at: string; rating: number | null }[];
+  tickets: {
+    no: number;
+    status: string;
+    subject: string;
+    updated_at: string;
+    rating: number | null;
+  }[];
   tickets_total: number;
   orders: {
     id: string;
@@ -173,9 +179,7 @@ export async function v4BuyerTickets(ctx: TenantContext, telegramId: number): Pr
     tickets: page.tickets.map((t) => ({
       number: Number(t.no),
       status: (t.status === "closed" ? "closed" : t.status === "waiting" ? "waiting" : "open") as
-        | "open"
-        | "waiting"
-        | "closed",
+        "open" | "waiting" | "closed",
       subject: t.subject,
       updatedAt: t.updated_at,
       rating: t.rating == null ? null : Number(t.rating),

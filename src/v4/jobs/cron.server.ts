@@ -68,6 +68,8 @@ export type V4Shop = {
    * null — не задан: вне суток продавцу одно дело на покупателя.
    */
   waTemplate?: { name: string; language?: string } | null;
+  /** Адрес витрины (/s/<магазин> или свой домен): ссылки на страницы витрины в уведомлениях. */
+  shopBase?: string | null;
 };
 
 /** Отправка шаблоном WhatsApp вне суток: текст уведомления — параметр шаблона. */
@@ -593,6 +595,7 @@ export async function runV4Cron(
       resolve,
       panelUrl: () => `${base}/admin/v4-today`,
       imageUrl: (botId, path) => `${base}${imagePath(botId, path)}`,
+      shopBase: (botId) => shops.get(botId)?.shopBase ?? null,
       botIds: deps.botIds,
       budgetMs: deps.budgetMs,
       now: deps.now,

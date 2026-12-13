@@ -167,6 +167,63 @@ revoke all on function v4.claim_cart_handoff(uuid, text, uuid) from public, anon
 grant execute on function v4.create_cart_handoff(uuid, text, jsonb) to service_role, tenant_bot;
 grant execute on function v4.claim_cart_handoff(uuid, text, uuid) to service_role, tenant_bot;
 
+-- Сертификат курса (033) — с кодом проверки, как в v3 (/s/<магазин>/cert/<код>):
+-- 12 знаков без похожих букв и цифр. Номер — порядок выдачи в магазине.
+create or replace function v4.certificate_code() returns text language sql volatile as $$
+  select string_agg(substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ', 1 + floor(random() * 32)::integer, 1), '')
+    from generate_series(1, 12)
+$$;
+alter table v4.certificates add column if not exists code text;
+update v4.certificates set code = v4.certificate_code() where code is null;
+alter table v4.certificates alter column code set default v4.certificate_code();
+alter table v4.certificates alter column code set not null;
+create unique index if not exists certificates_code on v4.certificates (bot_id, code);
+
+-- Уведомление ученику (101) несёт код: в сообщении — ссылка на страницу проверки.
+create or replace function v4.certificate_to_buyer() returns trigger
+language plpgsql security definer set search_path = v4, pg_temp as $$
+declare t text;
+begin
+  select p.title into t from v4.products p where p.bot_id = new.bot_id and p.id = new.product_id;
+  perform v4.notify(new.bot_id, 'buyer', 'now', 'certificate',
+    'certificate:' || new.buyer_id || ':' || new.product_id, null, null,
+    jsonb_build_object('buyer_id', new.buyer_id, 'holder', new.holder,
+                       'title', coalesce(t, ''), 'product_id', new.product_id,
+                       'code', new.code));
+  return new;
+end $$;
+revoke all on function v4.certificate_to_buyer() from public, anon, authenticated, tenant_bot;
+
+-- Сертификат по коду для страницы проверки: имя, курс, дата, номер; отозван —
+-- если доступ к курсу у ученика отозван (возврат, отмена).
+create or replace function v4.certificate_by_code(p_bot_id uuid, p_code text)
+returns jsonb language sql stable security invoker set search_path = v4, pg_temp as $$
+  select jsonb_build_object(
+    'code', c.code, 'student', c.holder, 'course', p.title, 'issued_at', c.issued_at,
+    'no', (select count(*) from v4.certificates x
+            where x.bot_id = c.bot_id and (x.issued_at, x.code) <= (c.issued_at, c.code)),
+    'revoked', not exists (select 1 from v4.access a
+                            where a.bot_id = c.bot_id and a.buyer_id = c.buyer_id
+                              and a.product_id = c.product_id and a.status <> 'revoked'))
+    from v4.certificates c
+    join v4.products p on p.bot_id = c.bot_id and p.id = c.product_id
+   where c.bot_id = p_bot_id and c.code = p_code
+$$;
+
+-- Код выданного сертификата ученика за курс (для ссылки в панели и у помощника).
+create or replace function v4.certificate_code_of(p_bot_id uuid, p_buyer_id uuid, p_product_id uuid)
+returns text language sql stable security invoker set search_path = v4, pg_temp as $$
+  select code from v4.certificates
+   where bot_id = p_bot_id and buyer_id = p_buyer_id and product_id = p_product_id
+$$;
+
+revoke all on function v4.certificate_code() from public, anon, authenticated;
+revoke all on function v4.certificate_by_code(uuid, text) from public, anon, authenticated;
+revoke all on function v4.certificate_code_of(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function v4.certificate_code() to service_role, tenant_bot;
+grant execute on function v4.certificate_by_code(uuid, text) to service_role, tenant_bot;
+grant execute on function v4.certificate_code_of(uuid, uuid, uuid) to service_role, tenant_bot;
+
 revoke all on function v4.buyer_page(uuid, uuid) from public, anon, authenticated;
 grant execute on function v4.buyer_page(uuid, uuid) to service_role, tenant_bot;
 revoke all on function v4.store_extras(uuid) from public, anon, authenticated;
