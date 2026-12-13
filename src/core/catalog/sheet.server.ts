@@ -376,14 +376,34 @@ async function loadSheetRaw(ctx: TenantContext): Promise<{
 export type SheetPreview =
   { ok: false; reason: SheetFailure } | { ok: true; preview: ImportPreview };
 
+/**
+ * Чем применять таблицу: по умолчанию каталог v3; магазин v4 передаёт свою запись
+ * (app/admin/v4-import.server) — скачивание, статус и сообщение продавцу общие.
+ */
+export type SheetEngine = {
+  preview: (ctx: TenantContext, csv: string) => Promise<ImportPreview>;
+  sync: (
+    ctx: TenantContext,
+    csv: string,
+    cfg: SheetConfig,
+    mode: "interactive" | "nightly",
+  ) => Promise<SheetRun>;
+};
+
+const V3_ENGINE: SheetEngine = {
+  preview: (ctx, csv) => previewImport(ctx, csv, Infinity),
+  sync: syncFromCsv,
+};
+
 export async function previewSheet(
   ctx: TenantContext,
   link: string,
   fetchImpl?: FetchLike,
+  engine: SheetEngine = V3_ENGINE,
 ): Promise<SheetPreview> {
   const dl = await downloadSheet(link, fetchImpl);
   if (!dl.ok) return dl;
-  return { ok: true, preview: await previewImport(ctx, dl.csv, Infinity) };
+  return { ok: true, preview: await engine.preview(ctx, dl.csv) };
 }
 
 /**
@@ -395,11 +415,12 @@ export async function runSheetSync(
   ctx: TenantContext,
   mode: "interactive" | "nightly",
   fetchImpl?: FetchLike,
+  engine: SheetEngine = V3_ENGINE,
 ): Promise<{ run: SheetRun; notify: string | null } | null> {
   const { config, status: prev, statusRaw } = await loadSheetRaw(ctx);
   if (!config) return null;
   const dl = await downloadSheet(config.url, fetchImpl);
-  const run: SheetRun = dl.ok ? await syncFromCsv(ctx, dl.csv, config, mode) : dl;
+  const run: SheetRun = dl.ok ? await engine.sync(ctx, dl.csv, config, mode) : dl;
   const status = JSON.stringify({ ...run, at: new Date().toISOString() } satisfies SheetStatus);
   // Итог — условной записью по прочитанному статусу: из двух кронов, прошедших
   // таблицу одновременно, продавцу пишет тот, чья запись прошла. Сама синхронизация

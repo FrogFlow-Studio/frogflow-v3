@@ -5,6 +5,16 @@ import { v4ExtendFn, v4StudentFn } from "@/app/admin/v4-school.functions";
 import { v4ApplyStarterFn, v4PublishProductFn } from "@/app/admin/v4-starter.functions";
 import { v4TodayFn } from "@/app/admin/v4-today.functions";
 import { V4ProductDesk } from "@/app/admin/v4-product-desk";
+import { ImportCard } from "@/app/admin/product-list/import-card";
+import { SheetCard } from "@/app/admin/product-list/sheet-card";
+import {
+  v4CatalogSheetFn,
+  v4DisconnectCatalogSheetFn,
+  v4ImportCatalogFn,
+  v4PreviewCatalogSheetFn,
+  v4SaveCatalogSheetFn,
+} from "@/app/admin/v4-import.functions";
+import { adminT } from "@/app/i18n/admin";
 import { QuizCard } from "@/app/admin/v4-quiz-card";
 import { v4ProductQuizFn } from "@/app/admin/v4-quiz.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
@@ -165,7 +175,35 @@ function V4CatalogPage() {
           ) : null}
         </Card>
       )}
+      {shown === "goods" && view.state === "ready" && canEdit(shop.role) ? (
+        <CatalogFiles locale={shop.locale} />
+      ) : null}
     </>
+  );
+}
+
+const V4_SHEET_API = {
+  load: v4CatalogSheetFn,
+  preview: v4PreviewCatalogSheetFn,
+  save: v4SaveCatalogSheetFn,
+  disconnect: v4DisconnectCatalogSheetFn,
+};
+
+/** Каталог файлом и из Google Таблицы (152): те же карточки, что у v3, запись в v4. */
+function CatalogFiles({ locale }: { locale: Parameters<typeof adminT>[0] }) {
+  const router = useRouter();
+  const t = adminT(locale);
+  return (
+    <div className="mt-4 space-y-4">
+      <SheetCard t={t} locale={locale} onDone={() => router.invalidate()} api={V4_SHEET_API} />
+      <ImportCard
+        t={t}
+        onDone={() => router.invalidate()}
+        run={v4ImportCatalogFn}
+        downloadHref="/api/admin/v4-export/products"
+        intro={t("products.import.introV4")}
+      />
+    </div>
   );
 }
 

@@ -15,7 +15,20 @@ type Result = NonNullable<Awaited<ReturnType<typeof importCatalogFn>>["result"]>
  * создастся, что обновится, какие колонки не поняты, — потом применение.
  * Выгрузка отдаёт тот же формат с id, чтобы правки в Excel возвращались.
  */
-export function ImportCard({ t, onDone }: { t: AdminT; onDone: () => Promise<void> }) {
+export function ImportCard({
+  t,
+  onDone,
+  run = importCatalogFn,
+  downloadHref = "/api/admin/export/products",
+  intro = t("products.import.intro22"),
+}: {
+  t: AdminT;
+  onDone: () => Promise<void>;
+  /** Магазин v4 передаёт v4ImportCatalogFn: тот же файл, запись в каталог v4. */
+  run?: typeof importCatalogFn;
+  downloadHref?: string;
+  intro?: string;
+}) {
   const [payload, setPayload] = useState<{ csv: string } | { xlsx: string }>({ csv: "" });
   const [fileName, setFileName] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -33,14 +46,14 @@ export function ImportCard({ t, onDone }: { t: AdminT; onDone: () => Promise<voi
     setFileName(file.name);
     setPayload(next);
     setResult(null);
-    const r = await importCatalogFn({ data: { ...next, apply: false } });
+    const r = await run({ data: { ...next, apply: false } });
     setPreview(r.preview);
   });
   const apply = useAction(async () => {
     if (!preview) return;
     if (!confirm(t("products.import.confirm", { create: preview.create, update: preview.update })))
       return;
-    const r = await importCatalogFn({ data: { ...payload, apply: true } });
+    const r = await run({ data: { ...payload, apply: true } });
     setResult(r.result);
     setPreview(null);
     await onDone();
@@ -53,8 +66,8 @@ export function ImportCard({ t, onDone }: { t: AdminT; onDone: () => Promise<voi
     >
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <p className="mb-2 text-sm text-muted">{t("products.import.intro22")}</p>
-          <a className="btn-secondary inline-block" href="/api/admin/export/products">
+          <p className="mb-2 text-sm text-muted">{intro}</p>
+          <a className="btn-secondary inline-block" href={downloadHref}>
             {t("products.import.download")}
           </a>
         </div>

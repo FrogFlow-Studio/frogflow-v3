@@ -511,13 +511,18 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Раз в сутки — каталоги из Google Таблиц (отдельный крон не заводим:
               // функция на Vercel одна). Не скачалась или закрыта — каталог не
               // трогаем, продавцу одно сообщение.
+              // Магазин v4 — та же таблица с записью в каталог v4 (152).
               const { runSheetSync } = await import("@/core/catalog/sheet.server");
               const { tenantContext } = await import("@/core/tenant/resolve.server");
               const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
+              const { servedByV4: isV4 } = await import("@/core/tenant/directory");
               await eachWithin(ordered, budget, skipped, async (t) => {
                 try {
                   const ctx = tenantContext(t);
-                  const r = await runSheetSync(ctx, "nightly");
+                  const engine = isV4(t)
+                    ? (await import("@/app/admin/v4-import.server")).V4_SHEET_ENGINE
+                    : undefined;
+                  const r = await runSheetSync(ctx, "nightly", undefined, engine);
                   if (!r) return;
                   if (r.notify) await notifyAdminsHtml(ctx, r.notify, { kind: "system" });
                   results[`${t.id}:sheet`] = r.run.ok ? { ok: true } : r.run;

@@ -2,22 +2,26 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Выгрузка v4 в Excel (CSV с BOM и «;») из сессии продавца: заказы за период и
- * покупатели. Как выгрузка v3 (export.$kind): модуль excel_export и роль не ниже
+ * покупатели, каталог (152). Как выгрузка v3 (export.$kind): модуль excel_export и роль не ниже
  * менеджера — в файле имена и контакты покупателей. Схема v4 не открыта — 409.
  */
 export const Route = createFileRoute("/api/admin/v4-export/$kind")({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
-        if (params.kind !== "orders" && params.kind !== "buyers")
+        if (params.kind !== "orders" && params.kind !== "buyers" && params.kind !== "products")
           return new Response("not found", { status: 404 });
-        const { requireAdminModule } = await import("@/app/auth/guards.server");
+        const { requireAdmin, requireAdminModule } = await import("@/app/auth/guards.server");
         const { CONTACTS_MIN_ROLE } = await import("@/core/export/export");
         let ctx;
         try {
           // { v4: true }: без него магазин на v4 (единственный, для кого эта
           // выгрузка) получал отказ «раздел ещё не открыт» — 403.
-          ctx = await requireAdminModule("excel_export", CONTACTS_MIN_ROLE, { v4: true });
+          // Каталог (152) — как у v3: любой продавец, это его данные для импорта обратно.
+          ctx =
+            params.kind === "products"
+              ? await requireAdmin({ v4: true })
+              : await requireAdminModule("excel_export", CONTACTS_MIN_ROLE, { v4: true });
         } catch (e) {
           const { isUserError } = await import("@/core/i18n/user-error");
           return isUserError(e)
@@ -48,7 +52,11 @@ export const Route = createFileRoute("/api/admin/v4-export/$kind")({
         const base = { botId: ctx.tenant.id, tz: ctx.timezone, lang };
         let result: { csv: string; count: number };
         let name: string;
-        if (params.kind === "orders") {
+        if (params.kind === "products") {
+          const { v4ProductsCsv } = await import("@/app/admin/v4-import.server");
+          result = await v4ProductsCsv(db, ctx.tenant.id);
+          name = "products-v4.csv";
+        } else if (params.kind === "orders") {
           const from = day(url.searchParams.get("from"));
           const to = day(url.searchParams.get("to"));
           result = await v4OrdersCsv(db, { ...base, from, to });

@@ -131,6 +131,13 @@ const COVERED: Record<string, string> = {
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
 const PENDING = new Set<string>([
+  // Каталог файлом и из Google Таблицы (152): файл выбирается в браузере, таблица —
+  // предпросмотр и галочки продавца; помощнику в чат передать нечего.
+  "v4ImportCatalogFn",
+  "v4CatalogSheetFn",
+  "v4PreviewCatalogSheetFn",
+  "v4SaveCatalogSheetFn",
+  "v4DisconnectCatalogSheetFn",
   // День рождения покупателя (143): помощник ставит его позже, вместе с карточкой покупателя.
   "v4SetBuyerBirthdayFn",
   // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —

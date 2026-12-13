@@ -71,10 +71,6 @@ describe("пары кронов v3 → v4", () => {
       .filter(([, p]) => p.status === "todo")
       .map(([k]) => k)
       .sort();
-    expect(todo).toEqual([
-      "course-lives",
-      "fulfillment-reminder:webReminders",
-      "subscriptions:sheet",
-    ]);
+    expect(todo).toEqual(["course-lives", "fulfillment-reminder:webReminders"]);
   });
 });
