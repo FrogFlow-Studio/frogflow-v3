@@ -221,3 +221,49 @@ test("v4 «Настройки»: адрес CRM сохраняется в кни
   await page.reload();
   await expect(page.getByPlaceholder("https://script.google.com/macros/s/…/exec")).toHaveValue(url);
 });
+
+/**
+ * «Каталог (v4)» (152, 153): файл с категорией и раздел с товаром. Основной товар
+ * магазина в раздел не кладём: сценарий Telegram ждёт его в общем списке.
+ */
+test("v4 «Каталог»: файл с категорией и раздел с товаром", async ({ page, request }, info) => {
+  test.skip(info.project.name !== "desktop", "один магазин на прогон: каталог пишет один проект");
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4L_SELLER_LOGIN);
+  await page.locator('input[name="password"]').fill(F.V4L_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/v4-today$/);
+
+  await page.goto("/admin/v4-catalog");
+  // Файл: новый товар в новом разделе; предпросмотр называет раздел.
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "catalog.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Название;Цена;Категория\nЭклер e2e;700;Десерты e2e\n"),
+  });
+  await expect(page.getByText("Десерты e2e").first()).toBeVisible();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Применить импорт", exact: true }).click();
+  await expect(page.getByText(/Готово: создано 1/)).toBeVisible();
+  const rows = await v4(
+    request,
+    "select c.name from v4.products p join v4.categories c on c.id = any (p.category_ids) where p.bot_id = $1 and p.title = 'Эклер e2e'",
+    [F.V4L_SHOP_ID],
+  );
+  expect(rows.map((r) => r.name)).toEqual(["Десерты e2e"]);
+
+  // Раздел руками и товар в нём.
+  await page.reload();
+  await page.getByLabel("Название раздела", { exact: true }).fill("Пирожные");
+  await page.getByRole("button", { name: "Добавить раздел", exact: true }).click();
+  await expect(page.getByText(/📁 Пирожные · 0/)).toBeVisible();
+  await page.getByLabel("Выберите раздел", { exact: true }).selectOption({ label: "Пирожные" });
+  await page.getByRole("checkbox", { name: "Эклер e2e" }).check();
+  const section = page
+    .locator("div")
+    .filter({ has: page.getByLabel("Выберите раздел", { exact: true }) })
+    .last();
+  await section.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
+  await expect(page.getByText(/📁 Пирожные · 1/)).toBeVisible();
+});
