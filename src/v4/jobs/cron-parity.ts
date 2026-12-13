@@ -30,9 +30,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
   },
   "ensure-webhook:avatar": { status: "platform", where: "аватар бота и магазинам v4" },
   "ensure-webhook:ice_breakers": {
-    status: "todo",
-    stage: "9",
-    what: "быстрые вопросы Instagram: настройка в панели v4 и ответ на нажатие",
+    status: "platform",
+    where: "ensureIceBreakers ставит и магазинам v4 (iceBreakersForV4), нажатие — legacyPayload v4",
   },
   "ensure-webhook:zernio": { status: "platform", where: "один вебхук Zernio на платформу" },
 

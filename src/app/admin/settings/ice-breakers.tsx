@@ -74,7 +74,10 @@ export function IceBreakersCard() {
               />
             </label>
           ))}
-          <p className="text-xs text-muted">{t("settings.ib.needsShop")}</p>
+          {/* У магазина на v4 автоответчика v3 нет: подсказки ставятся, когда тумблер включён. */}
+          {shop.platform === "v4" ? null : (
+            <p className="text-xs text-muted">{t("settings.ib.needsShop")}</p>
+          )}
           {owner && (
             <div className="flex items-center gap-3">
               <button className="btn-primary" disabled={save.busy}>

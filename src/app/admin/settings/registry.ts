@@ -405,7 +405,13 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     titleVars: { channel: "Instagram" },
     module: "instagram",
   }),
-  E({ id: "ice-breakers", theme: "channels", title: "settings.ib.title", module: "instagram" }),
+  E({
+    id: "ice-breakers",
+    theme: "channels",
+    title: "settings.ib.title",
+    module: "instagram",
+    v4: true,
+  }),
   E({
     id: "direct-triage",
     sellsOnly: true,

@@ -113,11 +113,11 @@ export const Route = createFileRoute("/api/cron/$job")({
                   results[`${t.id}:avatar`] = await tenantFailure(t.id, e);
                 }
               });
-              // Быстрые вопросы Instagram: только клиентам v2 и только когда набор сменился.
+              // Быстрые вопросы Instagram: клиентам v2 и v4, только когда набор сменился.
               const { ensureIceBreakers } = await import("@/channels/zernio/ice-breakers.server");
               await eachWithin(ordered, budget, skipped, async (t) => {
-                // Ледоколы Instagram — только v3: у v4 своя пара не проверена (cron-parity).
-                if (t.settings.served_by !== "v2") return;
+                // Нажатие у v4 разбирает v4 (shop-hook legacyPayload, cron-parity ice_breakers).
+                if (!servedHere(t)) return;
                 if (!t.settings.zernio?.accounts?.length) return;
                 try {
                   const r = await ensureIceBreakers(t);

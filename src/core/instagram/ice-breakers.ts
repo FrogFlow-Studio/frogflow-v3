@@ -96,6 +96,21 @@ export function iceBreakersFor(
     .map((i) => ({ question: i.question, payload: `${ICE_BREAKER_PREFIX}${i.kind}` }));
 }
 
+/**
+ * То же для магазина на v4: там нет автоответчика Direct v3 и его частей, магазин в
+ * Direct ведёт v4 сам (каталог, заказ и оплата, продавец), поэтому решают только
+ * тумблер и модуль Instagram. Нажатие разбирает v4 (`channels/shop-hook` legacyPayload).
+ */
+export function iceBreakersForV4(
+  cfg: IceBreakersConfig,
+  modules: { instagram?: boolean },
+): Array<{ question: string; payload: string }> {
+  if (!cfg.enabled || !modules.instagram) return [];
+  return cfg.items
+    .filter((i) => i.on && i.question)
+    .map((i) => ({ question: i.question, payload: `${ICE_BREAKER_PREFIX}${i.kind}` }));
+}
+
 /** Постбэк подсказки → её вид; чужой постбэк — null. */
 export function iceBreakerKind(payload: string | null | undefined): IceBreakerKind | null {
   if (!payload?.startsWith(ICE_BREAKER_PREFIX)) return null;

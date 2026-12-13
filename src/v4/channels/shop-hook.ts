@@ -403,6 +403,12 @@ export function legacyPayload(payload: string): string {
   const open = /^(?:PROD|product):([0-9a-f-]{36})$/i.exec(p);
   if (open) return `open:${open[1]!.toLowerCase()}`;
   if (p === "CATALOG" || p === "/start") return "cart";
+  // Быстрые вопросы Instagram (core/instagram/ice-breakers): каталог, продавец; «Мои
+  // заказы» и «Как оплатить» — текущий заказ с шагом оплаты (своего списка заказов у
+  // покупателя в Direct v4 нет).
+  if (p === "IB:catalog") return "catalog";
+  if (p === "IB:contact") return "human";
+  if (p === "IB:orders" || p === "IB:pay") return "cart";
   return payload;
 }
 

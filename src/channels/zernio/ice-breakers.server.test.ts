@@ -234,4 +234,31 @@ describe("быстрые вопросы Instagram в аккаунтах клие
     ]);
     expect(patches).toEqual([]);
   });
+
+  it("магазин на v4: ставим без автоответчика v3 и модуля dm_shop, нажатие разберёт v4", async () => {
+    settings.instagram_ice_breakers = ON;
+    freshServedBy = ["v4"];
+    const { api, calls } = fakeApi();
+    const v4 = { ...tenant({}, "v4"), modules: { instagram: true } } as unknown as Tenant;
+    expect(await ensureIceBreakers(v4, api)).toEqual({ ok: true, action: "set" });
+    expect(calls.map((c) => [c[0], c[1]])).toEqual([
+      ["set", "ig1"],
+      ["set", "ig2"],
+    ]);
+    expect((calls[0]![2] as { payload: string }[]).map((i) => i.payload)).toEqual([
+      "IB:catalog",
+      "IB:orders",
+      "IB:pay",
+      "IB:contact",
+    ]);
+  });
+
+  it("магазин переключили с v4 во время прогона — отпечаток не пишем", async () => {
+    settings.instagram_ice_breakers = ON;
+    freshServedBy = ["v4", "v2"];
+    const { api } = fakeApi();
+    const v4 = { ...tenant({}, "v4"), modules: { instagram: true } } as unknown as Tenant;
+    expect(await ensureIceBreakers(v4, api)).toEqual({ ok: true, action: "skipped" });
+    expect(patches).toEqual([]);
+  });
 });
