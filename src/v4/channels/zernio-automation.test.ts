@@ -201,8 +201,8 @@ describe("мета правила и кнопки v3", () => {
     // Быстрые вопросы Instagram v3 → кнопки v4.
     expect(legacyPayload("IB:catalog")).toBe("catalog");
     expect(legacyPayload("IB:contact")).toBe("human");
-    expect(legacyPayload("IB:orders")).toBe("cart");
-    expect(legacyPayload("IB:pay")).toBe("cart");
+    expect(legacyPayload("IB:orders")).toBe("myorders");
+    expect(legacyPayload("IB:pay")).toBe("myorders");
     expect(legacyPayload("IB:other")).toBe("IB:other");
   });
 });

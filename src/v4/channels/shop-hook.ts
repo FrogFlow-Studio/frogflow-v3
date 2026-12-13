@@ -408,7 +408,8 @@ export function legacyPayload(payload: string): string {
   // покупателя в Direct v4 нет).
   if (p === "IB:catalog") return "catalog";
   if (p === "IB:contact") return "human";
-  if (p === "IB:orders" || p === "IB:pay") return "cart";
+  // «Мои заказы» (150): список своих заказов; «Как оплатить» — тот же список, в нём кнопка заказа.
+  if (p === "IB:orders" || p === "IB:pay") return "myorders";
   return payload;
 }
 

@@ -75,6 +75,49 @@ export function isReorderWord(text: string): boolean {
   return t.length > 0 && t.length <= 60 && REORDER.some((re) => re.test(t));
 }
 
+/** «Мои заказы» (150): заголовок списка, пустой список и состояние заказа. */
+export const MY_ORDERS: Record<"head" | "none", Record<CardLang, string>> = {
+  head: {
+    ru: "Ваши последние заказы:",
+    kk: "Соңғы тапсырыстарыңыз:",
+    en: "Your latest orders:",
+    uz: "Oxirgi buyurtmalaringiz:",
+  },
+  none: {
+    ru: "Заказов у вас пока нет. Вот каталог:",
+    kk: "Сізде әзірге тапсырыс жоқ. Міне, каталог:",
+    en: "You have no orders yet. Here is the catalog:",
+    uz: "Sizda hali buyurtma yo'q. Mana katalog:",
+  },
+};
+export const ORDER_STATE_WORD: Record<
+  "unpaid" | "partial" | "review" | "paid" | "fulfilled" | "cancelled" | "expired",
+  Record<CardLang, string>
+> = {
+  unpaid: {
+    ru: "ждёт оплаты",
+    kk: "төлемді күтуде",
+    en: "awaiting payment",
+    uz: "to'lov kutilmoqda",
+  },
+  partial: {
+    ru: "оплачен частично",
+    kk: "ішінара төленді",
+    en: "partly paid",
+    uz: "qisman to'langan",
+  },
+  review: {
+    ru: "чек на проверке",
+    kk: "чек тексерілуде",
+    en: "receipt under review",
+    uz: "chek tekshirilmoqda",
+  },
+  paid: { ru: "оплачен", kk: "төленді", en: "paid", uz: "to'langan" },
+  fulfilled: { ru: "выдан", kk: "берілді", en: "delivered", uz: "topshirildi" },
+  cancelled: { ru: "отменён", kk: "болдырылмады", en: "cancelled", uz: "bekor qilingan" },
+  expired: { ru: "истёк", kk: "мерзімі өтті", en: "expired", uz: "muddati o'tgan" },
+};
+
 /** Оплаченных заказов нет: честно и каталог следом. */
 export const NO_REORDER: Record<CardLang, string> = {
   ru: "Оплаченных заказов у вас пока нет, повторять нечего. Вот каталог:",

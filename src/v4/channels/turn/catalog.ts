@@ -6,7 +6,7 @@ import { productBundle } from "../../core/bundle-product";
 import { productRating } from "../../core/reviews";
 import { offerBadge, offerBadgeLine } from "../../core/limited-offers";
 import { quizOf } from "../../core/quiz";
-import { WORD_TEXTS } from "../buyer-texts";
+import { CATALOG, WORD_TEXTS } from "../buyer-texts";
 import { listVariants } from "../../seller/variants";
 import { productCircle } from "../../seller/media-rates";
 import { imagePath } from "@/core/catalog/image-url";
@@ -29,7 +29,9 @@ import {
 } from "../card";
 import {
   hashTags,
+  MY_ORDERS,
   NO_REORDER,
+  ORDER_STATE_WORD,
   OFFER_GONE,
   offerGoneKey,
   OWNED,
@@ -415,6 +417,49 @@ export async function reorder(
   if (plan)
     plan.card = { ...plan.card, text: `${NO_REORDER[langKey(memory)]}\n\n${plan.card.text}` };
   return list;
+}
+
+/**
+ * «Мои заказы» (150, быстрый вопрос Instagram): последние 3 заказа строками с
+ * состоянием и кнопка на каждый (карточка своего заказа). Заказов нет — честно и каталог.
+ */
+export async function myOrders(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("buyer_recent_orders", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+  });
+  const raw = rows[0]?.buyer_recent_orders;
+  const list = (Array.isArray(raw) ? raw : []) as {
+    id: string;
+    no: number;
+    total_minor: number;
+    currency: string;
+    state: keyof typeof ORDER_STATE_WORD;
+  }[];
+  const l = langKey(memory);
+  if (list.length === 0) {
+    const shown = await catalog(db, input.botId, input.channel, memory);
+    const plan = shown.delivery;
+    if (plan) plan.card = { ...plan.card, text: `${MY_ORDERS.none[l]}\n\n${plan.card.text}` };
+    return shown;
+  }
+  const lines = list.map(
+    (o) =>
+      `№${o.no} · ${(Number(o.total_minor) / 100).toFixed(2)} ${o.currency} · ${(ORDER_STATE_WORD[o.state] ?? ORDER_STATE_WORD.unpaid)[l]}`,
+  );
+  return show(input.channel, memory, {
+    screen: "catalog",
+    text: `${MY_ORDERS.head[l]}\n${lines.join("\n")}`,
+    buttons: [
+      ...list.map((o) => ({ label: `№${o.no}`, data: `order:${o.id}` })),
+      { label: CATALOG[l], data: "catalog" },
+    ],
+  });
 }
 
 /**

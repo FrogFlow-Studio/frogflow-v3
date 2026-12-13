@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pgliteV4, v4Db } from "../test/pg";
 import { WORD_TEXTS } from "./buyer-texts";
 import type { CheckoutShop } from "./checkout-card";
-import { emptyMemory, shopTurn, type ShopTurnInput } from "./shop-turn";
+import { emptyMemory, shopTurn } from "./shop-turn";
+import type { ShopTurnInput } from "./turn/memory";
 
 /**
  * Самозапись дня рождения (вопрос 13, как v3 ?start=bday): ссылка продавца
