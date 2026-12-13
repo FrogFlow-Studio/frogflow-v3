@@ -323,6 +323,19 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.stop_limited_offers: пустой ответ");
       offersStopped += Number(q);
     }
+    // «Акция кончается завтра» (144, пара v3 fulfillment-reminder:saleEnding): тем, кого звали.
+    let offerReminders = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "limited_offers")) continue;
+      const q = (
+        await deps.db.call("queue_offer_reminders", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_offer_reminders;
+      if (q === undefined) throw serverFailure("v4.queue_offer_reminders: пустой ответ");
+      offerReminders += Number(q);
+    }
     // События заказов в CRM продавца (128, пара v3 outbox crm_webhook): до 10 на магазин за проход.
     let crmSent = 0;
     let crmFailed = 0;
@@ -367,6 +380,7 @@ export async function runV4Cron(
       reviewAsks,
       winback,
       birthdays,
+      offerReminders,
       ticketsOverdue,
       offersStopped,
       watched,

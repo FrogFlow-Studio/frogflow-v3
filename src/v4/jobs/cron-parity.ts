@@ -79,9 +79,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
   },
   "fulfillment-reminder:funnel": { status: "v4", where: "паузы воронки runDueWaits (tick)" },
   "fulfillment-reminder:saleEnding": {
-    status: "todo",
-    stage: "9",
-    what: "«акция кончается завтра»",
+    status: "v4",
+    where: "queue_offer_reminders в tick (144): тем, кого звали кнопкой «Позвать покупателей»",
   },
   "fulfillment-reminder:waitlist": { status: "v4", where: "ping_waitlist (tick)" },
   "fulfillment-reminder:subscriptions": {

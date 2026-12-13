@@ -1,4 +1,5 @@
 import { attempt, type V4Db, type V4Result } from "./db";
+import { serverFailure } from "@/lib/server-failure";
 
 /**
  * Ограниченные предложения (132, модуль limited_offers), как в v3 (core/offers):
@@ -20,6 +21,11 @@ export type LimitedOffer = {
   sold: number;
   title: string | null;
   stoppedAt: string | null;
+  /** «Позвать покупателей» (144): когда и скольким поставлено. */
+  announcedAt: string | null;
+  announcedCount: number | null;
+  /** Напоминание «кончается завтра» поставлено. */
+  remindedAt: string | null;
   live: boolean;
 };
 
@@ -43,6 +49,9 @@ export async function listLimitedOffers(db: V4Db, botId: string): Promise<Limite
     sold: Number(r.sold ?? 0),
     title: s(r.title),
     stoppedAt: s(r.stopped_at),
+    announcedAt: s(r.announced_at),
+    announcedCount: num(r.announced_count),
+    remindedAt: s(r.reminded_at),
     live: r.live === true,
   }));
 }
@@ -89,6 +98,25 @@ export async function stopLimitedOffer(
   return attempt(async () => {
     const rows = await db.call("stop_limited_offer", { p_bot_id: botId, p_id: id });
     return rows[0]?.stop_limited_offer === true;
+  });
+}
+
+/**
+ * «Позвать покупателей» (144): один раз на действующую акцию, уведомление каждому
+ * не заблокированному покупателю. Число — скольким поставлено; offer_announced —
+ * уже звали, bad_status — акция не идёт.
+ */
+export async function announceLimitedOffer(
+  db: V4Db,
+  botId: string,
+  id: string,
+): Promise<V4Result<number>> {
+  return attempt(async () => {
+    const rows = await db.call("announce_limited_offer", { p_bot_id: botId, p_id: id });
+    const n = rows[0]?.announce_limited_offer;
+    if (n === undefined || n === null)
+      throw serverFailure("v4.announce_limited_offer: пустой ответ");
+    return Number(n);
   });
 }
 

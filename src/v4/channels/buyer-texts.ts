@@ -668,6 +668,28 @@ export const NOTIFY_JOB_TEXTS = {
       uz: "«{title}» sizga yoqdimi? Iltimos, 1 dan 5 gacha baholang — bir soniya oladi.",
     },
     winbackBtn: CATALOG,
+    // «Позвать покупателей» и «Акция кончается завтра» (144), как в v3 core/offers/texts.
+    offerAnnounce: {
+      ru: "🔥 Акция: «{what}» — {discount} до {until}. Загляните в каталог!",
+      kk: "🔥 Акция: «{what}» — {discount}, {until} дейін. Каталогқа кіріңіз!",
+      en: "🔥 Sale: “{what}” — {discount} until {until}. Take a look at the catalog!",
+      uz: "🔥 Aksiya: «{what}» — {discount}, {until} gacha. Katalogga kiring!",
+    },
+    offerRemind: {
+      ru: "⏰ Акция заканчивается {day}: «{what}» — {discount}, до {until}. Успейте заказать!",
+      kk: "⏰ Акция {day} аяқталады: «{what}» — {discount}, {until} дейін. Үлгеріп тапсырыс беріңіз!",
+      en: "⏰ The sale ends {day}: “{what}” — {discount}, until {until}. Order in time!",
+      uz: "⏰ Aksiya {day} tugaydi: «{what}» — {discount}, {until} gacha. Ulgurib buyurtma bering!",
+    },
+    offerNewPrice: {
+      ru: "теперь {price}",
+      kk: "енді {price}",
+      en: "now {price}",
+      uz: "endi {price}",
+    },
+    offerToday: { ru: "сегодня", kk: "бүгін", en: "today", uz: "bugun" },
+    offerTomorrow: { ru: "завтра", kk: "ертең", en: "tomorrow", uz: "ertaga" },
+    offerOpen: { ru: "Посмотреть", kk: "Қарау", en: "View", uz: "Ko'rish" },
     ticketRate: {
       ru: "Обращение №{no} закрыто. Оцените, пожалуйста, как мы помогли, от 1 до 5.",
       kk: "№{no} өтініш жабылды. Қалай көмектескенімізді 1-ден 5-ке дейін бағалаңызшы.",

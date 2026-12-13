@@ -60,6 +60,7 @@ export const ru = {
   "audit.action.v4MoveLeadFn": "перевёл заявку на другой этап воронки (v4)",
   "audit.action.v4SaveLimitedOfferFn": "запустил акцию на товар (v4)",
   "audit.action.v4StopLimitedOfferFn": "остановил акцию на товар (v4)",
+  "audit.action.v4AnnounceLimitedOfferFn": "позвал покупателей на акцию (v4)",
   "audit.action.v4CreatePromoFn": "создал промокод на странице «Промокоды (v4)»",
   "audit.action.v4AssistantFn":
     "написал помощнику в панели (v4); его действия — в журнале помощника",
@@ -362,6 +363,7 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.v4MoveLeadFn": "өтінімді воронканың басқа кезеңіне ауыстырды (v4)",
   "audit.action.v4SaveLimitedOfferFn": "тауарға акция бастады (v4)",
   "audit.action.v4StopLimitedOfferFn": "тауардағы акцияны тоқтатты (v4)",
+  "audit.action.v4AnnounceLimitedOfferFn": "сатып алушыларды акцияға шақырды (v4)",
   "audit.action.v4CreatePromoFn": "«Промокодтар (v4)» бетінде промокод жасады",
   "audit.action.v4AssistantFn":
     "панельдегі көмекшіге жазды (v4); оның әрекеттері — көмекші журналында",
@@ -664,6 +666,7 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.v4MoveLeadFn": "moved a lead to another pipeline stage (v4)",
   "audit.action.v4SaveLimitedOfferFn": "started a limited offer on a product (v4)",
   "audit.action.v4StopLimitedOfferFn": "stopped a limited offer on a product (v4)",
+  "audit.action.v4AnnounceLimitedOfferFn": "invited buyers to a limited offer (v4)",
   "audit.action.v4CreatePromoFn": "created a promo code on the «Promo codes (v4)» page",
   "audit.action.v4AssistantFn":
     "wrote to the panel assistant (v4); its actions are in the assistant log",
@@ -966,6 +969,7 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.v4MoveLeadFn": "so'rovni voronkaning boshqa bosqichiga o'tkazdi (v4)",
   "audit.action.v4SaveLimitedOfferFn": "mahsulotga aksiya boshladi (v4)",
   "audit.action.v4StopLimitedOfferFn": "mahsulotdagi aksiyani to'xtatdi (v4)",
+  "audit.action.v4AnnounceLimitedOfferFn": "xaridorlarni aksiyaga chaqirdi (v4)",
   "audit.action.v4CreatePromoFn": "«Promokodlar (v4)» sahifasida promokod yaratdi",
   "audit.action.v4AssistantFn":
     "paneldagi yordamchiga yozdi (v4); uning amallari yordamchi jurnalida",

@@ -87,4 +87,27 @@ export const LIMITED_OFFER_ACTIONS: AssistantAction[] = [
       return r.ok ? { ok: true, data: { stopped: r.value } } : { ok: false, reason: r.code };
     },
   },
+  {
+    name: "announce_limited_offer",
+    description:
+      "«Позвать покупателей»: одно сообщение о действующей акции (id из list_limited_offers) всем покупателям магазина; за 36 ч до конца им уйдёт одно напоминание. Один раз на акцию. Нужен ответ «Да» собеседника: сначала скажи, какую акцию и что сообщение получат все. Отменить нельзя: сообщение уже у покупателя.",
+    input: {
+      type: "object",
+      properties: { offer_id: { type: "string" } },
+      required: ["offer_id"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    sendsToBuyer: true,
+    module: "limited_offers",
+    run: async (ctx, input) => {
+      const id = str(input.offer_id);
+      if (!id) return { ok: false, reason: "bad_input" };
+      if (!ctx.confirmId) return { ok: false, reason: "needs_confirmation" };
+      const { announceLimitedOffer } = await import("../../core/limited-offers");
+      const r = await announceLimitedOffer(ctx.db, ctx.botId, id);
+      return r.ok ? { ok: true, data: { queued: r.value } } : { ok: false, reason: r.code };
+    },
+  },
 ];

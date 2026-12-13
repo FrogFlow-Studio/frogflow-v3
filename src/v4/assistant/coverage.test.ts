@@ -118,6 +118,7 @@ const COVERED: Record<string, string> = {
   v4LimitedOffersFn: "list_limited_offers",
   v4SaveLimitedOfferFn: "start_limited_offer",
   v4StopLimitedOfferFn: "stop_limited_offer",
+  v4AnnounceLimitedOfferFn: "announce_limited_offer",
   v4SetTicketOverdueFn: "set_ticket_overdue_hours",
   v4CrmFn: "get_crm_hook",
   v4SaveCrmFn: "set_crm_hook",

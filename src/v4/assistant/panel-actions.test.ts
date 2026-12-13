@@ -188,6 +188,7 @@ describe("откат не обещает вернуть сообщение по�
   it("действия, которые пишут покупателю, помечены и говорят это в описании", () => {
     const marked = ASSISTANT_ACTIONS.filter((a) => a.sendsToBuyer).map((a) => a.name);
     expect(marked.sort()).toEqual([
+      "announce_limited_offer",
       "broadcast",
       "hand_to_courier",
       "offer_to_case",

@@ -72,6 +72,14 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
   if (n.kind === "winback") return [{ label: T.winbackBtn[lang], data: "catalog" }];
   // День рождения (143): текст продавца и та же кнопка в каталог.
   if (n.kind === "birthday") return [{ label: T.winbackBtn[lang], data: "catalog" }];
+  // Акция (144): товар и каталог.
+  if (n.kind === "offer_announce" || n.kind === "offer_remind") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    const catalog = { label: T.winbackBtn[lang], data: "catalog" };
+    return productId
+      ? [{ label: T.offerOpen[lang], data: `open:${productId}` }, catalog]
+      : [catalog];
+  }
   // Просьба оценить (124): кнопки 1–5 на первый не оценённый товар заказа.
   if (n.kind === "review_ask") {
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
@@ -169,6 +177,7 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       .replace("{no}", no)
       .replace("{rating}", String(n.params.rating ?? ""));
   }
+  if (n.kind === "offer_announce" || n.kind === "offer_remind") return offerLine(n.params, lang);
   if (n.kind === "winback" || n.kind === "birthday") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
     return text || null;
@@ -412,4 +421,40 @@ async function undelivered(db: V4Db, group: QueuedNotification[], why: "no_addre
     }).catch((e: unknown) => ({ ok: false as const, code: String(e) }));
     if (!opened.ok) console.error(`[v4:notify] дело «не ушло» не открылось: ${opened.code}`);
   }
+}
+
+/** Текст акции (144): «−20 %» или «теперь 9 900 KZT», конец по часам магазина. */
+function offerLine(p: Record<string, unknown>, lang: SellerLang): string | null {
+  const what = typeof p.title === "string" ? p.title.trim() : "";
+  const ends = typeof p.ends_at === "string" ? new Date(p.ends_at) : null;
+  if (!what || !ends || Number.isNaN(ends.getTime())) return null;
+  const tz = typeof p.tz === "string" && p.tz ? p.tz : undefined;
+  let until: string;
+  try {
+    until = ends.toLocaleString(LOCALE[lang], {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(tz ? { timeZone: tz } : {}),
+    });
+  } catch {
+    until = ends.toLocaleString(LOCALE[lang]);
+  }
+  const price = p.new_price_minor == null ? null : Number(p.new_price_minor);
+  const currency = typeof p.currency === "string" ? p.currency : "";
+  const discount =
+    price != null && Number.isFinite(price)
+      ? T.offerNewPrice[lang].replace(
+          "{price}",
+          `${price % 100 === 0 ? String(price / 100) : (price / 100).toFixed(2)} ${currency}`.trim(),
+        )
+      : `−${String(p.percent ?? "")} %`;
+  const base = p.day === undefined ? T.offerAnnounce[lang] : T.offerRemind[lang];
+  const day = p.day === "today" ? T.offerToday[lang] : T.offerTomorrow[lang];
+  return base
+    .replace("{what}", what)
+    .replace("{discount}", discount)
+    .replace("{until}", until)
+    .replace("{day}", day);
 }

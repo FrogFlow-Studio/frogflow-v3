@@ -43,3 +43,14 @@ export const v4StopLimitedOfferFn = createServerFn({ method: "POST" })
     const { v4DbOf } = await import("@/v4/core/db");
     return stopLimitedOffer(v4DbOf(ctx), ctx.tenant.id, data.id);
   });
+
+/** «Позвать покупателей» (144): одна рассылка на акцию, от менеджера. */
+export const v4AnnounceLimitedOfferFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminModule("limited_offers", "manager", { v4: true });
+    const { announceLimitedOffer } = await import("@/v4/core/limited-offers");
+    const { v4DbOf } = await import("@/v4/core/db");
+    return announceLimitedOffer(v4DbOf(ctx), ctx.tenant.id, data.id);
+  });

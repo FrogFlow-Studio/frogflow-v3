@@ -1,6 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { v4SaveLimitedOfferFn, v4StopLimitedOfferFn } from "@/app/admin/v4-offers.functions";
+import {
+  v4AnnounceLimitedOfferFn,
+  v4SaveLimitedOfferFn,
+  v4StopLimitedOfferFn,
+} from "@/app/admin/v4-offers.functions";
 import type { V4OffersView } from "@/app/admin/v4-offers.server";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, useAction } from "@/app/ui";
@@ -159,6 +163,14 @@ function OfferLine({
     await v4StopLimitedOfferFn({ data: { id: o.id } });
     await router.invalidate();
   });
+  const [note, setNote] = useState<string | null>(null);
+  const announce = useAction(async () => {
+    if (!window.confirm(t("loAnnounceAsk"))) return;
+    const r = await v4AnnounceLimitedOfferFn({ data: { id: o.id } });
+    if (r.ok) setNote(t("loAnnounced").replace("{n}", String(r.value)));
+    else setNote(r.code === "offer_announced" ? t("loAnnounceAgain") : t("loAnnounceOver"));
+    await router.invalidate();
+  });
   const price =
     o.newPriceMinor != null
       ? ` (${(o.newPriceMinor / 100).toLocaleString(loc)} ${o.currency})`
@@ -169,7 +181,21 @@ function OfferLine({
         {o.productTitle} · −{o.percent}%{price} · {t("loEnds").toLowerCase()}{" "}
         {new Date(o.endsAt).toLocaleString(loc)} · {t("loSold")} {o.sold}
         {o.limit != null ? `/${o.limit}` : ""} · {o.live ? t("loLive") : t("loOver")}
+        {o.announcedAt
+          ? ` · ${t("loAnnounced").replace("{n}", String(o.announcedCount ?? 0))}, ${new Date(o.announcedAt).toLocaleString(loc)}`
+          : ""}
+        {o.remindedAt ? ` · ${t("loReminded")}` : ""}
       </span>
+      {editable && o.live && !o.announcedAt ? (
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={announce.busy}
+          onClick={() => void announce.run().catch(() => {})}
+        >
+          {t("loAnnounce")}
+        </button>
+      ) : null}
       {editable && o.live ? (
         <button
           type="button"
@@ -180,6 +206,7 @@ function OfferLine({
           {t("loStop")}
         </button>
       ) : null}
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
     </li>
   );
 }
