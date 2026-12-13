@@ -9,6 +9,7 @@ import {
   v4DeleteStreamFn,
   v4LessonContentFn,
   v4LessonDayFn,
+  v4LessonQuizFn,
   v4StreamChatFn,
   v4StreamsFn,
 } from "@/app/admin/v4-streams.functions";
@@ -41,12 +42,14 @@ import {
   v4VariantsFn,
 } from "@/app/admin/v4-variants.functions";
 import { uploadFile } from "@/app/admin/upload-client";
+import { LessonQuizEditor } from "@/app/admin/lesson-quiz-editor";
 import { adminT } from "@/app/i18n/admin";
 import { ErrorBox, useAction } from "@/app/ui";
 import { panelT } from "@/v4/screens/panel-texts";
 import { warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import type { LessonRow, ListedProduct } from "@/v4/core/platform";
+import type { LessonQuiz } from "@/core/courses/lesson-quiz";
 import type { CurrencyPrice } from "@/v4/seller/media-rates";
 import type { Variant } from "@/v4/seller/variants";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
@@ -620,6 +623,7 @@ function LessonBox({
               </span>
               <LessonDay lessonId={l.id} day={l.openDay} lang={lang} />
               <LessonContent lesson={l} lang={lang} />
+              <LessonQuizBox lesson={l} lang={lang} />
             </li>
           ))}
         </ul>
@@ -1278,6 +1282,61 @@ function LessonContent({ lesson, lang }: { lesson: LessonRow; lang: SellerLang }
         aria-label={t("lessonLink")}
         placeholder={t("lessonLink")}
         onChange={(e) => setLink(e.target.value)}
+      />
+      <div className="flex items-center gap-2">
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+        {note ? <span className="text-xs text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={act.error} />
+    </form>
+  );
+}
+
+/**
+ * Тест к уроку (156), тот же редактор, что в курсе v3: ученик проходит тест в чате
+ * бота, урок засчитывает только пройденный тест. Пустой тест — убрать.
+ */
+function LessonQuizBox({ lesson, lang }: { lesson: LessonRow; lang: SellerLang }) {
+  const t = panelT(lang);
+  const at = adminT(lang);
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [quiz, setQuiz] = useState<LessonQuiz | undefined>(lesson.quiz ?? undefined);
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const r = await v4LessonQuizFn({ data: { lessonId: lesson.id, quiz: quiz ?? null } });
+    setNote(
+      r.ok
+        ? t("saved")
+        : r.code === "bad_quiz"
+          ? at("err.course.badQuiz", { lesson: lesson.position, question: r.question ?? 1 })
+          : r.code,
+    );
+    await router.invalidate();
+  });
+  if (!open)
+    return (
+      <button type="button" className="btn-secondary text-xs" onClick={() => setOpen(true)}>
+        🧪 {at("school.quizTitle")}
+        {lesson.quiz ? ` · ${lesson.quiz.questions.length}` : ""}
+      </button>
+    );
+  return (
+    <form
+      className="grid w-full gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <LessonQuizEditor
+        lessonId={lesson.id}
+        quiz={quiz}
+        onChange={setQuiz}
+        t={at}
+        hint={at("school.quizHintV4")}
       />
       <div className="flex items-center gap-2">
         <button type="submit" className="btn-secondary" disabled={act.busy}>

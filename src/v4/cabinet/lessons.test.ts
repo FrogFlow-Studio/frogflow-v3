@@ -102,4 +102,26 @@ describe("уроки в кабинете v4", () => {
     const cab = await openCabinet(svc, A, token);
     expect(cab!.entries[0]!.lessons[0]!.done).toBe(true);
   });
+
+  it("урок с тестом (156): в кабинете помечен, «Пройдено» не засчитывает — quiz", async () => {
+    const svc = pgliteV4(pg);
+    const id = (
+      await pg.query<{ id: string }>(
+        "insert into v4.lessons (bot_id, product_id, title, position) values ($1, $2, 'Итог', 3) returning id",
+        [A, course],
+      )
+    ).rows[0]!.id;
+    await db().call("set_lesson_quiz", {
+      p_bot_id: A,
+      p_lesson_id: id,
+      p_quiz: { questions: [{ text: "Клей?", options: ["Да", "Нет"], correct: [0] }], pass: 100 },
+      p_by: "seller:test",
+    });
+    const l = (await openCabinet(svc, A, token))!.entries[0]!.lessons.find((x) => x.id === id)!;
+    expect([l.open, l.quiz]).toEqual([true, true]);
+    expect(await cabinetComplete(svc, A, token, id)).toBe("quiz");
+    expect(
+      (await openCabinet(svc, A, token))!.entries[0]!.lessons.find((x) => x.id === id)!.done,
+    ).toBe(false);
+  });
 });

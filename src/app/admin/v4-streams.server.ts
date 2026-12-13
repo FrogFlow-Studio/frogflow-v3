@@ -6,6 +6,7 @@ import {
   deleteStream,
   listStreams,
   setLessonContent,
+  setLessonQuiz,
   setClubChat,
   setLessonDay,
   setStreamChat,
@@ -91,4 +92,13 @@ export function setV4LessonContent(
   db: V4Db = v4DbOf(ctx),
 ) {
   return setLessonContent(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Тест к уроку (156): вопросы, порог, лимит и пауза; null — убрать тест. */
+export function setV4LessonQuiz(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { lessonId: string; quiz: unknown; by: string },
+  db: V4Db = v4DbOf(ctx),
+) {
+  return setLessonQuiz(db, { botId: ctx.tenant.id, ...input });
 }

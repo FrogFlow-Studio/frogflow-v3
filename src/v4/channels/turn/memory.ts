@@ -74,6 +74,11 @@ export type ShopMemory = {
   cat?: { id: string | null; rest?: true };
   /** Квиз-подбор (126): на каком вопросе покупатель и теги его ответов. */
   quiz?: { q: number; tags: string[] };
+  /**
+   * Тест к уроку (156): урок, сколько попыток было при начале (по нему попытка
+   * пишется один раз), текущий вопрос, ответы на прошлые и отмеченное в текущем.
+   */
+  lessonQuiz?: { l: string; n: number; q: number; a: number[][]; s: number[] };
   /** Какое правило Zernio последним написало покупателю и когда (мс): «+» — его вторая ступень. */
   automation?: { id: string; at: number };
 };
@@ -187,7 +192,8 @@ export function draftStarted(draft: CheckoutDraft): boolean {
 }
 
 /** Кнопки просмотра: не снимают разговор с человеком. */
-export const BROWSE_TAP = /^(?:nav:|open:|cat:|lesson:|lessons$|cart$|back$|catalog$|quiz$|qz:)/;
+export const BROWSE_TAP =
+  /^(?:nav:|open:|cat:|lesson:|lessons$|cart$|back$|catalog$|quiz$|qz:|lq:|lqa:|lqd:)/;
 /** Сколько номера шага оформления в Direct считаются ответом на него. */
 export const CHOICE_MS = 30 * 60_000;
 

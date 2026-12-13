@@ -55,7 +55,18 @@ const v3Course: Course = parseCourse(
         link: null,
         homework: "Пришлите фото",
       },
-      { id: L3, title: "Итог", text: "", files: [], link: null },
+      {
+        id: L3,
+        title: "Итог",
+        text: "",
+        files: [],
+        link: null,
+        quiz: {
+          questions: [{ text: "Сколько дней курс?", options: ["3", "7"], correct: [1] }],
+          pass: 100,
+          maxAttempts: 3,
+        },
+      },
     ],
     cohorts: [{ id: C1, title: "Январь", start: "2027-01-10T10:00", enrollUntil: "2027-01-09" }],
     tariffs: { [TARIFF]: { homework: false, channel: false, accessDays: 90 } },
@@ -162,6 +173,11 @@ describe("перенос курса v3 (17.10)", () => {
     ]);
     // Неизвестный урок и прохождение без известных уроков не переносятся.
     expect(plan.done).toEqual([{ item: "501", lessons: [L1] }]);
+    // Тест урока переносится (156), в «проверить» его нет.
+    expect(plan.quizzes.map((q) => [q.key, q.quiz.questions.length, q.quiz.maxAttempts])).toEqual([
+      [L3, 1, 3],
+    ]);
+    expect(plan.left.some((l) => l.includes("тест"))).toBe(false);
     expect(plan.left).toEqual(
       expect.arrayContaining([
         "урок «Практика»: файлы (1) остаются в хранилище v3",
@@ -242,6 +258,34 @@ describe("перенос курса v3 (17.10)", () => {
     ]);
     const seen1 = await buyerLessons(tenant(), A, b1, new Date("2027-03-01T00:00:00Z"));
     expect(seen1.filter((l) => l.done).map((l) => l.title)).toEqual(["Знакомство", "Практика"]);
+    // Тест «Итога» — у товара и у тарифа; урок с тестом не закрыть «Пройдено».
+    expect(seen1.map((l) => l.quiz)).toEqual([false, false, true]);
+    const quizzes = await pg.query<{ quiz: { pass: number } | null }>(
+      "select quiz from v4.lessons where bot_id = $1 and product_id in ($2, $3) and title = 'Итог'",
+      [A, COURSE, TARIFF],
+    );
+    expect(quizzes.rows.map((r) => r.quiz?.pass)).toEqual([100, 100]);
+    expect(
+      await completeFromChat(tenant(), {
+        botId: A,
+        buyerId: b1,
+        lessonId: seen1[2]!.lessonId,
+        now: new Date("2027-03-01T00:00:00Z"),
+      }),
+    ).toBe("quiz");
+    // Тест, который продавец уже поменял в v4, повторный перенос не затирает.
+    await tenant().call("set_lesson_quiz", {
+      p_bot_id: A,
+      p_lesson_id: seen1[2]!.lessonId,
+      p_quiz: { ...plan.quizzes[0]!.quiz, pass: 50 },
+      p_by: "seller:test",
+    });
+    const re = await tenant().call("carry_lesson_quizzes", {
+      p_bot_id: A,
+      p_product_id: COURSE,
+      p_quizzes: plan.quizzes,
+    });
+    expect(re[0]?.carry_lesson_quizzes).toBe(0);
 
     const again = await tenant().call("carry_course", {
       p_bot_id: A,

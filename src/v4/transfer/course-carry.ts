@@ -1,12 +1,13 @@
 import { cohortStart, enrollDeadline } from "@/core/courses/cohort";
 import { isHttpsLink, lessonLinks, lessonOpensAfterDays, type Course } from "@/core/courses/course";
+import { parseQuiz, type LessonQuiz } from "@/core/courses/lesson-quiz";
 
 /**
  * Курс v3 → v4 (разбор 17.10, решение Якова 12.12). Чистая функция: из курса v3
  * (`app_settings.course_<товар>`) и прохождений (`course_run_<позиция>`) — что
  * записать в v4 (`v4.carry_course`, миграция 117) и что только назвать в отчёте.
- * Переносятся уроки (название, текст, ссылки, день открытия), потоки и пройденные
- * уроки. Тесты и домашние задания — позже (решение 12.12), файлы уроков остаются в
+ * Переносятся уроки (название, текст, ссылки, день открытия), тесты к урокам (156),
+ * потоки и пройденные уроки. Домашние задания — позже (решение 12.12), файлы уроков остаются в
  * хранилище v3, видео в боте и закрытый канал — строкой «проверить». Доступ к курсу
  * в v4 бессрочный, как к файлу.
  */
@@ -22,6 +23,8 @@ export type CourseCarry = {
     open_day: number | null;
   }>;
   streams: Array<{ key: string; title: string; starts_at: string; enroll_until: string | null }>;
+  /** Тесты уроков (156): ключ урока v3 и вопросы; пишет v4.carry_lesson_quizzes. */
+  quizzes: Array<{ key: string; quiz: LessonQuiz }>;
   done: Array<{ item: string; lessons: string[] }>;
   /** Что из курса не переносится, по-русски для отчёта. */
   left: string[];
@@ -40,6 +43,7 @@ export function planCourseCarry(
   tz: string,
 ): CourseCarry {
   const left: string[] = [];
+  const quizzes: CourseCarry["quizzes"] = [];
   const lessons = course.lessons.map((l, i) => {
     const name = l.title.trim().slice(0, 200);
     const links = lessonLinks(l).filter(isHttpsLink);
@@ -68,7 +72,11 @@ export function planCourseCarry(
     if ((l.tgVideos?.length ?? 0) > 0)
       left.push(`урок «${name}»: видео в боте (${l.tgVideos!.length}) не переносятся`);
     if (l.homework) left.push(`урок «${name}»: домашнее задание — позже`);
-    if (l.quiz) left.push(`урок «${name}»: тест — позже`);
+    if (l.quiz) {
+      const quiz = parseQuiz(l.quiz);
+      if (quiz) quizzes.push({ key: l.id, quiz });
+      else left.push(`урок «${name}»: тест не разобран, не перенесён`);
+    }
     if (l.preview) left.push(`урок «${name}»: был открыт до покупки, в v4 — только после`);
     return { key: l.id, title: name, body, link, open_day };
   });
@@ -106,5 +114,5 @@ export function planCourseCarry(
   const done = runs
     .map((r) => ({ item: r.item, lessons: r.done.filter((k) => keys.has(k)) }))
     .filter((r) => r.lessons.length > 0);
-  return { productId, title, lessons, streams, done, left };
+  return { productId, title, lessons, streams, quizzes, done, left };
 }

@@ -385,6 +385,101 @@ export const SCHOOL_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "set_lesson_quiz",
+    description:
+      "Тест к уроку курса (как в v3): product_title — точное название товара-клуба, position — номер урока, questions — до 10 вопросов {text, options (2–6 вариантов), correct — номера верных вариантов с 1, один или несколько}, pass — порог в процентах (по умолчанию 70), max_attempts — сколько попыток (1–20, без него — без лимита), pause_min — пауза между попытками в минутах (1–1440). remove: true убирает тест. Ученик проходит тест в чате бота, урок засчитывает только пройденный тест. Откат вернёт прежний тест.",
+    input: {
+      type: "object",
+      properties: {
+        product_title: { type: "string" },
+        position: { type: "integer", minimum: 1 },
+        questions: {
+          type: "array",
+          maxItems: 10,
+          items: {
+            type: "object",
+            properties: {
+              text: { type: "string" },
+              options: { type: "array", items: { type: "string" }, maxItems: 6 },
+              correct: { type: "array", items: { type: "integer", minimum: 1 }, maxItems: 6 },
+            },
+            required: ["text", "options", "correct"],
+          },
+        },
+        pass: { type: "integer", minimum: 1, maximum: 100 },
+        max_attempts: { type: "integer", minimum: 1, maximum: 20 },
+        pause_min: { type: "integer", minimum: 1, maximum: 1440 },
+        remove: { type: "boolean" },
+      },
+      required: ["product_title", "position"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "courses",
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const position = num(input.position);
+      if (!ptitle || position === null) return { ok: false, reason: "bad_input" };
+      const remove = input.remove === true;
+      const questions = Array.isArray(input.questions) ? input.questions : [];
+      if (!remove && questions.length === 0) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const lesson = (await listLessons(ctx.db, ctx.botId)).find(
+        (l) => l.productId === found.product.id && l.position === position,
+      );
+      if (!lesson) return { ok: false, reason: "not_found" };
+      const quiz = remove
+        ? null
+        : {
+            questions: questions.map((q) => {
+              const x = (q ?? {}) as Record<string, unknown>;
+              return {
+                text: str(x.text),
+                options: Array.isArray(x.options) ? x.options.map((o) => str(o)) : [],
+                // Помощник считает варианты с 1, тест хранит с 0.
+                correct: Array.isArray(x.correct)
+                  ? x.correct.map((n) => Number(n) - 1).filter((n) => Number.isInteger(n))
+                  : [],
+              };
+            }),
+            pass: num(input.pass) ?? 70,
+            ...(num(input.max_attempts) !== null ? { maxAttempts: num(input.max_attempts) } : {}),
+            ...(num(input.pause_min) !== null ? { pauseMin: num(input.pause_min) } : {}),
+          };
+      const { setLessonQuiz } = await import("../../seller/streams");
+      const r = await setLessonQuiz(ctx.db, {
+        botId: ctx.botId,
+        lessonId: lesson.id,
+        quiz,
+        by: `assistant:${ctx.actor}`,
+      });
+      if (!r.ok)
+        return {
+          ok: false,
+          reason: r.code === "bad_quiz" ? `bad_quiz: вопрос ${r.question ?? 1}` : r.code,
+        };
+      return {
+        ok: true,
+        data: { lesson: lesson.title, questions: r.quiz?.questions.length ?? 0 },
+        before: { lessonId: lesson.id, quiz: lesson.quiz },
+      };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { lessonId?: unknown; quiz?: unknown } | null;
+      const lessonId = str(b?.lessonId);
+      if (!lessonId) return false;
+      const { setLessonQuiz } = await import("../../seller/streams");
+      const r = await setLessonQuiz(ctx.db, {
+        botId: ctx.botId,
+        lessonId,
+        quiz: b?.quiz ?? null,
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "list_lessons",
     description: "Уроки школы: номер урока, номер товара (курса или клуба), название, позиция.",
     input: { type: "object", properties: {} },

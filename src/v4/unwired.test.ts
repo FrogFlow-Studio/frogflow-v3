@@ -279,6 +279,8 @@ const SHARED: Record<string, string> = {
   "@/core/courses/cohort": "перенос: потоки курсов v3 (17.10)",
   "@/core/courses/run.server": "перенос: прохождения курсов v3 (17.10)",
   "@/core/courses/db.server": "перенос: чтение курсов v3 кусками (17.10)",
+  "@/core/courses/lesson-quiz":
+    "тест к уроку: разбор, вопросы без ответов и оценка — одна логика с v3 (156)",
   "@/core/ai/client.server": "ИИ: общий клиент (шлюз Vercel, обход на Gemini), разбор 20.8",
   "@/core/ai/price": "ИИ: ставки моделей, одна таблица с v3, разбор 20.9",
   "@/core/ai/pure": "ИИ: параметры модели",

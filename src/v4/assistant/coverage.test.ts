@@ -41,6 +41,7 @@ const COVERED: Record<string, string> = {
   v4DeleteStreamFn: "delete_stream",
   v4LessonDayFn: "set_lesson_day",
   v4LessonContentFn: "set_lesson_content",
+  v4LessonQuizFn: "set_lesson_quiz",
   v4ClubChatFn: "set_club_chat",
   v4StreamChatFn: "set_stream_chat",
   v4LostReportFn: "lost_report",

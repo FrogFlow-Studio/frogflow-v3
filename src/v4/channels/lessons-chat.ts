@@ -1,6 +1,6 @@
 import type { V4Db } from "../core/db";
 import type { CardButton, CardChannel, CardLang, ShopCard } from "./card";
-import { CATALOG, LESSON_CHAT_TEXTS } from "./buyer-texts";
+import { CATALOG, LESSON_CHAT_TEXTS, LESSON_QUIZ_TEXTS } from "./buyer-texts";
 
 const {
   MINE,
@@ -35,6 +35,8 @@ export type BuyerLesson = {
   done: boolean;
   body: string | null;
   link: string | null;
+  /** У урока есть тест (156): засчитывает его только пройденный тест. */
+  quiz: boolean;
 };
 
 const WORDS = new Set([
@@ -101,13 +103,14 @@ export async function buyerLessons(
     done: r.done === true,
     body: typeof r.body === "string" ? r.body : null,
     link: typeof r.link === "string" ? r.link : null,
+    quiz: r.quiz === true,
   }));
 }
 
 export async function completeFromChat(
   db: V4Db,
   input: { botId: string; buyerId: string; lessonId: string; now?: Date },
-): Promise<"ok" | "already" | "closed" | "no_access"> {
+): Promise<"ok" | "already" | "closed" | "quiz" | "no_access"> {
   const r = (
     await db.call("buyer_complete_lesson", {
       p_bot_id: input.botId,
@@ -116,7 +119,7 @@ export async function completeFromChat(
       ...(input.now ? { p_now: input.now.toISOString() } : {}),
     })
   )[0]?.buyer_complete_lesson;
-  return r === "ok" || r === "already" || r === "closed" ? r : "no_access";
+  return r === "ok" || r === "already" || r === "closed" || r === "quiz" ? r : "no_access";
 }
 
 /** Список: по курсам, у каждого урока отметка; кнопки — открытые непройденные сначала. */
@@ -201,9 +204,18 @@ export function lessonChatCard(
     buttons.push({ label: MATERIAL[lang], data: `lesson:${lesson.lessonId}`, url: lesson.link });
   if (fullUrl && lessonCut(lesson, channel))
     buttons.push({ label: FULL[lang], data: `lesson:${lesson.lessonId}`, url: fullUrl });
-  if (!lesson.done) buttons.push({ label: DONE_BTN[lang], data: `ldone:${lesson.lessonId}` });
+  // Урок с тестом засчитывает тест (156): вместо «Пройдено» — «Пройти тест».
+  if (!lesson.done)
+    buttons.push(
+      lesson.quiz
+        ? { label: LESSON_QUIZ_TEXTS.BTN[lang], data: `lq:${lesson.lessonId}` }
+        : { label: DONE_BTN[lang], data: `ldone:${lesson.lessonId}` },
+    );
   buttons.push({ label: ALL[lang], data: "lessons" });
   return { screen: "lesson", text, buttons };
 }
 
 export const lessonMarked = (lang: CardLang) => MARKED[lang];
+
+/** «Пройдено» у урока с тестом: засчитывает только тест. */
+export const lessonQuizNeeded = (lang: CardLang) => LESSON_QUIZ_TEXTS.NEEDED[lang];

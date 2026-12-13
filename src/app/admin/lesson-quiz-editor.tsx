@@ -35,11 +35,14 @@ export function LessonQuizEditor({
   quiz,
   onChange,
   t,
+  hint,
 }: {
   lessonId: string;
   quiz: LessonQuiz | undefined;
   onChange: (q: LessonQuiz | undefined) => void;
   t: AdminT;
+  /** Своя подсказка под заголовком (в v4 тест проходят в чате бота). */
+  hint?: string;
 }) {
   if (!quiz)
     return (
@@ -112,7 +115,7 @@ export function LessonQuizEditor({
           {t("school.quizRemove")}
         </button>
       </div>
-      <p className="text-xs text-muted">{t("school.quizHint")}</p>
+      <p className="text-xs text-muted">{hint ?? t("school.quizHint")}</p>
       {quiz.questions.map((q, qi) => (
         <div key={qi} className="space-y-2 rounded bg-surface-2 p-2">
           <div className="flex items-start gap-2">

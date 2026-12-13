@@ -16,6 +16,7 @@ import {
   lessonChatCard,
   lessonCut,
   lessonMarked,
+  lessonQuizNeeded,
   lessonsCard,
   type BuyerLesson,
 } from "../lessons-chat";
@@ -68,6 +69,7 @@ export async function lessonsTurn(
       lessonId: action.lessonId,
     });
     if (r === "ok" || r === "already") note = `✓ ${lessonMarked(lang)}`;
+    else if (r === "quiz") note = lessonQuizNeeded(lang);
     lessons = await lessonsOf(db, input.botId, buyerId);
     lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
   }

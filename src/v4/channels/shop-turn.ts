@@ -8,6 +8,7 @@ import { textTurn } from "./turn/text";
 import { parseTicketRate, rateTicket } from "../core/tickets";
 import { withTicketNo } from "./turn/ticket";
 import { quizTurn } from "./quiz-chat";
+import { lessonQuizTurn } from "./lesson-quiz-chat";
 import { parseRateData, saveReview } from "../core/reviews";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
@@ -289,6 +290,16 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     return lessonsTurn(db, input, memory, { kind: "open", lessonId: data.slice(7) });
   if (data.startsWith("ldone:"))
     return lessonsTurn(db, input, memory, { kind: "done", lessonId: data.slice(6) });
+  // Тест к уроку (156): lq:<урок>, lqa:<вопрос>:<вариант>, lqd:<вопрос>.
+  if (/^lq[ad]?:/.test(data)) {
+    const r = await lessonQuizTurn(
+      db,
+      { ...input, memory },
+      data,
+      input.now ? new Date(input.now) : undefined,
+    );
+    if (r) return r;
+  }
   if (data.startsWith("open:")) {
     return openProduct(db, {
       ...input,
