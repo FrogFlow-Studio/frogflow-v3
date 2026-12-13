@@ -119,6 +119,8 @@ const COVERED: Record<string, string> = {
   v4CrmFn: "get_crm_hook",
   v4SaveCrmFn: "set_crm_hook",
   v4RetryCrmFn: "retry_crm_event",
+  v4OrderLegalFn: "get_order_buyer_legal",
+  v4SaveOrderLegalFn: "save_order_buyer_legal",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
@@ -135,6 +137,8 @@ const PENDING = new Set<string>([
   // «Проверить вебхук» (128): запрос с сервера на адрес продавца прямо сейчас — проверка
   // для того, кто настраивает CRM у себя; помощник видит итог в журнале (get_crm_hook).
   "v4TestCrmFn",
+  // PDF счёта и акта (136): файл скачивается в браузере продавца — в чат его не передать.
+  "v4OrderDocFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */

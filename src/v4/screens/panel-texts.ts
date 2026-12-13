@@ -10,6 +10,7 @@ import { GROWTH } from "./panel-texts/growth";
 import { MONEY } from "./panel-texts/money";
 import { ORDERS } from "./panel-texts/orders";
 import { OFFERS } from "./panel-texts/offers";
+import { DOCS } from "./panel-texts/docs";
 import { PIPELINE } from "./panel-texts/pipeline";
 import { PROMOS } from "./panel-texts/promos";
 import { SELLER } from "./panel-texts/seller";
@@ -33,6 +34,7 @@ export const PANEL_PAGES = {
   tickets: TICKETS,
   pipeline: PIPELINE,
   offers: OFFERS,
+  docs: DOCS,
   seller: SELLER,
   talks: TALKS,
   money: MONEY,
@@ -52,6 +54,7 @@ export const PANEL_TEXTS = {
   ...TICKETS,
   ...PIPELINE,
   ...OFFERS,
+  ...DOCS,
   ...SELLER,
   ...TALKS,
   ...MONEY,

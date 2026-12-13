@@ -33,6 +33,10 @@ const OPEN_TO_ACCOUNTANT = new Set([
   "v4-orders.functions.ts:v4OrdersFn",
   "v4-money.functions.ts:v4DayCheckFn",
   "v4-gifts.functions.ts:v4RedeemGiftFn",
+  // Счёт и акт для организации (136): реквизиты покупателя и PDF.
+  "v4-docs.functions.ts:v4OrderLegalFn",
+  "v4-docs.functions.ts:v4SaveOrderLegalFn",
+  "v4-docs.functions.ts:v4OrderDocFn",
 ]);
 /** Без сессии продавца по смыслу: вход и выход. */
 const PUBLIC = new Set([

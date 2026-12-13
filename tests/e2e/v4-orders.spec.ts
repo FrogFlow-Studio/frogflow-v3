@@ -95,3 +95,26 @@ test("«Сверка дня (v4)»: из меню, день по умолчан�
   await expect(page.getByText("За этот день оплат нет", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("«Заказы (v4)»: реквизиты организации и счёт PDF", async ({ page }, info) => {
+  const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
+  test.skip(i < 0, "свой магазин только у проектов desktop и phone");
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4T_SELLER_LOGINS[i]!);
+  await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/v4-orders");
+  const row = page.getByRole("listitem").filter({ hasText: "№1 ·" });
+  await row.getByText("Счёт и акт для организации", { exact: true }).click();
+  await row.getByRole("textbox", { name: "Организация", exact: true }).fill("ТОО «Тест»");
+  await row.getByRole("textbox", { name: "БИН/ИНН", exact: true }).fill("123456789012");
+  await row.getByRole("button", { name: "Сохранить реквизиты", exact: true }).click();
+  await expect(row.getByRole("status")).toHaveText("Сохранено");
+  const download = page.waitForEvent("download");
+  await row.getByRole("button", { name: "Скачать счёт", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("invoice-1.pdf");
+  expect(errors).toEqual([]);
+});
