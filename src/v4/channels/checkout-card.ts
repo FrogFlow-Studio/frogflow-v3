@@ -35,7 +35,20 @@ export type Choice = { id: string; label: Record<CardLang, string> };
  * Зона доставки (119): цена в копейках и валюте, в которой её задал продавец.
  * Плата прибавляется к заказу при оформлении (`set_fulfillment`).
  */
-export type ZoneChoice = Choice & { feeMinor?: number; currency?: string };
+export type ZoneChoice = Choice & {
+  feeMinor?: number;
+  currency?: string;
+  /** Бесплатно от суммы (141): порог в копейках и его валюта (валюта магазина v3). */
+  freeFromMinor?: number;
+  freeCurrency?: string;
+};
+
+const FREE_FROM: Record<CardLang, (sum: string) => string> = {
+  ru: (sum) => `бесплатно от ${sum}`,
+  kk: (sum) => `${sum} бастап тегін`,
+  en: (sum) => `free from ${sum}`,
+  uz: (sum) => `${sum} dan bepul`,
+};
 
 /** Подпись кнопки зоны: платная зона показывает цену. */
 export function zoneLabel(z: ZoneChoice, lang: CardLang): string {
@@ -43,7 +56,16 @@ export function zoneLabel(z: ZoneChoice, lang: CardLang): string {
   if (!z.feeMinor || z.feeMinor <= 0 || !z.currency) return name;
   const units = z.feeMinor / 100;
   const amount = Number.isInteger(units) ? String(units) : units.toFixed(2);
-  return `${name} · +${amount} ${z.currency}`;
+  const free =
+    z.freeFromMinor && z.freeFromMinor > 0 && z.freeCurrency
+      ? ` (${FREE_FROM[lang](`${money(z.freeFromMinor)} ${z.freeCurrency}`)})`
+      : "";
+  return `${name} · +${amount} ${z.currency}${free}`;
+}
+
+function money(minor: number): string {
+  const units = minor / 100;
+  return Number.isInteger(units) ? String(units) : units.toFixed(2);
 }
 
 export type CheckoutShop = {

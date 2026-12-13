@@ -65,7 +65,7 @@ export type ShopSnapshot = {
   courses: CourseCarry[];
   vip: { chatId: string; count: number }[];
   broadcasts: { id: string }[];
-  /** delivery_zones v3 (включённые): в v4 зон доставки нет — только в отчёт. */
+  /** delivery_zones v3 (включённые): v4 читает их из общих настроек (119, 141) — в отчёт для сверки цен. */
   deliveryZones: { name: string; price: number }[];
   cabinetFiles: { id: string }[];
   /**
@@ -173,7 +173,8 @@ const REASON = {
   discounts: "скидка не стала ценой v4",
   broadcasts: "история не ставится в очередь повторно",
   cabinet: "файл остаётся в хранилище v3",
-  delivery: "в v4 нет зон доставки: цену доставки продавец называет покупателю сам",
+  delivery:
+    "зона и порог бесплатной доставки остаются в настройках магазина: v4 берёт их оттуда и прибавляет цену к заказу — проверить цену",
 } as const;
 
 function linesOf(

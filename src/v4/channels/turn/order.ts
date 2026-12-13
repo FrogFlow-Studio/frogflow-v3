@@ -202,6 +202,9 @@ export async function place(
       p_phone: draft.phone,
       p_zone_fee_minor: zone?.feeMinor ?? 0,
       p_zone_fee_currency: zone?.currency ?? null,
+      // Бесплатная доставка от суммы (141): порог решает база по сумме заказа.
+      p_free_from_minor: zone?.freeFromMinor ?? null,
+      p_free_currency: zone?.freeCurrency ?? null,
     });
   }
   return orderFace(db, input.botId, input.channel, input.memory, input.shop.modules);

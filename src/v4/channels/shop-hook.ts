@@ -100,6 +100,8 @@ export type HandoverFacts = {
   /** Цена зоны — в домашней валюте продавца (`zoneCurrency`), как в v3. */
   zones: { id: string; name: string; price?: number }[];
   zoneCurrency?: string;
+  /** Бесплатная доставка от суммы (141): порог зоны, иначе общий, в валюте магазина v3. */
+  freeFrom?: { currency: string; general: number; zones: Record<string, number> };
   /** Ближайшие рабочие даты, по возрастанию. */
   dates: string[];
   today: string;
@@ -248,12 +250,21 @@ export function buttonShop(
       ...(z.price && z.price > 0 && handover.zoneCurrency
         ? { feeMinor: Math.round(z.price * 100), currency: handover.zoneCurrency }
         : {}),
+      ...freeOf(handover, z.id),
     })),
     dates: handover.dates,
     minDate: handover.today,
     ...(handover.timezone ? { timezone: handover.timezone } : {}),
     ...(tenant.modules ? { modules: tenant.modules } : {}),
   };
+}
+
+/** Порог бесплатной доставки зоны в копейках: свой у зоны, иначе общий; 0 — нет. */
+function freeOf(handover: HandoverFacts, zoneId: string) {
+  const f = handover.freeFrom;
+  if (!f) return {};
+  const units = f.zones[zoneId.toLowerCase()] ?? f.general;
+  return units > 0 ? { freeFromMinor: Math.round(units * 100), freeCurrency: f.currency } : {};
 }
 
 export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEvent | null {
