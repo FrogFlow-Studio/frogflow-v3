@@ -33,15 +33,30 @@ test("«Покупатели (v4)»: возвратные продажи сох�
 
   await page.goto("/admin/v4-buyers");
   await expect(page.getByRole("heading", { name: "Вернуть ушедших", exact: true })).toBeVisible();
-  const on = page.getByLabel("Включено", { exact: true });
+  // На странице несколько карточек со «Включено»: берём форму возвратных продаж.
+  const wb = page.locator("form").filter({ hasText: "Первое, дней после заказа" });
+  const on = wb.getByLabel("Включено", { exact: true });
   await expect(on).not.toBeChecked();
   await on.check();
-  await page.getByLabel("Промокод", { exact: true }).fill("back10");
-  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
+  await wb.getByLabel("Промокод", { exact: true }).fill("back10");
+  await wb.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(wb.getByText("Сохранено", { exact: true })).toBeVisible();
   await page.reload();
   await expect(on).toBeChecked();
-  await expect(page.getByLabel("Промокод", { exact: true })).toHaveValue("BACK10");
+  await expect(wb.getByLabel("Промокод", { exact: true })).toHaveValue("BACK10");
+
+  // «Похожие материалы» (145): дни и включение сохраняются.
+  await expect(
+    page.getByRole("heading", { name: "Похожие материалы после покупки", exact: true }),
+  ).toBeVisible();
+  const sm = page.locator("form").filter({ hasText: "Через сколько дней после выдачи" });
+  await sm.getByLabel("Через сколько дней после выдачи", { exact: true }).fill("10");
+  await sm.getByLabel("Включено", { exact: true }).check();
+  await sm.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(sm.getByText("Сохранено", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(sm.getByLabel("Включено", { exact: true })).toBeChecked();
+  await expect(sm.getByLabel("Через сколько дней после выдачи", { exact: true })).toHaveValue("10");
   expect(errors).toEqual([]);
 });
 
