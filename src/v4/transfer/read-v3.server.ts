@@ -1,3 +1,4 @@
+import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
 import { LOYALTY_MAX_REDEEM_KEY, parseMaxRedeemPercent } from "@/core/discounts/discounts";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { parseKnowledge } from "@/core/consultant/knowledge";
@@ -269,8 +270,28 @@ export async function readV3Shop(
   if (ratesError) throw serverFailure("перенос v3: проценты баллов");
   const rate = (k: string) => rates?.find((r) => r.key === k)?.value ?? null;
   const earn = Number(rate("loyalty_earn_percent"));
+  const bundleRows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${BUNDLE_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: наборы",
+  );
+  const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
+  for (const r of bundleRows) {
+    const items = parseBundle(r.value);
+    if (!items?.length) continue;
+    bundles.push({
+      productId: r.key.slice(BUNDLE_PREFIX.length),
+      parts: items.map((i) => ({ productId: i.variantId ?? i.productId, qty: i.qty })),
+    });
+  }
   return {
     // Как в v3 (core/discounts): начисление не задано — 5 %, потолок списания — 100 %.
+    bundles,
     points: {
       earnPct: Number.isFinite(earn) && earn > 0 && earn <= 100 ? earn : 5,
       redeemPct: parseMaxRedeemPercent(rate(LOYALTY_MAX_REDEEM_KEY)),

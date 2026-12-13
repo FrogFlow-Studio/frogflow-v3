@@ -2,6 +2,7 @@
  * Каталог, карточка товара, поиск, метки, корзина, повтор заказа.
  */
 
+import { productBundle } from "../../core/bundle-product";
 import { WORD_TEXTS } from "../buyer-texts";
 import { listVariants } from "../../seller/variants";
 import { imagePath } from "@/core/catalog/image-url";
@@ -178,6 +179,18 @@ export async function openProduct(
   );
   const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
   const stock = await productStock(db, input.botId, input.productId);
+  // Набор (122) — модуль bundles: строка «В наборе: …» на языке покупателя.
+  const bundle = moduleOn(input.shop.modules, "bundles")
+    ? (await productBundle(db, input.botId, input.productId)).items
+    : [];
+  const partNames = bundle.length
+    ? await localNames(
+        db,
+        input.botId,
+        bundle.map((b) => b.productId),
+        input.memory.draft.lang,
+      )
+    : new Map<string, string>();
   return show(
     input.channel,
     input.memory,
@@ -190,6 +203,14 @@ export async function openProduct(
       productId: input.productId,
       related,
       ...(stock ? { stock } : {}),
+      ...(bundle.length
+        ? {
+            parts: bundle.map((b) => ({
+              title: partNames.get(b.productId) ?? b.title,
+              qty: b.qty,
+            })),
+          }
+        : {}),
       ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
     }),

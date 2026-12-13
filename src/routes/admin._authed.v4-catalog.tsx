@@ -141,6 +141,7 @@ function V4CatalogPage() {
               lang={lang}
               part="goods"
               upsell={shop.modules.upsell === true}
+              bundles={shop.modules.bundles === true}
               gifts={shop.modules.gift_certificates === true}
             />
           ) : null}

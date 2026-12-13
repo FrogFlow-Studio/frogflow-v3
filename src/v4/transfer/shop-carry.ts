@@ -1,4 +1,5 @@
 import { setPointsRates } from "../core/points";
+import { setProductBundle } from "../core/bundle-product";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -23,6 +24,7 @@ export const CARRY_AREAS = [
   "broadcasts",
   "cabinet",
   "delivery",
+  "bundles",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -53,6 +55,11 @@ export type ShopSnapshot = {
    * у магазина с модулем лояльности; нет поля — проценты v4 не трогаются (121).
    */
   points?: { earnPct: number; redeemPct: number };
+  /**
+   * Составы наборов v3 (app_settings bundle:<товар>): составляющая — вариант, если
+   * он выбран, иначе товар (id в v4 те же, 107). Нет поля — наборы не трогаются (122).
+   */
+  bundles?: { productId: string; parts: { productId: string; qty: number }[] }[];
 };
 
 export type V3Promo = {
@@ -207,6 +214,28 @@ export async function applyShopCarry(
   const checks: CarryLine[] = [];
   let carried = 0;
   for (const line of planShopCarry(s, now)) if (line.action === "check") checks.push(line);
+
+  for (const b of s.bundles ?? []) {
+    const r = await setProductBundle(db, {
+      botId,
+      productId: b.productId,
+      parts: b.parts,
+      by: "transfer",
+    });
+    if (r.ok) carried += 1;
+    else
+      checks.push({
+        area: "bundles",
+        action: "check",
+        item: b.productId,
+        reason:
+          r.code === "not_found"
+            ? "набор или составляющая не перенесены в каталог v4 — состав не задан"
+            : r.code === "nested"
+              ? "в составе другой набор — в v4 так нельзя, состав не задан"
+              : "состав не принят v4",
+      });
+  }
 
   if (s.points) {
     await setPointsRates(db, { botId, ...s.points });

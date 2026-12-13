@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
+import { v4ProductBundleFn, v4SetProductBundleFn } from "@/app/admin/v4-bundle.functions";
 import {
   v4AddStreamFn,
   v4ClubChatFn,
@@ -70,12 +71,15 @@ export function V4ProductDesk({
   part = "all",
   upsell = false,
   gifts = false,
+  bundles = false,
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
   lang: SellerLang;
   /** Модуль upsell: блок «С этим берут» только с ним. */
   upsell?: boolean;
+  /** Модуль bundles: состав товара-набора (122) только с ним. */
+  bundles?: boolean;
   /** Модуль сертификатов: вид «Подарочный сертификат» (111, 19.6) только с ним. */
   gifts?: boolean;
   /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
@@ -230,6 +234,14 @@ export function V4ProductDesk({
       {upsell && current && (part === "all" || part === "goods") ? (
         <LinksBox
           key={current.id}
+          productId={current.id}
+          others={products.filter((p) => p.id !== current.id && p.status === "active")}
+          lang={lang}
+        />
+      ) : null}
+      {bundles && current && (part === "all" || part === "goods") ? (
+        <BundleBox
+          key={`b-${current.id}`}
           productId={current.id}
           others={products.filter((p) => p.id !== current.id && p.status === "active")}
           lang={lang}
@@ -620,6 +632,111 @@ function LessonBox({
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </form>
     </div>
+  );
+}
+
+/** Товар-набор (122, модуль bundles): составляющие и штуки; пустой состав — обычный товар. */
+function BundleBox({
+  productId,
+  others,
+  lang,
+}: {
+  productId: string;
+  others: ListedProduct[];
+  lang: SellerLang;
+}) {
+  const t = panelT(lang);
+  const [rows, setRows] = useState<{ productId: string; qty: string }[]>([]);
+  const [canMake, setCanMake] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductBundleFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setRows(r.items.map((i) => ({ productId: i.productId, qty: String(i.qty) })));
+      setCanMake(r.onHand);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async () => {
+    const parts = rows
+      .filter((r) => r.productId)
+      .map((r) => ({ productId: r.productId, qty: Number(r.qty) }));
+    if (parts.some((p) => !Number.isInteger(p.qty) || p.qty < 1 || p.qty > 99)) {
+      setNote(t("bundleBad"));
+      return;
+    }
+    const r = await v4SetProductBundleFn({ data: { productId, parts } });
+    setNote(r.ok ? t("saved") : r.code === "nested" ? t("bundleNested") : t("bundleBad"));
+    if (r.ok) setCanMake((await v4ProductBundleFn({ data: { productId } })).onHand);
+  });
+  if (others.length === 0) return null;
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("bundleTitle")}</p>
+      <p className="text-xs text-muted">{t("bundleHint")}</p>
+      {rows.map((row, i) => (
+        <div key={i} className="flex flex-wrap gap-2">
+          <select
+            className="input"
+            aria-label={`${t("bundlePart")} ${i + 1}`}
+            value={row.productId}
+            onChange={(e) => {
+              const next = [...rows];
+              next[i] = { ...row, productId: e.target.value };
+              setRows(next);
+            }}
+          >
+            <option value="">{t("linksNone")}</option>
+            {others.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input w-20"
+            inputMode="numeric"
+            aria-label={`${t("bundleQty")} ${i + 1}`}
+            value={row.qty}
+            onChange={(e) => {
+              const next = [...rows];
+              next[i] = { ...row, qty: e.target.value };
+              setRows(next);
+            }}
+          />
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {rows.length < 20 ? (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setRows([...rows, { productId: "", qty: "1" }])}
+          >
+            {t("bundleAdd")}
+          </button>
+        ) : null}
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("bundleSave")}
+        </button>
+      </div>
+      {canMake != null ? (
+        <p className="text-xs text-muted">
+          {t("bundleCanMake")}: {canMake}
+        </p>
+      ) : null}
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
   );
 }
 

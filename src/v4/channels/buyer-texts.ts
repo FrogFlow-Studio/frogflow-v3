@@ -209,6 +209,12 @@ export const CARD_TEXTS = {
     en: "Out of stock",
     uz: "Mavjud emas",
   } satisfies L,
+  IN_BUNDLE: {
+    ru: "В наборе",
+    kk: "Жинақта",
+    en: "In the bundle",
+    uz: "To'plamda",
+  } satisfies L,
   WITH_IT: {
     ru: "С этим берут",
     kk: "Мұнымен бірге алады",

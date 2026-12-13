@@ -2,6 +2,60 @@ import type { SellerLang } from "../screens";
 
 /** Страница «Каталог» и карточка товара: строки панели v4 на 4 языках. */
 export const CATALOG = {
+  bundleTitle: {
+    ru: "Набор: из чего состоит",
+    kk: "Жинақ: неден тұрады",
+    en: "Bundle: what is inside",
+    uz: "To'plam: nimadan iborat",
+  },
+  bundleHint: {
+    ru: "Продажа набора списывает составляющие со склада, отмена возвращает. Составляющей нет — набор «закончился» (или предзаказ, если он включён). Пустой состав — обычный товар.",
+    kk: "Жинақ сатылғанда құрамдас бөліктер қоймадан шегеріледі, бас тарту қайтарады. Бөлік жоқ болса — жинақ «таусылды» (немесе алдын ала тапсырыс қосулы болса). Бос құрам — қарапайым тауар.",
+    en: "Selling the bundle takes its parts from stock, cancelling returns them. A missing part makes the bundle sold out (or a pre-order if it is on). No parts means an ordinary product.",
+    uz: "To'plam sotilganda qismlari ombordan yechiladi, bekor qilish qaytaradi. Qism yo'q bo'lsa — to'plam «tugadi» (yoki oldindan buyurtma yoqilgan bo'lsa). Bo'sh tarkib — oddiy mahsulot.",
+  },
+  bundlePart: {
+    ru: "Составляющая",
+    kk: "Құрамдас бөлік",
+    en: "Part",
+    uz: "Qism",
+  },
+  bundleQty: {
+    ru: "Штук",
+    kk: "Дана",
+    en: "Qty",
+    uz: "Dona",
+  },
+  bundleAdd: {
+    ru: "Добавить составляющую",
+    kk: "Бөлік қосу",
+    en: "Add a part",
+    uz: "Qism qo'shish",
+  },
+  bundleSave: {
+    ru: "Сохранить состав",
+    kk: "Құрамды сақтау",
+    en: "Save contents",
+    uz: "Tarkibni saqlash",
+  },
+  bundleCanMake: {
+    ru: "Собирается наборов из остатков",
+    kk: "Қалдықтан жиналатын жинақ саны",
+    en: "Bundles that can be made from stock",
+    uz: "Qoldiqdan yig'iladigan to'plamlar",
+  },
+  bundleNested: {
+    ru: "Набор не может входить в другой набор",
+    kk: "Жинақ басқа жинаққа кіре алмайды",
+    en: "A bundle cannot be part of another bundle",
+    uz: "To'plam boshqa to'plamga kira olmaydi",
+  },
+  bundleBad: {
+    ru: "Состав не сохранён: проверьте товары и штуки (1–99)",
+    kk: "Құрам сақталмады: тауар мен дананы тексеріңіз (1–99)",
+    en: "Not saved: check the products and quantities (1–99)",
+    uz: "Saqlanmadi: mahsulot va donani tekshiring (1–99)",
+  },
   variantsTitle: {
     ru: "Варианты (размер, цвет)",
     kk: "Нұсқалар (өлшем, түс)",

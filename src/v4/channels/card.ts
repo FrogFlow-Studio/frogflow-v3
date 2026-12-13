@@ -45,6 +45,7 @@ const {
   OTHER,
   STEP,
   WITH_IT,
+  IN_BUNDLE,
   PREORDER,
   PREORDER_NO_DATE,
   SOLD_OUT,
@@ -182,8 +183,11 @@ export function productCard(input: {
    * предзаказа — «нет в наличии» и без «Купить».
    */
   stock?: { soldOut: boolean; preorder: { from: string | null } | null };
+  /** Товар-набор (122): из чего состоит, «название ×штук». */
+  parts?: { title: string; qty: number }[];
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
+  const parts = input.parts ?? [];
   const pre = input.stock?.soldOut ? input.stock.preorder : null;
   const soldOut = Boolean(input.stock?.soldOut && !pre);
   const stockLine = pre
@@ -207,6 +211,11 @@ export function productCard(input: {
     text: [
       input.title,
       money(input.totalMinor, input.currency),
+      ...(parts.length
+        ? [
+            `${IN_BUNDLE[l]}: ${parts.map((p) => (p.qty > 1 ? `${p.title} ×${p.qty}` : p.title)).join(", ")}`,
+          ]
+        : []),
       ...(stockLine ? [stockLine] : []),
       ...(related.length ? ["", `${WITH_IT[l]}: ${related.map((r) => r.title).join(", ")}`] : []),
     ].join("\n"),

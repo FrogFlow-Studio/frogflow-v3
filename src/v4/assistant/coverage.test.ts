@@ -94,6 +94,8 @@ const COVERED: Record<string, string> = {
   v4SetVariantActiveFn: "set_variant_active",
   v4PointsFn: "get_points_settings",
   v4SavePointsFn: "set_points_rates",
+  v4ProductBundleFn: "product_bundle",
+  v4SetProductBundleFn: "set_product_bundle",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */

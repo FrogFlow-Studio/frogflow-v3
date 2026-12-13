@@ -257,3 +257,38 @@ describe("проценты баллов v3 (121)", () => {
     expect(await rates()).toEqual({ earn: "7.00", redeem: "40.00" });
   });
 });
+
+describe("составы наборов v3 (122)", () => {
+  it("переносятся; составляющей нет в v4 — в «проверить», остальное не мешает", async () => {
+    const mk = async (title: string) => {
+      const r = await saveProduct(svc(), { botId: A, title, kind: "file", priceMinor: 1000 });
+      if (!r.ok) throw new Error(r.code);
+      return r.value;
+    };
+    const kit = await mk("Набор");
+    const part = await mk("Свеча");
+    const lost = await mk("Набор без составляющей");
+    const r = await applyShopCarry(svc(), A, {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+      bundles: [
+        { productId: kit, parts: [{ productId: part, qty: 2 }] },
+        { productId: lost, parts: [{ productId: "00000000-0000-4000-8000-000000000000", qty: 1 }] },
+      ],
+    });
+    const parts = await pg.query<{ qty: number }>(
+      "select bi.qty from v4.bundles b join v4.bundle_items bi on bi.bundle_id = b.id where b.product_id = $1",
+      [kit],
+    );
+    expect(parts.rows.map((x) => x.qty)).toEqual([2]);
+    expect(r.checks.find((c) => c.area === "bundles")?.item).toBe(lost);
+  });
+});
