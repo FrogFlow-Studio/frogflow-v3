@@ -288,6 +288,18 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_ticket_overdue: пустой ответ");
       ticketsOverdue += Number(q);
     }
+    // Сторож (133): раз в час на магазин — проба каталога и сигналы книги; плохо — дело оператору.
+    let watched = 0;
+    let watchFailing = 0;
+    {
+      const { watchShop } = await import("./watchdog");
+      for (const botId of deps.botIds) {
+        const w = await watchShop(deps.db, botId, deps.now ? new Date(deps.now()) : undefined);
+        if (!w) continue;
+        watched++;
+        if (!w.ok) watchFailing++;
+      }
+    }
     // Ограниченные предложения (132): модуль выключили — действующие акции останавливаются.
     let offersStopped = 0;
     for (const botId of deps.botIds) {
@@ -342,6 +354,8 @@ export async function runV4Cron(
       winback,
       ticketsOverdue,
       offersStopped,
+      watched,
+      watchFailing,
       crmSent,
       crmFailed,
       funnelWaits: waits.sent,

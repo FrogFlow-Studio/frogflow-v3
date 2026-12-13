@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overallState, serviceStatuses, type Signal } from "./status";
+import { overallState, serviceStatuses, v4WatchState, type Signal } from "./status";
 import { statusT } from "./i18n";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 
@@ -120,3 +120,18 @@ describe("страница статуса", () => {
 });
 
 const s0 = () => serviceStatuses(ALL_OK, GOOD).map((x) => x.key);
+
+describe("сторож магазинов v4 на странице статуса", () => {
+  it("нет проверенных — нет данных; один сбойный — не авария; четверть и ≥ 2 — перебои", () => {
+    expect(v4WatchState(0, 0)).toBe("unknown");
+    expect(v4WatchState(1, 1)).toBe("ok");
+    expect(v4WatchState(10, 2)).toBe("ok");
+    expect(v4WatchState(8, 2)).toBe("degraded");
+    expect(v4WatchState(2, 2)).toBe("degraded");
+  });
+
+  it("строка v4shops берёт сигнал сторожа, а не кроны", () => {
+    const s = serviceStatuses(null, { v4_watch: { state: "degraded" } });
+    expect(s.find((x) => x.key === "v4shops")?.state).toBe("degraded");
+  });
+});

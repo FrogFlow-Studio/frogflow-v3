@@ -35,7 +35,17 @@ export const SERVICES: Array<{ key: string; jobs: string[]; signals?: string[] }
   { key: "reminders", jobs: ["cart-reminder", "fulfillment-reminder", "course-lives"] },
   { key: "vip", jobs: ["vip"] },
   { key: "daily", jobs: ["retention"] },
+  { key: "v4shops", jobs: [], signals: ["v4_watch"] },
 ];
+
+/**
+ * Сторож магазинов v4 (133): нет проверенных — «нет данных»; перебои — когда
+ * сбоит четверть магазинов и не меньше двух (один магазин — его дело, не авария).
+ */
+export function v4WatchState(shops: number, failing: number): ServiceState {
+  if (shops === 0) return "unknown";
+  return failing >= 2 && failing * 4 >= shops ? "degraded" : "ok";
+}
 
 const later = (a: string | null, b: string | null | undefined) => (!b ? a : !a || b > a ? b : a);
 
