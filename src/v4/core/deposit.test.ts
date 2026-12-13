@@ -126,6 +126,31 @@ describe("сколько просить сейчас", () => {
     expect(by[digital]).toBe("expired");
   });
 
+  it("правило фиксируется на заказе (146): переключение настройки не меняет открытые заказы", async () => {
+    await mode("on_receipt");
+    const atReceipt = await order([await product(true, 300_000)]);
+    await mode("deposit", 50);
+    const deposit = await order([await product(true, 200_000)]);
+    await pay(deposit, 100_000, "d-146");
+    await mode("full");
+    // Покупателю сказали «при получении» — заказ не истекает и не просит денег сейчас.
+    expect(await orderPayNow(db(), A, atReceipt)).toBe(0);
+    await pg.query("update v4.orders set expires_at = now() - interval '1 day' where id = $1", [
+      atReceipt,
+    ]);
+    await db().call("expire_orders", { p_bot_id: A });
+    const st = await pg.query<{ status: string }>("select status from v4.orders where id = $1", [
+      atReceipt,
+    ]);
+    expect(st.rows[0]!.status).toBe("open");
+    // Задаток внесён до переключения — дела «недоплата» нет, просим остаток.
+    expect(await underpaid(deposit)).toBe(0);
+    expect(await orderPayNow(db(), A, deposit)).toBe(100_000);
+    // Новый заказ — уже по новому правилу.
+    const fresh = await order([await product(true, 300_000)]);
+    expect(await orderPayNow(db(), A, fresh)).toBe(300_000);
+  });
+
   it("неверное правило — отказ, магазин не меняется", async () => {
     await expect(mode("half")).rejects.toThrow(/bad_status/);
     await expect(mode("deposit", 0)).rejects.toThrow(/amount_not_positive/);
