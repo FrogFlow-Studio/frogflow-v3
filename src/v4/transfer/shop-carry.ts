@@ -37,6 +37,7 @@ export const CARRY_AREAS = [
   "delivery",
   "bundles",
   "renewals",
+  "marketing_off",
   "reviews",
   "winback",
   "birthdays",
@@ -110,6 +111,8 @@ export type ShopSnapshot = {
     externalId: string;
     productId: string;
   }[];
+  /** Отписавшиеся от рекламы в v3 (bot_users.opt_out) по каналу и id (149). */
+  marketingOff?: { channel: "telegram" | "instagram" | "whatsapp"; externalId: string }[];
   /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
   quiz?: Quiz;
   /**
@@ -364,6 +367,27 @@ export async function applyShopCarry(
         action: "check",
         item: String(missed),
         reason: "отказы «не напоминать» без перенесённого покупателя или товара — не перенесены",
+      });
+  }
+
+  // Отписка от рекламы v3 (149): кого нет в v4 — одной строкой.
+  if (s.marketingOff?.length) {
+    let missed = 0;
+    for (const o of s.marketingOff) {
+      const r = await db.call("carry_marketing_off", {
+        p_bot_id: botId,
+        p_channel: o.channel,
+        p_external_id: o.externalId,
+      });
+      if (r[0]?.carry_marketing_off === true) carried += 1;
+      else missed += 1;
+    }
+    if (missed > 0)
+      checks.push({
+        area: "marketing_off",
+        action: "check",
+        item: String(missed),
+        reason: "отписавшиеся от рассылок без перенесённого покупателя — отписка не перенесена",
       });
   }
 

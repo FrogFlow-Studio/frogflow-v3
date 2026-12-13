@@ -135,6 +135,7 @@ describe("крон", () => {
     expect(notificationButtons(q, "ru")).toEqual([
       { label: "Кисти", data: `open:${rel[0]}` },
       { label: "Краски", data: `open:${rel[2]}` },
+      { label: "🔕 Отписаться", data: "unsub" },
     ]);
   });
 

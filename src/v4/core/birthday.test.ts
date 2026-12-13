@@ -153,6 +153,9 @@ describe("поздравление", () => {
       params: { text: "С днём рождения" },
     } as unknown as QueuedNotification;
     expect(notificationLine(q, "ru")).toBe("С днём рождения");
-    expect(notificationButtons(q, "kk")).toEqual([{ label: expect.any(String), data: "catalog" }]);
+    expect(notificationButtons(q, "kk")).toEqual([
+      { label: expect.any(String), data: "catalog" },
+      { label: "🔕 Жазылымнан шығу", data: "unsub" },
+    ]);
   });
 });

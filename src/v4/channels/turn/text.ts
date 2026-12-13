@@ -14,6 +14,7 @@ import { orderPromo } from "../../core/promo";
 import { deliverPlan } from "../card";
 import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
+import { optOutCommand } from "@/core/customers/opt-out";
 import {
   HUMAN_REPLY,
   LIST_HINT,
@@ -100,6 +101,14 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       t.memory.draft = next.draft;
       if (next.done && t.memory.offerId) return place(t.db, t.input);
       return show(t.input.channel, t.memory, next.card);
+    },
+  ],
+  // «Стоп», «отписаться», «подписаться» (149): реклама выкл/вкл, как в v3.
+  [
+    "opt_out",
+    (t) => {
+      const cmd = optOutCommand(t.text);
+      return cmd ? t.press(cmd === "unsubscribe" ? "unsub" : "resub") : null;
     },
   ],
   // Продавец отвечал руками недавно: свободный текст ему, кроме «каталог».

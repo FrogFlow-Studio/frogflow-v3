@@ -133,6 +133,7 @@ describe("позвать покупателей", () => {
     expect(notificationButtons(q, "ru").map((b) => b.data)).toEqual([
       `open:${o.productId}`,
       "catalog",
+      "unsub",
     ]);
     const pct = {
       kind: "offer_remind",

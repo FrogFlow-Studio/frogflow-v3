@@ -668,6 +668,13 @@ export const NOTIFY_JOB_TEXTS = {
       uz: "«{title}» sizga yoqdimi? Iltimos, 1 dan 5 gacha baholang — bir soniya oladi.",
     },
     winbackBtn: CATALOG,
+    // «Отписаться» под рекламой (149).
+    unsubBtn: {
+      ru: "🔕 Отписаться",
+      kk: "🔕 Жазылымнан шығу",
+      en: "🔕 Unsubscribe",
+      uz: "🔕 Obunadan chiqish",
+    },
     // «Позвать покупателей» и «Акция кончается завтра» (144), как в v3 core/offers/texts.
     offerAnnounce: {
       ru: "🔥 Акция: «{what}» — {discount} до {until}. Загляните в каталог!",

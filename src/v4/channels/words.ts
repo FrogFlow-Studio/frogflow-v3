@@ -231,6 +231,8 @@ export const OFFER_GONE: Record<
   | "gone"
   | "sold_out"
   | "renew_off"
+  | "unsub"
+  | "resub"
   | "rated"
   | "rate_denied",
   Record<CardLang, string>
@@ -246,6 +248,18 @@ export const OFFER_GONE: Record<
     kk: "Тек алған тауарыңызды бағалай аласыз.",
     en: "You can rate a product once you have received it.",
     uz: "Faqat olgan mahsulotingizni baholay olasiz.",
+  },
+  unsub: {
+    ru: "Готово: акции и новости больше не пришлём. Сообщения о заказах будут приходить. Передумаете — напишите «подписаться».",
+    kk: "Дайын: акциялар мен жаңалықтарды енді жібермейміз. Тапсырыс туралы хабарлар келе береді. Ойыңыз өзгерсе, «жазылу» деп жазыңыз.",
+    en: "Done: no more sales or news from us. Order messages will still arrive. Changed your mind? Write “subscribe”.",
+    uz: "Tayyor: aksiya va yangiliklarni endi yubormaymiz. Buyurtma haqidagi xabarlar kelaveradi. Fikringiz o'zgarsa, «obuna» deb yozing.",
+  },
+  resub: {
+    ru: "Вы снова подписаны на акции и новости.",
+    kk: "Сіз акциялар мен жаңалықтарға қайта жазылдыңыз.",
+    en: "You are subscribed to sales and news again.",
+    uz: "Siz aksiya va yangiliklarga qayta obuna bo'ldingiz.",
   },
   renew_off: {
     ru: "Хорошо, больше не напомним об этом товаре.",

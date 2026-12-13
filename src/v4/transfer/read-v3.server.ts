@@ -344,11 +344,16 @@ export async function readV3Shop(
     .eq("key", BIRTHDAY_KEY)
     .maybeSingle();
   if (bdError) throw serverFailure("перенос v3: поздравление с днём рождения");
-  const bdUsers = await pageAll<{ user_key: string; telegram_id: number; state: unknown }>(
+  const bdUsers = await pageAll<{
+    user_key: string;
+    telegram_id: number;
+    state: unknown;
+    opt_out: boolean | null;
+  }>(
     (from, to) =>
       ctx.db
         .from("bot_users")
-        .select("user_key, telegram_id, state")
+        .select("user_key, telegram_id, state, opt_out")
         .order("user_key")
         .range(from, to),
     "перенос v3: дни рождения",
@@ -359,6 +364,13 @@ export async function readV3Shop(
     const day = typeof raw === "string" ? parseBirthday(raw) : null;
     const who = day ? historyChannelOf(u.user_key, Number(u.telegram_id)) : null;
     if (day && who) birthdays.push({ ...who, day });
+  }
+  // Отписка от рекламы (149): bot_users.opt_out.
+  const marketingOff: NonNullable<ShopSnapshot["marketingOff"]> = [];
+  for (const u of bdUsers) {
+    if (u.opt_out !== true) continue;
+    const who = historyChannelOf(u.user_key, Number(u.telegram_id));
+    if (who) marketingOff.push(who);
   }
   // «Не напоминать» о подписке (147): state.sub_off — id товаров.
   const renewOff: NonNullable<ShopSnapshot["renewOff"]> = [];
@@ -499,6 +511,7 @@ export async function readV3Shop(
     ...(bd?.value ? { birthdayGreeting: parseBirthdayConfig(bd.value) } : {}),
     ...(birthdays.length ? { birthdays } : {}),
     ...(renewOff.length ? { renewOff } : {}),
+    ...(marketingOff.length ? { marketingOff } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),

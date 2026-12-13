@@ -146,6 +146,9 @@ describe("серия", () => {
       params: { text: "Привет" },
     } as unknown as QueuedNotification;
     expect(notificationLine(q, "ru")).toBe("Привет");
-    expect(notificationButtons(q, "uz")).toEqual([{ label: "Katalog", data: "catalog" }]);
+    expect(notificationButtons(q, "uz")).toEqual([
+      { label: "Katalog", data: "catalog" },
+      { label: "🔕 Obunadan chiqish", data: "unsub" },
+    ]);
   });
 });

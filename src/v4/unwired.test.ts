@@ -256,6 +256,7 @@ const SHARED: Record<string, string> = {
   "@/core/fulfillment/closed-days": "доставка: выходные дни",
   "@/core/fulfillment/free-delivery": "доставка: пороги бесплатной доставки из настроек (141)",
   "@/core/similar/similar": "перенос: ключ и разбор «Похожих материалов» v3 (145)",
+  "@/core/customers/opt-out": "слова «стоп», «отписаться», «подписаться» — как в v3 (149)",
   "@/core/funnel/birthday": "перенос: ключ и разбор поздравления и дат рождения v3 (143)",
   "@/core/pricing/pricing": "доставка: домашняя валюта продавца для цены зоны (119)",
   "@/core/consultant/profile": "перенос: анкета v3",

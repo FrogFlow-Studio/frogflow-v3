@@ -1,5 +1,6 @@
 import { NOTIFY_JOB_TEXTS } from "../channels/buyer-texts";
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
+import { MARKETING_KINDS } from "../core/marketing-off";
 import { claimNotifications, finishNotification, openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { trackingMessage, trackingOf } from "../core/tracking";
@@ -54,6 +55,14 @@ export const NOTIFY_TEXTS = T;
  */
 export function notificationButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
   if (n.audience !== "buyer") return [];
+  const own = kindButtons(n, lang);
+  // Реклама (149): последней — «Отписаться», кроме оценки 1–5 (там и так пять кнопок).
+  if (MARKETING_KINDS.has(n.kind) && n.kind !== "review_ask")
+    return [...own, { label: T.unsubBtn[lang], data: "unsub" }];
+  return own;
+}
+
+function kindButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
   if (n.kind === "waitlist_back") {
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
     if (!productId) return [];

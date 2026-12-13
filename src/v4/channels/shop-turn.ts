@@ -13,6 +13,7 @@ import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
 import { applyPoints } from "../core/points";
+import { setMarketingOff } from "../core/marketing-off";
 import { peekOffer } from "../seller/offers";
 import { deliverPlan, orderActOf, voiceCard } from "./card";
 import { PHOTO_TO_SELLER, RECEIPT_REPEAT } from "./words";
@@ -264,6 +265,12 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
       });
     const lang = memory.draft.lang ?? (await spokenLang(db, input));
     return catalog(db, input.botId, input.channel, memory, lang, "renew_off");
+  }
+  if (data === "unsub" || data === "resub") {
+    // «Отписаться» под рекламой (149) и «подписаться» обратно.
+    await setMarketingOff(db, input.botId, await buyerOf(db, input), data === "unsub");
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, data);
   }
   if (data === "lessons") return lessonsTurn(db, input, memory, { kind: "list" });
   if (data.startsWith("lesson:"))
