@@ -133,7 +133,7 @@ export async function prepareMove(
   const blockers = preflight.blockers.map((b) => PREFLIGHT_WORDS[b] ?? b);
   if (shop.openOrders.length > 0)
     blockers.push(
-      `в v3 ${shop.openOrders.length} открытых заказов: закрыть их в v3 до переключения`,
+      `в v3 ${shop.openOrders.length} открытых заказов (ждут оплаты или ещё не выданы): довести их в v3 до переключения`,
     );
   const ready = canCutOver({
     buttonsGreen: cutoverDecision(preflight).ready,

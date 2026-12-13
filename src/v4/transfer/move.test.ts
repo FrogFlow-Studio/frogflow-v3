@@ -104,7 +104,9 @@ describe("переезд одной операцией", () => {
     expect(r.report.currency).toBe("KZT");
     expect(r.report.carried).toBeGreaterThan(0);
     expect(r.report.ready).toBe(false);
-    expect(r.report.blockers).toEqual(["в v3 1 открытых заказов: закрыть их в v3 до переключения"]);
+    expect(r.report.blockers).toEqual([
+      "в v3 1 открытых заказов (ждут оплаты или ещё не выданы): довести их в v3 до переключения",
+    ]);
     const areas = r.report.check.map((c) => c.area);
     expect(areas).toContain("orders");
     expect(areas).toContain("broadcasts");
@@ -118,6 +120,14 @@ describe("переезд одной операцией", () => {
     // Склад свечи — 7, один раз.
     const stock = await pg.query<{ n: number }>("select v4.stock_on_hand($1, $2) n", [BOT, P2]);
     expect(Number(stock.rows[0]!.n)).toBe(7);
+  });
+
+  it("заказ v3 в работе (готов, ещё не выдан) тоже держит флаг: v4 о нём не узнает (вопрос 8)", async () => {
+    v3.tables.orders = [{ bot_id: BOT, id: 9, status: "ready" }];
+    const r = await prepareMove({ ctx: ctxOf("v2"), v4: pgliteV4(pg), by: "op" });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.report.ready).toBe(false);
+    expect(r.report.blockers[0]).toContain("в v3 1 открытых заказов");
   });
 
   it("повтор ничего не задваивает; без открытых заказов v3 магазин готов", async () => {

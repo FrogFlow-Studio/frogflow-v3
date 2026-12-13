@@ -20,6 +20,8 @@ import type { V4Db } from "../core/db";
 import type { HistoryChannel, V3Snapshot } from "./plan";
 import type { ShopSnapshot, V3Promo } from "./shop-carry";
 
+/** Заказы v3 в работе после оплаты: переезд ждёт их выдачи. */
+const V3_IN_WORK = ["accepted", "in_production", "ready"] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
 import { DELIVERABLE_STATUSES } from "@/core/orders/order-model";
@@ -226,7 +228,9 @@ export async function readV3Shop(
       ctx.db
         .from("orders")
         .select("id")
-        .in("status", [...DELIVERABLE_STATUSES])
+        // Ждут оплаты и уже в работе (принят, готовится, готов): v4 о них не узнает —
+        // ни шагов выдачи, ни курьера, ни трека (вопрос 8). Довести в v3 до переключения.
+        .in("status", [...DELIVERABLE_STATUSES, ...V3_IN_WORK])
         .order("id")
         .range(from, to),
     "перенос v3: открытые заказы",
