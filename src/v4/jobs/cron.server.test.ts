@@ -184,6 +184,37 @@ describe("крон v4", () => {
     expect(again).toEqual([]);
   });
 
+  it("два Instagram у магазина, аккаунт покупателя не записан: выдача через второй и запись в базе (5.11)", async () => {
+    const b = await paid(A, ["instagram", "ig-two", "conv-two"]);
+    const tg: Tg[] = [];
+    const dm: string[] = [];
+    const r = await runV4Cron(
+      "jobs",
+      deps({
+        shops: async () => [
+          {
+            ...shop(A, tg),
+            zernio: { instagram: null, whatsapp: null },
+            zernioAll: { instagram: ["acc-1", "acc-2"], whatsapp: [] },
+          },
+        ],
+        sendInbox: async (_c, account): Promise<SendResult> => {
+          dm.push(account);
+          return account === "acc-1"
+            ? { ok: false, error: "not found", failure: { status: 404 } }
+            : { ok: true };
+        },
+      }),
+    );
+    expect(r).toMatchObject({ done: 1 });
+    expect(dm).toEqual(["acc-1", "acc-2"]);
+    const row = await pg.query<{ account_id: string | null }>(
+      "select account_id from v4.buyer_channels where bot_id = $1 and buyer_id = $2",
+      [A, b],
+    );
+    expect(row.rows[0]!.account_id).toBe("acc-2");
+  });
+
   it("уведомления: продавцу A — в его чат со ссылкой на «Сегодня»; оператору — в чат платформы; B молчит", async () => {
     for (const bot of [A, B])
       await pg.query(
