@@ -22,8 +22,7 @@ export async function pruneV4Queues(
         p_limit: opts.limit ?? 5000,
       })
     )[0]?.prune_queues as
-      | { jobs?: unknown; claims?: unknown; handoffs?: unknown; done?: unknown }
-      | undefined;
+      { jobs?: unknown; claims?: unknown; handoffs?: unknown; done?: unknown } | undefined;
     if (!v || typeof v !== "object") throw serverFailure("v4.prune_queues: пустой ответ");
     out.jobs += Number(v.jobs ?? 0);
     out.claims += Number(v.claims ?? 0);

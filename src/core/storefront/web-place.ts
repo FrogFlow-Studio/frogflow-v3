@@ -230,10 +230,13 @@ export async function placeOnV4(
   const ff = handover ? checkV4Handover(opts.fulfillment, handover) : null;
   if (ff && !ff.ok) return ff;
   const { buyFromChannel } = await import("@/v4/channels/buyer");
+  // Вошёл на сайт через Telegram (tg_<id>) — заказ ложится на его покупателя из
+  // бота v4: тот же человек видит его в «Мои заказы» и в чате, а не второй карточкой.
+  const tg = /^tg_(\d{1,20})$/u.exec(userKey);
   const bought = await buyFromChannel(db, {
     botId,
-    channel: "web",
-    externalId: userKey,
+    channel: tg ? "telegram" : "web",
+    externalId: tg ? tg[1]! : userKey,
     country: countryCode,
     productIds: ids,
     claimId: `web:${userKey}:${opts.claimId}`,
