@@ -55,6 +55,8 @@ export const ru = {
   "audit.action.v4CaseActionFn": "решил дело на странице «Сегодня (v4)»",
   "audit.action.v4TrackFn": "отправил покупателю трек-номер на странице «Сегодня (v4)»",
   "audit.action.v4CourierFn": "передал заказ курьеру и сообщил покупателю (v4)",
+  "audit.action.v4SaveLeadFn": "завёл или поправил заявку в воронке (v4)",
+  "audit.action.v4MoveLeadFn": "перевёл заявку на другой этап воронки (v4)",
   "audit.action.v4CreatePromoFn": "создал промокод на странице «Промокоды (v4)»",
   "audit.action.v4AssistantFn":
     "написал помощнику в панели (v4); его действия — в журнале помощника",
@@ -345,6 +347,8 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.v4CaseActionFn": "«Бүгін (v4)» бетінде істі шешті",
   "audit.action.v4TrackFn": "«Бүгін (v4)» бетінде сатып алушыға трек-нөмір жіберді",
   "audit.action.v4CourierFn": "тапсырысты курьерге беріп, сатып алушыға хабарлады (v4)",
+  "audit.action.v4SaveLeadFn": "воронкада өтінім ашты немесе түзетті (v4)",
+  "audit.action.v4MoveLeadFn": "өтінімді воронканың басқа кезеңіне ауыстырды (v4)",
   "audit.action.v4CreatePromoFn": "«Промокодтар (v4)» бетінде промокод жасады",
   "audit.action.v4AssistantFn":
     "панельдегі көмекшіге жазды (v4); оның әрекеттері — көмекші журналында",
@@ -634,6 +638,8 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.v4CaseActionFn": "resolved a case on the «Today (v4)» page",
   "audit.action.v4TrackFn": "sent the buyer a tracking number on the «Today (v4)» page",
   "audit.action.v4CourierFn": "handed the order to a courier and told the buyer (v4)",
+  "audit.action.v4SaveLeadFn": "added or edited a lead in the pipeline (v4)",
+  "audit.action.v4MoveLeadFn": "moved a lead to another pipeline stage (v4)",
   "audit.action.v4CreatePromoFn": "created a promo code on the «Promo codes (v4)» page",
   "audit.action.v4AssistantFn":
     "wrote to the panel assistant (v4); its actions are in the assistant log",
@@ -924,6 +930,8 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.v4CaseActionFn": "«Bugun (v4)» sahifasida ishni hal qildi",
   "audit.action.v4TrackFn": "«Bugun (v4)» sahifasida xaridorga trek-raqam yubordi",
   "audit.action.v4CourierFn": "buyurtmani kuryerga topshirib, xaridorga xabar berdi (v4)",
+  "audit.action.v4SaveLeadFn": "voronkada so'rov ochdi yoki tuzatdi (v4)",
+  "audit.action.v4MoveLeadFn": "so'rovni voronkaning boshqa bosqichiga o'tkazdi (v4)",
   "audit.action.v4CreatePromoFn": "«Promokodlar (v4)» sahifasida promokod yaratdi",
   "audit.action.v4AssistantFn":
     "paneldagi yordamchiga yozdi (v4); uning amallari yordamchi jurnalida",

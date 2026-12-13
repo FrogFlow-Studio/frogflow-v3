@@ -44,6 +44,7 @@ describe("места панели v4 — настоящие маршруты (р
           instagram: true,
           review_request: true,
           helpdesk: true,
+          crm_pipeline: true,
         },
       }),
     );

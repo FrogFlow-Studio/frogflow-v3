@@ -38,6 +38,7 @@ export const CARRY_AREAS = [
   "quiz",
   "tickets",
   "crm",
+  "leads",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -95,6 +96,20 @@ export type ShopSnapshot = {
    */
   /** Вебхук CRM v3 (app_settings crm_webhook): адрес, секрет, события (128). */
   crm?: { url: string; secret: string; events: readonly string[] };
+  /** Заявки воронки v3 (app_settings crm:lead:<id>, 131): покупатель по каналу, если он уже в v4. */
+  leads?: {
+    channel: "telegram" | "instagram" | "whatsapp" | "web" | null;
+    externalId: string | null;
+    stage: string;
+    name: string;
+    contact: string;
+    amountMinor: number | null;
+    currency: string | null;
+    note: string | null;
+    owner: string | null;
+    createdAt: string;
+    closedAt: string | null;
+  }[];
   tickets?: {
     seq: number;
     overdueHours: number;
@@ -348,6 +363,37 @@ export async function applyShopCarry(
         action: "check",
         item: "crm",
         reason: "адрес вебхука v3 не принят v4 — задайте в «Настройках»",
+      });
+  }
+
+  if (s.leads) {
+    let leadsMissed = 0;
+    for (const l of s.leads) {
+      const done = await db.call("carry_lead", {
+        p_bot_id: botId,
+        p_channel: l.channel,
+        p_external_id: l.externalId,
+        p_stage: l.stage,
+        p_name: l.name,
+        p_contact: l.contact,
+        p_source: "migration",
+        p_amount_minor: l.amountMinor,
+        p_currency: l.currency,
+        p_note: l.note,
+        p_owner: l.owner,
+        p_created_at: l.createdAt,
+        p_closed_at: l.closedAt,
+      });
+      if (done[0]?.carry_lead === true) carried += 1;
+      else leadsMissed += 1;
+    }
+    if (leadsMissed > 0)
+      checks.push({
+        area: "leads",
+        action: "check",
+        item: String(leadsMissed),
+        reason:
+          "заявки воронки v3 без имени и контакта, с открытой заявкой того же покупателя или уже перенесённые — не перенесены",
       });
   }
 

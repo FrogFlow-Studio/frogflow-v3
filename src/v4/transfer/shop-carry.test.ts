@@ -292,3 +292,49 @@ describe("составы наборов v3 (122)", () => {
     expect(r.checks.find((c) => c.area === "bundles")?.item).toBe(lost);
   });
 });
+
+describe("заявки воронки v3 (131)", () => {
+  it("переносятся с покупателем из того же канала; повтор и пустая — не переносятся", async () => {
+    const buyer = await touchBuyer(svc(), {
+      botId: A,
+      channel: "telegram",
+      externalId: "777131",
+      country: "KZ",
+    });
+    const base = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const lead = {
+      channel: "telegram" as const,
+      externalId: "777131",
+      stage: "in_progress",
+      name: "Айгерим",
+      contact: "@aigerim",
+      amountMinor: 1_200_000,
+      currency: "KZT",
+      note: "Хочет набор",
+      owner: "manager1",
+      createdAt: "2026-12-01T10:00:00.000Z",
+      closedAt: null,
+    };
+    const empty = { ...lead, channel: null, externalId: null, name: "", contact: "" };
+    const r = await applyShopCarry(svc(), A, { ...base, leads: [lead, empty] });
+    expect(r.checks.find((c) => c.area === "leads")?.item).toBe("1");
+    const rows = await pg.query<{ buyer_id: string; stage: string; amount_minor: number }>(
+      "select buyer_id, stage, amount_minor from v4.leads where bot_id = $1 and source = 'migration'",
+      [A],
+    );
+    expect(rows.rows).toEqual([{ buyer_id: buyer, stage: "in_progress", amount_minor: 1200000 }]);
+    const again = await applyShopCarry(svc(), A, { ...base, leads: [lead] });
+    expect(again.checks.find((c) => c.area === "leads")?.item).toBe("1");
+  });
+});

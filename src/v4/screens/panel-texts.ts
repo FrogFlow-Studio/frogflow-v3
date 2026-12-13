@@ -9,6 +9,7 @@ import { TICKETS } from "./panel-texts/tickets";
 import { GROWTH } from "./panel-texts/growth";
 import { MONEY } from "./panel-texts/money";
 import { ORDERS } from "./panel-texts/orders";
+import { PIPELINE } from "./panel-texts/pipeline";
 import { PROMOS } from "./panel-texts/promos";
 import { SELLER } from "./panel-texts/seller";
 import { TALKS } from "./panel-texts/talks";
@@ -29,6 +30,7 @@ export const PANEL_PAGES = {
   giveaways: GIVEAWAYS,
   reviews: REVIEWS,
   tickets: TICKETS,
+  pipeline: PIPELINE,
   seller: SELLER,
   talks: TALKS,
   money: MONEY,
@@ -46,6 +48,7 @@ export const PANEL_TEXTS = {
   ...GIVEAWAYS,
   ...REVIEWS,
   ...TICKETS,
+  ...PIPELINE,
   ...SELLER,
   ...TALKS,
   ...MONEY,

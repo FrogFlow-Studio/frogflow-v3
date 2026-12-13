@@ -2,6 +2,7 @@ import { QUIZ_KEY, parseQuiz } from "@/core/quiz/pure";
 import { OPEN_TICKET_DB_STATUSES, TICKET_PREFIX, TICKET_SEQ_KEY } from "@/core/helpdesk/tickets";
 import { OVERDUE_KEY, parseOverdueHours } from "@/core/helpdesk/overdue";
 import { CRM_KEY, parseCrm } from "@/core/crm/webhook";
+import { LEAD_PREFIX, leadKey, parseLead } from "@/core/pipeline/stages";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -339,6 +340,42 @@ export async function readV3Shop(
   const hdValue = (k: string) => hd?.find((r) => r.key === k)?.value ?? null;
   // Вебхук CRM (128): адрес, секрет и события v3, как есть.
   const crm = parseCrm(hdValue(CRM_KEY));
+  // Заявки воронки (131): app_settings crm:lead:<id>, все страницы.
+  const leadRows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${LEAD_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: заявки воронки",
+  );
+  const leads = leadRows.flatMap((r) => {
+    const l = parseLead(r.value);
+    if (!l || leadKey(l.id) !== r.key) return [];
+    const m = l.user_key ? /^(tg|ig|wa|web)_(.+)$/.exec(l.user_key) : null;
+    const channel = m
+      ? ({ tg: "telegram", ig: "instagram", wa: "whatsapp", web: "web" } as const)[
+          m[1] as "tg" | "ig" | "wa" | "web"
+        ]
+      : null;
+    return [
+      {
+        channel,
+        externalId: m ? m[2]! : null,
+        stage: l.stage,
+        name: l.name,
+        contact: l.contact,
+        amountMinor: l.amount == null ? null : Math.round(l.amount * 100),
+        currency: l.currency,
+        note: l.note,
+        owner: l.owner,
+        createdAt: l.created_at,
+        closedAt: l.closed_at,
+      },
+    ];
+  });
   const ticketRows = await pageAll<{
     id: string;
     status: string;
@@ -386,6 +423,7 @@ export async function readV3Shop(
     ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
     ...(crm ? { crm } : {}),
+    ...(leads.length ? { leads } : {}),
     tickets: {
       seq: Math.max(Number(hdValue(TICKET_SEQ_KEY)) || 0, ...openTickets.map((t) => t.no)),
       overdueHours: parseOverdueHours(hdValue(OVERDUE_KEY)),
