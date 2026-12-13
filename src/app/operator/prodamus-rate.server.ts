@@ -1,5 +1,5 @@
 import { getSettingsStrict, setSetting } from "@/core/settings/settings";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedByV2, servedByV4 } from "@/core/tenant/directory";
 import { requireTenant, tenantContext } from "@/core/tenant/resolve.server";
 import { logEvent } from "./client-log.server";
 
@@ -35,6 +35,8 @@ export async function prodamusRateState(botId: string): Promise<ProdamusRateStat
 export async function setProdamusRate(botId: string, raw: string, actor: string): Promise<void> {
   const tenant = await requireTenant({ by: "id", value: botId });
   // Клиента прежней платформы v2 не трогает: его заказы идут через v1.
+  if (servedByV4(tenant))
+    throw new Error("Магазин на v4: курс Продамуса этой карточкой не задаётся.");
   if (!servedByV2(tenant)) throw new Error("Клиента пока обслуживает v1.");
   const value = raw.trim().replace(",", ".");
   if (value !== "" && !(Number(value) > 0 && Number(value) < 1000))

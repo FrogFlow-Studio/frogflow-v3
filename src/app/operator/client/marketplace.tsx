@@ -11,7 +11,7 @@ import type { C } from "./types";
 type View = Awaited<ReturnType<typeof marketplaceModFn>>;
 
 const STATE_TEXT: Record<View["state"], string> = {
-  off: "Магазин не давал согласия на площадку (или не на v2).",
+  off: "Магазин не давал согласия на площадку.",
   pending: "Согласие есть, одобрения оператора пока нет: на площадке магазина нет.",
   no_catalog:
     "Согласие и одобрение есть, но каталог витрины закрыт (нет модуля «Публичная веб-витрина» или «Telegram Mini App»): на площадке магазина нет.",
@@ -39,11 +39,19 @@ export function MarketplaceModCard({ c }: { c: C }) {
     await load.run();
   });
   const busy = set.busy || approve.busy;
+  const v4 = c.servedBy === "v4";
+  const line = v4
+    ? "Магазин на v4: площадка его не показывает. Одобрение для v4 не записывается."
+    : c.servedBy !== "v2"
+      ? "Магазин на v1: площадка открыта магазинам на v2."
+      : v
+        ? STATE_TEXT[v.state]
+        : "Загрузка…";
   return (
     <Card title="Площадка FrogFlow">
-      <p className="mb-2 text-sm text-muted">{v ? STATE_TEXT[v.state] : "Загрузка…"}</p>
+      <p className="mb-2 text-sm text-muted">{line}</p>
       {v?.hidden && v.hiddenReason && <p className="mb-2 text-sm">Причина: {v.hiddenReason}</p>}
-      {v?.state === "pending" && (
+      {!v4 && v?.state === "pending" && (
         <div className="mb-3">
           <button
             className="btn-primary"
@@ -54,7 +62,7 @@ export function MarketplaceModCard({ c }: { c: C }) {
           </button>
         </div>
       )}
-      {v?.state === "off" && !v.hidden && (
+      {!v4 && c.servedBy === "v2" && v?.state === "off" && !v.hidden && (
         <div className="mb-3">
           <input
             className="input mb-2"

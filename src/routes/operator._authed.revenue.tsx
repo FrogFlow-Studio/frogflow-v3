@@ -48,10 +48,15 @@ function RevenuePage() {
     <>
       <PageTitle
         title="Выручка"
-        subtitle="Сколько платформа получает в месяц по планам клиентов и сколько денег реально пришло."
+        subtitle="Две кассы. Книга v4 — счета и выручка схемы v4 по валютам. Ниже — подписка в тенге по планам. Их не складывают."
       />
       {money.state === "ready" ? (
-        <Card title="Книга v4">
+        <Card title="Книга v4 — не складывается с MRR ниже">
+          <p className="mb-2 text-sm text-muted">
+            Подтверждённые счета — сколько счетов v4 в статусе «подтверждён», не список продлений и
+            не сумма. Выручка книги платформы — книга billing. Выручка магазина — книга sales.
+            Валюты внутри книги не складываются. С MRR в тенге ниже это тоже не складывается.
+          </p>
           <p className="whitespace-pre-line text-sm">{money.billing}</p>
           <p className="mt-2 whitespace-pre-line text-sm">{money.sales}</p>
         </Card>
@@ -72,8 +77,8 @@ function RevenuePage() {
       </div>
 
       <WorkspaceGroup
-        title="Доход платформы"
-        description="Регулярная выручка по планам и фактические поступления — разные показатели."
+        title="Подписка в тенге"
+        description="MRR и поступления в тенге по планам этой платформы. С книгой v4 выше не складывается."
       >
         <Card title="MRR по планам">
           <div className="overflow-x-auto">

@@ -1,6 +1,6 @@
 import { env } from "@/config/env";
 import { serviceDb } from "@/core/db/client.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { laneOf, servedByV2 } from "@/core/tenant/directory";
 import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { trialExtension } from "@/core/plans/plans";
 import type { ModuleKey } from "@/core/modules/registry";
@@ -142,7 +142,15 @@ export async function runBulk(
     const t = byId.get(id);
     if (!t) return put(id, "—", "skipped", "клиент не найден");
     if (t.archived) return put(id, t.name, "skipped", "клиент в архиве");
-    if (!servedByV2(t)) return put(id, t.name, "skipped", "клиент на прежней платформе (v1)");
+    if (!servedByV2(t))
+      return put(
+        id,
+        t.name,
+        "skipped",
+        laneOf(t.settings.served_by) === "v4"
+          ? "магазин на v4: это действие его не трогает"
+          : "клиент на прежней платформе (v1)",
+      );
     if (deps.now() - startedAt > BULK_BUDGET_MS)
       return put(id, t.name, "deferred", "не хватило времени — повторите запуск");
     const a = input.action;

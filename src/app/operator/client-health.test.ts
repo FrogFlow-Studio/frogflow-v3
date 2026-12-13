@@ -74,6 +74,10 @@ describe("channelStates", () => {
       tone: "neutral",
       hint: "обслуживает v1",
     });
+    expect(channelStates(c({ servedBy: "v4" }))[0]).toMatchObject({
+      tone: "neutral",
+      hint: "обслуживает v4",
+    });
     expect(channelStates(c({ telegram: { connected: false, webhookOk: false } }))[0]).toMatchObject(
       { tone: "neutral", hint: "не подключён" },
     );

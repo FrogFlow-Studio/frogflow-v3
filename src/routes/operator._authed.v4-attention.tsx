@@ -9,6 +9,8 @@ import {
   channelLine,
   deliveryLine,
   healthLinks,
+  isMoneyCase,
+  MONEY_STAYS,
   preflightLine,
   silenceLine,
   unbookedLine,
@@ -38,7 +40,7 @@ function Look({ botId }: { botId: string }) {
   if (href)
     return (
       <Link to="/operator/clients/$botId" params={{ botId }}>
-        Карточка
+        Карточка оператора
       </Link>
     );
   return (
@@ -49,7 +51,7 @@ function Look({ botId }: { botId: string }) {
         void v4LookFn({ data: { botId } }).then((r) => setHref(r.href));
       }}
     >
-      Посмотреть глазами продавца
+      Записать в журнал и открыть карточку
     </button>
   );
 }
@@ -85,12 +87,18 @@ function V4AttentionPage() {
     );
   const name = (id: string) => view.names[id] ?? id.slice(0, 8);
   const buttons = caseButtons();
-  const signals: { key: string; line: string; botId: string; caseId?: string }[] = [
+  const signals: {
+    key: string;
+    line: string;
+    botId: string;
+    caseId?: string;
+    kind?: string | null;
+  }[] = [
     ...view.desk.unbooked.map((c) => ({
       key: `u-${c.id}`,
       line: unbookedLine(c.orderNo ?? null, name(c.botId), c.buyerName),
       botId: c.botId,
-      ...(c.kind === "payment_without_order" ? {} : { caseId: c.id }),
+      kind: c.kind,
     })),
     ...view.desk.silence.map((c) => ({
       key: `s-${c.id}`,
@@ -125,7 +133,7 @@ function V4AttentionPage() {
     <>
       <PageTitle
         title="Пульт"
-        subtitle="Светофор магазинов. Сигналы внимания здесь, второго списка нет"
+        subtitle="Сигналы — сверху. Денежное дело кнопкой «Закрыть» не гасится. Ниже — открытые дела светофора со ссылкой на магазин."
       />
       <div className="mb-4">
         <V4OperatorAssistantBox />
@@ -141,7 +149,11 @@ function V4AttentionPage() {
                 <Link to="/operator/clients/$botId" params={{ botId: signal.botId }}>
                   {buttons.openShop}
                 </Link>
-                {signal.caseId ? <CloseCase botId={signal.botId} caseId={signal.caseId} /> : null}
+                {isMoneyCase(signal.kind) ? (
+                  <span className="text-muted">{MONEY_STAYS}</span>
+                ) : signal.caseId ? (
+                  <CloseCase botId={signal.botId} caseId={signal.caseId} />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -165,6 +177,10 @@ function V4AttentionPage() {
                   <span>{c.title}</span>
                   {c.orderNo != null ? <span className="text-muted">№{c.orderNo}</span> : null}
                   <span className="text-muted">с {fmt(c.openedAt)}</span>
+                  <Link to="/operator/clients/$botId" params={{ botId: c.botId }}>
+                    {buttons.openShop}
+                  </Link>
+                  {isMoneyCase(c.kind) ? <span className="text-muted">{MONEY_STAYS}</span> : null}
                 </li>
               ))}
             </ul>
@@ -192,9 +208,11 @@ function V4AttentionPage() {
                     <tr key={s.botId}>
                       <td>
                         <Badge tone={TONE[s.light]}>{DOT[s.light]}</Badge>{" "}
-                        {s.light === "green"
-                          ? `${name(s.botId)}: всё хорошо`
-                          : `Что горит: ${name(s.botId)}`}
+                        {s.light === "red"
+                          ? `Что горит: ${name(s.botId)}`
+                          : s.light === "yellow"
+                            ? `${name(s.botId)}: жёлтый сигнал, это не «горит»`
+                            : `${name(s.botId)}: всё хорошо`}
                         <Look botId={s.botId} />
                         {check ? (
                           <div className="text-muted">

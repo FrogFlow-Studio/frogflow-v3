@@ -75,7 +75,11 @@ export function ApipayCard({ c }: { c: C }) {
       {!st ? (
         <p className="text-sm text-muted">{load.busy ? "Загружаю…" : "Нет данных."}</p>
       ) : !st.servedByV2 ? (
-        <p className="text-sm text-muted">Клиента обслуживает v1 — подключать рано.</p>
+        <p className="text-sm text-muted">
+          {c.servedBy === "v4"
+            ? "Магазин на v4: Kaspi через эту карточку не подключается."
+            : "Клиента обслуживает v1 — подключать рано."}
+        </p>
       ) : !st.partner ? (
         <p className="text-sm text-muted">
           Партнёрский ключ ApiPay не задан: раздел «Настройки» → «ApiPay (Kaspi)».

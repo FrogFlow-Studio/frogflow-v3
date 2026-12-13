@@ -40,7 +40,7 @@ function V4MovePage() {
     <>
       <PageTitle
         title="Переезд"
-        subtitle="Подготовка копирует магазин в v4 и проверяет его. Магазин остаётся на v3."
+        subtitle="«Подготовить» копирует каталог и покупателей в схему v4. Флаг не пишется. Кнопок переключения нет."
       />
       {!view.switchOn && (
         <Card title="Переключение">
@@ -102,7 +102,7 @@ function V4MovePage() {
           {doSwitch.error ? <ErrorBox error={doSwitch.error} /> : null}
         </Card>
       </div>
-      {result?.prepared && <PreparedView prepared={result.prepared} />}
+      {result?.prepared && <PreparedView prepared={result.prepared} switchOn={view.switchOn} />}
       {result?.switched && (
         <div className="mt-4">
           <Card title="Переключение">
@@ -118,7 +118,7 @@ function V4MovePage() {
   );
 }
 
-function PreparedView({ prepared }: { prepared: Prepared }) {
+function PreparedView({ prepared, switchOn }: { prepared: Prepared; switchOn: boolean }) {
   if (!prepared.ok)
     return (
       <div className="mt-4">
@@ -130,10 +130,28 @@ function PreparedView({ prepared }: { prepared: Prepared }) {
   const r = prepared.report;
   return (
     <div className="mt-4">
-      <Card title={r.ready ? "Отчёт: магазин готов к переключению" : "Отчёт: переключать рано"}>
+      <Card
+        title={
+          switchOn
+            ? r.ready
+              ? "Отчёт: магазин готов к переключению"
+              : "Отчёт: переключать рано"
+            : "Отчёт: копия в v4"
+        }
+      >
+        {!switchOn && (
+          <p className="text-sm">
+            «Подготовить» скопировало каталог и покупателей в схему v4. Флаг обслуживания не
+            написан. Кнопок переключения нет.
+          </p>
+        )}
         {r.blockers.length > 0 && (
           <>
-            <p className="text-sm font-medium">Мешает</p>
+            <p className="mt-2 text-sm font-medium">
+              {switchOn
+                ? "Мешает"
+                : "Замечено при копировании. Переключение выключено, флаг не написан."}
+            </p>
             <ul className="text-sm">
               {r.blockers.map((b) => (
                 <li key={b}>{b}</li>

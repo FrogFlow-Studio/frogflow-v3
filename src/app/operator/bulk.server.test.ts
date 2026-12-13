@@ -115,6 +115,19 @@ describe("массовые действия оператора: границы",
     expect(r.results.find((x) => x.botId === "v1")?.note).toContain("v1");
   });
 
+  it("магазин v4 пропускается как v4 и не подписывается прежней платформой", async () => {
+    const r = await runBulk(
+      input({ botIds: ["v4shop"], confirmCount: "1" }),
+      deps({
+        tenants: async () => [tenant("v4shop", { settings: { served_by: "v4" } })],
+      }),
+    );
+    expect(by(r)).toEqual({ v4shop: "skipped" });
+    expect(r.results[0]!.note).toContain("v4");
+    expect(r.results[0]!.note).not.toContain("прежней");
+    expect(sent).toEqual([]);
+  });
+
   it("у каждого сделанного — запись для журнала клиента", async () => {
     await runBulk(input(), deps());
     expect(logged).toEqual([

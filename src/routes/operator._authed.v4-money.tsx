@@ -22,7 +22,10 @@ function V4MoneyPage() {
     );
   return (
     <>
-      <PageTitle title="Деньги платформы" subtitle="Валюты не складываются" />
+      <PageTitle
+        title="Деньги платформы"
+        subtitle="Книга платформы — подтверждённые счета v4 и выручка billing. Выручка магазина — книга sales. Это не продления и не MRR в тенге. Валюты не складываются."
+      />
       <Card title="Книга платформы">
         <p className="whitespace-pre-line text-sm">{view.billing}</p>
       </Card>

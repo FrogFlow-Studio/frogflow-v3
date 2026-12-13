@@ -380,7 +380,9 @@ describe("вторник: пуск из вебхука", () => {
     expect(queue.state).toBe("ready");
     if (queue.state !== "ready") return;
     expect(queue.leads).toEqual([]);
-    expect(queue.stuck).toContain("seller_request");
-    expect(queue.stuck).toContain("channel_down");
+    expect(queue.stuck.map((c) => c.kind)).toEqual(
+      expect.arrayContaining(["seller_request", "channel_down"]),
+    );
+    expect(queue.stuck.every((c) => c.id && c.botId && c.title)).toBe(true);
   });
 });

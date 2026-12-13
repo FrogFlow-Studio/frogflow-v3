@@ -1,5 +1,7 @@
 import { closeCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
+import type { CaseKind } from "../core/cases/cases";
+import { attention, CASE_CARDS } from "./screens";
 
 /**
  * Стол оператора. Читает дела и две книги. «Оплачено» отсюда не пишется,
@@ -132,6 +134,29 @@ export function caseButtons(): { openShop: string; close: string } {
   return { openShop: "Открыть магазин", close: "Закрыть" };
 }
 
+/**
+ * Денежное дело со стола не закрывается: «Закрыть» иначе только гасит сигнал
+ * и не кладёт оплату в книгу. «Оплачено» отсюда не пишется.
+ */
+const MONEY_KINDS = new Set([
+  "underpaid",
+  "payment_on_closed",
+  "payment_unmatched",
+  "currency_mismatch",
+  "chargeback",
+  "payment_without_order",
+]);
+
+export function isMoneyCase(kind: string | null | undefined): boolean {
+  return kind != null && MONEY_KINDS.has(kind);
+}
+
+export const MONEY_STAYS = "Со стола не проводится";
+
+export function caseTitleRu(kind: string): string {
+  return CASE_CARDS[kind as CaseKind]?.title.ru ?? kind;
+}
+
 /** Здоровье кронов и вебхуков — из Внимания, когда канал красный. */
 export function healthLinks(channelRed: boolean): string[] {
   return channelRed ? ["/operator/health", "/operator/crons"] : [];
@@ -179,23 +204,39 @@ export function moneyBoard(input: {
   return {
     billing: [
       "Книга платформы",
-      `Продления ${input.confirmedInvoices}`,
-      `Счета ${input.confirmedInvoices}`,
+      `Подтверждённые счета ${input.confirmedInvoices}`,
       input.unpaidInvoices > 0
         ? `Неоплаченный счёт ${input.unpaidInvoices}`
         : "Неоплаченных счетов нет",
-      `Выручка платформы ${line("billing")}`,
+      `Выручка книги платформы ${line("billing")}`,
     ].join("\n"),
     sales: `Выручка магазина ${line("sales")}`,
   };
 }
 
+const LEAD_KINDS = new Set(["lead", "module_request"]);
+
 /** Лиды и заявки на модуль не стоят в одном списке с застрявшим магазином. */
 export function splitQueue(kinds: string[]): { leads: string[]; stuck: string[] } {
-  const lead = new Set(["lead", "module_request"]);
   return {
-    leads: kinds.filter((k) => lead.has(k)),
-    stuck: kinds.filter((k) => !lead.has(k)),
+    leads: kinds.filter((k) => LEAD_KINDS.has(k)),
+    stuck: kinds.filter((k) => !LEAD_KINDS.has(k)),
+  };
+}
+
+export type QueueCase = {
+  id: string;
+  botId: string;
+  shop: string;
+  kind: string;
+  title: string;
+};
+
+/** Те же два списка, но делами: магазин, вид и заголовок, не имя вида. */
+export function splitQueueCases(items: QueueCase[]): { leads: QueueCase[]; stuck: QueueCase[] } {
+  return {
+    leads: items.filter((i) => LEAD_KINDS.has(i.kind)),
+    stuck: items.filter((i) => !LEAD_KINDS.has(i.kind)),
   };
 }
 
@@ -214,6 +255,13 @@ export async function operatorPress(
     return { ok: true, href: `/operator/clients/${input.botId}`, wrotePaid: false };
   }
   if (!input.caseId) return { ok: false, href: null, wrotePaid: false };
+  const screen = await attention(db);
+  let kind: string | null = screen.cases.find((c) => c.id === input.caseId)?.kind ?? null;
+  if (!kind) {
+    const desk = await loadOperatorDesk(db);
+    kind = desk.unbooked.find((c) => c.id === input.caseId)?.kind ?? null;
+  }
+  if (isMoneyCase(kind)) return { ok: false, href: null, wrotePaid: false };
   const closed = await closeCase(db, {
     botId: input.botId,
     caseId: input.caseId,

@@ -53,7 +53,7 @@ export async function saveMarketplaceListing(
   if (!servedByV2(ctx.tenant)) {
     throw new UserError(
       "err.marketplace.oldPlatform",
-      "Площадка доступна магазинам на новой платформе.",
+      "Площадка открыта магазинам на v2. Магазин на v4 или на прежней платформе на площадку не ставится.",
     );
   }
   const category = label(input.category);
@@ -104,7 +104,7 @@ export async function setMarketplaceApproved(
   if (!servedByV2(t)) {
     throw new UserError(
       "err.marketplace.oldPlatform",
-      "Площадка доступна магазинам на новой платформе.",
+      "Площадка открыта магазинам на v2. Магазин на v4 или на прежней платформе на площадку не ставится.",
     );
   }
   await patchTenantSettings(botId, {

@@ -10,6 +10,7 @@ vi.mock("@/core/tenant/resolve.server", () => ({
 }));
 vi.mock("@/core/tenant/directory", () => ({
   servedByV2: (t: { settings: { served_by?: string } }) => t.settings.served_by === "v2",
+  servedByV4: (t: { settings: { served_by?: string } }) => t.settings.served_by === "v4",
 }));
 vi.mock("@/core/settings/settings", () => ({
   setSetting: vi.fn(async (_ctx: unknown, k: string, v: string) => {
@@ -45,7 +46,13 @@ describe("курс Продамуса из карточки клиента", () 
 
   it("клиента v1 не трогает", async () => {
     tenant.settings.served_by = "v1";
-    await expect(setProdamusRate("b1", "3.5", "yakov")).rejects.toThrow();
+    await expect(setProdamusRate("b1", "3.5", "yakov")).rejects.toThrow(/v1/);
+    expect(saved.prodamus_rate).toBeUndefined();
+  });
+
+  it("магазин v4 не подписывается как v1 и курс не пишется", async () => {
+    tenant.settings.served_by = "v4";
+    await expect(setProdamusRate("b1", "3.5", "yakov")).rejects.toThrow(/v4/);
     expect(saved.prodamus_rate).toBeUndefined();
   });
 });

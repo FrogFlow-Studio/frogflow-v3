@@ -33,14 +33,21 @@ export function burningAnswer(rows: ConsoleLine[]): { text: string; wrotePaid: f
   };
 }
 
+/** Пример в поле помощника. Пока модель на стоянке, он идёт тем же путём, что «что горит». */
+export const BURNING_EXAMPLE = "что горит у магазинов?";
+
 export function isBurningQuestion(text: string): boolean {
-  return text.trim().toLowerCase().replace(/[?!.]/g, "") === "что горит";
+  const n = text.trim().toLowerCase().replace(/[?!.]/g, "").replace(/\s+/g, " ");
+  return n === "что горит" || n === "что горит у магазинов";
 }
 
 export const MOVE_OFF =
   "Перевод выключен: подготовка копирует магазин в v4, флаг обслуживания отсюда не пишется.";
 
-/** Чтение глазами продавца: строка в журнале, заказа и настройки нет, флаг тот же. */
+/**
+ * Строка в журнале помощника и ссылка на карточку оператора.
+ * Админку продавца не открывает: заказа и настройки нет, флаг тот же.
+ */
 export async function lookAsSeller(
   db: V4Db,
   input: { botId: string; by: string },
@@ -49,7 +56,7 @@ export async function lookAsSeller(
     p_bot_id: input.botId,
     p_actor: input.by,
     p_channel: "operator",
-    p_request: "посмотреть глазами продавца",
+    p_request: "записать в журнал и открыть карточку оператора",
     p_action: "look_as_seller",
     p_input: {},
     p_result: "ok",

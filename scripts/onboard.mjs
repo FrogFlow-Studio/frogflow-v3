@@ -9,7 +9,7 @@
  * Откат на v1:   --bot-id <uuid> --serve v1   (затем снять паузу с проекта Vercel клиента в v1)
  *
  * Перевод на v2 идёт через предполётную проверку: при блокирующих пунктах
- * ответ 409 со списком, клиент остаётся на v1. --force — перевести всё равно.
+ * ответ 409 со списком, клиент остаётся на v1. --force флаг не пишет.
  */
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -28,6 +28,11 @@ if (!APP_URL || !OPERATOR_USERNAME || !OPERATOR_PASSWORD) {
   process.exit(1);
 }
 
+if (args.includes("--force")) {
+  console.error("force флаг не пишет: предполёт не пропускается, запись не делается.");
+  process.exit(1);
+}
+
 const body = {
   bot_id: opt("--bot-id"),
   bot_name: opt("--name"),
@@ -38,7 +43,6 @@ const body = {
   hosts: list("--hosts"),
   zernio_account_ids: list("--zernio"),
   served_by: opt("--serve"),
-  force: args.includes("--force") ? true : undefined,
 };
 for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
 

@@ -16,7 +16,8 @@ export const ru = {
     "Оператор платформы скрыл магазин с площадки. Остальное работает.",
   "settings.market.reason": "Причина: {reason}",
   "settings.market.ownerOnly": "Согласие меняет владелец магазина.",
-  "err.marketplace.oldPlatform": "Площадка доступна магазинам на новой платформе.",
+  "err.marketplace.oldPlatform":
+    "Площадка открыта магазинам на v2. Магазин на v4 или на прежней платформе на площадку не ставится.",
   "settings.market.state.visible": "Включено и одобрено: магазин показывается на площадке.",
   "settings.market.state.pending":
     "Согласие дано, ждём одобрения оператора: пока магазина на площадке нет.",
@@ -42,7 +43,8 @@ export const kk: SectionDict<typeof ru> = {
     "Платформа операторы дүкенді алаңнан жасырды. Қалғаны жұмыс істейді.",
   "settings.market.reason": "Себебі: {reason}",
   "settings.market.ownerOnly": "Келісімді дүкен иесі өзгертеді.",
-  "err.marketplace.oldPlatform": "Алаң жаңа платформадағы дүкендерге қолжетімді.",
+  "err.marketplace.oldPlatform":
+    "Алаң v2 қызметіндегі дүкендерге ашық. v4 немесе бұрынғы платформадағы дүкен алаңға қойылмайды.",
   "settings.market.state.visible": "Қосулы және мақұлданған: дүкен алаңда көрсетіледі.",
   "settings.market.state.pending":
     "Келісім берілді, оператор мақұлдауын күтеміз: әзірге дүкен алаңда жоқ.",
@@ -68,7 +70,8 @@ export const en: SectionDict<typeof ru> = {
     "The platform operator has hidden the shop from the marketplace. Everything else works.",
   "settings.market.reason": "Reason: {reason}",
   "settings.market.ownerOnly": "Only the shop owner can change the consent.",
-  "err.marketplace.oldPlatform": "The marketplace is available to shops on the new platform.",
+  "err.marketplace.oldPlatform":
+    "The marketplace is open to shops on v2. A shop on v4 or on the previous platform is not listed.",
   "settings.market.state.visible": "On and approved: the shop is shown on the marketplace.",
   "settings.market.state.pending":
     "Consent given, waiting for operator approval: the shop is not on the marketplace yet.",
@@ -94,7 +97,8 @@ export const uz: SectionDict<typeof ru> = {
     "Platforma operatori do‘konni maydonchadan yashirdi. Qolgani ishlaydi.",
   "settings.market.reason": "Sababi: {reason}",
   "settings.market.ownerOnly": "Rozilikni do‘kon egasi o‘zgartiradi.",
-  "err.marketplace.oldPlatform": "Maydoncha yangi platformadagi do‘konlarga ochiq.",
+  "err.marketplace.oldPlatform":
+    "Maydoncha v2 xizmatidagi do‘konlarga ochiq. v4 yoki avvalgi platformadagi do‘kon maydonchaga qo‘yilmaydi.",
   "settings.market.state.visible": "Yoqilgan va tasdiqlangan: do‘kon maydonchada ko‘rsatiladi.",
   "settings.market.state.pending":
     "Rozilik berilgan, operator tasdig‘i kutilmoqda: hozircha do‘kon maydonchada yo‘q.",

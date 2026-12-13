@@ -66,7 +66,7 @@ function BulkPage() {
     <>
       <PageTitle
         title="Массовые действия"
-        subtitle="Выберите клиентов фильтром, затем действие. Клиенты на прежней платформе (v1) пропускаются, каждое действие пишется в журнал клиента."
+        subtitle="Выберите клиентов фильтром, затем действие. Клиенты на v1 пропускаются. Магазин на v4 тоже не трогается и не подписывается как v1. Флаг этот адрес не пишет. Каждое действие пишется в журнал клиента."
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="1. Кого выбрать">
@@ -85,7 +85,7 @@ function BulkPage() {
               onChange={(e) => setServed(e.target.value as "v2" | "all")}
             >
               <option value="v2">Только на v2</option>
-              <option value="all">Все (v1 будут пропущены)</option>
+              <option value="all">Все (v1 и v4 будут пропущены)</option>
             </select>
             <select
               className="input"

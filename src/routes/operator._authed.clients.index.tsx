@@ -9,6 +9,7 @@ import {
 } from "@/app/operator/client-health";
 import { StatusBadge, SubscriptionBadge } from "@/app/operator/client-badges";
 import { Badge, Empty, PageTitle } from "@/app/ui";
+import { operatorPlatformLabel } from "@/core/tenant/directory";
 
 const VIEWS = ["all", "problem", "quiet", "payment"] as const;
 type View = (typeof VIEWS)[number];
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/operator/_authed/clients/")({
     status: ["active", "paused", "suspended"].includes(String(s.status))
       ? String(s.status)
       : undefined,
-    served: ["v1", "v2"].includes(String(s.served)) ? String(s.served) : undefined,
+    served: ["v1", "v2", "v4"].includes(String(s.served)) ? String(s.served) : undefined,
   }),
   loader: () => listClientsFn(),
   component: ClientDirectory,
@@ -43,7 +44,12 @@ function ClientDirectory() {
       matchView(c, view) &&
       (!q || [c.name, c.slug, c.appUrl].some((v) => v?.toLocaleLowerCase("ru").includes(q))) &&
       (!search.status || c.status === search.status) &&
-      (!search.served || (search.served === "v2" ? c.servedBy === "v2" : c.servedBy !== "v2")),
+      (!search.served ||
+        (search.served === "v4"
+          ? c.servedBy === "v4"
+          : search.served === "v2"
+            ? c.servedBy === "v2"
+            : c.servedBy !== "v2" && c.servedBy !== "v4")),
   );
   return (
     <div className="operator-directory">
@@ -120,8 +126,9 @@ function ClientDirectory() {
           }
         >
           <option value="">Все платформы</option>
-          <option value="v2">Текущая платформа</option>
-          <option value="v1">Прежняя платформа</option>
+          <option value="v2">v2 — этот деплой</option>
+          <option value="v4">v4</option>
+          <option value="v1">v1 — прежняя</option>
         </select>
         <span>
           {shown.length} из {clients.length}
@@ -179,7 +186,8 @@ function ClientDirectory() {
                         {c.name}
                       </Link>
                       <div className="text-xs text-muted">{c.verticalTitle}</div>
-                      <StatusBadge status={c.status} />
+                      <StatusBadge status={c.status} />{" "}
+                      <Badge>{operatorPlatformLabel(c.servedBy)}</Badge>
                     </td>
                     <td className="whitespace-nowrap">{planLabel(c.plan)}</td>
                     <td>

@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4OperatorAssistantFn } from "@/app/operator/v4-assistant.functions";
 import { Card } from "@/app/ui";
+import { BURNING_EXAMPLE } from "@/v4/screens/console";
 
 type Turn = { who: "me" | "ai"; text: string; failed?: boolean };
 
@@ -69,7 +70,7 @@ export function V4OperatorAssistantBox() {
         <input
           className="input flex-1"
           aria-label="Вопрос помощнику"
-          placeholder="Например: что горит у магазинов?"
+          placeholder={`Например: ${BURNING_EXAMPLE}`}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

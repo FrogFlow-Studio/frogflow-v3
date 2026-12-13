@@ -72,12 +72,13 @@ describe("флаг магазина v4 вручную не меняется (24.
     expect(tenants[0]!.settings.served_by).toBe("v4");
   });
 
-  it("массовый переезд пропускает магазин v4 с ошибкой, остальных переводит", async () => {
+  it("массовый адрес флаг не пишет ни у v4, ни у v1", async () => {
     const r = await setServedByBulk(["v4shop", "v1shop"], "op");
     expect(r[0]).toMatchObject({ id: "v4shop", ok: false });
-    expect(r[1]).toMatchObject({ id: "v1shop", ok: true });
+    expect(r[1]).toMatchObject({ id: "v1shop", ok: false });
+    expect(patches).toEqual([]);
     expect(tenants[0]!.settings.served_by).toBe("v4");
-    expect(tenants[1]!.settings.served_by).toBe("v2");
+    expect(tenants[1]!.settings.served_by).not.toBe("v2");
   });
 
   it("кандидаты на переезд v1 → v2 — без магазинов v4", async () => {
@@ -88,6 +89,8 @@ describe("флаг магазина v4 вручную не меняется (24.
   it("API оператора проверяет то же правило до записи", () => {
     const src = readFileSync("src/routes/api/operator/bots.ts", "utf8");
     expect(src).toContain("manualServedByRefused(prevServedBy)");
+    expect(src).toContain("force флаг не пишет");
+    expect(src.indexOf("input.force")).toBeLessThan(src.indexOf('db.from("bots").update(patch)'));
     expect(src.indexOf("manualServedByRefused(prevServedBy)")).toBeLessThan(
       src.indexOf('db.from("bots").update(patch)'),
     );

@@ -7,8 +7,10 @@ import {
   loadOperatorDesk,
   moneyBoard,
   operatorPress,
-  splitQueue,
+  caseTitleRu,
+  splitQueueCases,
   type OperatorDesk,
+  type QueueCase,
 } from "@/v4/screens/operator-desk";
 import { attention, type AttentionScreen } from "@/v4/screens/screens";
 
@@ -91,13 +93,33 @@ export async function loadV4AttentionLite(
 
 const QUEUE_QUIET = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
 
-/** Два списка открытых дел. Лиды и заявки на модуль отдельно, остальное — застрявшее. */
+/**
+ * Два списка открытых дел: магазин, вид, заголовок и ссылка на карточку.
+ * Имена — из справочника, если его передали. Лиды и заявки на модуль отдельно.
+ */
 export async function loadV4Queue(
   db: V4Db = postgrestV4Db(serviceDb()),
-): Promise<{ state: "not_connected" } | { state: "ready"; leads: string[]; stuck: string[] }> {
+  names: () => Promise<Array<{ id: string; name: string }>> = async () => [],
+): Promise<
+  { state: "not_connected" } | { state: "ready"; leads: QueueCase[]; stuck: QueueCase[] }
+> {
   try {
-    const rows = await db.call("open_case_kinds", {});
-    const split = splitQueue(rows.map((r) => String(r.kind ?? "")));
+    const rows = await db.call("open_cases", {});
+    const ids = new Set(rows.map((r) => String(r.bot_id ?? "")));
+    const byId: Record<string, string> = {};
+    if (ids.size) for (const t of await names()) if (ids.has(t.id)) byId[t.id] = t.name;
+    const items: QueueCase[] = rows.map((r) => {
+      const botId = String(r.bot_id ?? "");
+      const kind = String(r.kind ?? "");
+      return {
+        id: String(r.id ?? ""),
+        botId,
+        shop: byId[botId] ?? botId.slice(0, 8),
+        kind,
+        title: caseTitleRu(kind),
+      };
+    });
+    const split = splitQueueCases(items);
     return { state: "ready", leads: split.leads, stuck: split.stuck };
   } catch (e) {
     if (e instanceof Error && QUEUE_QUIET.test(e.message)) return { state: "not_connected" };

@@ -10,7 +10,11 @@ export const v4MoneyFn = createServerFn({ method: "GET" }).handler(async () => {
 /** Открытые дела v4 двумя списками. served_by не пишет. */
 export const v4QueueFn = createServerFn({ method: "GET" }).handler(async () => {
   await (await import("@/app/auth/guards.server")).requireOperator();
-  return (await import("./v4-attention.server")).loadV4Queue();
+  const { loadV4Queue } = await import("./v4-attention.server");
+  const { tenantDirectory } = await import("@/core/tenant/resolve.server");
+  const { postgrestV4Db } = await import("@/v4/core/db");
+  const { serviceDb } = await import("@/core/db/client.server");
+  return loadV4Queue(postgrestV4Db(serviceDb()), tenantDirectory);
 });
 
 /** «Внимание (v4)»: чтение. Начинается с requireOperator(): маршрутный гейт — только UX. */
