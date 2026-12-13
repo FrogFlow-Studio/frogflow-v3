@@ -559,6 +559,19 @@ export async function basketTurn(
   return shown;
 }
 
+/**
+ * Корзина с сайта (154): позиции, которые бот забрал по ссылке ?start=wc_<токен>,
+ * одним предложением с итогом и «Купить», как «Корзина (N)».
+ */
+export async function handoffBasket(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  productIds: string[],
+): Promise<ShopTurnResult> {
+  if (productIds.length === 0) return catalog(db, input.botId, input.channel, input.memory);
+  return offerOf(db, input, input.memory, productIds);
+}
+
 /** Одно предложение на эти товары: карточка корзины с итогом. */
 async function offerOf(
   db: V4Db,

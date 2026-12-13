@@ -208,3 +208,48 @@ describe("заказ из Mini App", () => {
     expect((await readCart(db(), A, b)).lines).toEqual([]);
   });
 });
+
+/**
+ * Корзина с сайта магазина v4 (154): сайт кладёт позиции под одноразовый токен,
+ * бот по ?start=wc_<токен> забирает их один раз и показывает корзину с «Купить».
+ */
+describe("корзина с сайта → бот v4", () => {
+  const TOKEN = "0123456789abcdef0123456789abcdef";
+  it("ссылка открывает корзину с итогом; второй раз — обычный каталог", async () => {
+    const { sha256 } = await import("../core/access/access");
+    await db().call("create_cart_handoff", {
+      p_bot_id: A,
+      p_token_sha256: sha256(TOKEN),
+      p_items: [
+        { product_id: ids.a, product_variant_id: null, quantity: 1 },
+        { product_id: ids.b, product_variant_id: null, quantity: 1 },
+      ],
+    });
+    const c = chat("880201");
+    await c.tap({ kind: "start", payload: `wc_${TOKEN}` });
+    const card = c.last();
+    expect(card.text).toContain("Гайд");
+    expect(card.text).toContain("Чек-лист");
+    expect(card.text).toMatch(/5\s?000/);
+    const other = chat("880202");
+    await other.tap({ kind: "start", payload: `wc_${TOKEN}` });
+    // Уже забранная ссылка — обычный каталог, а не та же корзина.
+    expect(other.last().text).toMatch(/^1\/1\n/);
+    const claimed = await pg.query<{ n: number }>(
+      "select count(*)::int as n from v4.cart_handoffs where claimed_at is not null",
+    );
+    expect(claimed.rows[0]!.n).toBe(1);
+  });
+
+  it("позиции → id: вариант важнее товара, штуки до 5, битое отбрасывается", async () => {
+    const { handoffIds } = await import("./turn/entry");
+    const v = "0f0f0f0f-0000-4000-8000-000000000001";
+    expect(
+      handoffIds([
+        { product_id: ids.a, quantity: 2 },
+        { product_id: ids.c, product_variant_id: v, quantity: 99 },
+        { product_id: "x" },
+      ]),
+    ).toEqual([ids.a, ids.a, v, v, v, v, v]);
+  });
+});

@@ -45,6 +45,20 @@ export async function createHandoff(
   const username = ctx.tenant.settings.telegram?.username;
   if (!username || items.length === 0) return null;
   const token = randomBytes(16).toString("hex");
+  // Магазин на v4: позиции ждут бота v4 в v4.cart_handoffs (154), в базе — sha256 токена.
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (servedByV4(ctx.tenant)) {
+    const [{ postgrestV4Db }, { sha256 }] = await Promise.all([
+      import("@/v4/core/db"),
+      import("@/v4/core/access/access"),
+    ]);
+    await postgrestV4Db(ctx.db).call("create_cart_handoff", {
+      p_bot_id: ctx.tenant.id,
+      p_token_sha256: sha256(token),
+      p_items: items,
+    });
+    return { token, url: `https://t.me/${username}?start=${HANDOFF_PREFIX}${token}` };
+  }
   const { error } = await serviceDb()
     .from("web_cart_handoffs")
     .insert({

@@ -118,6 +118,55 @@ returns jsonb language sql stable security invoker set search_path = v4, pg_temp
   from v4.shops s where s.bot_id = p_bot_id
 $$;
 
+-- Корзина с сайта → бот v4 (как web_cart_handoffs v3): сайт кладёт позиции под
+-- одноразовый токен (в базе только sha256), покупатель открывает
+-- t.me/<бот>?start=wc_<токен>, бот забирает позиции один раз и показывает корзину.
+create table if not exists v4.cart_handoffs (
+  token_sha256 text primary key check (token_sha256 ~ '^[0-9a-f]{64}$'),
+  bot_id uuid not null references v4.shops (bot_id),
+  items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) between 1 and 40),
+  expires_at timestamptz not null,
+  claimed_at timestamptz,
+  claimed_by uuid,
+  created_at timestamptz not null default now()
+);
+create index if not exists cart_handoffs_expires on v4.cart_handoffs (expires_at);
+alter table v4.cart_handoffs enable row level security;
+drop policy if exists tenant_isolation on v4.cart_handoffs;
+create policy tenant_isolation on v4.cart_handoffs for all to tenant_bot
+  using (bot_id = v4.current_bot_id()) with check (bot_id = v4.current_bot_id());
+revoke all on v4.cart_handoffs from public, anon, authenticated, tenant_bot;
+grant select on v4.cart_handoffs to service_role, tenant_bot;
+
+create or replace function v4.create_cart_handoff(p_bot_id uuid, p_token_sha256 text, p_items jsonb)
+returns boolean language plpgsql security definer set search_path = v4, pg_temp as $$
+begin
+  if v4.current_bot_id() <> p_bot_id then raise exception 'v4:foreign_bot'; end if;
+  insert into v4.cart_handoffs (token_sha256, bot_id, items, expires_at)
+  values (p_token_sha256, p_bot_id, p_items, now() + interval '24 hours');
+  return true;
+end $$;
+
+-- Забрать позиции один раз: условная отметка, выигравший получает items. Чужой,
+-- старый или уже забранный токен — null.
+create or replace function v4.claim_cart_handoff(p_bot_id uuid, p_token_sha256 text, p_buyer_id uuid)
+returns jsonb language plpgsql security definer set search_path = v4, pg_temp as $$
+declare
+  got jsonb;
+begin
+  if v4.current_bot_id() <> p_bot_id then raise exception 'v4:foreign_bot'; end if;
+  update v4.cart_handoffs set claimed_at = now(), claimed_by = p_buyer_id
+   where token_sha256 = p_token_sha256 and bot_id = p_bot_id
+     and claimed_at is null and expires_at > now()
+  returning items into got;
+  return got;
+end $$;
+
+revoke all on function v4.create_cart_handoff(uuid, text, jsonb) from public, anon, authenticated;
+revoke all on function v4.claim_cart_handoff(uuid, text, uuid) from public, anon, authenticated;
+grant execute on function v4.create_cart_handoff(uuid, text, jsonb) to service_role, tenant_bot;
+grant execute on function v4.claim_cart_handoff(uuid, text, uuid) to service_role, tenant_bot;
+
 revoke all on function v4.buyer_page(uuid, uuid) from public, anon, authenticated;
 grant execute on function v4.buyer_page(uuid, uuid) to service_role, tenant_bot;
 revoke all on function v4.store_extras(uuid) from public, anon, authenticated;

@@ -3,7 +3,7 @@
  */
 
 import { CATALOG, WORD_TEXTS } from "../buyer-texts";
-import { issueCabinetLink } from "../../core/access/access";
+import { issueCabinetLink, sha256 } from "../../core/access/access";
 import type { V4Db } from "../../core/db";
 import { enterGiveaway, giveawayFromStart, publicGiveaway } from "../../core/giveaways";
 import { blockedButton, blockedText, buyerIsBlocked } from "../../seller/milestone";
@@ -30,7 +30,7 @@ import {
   type ShopTurnInput,
 } from "./memory";
 import { spokenLang, quiet, show, buyerOf, cardLang, referralPercent } from "./common";
-import { openProduct } from "./catalog";
+import { handoffBasket, openProduct } from "./catalog";
 
 /** Уроки ученика в чате (069). */
 function lessonsOf(db: V4Db, botId: string, buyerId: string): Promise<BuyerLesson[]> {
@@ -166,9 +166,38 @@ export async function startPayload(
       buttons: [],
     });
   }
+  // Корзина с сайта (154): позиции под одноразовым токеном, забираются один раз.
+  const handoff = /^wc_([0-9a-f]{32})$/.exec(input.payload);
+  if (handoff) {
+    const rows = await db.call("claim_cart_handoff", {
+      p_bot_id: input.botId,
+      p_token_sha256: sha256(handoff[1]!),
+      p_buyer_id: buyerId,
+    });
+    const items = rows[0]?.claim_cart_handoff;
+    // Чужая, старая или уже забранная ссылка — обычный /start с каталогом.
+    if (!Array.isArray(items)) return null;
+    return handoffBasket(db, input, handoffIds(items));
+  }
   const product = /^p_([0-9a-f-]{36})$/i.exec(input.payload);
   if (product) return openProduct(db, { ...input, productId: product[1]!.toLowerCase() });
   return null;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Позиции корзины сайта → id товаров (вариант, если выбран), по штуке на единицу, до 40. */
+export function handoffIds(items: unknown[]): string[] {
+  const out: string[] = [];
+  for (const raw of items) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const id = typeof r.product_variant_id === "string" ? r.product_variant_id : r.product_id;
+    if (typeof id !== "string" || !UUID_RE.test(id)) continue;
+    const q = Math.max(1, Math.min(5, Math.floor(Number(r.quantity) || 1)));
+    for (let i = 0; i < q && out.length < 40; i++) out.push(id.toLowerCase());
+  }
+  return out;
 }
 
 /**

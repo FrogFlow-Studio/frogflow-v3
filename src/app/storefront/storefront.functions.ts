@@ -226,6 +226,9 @@ export const miniAppCheckoutFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await shopCtx(data.slug, "mini_app");
+    // Магазин на v4 оформляет в корзине Mini App (shopOrderFn): корзину v3 ему не пишем.
+    if (laneOf(ctx.tenant.settings.served_by) === "v4")
+      throw shownError((await shopT(ctx))("error.orderUnavailable"));
     const { validateInitData } = await import("@/core/storefront/init-data");
     const v = validateInitData(data.initData, ctx.secrets.telegramToken());
     if (!v.ok)
