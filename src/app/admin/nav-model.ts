@@ -416,7 +416,8 @@ export function v4PageOf(
   if (under("/admin/reviews")) return "/admin/v4-reviews";
   if (under("/admin/broadcasts")) return "/admin/v4-growth";
   if (under("/admin/customers")) return "/admin/v4-buyers";
-  if (under("/admin/chat") || under("/admin/tickets")) return "/admin/v4-talks";
+  if (under("/admin/tickets")) return "/admin/v4-tickets";
+  if (under("/admin/chat")) return "/admin/v4-talks";
   if (
     ["/admin/products", "/admin/categories", "/admin/collections", "/admin/warehouse"].some(under)
   )
@@ -468,6 +469,11 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
     to: "/admin/v4-giveaways",
     label: "nav.giveaways",
   };
+  // Обращения (127) — модуль helpdesk.
+  const tickets: NavItem | false = shop.modules.helpdesk === true && {
+    to: "/admin/v4-tickets",
+    label: "nav.tickets",
+  };
   // Оценки покупателей (124) — модуль review_request.
   const reviews: NavItem | false = shop.modules.review_request === true && {
     to: "/admin/v4-reviews",
@@ -501,7 +507,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
       overview: today,
       groups: [
         { id: "v4-today", label: "nav.today", items: [today] },
-        { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
+        { id: "v4-talks", label: "nav.v4Talks", items: compact<NavItem>([talks, tickets]) },
         { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
         {
           id: "v4-growth",
@@ -522,7 +528,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
     overview: today,
     groups: [
       { id: "v4-today", label: "nav.today", items: [today] },
-      { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
+      { id: "v4-talks", label: "nav.v4Talks", items: compact<NavItem>([talks, tickets]) },
       { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
       { id: "v4-catalog", label: "nav.v4Catalog", items: compact<NavItem>([catalog, reviews]) },
       { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },

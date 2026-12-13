@@ -5,6 +5,8 @@
  */
 
 import { textTurn } from "./turn/text";
+import { parseTicketRate, rateTicket } from "../core/tickets";
+import { withTicketNo } from "./turn/ticket";
 import { quizTurn } from "./quiz-chat";
 import { parseRateData, saveReview } from "../core/reviews";
 import { openCase } from "../core/cases/cases";
@@ -223,6 +225,20 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     const head = await offerHead(db, input, memory);
     return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
   }
+  if (data.startsWith("trate:")) {
+    // Оценка закрытого обращения (127): один раз, только своего.
+    const rate = parseTicketRate(data);
+    const saved = rate
+      ? await rateTicket(db, {
+          botId: input.botId,
+          buyerId: await buyerOf(db, input),
+          ticketId: rate.ticketId,
+          rating: rate.rating,
+        })
+      : false;
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, saved ? "rated" : undefined);
+  }
   if (data.startsWith("rate:")) {
     // Оценка из просьбы (124): одна на покупателя и товар, только по выданному заказу.
     const rate = parseRateData(data);
@@ -343,11 +359,15 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     );
   }
   if (data === "human") {
-    await buyerOf(db, input);
+    const buyerId = await buyerOf(db, input);
     await rememberHuman(db, input.botId, memory);
-    if (memory.orderId)
-      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
-    return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+    const shown = memory.orderId
+      ? await orderFace(db, input.botId, input.channel, memory, input.shop.modules)
+      : show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+    // Обращение (127): номер покупателю, если модуль helpdesk включён.
+    return moduleOn(input.shop.modules, "helpdesk")
+      ? withTicketNo(db, input.botId, buyerId, memory, shown)
+      : shown;
   }
   if (data.startsWith("offer:")) {
     const peek = await peekOffer(db, {

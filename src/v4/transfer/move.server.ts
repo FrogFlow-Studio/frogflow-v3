@@ -103,6 +103,7 @@ export async function prepareMove(
   // Возвратные продажи (125) — только магазину с модулем.
   if (d.ctx.tenant.modules?.winback !== true) delete shop.winback;
   if (d.ctx.tenant.modules?.quiz !== true) delete shop.quiz;
+  if (d.ctx.tenant.modules?.helpdesk !== true) delete shop.tickets;
   // Срок просьбы оценить (124) — как в v3 (1–30, по умолчанию 3), если модуль включён.
   if (d.ctx.tenant.modules?.review_request === true)
     shop.reviewAskDays = reviewAskDaysOf(d.ctx.tenant.settings.review_ask_days);

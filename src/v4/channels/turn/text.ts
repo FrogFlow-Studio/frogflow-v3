@@ -6,6 +6,7 @@
  */
 
 import { REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { withTicketNo } from "./ticket";
 import { isQuizWord, quizTurn } from "../quiz-chat";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
@@ -128,13 +129,16 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
     "human",
     async (t) => {
       if (!isHumanCallWord(t.text)) return null;
-      await buyerOf(t.db, t.input);
+      const buyerId = await buyerOf(t.db, t.input);
       await rememberHuman(t.db, t.input.botId, t.memory);
-      return show(t.input.channel, t.memory, {
+      const shown = show(t.input.channel, t.memory, {
         screen: "catalog",
         text: HUMAN_REPLY[langKey(t.memory)],
         buttons: [],
       });
+      return moduleOn(mods(t), "helpdesk")
+        ? withTicketNo(t.db, t.input.botId, buyerId, t.memory, shown)
+        : shown;
     },
   ],
   [

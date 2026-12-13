@@ -1,0 +1,78 @@
+import type { SellerLang } from "../screens";
+
+/** Страница «Обращения» (127): строки панели v4 на 4 языках. */
+export const TICKETS = {
+  tkTitle: {
+    ru: "Обращения (v4)",
+    kk: "Өтініштер (v4)",
+    en: "Requests (v4)",
+    uz: "Murojaatlar (v4)",
+  },
+  tkSubtitle: {
+    ru: "Каждая передача продавцу — кнопка «Позвать человека» или передача от бота — становится обращением с номером. Отвечайте в «Разговорах», здесь — статус, ответственный и история. После закрытия покупатель оценивает помощь от 1 до 5.",
+    kk: "Сатушыға әр беру — «Адамды шақыру» түймесі немесе боттан беру — нөмірі бар өтінішке айналады. «Әңгімелерде» жауап беріңіз, мұнда — мәртебе, жауапты және тарих. Жабылғаннан кейін сатып алушы көмекті 1-ден 5-ке дейін бағалайды.",
+    en: "Every handover to the seller — the “Call a person” button or a handover from the bot — becomes a numbered request. Reply in “Conversations”; here you set status, assignee and see history. After closing, the buyer rates the help from 1 to 5.",
+    uz: "Sotuvchiga har bir topshirish — «Odamni chaqirish» tugmasi yoki botdan topshirish — raqamli murojaatga aylanadi. «Suhbatlar»da javob bering, bu yerda — holat, mas'ul va tarix. Yopilgandan keyin xaridor yordamni 1 dan 5 gacha baholaydi.",
+  },
+  tkOpen: { ru: "Открыто", kk: "Ашық", en: "Open", uz: "Ochiq" },
+  tkWaiting: {
+    ru: "Ждём покупателя",
+    kk: "Сатып алушыны күтеміз",
+    en: "Waiting for buyer",
+    uz: "Xaridorni kutyapmiz",
+  },
+  tkClosed: { ru: "Закрыто", kk: "Жабық", en: "Closed", uz: "Yopiq" },
+  tkActive: { ru: "Незакрытые", kk: "Жабылмағандар", en: "Not closed", uz: "Yopilmaganlar" },
+  tkNone: { ru: "Обращений нет", kk: "Өтініштер жоқ", en: "No requests", uz: "Murojaatlar yo'q" },
+  tkAssignee: { ru: "Ответственный", kk: "Жауапты", en: "Assignee", uz: "Mas'ul" },
+  tkNote: { ru: "Заметка", kk: "Ескертпе", en: "Note", uz: "Izoh" },
+  tkSave: { ru: "Сохранить", kk: "Сақтау", en: "Save", uz: "Saqlash" },
+  tkSaved: { ru: "Сохранено", kk: "Сақталды", en: "Saved", uz: "Saqlandi" },
+  tkStale: {
+    ru: "Обращение уже изменили — обновите страницу",
+    kk: "Өтініш өзгертілді — бетті жаңартыңыз",
+    en: "The request was changed — reload the page",
+    uz: "Murojaat o'zgartirildi — sahifani yangilang",
+  },
+  tkOtherOpen: {
+    ru: "У покупателя уже есть другое открытое обращение",
+    kk: "Сатып алушыда басқа ашық өтініш бар",
+    en: "The buyer already has another open request",
+    uz: "Xaridorda boshqa ochiq murojaat bor",
+  },
+  tkHistory: { ru: "История", kk: "Тарих", en: "History", uz: "Tarix" },
+  tkRating: { ru: "Оценка", kk: "Баға", en: "Rating", uz: "Baho" },
+  tkWaitingSince: {
+    ru: "покупатель ждёт ответа",
+    kk: "сатып алушы жауап күтуде",
+    en: "buyer is waiting for a reply",
+    uz: "xaridor javob kutmoqda",
+  },
+  tkOverdue: {
+    ru: "Напомнить о вопросе без ответа через",
+    kk: "Жауапсыз сұрақ туралы еске салу",
+    en: "Remind about an unanswered question after",
+    uz: "Javobsiz savol haqida eslatish",
+  },
+  tkOverdueOff: { ru: "не напоминать", kk: "еске салмау", en: "never", uz: "eslatmaslik" },
+  tkHours: { ru: "ч", kk: "сағ", en: "h", uz: "soat" },
+  tkEvOpened: { ru: "открыто", kk: "ашылды", en: "opened", uz: "ochildi" },
+  tkEvRepeated: {
+    ru: "покупатель снова позвал человека",
+    kk: "сатып алушы қайта адам шақырды",
+    en: "buyer asked for a person again",
+    uz: "xaridor yana odam chaqirdi",
+  },
+  tkEvStatus: { ru: "статус", kk: "мәртебе", en: "status", uz: "holat" },
+  tkEvAssignee: { ru: "ответственный", kk: "жауапты", en: "assignee", uz: "mas'ul" },
+  tkEvNote: { ru: "заметка", kk: "ескертпе", en: "note", uz: "izoh" },
+  tkEvRated: { ru: "оценка", kk: "баға", en: "rating", uz: "baho" },
+  tkEvOverdue: {
+    ru: "напоминание продавцу, ч",
+    kk: "сатушыға еске салу, сағ",
+    en: "seller reminder, h",
+    uz: "sotuvchiga eslatma, soat",
+  },
+  tkMore: { ru: "Дальше", kk: "Әрі қарай", en: "Next", uz: "Keyingi" },
+  tkBack: { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" },
+} satisfies Record<string, Record<SellerLang, string>>;

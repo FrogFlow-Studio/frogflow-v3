@@ -273,6 +273,19 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_winback: пустой ответ");
       winback += Number(q);
     }
+    // Обращения без ответа (127, пара v3 broadcast:overdueTickets): одно напоминание продавцу на отрезок ожидания.
+    let ticketsOverdue = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "helpdesk")) continue;
+      const q = (
+        await deps.db.call("queue_ticket_overdue", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_ticket_overdue;
+      if (q === undefined) throw serverFailure("v4.queue_ticket_overdue: пустой ответ");
+      ticketsOverdue += Number(q);
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
@@ -302,6 +315,7 @@ export async function runV4Cron(
       renewals,
       reviewAsks,
       winback,
+      ticketsOverdue,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,

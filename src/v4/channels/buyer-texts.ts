@@ -647,6 +647,24 @@ export const NOTIFY_JOB_TEXTS = {
       uz: "«{title}» sizga yoqdimi? Iltimos, 1 dan 5 gacha baholang — bir soniya oladi.",
     },
     winbackBtn: CATALOG,
+    ticketRate: {
+      ru: "Обращение №{no} закрыто. Оцените, пожалуйста, как мы помогли, от 1 до 5.",
+      kk: "№{no} өтініш жабылды. Қалай көмектескенімізді 1-ден 5-ке дейін бағалаңызшы.",
+      en: "Request #{no} is closed. Please rate how we helped, from 1 to 5.",
+      uz: "№{no} murojaat yopildi. Qanday yordam berganimizni 1 dan 5 gacha baholang.",
+    },
+    ticketOverdue: {
+      ru: "Обращение №{no} ждёт ответа больше {hours} ч",
+      kk: "№{no} өтініш {hours} сағаттан астам жауап күтуде",
+      en: "Request #{no} has been waiting for a reply for over {hours} h",
+      uz: "№{no} murojaat {hours} soatdan ortiq javob kutmoqda",
+    },
+    ticketLowRating: {
+      ru: "Обращение №{no} оценили на {rating} из 5",
+      kk: "№{no} өтінішке 5-тен {rating} баға қойылды",
+      en: "Request #{no} was rated {rating} of 5",
+      uz: "№{no} murojaatga 5 dan {rating} baho qo'yildi",
+    },
     renewBtn: { ru: "Продлить", kk: "Ұзарту", en: "Renew", uz: "Uzaytirish" },
     renewOffBtn: {
       ru: "Не напоминать",
@@ -744,6 +762,12 @@ export const CABINET_TEXTS = {
 
 /** Ответы на слова покупателя без модели (channels/words.ts, разбор 33.4). */
 export const WORD_TEXTS = {
+  TICKET_NO: {
+    ru: "Номер вашего обращения: №{no}",
+    kk: "Өтінішіңіздің нөмірі: №{no}",
+    en: "Your request number: #{no}",
+    uz: "Murojaatingiz raqami: №{no}",
+  },
   QUIZ_BTN: {
     ru: "🧩 Подобрать товар",
     kk: "🧩 Тауар таңдау",

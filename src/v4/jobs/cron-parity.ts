@@ -45,7 +45,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "broadcast:outbox": { status: "v4", where: "очередь v4.jobs (крон jobs)" },
   "broadcast:orderNotify": { status: "v4", where: "уведомления v4 (notify-now)" },
   "broadcast:unanswered": { status: "v4", where: "дело handoff unanswered (tick)" },
-  "broadcast:overdueTickets": { status: "todo", stage: "9", what: "обращения (helpdesk, 9.7)" },
+  "broadcast:overdueTickets": {
+    status: "v4",
+    where: "queue_ticket_overdue в tick (127): обращение без ответа дольше N часов",
+  },
   "broadcast:print3dReady": {
     status: "none",
     why: "ниша print3d остаётся на v3 (3D simple на v3, решение 27.11)",

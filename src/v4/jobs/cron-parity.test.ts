@@ -72,7 +72,6 @@ describe("пары кронов v3 → v4", () => {
       .map(([k]) => k)
       .sort();
     expect(todo).toEqual([
-      "broadcast:overdueTickets",
       "course-lives",
       "ensure-webhook:ice_breakers",
       "fulfillment-reminder:birthdays",

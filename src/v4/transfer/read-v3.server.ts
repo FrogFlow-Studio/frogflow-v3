@@ -1,4 +1,6 @@
 import { QUIZ_KEY, parseQuiz } from "@/core/quiz/pure";
+import { OPEN_TICKET_DB_STATUSES, TICKET_PREFIX, TICKET_SEQ_KEY } from "@/core/helpdesk/tickets";
+import { OVERDUE_KEY, parseOverdueHours } from "@/core/helpdesk/overdue";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -326,6 +328,45 @@ export async function readV3Shop(
     .eq("key", QUIZ_KEY)
     .maybeSingle();
   if (qzError) throw serverFailure("перенос v3: квиз-подбор");
+  // Обращения (127): счётчик номеров, срок напоминания и открытые обращения Telegram.
+  const { data: hd, error: hdError } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", [TICKET_SEQ_KEY, OVERDUE_KEY])
+    .order("key");
+  if (hdError) throw serverFailure("перенос v3: настройки обращений");
+  const hdValue = (k: string) => hd?.find((r) => r.key === k)?.value ?? null;
+  const ticketRows = await pageAll<{
+    id: string;
+    status: string;
+    payload: unknown;
+    created_at: string;
+  }>(
+    (from, to) =>
+      ctx.db
+        .from("zernio_logs")
+        .select("id, status, payload, created_at")
+        .like("event_id", `${TICKET_PREFIX}%`)
+        .in("status", [...OPEN_TICKET_DB_STATUSES])
+        .order("id")
+        .range(from, to),
+    "перенос v3: открытые обращения",
+  );
+  const openTickets: NonNullable<ShopSnapshot["tickets"]>["open"] = [];
+  for (const r of ticketRows) {
+    const p = (r.payload ?? {}) as Record<string, unknown>;
+    const no = Number(p.number);
+    const tg = Number(p.telegram_id);
+    if (!Number.isInteger(no) || no < 1) continue;
+    openTickets.push({
+      no,
+      telegramId: (p.platform ?? "telegram") === "telegram" && tg > 0 ? tg : null,
+      subject: typeof p.subject === "string" ? p.subject : "",
+      status: r.status === "open" ? "open" : "waiting",
+      assignee: typeof p.assignee === "string" ? p.assignee : null,
+      createdAt: r.created_at,
+    });
+  }
   const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
   for (const r of bundleRows) {
     const items = parseBundle(r.value);
@@ -341,6 +382,11 @@ export async function readV3Shop(
     renewals,
     ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
+    tickets: {
+      seq: Math.max(Number(hdValue(TICKET_SEQ_KEY)) || 0, ...openTickets.map((t) => t.no)),
+      overdueHours: parseOverdueHours(hdValue(OVERDUE_KEY)),
+      open: openTickets,
+    },
     reviews: reviewRows.map((r) => ({
       telegramId: Number(r.telegram_id),
       productId: r.product_id,

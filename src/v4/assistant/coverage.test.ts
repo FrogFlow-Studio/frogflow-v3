@@ -105,6 +105,10 @@ const COVERED: Record<string, string> = {
   v4SaveWinbackFn: "set_winback",
   v4ProductQuizFn: "get_quiz",
   v4SaveProductQuizFn: "set_quiz",
+  v4TicketsFn: "list_tickets",
+  v4TicketHistoryFn: "ticket_history",
+  v4UpdateTicketFn: "update_ticket",
+  v4SetTicketOverdueFn: "set_ticket_overdue_hours",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */

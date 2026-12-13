@@ -4,6 +4,7 @@ import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setQuiz } from "../core/quiz";
+import { setOverdueHours } from "../core/tickets";
 import type { Quiz } from "@/core/quiz/pure";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
@@ -34,6 +35,7 @@ export const CARRY_AREAS = [
   "reviews",
   "winback",
   "quiz",
+  "tickets",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -85,6 +87,22 @@ export type ShopSnapshot = {
   winback?: WinbackConfig;
   /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
   quiz?: Quiz;
+  /**
+   * Обращения v3 (127): счётчик номеров (helpdesk_seq), срок напоминания и открытые
+   * обращения. Номера сохраняются; IG/WhatsApp-обращения (нет Telegram id) — в проверку.
+   */
+  tickets?: {
+    seq: number;
+    overdueHours: number;
+    open: {
+      no: number;
+      telegramId: number | null;
+      subject: string;
+      status: "open" | "waiting";
+      assignee: string | null;
+      createdAt: string;
+    }[];
+  };
 };
 
 export type V3Promo = {
@@ -310,6 +328,37 @@ export async function applyShopCarry(
         action: "check",
         item: "winback",
         reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
+      });
+  }
+
+  if (s.tickets) {
+    await db.call("carry_ticket_seq", { p_bot_id: botId, p_seq: s.tickets.seq });
+    const h = await setOverdueHours(db, botId, s.tickets.overdueHours);
+    if (h.ok) carried += 1;
+    let ticketsMissed = 0;
+    for (const t of s.tickets.open) {
+      const done =
+        t.telegramId == null
+          ? []
+          : await db.call("carry_ticket", {
+              p_bot_id: botId,
+              p_telegram_id: t.telegramId,
+              p_no: t.no,
+              p_subject: t.subject,
+              p_status: t.status,
+              p_assignee: t.assignee,
+              p_created_at: t.createdAt,
+            });
+      if (done[0]?.carry_ticket === true) carried += 1;
+      else ticketsMissed += 1;
+    }
+    if (ticketsMissed > 0)
+      checks.push({
+        area: "tickets",
+        action: "check",
+        item: String(ticketsMissed),
+        reason:
+          "открытые обращения не из Telegram или без перенесённого покупателя — не перенесены, номера не повторятся",
       });
   }
 

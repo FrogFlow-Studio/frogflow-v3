@@ -58,6 +58,12 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
       b.data.startsWith("open:"),
     );
   }
+  // Оценка закрытого обращения (127): кнопки 1–5.
+  if (n.kind === "ticket_rate") {
+    const id = typeof n.params.ticket_id === "string" ? n.params.ticket_id : "";
+    if (!id) return [];
+    return [1, 2, 3, 4, 5].map((r) => ({ label: `${r} ⭐`, data: `trate:${id}:${r}` }));
+  }
   // Возвратная продажа (125): текст продавца и кнопка в каталог.
   if (n.kind === "winback") return [{ label: T.winbackBtn[lang], data: "catalog" }];
   // Просьба оценить (124): кнопки 1–5 на первый не оценённый товар заказа.
@@ -140,6 +146,18 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     return course && lesson
       ? T.lessonOpen[lang].replace("{lesson}", lesson).replace("{course}", course)
       : null;
+  }
+  if (n.kind === "ticket_rate" || n.kind === "ticket_overdue" || n.kind === "ticket_low_rating") {
+    const no = n.params.no != null ? String(n.params.no) : "";
+    if (!no) return null;
+    if (n.kind === "ticket_rate") return T.ticketRate[lang].replace("{no}", no);
+    if (n.kind === "ticket_overdue")
+      return T.ticketOverdue[lang]
+        .replace("{no}", no)
+        .replace("{hours}", String(n.params.hours ?? ""));
+    return T.ticketLowRating[lang]
+      .replace("{no}", no)
+      .replace("{rating}", String(n.params.rating ?? ""));
   }
   if (n.kind === "winback") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";

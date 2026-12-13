@@ -8,6 +8,7 @@ import { BUYERS_ACTIONS } from "./actions/buyers";
 import { SCHOOL_ACTIONS } from "./actions/school";
 import { SETTINGS_ACTIONS } from "./actions/settings";
 import { COMPOSITE_ACTIONS } from "./actions/composite";
+import { TICKET_ACTIONS } from "./actions/tickets";
 
 export type { ActionCtx, ActionOutcome, AssistantAction, AssistantServices } from "./actions/kit";
 
@@ -31,6 +32,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   ...SCHOOL_ACTIONS,
   ...SETTINGS_ACTIONS,
   ...COMPOSITE_ACTIONS,
+  ...TICKET_ACTIONS,
   {
     name: "recent_actions",
     description:
