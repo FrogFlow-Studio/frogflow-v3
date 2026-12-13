@@ -154,33 +154,35 @@ function PlanPanel({
             </div>
           ))}
         </div>
-        <div className="space-y-1">
-          <div className="font-medium">
-            {t("plan.usage")} <HelpTip article="modules" anchor="plan-usage" />
+        {p.usage ? (
+          <div className="space-y-1">
+            <div className="font-medium">
+              {t("plan.usage")} <HelpTip article="modules" anchor="plan-usage" />
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted">{t("plan.dialogs")}</span>
+              <span className="tabular-nums">
+                {usageLine(p.usage.aiDialogs, p.usage.limits?.aiDialogs)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted">{t("plan.receipts")}</span>
+              <span className="tabular-nums">
+                {usageLine(p.usage.receiptChecks, p.usage.limits?.receiptChecks)}
+              </span>
+            </div>
+            {nextTier && nextLimits && (
+              <p className="text-xs text-muted">
+                {t("plan.nextLimits", {
+                  tier: TIER_TITLES[nextTier],
+                  dialogs: limitValue(nextLimits.aiDialogs),
+                  receipts: limitValue(nextLimits.receiptChecks),
+                })}
+              </p>
+            )}
+            <p className="text-xs text-muted">{t("plan.limitHint")}</p>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted">{t("plan.dialogs")}</span>
-            <span className="tabular-nums">
-              {usageLine(p.usage.aiDialogs, p.usage.limits?.aiDialogs)}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted">{t("plan.receipts")}</span>
-            <span className="tabular-nums">
-              {usageLine(p.usage.receiptChecks, p.usage.limits?.receiptChecks)}
-            </span>
-          </div>
-          {nextTier && nextLimits && (
-            <p className="text-xs text-muted">
-              {t("plan.nextLimits", {
-                tier: TIER_TITLES[nextTier],
-                dialogs: limitValue(nextLimits.aiDialogs),
-                receipts: limitValue(nextLimits.receiptChecks),
-              })}
-            </p>
-          )}
-          <p className="text-xs text-muted">{t("plan.limitHint")}</p>
-        </div>
+        ) : null}
       </div>
       <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
         <Link to="/admin/billing" className="btn-secondary text-xs">

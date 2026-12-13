@@ -498,6 +498,11 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
     to: "/admin/billing",
     label: "billing.nav",
   };
+  // «Ваш план»: тариф, срок и «Оплатить» (10.6) — тоже данные платформы, только владельцу.
+  const plan: NavItem | false = shop.role === "owner" && {
+    to: "/admin/modules",
+    label: "nav.modules",
+  };
   // Журнал команды — данные платформы (bot_events), владельцу и администратору.
   const log: NavItem | false = (shop.role === "owner" || shop.role === "admin") && {
     to: "/admin/log",
@@ -524,7 +529,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
         {
           id: "v4-settings",
           label: "nav.v4Settings",
-          items: compact<NavItem>([seller, settings, billing, log, help]),
+          items: compact<NavItem>([seller, settings, plan, billing, log, help]),
         },
       ],
       primary: [today, talks, buyers, seller],
@@ -547,7 +552,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
       {
         id: "v4-settings",
         label: "nav.v4Settings",
-        items: compact<NavItem>([seller, settings, billing, log, help]),
+        items: compact<NavItem>([seller, settings, plan, billing, log, help]),
       },
     ],
     primary: compact<NavItem>([today, orders, catalog, promos]),

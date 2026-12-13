@@ -236,7 +236,7 @@ export const requestModuleFn = createServerFn({ method: "POST" })
     z.object({ key: z.enum(MODULE_KEYS as [string, ...string[]]) }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await adminOwner();
+    const ctx = await adminOwnerV4();
     const { error } = await ctx.db
       .from("module_requests")
       .insert({ bot_id: ctx.tenant.id, module_key: data.key });

@@ -11,21 +11,27 @@ import { BILLING_PERIODS } from "@/core/tenant/types";
  * арендатора берётся из сессии, подключение к базе — под его ролью.
  */
 
-const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
-
 const adminOwner = async () => (await import("@/app/auth/guards.server")).requireAdminRole("owner");
 
-const actor = async () => (await import("@/app/auth/guards.server")).adminActor();
+/**
+ * Тариф и его оплата — данные платформы (bots, счета, module_requests), не
+ * схемы магазина: открыты и магазину на v4 (этап 10.6).
+ */
+const adminV4 = async () => (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+const adminOwnerV4 = async () =>
+  (await import("@/app/auth/guards.server")).requireAdminRole("owner", { v4: true });
+const actorV4 = async () => (await import("@/app/auth/guards.server")).adminActor({ v4: true });
 
 /* ── тариф магазина (core/plans) ─────────────────────────────────── */
 
 export const myPlanFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await admin();
+  const ctx = await adminV4();
   const { parsePlan, nicheForVertical, MONTHLY_PRICE, CONNECTION_PRICE, PLAN_TIERS, tierLimits } =
     await import("@/core/plans/registry");
   const { availableAddons } = await import("@/core/plans/plans");
   const { planUsage, USAGE_KEYS } = await import("@/core/plans/tenant");
   const { getSettings } = await import("@/core/settings/settings");
+  const { servedByV4 } = await import("@/core/tenant/directory");
   const plan = parsePlan(ctx.tenant.plan);
   const values = await getSettings(ctx, Object.values(USAGE_KEYS));
   const { data: pending, error: pendingError } = await ctx.db
@@ -61,7 +67,8 @@ export const myPlanFn = createServerFn({ method: "GET" }).handler(async () => {
     prices: { monthly: MONTHLY_PRICE, connection: CONNECTION_PRICE },
     /** Цена своего плана в месяц по договору (billing.monthly_price); null — по тарифу. */
     contractMonthly: billing.monthly_price ?? null,
-    usage: planUsage(ctx.tenant, values),
+    // Счётчики ИИ-диалогов и проверок чеков ведёт v3; у магазина v4 их нет — строку не показываем.
+    usage: servedByV4(ctx.tenant) ? null : planUsage(ctx.tenant, values),
     pending: (pending ?? []).map((r) => r.module_key),
   };
 });
@@ -123,7 +130,7 @@ export const requestPlanFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await adminOwner();
+    const ctx = await adminOwnerV4();
     const { error } = await ctx.db
       .from("module_requests")
       .insert({ bot_id: ctx.tenant.id, module_key: data.key });
@@ -140,9 +147,9 @@ export const payPlanFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await adminOwner();
+    const ctx = await adminOwnerV4();
     const { ownerPayInvoice } = await import("@/app/operator/plans.server");
     const { qrSvg } = await import("@/core/billing/pay/kaspi-link");
-    const r = await ownerPayInvoice(ctx.tenant.id, await actor(), data?.period);
+    const r = await ownerPayInvoice(ctx.tenant.id, await actorV4(), data?.period);
     return { ...r, qr: r.payUrl ? qrSvg(r.payUrl) : null };
   });
