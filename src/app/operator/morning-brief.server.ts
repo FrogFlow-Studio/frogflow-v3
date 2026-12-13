@@ -11,7 +11,13 @@ import {
   morningText,
   pulseUnread,
   suspendedCount,
+  v4MorningLines,
 } from "./morning-brief";
+import type { AttentionScreen } from "@/v4/screens/screens";
+
+type V4AttentionView =
+  | { state: "not_connected" }
+  | { state: "ready"; screen: AttentionScreen; names: Record<string, string> };
 
 /** Дата последней сводки (YYYY-MM-DD по поясу платформы) — отметка «один раз в день». */
 export const MORNING_KEY = "operator_morning_brief";
@@ -65,12 +71,16 @@ export async function runMorningBrief(
 
   const { listClients } = await import("./operator.server");
   const ids = new Set(tenants.filter((t) => servedHere(t) && !t.archived).map((t) => t.id));
-  const v2 = (await listClients()).filter((c) => ids.has(c.id));
+  // Магазины v4 — своим блоком из книги v4: пульс v3 у них пустой (заказы идут в схему v4)
+  // и дал бы ложное «заказы упали».
+  const v2 = (await listClients()).filter((c) => ids.has(c.id) && c.servedBy !== "v4");
+  const base = APP_URL.replace(/\/$/, "");
   const text = morningText(
     morningRows(v2),
-    APP_URL.replace(/\/$/, ""),
+    base,
     pulseUnread(v2),
     suspendedCount(v2),
+    v4MorningLines(...(await readV4Attention()), base),
   );
 
   const { status, prev } = await claim(day);
@@ -87,6 +97,21 @@ export async function runMorningBrief(
   // Telegram явно отказал — отметку возвращаем, следующий прогон повторит.
   await restore(day, prev);
   return "failed";
+}
+
+/** Светофор v4 для сводки: схемы нет — блока нет; иной сбой — строка «не прочитаны». */
+export async function readV4Attention(
+  load: () => Promise<V4AttentionView> = async () =>
+    (await import("./v4-attention.server")).loadV4AttentionLite(),
+): Promise<[AttentionScreen | "unread" | null, Record<string, string>]> {
+  try {
+    const v = await load();
+    if (v.state === "not_connected") return [null, {}];
+    return [v.screen, v.names];
+  } catch (e) {
+    console.warn("[morning] v4 не прочитан:", e instanceof Error ? e.message : e);
+    return ["unread", {}];
+  }
 }
 
 async function readMark(): Promise<string | null> {

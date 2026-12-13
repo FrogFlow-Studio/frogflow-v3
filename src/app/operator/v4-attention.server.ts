@@ -68,6 +68,27 @@ export async function loadV4Attention(
   return { state: "ready", screen, names: byId, checks, desk: await loadOperatorDesk(db) };
 }
 
+/** Только светофор и имена (утренняя сводка): без предполётных проверок по магазинам. */
+export async function loadV4AttentionLite(
+  db: V4Db = postgrestV4Db(serviceDb()),
+  names: () => Promise<Array<{ id: string; name: string }>> = tenantDirectory,
+): Promise<
+  | { state: "not_connected" }
+  | { state: "ready"; screen: AttentionScreen; names: Record<string, string> }
+> {
+  let screen: AttentionScreen;
+  try {
+    screen = await attention(db);
+  } catch (e) {
+    if (e instanceof Error && SCHEMA_NOT_EXPOSED.test(e.message)) return { state: "not_connected" };
+    throw e;
+  }
+  const ids = new Set(screen.shops.map((s) => s.botId));
+  const byId: Record<string, string> = {};
+  if (ids.size) for (const t of await names()) if (ids.has(t.id)) byId[t.id] = t.name;
+  return { state: "ready", screen, names: byId };
+}
+
 const QUEUE_QUIET = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
 
 /** Два списка открытых дел. Лиды и заявки на модуль отдельно, остальное — застрявшее. */

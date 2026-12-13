@@ -34,6 +34,14 @@ vi.mock("./operator.server", () => ({
         subscription: { state: "overdue", daysLeft: -2, policy: "grace" },
       },
       {
+        id: "moved",
+        name: "Переехавший",
+        servedBy: "v4",
+        pulse: null,
+        health: null,
+        subscription: { state: "overdue", daysLeft: -3, policy: "grace" },
+      },
+      {
         id: "v1",
         name: "Старый",
         pulse: null,
@@ -43,7 +51,14 @@ vi.mock("./operator.server", () => ({
     ]
   ),
 }));
-const { runMorningBrief, MORNING_KEY } = await import("./morning-brief.server");
+let v4View: unknown = { state: "not_connected" };
+vi.mock("./v4-attention.server", () => ({
+  loadV4AttentionLite: async () => {
+    if (v4View instanceof Error) throw v4View;
+    return v4View;
+  },
+}));
+const { runMorningBrief, MORNING_KEY, readV4Attention } = await import("./morning-brief.server");
 
 const tenants = [{ id: "v2", settings: { served_by: "v2" }, archived: false }] as never;
 const at = (iso: string) => new Date(iso);
@@ -58,6 +73,7 @@ beforeEach(() => {
   sendOk = true;
   sendThrows = false;
   listCalls = 0;
+  v4View = { state: "not_connected" };
   sent.length = 0;
 });
 
@@ -133,5 +149,41 @@ describe("runMorningBrief", () => {
   it("пульс не прочитан ни у кого — сводка говорит об этом, а не молчит", async () => {
     expect(await runMorningBrief(tenants, MORNING)).toBe("sent");
     expect(sent[0]).toContain("пульс клиентов не прочитан");
+  });
+});
+
+describe("магазины v4 в сводке оператору (этап 10.2)", () => {
+  const C = "cccccccc-0000-4000-8000-000000000003";
+  const hot = {
+    state: "ready",
+    screen: {
+      shops: [{ botId: C, light: "red", openCases: 1, orders2d: 0, aiRoomMicroUsd: 0 }],
+      cases: [],
+    },
+    names: { [C]: "BOVI" },
+  };
+
+  it("горящий магазин v4 — строка в той же сводке; схема не открыта — блока нет", async () => {
+    v4View = hot;
+    expect(await runMorningBrief(tenants, MORNING)).toBe("sent");
+    expect(sent.at(-1)).toContain("🔴");
+    expect(sent.at(-1)).toContain("BOVI");
+    expect(await readV4Attention(async () => ({ state: "not_connected" }))).toEqual([null, {}]);
+  });
+
+  it("сбой чтения v4 — «не прочитаны», сводка всё равно уходит", async () => {
+    v4View = new Error("boom");
+    expect(await runMorningBrief(tenants, MORNING)).toBe("sent");
+    expect(sent.at(-1)).toContain("магазины v4 не прочитаны");
+  });
+
+  it("клиент на v4 не попадает в строки v3: его пульс v3 пуст и дал бы ложную тревогу", async () => {
+    const t = [
+      { id: "v2", settings: { served_by: "v2" }, archived: false },
+      { id: "moved", settings: { served_by: "v4" }, archived: false },
+    ] as never;
+    expect(await runMorningBrief(t, MORNING)).toBe("sent");
+    expect(sent.at(-1)).toContain("Должник");
+    expect(sent.at(-1)).not.toContain("Переехавший");
   });
 });
