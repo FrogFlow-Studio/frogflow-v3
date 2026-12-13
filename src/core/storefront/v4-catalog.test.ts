@@ -122,7 +122,7 @@ describe("витрина магазина v4 — каталог v4", () => {
 });
 
 describe("публичный API магазина v4", () => {
-  it("товары и варианты из v4; покупатели — честный отказ 409, PATCH без ключа записи — 403", async () => {
+  it("товары и варианты из v4; неизвестный путь — честный отказ 409, PATCH без ключа записи — 403", async () => {
     const db = pgliteV4(pg, { botId: A });
     const url = new URL("https://x/api/v1/products");
     const r = await handleV4Api(db, A, "GET", ["products"], url);
@@ -132,7 +132,7 @@ describe("публичный API магазина v4", () => {
     expect(list.find((p) => p.id === ids.guide)?.price).toBe(5000);
     expect(list.filter((p) => p.parent_id === ids.course)).toHaveLength(2);
     expect(list.find((p) => p.id === ids.old)).toBeUndefined();
-    expect((await handleV4Api(db, A, "GET", ["customers"], url)).status).toBe(409);
+    expect((await handleV4Api(db, A, "GET", ["customers", "x"], url)).status).toBe(409);
     expect((await handleV4Api(db, A, "PATCH", ["products", ids.guide], url)).status).toBe(403);
   });
 

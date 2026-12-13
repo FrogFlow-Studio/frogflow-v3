@@ -22,8 +22,11 @@ import { v4StoreRows } from "@/core/storefront/v4-catalog";
  *       (снять с продажи и вернуть); у основного товара v4 такого переключателя нет —
  *       409 active_not_on_v4. У варианта склад общий с основным по учёту: null — 409.
  *
- * Покупатели и один заказ у магазина v4 пока не отдаются: ответ 409
- * not_available_on_v4 (честный отказ, а не данные v3, которые уже не живые).
+ *   GET /api/v1/orders/<no | uuid> — один заказ v4 в том же виде, что в списке;
+ *   GET /api/v1/customers?updated_since=&limit=&after= — покупатели v4 (151): id — uuid,
+ *       каналы, телефон из последнего заказа, баллы; after — id последнего в странице.
+ *
+ * Остальные пути — 409 not_available_on_v4 (честный отказ, а не данные v3).
  */
 export type V4ApiAnswer = { status: number; body: unknown };
 
@@ -83,6 +86,49 @@ export async function handleV4Api(
       },
     };
   }
+  if (parts[0] === "orders" && parts.length === 2) {
+    // Один заказ: номер для покупателя или uuid (как в списке).
+    const key = parts[1]!;
+    let no: number | null = /^\d{1,12}$/.test(key) ? Number(key) : null;
+    if (no === null && UUID.test(key)) {
+      const { orderMoney } = await import("@/v4/core/money/money");
+      no = (await orderMoney(db, botId, key.toLowerCase()))?.no ?? null;
+    }
+    if (no === null || no <= 0) return { status: 404, body: { error: "not_found" } };
+    const page = await ordersPage(db, botId, { filter: "all", no, limit: 1 });
+    const o = page.rows.find((r) => r.no === no);
+    return o
+      ? { status: 200, body: { order: apiOrderV4(o) } }
+      : { status: 404, body: { error: "not_found" } };
+  }
+  if (parts[0] === "customers" && parts.length === 1) {
+    const q = v4CustomerQuery(url);
+    if (!q) return { status: 400, body: { error: "bad_query" } };
+    const rows = await db.call("api_buyers", {
+      p_bot_id: botId,
+      p_since: q.since,
+      p_after: q.after,
+      p_limit: q.limit,
+    });
+    const list = (rows[0]?.api_buyers ?? []) as Record<string, unknown>[];
+    return {
+      status: 200,
+      body: {
+        customers: list.map((b) => ({
+          id: String(b.id),
+          name: typeof b.name === "string" ? b.name : null,
+          phone: typeof b.phone === "string" ? b.phone : null,
+          points: Number(b.points ?? 0),
+          country: b.country ?? null,
+          language: b.language ?? null,
+          channels: Array.isArray(b.channels) ? b.channels : [],
+          created_at: b.created_at,
+          last_order_at: b.last_order_at ?? null,
+        })),
+        next_after: list.length === q.limit ? String(list[list.length - 1]!.id) : null,
+      },
+    };
+  }
   if (parts[0] === "orders" && parts.length === 1) {
     const q = v4OrderQuery(url);
     if (!q) return { status: 400, body: { error: "bad_query" } };
@@ -90,25 +136,45 @@ export async function handleV4Api(
     return {
       status: 200,
       body: {
-        orders: page.rows.map((o) => ({
-          id: o.orderId,
-          no: o.no,
-          status: o.status,
-          money_state: o.moneyState,
-          currency: o.currency,
-          total: o.totalMinor / 100,
-          paid: o.paidMinor / 100,
-          due: o.dueMinor / 100,
-          created_at: o.createdAt,
-          items: o.items,
-          tracking: o.tracking,
-        })),
+        orders: page.rows.map(apiOrderV4),
         next_after: page.next ? `${page.next.at}_${page.next.id}` : null,
       },
     };
   }
   if (parts[0] === "orders" || parts[0] === "customers") return NOT_ON_V4;
   return { status: 404, body: { error: "not_found" } };
+}
+
+type OrderRow = Awaited<ReturnType<typeof ordersPage>>["rows"][number];
+
+function apiOrderV4(o: OrderRow) {
+  return {
+    id: o.orderId,
+    no: o.no,
+    status: o.status,
+    money_state: o.moneyState,
+    currency: o.currency,
+    total: o.totalMinor / 100,
+    paid: o.paidMinor / 100,
+    due: o.dueMinor / 100,
+    created_at: o.createdAt,
+    items: o.items,
+    tracking: o.tracking,
+  };
+}
+
+/** ?updated_since=&limit=1..100&after=<uuid> для покупателей v4. */
+export function v4CustomerQuery(
+  url: URL,
+): { since: string | null; limit: number; after: string | null } | null {
+  const sinceRaw = url.searchParams.get("updated_since");
+  const since = sinceRaw ? new Date(sinceRaw) : null;
+  if (since && Number.isNaN(since.getTime())) return null;
+  const limit = Number(url.searchParams.get("limit") ?? 50);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return null;
+  const after = url.searchParams.get("after");
+  if (after !== null && !UUID.test(after)) return null;
+  return { since: since?.toISOString() ?? null, limit, after: after?.toLowerCase() ?? null };
 }
 
 type ApiProduct = {

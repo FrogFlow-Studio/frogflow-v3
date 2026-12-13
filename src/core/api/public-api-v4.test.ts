@@ -120,3 +120,69 @@ describe("PATCH товара v4 через API", () => {
     });
   });
 });
+
+describe("покупатели и один заказ v4 через API (151)", () => {
+  const get = (parts: string[], q = "") =>
+    handleV4Api(db(), A, "GET", parts, new URL(`https://x/api/v1/${parts.join("/")}${q}`));
+
+  it("покупатели страницами по id, каналы и баллы; один заказ по номеру и uuid", async () => {
+    const { placeOrder } = await import("@/v4/core/platform");
+    const buyers: string[] = [];
+    for (const [i, ext] of ["t151a", "t151b", "t151c"].entries()) {
+      const b = (
+        await pg.query<{ id: string }>(
+          "insert into v4.buyers (bot_id, name, language) values ($1, $2, 'ru') returning id",
+          [A, `Покупатель ${i}`],
+        )
+      ).rows[0]!.id;
+      await pg.query(
+        "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, 'telegram', $2, $3)",
+        [A, ext, b],
+      );
+      buyers.push(b);
+    }
+    buyers.sort();
+    const first = await get(["customers"], "?limit=2");
+    expect(first.status).toBe(200);
+    const body = first.body as {
+      customers: { id: string; channels: unknown[]; points: number }[];
+      next_after: string | null;
+    };
+    expect(body.customers.map((c) => c.id)).toEqual(buyers.slice(0, 2));
+    expect(body.customers[0]!.channels).toHaveLength(1);
+    expect(body.next_after).toBe(buyers[1]);
+    const rest = (await get(["customers"], `?limit=2&after=${body.next_after}`)).body as {
+      customers: { id: string }[];
+      next_after: string | null;
+    };
+    expect(rest.customers.map((c) => c.id)).toEqual([buyers[2]]);
+    expect(rest.next_after).toBeNull();
+    expect((await get(["customers"], "?after=nope")).status).toBe(400);
+
+    const o = await placeOrder(db(), {
+      botId: A,
+      buyerId: buyers[0]!,
+      country: "KZ",
+      productIds: [variant],
+      by: "bot",
+    });
+    if (!o.ok) throw new Error(o.code);
+    const byNo = await get(["orders", String(o.value.no)]);
+    expect(byNo).toMatchObject({
+      status: 200,
+      body: { order: { id: o.value.id, no: o.value.no, money_state: "unpaid" } },
+    });
+    expect((await get(["orders", o.value.id])).body).toEqual(byNo.body);
+    expect((await get(["orders", "999999"])).status).toBe(404);
+    expect((await get(["orders", "abc"])).status).toBe(404);
+    // Чужой магазин заказ не видит.
+    const foreign = await handleV4Api(
+      pgliteV4(pg, { botId: B }),
+      B,
+      "GET",
+      ["orders", String(o.value.no)],
+      new URL("https://x/api/v1/orders/1"),
+    );
+    expect(foreign.status).toBe(404);
+  });
+});
