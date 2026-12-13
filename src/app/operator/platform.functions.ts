@@ -182,3 +182,16 @@ export const receiptAuditScanFn = createServerFn({ method: "POST" })
       seenHashes: data.seenHashes,
     });
   });
+
+/** Бот-создатель (Telegram Managed Bots, 10.9): продавец v4 получает бота без BotFather. */
+export const managerBotStatusFn = createServerFn({ method: "GET" }).handler(async () => {
+  await guard();
+  return (await import("./managed-bot.server")).managerBotStatus();
+});
+
+export const saveManagerBotFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ token: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    await guard();
+    return (await import("./managed-bot.server")).saveManagerBot(data.token);
+  });

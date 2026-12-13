@@ -4,7 +4,7 @@ import { telegramWebhookSecret, telegramWebhookUrl } from "./secret";
 import { tenantContext, patchTenantSettings } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { storefrontBase } from "@/core/tenant/custom-domain";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedByV2, servedHere } from "@/core/tenant/directory";
 import { botCommandsVersion, clearBotCommands, syncBotCommands } from "./commands";
 import { sellsNowOrShop } from "@/core/tenant/sells.server";
 import { COPY } from "./copy";
@@ -24,12 +24,13 @@ export type WebhookState = { ok: boolean; url: string | null; pending: number; e
 
 /**
  * Поставить вебхук бота на этот деплой. Только для клиентов, которых
- * обслуживает v2 (settings.served_by = "v2"): пока клиент на v1, его
+ * обслуживает v2 или v4 (servedHere): пока клиент на v1, его
  * вебхук смотрит на деплой v1, и трогать его нельзя — это и есть
  * переключатель миграции по одному клиенту.
  */
 export async function ensureTelegramWebhook(tenant: Tenant, force = false): Promise<WebhookState> {
-  if (tenant.settings.served_by !== "v2" || !tenant.telegramTokenEnc) {
+  // Магазин v4 — тот же бот и тот же адрес вебхука (/api/telegram/<id> сам ведёт в v4).
+  if (!servedHere(tenant) || !tenant.telegramTokenEnc) {
     return { ok: false, url: null, pending: 0, error: "клиент не на v2 или без токена" };
   }
   const { APP_URL, WEBHOOK_SECRET, TELEGRAM_API_BASE } = env();

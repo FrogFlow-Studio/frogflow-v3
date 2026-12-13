@@ -105,6 +105,7 @@ describe("API: ответ не кешируется без явной полит
   const POST_ONLY = [
     "telegram.$botId.ts",
     "telegram.$botId.vip.ts",
+    "telegram-manager.ts",
     "apipay.webhook.ts",
     "nowpayments.$botId.ts",
     "kaspi.$botId.ts",

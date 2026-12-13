@@ -89,6 +89,12 @@ describe("меню команд при включении v2", () => {
     expect(patches).toContainEqual({ telegram: { commands_v: botCommandsVersion(t) } });
   });
 
+  it("магазин v4 — тот же адрес вебхука ставится (крон и новый токен из панели)", async () => {
+    await ensureTelegramWebhook(tenant({ served_by: "v4" }), true);
+    const set = calls.find(([m]) => m === "setWebhook")?.[1];
+    expect(set?.url).toBe(telegramWebhookUrl("https://app.test", "bot-1"));
+  });
+
   it("вебхук на месте, меню ещё не ставили — крон ставит только меню", async () => {
     webhookUrl = telegramWebhookUrl("https://app.test", "bot-1");
     await ensureTelegramWebhook(tenant({ served_by: "v2" }));

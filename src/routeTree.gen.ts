@@ -26,6 +26,7 @@ import { Route as AdminPrintBatchRouteImport } from './routes/admin.print-batch'
 import { Route as AdminTgLoginRouteImport } from './routes/admin.tg-login'
 import { Route as ApiClientErrorRouteImport } from './routes/api/client-error'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiTelegramManagerRouteImport } from './routes/api/telegram-manager'
 import { Route as AuthorSlugRouteImport } from './routes/author.$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as ForNicheRouteImport } from './routes/for.$niche'
@@ -270,6 +271,11 @@ const ApiClientErrorRoute = ApiClientErrorRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramManagerRoute = ApiTelegramManagerRouteImport.update({
+  id: '/api/telegram-manager',
+  path: '/api/telegram-manager',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthorSlugRoute = AuthorSlugRouteImport.update({
@@ -1113,6 +1119,7 @@ export interface FileRoutesByFullPath {
   '/admin/tg-login': typeof AdminTgLoginRoute
   '/api/client-error': typeof ApiClientErrorRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/telegram-manager': typeof ApiTelegramManagerRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/for/$niche': typeof ForNicheRoute
@@ -1290,6 +1297,7 @@ export interface FileRoutesByTo {
   '/admin/tg-login': typeof AdminTgLoginRoute
   '/api/client-error': typeof ApiClientErrorRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/telegram-manager': typeof ApiTelegramManagerRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/for/$niche': typeof ForNicheRoute
@@ -1467,6 +1475,7 @@ export interface FileRoutesById {
   '/admin/tg-login': typeof AdminTgLoginRoute
   '/api/client-error': typeof ApiClientErrorRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/telegram-manager': typeof ApiTelegramManagerRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/for/$niche': typeof ForNicheRoute
@@ -1648,6 +1657,7 @@ export interface FileRouteTypes {
     | '/admin/tg-login'
     | '/api/client-error'
     | '/api/health'
+    | '/api/telegram-manager'
     | '/author/$slug'
     | '/blog/$slug'
     | '/for/$niche'
@@ -1825,6 +1835,7 @@ export interface FileRouteTypes {
     | '/admin/tg-login'
     | '/api/client-error'
     | '/api/health'
+    | '/api/telegram-manager'
     | '/author/$slug'
     | '/blog/$slug'
     | '/for/$niche'
@@ -2001,6 +2012,7 @@ export interface FileRouteTypes {
     | '/admin/tg-login'
     | '/api/client-error'
     | '/api/health'
+    | '/api/telegram-manager'
     | '/author/$slug'
     | '/blog/$slug'
     | '/for/$niche'
@@ -2177,6 +2189,7 @@ export interface RootRouteChildren {
   StatusRoute: typeof StatusRoute
   ApiClientErrorRoute: typeof ApiClientErrorRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiTelegramManagerRoute: typeof ApiTelegramManagerRoute
   AuthorSlugRoute: typeof AuthorSlugRoute
   BlogSlugRoute: typeof BlogSlugRoute
   ForNicheRoute: typeof ForNicheRoute
@@ -2335,6 +2348,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram-manager': {
+      id: '/api/telegram-manager'
+      path: '/api/telegram-manager'
+      fullPath: '/api/telegram-manager'
+      preLoaderRoute: typeof ApiTelegramManagerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/author/$slug': {
@@ -3811,6 +3831,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatusRoute: StatusRoute,
   ApiClientErrorRoute: ApiClientErrorRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiTelegramManagerRoute: ApiTelegramManagerRoute,
   AuthorSlugRoute: AuthorSlugRoute,
   BlogSlugRoute: BlogSlugRoute,
   ForNicheRoute: ForNicheRoute,
