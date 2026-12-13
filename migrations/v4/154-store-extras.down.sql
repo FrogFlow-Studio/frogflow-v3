@@ -1,3 +1,4 @@
+drop function if exists v4.web_order_view(uuid, uuid);
 drop function if exists v4.certificate_code_of(uuid, uuid, uuid);
 drop function if exists v4.certificate_by_code(uuid, text);
 -- Уведомление о сертификате — как в 101 (без кода).

@@ -181,6 +181,7 @@ import { Route as SSlugColIdRouteImport } from './routes/s.$slug.col.$id'
 import { Route as SSlugCourseItemIdRouteImport } from './routes/s.$slug.course.$itemId'
 import { Route as SSlugGiveawayIdRouteImport } from './routes/s.$slug.giveaway.$id'
 import { Route as SSlugLegalDocRouteImport } from './routes/s.$slug.legal.$doc'
+import { Route as SSlugO4OrderIdRouteImport } from './routes/s.$slug.o4.$orderId'
 import { Route as SSlugOrderIdRouteImport } from './routes/s.$slug.order.$id'
 import { Route as SSlugPIdRouteImport } from './routes/s.$slug.p.$id'
 import { Route as SSlugIconSizeRouteImport } from './routes/s.$slug_.icon.$size'
@@ -1065,6 +1066,11 @@ const SSlugLegalDocRoute = SSlugLegalDocRouteImport.update({
   path: '/legal/$doc',
   getParentRoute: () => SSlugRoute,
 } as any)
+const SSlugO4OrderIdRoute = SSlugO4OrderIdRouteImport.update({
+  id: '/o4/$orderId',
+  path: '/o4/$orderId',
+  getParentRoute: () => SSlugRoute,
+} as any)
 const SSlugOrderIdRoute = SSlugOrderIdRouteImport.update({
   id: '/order/$id',
   path: '/order/$id',
@@ -1271,6 +1277,7 @@ export interface FileRoutesByFullPath {
   '/s/$slug/course/$itemId': typeof SSlugCourseItemIdRoute
   '/s/$slug/giveaway/$id': typeof SSlugGiveawayIdRoute
   '/s/$slug/legal/$doc': typeof SSlugLegalDocRoute
+  '/s/$slug/o4/$orderId': typeof SSlugO4OrderIdRoute
   '/s/$slug/order/$id': typeof SSlugOrderIdRoute
   '/s/$slug/p/$id': typeof SSlugPIdRoute
   '/s/$slug/icon/$size': typeof SSlugIconSizeRoute
@@ -1446,6 +1453,7 @@ export interface FileRoutesByTo {
   '/s/$slug/course/$itemId': typeof SSlugCourseItemIdRoute
   '/s/$slug/giveaway/$id': typeof SSlugGiveawayIdRoute
   '/s/$slug/legal/$doc': typeof SSlugLegalDocRoute
+  '/s/$slug/o4/$orderId': typeof SSlugO4OrderIdRoute
   '/s/$slug/order/$id': typeof SSlugOrderIdRoute
   '/s/$slug/p/$id': typeof SSlugPIdRoute
   '/s/$slug/icon/$size': typeof SSlugIconSizeRoute
@@ -1628,6 +1636,7 @@ export interface FileRoutesById {
   '/s/$slug/course/$itemId': typeof SSlugCourseItemIdRoute
   '/s/$slug/giveaway/$id': typeof SSlugGiveawayIdRoute
   '/s/$slug/legal/$doc': typeof SSlugLegalDocRoute
+  '/s/$slug/o4/$orderId': typeof SSlugO4OrderIdRoute
   '/s/$slug/order/$id': typeof SSlugOrderIdRoute
   '/s/$slug/p/$id': typeof SSlugPIdRoute
   '/s/$slug_/icon/$size': typeof SSlugIconSizeRoute
@@ -1809,6 +1818,7 @@ export interface FileRouteTypes {
     | '/s/$slug/course/$itemId'
     | '/s/$slug/giveaway/$id'
     | '/s/$slug/legal/$doc'
+    | '/s/$slug/o4/$orderId'
     | '/s/$slug/order/$id'
     | '/s/$slug/p/$id'
     | '/s/$slug/icon/$size'
@@ -1984,6 +1994,7 @@ export interface FileRouteTypes {
     | '/s/$slug/course/$itemId'
     | '/s/$slug/giveaway/$id'
     | '/s/$slug/legal/$doc'
+    | '/s/$slug/o4/$orderId'
     | '/s/$slug/order/$id'
     | '/s/$slug/p/$id'
     | '/s/$slug/icon/$size'
@@ -2165,6 +2176,7 @@ export interface FileRouteTypes {
     | '/s/$slug/course/$itemId'
     | '/s/$slug/giveaway/$id'
     | '/s/$slug/legal/$doc'
+    | '/s/$slug/o4/$orderId'
     | '/s/$slug/order/$id'
     | '/s/$slug/p/$id'
     | '/s/$slug_/icon/$size'
@@ -3435,6 +3447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSlugLegalDocRouteImport
       parentRoute: typeof SSlugRoute
     }
+    '/s/$slug/o4/$orderId': {
+      id: '/s/$slug/o4/$orderId'
+      path: '/o4/$orderId'
+      fullPath: '/s/$slug/o4/$orderId'
+      preLoaderRoute: typeof SSlugO4OrderIdRouteImport
+      parentRoute: typeof SSlugRoute
+    }
     '/s/$slug/order/$id': {
       id: '/s/$slug/order/$id'
       path: '/order/$id'
@@ -3782,6 +3801,7 @@ interface SSlugRouteChildren {
   SSlugCourseItemIdRoute: typeof SSlugCourseItemIdRoute
   SSlugGiveawayIdRoute: typeof SSlugGiveawayIdRoute
   SSlugLegalDocRoute: typeof SSlugLegalDocRoute
+  SSlugO4OrderIdRoute: typeof SSlugO4OrderIdRoute
   SSlugOrderIdRoute: typeof SSlugOrderIdRoute
   SSlugPIdRoute: typeof SSlugPIdRoute
 }
@@ -3801,6 +3821,7 @@ const SSlugRouteChildren: SSlugRouteChildren = {
   SSlugCourseItemIdRoute: SSlugCourseItemIdRoute,
   SSlugGiveawayIdRoute: SSlugGiveawayIdRoute,
   SSlugLegalDocRoute: SSlugLegalDocRoute,
+  SSlugO4OrderIdRoute: SSlugO4OrderIdRoute,
   SSlugOrderIdRoute: SSlugOrderIdRoute,
   SSlugPIdRoute: SSlugPIdRoute,
 }

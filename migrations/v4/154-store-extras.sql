@@ -224,6 +224,50 @@ grant execute on function v4.certificate_code() to service_role, tenant_bot;
 grant execute on function v4.certificate_by_code(uuid, text) to service_role, tenant_bot;
 grant execute on function v4.certificate_code_of(uuid, uuid, uuid) to service_role, tenant_bot;
 
+-- Страница заказа сайта магазина v4 (как /s/<магазин>/order/<n> у v3): номер,
+-- состояние, состав, сумма и сколько осталось, реквизиты перевода для страны и
+-- валюты заказа, есть ли онлайн-шлюзы (тогда «Оплатить» ведёт на pay_page, 116),
+-- последний чек. Чужой заказ — null.
+create or replace function v4.web_order_view(p_bot_id uuid, p_order_id uuid)
+returns jsonb language sql stable security invoker set search_path = v4, pg_temp as $$
+  select jsonb_build_object(
+    'id', o.id, 'no', o.no, 'currency', o.currency, 'country', o.country,
+    'total_minor', o.total_minor, 'due_minor', m.due_minor, 'created_at', o.created_at,
+    'status', o.status, 'buyer_id', o.buyer_id,
+    'state', case
+      when o.status = 'fulfilled' then 'fulfilled'
+      when o.status = 'cancelled' then 'cancelled'
+      when o.status = 'expired' then 'expired'
+      when exists (select 1 from v4.receipts r where r.order_id = o.id and r.status = 'waiting')
+        then 'review'
+      when m.money_state in ('paid', 'overpaid') then 'paid'
+      when m.money_state = 'partial' then 'partial'
+      else 'unpaid' end,
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('title', g.title, 'qty', g.n)
+                order by g.first_id), '[]'::jsonb)
+                from (select i.title, count(*) as n, min(i.id) as first_id
+                        from v4.order_items i
+                       where i.bot_id = o.bot_id and i.order_id = o.id
+                       group by i.product_id, i.title) g),
+    'transfer', (select pm.details from v4.payment_methods pm
+                  where pm.bot_id = o.bot_id and pm.kind = 'transfer' and pm.active
+                    and pm.country = o.country and pm.currency = o.currency
+                    and btrim(pm.details) <> ''
+                  order by pm.created_at, pm.id limit 1),
+    'online', exists (select 1 from v4.payment_methods pm
+                       where pm.bot_id = o.bot_id and pm.active
+                         and pm.kind in ('prodamus', 'apipay', 'robokassa', 'stripe', 'kaspi', 'nowpayments')
+                         and (pm.country = o.country or pm.country is null)),
+    'receipt', (select r.status from v4.receipts r where r.order_id = o.id
+                 order by r.submitted_at desc, r.id desc limit 1))
+  from v4.orders o
+  join v4.order_money m on m.order_id = o.id
+  where o.bot_id = p_bot_id and o.id = p_order_id and not o.is_test
+$$;
+
+revoke all on function v4.web_order_view(uuid, uuid) from public, anon, authenticated;
+grant execute on function v4.web_order_view(uuid, uuid) to service_role, tenant_bot;
+
 revoke all on function v4.buyer_page(uuid, uuid) from public, anon, authenticated;
 grant execute on function v4.buyer_page(uuid, uuid) to service_role, tenant_bot;
 revoke all on function v4.store_extras(uuid) from public, anon, authenticated;

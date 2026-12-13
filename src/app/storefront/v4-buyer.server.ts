@@ -28,6 +28,8 @@ export type V4BuyerOrder = {
   currency: string;
   createdAt: string;
   items: { name: string; qty: number }[];
+  /** Страница заказа v4 на сайте (/o4/<заказ>?t=…): оплата, чек, материалы. */
+  href?: string;
 };
 
 type Item = { product_id: string; title: string; qty: number };
@@ -129,7 +131,16 @@ export async function v4BuyerOrders(ctx: TenantContext, telegramId: number) {
   const buyerId = await v4TelegramBuyer(db, ctx.tenant.id, telegramId);
   if (!buyerId) return empty;
   const page = await v4BuyerPage(db, ctx.tenant.id, buyerId);
-  const orders = v4OrdersOf(page);
+  const [{ env }, { payPageToken }] = await Promise.all([
+    import("@/config/env"),
+    import("@/v4/channels/pay-page"),
+  ]);
+  const secret = env().SESSION_SECRET;
+  const slug = encodeURIComponent(ctx.tenant.settings.slug ?? ctx.tenant.id);
+  const orders = v4OrdersOf(page).map((o, i) => {
+    const id = page.orders[i]!.id;
+    return { ...o, href: `/s/${slug}/o4/${id}?t=${payPageToken(secret, ctx.tenant.id, id)}` };
+  });
   // Кабинет — только если что-то оплачено: новую ссылку на каждый просмотр пустой страницы не выписываем.
   const bought = page.orders.some((o) => o.state === "paid" || o.state === "fulfilled");
   return {

@@ -40,6 +40,7 @@ const PRIVATE = [
   "s.$slug.orders.tsx",
   "s.$slug.favorites.tsx",
   "s.$slug.order.$id.tsx",
+  "s.$slug.o4.$orderId.tsx",
   "s.$slug.cert.$code.tsx",
   "s.$slug.course.$itemId.tsx",
   "s.$slug.gift.tsx",

@@ -256,6 +256,8 @@ const ru = {
   "checkout.error.consent": "Отметьте согласие с условиями, чтобы оформить заказ.",
   "checkout.error.email": "Проверьте адрес почты.",
   "checkout.error.failed": "Не получилось оформить заказ. Попробуйте ещё раз.",
+  "order.payOnline": "Оплатить онлайн",
+  "order.receiptRejected": "Продавец не принял чек. Проверьте сумму и пришлите чек ещё раз.",
   "checkout.v4placed": "Заказ №{no} принят. Оплатите по реквизитам продавца и пришлите чек в чат.",
   "checkout.error.outOfStock": "Товар закончился — обновите корзину.",
   "checkout.error.country": "Оплата в этой стране недоступна — выберите другую.",
@@ -869,6 +871,8 @@ const kk: Dict = {
   "checkout.error.consent": "Тапсырыс беру үшін шарттармен келісіміңізді белгілеңіз.",
   "checkout.error.email": "Пошта мекенжайын тексеріңіз.",
   "checkout.error.failed": "Тапсырысты рәсімдеу мүмкін болмады. Қайта көріңіз.",
+  "order.payOnline": "Онлайн төлеу",
+  "order.receiptRejected": "Сатушы чекті қабылдамады. Соманы тексеріп, чекті қайта жіберіңіз.",
   "checkout.v4placed":
     "№{no} тапсырыс қабылданды. Сатушының деректемесімен төлеп, чекті чатқа жіберіңіз.",
   "checkout.error.outOfStock": "Тауар таусылды — себетті жаңартыңыз.",
@@ -1475,6 +1479,9 @@ const en: Dict = {
   "checkout.error.consent": "Please tick your consent to the terms to place the order.",
   "checkout.error.email": "Please check the email address.",
   "checkout.error.failed": "Could not place the order. Please try again.",
+  "order.payOnline": "Pay online",
+  "order.receiptRejected":
+    "The seller did not accept the receipt. Check the amount and send it again.",
   "checkout.v4placed":
     "Order #{no} is placed. Pay using the seller's details and send the receipt in the chat.",
   "checkout.error.outOfStock": "An item is out of stock — please update your cart.",
@@ -2081,6 +2088,9 @@ const uz: Dict = {
   "checkout.error.consent": "Buyurtma berish uchun shartlarga roziligingizni belgilang.",
   "checkout.error.email": "Pochta manzilini tekshiring.",
   "checkout.error.failed": "Buyurtmani rasmiylashtirib bo‘lmadi. Qayta urinib ko‘ring.",
+  "order.payOnline": "Onlayn to‘lash",
+  "order.receiptRejected":
+    "Sotuvchi chekni qabul qilmadi. Summani tekshirib, chekni qayta yuboring.",
   "checkout.v4placed":
     "Buyurtma №{no} qabul qilindi. Sotuvchi rekvizitlari bilan to‘lang va chekni chatga yuboring.",
   "checkout.error.outOfStock": "Mahsulot tugadi — savatni yangilang.",

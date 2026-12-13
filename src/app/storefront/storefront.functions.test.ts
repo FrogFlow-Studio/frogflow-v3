@@ -448,6 +448,7 @@ describe("miniAppOrdersFn: «Мои материалы»", () => {
       library: [],
       libraryNext: null,
       libraryLangs: false,
+      cabinetUrl: null,
     });
     withOrders([]);
     expect(await miniAppOrdersFn({ data: { slug: "shop", initData: initData(TG) } })).toEqual({
@@ -455,6 +456,7 @@ describe("miniAppOrdersFn: «Мои материалы»", () => {
       library: [],
       libraryNext: null,
       libraryLangs: false,
+      cabinetUrl: null,
     });
     expect(tables).not.toContain("products");
   });
@@ -472,6 +474,7 @@ describe("лимит частоты Mini App", () => {
       library: [],
       libraryNext: null,
       libraryLangs: false,
+      cabinetUrl: null,
     });
   });
 

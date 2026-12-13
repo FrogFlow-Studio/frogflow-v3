@@ -231,6 +231,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "watch_record",
   "watch_signals",
   "watch_summary",
+  "web_order_view",
   "winback_settings",
 ]);
 

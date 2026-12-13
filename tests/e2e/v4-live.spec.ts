@@ -258,7 +258,7 @@ test("v4 «Каталог»: файл с категорией и раздел с
   await page.getByRole("button", { name: "Добавить раздел", exact: true }).click();
   await expect(page.getByText(/📁 Пирожные · 0/)).toBeVisible();
   await page.getByLabel("Выберите раздел", { exact: true }).selectOption({ label: "Пирожные" });
-  await page.getByRole("checkbox", { name: "Эклер e2e" }).check();
+  await page.getByRole("checkbox", { name: "Эклер e2e", exact: true }).check();
   const section = page
     .locator("div")
     .filter({ has: page.getByLabel("Выберите раздел", { exact: true }) })

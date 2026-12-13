@@ -131,6 +131,12 @@ function CheckoutPage() {
     });
     if ("via" in r && r.via === "v4") {
       cart.clear();
+      // Страница заказа v4: оплата, чек и материалы по подписанной ссылке.
+      await navigate({
+        to: "/s/$slug/o4/$orderId",
+        params: { slug, orderId: r.orderId },
+        search: { t: r.t },
+      });
       setV4no(String(r.id));
       return;
     }
