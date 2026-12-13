@@ -1,5 +1,11 @@
-import type { V4Db } from "@/v4/core/db";
-import { ORDER_FILTERS, ordersPage, type OrderFilter } from "@/v4/core/platform";
+import { attempt, type V4Db } from "@/v4/core/db";
+import {
+  ORDER_FILTERS,
+  ordersPage,
+  saveProduct,
+  stocktake,
+  type OrderFilter,
+} from "@/v4/core/platform";
 import { v4StoreRows } from "@/core/storefront/v4-catalog";
 
 /**
@@ -8,10 +14,16 @@ import { v4StoreRows } from "@/core/storefront/v4-catalog";
  *
  *   GET /api/v1/products — продаваемые товары и варианты (parent_id) из v4;
  *   GET /api/v1/orders?status=all|unpaid|ship|done|closed&limit=&after= — заказы v4
- *       (id — uuid, no — номер для покупателя; страница — курсор after из next_after).
+ *       (id — uuid, no — номер для покупателя; страница — курсор after из next_after);
+ *   PATCH /api/v1/products/<id> {"stock": 5 | null, "price": 1000, "active": true} —
+ *       как в v3, ключ с правом «write» (этап 9.9). Правят те же функции, что панель:
+ *       остаток — пересчёт склада (stocktake, журнал движения «api»), null — без учёта
+ *       склада; цена — save_product / save_variant; «active» — только у варианта
+ *       (снять с продажи и вернуть); у основного товара v4 такого переключателя нет —
+ *       409 active_not_on_v4. У варианта склад общий с основным по учёту: null — 409.
  *
- * Покупатели, один заказ и PATCH товара у магазина v4 пока не отдаются: ответ
- * 409 not_available_on_v4 (честный отказ, а не данные v3, которые уже не живые).
+ * Покупатели и один заказ у магазина v4 пока не отдаются: ответ 409
+ * not_available_on_v4 (честный отказ, а не данные v3, которые уже не живые).
  */
 export type V4ApiAnswer = { status: number; body: unknown };
 
@@ -43,7 +55,13 @@ export async function handleV4Api(
   method: string,
   parts: string[],
   url: URL,
+  write?: { scope: string | null | undefined; body: () => Promise<string> },
 ): Promise<V4ApiAnswer> {
+  if (method === "PATCH" && parts[0] === "products" && parts.length === 2) {
+    // Ключ «только чтение» ничего не меняет.
+    if (write?.scope !== "write") return { status: 403, body: { error: "read_only_key" } };
+    return patchV4Product(db, botId, parts[1]!, await write.body());
+  }
   if (method !== "GET") return NOT_ON_V4;
   if (parts[0] === "products" && parts.length === 1) {
     const rows = await v4StoreRows(db, botId);
@@ -91,4 +109,151 @@ export async function handleV4Api(
   }
   if (parts[0] === "orders" || parts[0] === "customers") return NOT_ON_V4;
   return { status: 404, body: { error: "not_found" } };
+}
+
+type ApiProduct = {
+  id: string;
+  parent_id: string | null;
+  title: string;
+  variant: string | null;
+  kind: "file" | "club" | "gift";
+  status: string;
+  price_minor: number;
+  description: string | null;
+  track_stock: boolean;
+  physical: boolean;
+  on_hand: number;
+};
+
+const bad = (error: string): V4ApiAnswer => ({ status: 400, body: { error } });
+
+/** Разбор тела PATCH, как в v3: stock — целое 0…1 000 000 или null, price — 0…1e9, active — да/нет. */
+export function parseProductPatch(
+  raw: string,
+):
+  | { ok: true; stock?: number | null; priceMinor?: number; active?: boolean }
+  | { ok: false; answer: V4ApiAnswer } {
+  if (raw.length > 4096)
+    return { ok: false, answer: { status: 413, body: { error: "too_large" } } };
+  let body: Record<string, unknown>;
+  try {
+    const p = JSON.parse(raw) as unknown;
+    if (!p || typeof p !== "object" || Array.isArray(p))
+      return { ok: false, answer: bad("bad_json") };
+    body = p as Record<string, unknown>;
+  } catch {
+    return { ok: false, answer: bad("bad_json") };
+  }
+  const out: { stock?: number | null; priceMinor?: number; active?: boolean } = {};
+  if ("stock" in body) {
+    const s = body.stock;
+    if (s !== null && !(Number.isInteger(s) && (s as number) >= 0 && (s as number) <= 1_000_000))
+      return { ok: false, answer: bad("bad_stock") };
+    out.stock = s as number | null;
+  }
+  if ("price" in body) {
+    const p = body.price;
+    if (typeof p !== "number" || !Number.isFinite(p) || p < 0 || p > 1e9)
+      return { ok: false, answer: bad("bad_price") };
+    out.priceMinor = Math.round(p * 100);
+  }
+  if ("active" in body) {
+    if (typeof body.active !== "boolean") return { ok: false, answer: bad("bad_active") };
+    out.active = body.active;
+  }
+  if (Object.keys(out).length === 0) return { ok: false, answer: bad("nothing_to_update") };
+  return { ok: true, ...out };
+}
+
+async function readProduct(db: V4Db, botId: string, id: string): Promise<ApiProduct | null> {
+  const v = (await db.call("api_product", { p_bot_id: botId, p_product_id: id }))[0]?.api_product;
+  return v && typeof v === "object" ? (v as ApiProduct) : null;
+}
+
+function productAnswer(p: ApiProduct): Record<string, unknown> {
+  return {
+    id: p.id,
+    parent_id: p.parent_id,
+    name: p.title,
+    price: Number(p.price_minor) / 100,
+    active: p.status === "active",
+    stock: p.track_stock ? Number(p.on_hand) : null,
+  };
+}
+
+async function patchV4Product(
+  db: V4Db,
+  botId: string,
+  id: string,
+  raw: string,
+): Promise<V4ApiAnswer> {
+  if (!UUID.test(id)) return { status: 404, body: { error: "not_found" } };
+  const patch = parseProductPatch(raw);
+  if (!patch.ok) return patch.answer;
+  const p = await readProduct(db, botId, id);
+  if (!p) return { status: 404, body: { error: "not_found" } };
+  const variant = p.parent_id !== null;
+  // Сначала всё, что можно отказать, — чтобы не применить половину.
+  if (patch.active !== undefined && !variant)
+    return { status: 409, body: { error: "active_not_on_v4" } };
+  if (patch.stock === null && variant)
+    return { status: 409, body: { error: "variant_stock_follows_parent" } };
+  if (patch.priceMinor !== undefined && p.kind === "gift" && patch.priceMinor === 0)
+    return bad("bad_price");
+  if (patch.stock != null && p.kind === "gift") return bad("bad_stock");
+
+  const fail = (code: string): V4ApiAnswer =>
+    code === "product_not_found"
+      ? { status: 404, body: { error: "not_found" } }
+      : { status: 409, body: { error: code } };
+  const ref = `api:${crypto.randomUUID()}`;
+  if (!variant && (patch.priceMinor !== undefined || patch.stock !== undefined)) {
+    const track = patch.stock === undefined ? p.track_stock : patch.stock !== null;
+    if (patch.priceMinor !== undefined || track !== p.track_stock) {
+      const r = await saveProduct(db, {
+        botId,
+        productId: p.id,
+        title: p.title,
+        kind: p.kind,
+        priceMinor: patch.priceMinor ?? Number(p.price_minor),
+        description: p.description,
+        trackStock: track,
+        physical: p.physical,
+      });
+      if (!r.ok) return fail(r.code);
+    }
+  }
+  if (variant && patch.priceMinor !== undefined) {
+    const r = await attempt(() =>
+      db.call("save_variant", {
+        p_bot_id: botId,
+        p_parent_id: p.parent_id,
+        p_label: p.variant ?? "",
+        p_price_minor: patch.priceMinor,
+        p_variant_id: p.id,
+      }),
+    );
+    if (!r.ok) return fail(r.code);
+  }
+  if (patch.stock != null) {
+    const r = await stocktake(db, {
+      botId,
+      productId: p.id,
+      target: patch.stock,
+      externalRef: ref,
+      by: "api",
+    });
+    if (!r.ok) return fail(r.code);
+  }
+  if (variant && patch.active !== undefined) {
+    await db.call("set_variant_active", {
+      p_bot_id: botId,
+      p_variant_id: p.id,
+      p_active: patch.active,
+    });
+  }
+  const after = await readProduct(db, botId, id);
+  return after
+    ? { status: 200, body: { product: productAnswer(after) } }
+    : { status: 404, body: { error: "not_found" } };
 }

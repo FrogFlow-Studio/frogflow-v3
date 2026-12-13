@@ -531,6 +531,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     wide: true,
   }),
   E({
+    v4: true,
     id: "api",
     theme: "advanced",
     title: "settings.api.title",

@@ -204,6 +204,7 @@ describe("настройки магазина на v4", () => {
       .sort();
     expect(shown).toEqual(
       [
+        "api",
         "billing",
         "channel-wizard",
         "crm-v4",

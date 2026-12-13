@@ -30,7 +30,7 @@ Available with the "Developer API" module; owner only. The key gives your accoun
 1. Choose "Key permissions": "Read and edit products (stock, prices)" or "Read only".
 2. Press "Create key" and copy it right away: it will not be shown again.
 
-"Issue a new key": the old one stops working immediately. "Revoke key": integrations using it stop working. The card shows when and from where the key was last used. Real-time order events are sent by the CRM integration (the section above).
+"Issue a new key": the old one stops working immediately. "Revoke key": integrations using it stop working. The card shows when and from where the key was last used. Real-time order events are sent by the CRM integration (the section above). For a shop on v4 the key gives products (read; change stock and price; a product option can be taken off sale and returned) and the order list. Customers and a single order by number are not available yet: the reply is 409.
 
 ## Take my data {#takeout}
 

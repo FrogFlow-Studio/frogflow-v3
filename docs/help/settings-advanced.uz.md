@@ -30,7 +30,7 @@ Yangi platformadagi do'kon uchun xuddi shu karta: manzil, maxfiy kalit va hodisa
 1. «Kalit huquqlari»ni tanlang: «Tovarlarni o‘qish va tahrirlash (qoldiq, narx)» yoki «Faqat o‘qish».
 2. «Kalit yaratish»ni bosing va uni darhol nusxalab oling — u boshqa ko‘rsatilmaydi.
 
-«Yangi kalit chiqarish» — oldingisi darhol ishlamay qoladi. «Kalitni bekor qilish» — u bilan integratsiyalar ishlamay qoladi. Kartada kalit oxirgi marta qachon va qayerdan ishlatilgani ko‘rinadi. Real vaqtdagi buyurtma hodisalarini CRM integratsiyasi yuboradi (yuqoridagi bo‘lim).
+«Yangi kalit chiqarish» — oldingisi darhol ishlamay qoladi. «Kalitni bekor qilish» — u bilan integratsiyalar ishlamay qoladi. Kartada kalit oxirgi marta qachon va qayerdan ishlatilgani ko‘rinadi. Real vaqtdagi buyurtma hodisalarini CRM integratsiyasi yuboradi (yuqoridagi bo‘lim). v4 do'konida kalit mahsulotlarni (o'qish; qoldiq va narxni o'zgartirish; mahsulot variantini sotuvdan olish va qaytarish mumkin) va buyurtmalar ro'yxatini beradi. Xaridorlar va raqam bo'yicha bitta buyurtma hozircha berilmaydi: javob 409.
 
 ## Ma’lumotlarimni olish {#takeout}
 
