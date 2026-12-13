@@ -370,4 +370,62 @@ export const MARKETING_ACTIONS: AssistantAction[] = [
       return r.ok ? { ok: true, data: { replacement: r.value } } : { ok: false, reason: r.code };
     },
   },
+  {
+    name: "get_points_settings",
+    description:
+      "Программа лояльности: earn_pct — сколько процентов от оплаченного заказа покупатель получает баллами, redeem_pct — какую долю суммы товаров можно оплатить баллами, outstanding — сколько баллов сейчас у всех покупателей. 1 балл = 1 единица основной валюты.",
+    input: { type: "object", properties: {} },
+    module: "loyalty",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { pointsSettings } = await import("../../core/points");
+      const s = await pointsSettings(ctx.db, ctx.botId);
+      return s ? { ok: true, data: s } : { ok: false, reason: "no_shop" };
+    },
+  },
+  {
+    name: "set_points_rates",
+    description:
+      "Поставить проценты баллов: earn_pct (0–100) — начисление от оплаченного заказа, redeem_pct (0–100) — сколько процентов суммы товаров можно списать баллами. 0 выключает. Откат вернёт прежние проценты.",
+    input: {
+      type: "object",
+      properties: {
+        earn_pct: { type: "number", minimum: 0, maximum: 100 },
+        redeem_pct: { type: "number", minimum: 0, maximum: 100 },
+      },
+      required: ["earn_pct", "redeem_pct"],
+    },
+    module: "loyalty",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const earn = num(input.earn_pct);
+      const redeem = num(input.redeem_pct);
+      if (earn == null || redeem == null || earn < 0 || earn > 100 || redeem < 0 || redeem > 100)
+        return { ok: false, reason: "bad_input" };
+      const { pointsSettings, setPointsRates } = await import("../../core/points");
+      const before = await pointsSettings(ctx.db, ctx.botId);
+      if (!before) return { ok: false, reason: "no_shop" };
+      const after = await setPointsRates(ctx.db, {
+        botId: ctx.botId,
+        earnPct: earn,
+        redeemPct: redeem,
+      });
+      return {
+        ok: true,
+        data: { earn_pct: after.earnPct, redeem_pct: after.redeemPct },
+        before: { earn_pct: before.earnPct, redeem_pct: before.redeemPct },
+      };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { earn_pct?: unknown; redeem_pct?: unknown } | null;
+      const earn = num(before?.earn_pct);
+      const redeem = num(before?.redeem_pct);
+      if (earn == null || redeem == null) return false;
+      const { setPointsRates } = await import("../../core/points");
+      await setPointsRates(ctx.db, { botId: ctx.botId, earnPct: earn, redeemPct: redeem });
+      return true;
+    },
+  },
 ];

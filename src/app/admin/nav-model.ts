@@ -457,7 +457,9 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   // Модули тарифа: рассылки и воронки, промокоды. Нет модуля — нет пункта.
   const growth: NavItem | false = (shop.modules.broadcasts === true ||
     shop.modules.funnel === true) && { to: "/admin/v4-growth", label: "nav.v4Broadcasts" };
-  const promos: NavItem | false = shop.modules.coupons === true && {
+  // Промокоды и баллы (121) на одной странице: пункт есть, если включён хоть один модуль.
+  const promos: NavItem | false = (shop.modules.coupons === true ||
+    shop.modules.loyalty === true) && {
     to: "/admin/v4-promos",
     label: "nav.v4Promos",
   };

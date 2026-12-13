@@ -1,3 +1,4 @@
+import { LOYALTY_MAX_REDEEM_KEY, parseMaxRedeemPercent } from "@/core/discounts/discounts";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { parseKnowledge } from "@/core/consultant/knowledge";
 import { parseProfile } from "@/core/consultant/profile";
@@ -261,7 +262,19 @@ export async function readV3Shop(
     "перенос v3: зоны доставки",
   );
   const courses = await readV3Courses(ctx, ctx.timezone ?? "UTC");
+  const { data: rates, error: ratesError } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["loyalty_earn_percent", LOYALTY_MAX_REDEEM_KEY]);
+  if (ratesError) throw serverFailure("перенос v3: проценты баллов");
+  const rate = (k: string) => rates?.find((r) => r.key === k)?.value ?? null;
+  const earn = Number(rate("loyalty_earn_percent"));
   return {
+    // Как в v3 (core/discounts): начисление не задано — 5 %, потолок списания — 100 %.
+    points: {
+      earnPct: Number.isFinite(earn) && earn > 0 && earn <= 100 ? earn : 5,
+      redeemPct: parseMaxRedeemPercent(rate(LOYALTY_MAX_REDEEM_KEY)),
+    },
     openOrders: open.map((o) => ({ id: String(o.id) })),
     stock: stock.map((p) => ({ productId: p.id, onHand: Math.max(0, p.stock_quantity ?? 0) })),
     discounts: [],

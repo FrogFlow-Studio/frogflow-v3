@@ -5,6 +5,7 @@
 import type { V4Db } from "../../core/db";
 import { orderMoney } from "../../core/money/money";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../../core/promo";
+import { orderPoints } from "../../core/points";
 import { applyGift } from "../../seller/gifts";
 import { trackingOf } from "../../core/tracking";
 import { pressBuy } from "../../seller/offers";
@@ -71,6 +72,8 @@ export async function orderFace(
   const found = await orderPromo(db, botId, memory.orderId);
   const promo = moduleOn(mods, "coupons") ? found : { ...found, can: false };
   if (!promo.can) memory.askPromo = false;
+  // Баллы (121) — модуль loyalty: без модуля ни баланса, ни кнопки «Списать».
+  const points = moduleOn(mods, "loyalty") ? await orderPoints(db, botId, memory.orderId) : null;
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -97,6 +100,7 @@ export async function orderFace(
         ...(memory.askPromo ? { ask: true } : {}),
         ...(refused ? { refused } : {}),
       },
+      ...(points ? { points } : {}),
     }),
   );
 }

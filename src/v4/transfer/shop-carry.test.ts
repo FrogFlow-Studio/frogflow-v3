@@ -228,3 +228,32 @@ describe("вторая опись переноса", () => {
     expect(spring!.expires_at!.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 });
+
+describe("проценты баллов v3 (121)", () => {
+  const empty = (): ShopSnapshot => ({
+    openOrders: [],
+    stock: [],
+    discounts: [],
+    promos: [],
+    students: [],
+    courses: [],
+    vip: [],
+    broadcasts: [],
+    cabinetFiles: [],
+    deliveryZones: [],
+  });
+  const rates = async () =>
+    (
+      await pg.query<{ earn: string; redeem: string }>(
+        "select points_earn_pct::text earn, points_redeem_pct::text redeem from v4.shops where bot_id = $1",
+        [A],
+      )
+    ).rows[0]!;
+
+  it("есть в описи — переносятся; нет — проценты v4 не трогаются", async () => {
+    await applyShopCarry(svc(), A, { ...empty(), points: { earnPct: 7, redeemPct: 40 } });
+    expect(await rates()).toEqual({ earn: "7.00", redeem: "40.00" });
+    await applyShopCarry(svc(), A, empty());
+    expect(await rates()).toEqual({ earn: "7.00", redeem: "40.00" });
+  });
+});

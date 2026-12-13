@@ -92,6 +92,8 @@ const COVERED: Record<string, string> = {
   v4VariantsFn: "list_variants",
   v4SaveVariantFn: "save_variant",
   v4SetVariantActiveFn: "set_variant_active",
+  v4PointsFn: "get_points_settings",
+  v4SavePointsFn: "set_points_rates",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */

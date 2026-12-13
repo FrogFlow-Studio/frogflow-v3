@@ -35,6 +35,9 @@ const {
   PROMO_BTN,
   PROMO_ASK,
   PROMO_LINE,
+  POINTS_LINE,
+  POINTS_BALANCE,
+  POINTS_BTN,
   PROMO_REFUSED,
   LINK_FAILED,
   OVER,
@@ -77,6 +80,15 @@ export type Delivery =
   { op: "send"; card: ShopCard } | { op: "edit"; messageId: string; card: ShopCard };
 
 /** Промокод на карточке заказа (047): какой стоит, можно ли ввести, ждём ли код, почему отказ. */
+/** Баллы на карточке заказа (121): уже списано, баланс и сколько можно списать. */
+export type OrderPointsView = {
+  balance: number;
+  used: number;
+  usedMinor: number;
+  canPoints: number;
+  canMinor: number;
+};
+
 export type OrderPromoView = {
   code: string | null;
   discountMinor: number;
@@ -329,7 +341,7 @@ export type OrderPay = {
 
 /** Действия карточки заказа, которые несут id заказа (12.8). */
 /** order — открыть заказ (кнопка напоминания о выдаче, 16.4). */
-export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo", "order"] as const;
+export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo", "points", "order"] as const;
 export type OrderAct = (typeof ORDER_ACTS)[number];
 
 /** «receipt:<id>» → действие и id; без id — id из памяти хода (старые карточки). */
@@ -363,6 +375,8 @@ export function orderCard(input: {
   /** Оплата из карточки: способ, реквизиты, последний чек, ссылка шлюза. */
   pay?: OrderPay;
   promo?: OrderPromoView;
+  /** Нет поля — модуль баллов выключен: ни строки баланса, ни кнопки. */
+  points?: OrderPointsView;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const withOrder = (kind: OrderAct) => (input.orderId ? `${kind}:${input.orderId}` : kind);
@@ -387,6 +401,13 @@ export function orderCard(input: {
   if (promo?.code && promo.discountMinor > 0)
     lines.push(`${PROMO_LINE[l]} ${promo.code}: −${money(promo.discountMinor, input.currency)}`);
   if (promo?.refused) lines.push(PROMO_REFUSED[promo.refused][l]);
+  const points = input.points;
+  if (points && points.used > 0 && points.usedMinor > 0)
+    lines.push(`${POINTS_LINE[l]}: ${points.used} (−${money(points.usedMinor, input.currency)})`);
+  if (points && points.balance > 0) lines.push(`${POINTS_BALANCE[l]}: ${points.balance}`);
+  const pointsOpen = Boolean(
+    points && points.canPoints > 0 && points.canMinor > 0 && !input.cancelled && input.dueMinor > 0,
+  );
   const promoOpen = Boolean(promo?.can && !input.cancelled && input.dueMinor > 0);
   if (promoOpen && promo?.ask) lines.push(PROMO_ASK[l]);
   const step = input.step ? STEP[input.step] : undefined;
@@ -418,6 +439,16 @@ export function orderCard(input: {
       ...payButtons,
       ...(input.cancellable ? [{ label: CANCEL[l], data: withOrder("cancel") }] : []),
       ...(promoOpen && !promo?.ask ? [{ label: PROMO_BTN[l], data: withOrder("promo") }] : []),
+      ...(pointsOpen && points
+        ? [
+            {
+              label: POINTS_BTN[l]
+                .replace("{n}", String(points.canPoints))
+                .replace("{sum}", money(points.canMinor, input.currency)),
+              data: withOrder("points"),
+            },
+          ]
+        : []),
       // Ведёт в каталог (корзины строками в v4 нет, 10.6) — и называется «Каталог».
       { label: CATALOG[l], data: "cart" },
       { label: BACK[l], data: "back" },

@@ -2,6 +2,8 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { v4IssueGiftFn } from "@/app/admin/v4-gifts.functions";
 import { v4CreatePromoFn, v4PromosFn, v4TogglePromoFn } from "@/app/admin/v4-promos.functions";
+import { v4PointsFn, v4SavePointsFn } from "@/app/admin/v4-points.functions";
+import type { V4PointsView } from "@/app/admin/v4-points.server";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
@@ -12,24 +14,29 @@ import { panelT } from "@/v4/screens/panel-texts";
  * «Промокоды (v4)» (047): список кодов с использованиями, новый код, выключить.
  * Покупатель вводит код на карточке заказа в чате, пока заказ не оплачен.
  * С модулем сертификатов — выпуск подарочного сертификата (18.9): код гасится в чате.
+ * С модулем лояльности — проценты баллов (121): начисление и списание в чате.
  */
 export const Route = createFileRoute("/admin/_authed/v4-promos")({
   beforeLoad: ({ context }) => {
-    if (!context.shop.modules.coupons)
+    if (!context.shop.modules.coupons && !context.shop.modules.loyalty)
       throw redirect({ to: "/admin/locked/$module", params: { module: "coupons" } });
   },
-  loader: () => v4PromosFn(),
+  loader: async ({ context }) => ({
+    promos: context.shop.modules.coupons ? await v4PromosFn() : null,
+    points: context.shop.modules.loyalty ? await v4PointsFn() : null,
+  }),
   component: V4PromosPage,
 });
 
 function V4PromosPage() {
-  const view = Route.useLoaderData();
+  const { promos: view, points } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   return (
     <>
       <PageTitle title={t("promosTitle")} subtitle={t("promosSubtitle")} />
-      {view.state === "not_connected" ? (
+      {points?.state === "ready" ? <PointsCard view={points} /> : null}
+      {!view ? null : view.state === "not_connected" ? (
         <Empty>{t("notConnected")}</Empty>
       ) : view.state === "no_shop" ? (
         <Empty>{t("noShop")}</Empty>
@@ -51,6 +58,74 @@ function V4PromosPage() {
         </>
       )}
     </>
+  );
+}
+
+function PointsCard({ view }: { view: Extract<V4PointsView, { state: "ready" }> }) {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const router = useRouter();
+  const editable = canEdit(shop.role);
+  const [earn, setEarn] = useState(String(view.earnPct));
+  const [redeem, setRedeem] = useState(String(view.redeemPct));
+  const [note, setNote] = useState<string | null>(null);
+  const pct = (v: string) => Number(v.replace(",", "."));
+  const act = useAction(async () => {
+    const e = pct(earn);
+    const r = pct(redeem);
+    if (!Number.isFinite(e) || !Number.isFinite(r) || e < 0 || e > 100 || r < 0 || r > 100) {
+      setNote(t("pointsBad"));
+      return;
+    }
+    await v4SavePointsFn({ data: { earnPct: e, redeemPct: r } });
+    setNote(t("pointsSaved"));
+    await router.invalidate();
+  });
+  return (
+    <div className="mb-4">
+      <Card title={t("pointsTitle")}>
+        <p className="mb-2 text-sm text-gray-600">
+          {t("pointsHint").replace("{currency}", view.baseCurrency)}
+        </p>
+        <form
+          className="flex flex-wrap items-end gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act.run().catch(() => setNote(t("pointsBad")));
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            {t("pointsEarn")}
+            <input
+              className="input w-24"
+              inputMode="decimal"
+              disabled={!editable}
+              value={earn}
+              onChange={(e) => setEarn(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("pointsRedeem")}
+            <input
+              className="input w-24"
+              inputMode="decimal"
+              disabled={!editable}
+              value={redeem}
+              onChange={(e) => setRedeem(e.target.value)}
+            />
+          </label>
+          {editable ? (
+            <button type="submit" className="btn-primary" disabled={act.busy}>
+              {t("pointsSave")}
+            </button>
+          ) : null}
+          {note ? <span>{note}</span> : null}
+        </form>
+        <p className="mt-2 text-sm">
+          {t("pointsOutstanding")}: {view.outstanding}
+        </p>
+      </Card>
+    </div>
   );
 }
 

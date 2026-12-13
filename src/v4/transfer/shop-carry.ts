@@ -1,3 +1,4 @@
+import { setPointsRates } from "../core/points";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -47,6 +48,11 @@ export type ShopSnapshot = {
   /** delivery_zones v3 (включённые): в v4 зон доставки нет — только в отчёт. */
   deliveryZones: { name: string; price: number }[];
   cabinetFiles: { id: string }[];
+  /**
+   * Проценты баллов v3 (loyalty_earn_percent, loyalty_max_redeem_percent) — только
+   * у магазина с модулем лояльности; нет поля — проценты v4 не трогаются (121).
+   */
+  points?: { earnPct: number; redeemPct: number };
 };
 
 export type V3Promo = {
@@ -201,6 +207,11 @@ export async function applyShopCarry(
   const checks: CarryLine[] = [];
   let carried = 0;
   for (const line of planShopCarry(s, now)) if (line.action === "check") checks.push(line);
+
+  if (s.points) {
+    await setPointsRates(db, { botId, ...s.points });
+    carried += 1;
+  }
 
   for (const p of s.promos) {
     if (promoSkip(p, now) !== null) continue;

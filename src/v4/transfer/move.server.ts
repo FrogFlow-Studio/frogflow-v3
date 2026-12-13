@@ -97,6 +97,8 @@ export async function prepareMove(
   const seller = await applyTransfer(d.v4, botId, plan, { withBalance: false, by: d.by, now });
 
   const shop = await readV3Shop(d.ctx);
+  // Проценты баллов переносятся только магазину с модулем лояльности (121).
+  if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
   const carry = await applyShopCarry(d.v4, botId, shop, now);
 
   const preflight = await shopPreflight(d.v4, botId);

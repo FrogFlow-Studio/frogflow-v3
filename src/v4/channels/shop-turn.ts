@@ -8,6 +8,7 @@ import { textTurn } from "./turn/text";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
+import { applyPoints } from "../core/points";
 import { peekOffer } from "../seller/offers";
 import { deliverPlan, orderActOf, voiceCard } from "./card";
 import { PHOTO_TO_SELLER, RECEIPT_REPEAT } from "./words";
@@ -280,6 +281,12 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
           p_order_no: money.no,
         });
       }
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
+    }
+    if (act.act === "points" && moduleOn(input.shop.modules, "loyalty")) {
+      // Сколько списать и можно ли — решает база под замком заказа и покупателя
+      // (v4.apply_points): заказ с деньгами, ссылкой или чеком не меняется.
+      await applyPoints(db, { botId: input.botId, orderId, by: "buyer" });
       return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
     }
     if (act.act === "promo" && moduleOn(input.shop.modules, "coupons")) {

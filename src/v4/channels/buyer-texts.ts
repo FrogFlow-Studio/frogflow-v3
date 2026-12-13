@@ -97,6 +97,25 @@ export const CARD_TEXTS = {
     uz: "Promokodni bitta xabarda yozing.",
   } satisfies L,
   PROMO_LINE: { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" } satisfies L,
+  POINTS_LINE: {
+    ru: "Списано баллов",
+    kk: "Есептен шығарылған бонус",
+    en: "Points used",
+    uz: "Ishlatilgan ballar",
+  } satisfies L,
+  POINTS_BALANCE: {
+    ru: "Ваши баллы",
+    kk: "Сіздің бонустарыңыз",
+    en: "Your points",
+    uz: "Sizning ballaringiz",
+  } satisfies L,
+  /** {n} — баллы, {sum} — скидка в валюте заказа. */
+  POINTS_BTN: {
+    ru: "Списать {n} баллов (−{sum})",
+    kk: "{n} бонусты жұмсау (−{sum})",
+    en: "Use {n} points (−{sum})",
+    uz: "{n} ballni ishlatish (−{sum})",
+  } satisfies L,
   PROMO_REFUSED: {
     not_found: {
       ru: "Такого промокода нет.",
