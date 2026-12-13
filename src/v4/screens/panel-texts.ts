@@ -4,6 +4,7 @@ import { CASES } from "./panel-texts/cases";
 import { CATALOG } from "./panel-texts/catalog";
 import { COMMON } from "./panel-texts/common";
 import { GIVEAWAYS } from "./panel-texts/giveaways";
+import { REVIEWS } from "./panel-texts/reviews";
 import { GROWTH } from "./panel-texts/growth";
 import { MONEY } from "./panel-texts/money";
 import { ORDERS } from "./panel-texts/orders";
@@ -25,6 +26,7 @@ export const PANEL_PAGES = {
   orders: ORDERS,
   catalog: CATALOG,
   giveaways: GIVEAWAYS,
+  reviews: REVIEWS,
   seller: SELLER,
   talks: TALKS,
   money: MONEY,
@@ -40,6 +42,7 @@ export const PANEL_TEXTS = {
   ...ORDERS,
   ...CATALOG,
   ...GIVEAWAYS,
+  ...REVIEWS,
   ...SELLER,
   ...TALKS,
   ...MONEY,

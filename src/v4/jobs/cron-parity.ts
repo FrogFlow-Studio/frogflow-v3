@@ -65,7 +65,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
   },
   "fulfillment-reminder:winback": { status: "todo", stage: "9", what: "возвратные продажи (9.5)" },
   "fulfillment-reminder:similar": { status: "todo", stage: "9", what: "«похожие материалы»" },
-  "fulfillment-reminder:reviewAsk": { status: "todo", stage: "9", what: "просьба об отзыве (9.4)" },
+  "fulfillment-reminder:reviewAsk": {
+    status: "v4",
+    where: "queue_review_asks в tick (124): просьба оценить через N дней после выдачи",
+  },
   "fulfillment-reminder:funnel": { status: "v4", where: "паузы воронки runDueWaits (tick)" },
   "fulfillment-reminder:saleEnding": {
     status: "todo",

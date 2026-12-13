@@ -42,6 +42,7 @@ describe("места панели v4 — настоящие маршруты (р
           coupons: true,
           giveaways: true,
           instagram: true,
+          review_request: true,
         },
       }),
     );
@@ -53,6 +54,7 @@ describe("места панели v4 — настоящие маршруты (р
     const v4 = { platform: "v4" as const };
     expect(v4PageOf(v4, "/admin/warehouse/stocktake")).toBe("/admin/v4-catalog");
     expect(v4PageOf(v4, "/admin/categories")).toBe("/admin/v4-catalog");
+    expect(v4PageOf(v4, "/admin/reviews")).toBe("/admin/v4-reviews");
     expect(v4PageOf(v4, "/admin/customers/1")).toBe("/admin/v4-buyers");
     expect(v4PageOf(v4, "/admin/broadcasts")).toBe("/admin/v4-growth");
     expect(v4PageOf(v4, "/admin/help/start")).toBeNull();

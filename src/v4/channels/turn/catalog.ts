@@ -3,6 +3,7 @@
  */
 
 import { productBundle } from "../../core/bundle-product";
+import { productRating } from "../../core/reviews";
 import { WORD_TEXTS } from "../buyer-texts";
 import { listVariants } from "../../seller/variants";
 import { imagePath } from "@/core/catalog/image-url";
@@ -183,6 +184,10 @@ export async function openProduct(
   const bundle = moduleOn(input.shop.modules, "bundles")
     ? (await productBundle(db, input.botId, input.productId)).items
     : [];
+  // Оценки (124) — модуль review_request: «★ Оценка 4,8 из 5 (12)».
+  const rating = moduleOn(input.shop.modules, "review_request")
+    ? await productRating(db, input.botId, input.productId)
+    : null;
   const partNames = bundle.length
     ? await localNames(
         db,
@@ -203,6 +208,7 @@ export async function openProduct(
       productId: input.productId,
       related,
       ...(stock ? { stock } : {}),
+      ...(rating ? { rating } : {}),
       ...(bundle.length
         ? {
             parts: bundle.map((b) => ({

@@ -296,6 +296,22 @@ export async function readV3Shop(
     const days = parseSubscriptionDays(r.value);
     if (days) renewals.push({ productId: r.key.slice(SUBSCRIPTION_PREFIX.length), days });
   }
+  const reviewRows = await pageAll<{
+    product_id: string;
+    telegram_id: number;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+    id: string;
+  }>(
+    (from, to) =>
+      ctx.db
+        .from("product_reviews")
+        .select("id, product_id, telegram_id, rating, comment, created_at")
+        .order("id")
+        .range(from, to),
+    "перенос v3: оценки товаров",
+  );
   const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
   for (const r of bundleRows) {
     const items = parseBundle(r.value);
@@ -309,6 +325,13 @@ export async function readV3Shop(
     // Как в v3 (core/discounts): начисление не задано — 5 %, потолок списания — 100 %.
     bundles,
     renewals,
+    reviews: reviewRows.map((r) => ({
+      telegramId: Number(r.telegram_id),
+      productId: r.product_id,
+      rating: Number(r.rating),
+      comment: r.comment,
+      createdAt: r.created_at,
+    })),
     points: {
       earnPct: Number.isFinite(earn) && earn > 0 && earn <= 100 ? earn : 5,
       redeemPct: parseMaxRedeemPercent(rate(LOYALTY_MAX_REDEEM_KEY)),

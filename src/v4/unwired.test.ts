@@ -22,6 +22,9 @@ const UNWIRED: Record<string, string> = {
   "src/v4/screens/panel-texts.ts:PANEL_PAGES": "тест",
   "src/v4/core/giveaways.ts:listHashOf": "тест",
   "src/v4/core/giveaways.ts:rankBuyers": "тест",
+  // сверка кронов v3 и v4 (этап 8): реестр, который держит тест, в прод не идёт
+  "src/v4/jobs/cron-parity.ts": "тест",
+  "src/v4/jobs/cron-parity.ts:CRON_PARITY": "тест",
   // площадка: общий каталог магазинов — решение после выхода v4
   "src/v4/core/platform.ts:marketProducts": "площадка",
   "src/v4/core/platform.ts:setMarketListing": "площадка",
@@ -255,6 +258,10 @@ const SHARED: Record<string, string> = {
   "@/core/consultant/profile": "перенос: анкета v3",
   "@/core/consultant/knowledge": "перенос: знания v3",
   "@/core/discounts/promo-once": "перенос: промокоды v3",
+  "@/core/discounts/discounts": "перенос: потолок списания баллов v3 (121)",
+  "@/core/bundles/bundle": "перенос: составы наборов v3 (122)",
+  "@/core/catalog/subscription": "перенос: сроки товаров-подписок v3 (123)",
+  "@/core/reviews/ask": "перенос: срок просьбы оценить v3 (124)",
   "@/core/orders/order-model": "перенос: какие заказы v3 ещё открыты",
   "@/core/courses/course": "перенос: курсы v3 (17.10)",
   "@/core/courses/cohort": "перенос: потоки курсов v3 (17.10)",

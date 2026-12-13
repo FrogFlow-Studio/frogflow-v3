@@ -76,7 +76,6 @@ describe("пары кронов v3 → v4", () => {
       "course-lives",
       "ensure-webhook:ice_breakers",
       "fulfillment-reminder:birthdays",
-      "fulfillment-reminder:reviewAsk",
       "fulfillment-reminder:saleEnding",
       "fulfillment-reminder:similar",
       "fulfillment-reminder:webReminders",

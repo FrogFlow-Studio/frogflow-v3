@@ -46,6 +46,7 @@ const {
   STEP,
   WITH_IT,
   IN_BUNDLE,
+  RATING,
   PREORDER,
   PREORDER_NO_DATE,
   SOLD_OUT,
@@ -185,6 +186,8 @@ export function productCard(input: {
   stock?: { soldOut: boolean; preorder: { from: string | null } | null };
   /** Товар-набор (122): из чего состоит, «название ×штук». */
   parts?: { title: string; qty: number }[];
+  /** Оценки покупателей (124): средняя и сколько. */
+  rating?: { avg: number; count: number };
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const parts = input.parts ?? [];
@@ -211,6 +214,13 @@ export function productCard(input: {
     text: [
       input.title,
       money(input.totalMinor, input.currency),
+      ...(input.rating && input.rating.count > 0
+        ? [
+            `★ ${RATING[l]
+              .replace("{avg}", input.rating.avg.toFixed(1).replace(".", l === "en" ? "." : ","))
+              .replace("{count}", String(input.rating.count))}`,
+          ]
+        : []),
       ...(parts.length
         ? [
             `${IN_BUNDLE[l]}: ${parts.map((p) => (p.qty > 1 ? `${p.title} ×${p.qty}` : p.title)).join(", ")}`,

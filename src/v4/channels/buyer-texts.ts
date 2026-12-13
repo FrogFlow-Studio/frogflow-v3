@@ -209,6 +209,12 @@ export const CARD_TEXTS = {
     en: "Out of stock",
     uz: "Mavjud emas",
   } satisfies L,
+  RATING: {
+    ru: "Оценка {avg} из 5 ({count})",
+    kk: "Баға 5-тен {avg} ({count})",
+    en: "Rated {avg} of 5 ({count})",
+    uz: "Baho 5 dan {avg} ({count})",
+  } satisfies L,
   IN_BUNDLE: {
     ru: "В наборе",
     kk: "Жинақта",
@@ -633,6 +639,12 @@ export const NOTIFY_JOB_TEXTS = {
       kk: "«{title}» ұзартатын уақыт келді: соңғы сатып алудан {days} күн өтті. Қайта рәсімдеу үшін «Ұзарту» басыңыз.",
       en: "Time to renew “{title}”: {days} days since your last purchase. Tap “Renew” to order again.",
       uz: "«{title}»ni uzaytirish vaqti keldi: oxirgi xariddan {days} kun o'tdi. Qayta rasmiylashtirish uchun «Uzaytirish»ni bosing.",
+    },
+    reviewAsk: {
+      ru: "Как вам «{title}»? Оцените, пожалуйста, от 1 до 5 — это займёт секунду.",
+      kk: "«{title}» ұнады ма? 1-ден 5-ке дейін бағалаңызшы — бір секунд қана.",
+      en: "How do you like “{title}”? Please rate it from 1 to 5 — it takes a second.",
+      uz: "«{title}» sizga yoqdimi? Iltimos, 1 dan 5 gacha baholang — bir soniya oladi.",
     },
     renewBtn: { ru: "Продлить", kk: "Ұзарту", en: "Renew", uz: "Uzaytirish" },
     renewOffBtn: {

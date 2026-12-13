@@ -1,3 +1,5 @@
+import { laneOf } from "@/core/tenant/directory";
+
 /**
  * Вебхук Zernio для v2 — чистое решение, что записать, без ключа и сети.
  *
@@ -68,7 +70,10 @@ export function v2ProfileIds(
   }[],
 ): string[] {
   const ids = tenants
-    .filter((t) => t.settings.served_by === "v2" || t.settings.served_by === "v4")
+    .filter((t) => {
+      const lane = laneOf(t.settings.served_by);
+      return lane === "v2" || lane === "v4";
+    })
     .map((t) => t.settings.zernio?.profile_id?.trim())
     .filter((p): p is string => Boolean(p));
   return [...new Set(ids)].sort();

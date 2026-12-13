@@ -58,6 +58,12 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
       b.data.startsWith("open:"),
     );
   }
+  // Просьба оценить (124): кнопки 1–5 на первый не оценённый товар заказа.
+  if (n.kind === "review_ask") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    if (!productId) return [];
+    return [1, 2, 3, 4, 5].map((r) => ({ label: `${r} ⭐`, data: `rate:${productId}:${r}` }));
+  }
   // Товар-подписка (123): «Продлить» открывает товар в чате, «Не напоминать» — отказ.
   if (n.kind === "renew_remind") {
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
@@ -132,6 +138,10 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     return course && lesson
       ? T.lessonOpen[lang].replace("{lesson}", lesson).replace("{course}", course)
       : null;
+  }
+  if (n.kind === "review_ask") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    return title ? T.reviewAsk[lang].replace("{title}", title) : null;
   }
   if (n.kind === "renew_remind") {
     const title = typeof n.params.title === "string" ? n.params.title : "";

@@ -1,6 +1,7 @@
 import { setPointsRates } from "../core/points";
 import { setProductBundle } from "../core/bundle-product";
 import { setRenewDays } from "../core/renewals";
+import { setReviewAskDays } from "../core/reviews";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -27,6 +28,7 @@ export const CARRY_AREAS = [
   "delivery",
   "bundles",
   "renewals",
+  "reviews",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -64,6 +66,16 @@ export type ShopSnapshot = {
   bundles?: { productId: string; parts: { productId: string; qty: number }[] }[];
   /** Товары-подписки v3 (product_subscription:<товар>): срок в днях (123). */
   renewals?: { productId: string; days: number }[];
+  /** Оценки v3 (product_reviews): покупатель по Telegram id, без перезаписи новых (124). */
+  reviews?: {
+    telegramId: number;
+    productId: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+  }[];
+  /** Через сколько дней после выдачи просить оценку (v3 settings.review_ask_days). */
+  reviewAskDays?: number;
 };
 
 export type V3Promo = {
@@ -251,6 +263,33 @@ export async function applyShopCarry(
         item: r.productId,
         reason: "товар-подписка не перенесена в каталог v4 — срок не задан",
       });
+  }
+
+  // Оценки v3 (124): покупатель уже перенесён (107) по Telegram id; кого нет — одной строкой.
+  let reviewsMissed = 0;
+  for (const r of s.reviews ?? []) {
+    const done = await db.call("carry_review", {
+      p_bot_id: botId,
+      p_telegram_id: r.telegramId,
+      p_product_id: r.productId,
+      p_rating: r.rating,
+      p_comment: r.comment,
+      p_created_at: r.createdAt,
+    });
+    if (done[0]?.carry_review === true) carried += 1;
+    else reviewsMissed += 1;
+  }
+  if (reviewsMissed > 0)
+    checks.push({
+      area: "reviews",
+      action: "check",
+      item: String(reviewsMissed),
+      reason:
+        "оценки без перенесённого покупателя или товара, либо уже оценённые в v4 — не перенесены",
+    });
+  if (s.reviewAskDays !== undefined) {
+    const d = await setReviewAskDays(db, { botId, days: s.reviewAskDays });
+    if (d.ok) carried += 1;
   }
 
   if (s.points) {

@@ -5,6 +5,7 @@
  */
 
 import { textTurn } from "./turn/text";
+import { parseRateData, saveReview } from "../core/reviews";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
@@ -219,6 +220,20 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     const view = checkoutView(memory.draft, input.shop).card;
     const head = await offerHead(db, input, memory);
     return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
+  }
+  if (data.startsWith("rate:")) {
+    // Оценка из просьбы (124): одна на покупателя и товар, только по выданному заказу.
+    const rate = parseRateData(data);
+    const saved = rate
+      ? await saveReview(db, {
+          botId: input.botId,
+          buyerId: await buyerOf(db, input),
+          productId: rate.productId,
+          rating: rate.rating,
+        })
+      : false;
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, saved ? "rated" : "rate_denied");
   }
   if (data.startsWith("renewoff:")) {
     // «Не напоминать» под напоминанием продлить (123): отказ один раз на покупателя и товар.

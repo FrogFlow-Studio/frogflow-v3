@@ -246,6 +246,20 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_renewals: пустой ответ");
       renewals += Number(q);
     }
+    // Просьба оценить (124, пара v3 fulfillment-reminder:reviewAsk): днём, через N дней
+    // после выдачи — одна на заказ (dedupe в базе).
+    let reviewAsks = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "review_request")) continue;
+      const q = (
+        await deps.db.call("queue_review_asks", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_review_asks;
+      if (q === undefined) throw serverFailure("v4.queue_review_asks: пустой ответ");
+      reviewAsks += Number(q);
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
@@ -273,6 +287,7 @@ export async function runV4Cron(
       lessonsOpened,
       cartNudged,
       renewals,
+      reviewAsks,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,

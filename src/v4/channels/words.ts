@@ -225,9 +225,28 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
  * покупатель видел «вернулись в каталог» без объяснения.
  */
 export const OFFER_GONE: Record<
-  "unavailable" | "mixed" | "too_many" | "gone" | "sold_out" | "renew_off",
+  | "unavailable"
+  | "mixed"
+  | "too_many"
+  | "gone"
+  | "sold_out"
+  | "renew_off"
+  | "rated"
+  | "rate_denied",
   Record<CardLang, string>
 > = {
+  rated: {
+    ru: "Спасибо за оценку!",
+    kk: "Бағаңызға рақмет!",
+    en: "Thank you for your rating!",
+    uz: "Bahoyingiz uchun rahmat!",
+  },
+  rate_denied: {
+    ru: "Оценить можно товар, который вы уже получили.",
+    kk: "Тек алған тауарыңызды бағалай аласыз.",
+    en: "You can rate a product once you have received it.",
+    uz: "Faqat olgan mahsulotingizni baholay olasiz.",
+  },
   renew_off: {
     ru: "Хорошо, больше не напомним об этом товаре.",
     kk: "Жақсы, бұл тауар туралы енді еске салмаймыз.",

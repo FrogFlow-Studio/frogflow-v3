@@ -534,7 +534,8 @@ export const Route = createFileRoute("/api/cron/$job")({
               results.retention = await runRetention();
               // Очереди v4 (входящие и их заявки) — только когда магазины v4 есть:
               // без них схема v4 может быть не открыта (v4/jobs/retention).
-              if (here.some((t) => t.settings.served_by === "v4")) {
+              const { servedByV4 } = await import("@/core/tenant/directory");
+              if (here.some(servedByV4)) {
                 try {
                   const { pruneV4Queues } = await import("@/v4/jobs/retention");
                   const { postgrestV4Db } = await import("@/v4/core/db");

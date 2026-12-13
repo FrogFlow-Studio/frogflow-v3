@@ -1,6 +1,6 @@
 import { num, str, type AssistantAction } from "./kit";
 
-/** Товары-наборы (состав) и товары-подписки (срок напоминания). */
+/** Товары-наборы (состав), товары-подписки (срок напоминания) и оценки покупателей. */
 export const COMPOSITE_ACTIONS: AssistantAction[] = [
   {
     name: "product_bundle",
@@ -139,6 +139,56 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
       const { setRenewDays } = await import("../../core/renewals");
       const days = b?.days == null ? null : Number(b.days);
       return (await setRenewDays(ctx.db, { botId: ctx.botId, productId, days })).ok;
+    },
+  },
+  {
+    name: "list_reviews",
+    description:
+      "Оценки покупателей (1–5), новые сверху, по 50: товар, покупатель, оценка, текст (у перенесённых из v3), дата; page — номер страницы с 0. Плюс через сколько дней после выдачи бот просит оценить.",
+    input: { type: "object", properties: { page: { type: "integer", minimum: 0 } } },
+    minRole: "viewer",
+    write: false,
+    module: "review_request",
+    run: async (ctx, input) => {
+      const page = input.page == null ? 0 : num(input.page);
+      if (page === null || page < 0) return { ok: false, reason: "bad_input" };
+      const { listReviews, reviewAskDays } = await import("../../core/reviews");
+      return {
+        ok: true,
+        data: {
+          askDays: await reviewAskDays(ctx.db, ctx.botId),
+          ...(await listReviews(ctx.db, ctx.botId, page)),
+        },
+      };
+    },
+  },
+  {
+    name: "set_review_ask_days",
+    description:
+      "Через сколько дней после выдачи заказа бот один раз попросит покупателя оценить товар (1–30). Откат вернёт прежний срок.",
+    input: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 30 } },
+      required: ["days"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "review_request",
+    run: async (ctx, input) => {
+      const days = num(input.days);
+      if (days === null) return { ok: false, reason: "bad_input" };
+      const { reviewAskDays, setReviewAskDays } = await import("../../core/reviews");
+      const before = await reviewAskDays(ctx.db, ctx.botId);
+      const r = await setReviewAskDays(ctx.db, { botId: ctx.botId, days });
+      return r.ok
+        ? { ok: true, data: { days: r.days }, before: { days: before } }
+        : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const days = Number((e.before as { days?: unknown } | null)?.days);
+      if (!Number.isInteger(days)) return false;
+      const { setReviewAskDays } = await import("../../core/reviews");
+      return (await setReviewAskDays(ctx.db, { botId: ctx.botId, days })).ok;
     },
   },
 ];

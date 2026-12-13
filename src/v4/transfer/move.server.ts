@@ -8,6 +8,7 @@ import { canCutOver, servedByAfter } from "./cutover";
 import { planTransfer } from "./plan";
 import { readV3Shop, readV3Snapshot } from "./read-v3.server";
 import { applyShopCarry } from "./shop-carry";
+import { reviewAskDays as reviewAskDaysOf } from "@/core/reviews/ask";
 
 /**
  * Переезд магазина v3 → v4 одной операцией (разбор 06.12: 1.9, 1.10, 1.2, 36.19).
@@ -99,6 +100,9 @@ export async function prepareMove(
   const shop = await readV3Shop(d.ctx);
   // Проценты баллов переносятся только магазину с модулем лояльности (121).
   if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
+  // Срок просьбы оценить (124) — как в v3 (1–30, по умолчанию 3), если модуль включён.
+  if (d.ctx.tenant.modules?.review_request === true)
+    shop.reviewAskDays = reviewAskDaysOf(d.ctx.tenant.settings.review_ask_days);
   const carry = await applyShopCarry(d.v4, botId, shop, now);
 
   const preflight = await shopPreflight(d.v4, botId);
