@@ -148,10 +148,10 @@ export const BUYERS = {
     uz: "Tug'ilgan kun bilan tabriklash",
   },
   bdHint: {
-    ru: "В день рождения покупателя бот пишет ему днём один раз в год. {name} — имя, {promo} — промокод. День рождения покупателя укажите ниже, в его строке.",
-    kk: "Сатып алушының туған күнінде бот оған күндіз жылына бір рет жазады. {name} — аты, {promo} — промокод. Сатып алушының туған күнін төменде, оның жолында көрсетіңіз.",
-    en: "On a buyer's birthday the bot writes to them once a year, in the daytime. {name} is the name, {promo} the promo code. Set the buyer's birthday below, in their row.",
-    uz: "Xaridorning tug'ilgan kunida bot unga yiliga bir marta kunduzi yozadi. {name} — ism, {promo} — promokod. Xaridorning tug'ilgan kunini quyida, uning qatorida ko'rsating.",
+    ru: "В день рождения покупателя бот пишет ему днём один раз в год. {name} — имя, {promo} — промокод. День рождения покупателя укажите ниже, в его строке, или дайте покупателям ссылку бота с ?start=bday в конце: бот спросит дату сам (Telegram).",
+    kk: "Сатып алушының туған күнінде бот оған күндіз жылына бір рет жазады. {name} — аты, {promo} — промокод. Сатып алушының туған күнін төменде, оның жолында көрсетіңіз немесе сатып алушыларға соңында ?start=bday бар бот сілтемесін беріңіз: бот күнін өзі сұрайды (Telegram).",
+    en: "On a buyer's birthday the bot writes to them once a year, in the daytime. {name} is the name, {promo} the promo code. Set the buyer's birthday below, in their row, or give buyers the bot link ending with ?start=bday: the bot will ask for the date itself (Telegram).",
+    uz: "Xaridorning tug'ilgan kunida bot unga yiliga bir marta kunduzi yozadi. {name} — ism, {promo} — promokod. Xaridorning tug'ilgan kunini quyida, uning qatorida ko'rsating yoki xaridorlarga oxirida ?start=bday bo'lgan bot havolasini bering: bot sanani o'zi so'raydi (Telegram).",
   },
   bdText: { ru: "Текст", kk: "Мәтін", en: "Text", uz: "Matn" },
   bdBad: {

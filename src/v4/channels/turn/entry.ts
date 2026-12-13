@@ -156,6 +156,16 @@ export async function startPayload(
       }),
     );
   }
+  // Ссылка продавца ?start=bday (модуль funnel, как v3): покупатель сам пишет день рождения.
+  if (input.payload === "bday" && moduleOn(input.shop.modules, "funnel")) {
+    input.memory.bdayAt = Date.now();
+    const l = cardLang(await spokenLang(db, input));
+    return show(input.channel, input.memory, {
+      screen: "catalog",
+      text: WORD_TEXTS.BDAY_ASK[l],
+      buttons: [],
+    });
+  }
   const product = /^p_([0-9a-f-]{36})$/i.exec(input.payload);
   if (product) return openProduct(db, { ...input, productId: product[1]!.toLowerCase() });
   return null;

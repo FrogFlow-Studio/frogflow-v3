@@ -509,6 +509,7 @@ export function memoryOf(raw: unknown): ShopMemory {
       ? { ownedKey: row.ownedKey }
       : {}),
     ...(row.asBuyer === true ? { asBuyer: true as const } : {}),
+    ...(typeof row.bdayAt === "number" ? { bdayAt: row.bdayAt } : {}),
     ...(typeof row.circleShown === "string" && row.circleShown.length <= 40
       ? { circleShown: row.circleShown }
       : {}),

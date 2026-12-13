@@ -5,7 +5,9 @@
  * промокод раньше «я оплатил», воронка раньше корзины и поиска.
  */
 
-import { REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { CATALOG, REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { parseBirthdayDay, setBuyerBirthday } from "../../core/birthday";
+
 import { withTicketNo } from "./ticket";
 import { isQuizWord, quizTurn } from "../quiz-chat";
 import { openCase } from "../../core/cases/cases";
@@ -51,6 +53,9 @@ import {
   type ShopTurnResult,
 } from "./memory";
 import { orderFace, place, typedPromo } from "./order";
+
+/** Сколько ждём дату после вопроса «когда у вас день рождения». */
+const BDAY_WAIT_MS = 30 * 60_000;
 
 /** Что знает шаг: фраза, память, вход хода и вид оформления. */
 export type TextTurn = {
@@ -101,6 +106,34 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       t.memory.draft = next.draft;
       if (next.done && t.memory.offerId) return place(t.db, t.input);
       return show(t.input.channel, t.memory, next.card);
+    },
+  ],
+  // День рождения после ссылки ?start=bday: ответ ждём 30 минут.
+  [
+    "birthday",
+    async (t) => {
+      const at = t.memory.bdayAt;
+      if (at === undefined) return null;
+      if (t.now - at > BDAY_WAIT_MS) {
+        delete t.memory.bdayAt;
+        return null;
+      }
+      const l = langKey(t.memory);
+      const day = parseBirthdayDay(t.text);
+      if (!day)
+        return show(t.input.channel, t.memory, {
+          screen: "catalog",
+          text: WORD_TEXTS.BDAY_BAD[l],
+          buttons: [],
+        });
+      const r = await setBuyerBirthday(t.db, t.input.botId, await buyerOf(t.db, t.input), day);
+      if (!r.ok) throw new Error(`v4:${r.code}`);
+      delete t.memory.bdayAt;
+      return show(t.input.channel, t.memory, {
+        screen: "catalog",
+        text: WORD_TEXTS.BDAY_SAVED[l],
+        buttons: [{ label: CATALOG[l], data: "catalog" }],
+      });
     },
   ],
   // «Стоп», «отписаться», «подписаться» (149): реклама выкл/вкл, как в v3.

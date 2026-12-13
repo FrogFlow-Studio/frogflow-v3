@@ -861,6 +861,25 @@ export const WORD_TEXTS = {
     en: "🎁 The seller applies gift certificates — I've passed it on, they will reply here.",
     uz: "🎁 Sertifikatni sotuvchi qo'llaydi — unga uzatdim, u shu yerda javob beradi.",
   },
+  // Самозапись дня рождения по ссылке ?start=bday (как v3 birthdayAsk).
+  BDAY_ASK: {
+    ru: "🎂 Когда у вас день рождения? Напишите дату, например 15.03 — поздравим с подарком.",
+    kk: "🎂 Туған күніңіз қашан? Күнін жазыңыз, мысалы 15.03 — сыйлықпен құттықтаймыз.",
+    en: "🎂 When is your birthday? Write the date, e.g. 15.03 — we'll greet you with a gift.",
+    uz: "🎂 Tug'ilgan kuningiz qachon? Sanani yozing, masalan 15.03 — sovg'a bilan tabriklaymiz.",
+  },
+  BDAY_BAD: {
+    ru: "Не разобрал дату. Напишите день и месяц, например 15.03.",
+    kk: "Күнді түсінбедім. Күн мен айды жазыңыз, мысалы 15.03.",
+    en: "I couldn't read the date. Write the day and month, e.g. 15.03.",
+    uz: "Sanani tushunmadim. Kun va oyni yozing, masalan 15.03.",
+  },
+  BDAY_SAVED: {
+    ru: "Запомнил 🎉 Поздравим в ваш день!",
+    kk: "Есте сақтадым 🎉 Сіздің күніңізде құттықтаймыз!",
+    en: "Saved 🎉 We'll greet you on your day!",
+    uz: "Eslab qoldim 🎉 Sizning kuningizda tabriklaymiz!",
+  },
   REF_WELCOME: {
     ru: "🎁 Вас пригласил друг. Ваш промокод {code} — скидка {percent}% на первый заказ: введите его на карточке заказа (кнопка «Промокод»).",
     kk: "🎁 Сізді досыңыз шақырды. Промокодыңыз {code} — алғашқы тапсырысқа {percent}% жеңілдік: оны тапсырыс карточкасында енгізіңіз («Промокод» түймесі).",
