@@ -164,6 +164,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "product_photos",
   "products_by_tag",
   "profit_by_currency",
+  "prune_queues",
   "record_incoming",
   "remind_unpaid",
   "reply_speed",
