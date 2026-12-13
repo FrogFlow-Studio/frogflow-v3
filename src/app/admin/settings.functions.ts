@@ -182,6 +182,21 @@ export const saveSettingsFn = createServerFn({ method: "POST" })
     for (const key of ["fulfillment_day_limit", "fulfillment_slot_limit"] as const)
       if (data[key] !== undefined) out[key] = String(parseLimit(data[key]) ?? "");
     for (const [k, v] of Object.entries(out)) await setSetting(ctx, k, v);
+    // Магазин на v4 (135): правило оплаты действует из его книги — копия туда же.
+    if (out.payment_mode !== undefined || out.deposit_percent !== undefined) {
+      const { servedByV4 } = await import("@/core/tenant/directory");
+      if (servedByV4(ctx.tenant)) {
+        const { getSettingsStrict } = await import("@/core/settings/settings");
+        const now = await getSettingsStrict(ctx, ["payment_mode", "deposit_percent"]);
+        const { paymentModeOf, setPaymentMode } = await import("@/v4/core/deposit");
+        const { v4DbOf } = await import("@/v4/core/db");
+        const r = await setPaymentMode(v4DbOf(ctx), {
+          botId: ctx.tenant.id,
+          ...paymentModeOf(now.payment_mode, now.deposit_percent),
+        });
+        if (!r.ok) throw serverFailure(`v4.set_payment_mode: ${r.code}`);
+      }
+    }
     return { ok: true };
   });
 

@@ -107,7 +107,11 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const step = typeof n.params.step === "string" ? n.params.step : "";
     const no = Number(n.params.order_no);
     if (!step || !Number.isFinite(no) || !n.orderId) return null;
-    return fulfillmentStepCard({ no, step, orderId: n.orderId, lang }).text;
+    const text = fulfillmentStepCard({ no, step, orderId: n.orderId, lang }).text;
+    const due = Number(n.params.due_minor ?? 0);
+    if (!(due > 0)) return text;
+    const sum = `${(due / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
+    return `${text}\n\n${T.stepDue[lang].replace("{sum}", sum)}`;
   }
   if (n.kind === "waitlist_back") {
     const title = typeof n.params.title === "string" ? n.params.title : "";

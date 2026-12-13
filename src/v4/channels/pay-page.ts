@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { orderMoney } from "../core/money/money";
+import { orderMoney, orderPayNow } from "../core/money/money";
 import type { V4Db } from "../core/db";
 import { CARD_LANGS, type CardLang } from "./card";
 import { ONLINE_KINDS, payLabel } from "./shop-hook";
@@ -67,7 +67,9 @@ export async function payPageView(
   if (!row || row.kind !== "online") return { state: "gone", lang };
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
   const money = await orderMoney(db, botId, orderId);
-  if (status[0]?.order_status !== "open" || !money || !(money.dueMinor > 0))
+  // Сумма сейчас (135): задаток или весь долг; «при получении» — страницы нет.
+  const now = money ? await orderPayNow(db, botId, orderId) : null;
+  if (status[0]?.order_status !== "open" || !money || !(now != null && now > 0))
     return { state: "gone", lang };
   const listed = Array.isArray(row.kinds)
     ? row.kinds.filter((k): k is string => typeof k === "string" && ONLINE_KINDS.includes(k))
@@ -83,7 +85,7 @@ export async function payPageView(
   return {
     state: "open",
     no: money.no,
-    dueMinor: money.dueMinor,
+    dueMinor: now,
     currency: money.currency,
     lang,
     kinds,

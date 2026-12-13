@@ -5,6 +5,7 @@ import { CRM_KEY, parseCrm } from "@/core/crm/webhook";
 import { LEAD_PREFIX, leadKey, parseLead } from "@/core/pipeline/stages";
 import { OFFERS_KEY, parseOffers } from "@/core/offers/offers";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
+import { paymentModeOf } from "../core/deposit";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
 import { LOYALTY_MAX_REDEEM_KEY, parseMaxRedeemPercent } from "@/core/discounts/discounts";
@@ -338,6 +339,14 @@ export async function readV3Shop(
     .in("key", [TICKET_SEQ_KEY, OVERDUE_KEY, CRM_KEY])
     .order("key");
   if (hdError) throw serverFailure("перенос v3: настройки обращений и вебхука");
+  // Правило оплаты физического товара (135): задаток или при получении.
+  const { data: pm, error: pmError } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["payment_mode", "deposit_percent"])
+    .order("key");
+  if (pmError) throw serverFailure("перенос v3: правило оплаты");
+  const pmValue = (k: string) => pm?.find((r) => r.key === k)?.value ?? null;
   const hdValue = (k: string) => hd?.find((r) => r.key === k)?.value ?? null;
   // Вебхук CRM (128): адрес, секрет и события v3, как есть.
   const crm = parseCrm(hdValue(CRM_KEY));
@@ -446,6 +455,10 @@ export async function readV3Shop(
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),
     ...(offers.length ? { offers } : {}),
+    // «Всё сразу» — как по умолчанию в v4, переносить нечего.
+    ...(pmValue("payment_mode") === "deposit" || pmValue("payment_mode") === "on_receipt"
+      ? { paymentMode: paymentModeOf(pmValue("payment_mode"), pmValue("deposit_percent")) }
+      : {}),
     tickets: {
       seq: Math.max(Number(hdValue(TICKET_SEQ_KEY)) || 0, ...openTickets.map((t) => t.no)),
       overdueHours: parseOverdueHours(hdValue(OVERDUE_KEY)),

@@ -43,6 +43,8 @@ const {
   LINK_FAILED,
   OVER,
   DUE,
+  PAY_NOW_PART,
+  ON_RECEIPT,
   OTHER,
   STEP,
   WITH_IT,
@@ -388,6 +390,11 @@ export function orderCard(input: {
   state: "unpaid" | "partial" | "paid" | "overpaid";
   paidMinor: number;
   dueMinor: number;
+  /**
+   * Сколько просить сейчас, если меньше долга (135): задаток или 0 «при
+   * получении». Нет поля — просим весь долг.
+   */
+  payNowMinor?: number;
   totalMinor?: number;
   currency: string;
   others?: { currency: string; amountMinor: number }[];
@@ -412,6 +419,12 @@ export function orderCard(input: {
     `${moneyWord(input.state, l)}: ${money(input.paidMinor, input.currency)}`,
   ];
   if (input.dueMinor > 0) lines.push(`${DUE[l]}: ${money(input.dueMinor, input.currency)}`);
+  const askNow =
+    input.payNowMinor != null && input.payNowMinor < input.dueMinor
+      ? Math.max(input.payNowMinor, 0)
+      : input.dueMinor;
+  if (askNow < input.dueMinor && !input.cancelled)
+    lines.push(askNow > 0 ? `${PAY_NOW_PART[l]}: ${money(askNow, input.currency)}` : ON_RECEIPT[l]);
   if (
     input.state === "overpaid" &&
     input.totalMinor != null &&
@@ -441,7 +454,7 @@ export function orderCard(input: {
   if (input.tracking) lines.push(...trackingLines(l, input.tracking));
   const payButtons: CardButton[] = [];
   const pay = input.pay;
-  if (pay?.kind && !input.cancelled && input.dueMinor > 0) {
+  if (pay?.kind && !input.cancelled && askNow > 0) {
     if (pay.kind === "transfer") {
       const waiting = pay.receipt?.status === "waiting";
       if (pay.details) lines.push("", `${DETAILS[l]}:`, pay.details);

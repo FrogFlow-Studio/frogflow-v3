@@ -173,6 +173,20 @@ export const CARD_TEXTS = {
     uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
   } satisfies L,
   OVER: { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" } satisfies L,
+  /** Задаток сейчас (135): правило магазина для физического товара. */
+  PAY_NOW_PART: {
+    ru: "Сейчас — задаток",
+    kk: "Қазір — алдын ала төлем",
+    en: "Pay now (deposit)",
+    uz: "Hozir — oldindan to'lov",
+  } satisfies L,
+  /** Оплата при получении (135): ссылки и чека нет, продавец примет деньги при выдаче. */
+  ON_RECEIPT: {
+    ru: "Оплата при получении",
+    kk: "Алған кезде төлеу",
+    en: "Pay on delivery",
+    uz: "Olganda to'lash",
+  } satisfies L,
   DUE: {
     ru: "Осталось оплатить",
     kk: "Төлеуге қалды",
@@ -537,6 +551,13 @@ export const NOTIFY_JOB_TEXTS = {
   T: {
     reminder: { ru: "Напоминание", kk: "Еске салу", en: "Reminder", uz: "Eslatma" },
     order: { ru: "Заказ", kk: "Тапсырыс", en: "Order", uz: "Buyurtma" },
+    /** Шаг «Готов»/«Передан» с долгом (135): остаток к оплате. */
+    stepDue: {
+      ru: "Осталось оплатить: {sum}. Кнопка «Заказ» — оплатить.",
+      kk: "Төлеуге қалды: {sum}. «Тапсырыс» батырмасы — төлеу.",
+      en: "Left to pay: {sum}. Tap “Order” to pay.",
+      uz: "To'lash qoldi: {sum}. «Buyurtma» tugmasi — to'lash.",
+    },
     open: {
       ru: "Открыть «Сегодня»",
       kk: "«Бүгін» ашу",

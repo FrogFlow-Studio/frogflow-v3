@@ -7,6 +7,7 @@ import { setQuiz } from "../core/quiz";
 import { setOverdueHours } from "../core/tickets";
 import { setCrmHook } from "../core/crm";
 import { saveLimitedOffer } from "../core/limited-offers";
+import { setPaymentMode, type PaymentMode } from "../core/deposit";
 import type { Quiz } from "@/core/quiz/pure";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
@@ -41,6 +42,7 @@ export const CARRY_AREAS = [
   "crm",
   "leads",
   "offers",
+  "payment_mode",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -88,6 +90,8 @@ export type ShopSnapshot = {
   }[];
   /** Через сколько дней после выдачи просить оценку (v3 settings.review_ask_days). */
   reviewAskDays?: number;
+  /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
+  paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
   winback?: WinbackConfig;
   /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
@@ -349,6 +353,17 @@ export async function applyShopCarry(
   if (s.reviewAskDays !== undefined) {
     const d = await setReviewAskDays(db, { botId, days: s.reviewAskDays });
     if (d.ok) carried += 1;
+  }
+  if (s.paymentMode) {
+    const pm = await setPaymentMode(db, { botId, ...s.paymentMode });
+    if (pm.ok) carried += 1;
+    else
+      checks.push({
+        area: "payment_mode",
+        action: "check",
+        item: s.paymentMode.mode,
+        reason: "правило оплаты (задаток или при получении) не записано — проверьте настройку",
+      });
   }
 
   if (s.winback) {

@@ -389,6 +389,21 @@ export async function orderMoney(
   return rows[0] ? toOrderMoney(rows[0]) : null;
 }
 
+/**
+ * Сколько просить у покупателя сейчас (135): правило магазина для заказа с
+ * физическим товаром — задаток, пока он не внесён, или 0 «при получении»;
+ * иначе весь долг. null — заказа нет.
+ */
+export async function orderPayNow(
+  db: V4Db,
+  botId: string,
+  orderId: string,
+): Promise<number | null> {
+  const rows = await db.call("order_pay_now", { p_bot_id: botId, p_order_id: orderId });
+  const v = rows[0]?.order_pay_now;
+  return v == null ? null : num(v);
+}
+
 function toOrderMoney(r: Row): OrderMoney {
   return {
     orderId: String(r.order_id),
