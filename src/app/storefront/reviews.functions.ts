@@ -25,12 +25,19 @@ export const storeReviewsFn = createServerFn({ method: "GET" })
     const { storefrontOpen } = await import("@/core/storefront/access");
     const t = await resolveTenant({ by: "slug", value: data.slug });
     if (!t || !storefrontOpen(t, "catalog")) throw notFound();
+    const ctx = tenantContext(t);
+    const filter = { rating: data.rating, withPhoto: data.withPhoto, offset: data.offset };
+    // Магазин на v4: оценки покупателей v4 (124), не отзывы v3.
+    const { servedByV4 } = await import("@/core/tenant/directory");
+    if (servedByV4(t)) {
+      const [{ v4ReviewsPage }, { postgrestV4Db }] = await Promise.all([
+        import("@/core/storefront/v4-catalog"),
+        import("@/v4/core/db"),
+      ]);
+      return v4ReviewsPage(postgrestV4Db(ctx.db), t.id, data.id, filter);
+    }
     const { approvedReviewsPage } = await import("@/core/reviews/photos.server");
-    return approvedReviewsPage(tenantContext(t), data.id, {
-      rating: data.rating,
-      withPhoto: data.withPhoto,
-      offset: data.offset,
-    });
+    return approvedReviewsPage(ctx, data.id, filter);
   });
 
 /** Магазин, где вход через Telegram и каталог открыты, или null. Клиент прежней платформы — null. */
@@ -39,6 +46,9 @@ async function reviewCtx(slug: string) {
   const { storefrontOpen } = await import("@/core/storefront/access");
   const t = await resolveTenant({ by: "slug", value: slug });
   if (!t || !storefrontOpen(t, "catalog") || !storefrontOpen(t, "web_checkout")) return null;
+  // Магазин на v4: оценку ставят в чате после выдачи (124), форма отзыва сайта пишет в v3 — её нет.
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (servedByV4(t)) return null;
   const ctx = tenantContext(t);
   const { tgLoginAvailable } = await import("./tg-login.server");
   return (await tgLoginAvailable(ctx)) ? ctx : null;

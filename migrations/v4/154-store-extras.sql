@@ -1,0 +1,80 @@
+-- v4/154: витрина и Mini App магазина v4 видят всё, что есть в v4 (вопрос 3,
+-- 13.12: «Mini App обязателен, как в v3»). store_products (081) отдаёт товары
+-- без разделов, акций, наборов, оценок и предзаказа — на сайте магазина v4 их
+-- не было, а цена акции в чате и в заказе была, на витрине — нет. Здесь одно
+-- чтение «всего остального» для витрины: разделы (153), по каждому продаваемому
+-- товару — разделы, предзаказ (106), цена по акции (132), оценка (124), набор
+-- (122) и «С этим берут» (064). Только чтение, схема только v4.
+
+create or replace function v4.store_extras(p_bot_id uuid)
+returns jsonb language sql stable security invoker set search_path = v4, pg_temp as $$
+  with s as (select base_currency, timezone from v4.shops where bot_id = p_bot_id),
+  live as (
+    select p.* from v4.products p
+     where p.bot_id = p_bot_id and p.status = 'active' and p.archived_at is null
+  )
+  select jsonb_build_object(
+    'categories', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', c.id, 'name', c.name, 'parent_id', c.parent_id, 'is_visible', c.is_visible)
+        order by c.sort_order, c.name, c.id)
+      from v4.categories c where c.bot_id = p_bot_id), '[]'::jsonb),
+    'products', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', p.id,
+        'category_ids', to_jsonb(p.category_ids),
+        'preorder', p.preorder,
+        'preorder_from', p.preorder_from,
+        -- Цена покупателя с акцией — та же, что посчитает заказ (v4.price_minor).
+        'offer', (select jsonb_build_object(
+            'percent', lo.percent, 'ends_at', lo.ends_at,
+            'left', case when lo.qty_limit is null then null
+                         else greatest(0, lo.qty_limit - v4.limited_offer_sold(p_bot_id, lo.id)) end,
+            'tz', s.timezone,
+            'price_minor', v4.price_minor(p_bot_id, p.id, s.base_currency),
+            'list_minor', v4.list_price_minor(p_bot_id, p.id, s.base_currency))
+          from v4.active_limited_offer(p_bot_id, p.id) lo),
+        'rating', (select case when r.n > 0 then jsonb_build_object('avg', r.avg, 'count', r.n) end
+                     from v4.product_rating(p_bot_id, p.id) r),
+        'bundle', case when exists (select 1 from v4.bundles b
+                                     where b.bot_id = p_bot_id and b.product_id = p.id and b.active)
+          then v4.product_bundle(p_bot_id, p.id) || jsonb_build_object('parts_minor',
+            (select sum(c.base_price_minor * bp.qty)
+               from v4.bundle_parts(p_bot_id, p.id) bp
+               join v4.products c on c.bot_id = p_bot_id and c.id = bp.product_id)) end,
+        'pairs', coalesce((select jsonb_agg(l.related_id order by l.position)
+                             from v4.product_links l
+                            where l.bot_id = p_bot_id and l.product_id = p.id), '[]'::jsonb))
+        order by p.created_at, p.id)
+      from live p), '[]'::jsonb))
+  from s
+$$;
+
+-- Оценки товара на его странице (124): оценку ставит только получивший заказ, так
+-- что каждая — подтверждённая покупка. Имя — как его записал покупатель; страница
+-- сокращает его сама. p_limit + 1 строк — чтобы знать, есть ли ещё.
+create or replace function v4.store_reviews(p_bot_id uuid, p_product_id uuid, p_rating integer,
+  p_offset integer, p_limit integer)
+returns jsonb language sql stable security invoker set search_path = v4, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', q.id, 'rating', q.rating, 'comment', q.comment, 'created_at', q.updated_at,
+      'buyer', q.name) order by q.updated_at desc, q.id desc), '[]'::jsonb)
+  from (
+    select r.id, r.rating, r.comment, r.updated_at, b.name
+      from v4.reviews r
+      left join v4.buyers b on b.bot_id = r.bot_id and b.id = r.buyer_id
+     where r.bot_id = p_bot_id and r.product_id = p_product_id
+       and (p_rating is null or r.rating = p_rating)
+     order by r.updated_at desc, r.id desc
+    offset greatest(p_offset, 0) limit least(greatest(p_limit, 1), 50) + 1
+  ) q
+$$;
+
+revoke all on function v4.store_extras(uuid) from public, anon, authenticated;
+grant execute on function v4.store_extras(uuid) to service_role, tenant_bot;
+revoke all on function v4.store_reviews(uuid, uuid, integer, integer, integer) from public, anon, authenticated;
+grant execute on function v4.store_reviews(uuid, uuid, integer, integer, integer) to service_role, tenant_bot;
+
+select v4.bump_schema(154);
+
+-- Проверка (должно вернуть 154 и объект с categories и products):
+-- select v4.schema_version();
+-- select jsonb_object_keys(v4.store_extras('<bot_id>'));

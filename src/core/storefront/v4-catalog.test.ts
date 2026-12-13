@@ -4,7 +4,15 @@ import { imagePath } from "@/core/catalog/image-url";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
 import { handleV4Api, v4OrderQuery } from "@/core/api/public-api-v4";
 import { v4BuyerIdOf } from "@/app/storefront/course.server";
-import { v4CatalogList, v4ProductFiles, v4StoreProducts, v4StoreRows } from "./v4-catalog";
+import {
+  v4CatalogList,
+  v4ProductFiles,
+  v4StoreExtras,
+  v4StoreProducts,
+  v4ReviewsPage,
+  v4StoreRows,
+  v4Upsell,
+} from "./v4-catalog";
 
 /**
  * Решение Якова 06.12: после перехода всё, что добавлено через v4, работает
@@ -98,7 +106,7 @@ describe("витрина магазина v4 — каталог v4", () => {
     expect(cup.inStock).toBe(false);
   });
 
-  it("поиск по названию и меткам, в наличии, цена, сортировка; категорий в v4 нет", async () => {
+  it("поиск по названию и меткам, в наличии, цена, сортировка; без разделов — фильтр раздела пуст", async () => {
     const r = await rows();
     expect(v4CatalogList(r, A, { q: "акварель" }).items.map((p) => p.id)).toEqual([ids.guide]);
     expect(v4CatalogList(r, A, { inStock: true }).items.map((p) => p.id)).not.toContain(ids.cup);
@@ -118,6 +126,146 @@ describe("витрина магазина v4 — каталог v4", () => {
       { name: "guide-kk.pdf", lang: "kk" },
       { name: "guide-ru.pdf", lang: "ru" },
     ]);
+  });
+});
+
+/**
+ * Вопрос 3 (13.12): Mini App и сайт магазина v4 — как в v3. Разделы (153),
+ * акция (132), оценки (124), набор (122), предзаказ (106) и «С этим берут» (064)
+ * приходят из v4.store_extras (154).
+ */
+describe("витрина v4 — разделы, акции, наборы, оценки, предзаказ", () => {
+  const B = "aaaaaaaa-0000-4000-8000-0000000013b2";
+  const p = {} as Record<"tea" | "mug" | "set" | "hidden" | "pre", string>;
+  const cat = {} as Record<"drinks" | "hot" | "secret", string>;
+  const add = async (title: string, price: number) =>
+    (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor, physical) values ($1, $2, 'file', $3, true) returning id",
+        [B, title, price],
+      )
+    ).rows[0]!.id;
+  const addCat = async (name: string, parent: string | null, visible = true) =>
+    (
+      await pg.query<{ id: string }>(
+        "insert into v4.categories (bot_id, name, parent_id, is_visible) values ($1, $2, $3, $4) returning id",
+        [B, name, parent, visible],
+      )
+    ).rows[0]!.id;
+  const load = async () => {
+    const db = pgliteV4(pg, { botId: B });
+    return { r: await v4StoreRows(db, B), x: await v4StoreExtras(db, B) };
+  };
+
+  beforeAll(async () => {
+    await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [B]);
+    p.tea = await add("Чай", 200000);
+    p.mug = await add("Кружка", 300000);
+    p.set = await add("Набор чай+кружка", 400000);
+    p.hidden = await add("Секретный", 100000);
+    p.pre = await add("Самовар", 900000);
+    cat.drinks = await addCat("Напитки", null);
+    cat.hot = await addCat("Горячие", cat.drinks);
+    cat.secret = await addCat("Скрытый", null, false);
+    await pg.query("update v4.products set category_ids = array[$2::uuid] where id = $1", [
+      p.tea,
+      cat.hot,
+    ]);
+    await pg.query("update v4.products set category_ids = array[$2::uuid] where id = $1", [
+      p.hidden,
+      cat.secret,
+    ]);
+    await pg.query(
+      "update v4.products set track_stock = true, preorder = true, preorder_from = '2027-01-10' where id = $1",
+      [p.pre],
+    );
+    await pg.query(
+      "insert into v4.limited_offers (bot_id, product_id, percent, ends_at, created_by) values ($1, $2, 25, now() + interval '2 days', 'test')",
+      [B, p.mug],
+    );
+    const buyer = (
+      await pg.query<{ id: string }>(
+        "insert into v4.buyers (bot_id, name) values ($1, 'Айгерим Сапарова') returning id",
+        [B],
+      )
+    ).rows[0]!.id;
+    await pg.query(
+      "insert into v4.reviews (bot_id, buyer_id, product_id, rating) values ($1, $2, $3, 4)",
+      [B, buyer, p.tea],
+    );
+    const bundle = (
+      await pg.query<{ id: string }>(
+        "insert into v4.bundles (bot_id, title, price_minor, currency, product_id) values ($1, 'Набор', 400000, 'KZT', $2) returning id",
+        [B, p.set],
+      )
+    ).rows[0]!.id;
+    for (const pid of [p.tea, p.mug])
+      await pg.query(
+        "insert into v4.bundle_items (bot_id, bundle_id, product_id, qty) values ($1, $2, $3, 1)",
+        [B, bundle, pid],
+      );
+    await pg.query(
+      "insert into v4.product_links (bot_id, product_id, related_id, position, created_by) values ($1, $2, $3, 1, 'test'), ($1, $2, $4, 2, 'test')",
+      [B, p.tea, p.mug, p.hidden],
+    );
+  });
+
+  it("скрытый раздел прячет свой товар; раздел — с подразделами", async () => {
+    const { r, x } = await load();
+    const names = v4StoreProducts(r, B, x).map((c) => c.name);
+    expect(names).not.toContain("Секретный");
+    expect(x.categories.map((c) => c.name).sort()).toEqual(["Горячие", "Напитки", "Скрытый"]);
+    expect(v4CatalogList(r, B, { categoryId: cat.drinks }, x).items.map((c) => c.id)).toEqual([
+      p.tea,
+    ]);
+    expect(v4CatalogList(r, B, { categoryId: cat.secret }, x).items).toEqual([]);
+  });
+
+  it("акция: цена со скидкой (как в заказе), прежняя цена и фильтр «Со скидкой»", async () => {
+    const { r, x } = await load();
+    const mug = v4StoreProducts(r, B, x).find((c) => c.id === p.mug)!;
+    expect(mug.price).toBe(2250);
+    expect(mug.offer).toMatchObject({ percent: 25, oldPrice: 3000, left: null });
+    const [{ price_minor }] = (
+      await pg.query<{ price_minor: string }>(
+        "select v4.price_minor($1, $2, 'KZT') as price_minor",
+        [B, p.mug],
+      )
+    ).rows as [{ price_minor: string }];
+    expect(mug.price * 100).toBe(Number(price_minor));
+    expect(v4CatalogList(r, B, { sale: true }, x).items.map((c) => c.id)).toEqual([p.mug]);
+  });
+
+  it("набор: состав, выгода против цены по отдельности, фильтр «Наборы»", async () => {
+    const { r, x } = await load();
+    const set = v4StoreProducts(r, B, x).find((c) => c.id === p.set)!;
+    expect(set.bundle).toMatchObject({ saving: 1000, separateTotal: 5000, available: true });
+    expect(set.bundle!.parts.map((i) => i.name).sort()).toEqual(["Кружка", "Чай"]);
+    expect(v4CatalogList(r, B, { bundles: true }, x).items.map((c) => c.id)).toEqual([p.set]);
+  });
+
+  it("оценка покупателей; предзаказ, когда нет остатка", async () => {
+    const { r, x } = await load();
+    const cards = v4StoreProducts(r, B, x);
+    expect(cards.find((c) => c.id === p.tea)!.rating).toEqual({ avg: 4, count: 1 });
+    const pre = cards.find((c) => c.id === p.pre)!;
+    expect(pre.inStock).toBe(false);
+    expect(pre.preorder).toEqual({ from: "2027-01-10" });
+  });
+
+  it("оценки на странице товара — подтверждённые, имя сокращено, фильтр по оценке", async () => {
+    const db = pgliteV4(pg, { botId: B });
+    const page = await v4ReviewsPage(db, B, p.tea, {});
+    expect(page.hasMore).toBe(false);
+    expect(page.items).toMatchObject([{ rating: 4, buyer: "Айгерим С.", confirmed: true }]);
+    expect((await v4ReviewsPage(db, B, p.tea, { rating: 5 })).items).toEqual([]);
+    expect((await v4ReviewsPage(db, B, p.tea, { withPhoto: true })).items).toEqual([]);
+  });
+
+  it("«С этим берут» — пары товара из корзины; скрытый и уже в корзине — нет", async () => {
+    const { r, x } = await load();
+    expect(v4Upsell(r, B, x, [p.tea], 3).map((c) => c.id)).toEqual([p.mug]);
+    expect(v4Upsell(r, B, x, [p.tea, p.mug], 3)).toEqual([]);
   });
 });
 

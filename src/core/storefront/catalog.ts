@@ -127,11 +127,29 @@ export type StoreInfo = {
   logo: string | null;
 };
 
+/** Разделы, «Со скидкой» и «Наборы» шапки витрины: у магазина v4 — из v4 (154). */
+async function infoCatalog(ctx: TenantContext) {
+  if (!onV4(ctx)) {
+    return Promise.all([
+      listAllCategories(ctx),
+      hasActiveOffers(ctx),
+      bundleIds(ctx).then((ids) => ids.size > 0),
+    ]);
+  }
+  const { v4StoreProducts, v4Store } = await import("./v4-catalog");
+  const { rows, extras } = await v4Store(ctx);
+  const cards = v4StoreProducts(rows, ctx.tenant.id, extras);
+  return [
+    extras.categories,
+    Boolean(ctx.tenant.modules.limited_offers) &&
+      cards.some((p) => p.offer || p.variants.some((v) => v.oldPrice !== null)),
+    Boolean(ctx.tenant.modules.bundles) && cards.some((p) => p.bundle),
+  ] as const;
+}
+
 export async function storeInfo(ctx: TenantContext): Promise<StoreInfo> {
-  const [cats, saleFilter, bundlesOn, s] = await Promise.all([
-    listAllCategories(ctx),
-    hasActiveOffers(ctx),
-    bundleIds(ctx).then((ids) => ids.size > 0),
+  const [[cats, saleFilter, bundlesOn], s] = await Promise.all([
+    infoCatalog(ctx),
     getSettings(ctx, [
       "shop_name",
       "admin_contact_link",
@@ -362,10 +380,11 @@ export async function storeCatalogPage(
   } = {},
 ): Promise<{ items: StoreProduct[]; hasMore: boolean; languages: Locale[] }> {
   if (onV4(ctx)) {
-    const { v4CatalogList, v4Rows } = await import("./v4-catalog");
+    const { v4CatalogList, v4Store } = await import("./v4-catalog");
     const offset = Math.max(0, opts.offset ?? 0);
     const limit = Math.min(Math.max(1, opts.limit ?? STORE_PAGE), 100);
-    const { items, languages } = v4CatalogList(await v4Rows(ctx), ctx.tenant.id, opts);
+    const { rows, extras } = await v4Store(ctx);
+    const { items, languages } = v4CatalogList(rows, ctx.tenant.id, opts, extras);
     return {
       items: items.slice(offset, offset + limit),
       hasMore: items.length > offset + limit,
@@ -462,8 +481,9 @@ export async function storeCatalog(
   opts: { q?: string; categoryId?: string | null; sort?: CatalogSort } = {},
 ): Promise<StoreProduct[]> {
   if (onV4(ctx)) {
-    const { v4CatalogList, v4Rows } = await import("./v4-catalog");
-    return v4CatalogList(await v4Rows(ctx), ctx.tenant.id, opts).items.slice(0, 200);
+    const { v4CatalogList, v4Store } = await import("./v4-catalog");
+    const { rows, extras } = await v4Store(ctx);
+    return v4CatalogList(rows, ctx.tenant.id, opts, extras).items.slice(0, 200);
   }
   // Выбранная категория включает подкатегории (как в v1), а jsonb-массив
   // category_ids одним запросом на «любой из» не отфильтровать — фильтруем
@@ -527,10 +547,17 @@ export async function storeRelated(
   product: Pick<StoreProduct, "id" | "categoryIds" | "languages">,
 ): Promise<StoreProduct[]> {
   if (onV4(ctx)) {
-    const { v4StoreProducts, v4Rows } = await import("./v4-catalog");
+    const { v4StoreProducts, v4Store } = await import("./v4-catalog");
     const { RELATED_MAX } = await import("./related");
-    return v4StoreProducts(await v4Rows(ctx), ctx.tenant.id)
-      .filter((p) => p.id !== product.id)
+    const { rows, extras } = await v4Store(ctx);
+    // Сначала товары тех же разделов, потом остальные — как rankRelated v3 без ключевых слов.
+    const same = new Set(product.categoryIds);
+    const others = v4StoreProducts(rows, ctx.tenant.id, extras).filter((p) => p.id !== product.id);
+    const near = (p: StoreProduct) => (p.categoryIds.some((id) => same.has(id)) ? 0 : 1);
+    return others
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => near(a.p) - near(b.p) || a.i - b.i)
+      .map((x) => x.p)
       .slice(0, RELATED_MAX);
   }
   const { rankRelated } = await import("./related");
@@ -604,8 +631,9 @@ export async function storeProductsByIds(
 ): Promise<StoreProduct[]> {
   if (ids.length === 0) return [];
   if (onV4(ctx)) {
-    const { v4StoreProducts, v4Rows } = await import("./v4-catalog");
-    const byId = new Map(v4StoreProducts(await v4Rows(ctx), ctx.tenant.id).map((p) => [p.id, p]));
+    const { v4StoreProducts, v4Store } = await import("./v4-catalog");
+    const { rows, extras } = await v4Store(ctx);
+    const byId = new Map(v4StoreProducts(rows, ctx.tenant.id, extras).map((p) => [p.id, p]));
     return ids.map((id) => byId.get(id)).filter((p): p is StoreProduct => Boolean(p));
   }
   const [rows, cats] = await Promise.all([
@@ -638,9 +666,13 @@ export async function storeUpsell(
   cartIds: readonly string[],
 ): Promise<StoreProduct[]> {
   if (!ctx.tenant.modules.upsell || cartIds.length === 0) return [];
-  // «С этим берут» v3 читает правила и продажи v3; у магазина v4 — своё в боте (pairs_with).
-  if (onV4(ctx)) return [];
   const { upsellFor, UPSELL_MAX } = await import("@/core/upsell/upsell");
+  // «С этим берут» v3 читает правила и продажи v3; у магазина v4 — пары товаров v4 (064), как в боте.
+  if (onV4(ctx)) {
+    const { v4Upsell, v4Store } = await import("./v4-catalog");
+    const { rows, extras } = await v4Store(ctx);
+    return v4Upsell(rows, ctx.tenant.id, extras, cartIds, UPSELL_MAX);
+  }
   const ids = (await upsellFor(ctx, cartIds, UPSELL_MAX * 3)).map((o) => o.id);
   if (ids.length === 0) return [];
   const [data, cats] = await Promise.all([
@@ -671,9 +703,9 @@ export async function storeUpsell(
 
 export async function storeProduct(ctx: TenantContext, id: string): Promise<StoreProduct | null> {
   if (onV4(ctx)) {
-    const { v4ProductFiles, v4StoreProducts, v4Rows } = await import("./v4-catalog");
-    const rows = await v4Rows(ctx);
-    const card = v4StoreProducts(rows, ctx.tenant.id).find((p) => p.id === id);
+    const { v4ProductFiles, v4StoreProducts, v4Store } = await import("./v4-catalog");
+    const { rows, extras } = await v4Store(ctx);
+    const card = v4StoreProducts(rows, ctx.tenant.id, extras).find((p) => p.id === id);
     return card ? { ...card, files: v4ProductFiles(rows, id) } : null;
   }
   const { data, error: dataError } = await ctx.db
