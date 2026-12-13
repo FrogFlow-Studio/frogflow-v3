@@ -175,4 +175,23 @@ describe("крон", () => {
     expect(notificationLine(q, "ru")).toBe("Здравствуйте, к покупке пригодится:");
     expect(notificationLine(q, "en")).toBe("Hello, к покупке пригодится:");
   });
+  it("товары тех же категорий — после «С этим берут» (153, как v3)", async () => {
+    const book = await product("Книга");
+    const pens = await product("Ручки");
+    const cat = (
+      await pg.query<{ id: string }>(
+        "insert into v4.categories (bot_id, name) values ($1, 'Канцелярия') returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    await pg.query(
+      "update v4.products set category_ids = array[$1::uuid] where id = any($2::uuid[])",
+      [cat, [book, pens]],
+    );
+    const who = await buyerWith("Оля");
+    await order(who, [book], new Date(NOON.getTime() - 5 * DAY));
+    await queue(NOON);
+    const got = await sent(who);
+    expect((got[0]!.params.products as { id: string }[]).map((x) => x.id)).toEqual([pens]);
+  });
 });

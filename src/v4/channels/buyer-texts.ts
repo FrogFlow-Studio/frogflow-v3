@@ -40,6 +40,25 @@ export const CARD_TEXTS = {
     uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
   } satisfies L,
   NEXT: { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" } satisfies L,
+  /** Категории каталога (153). */
+  CATS_HEAD: {
+    ru: "Выберите раздел:",
+    kk: "Бөлімді таңдаңыз:",
+    en: "Choose a section:",
+    uz: "Bo'limni tanlang:",
+  } satisfies L,
+  CATS_REST: {
+    ru: "Другие товары",
+    kk: "Басқа тауарлар",
+    en: "Other items",
+    uz: "Boshqa mahsulotlar",
+  } satisfies L,
+  CATS_UP: {
+    ru: "⬅️ Разделы",
+    kk: "⬅️ Бөлімдер",
+    en: "⬅️ Sections",
+    uz: "⬅️ Bo'limlar",
+  } satisfies L,
   VOICE: {
     ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
     kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",

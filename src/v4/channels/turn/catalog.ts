@@ -7,6 +7,7 @@ import { productRating } from "../../core/reviews";
 import { offerBadge, offerBadgeLine } from "../../core/limited-offers";
 import { quizOf } from "../../core/quiz";
 import { CATALOG, WORD_TEXTS } from "../buyer-texts";
+import { categoryLevel, listCategories, parentOf } from "../../core/categories";
 import { listVariants } from "../../seller/variants";
 import { productCircle } from "../../seller/media-rates";
 import { imagePath } from "@/core/catalog/image-url";
@@ -22,10 +23,12 @@ import {
   catalogPages,
   foundCard,
   offerHeadLine,
+  sectionsCard,
   productCard,
   variantsCard,
   type CardChannel,
   type CardLang,
+  type ShopCard,
 } from "../card";
 import {
   hashTags,
@@ -66,34 +69,77 @@ export async function catalog(
 ): Promise<ShopTurnResult> {
   const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
-  const page = Math.min(memory.page, catalogPages(products.length) - 1);
-  memory.page = page;
   delete memory.found;
   if (channel !== "telegram") {
     memory.listedAt = Date.now();
     delete memory.listHinted;
   }
-  const names = await localNames(
-    db,
-    botId,
-    products.map((p) => p.id),
-    lang,
-  );
+  // Разделы (153): есть видимые с товарами — каталог по разделам; номер товара
+  // везде его номер во всём каталоге, поэтому «1, 3» значит одно и то же.
+  const categories = await listCategories(db, botId);
+  const ids = products.map((p) => p.id);
+  let at = memory.cat?.id ?? null;
+  if (at && !categories.some((c) => c.id === at && c.visible)) {
+    delete memory.cat;
+    at = null;
+  }
+  let level = categories.length ? categoryLevel(categories, ids, at) : null;
+  if (at && level && level.cats.length === 0 && level.products.length === 0) {
+    delete memory.cat;
+    at = null;
+    level = categoryLevel(categories, ids, null);
+  }
+  if (!at && level && level.cats.length === 0) level = null;
+  if (!level) delete memory.cat;
+  const shown = level ? level.products : ids;
+  const page = Math.min(memory.page, catalogPages(shown.length) - 1);
+  memory.page = page;
+  const names = await localNames(db, botId, shown, lang);
+  const titles = new Map(products.map((p) => [p.id, p.title]));
+  const numberOf = new Map(ids.map((id, i) => [id, i + 1]));
+  const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
+  const head = notice ? OFFER_GONE[notice][key] : "";
+  const withHead = (card: ShopCard) => (head ? { ...card, text: `${head}\n\n${card.text}` } : card);
+  const catName = at ? categories.find((c) => c.id === at)?.name : undefined;
+  // «⬅️ Разделы»: из «Других товаров» — к разделам этого уровня, из раздела — к родителю.
+  const up = memory.cat?.rest
+    ? `cat:${at ?? "root"}`
+    : at
+      ? `cat:${parentOf(categories, at) ?? "root"}`
+      : undefined;
+  if (level && channel !== "telegram" && level.cats.length > 0 && !memory.cat?.rest) {
+    const card = sectionsCard({
+      cats: level.cats,
+      ...(level.products.length ? { rest: `cat:rest:${at ?? "root"}` } : {}),
+      ...(up ? { up } : {}),
+      ...(catName ? { head: catName } : {}),
+      lang: lang ?? "ru",
+    });
+    const list = card.buttons.map((b, i) => `${i + 1}. ${b.label}`).join("\n");
+    const result = show(channel, memory, withHead({ ...card, text: `${card.text}\n${list}` }));
+    result.memory.choices = { data: card.buttons.map((b) => b.data), at: Date.now() };
+    return result;
+  }
   // Общая корзина с Mini App (115) — только в Telegram: Mini App есть только там.
   const basket =
     channel === "telegram" && memory.buyerId
       ? (await readCart(db, botId, memory.buyerId)).lines.reduce((n, l) => n + l.qty, 0)
       : 0;
   const card = catalogCard({
-    items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
+    items: shown.map((id) => ({
+      id,
+      title: names.get(id) ?? titles.get(id) ?? "",
+      ...(level ? { no: numberOf.get(id)! } : {}),
+    })),
     page,
     lang: lang ?? "ru",
     ...(basket > 0 ? { basket } : {}),
-    ...(withQuiz && (await quizOf(db, botId)).questions.length > 0 ? { quiz: true } : {}),
+    ...(!at && withQuiz && (await quizOf(db, botId)).questions.length > 0 ? { quiz: true } : {}),
+    ...(level && channel === "telegram" && !memory.cat?.rest ? { cats: level.cats } : {}),
+    ...(catName ? { head: catName } : {}),
+    ...(up ? { up } : {}),
   });
-  const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
-  const head = notice ? OFFER_GONE[notice][key] : "";
-  return show(channel, memory, head ? { ...card, text: `${head}\n\n${card.text}` } : card);
+  return show(channel, memory, withHead(card));
 }
 
 /**

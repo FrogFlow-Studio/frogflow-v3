@@ -67,6 +67,11 @@ export type ShopMemory = {
   bdayAt?: number;
   /** Товар, чей кружок (139) уже показан под карточкой: повторное открытие его не шлёт. */
   circleShown?: string;
+  /**
+   * Раздел каталога, который смотрит покупатель (153): id (null — верх); rest — товары
+   * без подраздела на этом уровне («Другие товары» в Direct).
+   */
+  cat?: { id: string | null; rest?: true };
   /** Квиз-подбор (126): на каком вопросе покупатель и теги его ответов. */
   quiz?: { q: number; tags: string[] };
   /** Какое правило Zernio последним написало покупателю и когда (мс): «+» — его вторая ступень. */
@@ -182,7 +187,7 @@ export function draftStarted(draft: CheckoutDraft): boolean {
 }
 
 /** Кнопки просмотра: не снимают разговор с человеком. */
-export const BROWSE_TAP = /^(?:nav:|open:|lesson:|lessons$|cart$|back$|catalog$|quiz$|qz:)/;
+export const BROWSE_TAP = /^(?:nav:|open:|cat:|lesson:|lessons$|cart$|back$|catalog$|quiz$|qz:)/;
 /** Сколько номера шага оформления в Direct считаются ответом на него. */
 export const CHOICE_MS = 30 * 60_000;
 

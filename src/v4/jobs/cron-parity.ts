@@ -73,7 +73,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
   },
   "fulfillment-reminder:similar": {
     status: "v4",
-    where: "queue_similar в tick (145): товары из «С этим берут» через N дней после выдачи",
+    where:
+      "queue_similar в tick (145): товары из «С этим берут» и тех же категорий (153) через N дней после выдачи",
   },
   "fulfillment-reminder:reviewAsk": {
     status: "v4",

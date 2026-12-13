@@ -92,6 +92,12 @@ export async function prepareMove(
     throw serverFailure("v4.copy_from_public: пустой ответ");
   const copy = copyRaw as Record<string, unknown>;
   const notCopied = counts(copy.not_copied);
+  // Категории (153): id те же, связи с товарами — после копии товаров. Повтор безопасен.
+  const cats = (await d.v4.call("copy_categories_from_public", { p_bot_id: botId }))[0]
+    ?.copy_categories_from_public;
+  if (!cats || typeof cats !== "object")
+    throw serverFailure("v4.copy_categories_from_public: пустой ответ");
+  delete notCopied.categories;
 
   const snapshot = await readV3Snapshot(d.ctx, d.v4);
   const plan = planTransfer(snapshot);

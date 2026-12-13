@@ -15,6 +15,7 @@ import {
   v4SaveCatalogSheetFn,
 } from "@/app/admin/v4-import.functions";
 import { adminT } from "@/app/i18n/admin";
+import { V4CategoriesCard } from "@/app/admin/v4-categories-card";
 import { QuizCard } from "@/app/admin/v4-quiz-card";
 import { v4ProductQuizFn } from "@/app/admin/v4-quiz.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
@@ -175,6 +176,9 @@ function V4CatalogPage() {
           ) : null}
         </Card>
       )}
+      {shown === "goods" && view.state === "ready" ? (
+        <V4CategoriesCard lang={lang} editable={canEdit(shop.role)} />
+      ) : null}
       {shown === "goods" && view.state === "ready" && canEdit(shop.role) ? (
         <CatalogFiles locale={shop.locale} />
       ) : null}

@@ -24,6 +24,9 @@ const {
   TOTAL,
   MANY,
   NEXT,
+  CATS_HEAD,
+  CATS_REST,
+  CATS_UP,
   VOICE,
   CANCEL,
   CANCELLED,
@@ -249,7 +252,8 @@ export function productCard(input: {
   };
 }
 
-export type CatalogItem = { id: string; title: string };
+/** no — номер товара во всём каталоге (153): в разделе «3» значит тот же товар, что и в общем списке. */
+export type CatalogItem = { id: string; title: string; no?: number };
 
 /** Названий на странице каталога (9.8): список текстом, кнопка на каждое. */
 export const CATALOG_PAGE = 6;
@@ -275,27 +279,67 @@ export function catalogCard(input: {
   basket?: number;
   /** Квиз-подбор (126): кнопка «Подобрать товар». */
   quiz?: boolean;
+  /** Разделы на этом уровне (153): кнопки над товарами, только на первой странице. */
+  cats?: Array<{ id: string; name: string }>;
+  /** Название раздела над списком. */
+  head?: string;
+  /** Куда ведёт «⬅️ Разделы» (cat:<id> или cat:root); нет — кнопки нет. */
+  up?: string;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const pages = catalogPages(input.items.length);
   const page = Math.min(Math.max(0, input.page), pages - 1);
   const from = page * CATALOG_PAGE;
   const onPage = input.items.slice(from, from + CATALOG_PAGE);
-  const buttons: CardButton[] = onPage.map((it, i) => ({
-    label: `${from + i + 1}. ${it.title}`,
-    data: `open:${it.id}`,
-  }));
+  const no = (it: CatalogItem, i: number) => it.no ?? from + i + 1;
+  const cats = page === 0 ? (input.cats ?? []) : [];
+  const buttons: CardButton[] = [
+    ...cats.map((c) => ({ label: `📁 ${c.name}`, data: `cat:${c.id}` })),
+    ...onPage.map((it, i) => ({ label: `${no(it, i)}. ${it.title}`, data: `open:${it.id}` })),
+  ];
   if (page > 0) buttons.push({ label: BACK[l], data: `nav:${page - 1}` });
   if (page + 1 < pages) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
+  if (input.up) buttons.push({ label: CATS_UP[l], data: input.up });
   if (input.basket && input.basket > 0)
     buttons.push({ label: `${BASKET[l]} (${input.basket})`, data: "basket" });
   if (input.quiz) buttons.push({ label: WORD_TEXTS.QUIZ_BTN[l], data: "quiz" });
   const lines = [
-    `${page + 1}/${pages}`,
-    ...(onPage.length ? onPage.map((it, i) => `${from + i + 1}. ${it.title}`) : ["—"]),
+    ...(input.head ? [input.head] : []),
+    ...(cats.length ? [CATS_HEAD[l], ...cats.map((c) => `📁 ${c.name}`), ""] : []),
+    ...(onPage.length || !cats.length ? [`${page + 1}/${pages}`] : []),
+    ...(onPage.length
+      ? onPage.map((it, i) => `${no(it, i)}. ${it.title}`)
+      : cats.length
+        ? []
+        : ["—"]),
   ];
   if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
-  return { screen: "catalog", text: lines.join("\n"), buttons };
+  return { screen: "catalog", text: lines.join("\n").trim(), buttons };
+}
+
+/**
+ * Разделы в Direct (153): кнопок там три, поэтому разделы — номерами в тексте
+ * (номер нажимает кнопку раздела, как шаг оформления), а товары без раздела —
+ * пунктом «Другие товары». Товары раздела показывает catalogCard.
+ */
+export function sectionsCard(input: {
+  cats: Array<{ id: string; name: string }>;
+  rest?: string;
+  up?: string;
+  head?: string;
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  const options: CardButton[] = [
+    ...input.cats.map((c) => ({ label: `📁 ${c.name}`, data: `cat:${c.id}` })),
+    ...(input.rest ? [{ label: CATS_REST[l], data: input.rest }] : []),
+    ...(input.up ? [{ label: CATS_UP[l], data: input.up }] : []),
+  ];
+  return {
+    screen: "catalog",
+    text: [...(input.head ? [input.head] : []), CATS_HEAD[l]].join("\n"),
+    buttons: options,
+  };
 }
 
 /**

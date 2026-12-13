@@ -138,6 +138,11 @@ const PENDING = new Set<string>([
   "v4PreviewCatalogSheetFn",
   "v4SaveCatalogSheetFn",
   "v4DisconnectCatalogSheetFn",
+  // Разделы каталога (153): помощник заведёт их позже, вместе с карточкой товара.
+  "v4CategoriesFn",
+  "v4SaveCategoryFn",
+  "v4DeleteCategoryFn",
+  "v4SetCategoryProductsFn",
   // День рождения покупателя (143): помощник ставит его позже, вместе с карточкой покупателя.
   "v4SetBuyerBirthdayFn",
   // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —

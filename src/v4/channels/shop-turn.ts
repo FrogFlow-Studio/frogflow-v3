@@ -85,6 +85,8 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
   if (blocked) return blocked;
   if (input.tap.kind === "start") {
     memory.handoff = false;
+    // /start — каталог с верха, а не из раздела, где покупатель был вчера (153).
+    delete memory.cat;
     const payload = input.tap.payload;
     if (payload) {
       const opened = await startPayload(db, { ...input, payload });
@@ -211,6 +213,16 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
   if (data.startsWith("nav:")) {
     memory.page = Number(data.slice(4)) || 0;
     return catalog(db, input.botId, input.channel, memory);
+  }
+  // Раздел каталога (153): cat:<id>, cat:root, cat:rest:<id|root> — «Другие товары».
+  if (data.startsWith("cat:")) {
+    const rest = /^cat:rest:(root|[0-9a-f-]{36})$/i.exec(data);
+    const one = /^cat:(root|[0-9a-f-]{36})$/i.exec(data);
+    const id = (rest?.[1] ?? one?.[1] ?? "root").toLowerCase();
+    memory.cat = { id: id === "root" ? null : id, ...(rest ? { rest: true as const } : {}) };
+    if (memory.cat.id === null && !rest) delete memory.cat;
+    memory.page = 0;
+    return catalog(db, input.botId, input.channel, memory, undefined, undefined, quizOn);
   }
   if (data.startsWith("v4buy:")) {
     // «Купить» под карточкой второй ступени Direct: сразу оформление этого товара.

@@ -515,7 +515,18 @@ export function memoryOf(raw: unknown): ShopMemory {
       ? { circleShown: row.circleShown }
       : {}),
     ...(quizOfMemory(row.quiz) ? { quiz: quizOfMemory(row.quiz)! } : {}),
+    ...(catOfMemory(row.cat) ? { cat: catOfMemory(row.cat)! } : {}),
   };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Раздел каталога из памяти (153): id раздела или верх, и «Другие товары». */
+function catOfMemory(v: unknown): ShopMemory["cat"] | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as { id?: unknown; rest?: unknown };
+  if (o.id !== null && !(typeof o.id === "string" && UUID_RE.test(o.id))) return null;
+  return { id: o.id, ...(o.rest === true ? { rest: true as const } : {}) };
 }
 
 /** Шаг квиза из памяти (126): номер вопроса 0–4 и теги (до 60 строк по 40 знаков). */

@@ -9,9 +9,10 @@
  * продолжают работать. Сравнение полей ведётся в тех же именах, что у v3
  * (name, price, …), — отпечатки, записанные v3, остаются годными.
  *
- * Чего в v4 нет и что файл поэтому не меняет: ссылки на материал (у v4 файлы
- * загружаются в карточке), порядок, категории (появятся с вопросом 9). Такие
- * колонки не молча теряются — предпросмотр и итог называют их.
+ * Категория (153) — по названию, недостающая создаётся на верхнем уровне, как у
+ * v3. Чего в v4 нет и что файл поэтому не меняет: ссылки на материал (у v4 файлы
+ * загружаются в карточке) и порядок. Такие колонки не молча теряются —
+ * предпросмотр и итог называют их.
  */
 import { getSetting, trySetSetting } from "@/core/settings/settings";
 import { patchTenantSettings, type TenantContext } from "@/core/tenant/resolve.server";
@@ -45,16 +46,12 @@ import {
 import type { SheetEngine, SheetRun, SheetSyncOk } from "@/core/catalog/sheet.server";
 import { V4RefusalError, v4DbOf, type V4Db } from "@/v4/core/db";
 import { setCurrencyPrice, setProductPhotos } from "@/v4/seller/media-rates";
+import { ensureCategory, listCategories, setProductCategories } from "@/v4/core/categories";
 
 type Ctx = Pick<TenantContext, "db" | "tenant">;
 
-/** Колонки, которые у v4 файлом не меняются. Категории — до вопроса 9. */
-export const V4_IGNORED_FIELDS: readonly ImportField[] = [
-  "category",
-  "fileUrl",
-  "fileUrlKz",
-  "sortOrder",
-];
+/** Колонки, которые у v4 файлом не меняются. */
+export const V4_IGNORED_FIELDS: readonly ImportField[] = ["fileUrl", "fileUrlKz", "sortOrder"];
 
 /** Поля v3-имён, которые v4 умеет записать (patchOf отдаёт их в этих именах). */
 const V4_COLS = [
@@ -66,6 +63,7 @@ const V4_COLS = [
   "is_active",
   "stock_quantity",
   "fulfillment_kind",
+  "category_ids",
 ] as const;
 type V4Col = (typeof V4_COLS)[number];
 
@@ -81,6 +79,7 @@ export type V4CatalogRow = {
   trackStock: boolean;
   onHand: number | null;
   photos: number;
+  categoryIds: string[];
 };
 
 export async function v4CatalogIndex(
@@ -101,6 +100,7 @@ export async function v4CatalogIndex(
     trackStock: r.track_stock === true,
     onHand: r.on_hand == null ? null : Number(r.on_hand),
     photos: Number(r.photos ?? 0),
+    categoryIds: Array.isArray(r.category_ids) ? (r.category_ids as unknown[]).map(String) : [],
   }));
   return { currency: String(raw?.currency ?? "KZT").toUpperCase(), products };
 }
@@ -116,6 +116,7 @@ export function currentOf(p: V4CatalogRow, currency: string): Record<V4Col, unkn
     is_active: p.status === "active",
     stock_quantity: p.trackStock ? p.onHand : null,
     fulfillment_kind: p.physical ? "physical" : "digital",
+    category_ids: p.categoryIds,
   };
 }
 
@@ -182,10 +183,20 @@ const REFUSAL_TEXT: Record<string, string> = {
   product_not_found: "товар не найден",
 };
 
+/** «new:Название» — категории ещё нет, создаётся только когда поле действительно пишется. */
+const NEW_CAT = "new:";
+
 async function writeProduct(
   db: V4Db,
   botId: string,
-  input: { productId: string | null; w: V4Write; ref: string; by: string },
+  input: {
+    productId: string | null;
+    w: V4Write;
+    ref: string;
+    by: string;
+    /** Категории товара (153): id или NEW_CAT+название; undefined — не трогать. */
+    categories?: string[];
+  },
 ): Promise<string> {
   let id: string;
   try {
@@ -219,7 +230,31 @@ async function writeProduct(
     });
     if (!r.ok) throw new Error(`цена в ${input.w.foreign.currency} не записалась (${r.code})`);
   }
+  if (input.categories) {
+    const real: string[] = [];
+    for (const c of input.categories) {
+      const cid = c.startsWith(NEW_CAT)
+        ? await ensureCategory(db, botId, c.slice(NEW_CAT.length))
+        : c;
+      if (cid) real.push(cid);
+    }
+    const r = await setProductCategories(db, { botId, productId: id, ids: real });
+    if (!r.ok) throw new Error(`категория не записалась (${r.code})`);
+  }
   return id;
+}
+
+/** Категория строки по названию: известная — её id, новая — NEW_CAT+название; null — не трогать. */
+function categoryResolver(cats: Array<{ id: string; name: string; parentId: string | null }>) {
+  const byName = new Map<string, string>();
+  for (const c of [...cats].sort(
+    (a, b) => Number(a.parentId !== null) - Number(b.parentId !== null),
+  ))
+    if (!byName.has(nameKey(c.name))) byName.set(nameKey(c.name), c.id);
+  return (name: string | null): string | undefined =>
+    name === null
+      ? undefined
+      : (byName.get(nameKey(name)) ?? `${NEW_CAT}${name.trim().slice(0, 80)}`);
 }
 
 /** Колонки файла, которые v4 не берёт: называем их, а не теряем молча. */
@@ -227,7 +262,6 @@ function ignoredNote(fields: ImportField[]): string[] {
   const hit = V4_IGNORED_FIELDS.filter((f) => fields.includes(f));
   if (hit.length === 0) return [];
   const names: Record<string, string> = {
-    category: "Категория",
     fileUrl: "Ссылка на материал",
     fileUrlKz: "Ссылка на материал (kk)",
     sortOrder: "Порядок",
@@ -248,6 +282,7 @@ export async function previewV4Import(
 ): Promise<ImportPreview> {
   const parsed = parseCatalogCsv(csv, { maxRows });
   const { products } = await v4CatalogIndex(db, ctx.tenant.id);
+  const catOf = categoryResolver(await listCategories(db, ctx.tenant.id));
   const plan = planImport(
     parsed.drafts,
     products.map((p) => ({ id: p.id, name: p.title })),
@@ -257,7 +292,7 @@ export async function previewV4Import(
     action,
     name: d.name,
     price: d.price,
-    category: null,
+    category: d.category,
   });
   return {
     ok: parsed.drafts.length > 0,
@@ -277,7 +312,14 @@ export async function previewV4Import(
     create: plan.create.length,
     update: plan.update.length,
     withPhotos: parsed.drafts.filter((d) => d.photos?.length).length,
-    newCategories: [],
+    newCategories: [
+      ...new Set(
+        parsed.drafts
+          .map((d) => catOf(d.category))
+          .filter((c): c is string => Boolean(c?.startsWith(NEW_CAT)))
+          .map((c) => c.slice(NEW_CAT.length)),
+      ),
+    ],
     samples: [
       ...plan.create.map((d) => sample("create", d)),
       ...plan.update.map(({ draft }) => sample("update", draft)),
@@ -299,6 +341,8 @@ export async function applyV4Import(
   const parsed = parseCatalogCsv(csv, { maxRows: MAX_IMPORT_ROWS });
   const { currency, products } = await v4CatalogIndex(db, ctx.tenant.id);
   const byId = new Map(products.map((p) => [p.id, p]));
+  const catsBefore = await listCategories(db, ctx.tenant.id);
+  const catOf = categoryResolver(catsBefore);
   const plan = planImport(
     parsed.drafts,
     products.map((p) => ({ id: p.id, name: p.title })),
@@ -342,11 +386,13 @@ export async function applyV4Import(
         throw new Error(
           `цена в ${w.foreign.currency}, а магазин считает в ${currency}: укажите цену в ${currency}`,
         );
+      const cat = catOf(d.category);
       const got = await writeProduct(db, ctx.tenant.id, {
         productId: id,
         w,
         ref: `import:${fileKey}:${d.line}`,
         by,
+        ...(cat ? { categories: [cat] } : {}),
       });
       if (d.sku) newSkus[d.sku] = got;
       if (d.photos?.length && (!id || (byId.get(id)?.photos ?? 0) === 0))
@@ -360,6 +406,11 @@ export async function applyV4Import(
   if (stoppedAt !== null)
     result.errors.push(
       `Время вышло на строке ${stoppedAt}: остальные не обработаны. Загрузите файл ещё раз — готовые товары найдутся по артикулу или названию и не задвоятся`,
+    );
+  if (parsed.fields.includes("category"))
+    result.categoriesCreated = Math.max(
+      0,
+      (await listCategories(db, ctx.tenant.id)).length - catsBefore.length,
     );
   await rememberSkus(ctx, newSkus, result);
   await addV4Photos(ctx, db, wantPhotos, result, startedAt);
@@ -484,6 +535,18 @@ export async function syncV4FromCsv(
       if (!interactive) next[id] = e;
     }
   const fileKey = valueHash(csv);
+  const catOf = categoryResolver(await listCategories(db, ctx.tenant.id));
+  /** Новая категория создаётся, только когда поле правда пишется; в отпечаток — настоящий id. */
+  const realCats = async (v: unknown): Promise<string[]> => {
+    const out: string[] = [];
+    for (const c of Array.isArray(v) ? (v as string[]) : []) {
+      const id = c.startsWith(NEW_CAT)
+        ? await ensureCategory(db, ctx.tenant.id, c.slice(NEW_CAT.length))
+        : c;
+      if (id) out.push(id);
+    }
+    return out;
+  };
   const plan = planImport(
     parsed.drafts,
     products.map((p) => ({ id: p.id, name: p.title })),
@@ -497,7 +560,7 @@ export async function syncV4FromCsv(
       continue;
     }
     present.add(id);
-    const patch = pickV4(patchOf(draft, match, undefined) as Record<string, unknown>);
+    const patch = pickV4(patchOf(draft, match, catOf(draft.category)) as Record<string, unknown>);
     const restore = Boolean(entry?.hidden) && patch.is_active === undefined;
     if (restore) patch.is_active = true;
     const h = { ...(entry?.h ?? {}) };
@@ -525,12 +588,16 @@ export async function syncV4FromCsv(
     if (write.price !== undefined && write.currency === undefined && patch.currency !== undefined)
       write.currency = patch.currency;
     try {
+      if (write.category_ids !== undefined) write.category_ids = await realCats(write.category_ids);
       if (Object.keys(write).length > 0) {
         await writeProduct(db, ctx.tenant.id, {
           productId: id,
           w: v4WriteOf(write, currency),
           ref: `sheet:${fileKey}:${draft.line}`,
           by,
+          ...(write.category_ids !== undefined
+            ? { categories: write.category_ids as string[] }
+            : {}),
         });
         out.updated++;
         if (restore && write.is_active === true) out.restored++;
@@ -548,7 +615,8 @@ export async function syncV4FromCsv(
       continue;
     }
     try {
-      const patch = pickV4(patchOf(d, "id", undefined) as Record<string, unknown>);
+      const patch = pickV4(patchOf(d, "id", catOf(d.category)) as Record<string, unknown>);
+      if (patch.category_ids !== undefined) patch.category_ids = await realCats(patch.category_ids);
       const w = v4WriteOf(patch, currency);
       if (w.foreign)
         throw new Error(
@@ -559,6 +627,7 @@ export async function syncV4FromCsv(
         w,
         ref: `sheet:${fileKey}:${d.line}`,
         by,
+        ...(patch.category_ids !== undefined ? { categories: patch.category_ids as string[] } : {}),
       });
       const h: Record<string, string> = {};
       for (const [col, value] of Object.entries(patch)) h[col] = valueHash(value);
@@ -624,6 +693,7 @@ export async function v4ProductsCsv(
 ): Promise<{ csv: string; count: number }> {
   const { toCsv } = await import("@/core/export/csv");
   const { currency, products } = await v4CatalogIndex(db, botId);
+  const catName = new Map((await listCategories(db, botId)).map((c) => [c.id, c.name]));
   const rows = products.filter((p) => p.kind !== "gift");
   const csv = toCsv(
     [
@@ -631,6 +701,7 @@ export async function v4ProductsCsv(
       "Название",
       "Цена",
       "Валюта",
+      "Категория",
       "Описание",
       "Ключевые слова",
       "В продаже",
@@ -642,6 +713,8 @@ export async function v4ProductsCsv(
       p.title,
       p.priceMinor / 100,
       currency,
+      // Импорт берёт одну категорию — первую, как выгрузка v3.
+      catName.get(p.categoryIds[0] ?? "") ?? "",
       p.description,
       p.keywords,
       p.status === "active" ? "да" : "нет",

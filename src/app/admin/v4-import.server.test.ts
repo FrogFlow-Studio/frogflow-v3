@@ -61,9 +61,35 @@ describe("каталог v4 файлом", () => {
     const p = await previewV4Import(ctxOf(A), csv, 1000, db(A));
     expect(p.create).toBe(1);
     expect(p.update).toBe(0);
-    expect(p.warnings[0]!.message).toContain("«Категория»");
+    expect(p.warnings[0]!.message).not.toContain("«Категория»");
     expect(p.warnings[0]!.message).toContain("«Порядок»");
+    expect(p.newCategories).toEqual(["Десерты"]);
     expect(await index(A)).toEqual([]);
+  });
+
+  it("категория по названию: недостающая создаётся один раз, товар в ней (153)", async () => {
+    const C = "dddddddd-0000-4000-8000-00000000d152";
+    await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [C]);
+    const r = await applyV4Import(
+      ctxOf(C),
+      "Название;Цена;Категория\nТорт;1500;Десерты\nЭклер;500;десерты\nСвеча;900;\n",
+      "admin:1",
+      db(C),
+    );
+    expect(r).toMatchObject({ created: 3, categoriesCreated: 1, errors: [] });
+    const cats = await pg.query<{ id: string; name: string }>(
+      "select id, name from v4.categories where bot_id = $1",
+      [C],
+    );
+    expect(cats.rows.map((c) => c.name)).toEqual(["Десерты"]);
+    const all = await index(C);
+    expect(all.find((p) => p.title === "Эклер")!.categoryIds).toEqual([cats.rows[0]!.id]);
+    expect(all.find((p) => p.title === "Свеча")!.categoryIds).toEqual([]);
+    // Выгрузка отдаёт категорию — загрузка обратно ничего не меняет.
+    const { csv } = await v4ProductsCsv(db(C), C);
+    expect(csv).toContain("Десерты");
+    await applyV4Import(ctxOf(C), csv, "admin:1", db(C));
+    expect(await index(C)).toEqual(all);
   });
 
   it("создаёт, потом правит по артикулу; остаток — инвентаризацией, повтор файла склад не двигает", async () => {

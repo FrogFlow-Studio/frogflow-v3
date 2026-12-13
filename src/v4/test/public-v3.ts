@@ -10,10 +10,11 @@ export const PUBLIC_V3 = `
       zernio_conversation_id text, zernio_account_id text, created_at timestamptz default now());
     create table public.products (id uuid primary key, bot_id uuid, name text, price numeric, currency text,
       is_active boolean, country_prices jsonb, created_at timestamptz default now(), description text,
-      fulfillment_kind text default 'digital', stock_quantity integer);
+      fulfillment_kind text default 'digital', stock_quantity integer, category_ids uuid[] default '{}');
     create table public.product_images (id uuid primary key default gen_random_uuid(), bot_id uuid,
       product_id uuid, image_path text, sort_order integer, created_at timestamptz default now());
-    create table public.categories (id uuid primary key default gen_random_uuid(), bot_id uuid, name text);
+    create table public.categories (id uuid primary key default gen_random_uuid(), bot_id uuid, name text,
+      parent_id uuid, sort_order integer default 0, is_visible boolean default true, created_at timestamptz default now());
     create table public.product_variants (id uuid primary key, bot_id uuid, product_id uuid, name text,
       price numeric, sort_order integer);
     create table public.product_material_files (id uuid primary key default gen_random_uuid(), bot_id uuid,
