@@ -2,7 +2,9 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { attempt, v4DbOf, type V4Db, type V4Refusal, type V4Result } from "@/v4/core/db";
 import { receiptFile } from "@/v4/core/money/money";
+import { isTenantStorageKey } from "@/core/storage/keys";
 import {
+  sendOrderPhoto,
   setCourier,
   setTracking,
   trackingOf,
@@ -283,6 +285,17 @@ export async function setV4Tracking(
   if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
   const r = await setTracking(db, { botId: ctx.tenant.id, ...input });
   return r.ok ? { ok: true, value: r.value.outcome } : r;
+}
+
+/** Фото упаковки (138): ключ только из своего хранилища, покупателю — уведомление с фото. */
+export async function sendV4OrderPhoto(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { orderId: string; key: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<"sent" | "already"> | { ok: false; code: "bad_key" }> {
+  if (!isTenantStorageKey(ctx.tenant.id, input.key)) return { ok: false, code: "bad_key" };
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
+  return sendOrderPhoto(db, { botId: ctx.tenant.id, orderId: input.orderId, path: input.key });
 }
 
 /** Курьер с экрана (130): записать передачу и поставить уведомление покупателю. */

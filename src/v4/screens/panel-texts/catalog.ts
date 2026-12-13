@@ -442,6 +442,36 @@ export const CATALOG = {
     uz: "Barcha rasmlarni olib tashlash",
   },
   photosCount: { ru: "Фото: {n}", kk: "Сурет: {n}", en: "Photos: {n}", uz: "Rasmlar: {n}" },
+  circleTitle: {
+    ru: "Видео-кружок в Telegram",
+    kk: "Telegram-дағы бейне-дөңгелек",
+    en: "Video circle in Telegram",
+    uz: "Telegram'dagi video-doira",
+  },
+  circleHint: {
+    ru: "Квадратное видео mp4 до минуты и 12 МБ: покупатель увидит его под карточкой товара в Telegram.",
+    kk: "Бір минутқа дейінгі, 12 МБ-қа дейінгі шаршы mp4 бейне: сатып алушы оны Telegram-да тауар карточкасының астынан көреді.",
+    en: "A square mp4 video up to one minute and 12 MB: the buyer sees it under the product card in Telegram.",
+    uz: "Bir daqiqagacha va 12 MB gacha kvadrat mp4 video: xaridor uni Telegram'da mahsulot kartochkasi ostida ko'radi.",
+  },
+  circleOn: {
+    ru: "Кружок загружен: он придёт под карточкой товара в Telegram.",
+    kk: "Дөңгелек жүктелді: ол Telegram-да тауар карточкасының астынан келеді.",
+    en: "The circle is uploaded: it comes under the product card in Telegram.",
+    uz: "Doira yuklandi: u Telegram'da mahsulot kartochkasi ostida keladi.",
+  },
+  circleAdd: {
+    ru: "Загрузить кружок",
+    kk: "Дөңгелекті жүктеу",
+    en: "Upload circle",
+    uz: "Doirani yuklash",
+  },
+  circleClear: {
+    ru: "Убрать кружок",
+    kk: "Дөңгелекті алып тастау",
+    en: "Remove circle",
+    uz: "Doirani olib tashlash",
+  },
   stTitle: {
     ru: "Начать с примеров",
     kk: "Үлгілерден бастау",
@@ -451,20 +481,20 @@ export const CATALOG = {
   stHint: {
     ru: "Положим примеры товаров вашей ниши. Покупатели их не увидят, пока вы не поправите цену, текст и фото и не нажмёте «Показать покупателям».",
     kk: "Саладағы тауар үлгілерін саламыз. Бағасын, мәтінін және суретін түзетіп, «Сатып алушыларға көрсету» батырмасын баспайынша, сатып алушылар оларды көрмейді.",
-    en: "We will add example products for your niche. Buyers will not see them until you fix the price, text and photos and press «Show to buyers».",
-    uz: "Sohangizga mos namunaviy mahsulotlarni qo‘shamiz. Narx, matn va rasmni to‘g‘rilab, «Xaridorlarga ko‘rsatish»ni bosmaguningizcha xaridorlar ularni ko‘rmaydi.",
+    en: "We will add example products for your niche. Buyers will not see them until you fix the price, text and photos and press “Show to buyers”.",
+    uz: "Sohangizga mos namunaviy mahsulotlarni qo'shamiz. Narx, matn va rasmni to'g'rilab, «Xaridorlarga ko'rsatish»ni bosmaguningizcha xaridorlar ularni ko'rmaydi.",
   },
   stApply: {
     ru: "Добавить примеры",
     kk: "Үлгілерді қосу",
     en: "Add examples",
-    uz: "Namunalarni qo‘shish",
+    uz: "Namunalarni qo'shish",
   },
   stNotEmpty: {
     ru: "В каталоге уже есть товары — примеры кладутся только в пустой",
     kk: "Каталогта тауарлар бар — үлгілер тек бос каталогқа салынады",
     en: "The catalog already has products — examples go only into an empty one",
-    uz: "Katalogda allaqachon mahsulotlar bor — namunalar faqat bo‘sh katalogga qo‘shiladi",
+    uz: "Katalogda allaqachon mahsulotlar bor — namunalar faqat bo'sh katalogga qo'shiladi",
   },
   stHidden: {
     ru: "скрыт от покупателей",
@@ -476,6 +506,6 @@ export const CATALOG = {
     ru: "Показать покупателям",
     kk: "Сатып алушыларға көрсету",
     en: "Show to buyers",
-    uz: "Xaridorlarga ko‘rsatish",
+    uz: "Xaridorlarga ko'rsatish",
   },
 } satisfies Record<string, Record<SellerLang, string>>;

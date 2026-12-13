@@ -99,6 +99,18 @@ export const v4TrackFn = createServerFn({ method: "POST" })
     return setV4Tracking(ctx, { ...data, by });
   });
 
+/** Фото упаковки покупателю (138): файл уже в хранилище магазина, здесь ключ. */
+export const v4OrderPhotoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ orderId: z.string().uuid(), key: z.string().min(1).max(600) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const { sendV4OrderPhoto } = await import("./v4-today.server");
+    return sendV4OrderPhoto(ctx, data);
+  });
+
 /** Передать заказ курьеру (130, модуль courier): служба, ссылка https, телефон. */
 export const v4CourierFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>

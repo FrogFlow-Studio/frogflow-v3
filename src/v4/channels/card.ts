@@ -79,7 +79,11 @@ export type ShopCard = {
   text: string;
   photoUrl?: string;
   buttons: CardButton[];
+  /** Видео-кружок товара (139): Telegram шлёт его под карточкой, один раз на показ товара. */
+  videoNote?: CardVideoNote;
 };
+
+export type CardVideoNote = { productId: string; path: string; fileId: string | null };
 
 export type Delivery =
   { op: "send"; card: ShopCard } | { op: "edit"; messageId: string; card: ShopCard };

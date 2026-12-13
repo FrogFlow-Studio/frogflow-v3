@@ -109,7 +109,13 @@ const CHOICE_HEAD: Record<CardLang, string> = {
   uz: "Yoki raqamini yozing:",
 };
 
-export function show(channel: CardChannel, memory: ShopMemory, card: ShopCard): ShopTurnResult {
+export function show(
+  channel: CardChannel,
+  memory: ShopMemory,
+  card: ShopCard,
+  videoNote: ShopCard["videoNote"] | null = null,
+): ShopTurnResult {
+  if (videoNote) card = { ...card, videoNote };
   const options = card.buttons.filter((b) => !b.webAppUrl && !b.url);
   if (
     channel !== "telegram" &&

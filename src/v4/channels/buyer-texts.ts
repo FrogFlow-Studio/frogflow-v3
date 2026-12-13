@@ -693,6 +693,12 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Don't remind me",
       uz: "Eslatmang",
     },
+    orderPhoto: {
+      ru: "📦 Ваш заказ №{no} собран — вот как он выглядит.",
+      kk: "📦 №{no} тапсырысыңыз жиналды — міне, оның көрінісі.",
+      en: "📦 Your order №{no} is packed — here is how it looks.",
+      uz: "📦 №{no} buyurtmangiz yig'ildi — mana uning ko'rinishi.",
+    },
     payRemind: {
       ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
       kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",

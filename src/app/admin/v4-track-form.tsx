@@ -1,7 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { v4CourierFn, v4TrackFn } from "@/app/admin/v4-today.functions";
-import { useAction } from "@/app/ui";
+import { v4CourierFn, v4OrderPhotoFn, v4TrackFn } from "@/app/admin/v4-today.functions";
+import { uploadFile } from "@/app/admin/upload-client";
+import { adminT } from "@/app/i18n/admin";
+import { ErrorBox, useAction } from "@/app/ui";
 import { COURIER_PROVIDERS, courierName, type CourierProvider } from "@/v4/core/tracking";
 import { panelT } from "@/v4/screens/panel-texts";
 import type { SellerLang } from "@/v4/screens/screens";
@@ -122,5 +124,46 @@ export function V4CourierForm({ orderId, lang }: { orderId: string; lang: Seller
         </span>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * Фото упаковки (138): продавец снимает собранный заказ, покупатель получает
+ * фото в своём канале. Файл уходит в хранилище по подписанной ссылке, как фото товара.
+ */
+export function V4PackPhotoForm({ orderId, lang }: { orderId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const key = await uploadFile("image", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    const r = await v4OrderPhotoFn({ data: { orderId, key } });
+    setNote(r.ok ? t(r.value === "already" ? "packAlready" : "packSent") : r.code);
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="btn-secondary cursor-pointer">
+        {t("packPhoto")}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={act.busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void act.run(file).catch(() => {});
+          }}
+        />
+      </label>
+      {note ? (
+        <span className="text-muted" role="status">
+          {note}
+        </span>
+      ) : null}
+      <ErrorBox error={act.error} />
+    </div>
   );
 }

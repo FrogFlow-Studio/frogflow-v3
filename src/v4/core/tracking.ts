@@ -282,3 +282,21 @@ export function trackingOf(raw: unknown): Tracking | null {
   const phone = typeof r.phone === "string" ? cleanCourierPhone(r.phone) : null;
   return { number, url, carrier, courier: { provider, phone } };
 }
+
+/**
+ * Фото упаковки покупателю (138, этап 10.8): ключ хранилища магазина → уведомление
+ * order_photo. "already" — это фото по этому заказу уже стоит в очереди или ушло.
+ */
+export function sendOrderPhoto(
+  db: V4Db,
+  input: { botId: string; orderId: string; path: string },
+): Promise<V4Result<"sent" | "already">> {
+  return attempt(async () => {
+    const rows = await db.call("send_order_photo", {
+      p_bot_id: input.botId,
+      p_order_id: input.orderId,
+      p_path: input.path,
+    });
+    return rows[0]?.send_order_photo === true ? ("sent" as const) : ("already" as const);
+  });
+}

@@ -492,6 +492,9 @@ export function memoryOf(raw: unknown): ShopMemory {
       ? { ownedKey: row.ownedKey }
       : {}),
     ...(row.asBuyer === true ? { asBuyer: true as const } : {}),
+    ...(typeof row.circleShown === "string" && row.circleShown.length <= 40
+      ? { circleShown: row.circleShown }
+      : {}),
     ...(quizOfMemory(row.quiz) ? { quiz: quizOfMemory(row.quiz)! } : {}),
   };
 }
@@ -584,6 +587,8 @@ export type CardPost = {
   buttons: { label: string; data: string; webAppUrl?: string; url?: string }[];
   photoUrl?: string;
   editMessageId?: string;
+  /** Кружок товара (139): шлётся отдельным сообщением, только если карточка ушла. */
+  videoNote?: import("./card").CardVideoNote;
 };
 
 export type CardPoster = (
@@ -605,6 +610,7 @@ export async function postCard(
     text: card.text,
     buttons: card.buttons,
     ...(card.photoUrl ? { photoUrl: card.photoUrl } : {}),
+    ...(card.videoNote ? { videoNote: card.videoNote } : {}),
   };
   if (delivery.op === "edit") {
     const edited = await post({ ...body, editMessageId: delivery.messageId });

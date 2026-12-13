@@ -28,7 +28,9 @@ import {
   v4AddProductFileFn,
   v4CurrencyPricesFn,
   v4ProductFilesFn,
+  v4ProductCircleFn,
   v4ProductPhotosFn,
+  v4SetProductCircleFn,
   v4RemoveProductFileFn,
   v4SaveCurrencyPriceFn,
   v4SetProductPhotosFn,
@@ -264,7 +266,10 @@ export function V4ProductDesk({
         <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
-        <PhotosBox key={`p-${current.id}`} productId={current.id} lang={lang} />
+        <>
+          <PhotosBox key={`p-${current.id}`} productId={current.id} lang={lang} />
+          <CircleBox key={`c-${current.id}`} productId={current.id} lang={lang} />
+        </>
       ) : null}
       {current && current.kind !== "physical" && (part === "all" || part === "goods") ? (
         <FilesBox key={`f-${current.id}`} productId={current.id} lang={lang} />
@@ -1351,6 +1356,76 @@ function PhotosBox({ productId, lang }: { productId: string; lang: SellerLang })
         >
           {t("photosClear")}
         </button>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={act.error ?? clear.error} />
+    </div>
+  );
+}
+
+/**
+ * Видео-кружок товара (139): квадратное mp4 до минуты. В Telegram приходит
+ * под карточкой товара, когда покупатель её открывает.
+ */
+function CircleBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [key, setKey] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductCircleFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setKey(r.key);
+      setLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const save = async (next: string | null) => {
+    const r = await v4SetProductCircleFn({ data: { productId, key: next } });
+    if (r.ok) setKey(next);
+    setNote(r.ok ? t("saved") : r.code);
+  };
+  const act = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const uploaded = await uploadFile("circle", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    await save(uploaded);
+  });
+  const clear = useAction(async () => save(null));
+  if (!loaded) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("circleTitle")}</p>
+      <p className="text-xs text-muted">{t(key ? "circleOn" : "circleHint")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="btn-secondary cursor-pointer">
+          {t("circleAdd")}
+          <input
+            type="file"
+            accept="video/mp4"
+            className="sr-only"
+            disabled={act.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void act.run(file).catch(() => {});
+            }}
+          />
+        </label>
+        {key ? (
+          <button
+            type="button"
+            className="btn-ghost text-sm"
+            disabled={clear.busy}
+            onClick={() => void clear.run().catch(() => {})}
+          >
+            {t("circleClear")}
+          </button>
+        ) : null}
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </div>
       <ErrorBox error={act.error ?? clear.error} />

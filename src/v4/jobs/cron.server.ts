@@ -18,6 +18,7 @@ import { ZERNIO_IN, zernioHandler } from "../channels/zernio-queue";
 import { OFFER_CARD, offerCardHandler } from "../channels/offer-card";
 import { CLUB_INVITE, CLUB_REMOVE, clubInviteHandler, clubRemoveHandler } from "./club-chat";
 import { deliverHandler } from "./deliver";
+import { imagePath } from "@/core/catalog/image-url";
 import { runNotifications, type NotifyTarget } from "./notify";
 import { runDueGiveaways } from "./giveaways-due";
 import { runJobs } from "./runner";
@@ -529,7 +530,7 @@ export async function runV4Cron(
     const send = senderOf(shop, deps);
     return {
       lang: langOf(addr.language),
-      send: (text, signal, buttons) =>
+      send: (text, signal, buttons, photoUrl) =>
         send(
           addr.channel as Exclude<DeliveryChannel, "email">,
           {
@@ -540,6 +541,7 @@ export async function runV4Cron(
           text,
           signal,
           buttons,
+          photoUrl,
         ),
     };
   };
@@ -548,6 +550,7 @@ export async function runV4Cron(
       db: deps.db,
       resolve,
       panelUrl: () => `${base}/admin/v4-today`,
+      imageUrl: (botId, path) => `${base}${imagePath(botId, path)}`,
       botIds: deps.botIds,
       budgetMs: deps.budgetMs,
       now: deps.now,

@@ -94,6 +94,24 @@ export const CASES = {
     en: "Send to buyer",
     uz: "Xaridorga yuborish",
   },
+  packPhoto: {
+    ru: "📦 Фото упаковки покупателю",
+    kk: "📦 Қаптама суретін сатып алушыға",
+    en: "📦 Packing photo to the buyer",
+    uz: "📦 Qadoq rasmini xaridorga",
+  },
+  packSent: {
+    ru: "Фото уйдёт покупателю",
+    kk: "Сурет сатып алушыға жіберіледі",
+    en: "The photo will go to the buyer",
+    uz: "Rasm xaridorga yuboriladi",
+  },
+  packAlready: {
+    ru: "Это фото покупателю уже отправлено",
+    kk: "Бұл сурет сатып алушыға бұрын жіберілген",
+    en: "This photo was already sent to the buyer",
+    uz: "Bu rasm xaridorga allaqachon yuborilgan",
+  },
   trackSent: {
     ru: "Трек-номер отправлен покупателю",
     kk: "Трек-нөмір сатып алушыға жіберілді",

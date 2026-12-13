@@ -64,6 +64,26 @@ export const v4SetProductPhotosFn = createServerFn({ method: "POST" })
     return setV4ProductPhotos(ctx, data);
   });
 
+/** Видео-кружок товара (139): Telegram показывает его под карточкой товара. */
+export const v4ProductCircleFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
+    const { loadV4ProductCircle } = await import("./v4-media.server");
+    return loadV4ProductCircle(ctx, data.productId);
+  });
+
+export const v4SetProductCircleFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ productId: z.string().uuid(), key: key.nullable() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const { setV4ProductCircle } = await import("./v4-media.server");
+    return setV4ProductCircle(ctx, data);
+  });
+
 export const v4RatesFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await import("@/app/auth/guards.server")).requireAdmin({ v4: true });
   const { loadV4Rates } = await import("./v4-media.server");

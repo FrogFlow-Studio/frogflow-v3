@@ -26,6 +26,8 @@ export type NotifyTarget = {
     text: string,
     signal: AbortSignal,
     buttons?: readonly SendButton[],
+    /** Фото к сообщению (138, фото упаковки): текст уходит подписью. */
+    photoUrl?: string,
   ) => Promise<SendOutcome>;
 };
 export type NotifyDeps = {
@@ -34,6 +36,8 @@ export type NotifyDeps = {
   resolve: (n: QueuedNotification) => Promise<NotifyTarget | null>;
   /** Ссылка на «Сегодня (v4)» магазина. */
   panelUrl: (botId: string) => string;
+  /** Адрес картинки из хранилища магазина (фото упаковки); не задан — фото не шлём. */
+  imageUrl?: (botId: string, path: string) => string;
   budgetMs?: number;
   perSendMs?: number;
   now?: () => number;
@@ -231,6 +235,11 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     // Номер заказа в начале (099, 16.3): с двумя заказами покупатель видит, о каком речь.
     return text ? `${T.sellerSays[lang]}${orderNo}: ${text}` : null;
   }
+  if (n.kind === "order_photo") {
+    // Фото упаковки (138): текст — подпись к фото, само фото добавляет runNotifications.
+    const no = n.params.order_no != null ? String(n.params.order_no) : "";
+    return no ? T.orderPhoto[lang].replace("{no}", no) : null;
+  }
   if (n.kind === "tracking") {
     const t = trackingOf(n.params);
     return t ? trackingMessage(lang, String(n.params.order_no ?? ""), t) : null;
@@ -359,10 +368,16 @@ export async function runNotifications(
     let outcome: SendOutcome;
     try {
       const buttons = group.length === 1 ? notificationButtons(first, target.lang) : [];
+      const photoPath =
+        group.length === 1 && typeof first.params.photo_path === "string"
+          ? first.params.photo_path
+          : "";
+      const photo = photoPath && deps.imageUrl ? deps.imageUrl(first.botId, photoPath) : "";
       outcome = await target.send(
         message(lines, target.lang, first, url),
         AbortSignal.timeout(perSend),
-        ...(buttons.length ? [buttons] : []),
+        ...(buttons.length || photo ? [buttons] : []),
+        ...(photo ? [photo] : []),
       );
     } catch {
       outcome = "unknown";

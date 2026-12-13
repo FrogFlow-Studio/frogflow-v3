@@ -7,7 +7,7 @@
  */
 import { isSafeStorageKey, isTenantStorageKey } from "./keys";
 
-export type UploadKind = "image" | "file" | "chatPhoto" | "chatFile" | "consultantMedia";
+export type UploadKind = "image" | "file" | "chatPhoto" | "chatFile" | "consultantMedia" | "circle";
 
 type UploadSpec = {
   bucket: "product-images" | "product-files";
@@ -53,6 +53,16 @@ export const UPLOAD_KINDS: Record<UploadKind, UploadSpec> = {
     max: 25 * 1024 * 1024,
     types: /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/,
     exts: ["jpg", "jpeg", "png", "webp", "mp4", "mov"],
+  },
+  /**
+   * Видео-кружок товара v4 (139): Telegram берёт кружок файлом, квадратное mp4
+   * до минуты; 12 МБ хватает с запасом и укладывается в загрузку ботом.
+   */
+  circle: {
+    bucket: "product-images",
+    max: 12 * 1024 * 1024,
+    types: /^video\/mp4$/,
+    exts: ["mp4"],
   },
 };
 

@@ -8,6 +8,7 @@ import { offerBadge, offerBadgeLine } from "../../core/limited-offers";
 import { quizOf } from "../../core/quiz";
 import { WORD_TEXTS } from "../buyer-texts";
 import { listVariants } from "../../seller/variants";
+import { productCircle } from "../../seller/media-rates";
 import { imagePath } from "@/core/catalog/image-url";
 import type { V4Db } from "../../core/db";
 import { listProducts, productStock } from "../../core/platform";
@@ -176,6 +177,13 @@ export async function openProduct(
   input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
+  // Кружок (139) есть только в Telegram; тот же товар второй раз подряд его не шлёт.
+  const circle =
+    input.channel === "telegram" && input.memory.circleShown !== input.productId
+      ? await productCircle(db, input.botId, input.productId)
+      : null;
+  if (circle) input.memory.circleShown = input.productId;
+  else if (input.memory.circleShown !== input.productId) delete input.memory.circleShown;
   const related = await relatedOf(
     db,
     input.botId,
@@ -230,6 +238,7 @@ export async function openProduct(
       ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
     }),
+    circle ? { productId: input.productId, ...circle } : null,
   );
 }
 
