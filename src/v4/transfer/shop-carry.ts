@@ -6,6 +6,7 @@ import { setWinback, type WinbackConfig } from "../core/winback";
 import { setQuiz } from "../core/quiz";
 import { setOverdueHours } from "../core/tickets";
 import { setCrmHook } from "../core/crm";
+import { saveLimitedOffer } from "../core/limited-offers";
 import type { Quiz } from "@/core/quiz/pure";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
@@ -39,6 +40,7 @@ export const CARRY_AREAS = [
   "tickets",
   "crm",
   "leads",
+  "offers",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -96,6 +98,17 @@ export type ShopSnapshot = {
    */
   /** Вебхук CRM v3 (app_settings crm_webhook): адрес, секрет, события (128). */
   crm?: { url: string; secret: string; events: readonly string[] };
+  /** Ограниченные предложения v3 (app_settings limited_offers, 132): действующие и будущие. */
+  offers?: {
+    id: string;
+    productId: string;
+    categoryId: string | null;
+    percent: number;
+    startsAt: string;
+    endsAt: string;
+    limit: number | null;
+    title: string | null;
+  }[];
   /** Заявки воронки v3 (app_settings crm:lead:<id>, 131): покупатель по каналу, если он уже в v4. */
   leads?: {
     channel: "telegram" | "instagram" | "whatsapp" | "web" | null;
@@ -363,6 +376,35 @@ export async function applyShopCarry(
         action: "check",
         item: "crm",
         reason: "адрес вебхука v3 не принят v4 — задайте в «Настройках»",
+      });
+  }
+
+  if (s.offers) {
+    let offersMissed = 0;
+    for (const o of s.offers) {
+      // На категорию в v4 акций нет; «новая цена» v3 переходит своим процентом (он хранится рядом).
+      const r = o.categoryId
+        ? null
+        : await saveLimitedOffer(db, {
+            botId,
+            productId: o.productId,
+            percent: o.percent,
+            startsAt: o.startsAt,
+            endsAt: o.endsAt,
+            limit: o.limit,
+            title: o.title,
+            by: "migration",
+          });
+      if (r?.ok) carried += 1;
+      else offersMissed += 1;
+    }
+    if (offersMissed > 0)
+      checks.push({
+        area: "offers",
+        action: "check",
+        item: String(offersMissed),
+        reason:
+          "акции v3 на категорию, на товар не из v4 или уже закончившиеся — не перенесены; заведите в «Промокодах»",
       });
   }
 

@@ -462,7 +462,8 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
     shop.modules.funnel === true) && { to: "/admin/v4-growth", label: "nav.v4Broadcasts" };
   // Промокоды и баллы (121) на одной странице: пункт есть, если включён хоть один модуль.
   const promos: NavItem | false = (shop.modules.coupons === true ||
-    shop.modules.loyalty === true) && {
+    shop.modules.loyalty === true ||
+    shop.modules.limited_offers === true) && {
     to: "/admin/v4-promos",
     label: "nav.v4Promos",
   };

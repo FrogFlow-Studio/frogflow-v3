@@ -10,6 +10,7 @@ import { SETTINGS_ACTIONS } from "./actions/settings";
 import { COMPOSITE_ACTIONS } from "./actions/composite";
 import { TICKET_ACTIONS } from "./actions/tickets";
 import { PIPELINE_ACTIONS } from "./actions/pipeline";
+import { LIMITED_OFFER_ACTIONS } from "./actions/offers";
 import { CRM_ACTIONS } from "./actions/crm";
 
 export type { ActionCtx, ActionOutcome, AssistantAction, AssistantServices } from "./actions/kit";
@@ -36,6 +37,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   ...COMPOSITE_ACTIONS,
   ...TICKET_ACTIONS,
   ...PIPELINE_ACTIONS,
+  ...LIMITED_OFFER_ACTIONS,
   ...CRM_ACTIONS,
   {
     name: "recent_actions",

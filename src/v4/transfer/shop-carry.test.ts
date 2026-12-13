@@ -338,3 +338,56 @@ describe("заявки воронки v3 (131)", () => {
     expect(again.checks.find((c) => c.area === "leads")?.item).toBe("1");
   });
 });
+
+describe("ограниченные предложения v3 (132)", () => {
+  it("акция на товар переносится процентом; на категорию — в «проверить»", async () => {
+    const p = await saveProduct(svc(), {
+      botId: A,
+      title: "Акционный",
+      kind: "file",
+      priceMinor: 100_000,
+    });
+    if (!p.ok) throw new Error(p.code);
+    const ends = new Date(Date.now() + 86_400_000).toISOString();
+    const r = await applyShopCarry(svc(), A, {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+      offers: [
+        {
+          id: "o1",
+          productId: p.value,
+          categoryId: null,
+          percent: 15,
+          startsAt: new Date().toISOString(),
+          endsAt: ends,
+          limit: 5,
+          title: null,
+        },
+        {
+          id: "o2",
+          productId: "",
+          categoryId: "c1",
+          percent: 10,
+          startsAt: new Date().toISOString(),
+          endsAt: ends,
+          limit: null,
+          title: null,
+        },
+      ],
+    });
+    expect(r.checks.find((c) => c.area === "offers")?.item).toBe("1");
+    const price = await pg.query<{ p: number }>("select v4.price_minor($1, $2, 'KZT') p", [
+      A,
+      p.value,
+    ]);
+    expect(Number(price.rows[0]!.p)).toBe(85_000);
+  });
+});

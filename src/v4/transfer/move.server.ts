@@ -106,6 +106,7 @@ export async function prepareMove(
   if (d.ctx.tenant.modules?.helpdesk !== true) delete shop.tickets;
   if (d.ctx.tenant.modules?.crm_integration !== true) delete shop.crm;
   if (d.ctx.tenant.modules?.crm_pipeline !== true) delete shop.leads;
+  if (d.ctx.tenant.modules?.limited_offers !== true) delete shop.offers;
   // Срок просьбы оценить (124) — как в v3 (1–30, по умолчанию 3), если модуль включён.
   if (d.ctx.tenant.modules?.review_request === true)
     shop.reviewAskDays = reviewAskDaysOf(d.ctx.tenant.settings.review_ask_days);

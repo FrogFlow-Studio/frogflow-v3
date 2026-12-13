@@ -25,6 +25,7 @@ export function seedV4Today(db: StubDb, now: string) {
           helpdesk: true,
           courier: true,
           crm_pipeline: true,
+          limited_offers: true,
         },
         settings: {
           served_by: "v2",

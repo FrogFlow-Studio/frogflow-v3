@@ -189,6 +189,8 @@ export function productCard(input: {
   parts?: { title: string; qty: number }[];
   /** Оценки покупателей (124): средняя и сколько. */
   rating?: { avg: number; count: number };
+  /** Ограниченное предложение (132): готовая строка «🔥 Акция −20% до …». */
+  sale?: string;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const parts = input.parts ?? [];
@@ -215,6 +217,7 @@ export function productCard(input: {
     text: [
       input.title,
       money(input.totalMinor, input.currency),
+      ...(input.sale ? [input.sale] : []),
       ...(input.rating && input.rating.count > 0
         ? [
             `★ ${RATING[l]

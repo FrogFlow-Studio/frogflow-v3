@@ -4,6 +4,7 @@
 
 import { productBundle } from "../../core/bundle-product";
 import { productRating } from "../../core/reviews";
+import { offerBadge, offerBadgeLine } from "../../core/limited-offers";
 import { quizOf } from "../../core/quiz";
 import { WORD_TEXTS } from "../buyer-texts";
 import { listVariants } from "../../seller/variants";
@@ -192,6 +193,10 @@ export async function openProduct(
   const rating = moduleOn(input.shop.modules, "review_request")
     ? await productRating(db, input.botId, input.productId)
     : null;
+  // Ограниченное предложение (132) — модуль limited_offers: отсчёт и остаток.
+  const sale = moduleOn(input.shop.modules, "limited_offers")
+    ? await offerBadge(db, input.botId, input.productId)
+    : null;
   const partNames = bundle.length
     ? await localNames(
         db,
@@ -213,6 +218,7 @@ export async function openProduct(
       related,
       ...(stock ? { stock } : {}),
       ...(rating ? { rating } : {}),
+      ...(sale ? { sale: offerBadgeLine(cardLang(lang), sale) } : {}),
       ...(bundle.length
         ? {
             parts: bundle.map((b) => ({

@@ -3,6 +3,7 @@ import { OPEN_TICKET_DB_STATUSES, TICKET_PREFIX, TICKET_SEQ_KEY } from "@/core/h
 import { OVERDUE_KEY, parseOverdueHours } from "@/core/helpdesk/overdue";
 import { CRM_KEY, parseCrm } from "@/core/crm/webhook";
 import { LEAD_PREFIX, leadKey, parseLead } from "@/core/pipeline/stages";
+import { OFFERS_KEY, parseOffers } from "@/core/offers/offers";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -340,6 +341,26 @@ export async function readV3Shop(
   const hdValue = (k: string) => hd?.find((r) => r.key === k)?.value ?? null;
   // Вебхук CRM (128): адрес, секрет и события v3, как есть.
   const crm = parseCrm(hdValue(CRM_KEY));
+  // Ограниченные предложения (132): действующие и будущие акции v3, как есть.
+  const { data: lo, error: loError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", OFFERS_KEY)
+    .maybeSingle();
+  if (loError) throw serverFailure("перенос v3: ограниченные предложения");
+  const nowMs = Date.now();
+  const offers = parseOffers(lo?.value ?? null)
+    .filter((o) => Date.parse(o.ends_at) > nowMs)
+    .map((o) => ({
+      id: o.id,
+      productId: o.product_id,
+      categoryId: o.category_id ?? null,
+      percent: Math.round(Number(o.percent)),
+      startsAt: o.starts_at,
+      endsAt: o.ends_at,
+      limit: o.limit,
+      title: o.title ?? null,
+    }));
   // Заявки воронки (131): app_settings crm:lead:<id>, все страницы.
   const leadRows = await pageAll<{ key: string; value: string | null }>(
     (from, to) =>
@@ -424,6 +445,7 @@ export async function readV3Shop(
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),
+    ...(offers.length ? { offers } : {}),
     tickets: {
       seq: Math.max(Number(hdValue(TICKET_SEQ_KEY)) || 0, ...openTickets.map((t) => t.no)),
       overdueHours: parseOverdueHours(hdValue(OVERDUE_KEY)),

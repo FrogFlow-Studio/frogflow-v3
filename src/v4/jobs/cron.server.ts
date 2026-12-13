@@ -288,6 +288,15 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_ticket_overdue: пустой ответ");
       ticketsOverdue += Number(q);
     }
+    // Ограниченные предложения (132): модуль выключили — действующие акции останавливаются.
+    let offersStopped = 0;
+    for (const botId of deps.botIds) {
+      if (on(botId, "limited_offers")) continue;
+      const q = (await deps.db.call("stop_limited_offers", { p_bot_id: botId }))[0]
+        ?.stop_limited_offers;
+      if (q === undefined) throw serverFailure("v4.stop_limited_offers: пустой ответ");
+      offersStopped += Number(q);
+    }
     // События заказов в CRM продавца (128, пара v3 outbox crm_webhook): до 10 на магазин за проход.
     let crmSent = 0;
     let crmFailed = 0;
@@ -332,6 +341,7 @@ export async function runV4Cron(
       reviewAsks,
       winback,
       ticketsOverdue,
+      offersStopped,
       crmSent,
       crmFailed,
       funnelWaits: waits.sent,

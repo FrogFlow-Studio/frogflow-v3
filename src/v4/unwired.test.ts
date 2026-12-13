@@ -268,6 +268,7 @@ const SHARED: Record<string, string> = {
   "@/core/crm/webhook":
     "вебхук CRM (128): та же проверка адреса https без внутренней сети и перенос настройки v3",
   "@/core/pipeline/stages": "перенос: заявки воронки v3 (131)",
+  "@/core/offers/offers": "перенос: ограниченные предложения v3 (132)",
   "@/core/quiz/pure": "квиз-подбор: разбор и подбор по тегам — одна логика с v3 (126)",
   "@/core/orders/order-model": "перенос: какие заказы v3 ещё открыты",
   "@/core/courses/course": "перенос: курсы v3 (17.10)",
