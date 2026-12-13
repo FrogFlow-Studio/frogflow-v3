@@ -12,3 +12,6 @@ export const V4L_PHOTO = "v4/e2e-cover.png";
 export const V4L_KASPI = "Kaspi Gold 4400 0000 1111 2222";
 /** Покупатели по проектам Playwright: повтор апдейтов одного человека не мешает другому. */
 export const V4L_BUYERS: Record<string, number> = { desktop: 900000051, phone: 900000052 };
+/** Вход продавца магазина v4: «Настройки» v4-линии (карточка CRM v4). */
+export const V4L_SELLER_LOGIN = "e2e_v4l_seller";
+export const V4L_SELLER_PASSWORD = "e2e-v4l-pass-123";

@@ -5,7 +5,7 @@
  */
 import * as F from "../fixtures.ts";
 import type { StubDb } from "../pg-stub.ts";
-import { add, encrypt } from "./util.ts";
+import { add, encrypt, hash } from "./util.ts";
 
 /** PNG 1×1: /api/img отдаёт его как есть. */
 const PNG = Buffer.from(
@@ -21,12 +21,13 @@ export function seedV4Live(db: StubDb, now: string) {
       bot_name: F.V4L_SHOP_NAME,
       status: "active",
       vertical: "digital",
-      modules: { shop: true, dashboard: true, notify_in_bot: true },
+      modules: { shop: true, dashboard: true, notify_in_bot: true, crm_integration: true },
       settings: {
         served_by: "v4",
         default_locale: "ru",
         slug: "e2e-v4-live",
         telegram: { username: "e2e_v4_live_bot", webhook_ok: true },
+        admin: { username: F.V4L_SELLER_LOGIN, password_hash: hash(F.V4L_SELLER_PASSWORD) },
       },
       paused_message: null,
       owner_telegram_id: F.V4L_OWNER_TG,

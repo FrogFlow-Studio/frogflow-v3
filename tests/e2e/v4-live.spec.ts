@@ -197,3 +197,27 @@ test("v4 кроны: без ключа 401, tick и jobs видят магази
     expect(Number(body.results.shops ?? 0), job).toBeGreaterThanOrEqual(1);
   }
 });
+
+/** «Настройки» магазина на v4 (128): карточка CRM v4-линии сохраняет адрес в v4.crm_hooks. */
+test("v4 «Настройки»: адрес CRM сохраняется в книге v4", async ({ page, request }, info) => {
+  test.skip(info.project.name !== "desktop", "один магазин на прогон: адрес пишет один проект");
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.V4L_SELLER_LOGIN);
+  await page.locator('input[name="password"]').fill(F.V4L_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  // Продавца магазина на v4 встречает «Сегодня (v4)».
+  await expect(page).toHaveURL(/\/admin\/v4-today$/);
+
+  await page.goto("/admin/settings#crm-v4");
+  const card = page.locator("form").filter({ hasText: "Адрес вебхука" });
+  await expect(card).toBeVisible();
+  const url = "https://example.com/e2e-v4-crm";
+  await card.getByPlaceholder("https://script.google.com/macros/s/…/exec").fill(url);
+  await card.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
+
+  const rows = await v4(request, "select url from v4.crm_hooks where bot_id = $1", [F.V4L_SHOP_ID]);
+  expect(rows.map((r) => r.url)).toEqual([url]);
+  await page.reload();
+  await expect(page.getByPlaceholder("https://script.google.com/macros/s/…/exec")).toHaveValue(url);
+});
