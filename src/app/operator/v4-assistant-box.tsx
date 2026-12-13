@@ -44,7 +44,11 @@ export function V4OperatorAssistantBox() {
     }
   };
   return (
-    <Card title="Помощник оператора">
+    <Card title="Помощник">
+      <p className="mb-2 text-xs text-muted">
+        Модель на стоянке. Пример «что горит у магазинов?» отвечает без неё, тем же путём, что «что
+        горит».
+      </p>
       <div className="space-y-2 text-sm" aria-live="polite" aria-label="Ответы помощника">
         {chat.map((m, i) => (
           <p

@@ -899,3 +899,306 @@
 .operator-client-table .badge {
   white-space: normal;
 }
+
+/* Колонка пульта: шесть разделов слева, страница справа. */
+.operator-studio .operator-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+  align-items: start;
+}
+.operator-studio .operator-shell,
+.operator-studio .operator-rail,
+.operator-studio .operator-page-content {
+  min-width: 0;
+}
+.operator-studio .operator-rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100vh;
+  overflow: auto;
+  padding: 20px 14px 16px;
+  background: #163528;
+  color: #e7f6ec;
+}
+.dark .operator-studio .operator-rail {
+  background: #0c1914;
+  color: #d7efe0;
+}
+.operator-studio .operator-rail a.operator-brand,
+.operator-studio .operator-rail a.operator-brand[aria-current="page"] {
+  background: transparent;
+  color: #fff;
+  padding: 4px 8px 12px;
+}
+.operator-studio .operator-rail .operator-brand small {
+  color: #b7d4c4;
+}
+.operator-studio .operator-primary-nav {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+}
+.operator-studio .operator-primary-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: #d5eadf;
+  font-size: 14px;
+}
+.operator-studio .operator-primary-nav a[data-active="true"],
+.operator-studio .operator-primary-nav a[aria-current="page"] {
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  border: 0;
+  font-weight: 700;
+}
+.operator-studio .operator-context-nav {
+  padding: 10px 0 0;
+  border-top: 1px solid rgb(255 255 255 / 16%);
+  background: transparent;
+}
+.operator-studio .operator-context-nav > p {
+  padding: 0 10px 6px;
+  color: #b7d4c4;
+}
+.operator-studio .operator-context-nav nav {
+  display: grid;
+  gap: 2px;
+}
+.operator-studio .operator-context-nav a {
+  color: #d5eadf;
+  border-radius: 8px;
+}
+.operator-studio .operator-context-nav a:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+.operator-studio .operator-context-nav a[aria-current="page"] {
+  background: #fff;
+  color: #163528;
+}
+.operator-studio .operator-context-select {
+  display: none;
+  width: 100%;
+  margin: 0 0 8px;
+}
+.operator-studio .operator-account {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.operator-studio .operator-account .btn-ghost {
+  color: #e7f6ec;
+}
+.operator-studio .operator-page-content {
+  width: 100%;
+  max-width: 1180px;
+  padding: 28px 32px 64px;
+}
+@media (max-width: 767px) {
+  .operator-studio .operator-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-studio .operator-rail {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+  .operator-studio .operator-primary-nav {
+    display: flex;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .operator-studio .operator-primary-nav a {
+    white-space: nowrap;
+  }
+  .operator-studio .operator-context-nav nav {
+    display: none;
+  }
+  .operator-studio .operator-context-select {
+    display: block;
+  }
+  .operator-studio .operator-account {
+    margin-top: 8px;
+  }
+  .operator-studio .operator-page-content {
+    padding: 20px 16px 40px;
+  }
+}
+
+/* Стол v4: сигналы, доска магазинов, помощник. */
+.operator-desk-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+.operator-desk-head h1 {
+  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.operator-desk-head p:not(.operator-kicker) {
+  margin-top: 6px;
+  max-width: 46rem;
+  color: var(--op-muted);
+  font-size: 14px;
+}
+.operator-desk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+.operator-shop-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.operator-shop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 180px;
+  padding: 14px;
+  border: 1px solid var(--op-line);
+  border-radius: 14px;
+  background: var(--op-surface);
+  border-top: 4px solid var(--op-line);
+}
+.operator-shop-card.is-red {
+  border-top-color: #b42318;
+  background: #fdf6f4;
+}
+.operator-shop-card.is-yellow {
+  border-top-color: #b45309;
+  background: #fff8ef;
+}
+.operator-shop-card.is-green {
+  border-top-color: #1f7a4d;
+}
+.dark .operator-shop-card.is-red {
+  background: #3a2422;
+}
+.dark .operator-shop-card.is-yellow {
+  background: #3a3124;
+}
+.operator-shop-card h2 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.operator-shop-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.operator-shop-card dt {
+  color: var(--op-muted);
+  font-size: 11px;
+}
+.operator-shop-card dd {
+  font-size: 15px;
+  font-weight: 700;
+}
+.operator-signal-list,
+.operator-case-list {
+  display: grid;
+  gap: 8px;
+}
+.operator-signal-row,
+.operator-case-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 12px;
+  background: var(--op-surface);
+}
+.operator-signal-row.is-money {
+  background: #fff8ef;
+}
+.dark .operator-signal-row.is-money {
+  background: #3a3124;
+}
+.operator-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.operator-tills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.operator-till {
+  padding: 18px;
+  border: 1px solid var(--op-line);
+  border-radius: 14px;
+  background: var(--op-surface);
+}
+.operator-till h2 {
+  margin: 4px 0 12px;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.operator-till li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--op-line);
+  font-size: 14px;
+}
+.operator-till-sales {
+  background: #f4f8f5;
+}
+.dark .operator-till-sales {
+  background: #1a2c23;
+}
+.operator-case-table {
+  width: 100%;
+}
+.operator-move-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.operator-move-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--op-line);
+  border-radius: 14px;
+  background: var(--op-surface);
+}
+.operator-band {
+  margin-bottom: 22px;
+  padding: 16px;
+  border: 1px dashed var(--op-line);
+  border-radius: 14px;
+}
+.operator-band > p {
+  margin-bottom: 10px;
+}
+@media (max-width: 900px) {
+  .operator-desk-grid,
+  .operator-tills {
+    grid-template-columns: 1fr;
+  }
+}

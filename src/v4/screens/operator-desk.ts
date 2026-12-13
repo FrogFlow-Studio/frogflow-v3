@@ -100,6 +100,8 @@ export async function loadOperatorDesk(db: V4Db, now?: Date): Promise<OperatorDe
 const BLOCKER: Record<string, string> = {
   no_products: "нет товаров",
   no_payment_method: "нет способа оплаты",
+  empty_descriptions: "пустое описание",
+  open_cases: "открытые дела",
 };
 
 export function unbookedLine(orderNo: number | null, shop?: string, buyer?: string | null): string {

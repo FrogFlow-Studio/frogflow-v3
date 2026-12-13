@@ -51,16 +51,22 @@ function RevenuePage() {
         subtitle="Две кассы. Книга v4 — счета и выручка схемы v4 по валютам. Ниже — подписка в тенге по планам. Их не складывают."
       />
       {money.state === "ready" ? (
-        <Card title="Книга v4 — не складывается с MRR ниже">
-          <p className="mb-2 text-sm text-muted">
-            Подтверждённые счета — сколько счетов v4 в статусе «подтверждён», не список продлений и
-            не сумма. Выручка книги платформы — книга billing. Выручка магазина — книга sales.
-            Валюты внутри книги не складываются. С MRR в тенге ниже это тоже не складывается.
-          </p>
-          <p className="whitespace-pre-line text-sm">{money.billing}</p>
-          <p className="mt-2 whitespace-pre-line text-sm">{money.sales}</p>
-        </Card>
+        <section className="operator-band">
+          <p className="operator-kicker">Касса схемы v4</p>
+          <Card title="Книга v4 — не складывается с MRR ниже">
+            <p className="mb-2 text-sm text-muted">
+              Подтверждённые счета — сколько счетов v4 в статусе «подтверждён», не список продлений
+              и не сумма. Выручка книги платформы — книга billing. Выручка магазина — книга sales.
+              Валюты внутри книги не складываются. С MRR в тенге ниже это тоже не складывается.
+            </p>
+            <div className="operator-tills">
+              <p className="whitespace-pre-line text-sm">{money.billing}</p>
+              <p className="whitespace-pre-line text-sm">{money.sales}</p>
+            </div>
+          </Card>
+        </section>
       ) : null}
+      <p className="operator-kicker">Касса подписки в тенге</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="MRR" value={tg(s.mrr)} hint={`${s.paying} платящих · ARR ${tg(s.arr)}`} />
         <Stat label="Средний чек в месяц" value={tg(s.arpu)} hint="на платящего клиента" />
