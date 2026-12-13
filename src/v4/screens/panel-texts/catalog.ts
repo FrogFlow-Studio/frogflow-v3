@@ -303,6 +303,45 @@ export const CATALOG = {
   },
   clubChatSave: { ru: "Сохранить чат", kk: "Чатты сақтау", en: "Save chat", uz: "Chatni saqlash" },
   streamChat: { ru: "Чат потока", kk: "Ағын чаты", en: "Stream chat", uz: "Oqim chati" },
+  livesTitle: { ru: "Эфиры курса", kk: "Курс эфирлері", en: "Live sessions", uz: "Kurs efirlari" },
+  livesHint: {
+    ru: "Вебинар в Zoom, Google Meet или Telegram. Ученики видят расписание в чате бота по слову «эфиры»; ссылка открывается за 15 минут до начала и пока эфир идёт, запись — с начала эфира. Напоминания приходят за сутки (днём) и за час. Поток не выбран — эфир для всех учеников курса.",
+    kk: "Zoom, Google Meet немесе Telegram-дағы вебинар. Оқушылар кестені бот чатында «эфирлер» сөзімен көреді; сілтеме басталуға 15 минут қалғанда және эфир жүріп жатқанда ашылады, жазба — эфир басталғаннан. Еске салу бір тәулік бұрын (күндіз) және бір сағат бұрын келеді. Ағын таңдалмаса — эфир курстың барлық оқушыларына.",
+    en: "A webinar in Zoom, Google Meet or Telegram. Students see the schedule in the bot chat with the word “live”; the link opens 15 minutes before the start and while the session runs, the recording from the start. Reminders go a day before (daytime) and an hour before. No stream chosen — the session is for all students of the course.",
+    uz: "Zoom, Google Meet yoki Telegramdagi vebinar. O'quvchilar jadvalni bot chatida «efirlar» so'zi orqali ko'radi; havola boshlanishidan 15 daqiqa oldin va efir davomida ochiladi, yozuv — efir boshlanganidan. Eslatmalar bir kun oldin (kunduzi) va bir soat oldin keladi. Oqim tanlanmasa — efir kursning barcha o'quvchilari uchun.",
+  },
+  liveName: { ru: "Название эфира", kk: "Эфир атауы", en: "Session title", uz: "Efir nomi" },
+  liveStart: { ru: "Начало", kk: "Басталуы", en: "Starts", uz: "Boshlanishi" },
+  liveDuration: {
+    ru: "Длительность, мин",
+    kk: "Ұзақтығы, мин",
+    en: "Duration, min",
+    uz: "Davomiyligi, daq",
+  },
+  liveLink: { ru: "Ссылка на эфир", kk: "Эфир сілтемесі", en: "Session link", uz: "Efir havolasi" },
+  liveRecording: {
+    ru: "Ссылка на запись",
+    kk: "Жазба сілтемесі",
+    en: "Recording link",
+    uz: "Yozuv havolasi",
+  },
+  liveStream: { ru: "Поток", kk: "Ағын", en: "Stream", uz: "Oqim" },
+  liveAllStudents: {
+    ru: "Все ученики",
+    kk: "Барлық оқушылар",
+    en: "All students",
+    uz: "Barcha o'quvchilar",
+  },
+  liveAdd: { ru: "Добавить эфир", kk: "Эфир қосу", en: "Add a session", uz: "Efir qo'shish" },
+  liveSave: { ru: "Сохранить эфир", kk: "Эфирді сақтау", en: "Save session", uz: "Efirni saqlash" },
+  liveNoLink: { ru: "без ссылки", kk: "сілтемесіз", en: "no link", uz: "havolasiz" },
+  liveErr: {
+    ru: "Не сохранено: проверьте название, время и ссылки (только https). У курса не больше 30 эфиров.",
+    kk: "Сақталмады: атауын, уақытын және сілтемелерді тексеріңіз (тек https). Курста 30-дан көп эфир болмайды.",
+    en: "Not saved: check the title, time and links (https only). A course has at most 30 sessions.",
+    uz: "Saqlanmadi: nomi, vaqti va havolalarni tekshiring (faqat https). Kursda 30 tadan ortiq efir bo'lmaydi.",
+  },
+
   forecastTitle: {
     ru: "Скоро закончится",
     kk: "Жақында таусылады",
@@ -495,6 +534,12 @@ export const CATALOG = {
     kk: "Каталогта тауарлар бар — үлгілер тек бос каталогқа салынады",
     en: "The catalog already has products — examples go only into an empty one",
     uz: "Katalogda allaqachon mahsulotlar bor — namunalar faqat bo'sh katalogga qo'shiladi",
+  },
+  stNone: {
+    ru: "Для вашей ниши примеров нет — добавьте первый товар сами",
+    kk: "Сіздің салаңызға үлгілер жоқ — алғашқы тауарды өзіңіз қосыңыз",
+    en: "There are no examples for your niche — add your first product yourself",
+    uz: "Sohangiz uchun namunalar yo'q — birinchi mahsulotni o'zingiz qo'shing",
   },
   stHidden: {
     ru: "скрыт от покупателей",

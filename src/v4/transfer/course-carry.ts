@@ -1,4 +1,4 @@
-import { cohortStart, enrollDeadline } from "@/core/courses/cohort";
+import { cohortStart, enrollDeadline, localToInstant } from "@/core/courses/cohort";
 import { isHttpsLink, lessonLinks, lessonOpensAfterDays, type Course } from "@/core/courses/course";
 import { parseQuiz, type LessonQuiz } from "@/core/courses/lesson-quiz";
 
@@ -7,7 +7,7 @@ import { parseQuiz, type LessonQuiz } from "@/core/courses/lesson-quiz";
  * (`app_settings.course_<товар>`) и прохождений (`course_run_<позиция>`) — что
  * записать в v4 (`v4.carry_course`, миграция 117) и что только назвать в отчёте.
  * Переносятся уроки (название, текст, ссылки, день открытия), тесты к урокам (156),
- * потоки и пройденные уроки. Домашние задания — позже (решение 12.12), файлы уроков остаются в
+ * потоки с эфирами (157) и пройденные уроки. Домашние задания — позже (решение 12.12), файлы уроков остаются в
  * хранилище v3, видео в боте и закрытый канал — строкой «проверить». Доступ к курсу
  * в v4 бессрочный, как к файлу.
  */
@@ -23,6 +23,16 @@ export type CourseCarry = {
     open_day: number | null;
   }>;
   streams: Array<{ key: string; title: string; starts_at: string; enroll_until: string | null }>;
+  /** Эфиры потоков (157): ключ эфира и потока v3; пишет v4.carry_lives. */
+  lives: Array<{
+    id: string;
+    stream: string;
+    title: string;
+    starts_at: string;
+    duration_min: number | null;
+    link: string | null;
+    recording: string | null;
+  }>;
   /** Тесты уроков (156): ключ урока v3 и вопросы; пишет v4.carry_lesson_quizzes. */
   quizzes: Array<{ key: string; quiz: LessonQuiz }>;
   done: Array<{ item: string; lessons: string[] }>;
@@ -89,6 +99,7 @@ export function planCourseCarry(
   if (course.tutor) left.push("ИИ-наставник курса не переносится");
 
   const streams: CourseCarry["streams"] = [];
+  const lives: CourseCarry["lives"] = [];
   for (const c of course.cohorts ?? []) {
     const start = cohortStart(c, tz);
     const until = c.enrollUntil ? enrollDeadline(c, tz) : null;
@@ -107,12 +118,27 @@ export function planCourseCarry(
       enroll_until: until ? until.toISOString() : null,
     });
     if (c.chat) left.push(`поток «${c.title}»: чат потока подключить в v4 вручную`);
-    if ((c.lives?.length ?? 0) > 0) left.push(`поток «${c.title}»: эфиры не переносятся`);
+    for (const l of c.lives ?? []) {
+      const at = localToInstant(l.at, tz);
+      if (!Number.isFinite(at.getTime())) {
+        left.push(`эфир «${l.title}»: дата не разобрана, не перенесён`);
+        continue;
+      }
+      lives.push({
+        id: l.id,
+        stream: c.id,
+        title: l.title.trim().slice(0, 200),
+        starts_at: at.toISOString(),
+        duration_min: l.durationMin ?? null,
+        link: l.link,
+        recording: l.recording ?? null,
+      });
+    }
   }
 
   const keys = new Set(lessons.map((l) => l.key));
   const done = runs
     .map((r) => ({ item: r.item, lessons: r.done.filter((k) => keys.has(k)) }))
     .filter((r) => r.lessons.length > 0);
-  return { productId, title, lessons, streams, quizzes, done, left };
+  return { productId, title, lessons, streams, lives, quizzes, done, left };
 }

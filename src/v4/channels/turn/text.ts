@@ -16,6 +16,7 @@ import { orderPromo } from "../../core/promo";
 import { deliverPlan } from "../card";
 import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
+import { isLivesWord } from "../lives-chat";
 import { optOutCommand } from "@/core/customers/opt-out";
 import {
   HUMAN_REPLY,
@@ -201,6 +202,10 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
   [
     "lessons",
     (t) => (isLessonsWord(t.text) ? lessonsTurn(t.db, t.input, t.memory, { kind: "list" }) : null),
+  ],
+  [
+    "lives",
+    (t) => (isLivesWord(t.text) ? lessonsTurn(t.db, t.input, t.memory, { kind: "lives" }) : null),
   ],
   [
     "quiz",

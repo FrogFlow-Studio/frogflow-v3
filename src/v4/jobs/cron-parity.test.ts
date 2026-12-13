@@ -66,11 +66,11 @@ describe("пары кронов v3 → v4", () => {
     expect(left.filter((p) => p.status === "todo" && p.stage === "8")).toEqual([]);
   });
 
-  it("пары ещё нет — точный список (сделали — запись меняется на v4)", () => {
+  it("пары нет ни у одной работы: все кроны v3 есть в v4 или осознанно сняты", () => {
     const todo = Object.entries(CRON_PARITY)
       .filter(([, p]) => p.status === "todo")
       .map(([k]) => k)
       .sort();
-    expect(todo).toEqual(["course-lives"]);
+    expect(todo).toEqual([]);
   });
 });

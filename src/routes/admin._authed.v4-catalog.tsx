@@ -331,6 +331,10 @@ function StarterCard() {
       setNote(r.code === "catalog_not_empty" ? t("stNotEmpty") : r.code);
       return;
     }
+    if (r.value === 0) {
+      setNote(t("stNone"));
+      return;
+    }
     await router.invalidate();
   });
   return (

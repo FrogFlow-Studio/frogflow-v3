@@ -286,6 +286,7 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     return catalog(db, input.botId, input.channel, memory, lang, data);
   }
   if (data === "lessons") return lessonsTurn(db, input, memory, { kind: "list" });
+  if (data === "lives") return lessonsTurn(db, input, memory, { kind: "lives" });
   if (data.startsWith("lesson:"))
     return lessonsTurn(db, input, memory, { kind: "open", lessonId: data.slice(7) });
   if (data.startsWith("ldone:"))

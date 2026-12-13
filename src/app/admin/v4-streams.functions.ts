@@ -115,6 +115,50 @@ export const v4LessonQuizFn = createServerFn({ method: "POST" })
     return r.ok ? { ok: true as const } : r;
   });
 
+/** Эфиры курса (157): смотреть — вся команда, править — менеджер и выше. */
+export const v4LivesFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminModule("courses", undefined, { v4: true });
+    const { loadV4Lives } = await import("./v4-streams.server");
+    return loadV4Lives(ctx, data.productId);
+  });
+
+export const v4SaveLiveFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        streamId: z.string().uuid().nullable(),
+        id: z.string().uuid(),
+        title: z.string().trim().min(1).max(200),
+        startsAt: z.string().datetime({ offset: true }),
+        durationMin: z.number().int().min(15).max(720).nullable(),
+        link: z.string().trim().max(500).nullable(),
+        recording: z.string().trim().max(500).nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminModule("courses", "manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { saveV4Live } = await import("./v4-streams.server");
+    return saveV4Live(ctx, { ...data, by });
+  });
+
+export const v4DeleteLiveFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminModule("courses", "manager", { v4: true });
+    const { deleteV4Live } = await import("./v4-streams.server");
+    return deleteV4Live(ctx, data.id);
+  });
+
 const chatId = z.string().trim().max(40).nullable();
 
 /** Закрытый чат клуба (068): ученик с живым доступом получает одноразовую ссылку. */
