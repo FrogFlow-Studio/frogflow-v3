@@ -21,6 +21,7 @@ import {
   type BuyerLesson,
 } from "../lessons-chat";
 import { type CheckoutShop } from "../checkout-card";
+import { buyerLives, livesButton, livesCard, shownLives } from "../lives-chat";
 import {
   ShopReferral,
   moduleOn,
@@ -43,17 +44,28 @@ export async function lessonsTurn(
   input: ShopTurnInput,
   memory: ShopMemory,
   action:
-    { kind: "list" } | { kind: "open"; lessonId: string } | { kind: "done"; lessonId: string },
+    | { kind: "list" }
+    | { kind: "lives" }
+    | { kind: "open"; lessonId: string }
+    | { kind: "done"; lessonId: string },
 ): Promise<ShopTurnResult> {
   const buyerId = await buyerOf(db, input);
   const spoken = await spokenLang(db, input);
   const lang: CardLang = spoken === "kk" || spoken === "en" || spoken === "uz" ? spoken : "ru";
-  if (action.kind === "list")
+  // Эфиры курса (157): расписание по действующим доступам.
+  if (action.kind === "lives")
     return show(
       input.channel,
       memory,
-      lessonsCard(await lessonsOf(db, input.botId, buyerId), lang, input.shop.timezone),
+      livesCard(await buyerLives(db, input.botId, buyerId), lang, input.shop.timezone),
     );
+  if (action.kind === "list") {
+    const card = lessonsCard(await lessonsOf(db, input.botId, buyerId), lang, input.shop.timezone);
+    // У кого есть эфиры — кнопка «📅 Эфиры» под уроками.
+    if (card.screen === "lesson" && shownLives(await buyerLives(db, input.botId, buyerId)).length)
+      card.buttons = [...card.buttons, livesButton(lang)];
+    return show(input.channel, memory, card);
+  }
   let lessons = await lessonsOf(db, input.botId, buyerId);
   let lesson = lessons.find((l) => l.lessonId === action.lessonId) ?? null;
   // Открытый по дате урок открывается и при неотмеченном предыдущем (17.1, как v3):

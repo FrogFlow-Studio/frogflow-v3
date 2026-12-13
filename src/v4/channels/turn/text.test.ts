@@ -16,6 +16,7 @@ describe("порядок разбора слов покупателя (8.9)", ()
       "human",
       "catalog",
       "lessons",
+      "lives",
       "quiz",
       "reorder",
       "invite",

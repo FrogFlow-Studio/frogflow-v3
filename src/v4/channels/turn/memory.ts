@@ -193,7 +193,7 @@ export function draftStarted(draft: CheckoutDraft): boolean {
 
 /** Кнопки просмотра: не снимают разговор с человеком. */
 export const BROWSE_TAP =
-  /^(?:nav:|open:|cat:|lesson:|lessons$|cart$|back$|catalog$|quiz$|qz:|lq:|lqa:|lqd:)/;
+  /^(?:nav:|open:|cat:|lesson:|lessons$|lives$|cart$|back$|catalog$|quiz$|qz:|lq:|lqa:|lqd:)/;
 /** Сколько номера шага оформления в Direct считаются ответом на него. */
 export const CHOICE_MS = 30 * 60_000;
 

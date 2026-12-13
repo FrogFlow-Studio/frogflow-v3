@@ -104,11 +104,7 @@ export const CRON_PARITY: Record<string, CronPair> = {
 
   giveaways: { status: "v4", where: "runDueGiveaways в tick (этап 8)" },
   vip: { status: "v4", where: "клуб v4: напоминание и исключение (club-chat)" },
-  "course-lives": {
-    status: "todo",
-    stage: "9",
-    what: "эфиры потока: в v4 их нет совсем, сначала модуль, потом напоминания",
-  },
+  "course-lives": { status: "v4", where: "remind_lives в tick (157): за сутки, за час, запись" },
   observer: { status: "none", why: "ИИ-наблюдатель — после всех работ (решение 06.12)" },
   "comment-dm-fallback": {
     status: "none",

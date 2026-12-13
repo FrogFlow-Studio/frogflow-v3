@@ -24,6 +24,7 @@ const L2 = "17101710-0000-4000-8000-0000000001a2";
 const L3 = "17101710-0000-4000-8000-0000000001a3";
 const L9 = "17101710-0000-4000-8000-0000000001a9";
 const C1 = "17101710-0000-4000-8000-0000000001c1";
+const LV = "17101710-0000-4000-8000-0000000001e1";
 
 let pg: PGlite;
 const svc = () => pgliteV4(pg);
@@ -68,7 +69,15 @@ const v3Course: Course = parseCourse(
         },
       },
     ],
-    cohorts: [{ id: C1, title: "Январь", start: "2027-01-10T10:00", enrollUntil: "2027-01-09" }],
+    cohorts: [
+      {
+        id: C1,
+        title: "Январь",
+        start: "2027-01-10T10:00",
+        enrollUntil: "2027-01-09",
+        lives: [{ id: LV, title: "Разбор", at: "2027-01-12T19:00", link: "https://zoom.us/j/1" }],
+      },
+    ],
     tariffs: { [TARIFF]: { homework: false, channel: false, accessDays: 90 } },
     channel: "@school_channel",
   }),
@@ -178,6 +187,19 @@ describe("перенос курса v3 (17.10)", () => {
       [L3, 1, 3],
     ]);
     expect(plan.left.some((l) => l.includes("тест"))).toBe(false);
+    // Эфиры потока переносятся (157) — к потоку, время в поясе магазина.
+    expect(plan.lives).toEqual([
+      {
+        id: LV,
+        stream: C1,
+        title: "Разбор",
+        starts_at: "2027-01-12T14:00:00.000Z",
+        duration_min: null,
+        link: "https://zoom.us/j/1",
+        recording: null,
+      },
+    ]);
+    expect(plan.left.some((l) => l.includes("эфир"))).toBe(false);
     expect(plan.left).toEqual(
       expect.arrayContaining([
         "урок «Практика»: файлы (1) остаются в хранилище v3",
@@ -286,6 +308,21 @@ describe("перенос курса v3 (17.10)", () => {
       p_quizzes: plan.quizzes,
     });
     expect(re[0]?.carry_lesson_quizzes).toBe(0);
+    // Эфир — у товара и тарифа, к своему потоку; повтор не задваивает.
+    const lives = await pg.query<{ title: string; stream: boolean }>(
+      "select title, stream_id is not null as stream from v4.course_lives where bot_id = $1 and product_id in ($2, $3)",
+      [A, COURSE, TARIFF],
+    );
+    expect(lives.rows).toEqual([
+      { title: "Разбор", stream: true },
+      { title: "Разбор", stream: true },
+    ]);
+    const relives = await tenant().call("carry_lives", {
+      p_bot_id: A,
+      p_product_id: COURSE,
+      p_lives: plan.lives,
+    });
+    expect(relives[0]?.carry_lives).toBe(0);
 
     const again = await tenant().call("carry_course", {
       p_bot_id: A,

@@ -225,6 +225,7 @@ export async function runV4Cron(
     let waitlist = 0;
     let studentsNudged = 0;
     let lessonsOpened = 0;
+    let livesReminded = 0;
     const on = deps.moduleOn ?? (() => true);
     for (const botId of deps.botIds) {
       const n = (await deps.db.call("remind_physical", { p_bot_id: botId }))[0]?.remind_physical;
@@ -254,6 +255,15 @@ export async function runV4Cron(
       )[0]?.notify_opened_lessons;
       if (lo === undefined) throw serverFailure("v4.notify_opened_lessons: пустой ответ");
       lessonsOpened += Number(lo);
+      // Эфиры курса (157, пара v3 course-lives): за сутки, за час, «запись готова».
+      const lv = (
+        await deps.db.call("remind_lives", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.remind_lives;
+      if (lv === undefined) throw serverFailure("v4.remind_lives: пустой ответ");
+      livesReminded += Number(lv);
     }
     let cartNudged = 0;
     const hours = deps.cartReminderHours
@@ -444,6 +454,7 @@ export async function runV4Cron(
       waitlist,
       studentsNudged,
       lessonsOpened,
+      livesReminded,
       cartNudged,
       renewals,
       reviewAsks,

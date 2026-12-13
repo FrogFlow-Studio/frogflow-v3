@@ -6,10 +6,13 @@ import { v4RenewDaysFn, v4SetRenewDaysFn } from "@/app/admin/v4-renew.functions"
 import {
   v4AddStreamFn,
   v4ClubChatFn,
+  v4DeleteLiveFn,
   v4DeleteStreamFn,
   v4LessonContentFn,
   v4LessonDayFn,
   v4LessonQuizFn,
+  v4LivesFn,
+  v4SaveLiveFn,
   v4StreamChatFn,
   v4StreamsFn,
 } from "@/app/admin/v4-streams.functions";
@@ -54,6 +57,7 @@ import type { CurrencyPrice } from "@/v4/seller/media-rates";
 import type { Variant } from "@/v4/seller/variants";
 import { TEXT_LANGS, type TextLang } from "@/v4/seller/product-texts";
 import { CHAT_RE, type CourseStream } from "@/v4/seller/streams";
+import type { CourseLive } from "@/v4/seller/lives";
 
 type ProductKind = "file" | "club" | "gift";
 const kindOf = (v: string): ProductKind => (v === "club" || v === "gift" ? v : "file");
@@ -288,7 +292,10 @@ export function V4ProductDesk({
         )
       ) : null}
       {current && hasLessons(current) && (part === "all" || part === "courses") ? (
-        <StreamsBox key={`s-${current.id}`} productId={current.id} lang={lang} />
+        <>
+          <StreamsBox key={`s-${current.id}`} productId={current.id} lang={lang} />
+          <LivesBox key={`l-${current.id}`} productId={current.id} lang={lang} />
+        </>
       ) : null}
       {current && hasLessons(current) && (part === "all" || part === "courses") ? (
         <LessonBox
@@ -1182,6 +1189,222 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
         {note ? <span className="text-muted">{note}</span> : null}
       </form>
       <ErrorBox error={add.error ?? del.error} />
+    </div>
+  );
+}
+
+/** Местное «YYYY-MM-DDTHH:MM» для поля datetime-local из ISO. */
+const localInput = (iso: string) => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+type LiveDraft = {
+  id: string;
+  title: string;
+  start: string;
+  duration: string;
+  link: string;
+  recording: string;
+  streamId: string;
+};
+const emptyLive = (): LiveDraft => ({
+  id: crypto.randomUUID(),
+  title: "",
+  start: "",
+  duration: "",
+  link: "",
+  recording: "",
+  streamId: "",
+});
+
+/**
+ * Эфиры курса (157): каждый эфир сохраняется своей кнопкой; правка — та же форма
+ * с тем же id (повтор запроса безопасен).
+ */
+function LivesBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [lives, setLives] = useState<CourseLive[]>([]);
+  const [streams, setStreams] = useState<CourseStream[]>([]);
+  const [connected, setConnected] = useState(true);
+  const [draft, setDraft] = useState<LiveDraft>(emptyLive);
+  const [note, setNote] = useState<string | null>(null);
+  const reload = async () => {
+    const [l, s] = await Promise.all([
+      v4LivesFn({ data: { productId } }),
+      v4StreamsFn({ data: { productId } }),
+    ]);
+    setConnected(l.connected);
+    setLives(l.lives);
+    setStreams(s.streams);
+  };
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      v4LivesFn({ data: { productId } }),
+      v4StreamsFn({ data: { productId } }),
+    ]).then(([l, s]) => {
+      if (!alive) return;
+      setConnected(l.connected);
+      setLives(l.lives);
+      setStreams(s.streams);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [productId]);
+  const save = useAction(async () => {
+    if (!draft.title.trim() || !draft.start) return;
+    const r = await v4SaveLiveFn({
+      data: {
+        productId,
+        streamId: draft.streamId || null,
+        id: draft.id,
+        title: draft.title.trim(),
+        startsAt: new Date(draft.start).toISOString(),
+        durationMin: draft.duration ? Number(draft.duration) : null,
+        link: draft.link.trim() || null,
+        recording: draft.recording.trim() || null,
+      },
+    });
+    if (!r.ok) setNote(t("liveErr"));
+    else {
+      setDraft(emptyLive());
+      setNote(t("saved"));
+    }
+    await reload();
+  });
+  const del = useAction(async (id: string) => {
+    await v4DeleteLiveFn({ data: { id } });
+    if (draft.id === id) setDraft(emptyLive());
+    await reload();
+  });
+  if (!connected) return null;
+  const when = (iso: string) => new Date(iso).toLocaleString(lang === "uz" ? "uz-UZ" : lang);
+  const editing = lives.some((l) => l.id === draft.id);
+  const set = (k: keyof LiveDraft) => (e: { target: { value: string } }) =>
+    setDraft((d) => ({ ...d, [k]: e.target.value }));
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("livesTitle")}</p>
+      <p className="text-xs text-muted">{t("livesHint")}</p>
+      {lives.length ? (
+        <ul className="space-y-1 text-sm">
+          {lives.map((l) => (
+            <li key={l.id} className="flex flex-wrap items-center gap-2">
+              <span>
+                <b>{l.title}</b> · {when(l.startsAt)}
+                {l.streamId
+                  ? ` · ${streams.find((s) => s.id === l.streamId)?.title ?? t("liveStream")}`
+                  : ""}
+                {l.link ? "" : ` · ${t("liveNoLink")}`}
+                {l.recording ? " · 🎬" : ""}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() =>
+                  setDraft({
+                    id: l.id,
+                    title: l.title,
+                    start: localInput(l.startsAt),
+                    duration: l.durationMin ? String(l.durationMin) : "",
+                    link: l.link ?? "",
+                    recording: l.recording ?? "",
+                    streamId: l.streamId ?? "",
+                  })
+                }
+              >
+                {t("productEdit")}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={del.busy}
+                onClick={() => void del.run(l.id).catch(() => {})}
+              >
+                {t("streamDelete")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form
+        className="flex flex-wrap items-end gap-2 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save.run().catch(() => {});
+        }}
+      >
+        <input
+          className="input min-w-0 flex-1"
+          value={draft.title}
+          maxLength={200}
+          placeholder={t("liveName")}
+          aria-label={t("liveName")}
+          onChange={set("title")}
+        />
+        <label className="flex flex-col gap-1">
+          {t("liveStart")}
+          <input
+            className="input"
+            type="datetime-local"
+            value={draft.start}
+            onChange={set("start")}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          {t("liveDuration")}
+          <input
+            className="input w-24"
+            type="number"
+            min={15}
+            max={720}
+            placeholder="180"
+            value={draft.duration}
+            onChange={set("duration")}
+          />
+        </label>
+        {streams.length ? (
+          <label className="flex flex-col gap-1">
+            {t("liveStream")}
+            <select className="input" value={draft.streamId} onChange={set("streamId")}>
+              <option value="">{t("liveAllStudents")}</option>
+              {streams.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <input
+          className="input min-w-0 flex-1"
+          value={draft.link}
+          maxLength={500}
+          placeholder={`${t("liveLink")} (https://…)`}
+          aria-label={t("liveLink")}
+          onChange={set("link")}
+        />
+        <input
+          className="input min-w-0 flex-1"
+          value={draft.recording}
+          maxLength={500}
+          placeholder={`${t("liveRecording")} (https://…)`}
+          aria-label={t("liveRecording")}
+          onChange={set("recording")}
+        />
+        <button
+          type="submit"
+          className="btn-secondary"
+          disabled={save.busy || !draft.title.trim() || !draft.start}
+        >
+          {editing ? t("liveSave") : t("liveAdd")}
+        </button>
+        {note ? <span className="text-muted">{note}</span> : null}
+      </form>
+      <ErrorBox error={save.error ?? del.error} />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   type CourseStream,
 } from "@/v4/seller/streams";
 import { v4DbOf } from "@/v4/core/db";
+import { deleteLive, listLives, saveLive, type CourseLive } from "@/v4/seller/lives";
 
 /** Потоки курса (066). Функции в базе ещё нет — «не подключено», не сбой. */
 const NOT_THERE = /schema must be one of|PGRST106|PGRST202|Could not find the function/i;
@@ -101,4 +102,44 @@ export function setV4LessonQuiz(
   db: V4Db = v4DbOf(ctx),
 ) {
   return setLessonQuiz(db, { botId: ctx.tenant.id, ...input });
+}
+
+/** Эфиры курса (157). До миграции — «не подключено», не сбой. */
+export async function loadV4Lives(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  productId: string,
+  db: V4Db = v4DbOf(ctx),
+): Promise<{ lives: CourseLive[]; connected: boolean }> {
+  try {
+    return { lives: await listLives(db, ctx.tenant.id, productId), connected: true };
+  } catch (e) {
+    if (e instanceof Error && NOT_THERE.test(e.message)) return { lives: [], connected: false };
+    throw e;
+  }
+}
+
+export function saveV4Live(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: {
+    productId: string;
+    streamId: string | null;
+    id: string;
+    title: string;
+    startsAt: string;
+    durationMin: number | null;
+    link: string | null;
+    recording: string | null;
+    by: string;
+  },
+  db: V4Db = v4DbOf(ctx),
+) {
+  return saveLive(db, { botId: ctx.tenant.id, ...input });
+}
+
+export async function deleteV4Live(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  id: string,
+  db: V4Db = v4DbOf(ctx),
+) {
+  return { ok: await deleteLive(db, ctx.tenant.id, id) };
 }

@@ -634,4 +634,152 @@ export const SCHOOL_ACTIONS: AssistantAction[] = [
         : { ok: false, reason: "bad_status" };
     },
   },
+  {
+    name: "list_lives",
+    description:
+      "Эфиры курса (по точному названию товара-клуба): id, поток (stream_id, пусто — для всех учеников), название, начало, длительность в минутах, ссылка, запись.",
+    input: {
+      type: "object",
+      properties: { product_title: { type: "string" } },
+      required: ["product_title"],
+    },
+    minRole: "viewer",
+    write: false,
+    module: "courses",
+    run: async (ctx, input) => {
+      const title = str(input.product_title);
+      if (!title) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, title);
+      if (!found.ok) return found;
+      const { listLives } = await import("../../seller/lives");
+      return { ok: true, data: { lives: await listLives(ctx.db, ctx.botId, found.product.id) } };
+    },
+  },
+  {
+    name: "save_live",
+    description:
+      "Записать эфир курса: product_title — точное название товара-клуба, id — эфир из list_lives для правки (пусто — новый), title до 200 знаков, starts_at — начало (ISO с поясом), duration_min — длительность 15–720 (пусто — 3 часа), link и recording — ссылки https (можно позже), stream_id — поток из list_streams (пусто — для всех учеников). Ученикам приходят напоминания за сутки и за час, ссылка открывается за 15 минут до начала. До 30 эфиров. Откат вернёт прежний эфир или удалит новый.",
+    input: {
+      type: "object",
+      properties: {
+        product_title: { type: "string" },
+        id: { type: "string" },
+        title: { type: "string" },
+        starts_at: { type: "string" },
+        duration_min: { type: "integer", minimum: 15, maximum: 720 },
+        link: { type: "string" },
+        recording: { type: "string" },
+        stream_id: { type: "string" },
+      },
+      required: ["product_title", "title", "starts_at"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "courses",
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const title = str(input.title);
+      const startsAt = str(input.starts_at);
+      const given = str(input.id);
+      const id = given ? uuid(given) : crypto.randomUUID();
+      const streamId = str(input.stream_id) ? uuid(input.stream_id) : null;
+      if (
+        !ptitle ||
+        !title ||
+        !id ||
+        !startsAt ||
+        Number.isNaN(Date.parse(startsAt)) ||
+        (str(input.stream_id) && !streamId)
+      )
+        return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { listLives, saveLive } = await import("../../seller/lives");
+      const before = (await listLives(ctx.db, ctx.botId, found.product.id)).find(
+        (l) => l.id === id,
+      );
+      if (given && !before) return { ok: false, reason: "not_found" };
+      const r = await saveLive(ctx.db, {
+        botId: ctx.botId,
+        productId: found.product.id,
+        streamId,
+        id,
+        title,
+        startsAt: new Date(startsAt).toISOString(),
+        durationMin: num(input.duration_min),
+        link: str(input.link),
+        recording: str(input.recording),
+        by: `assistant:${ctx.actor}`,
+      });
+      if (!r.ok) return { ok: false, reason: r.code };
+      return {
+        ok: true,
+        data: { id },
+        before: { productId: found.product.id, id, live: before ?? null },
+      };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { productId?: unknown; id?: unknown; live?: unknown } | null;
+      const productId = str(b?.productId);
+      const id = str(b?.id);
+      if (!productId || !id) return false;
+      const { deleteLive, saveLive } = await import("../../seller/lives");
+      const live = b?.live as import("../../seller/lives").CourseLive | null;
+      if (!live) return deleteLive(ctx.db, ctx.botId, id);
+      const r = await saveLive(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        ...live,
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "delete_live",
+    description:
+      "Удалить эфир курса по id (из list_lives). Откат вернёт эфир с той же ссылкой и записью.",
+    input: {
+      type: "object",
+      properties: { product_title: { type: "string" }, id: { type: "string" } },
+      required: ["product_title", "id"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "courses",
+    run: async (ctx, input) => {
+      const ptitle = str(input.product_title);
+      const id = uuid(input.id);
+      if (!ptitle || !id) return { ok: false, reason: "bad_input" };
+      const found = await productByTitle(ctx, ptitle);
+      if (!found.ok) return found;
+      const { deleteLive, listLives } = await import("../../seller/lives");
+      const before = (await listLives(ctx.db, ctx.botId, found.product.id)).find(
+        (l) => l.id === id,
+      );
+      if (!before) return { ok: false, reason: "not_found" };
+      const gone = await deleteLive(ctx.db, ctx.botId, id);
+      return gone
+        ? {
+            ok: true,
+            data: { deleted: true },
+            before: { productId: found.product.id, live: before },
+          }
+        : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { productId?: unknown; live?: unknown } | null;
+      const productId = str(b?.productId);
+      const live = b?.live as import("../../seller/lives").CourseLive | null;
+      if (!productId || !live) return false;
+      const { saveLive } = await import("../../seller/lives");
+      const r = await saveLive(ctx.db, {
+        botId: ctx.botId,
+        productId,
+        ...live,
+        by: `assistant:${ctx.actor}:undo`,
+      });
+      return r.ok;
+    },
+  },
 ];

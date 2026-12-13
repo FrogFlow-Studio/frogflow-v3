@@ -1,7 +1,7 @@
 import { attempt, type V4Db, type V4Result } from "./db";
 
 /**
- * Примеры ниши для пустого магазина v4 (137, этап 10.7). В v4 нет скрытого
+ * Примеры ниши для пустого магазина v4 (137, этап 10.7; пример курса — 158). В v4 нет скрытого
  * товара: примеры ложатся архивными (покупатель их не видит), продавец
  * правит и включает «Показать покупателям». Набор — один вызов базы и только
  * в магазин без товаров.
@@ -11,6 +11,10 @@ export type StarterItem = {
   description: string;
   priceMinor: number;
   physical: boolean;
+  /** Уроки примера курса (158): день открытия от старта доступа или потока. */
+  lessons?: ReadonlyArray<{ title: string; body: string; openDay: number }>;
+  /** Поток примера: старт через inDays дней в 10:00 по часам магазина. */
+  stream?: { title: string; inDays: number };
 };
 
 export function addStarter(
@@ -26,6 +30,16 @@ export function addStarter(
         description: i.description,
         price_minor: i.priceMinor,
         physical: i.physical,
+        ...(i.lessons?.length
+          ? {
+              lessons: i.lessons.map((l) => ({
+                title: l.title,
+                body: l.body,
+                open_day: l.openDay,
+              })),
+            }
+          : {}),
+        ...(i.stream ? { stream: { title: i.stream.title, in_days: i.stream.inDays } } : {}),
       })),
     });
     return Number(rows[0]?.add_starter ?? 0);

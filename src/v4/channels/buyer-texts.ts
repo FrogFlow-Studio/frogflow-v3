@@ -668,6 +668,25 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Student inactive for {days} days: {name}, course “{course}” (reminder sent to them)",
       uz: "O'quvchi {days} kundan beri shug'ullanmayapti: {name}, «{course}» kursi (unga eslatma yuborildi)",
     },
+    liveDay: {
+      ru: "Эфир «{live}» курса «{course}» — {at}. Расписание — по кнопке «Эфиры» или слову «эфиры».",
+      kk: "«{course}» курсының «{live}» эфирі — {at}. Кесте — «Эфирлер» батырмасында немесе «эфирлер» сөзімен.",
+      en: "Live session “{live}” of “{course}” — {at}. Schedule: the “Live sessions” button or the word “live”.",
+      uz: "«{course}» kursining «{live}» efiri — {at}. Jadval — «Efirlar» tugmasi yoki «efirlar» so'zi orqali.",
+    },
+    liveHour: {
+      ru: "Через час эфир «{live}» курса «{course}», начало в {at}. Ссылка откроется за 15 минут до начала — по кнопке «Эфиры».",
+      kk: "Бір сағаттан кейін «{course}» курсының «{live}» эфирі, басталуы {at}. Сілтеме басталуға 15 минут қалғанда ашылады — «Эфирлер» батырмасында.",
+      en: "In one hour: live session “{live}” of “{course}”, starting {at}. The link opens 15 minutes before the start — the “Live sessions” button.",
+      uz: "Bir soatdan keyin «{course}» kursining «{live}» efiri, boshlanishi {at}. Havola boshlanishidan 15 daqiqa oldin ochiladi — «Efirlar» tugmasi orqali.",
+    },
+    liveRec: {
+      ru: "Запись эфира «{live}» курса «{course}» готова — по кнопке «Эфиры».",
+      kk: "«{course}» курсының «{live}» эфирінің жазбасы дайын — «Эфирлер» батырмасында.",
+      en: "The recording of “{live}” from “{course}” is ready — the “Live sessions” button.",
+      uz: "«{course}» kursining «{live}» efiri yozuvi tayyor — «Efirlar» tugmasi orqali.",
+    },
+    livesBtn: { ru: "📅 Эфиры", kk: "📅 Эфирлер", en: "📅 Live sessions", uz: "📅 Efirlar" },
     lessonOpen: {
       ru: "Открылся урок «{lesson}» курса «{course}». Напишите «уроки», и бот откроет его здесь. Если будут вопросы, напишите нам.",
       kk: "«{course}» курсының «{lesson}» сабағы ашылды. «сабақтар» деп жазыңыз, бот оны осында ашады. Сұрақ болса, бізге жазыңыз.",
@@ -1017,5 +1036,53 @@ export const LESSON_QUIZ_TEXTS = {
     kk: "Сабақтың тесті — бот чатында: «сабақтар» деп жазып, сабақты ашыңыз.",
     en: "The lesson quiz is in the bot chat: write “lessons” and open the lesson.",
     uz: "Dars testi — bot chatida: «darslar» deb yozing va darsni oching.",
+  } satisfies L,
+};
+
+/** Эфиры курса в чате (157). */
+export const LIVE_CHAT_TEXTS = {
+  BTN: { ru: "📅 Эфиры", kk: "📅 Эфирлер", en: "📅 Live sessions", uz: "📅 Efirlar" } satisfies L,
+  TITLE: {
+    ru: "Эфиры ваших курсов",
+    kk: "Курстарыңыздың эфирлері",
+    en: "Live sessions of your courses",
+    uz: "Kurslaringiz efirlari",
+  } satisfies L,
+  NONE: {
+    ru: "Эфиров по вашим курсам пока нет.",
+    kk: "Курстарыңыз бойынша әзірге эфир жоқ.",
+    en: "There are no live sessions for your courses yet.",
+    uz: "Kurslaringiz bo'yicha hozircha efir yo'q.",
+  } satisfies L,
+  NOW: {
+    ru: "идёт сейчас",
+    kk: "қазір жүріп жатыр",
+    en: "on now",
+    uz: "hozir davom etmoqda",
+  } satisfies L,
+  PAST: { ru: "прошёл", kk: "өтті", en: "finished", uz: "o'tdi" } satisfies L,
+  LINK_SOON: {
+    ru: "Ссылка откроется за 15 минут до начала.",
+    kk: "Сілтеме басталуға 15 минут қалғанда ашылады.",
+    en: "The link opens 15 minutes before the start.",
+    uz: "Havola boshlanishidan 15 daqiqa oldin ochiladi.",
+  } satisfies L,
+  NO_LINK: {
+    ru: "Ссылку на эфир пришлёт школа.",
+    kk: "Эфир сілтемесін мектеп жібереді.",
+    en: "The school will send the link.",
+    uz: "Efir havolasini maktab yuboradi.",
+  } satisfies L,
+  JOIN: {
+    ru: "▶️ Войти в эфир",
+    kk: "▶️ Эфирге кіру",
+    en: "▶️ Join",
+    uz: "▶️ Efirga kirish",
+  } satisfies L,
+  RECORDING: {
+    ru: "🎬 Запись",
+    kk: "🎬 Жазба",
+    en: "🎬 Recording",
+    uz: "🎬 Yozuv",
   } satisfies L,
 };

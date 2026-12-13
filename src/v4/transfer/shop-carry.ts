@@ -261,7 +261,7 @@ export function planShopCarry(s: ShopSnapshot, now = new Date()): CarryLine[] {
             area: "courses" as const,
             action: "carry" as const,
             item: c.title,
-            reason: `уроков ${c.lessons.length}, потоков ${c.streams.length}, учеников с пройденными уроками ${c.done.length}; доступ бессрочный`,
+            reason: `уроков ${c.lessons.length}, потоков ${c.streams.length}, эфиров ${c.lives.length}, учеников с пройденными уроками ${c.done.length}; доступ бессрочный`,
           },
           ...c.left.map((reason) => ({
             area: "courses" as const,
@@ -681,6 +681,13 @@ export async function applyShopCarry(
         action: "check",
         item: c.title,
         reason: `учеников без доступа в v4: ${r.no_access}, их пройденные уроки не отмечены`,
+      });
+    // Эфиры потоков (157): к перенесённым потокам; правка в v4 не затирается.
+    if (r.targets && c.lives.length > 0)
+      await db.call("carry_lives", {
+        p_bot_id: botId,
+        p_product_id: c.productId,
+        p_lives: c.lives,
       });
     // Тесты уроков (156): только на уроки, которые есть; заданный в v4 тест не затирается.
     if (r.targets && c.quizzes.length > 0)

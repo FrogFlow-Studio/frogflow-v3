@@ -79,6 +79,9 @@ function kindButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
     if (!id) return [];
     return [1, 2, 3, 4, 5].map((r) => ({ label: `${r} ⭐`, data: `trate:${id}:${r}` }));
   }
+  // Эфиры курса (157): кнопка на расписание.
+  if (n.kind === "live_day" || n.kind === "live_hour" || n.kind === "live_rec")
+    return [{ label: T.livesBtn[lang], data: "lives" }];
   // Возвратная продажа (125): текст продавца и кнопка в каталог.
   if (n.kind === "winback") return [{ label: T.winbackBtn[lang], data: "catalog" }];
   // День рождения (143): текст продавца и та же кнопка в каталог.
@@ -182,6 +185,21 @@ export function notificationLine(
       .replace("{days}", String(n.params.days ?? 5))
       .replace("{name}", name)
       .replace("{course}", course);
+  }
+  // Эфиры курса (157): за сутки, за час, «запись готова». Без ссылки у эфира за час
+  // не обещаем «ссылка откроется» — тогда текст как за сутки.
+  if (n.kind === "live_day" || n.kind === "live_hour" || n.kind === "live_rec") {
+    const course = typeof n.params.course === "string" ? n.params.course : "";
+    const live = typeof n.params.live === "string" ? n.params.live : "";
+    const at = typeof n.params.at === "string" ? n.params.at : "";
+    if (!course || !live || !at) return null;
+    const t =
+      n.kind === "live_rec"
+        ? T.liveRec
+        : n.kind === "live_hour" && n.params.has_link === true
+          ? T.liveHour
+          : T.liveDay;
+    return t[lang].replace("{live}", live).replace("{course}", course).replace("{at}", at);
   }
   if (n.kind === "lesson_open") {
     const course = typeof n.params.course === "string" ? n.params.course : "";
