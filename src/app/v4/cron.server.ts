@@ -116,6 +116,12 @@ async function operatorSend(text: string): Promise<SendOutcome> {
   return r.reason === "failed" && r.maybeSent ? "unknown" : "failed";
 }
 
+/** Отправка вебхука CRM (128): та же подпись, закреплённый адрес и проверка, что в v3. */
+async function crmTools(): Promise<import("@/v4/jobs/crm-send").CrmTools> {
+  const { postPinned, safeWebhookUrl, signBody } = await import("@/core/crm/webhook");
+  return { post: postPinned, sign: signBody, safeUrl: safeWebhookUrl };
+}
+
 export async function runV4CronJob(
   job: V4CronJob,
   over: Partial<V4CronDeps> & { tenants?: Tenant[] } = {},
@@ -135,6 +141,7 @@ export async function runV4CronJob(
         return giveawayStaff(tenantContext(t));
       },
       whatsappTemplate,
+      crm: await crmTools(),
       moduleOn: (botId, key) => tenants.find((t) => t.id === botId)?.modules[key] === true,
       appUrl: env().APP_URL,
       operator: operatorSend,

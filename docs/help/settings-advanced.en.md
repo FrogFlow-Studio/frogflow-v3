@@ -19,6 +19,10 @@ Available with the "CRM and Sheets integration" module; changed by the owner and
 
 Under the form are the last 100 sends: event, order, your server's reply and time. If the server did not reply within 10 seconds or replied with an error, the event is not retried automatically, because it may have arrived. Look in the CRM, and if the event is not there, press "Retry": it goes again with the same event number, and the CRM can drop the duplicate. If there was no connection, the platform retries by itself.
 
+## CRM and Sheets for a shop on v4 {#crm-v4}
+
+The same card for a shop on the new platform: address, secret and events are set up the same way. There are seven events: order placed, receipt received, order delivered, order rejected, status change (cancelled or expired), payment received, refund. The log shows the last 50 events; a queued event goes out within a minute. If your server replies with a 4xx error or there was no connection, the platform retries on its own up to 5 times with a growing pause. A timeout or a 5xx reply is not retried automatically: check your CRM and press “Retry”. The event body is kept only until delivery.
+
 ## Developer API {#api}
 
 Available with the "Developer API" module; owner only. The key gives your accounting system access to the shop's orders, products and customers. Keep it like a password: whoever has the key sees orders with customer contacts.

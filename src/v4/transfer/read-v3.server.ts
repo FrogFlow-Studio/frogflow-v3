@@ -1,6 +1,7 @@
 import { QUIZ_KEY, parseQuiz } from "@/core/quiz/pure";
 import { OPEN_TICKET_DB_STATUSES, TICKET_PREFIX, TICKET_SEQ_KEY } from "@/core/helpdesk/tickets";
 import { OVERDUE_KEY, parseOverdueHours } from "@/core/helpdesk/overdue";
+import { CRM_KEY, parseCrm } from "@/core/crm/webhook";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -332,10 +333,12 @@ export async function readV3Shop(
   const { data: hd, error: hdError } = await ctx.db
     .from("app_settings")
     .select("key, value")
-    .in("key", [TICKET_SEQ_KEY, OVERDUE_KEY])
+    .in("key", [TICKET_SEQ_KEY, OVERDUE_KEY, CRM_KEY])
     .order("key");
-  if (hdError) throw serverFailure("перенос v3: настройки обращений");
+  if (hdError) throw serverFailure("перенос v3: настройки обращений и вебхука");
   const hdValue = (k: string) => hd?.find((r) => r.key === k)?.value ?? null;
+  // Вебхук CRM (128): адрес, секрет и события v3, как есть.
+  const crm = parseCrm(hdValue(CRM_KEY));
   const ticketRows = await pageAll<{
     id: string;
     status: string;
@@ -382,6 +385,7 @@ export async function readV3Shop(
     renewals,
     ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
+    ...(crm ? { crm } : {}),
     tickets: {
       seq: Math.max(Number(hdValue(TICKET_SEQ_KEY)) || 0, ...openTickets.map((t) => t.no)),
       overdueHours: parseOverdueHours(hdValue(OVERDUE_KEY)),

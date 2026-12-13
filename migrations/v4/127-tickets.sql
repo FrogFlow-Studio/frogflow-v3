@@ -339,6 +339,11 @@ begin
   return true;
 end $$;
 
+revoke all on function v4.carry_ticket_seq(uuid, integer) from public, anon, authenticated;
+revoke all on function v4.carry_ticket(uuid, bigint, integer, text, text, text, timestamptz) from public, anon, authenticated;
+grant execute on function v4.carry_ticket_seq(uuid, integer) to service_role, tenant_bot;
+grant execute on function v4.carry_ticket(uuid, bigint, integer, text, text, text, timestamptz) to service_role, tenant_bot;
+
 select v4.bump_schema(127);
 
 -- Проверка (должно вернуть 127 и 2):

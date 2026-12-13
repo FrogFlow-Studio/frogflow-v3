@@ -522,6 +522,15 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     wide: true,
   }),
   E({
+    v4: true,
+    v4Only: true,
+    id: "crm-v4",
+    theme: "advanced",
+    title: "settings.crm.title",
+    module: "crm_integration",
+    wide: true,
+  }),
+  E({
     id: "api",
     theme: "advanced",
     title: "settings.api.title",

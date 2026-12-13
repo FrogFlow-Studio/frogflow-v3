@@ -122,6 +122,8 @@ export type V4CronDeps = {
   telegramInbound?: (botId: string, update: unknown) => Promise<unknown>;
   /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
   instagram?: (accountId: string) => import("../channels/channel").InstagramChannel;
+  /** Отправка вебхука в CRM продавца (128, crm_integration); не задана — события ждут в очереди. */
+  crm?: import("./crm-send").CrmTools;
   budgetMs?: number;
   now?: () => number;
 };
@@ -286,6 +288,20 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_ticket_overdue: пустой ответ");
       ticketsOverdue += Number(q);
     }
+    // События заказов в CRM продавца (128, пара v3 outbox crm_webhook): до 10 на магазин за проход.
+    let crmSent = 0;
+    let crmFailed = 0;
+    if (deps.crm) {
+      const { sendCrmEvents } = await import("./crm-send");
+      const clock = deps.now ?? Date.now;
+      const deadline = clock() + Math.min(40_000, (deps.budgetMs ?? 80_000) / 2);
+      for (const botId of deps.botIds) {
+        if (!on(botId, "crm_integration")) continue;
+        const c = await sendCrmEvents(deps.db, botId, deps.crm, { deadline, now: clock });
+        crmSent += c.sent;
+        crmFailed += c.failed;
+      }
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
@@ -316,6 +332,8 @@ export async function runV4Cron(
       reviewAsks,
       winback,
       ticketsOverdue,
+      crmSent,
+      crmFailed,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,

@@ -109,6 +109,9 @@ const COVERED: Record<string, string> = {
   v4TicketHistoryFn: "ticket_history",
   v4UpdateTicketFn: "update_ticket",
   v4SetTicketOverdueFn: "set_ticket_overdue_hours",
+  v4CrmFn: "get_crm_hook",
+  v4SaveCrmFn: "set_crm_hook",
+  v4RetryCrmFn: "retry_crm_event",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
@@ -122,6 +125,9 @@ const PENDING = new Set<string>([
   "v4SetProductPhotosFn",
   // Файл чека (14.7): ссылка на 10 минут открывается в браузере продавца — в чат её не передать.
   "v4ReceiptLinkFn",
+  // «Проверить вебхук» (128): запрос с сервера на адрес продавца прямо сейчас — проверка
+  // для того, кто настраивает CRM у себя; помощник видит итог в журнале (get_crm_hook).
+  "v4TestCrmFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */

@@ -50,6 +50,8 @@ export const V4_REFUSALS = [
   "bad_status",
   "ticket_not_found",
   "ticket_other_open",
+  "crm_url",
+  "crm_no_hook",
   "choose_variant",
   "access_not_found",
   "foreign_bot",
@@ -136,6 +138,8 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "copy_from_public",
   "create_offer",
   "create_promo",
+  "crm_body",
+  "crm_hook_of",
   "day_check",
   "delivery_plan",
   "expire_access",
@@ -181,6 +185,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "seller_quiet_settings",
   "seller_readiness",
   "seller_settings",
+  "set_crm_hook",
   "set_points_rates",
   "set_product_bundle",
   "set_quiz",
@@ -202,7 +207,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
  * «v4 не подключена» (503 у вебхука, сбой у оператора), а не 500 посреди хода покупателя.
  * Новая миграция: номер здесь и `select v4.bump_schema(<номер>);` в её конце.
  */
-export const V4_SCHEMA = 127;
+export const V4_SCHEMA = 128;
 
 const SCHEMA_TTL_MS = 5 * 60_000;
 let schemaOkUntil = 0;

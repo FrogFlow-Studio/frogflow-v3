@@ -5,6 +5,7 @@ import { setReviewAskDays } from "../core/reviews";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setQuiz } from "../core/quiz";
 import { setOverdueHours } from "../core/tickets";
+import { setCrmHook } from "../core/crm";
 import type { Quiz } from "@/core/quiz/pure";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
@@ -36,6 +37,7 @@ export const CARRY_AREAS = [
   "winback",
   "quiz",
   "tickets",
+  "crm",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -91,6 +93,8 @@ export type ShopSnapshot = {
    * Обращения v3 (127): счётчик номеров (helpdesk_seq), срок напоминания и открытые
    * обращения. Номера сохраняются; IG/WhatsApp-обращения (нет Telegram id) — в проверку.
    */
+  /** Вебхук CRM v3 (app_settings crm_webhook): адрес, секрет, события (128). */
+  crm?: { url: string; secret: string; events: readonly string[] };
   tickets?: {
     seq: number;
     overdueHours: number;
@@ -328,6 +332,22 @@ export async function applyShopCarry(
         action: "check",
         item: "winback",
         reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
+      });
+  }
+
+  if (s.crm) {
+    const h = await setCrmHook(db, botId, {
+      url: s.crm.url,
+      secret: s.crm.secret,
+      events: s.crm.events,
+    });
+    if (h.ok) carried += 1;
+    else
+      checks.push({
+        area: "crm",
+        action: "check",
+        item: "crm",
+        reason: "адрес вебхука v3 не принят v4 — задайте в «Настройках»",
       });
   }
 

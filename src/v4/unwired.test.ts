@@ -265,6 +265,8 @@ const SHARED: Record<string, string> = {
   "@/core/winback/winback": "перенос: возвратные продажи v3 (125)",
   "@/core/helpdesk/tickets": "перенос: ключи и статусы обращений v3 (127)",
   "@/core/helpdesk/overdue": "перенос: срок напоминания об обращениях v3 (127)",
+  "@/core/crm/webhook":
+    "вебхук CRM (128): та же проверка адреса https без внутренней сети и перенос настройки v3",
   "@/core/quiz/pure": "квиз-подбор: разбор и подбор по тегам — одна логика с v3 (126)",
   "@/core/orders/order-model": "перенос: какие заказы v3 ещё открыты",
   "@/core/courses/course": "перенос: курсы v3 (17.10)",

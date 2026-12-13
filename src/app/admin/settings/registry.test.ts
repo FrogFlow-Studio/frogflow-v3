@@ -206,6 +206,7 @@ describe("настройки магазина на v4", () => {
       [
         "billing",
         "channel-wizard",
+        "crm-v4",
         "crypto",
         "fulfillment",
         "instagram-whatsapp",

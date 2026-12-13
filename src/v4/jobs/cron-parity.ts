@@ -42,7 +42,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
     status: "none",
     why: "вне 24 часов Meta писать запрещает (15.5, решение); рассылка v4 — Telegram",
   },
-  "broadcast:outbox": { status: "v4", where: "очередь v4.jobs (крон jobs)" },
+  "broadcast:outbox": {
+    status: "v4",
+    where: "очередь v4.jobs (крон jobs); вебхук CRM — v4.crm_deliveries в tick (128)",
+  },
   "broadcast:orderNotify": { status: "v4", where: "уведомления v4 (notify-now)" },
   "broadcast:unanswered": { status: "v4", where: "дело handoff unanswered (tick)" },
   "broadcast:overdueTickets": {

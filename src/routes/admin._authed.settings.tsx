@@ -82,6 +82,7 @@ const IceBreakersCard = lazyCard<object>(
   "IceBreakersCard",
 );
 const CrmCard = lazyCard<object>(() => import("@/app/admin/settings/crm"), "CrmCard");
+const V4CrmCard = lazyCard<object>(() => import("@/app/admin/settings/crm-v4"), "V4CrmCard");
 const ApiKeyCard = lazyCard<object>(() => import("@/app/admin/settings/api-key"), "ApiKeyCard");
 const GiftWrapCard = lazyCard<object>(
   () => import("@/app/admin/settings/gift-wrap"),
@@ -691,6 +692,11 @@ function SettingsPage() {
               {shop.modules.crm_integration && (
                 <SettingsSection id="crm">
                   <CrmCard />
+                </SettingsSection>
+              )}
+              {shop.modules.crm_integration && shop.platform === "v4" && (
+                <SettingsSection id="crm-v4">
+                  <V4CrmCard />
                 </SettingsSection>
               )}
               {shop.modules.public_api && shop.role === "owner" && (
