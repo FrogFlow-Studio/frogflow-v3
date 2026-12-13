@@ -84,6 +84,16 @@ export const CASE_CARDS: Record<
     primary: "open_order",
     secondary: "close_case",
   },
+  bot_silent: {
+    title: {
+      ru: "Сторож: бот магазина молчит или уведомления застряли",
+      kk: "Күзетші: дүкен боты үндемейді немесе хабарламалар тұрып қалды",
+      en: "Watchdog: the shop bot is silent or notifications are stuck",
+      uz: "Qorovul: do'kon boti jim yoki bildirishnomalar tiqilib qoldi",
+    },
+    primary: "close_case",
+    secondary: "close_case",
+  },
   payment_unmatched: {
     title: {
       ru: "Пришла оплата, но её не удалось записать к заказу",
@@ -206,10 +216,10 @@ export const CASE_CARDS: Record<
   },
   giveaway: {
     title: {
-      ru: "Розыгрыш: выбрать победителя",
-      kk: "Ұтыс ойыны: жеңімпазды таңдаңыз",
-      en: "Giveaway: pick a winner",
-      uz: "O'yin: g'olibni tanlang",
+      ru: "Розыгрыш завершён: проверьте победителей",
+      kk: "Ұтыс ойыны аяқталды: жеңімпаздарды тексеріңіз",
+      en: "Giveaway finished: check the winners",
+      uz: "O'yin yakunlandi: g'oliblarni tekshiring",
     },
     primary: "close_case",
     secondary: "close_case",

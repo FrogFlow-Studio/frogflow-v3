@@ -1,6 +1,6 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { readZernioGuard, swapZernioGuard, tenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import type { Tenant } from "@/core/tenant/types";
 import { notifyAdminsHtml } from "@/channels/telegram/notify";
 import { noticeLocale } from "@/core/helpdesk/seller-texts";
@@ -137,7 +137,7 @@ export async function runChannelGuardFor(
 ): Promise<GuardResult> {
   const r: GuardResult = { tenants: 0, down: 0, up: 0, errors: {} };
   for (const t of tenants) {
-    if (!servedByV2(t) || t.archived) continue;
+    if (!servedHere(t) || t.archived) continue;
     const accounts = t.settings.zernio?.accounts ?? [];
     if (!accounts.length && !t.settings.zernio?.guard) continue;
     r.tenants++;

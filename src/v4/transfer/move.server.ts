@@ -8,6 +8,7 @@ import { canCutOver, servedByAfter } from "./cutover";
 import { planTransfer } from "./plan";
 import { readV3Shop, readV3Snapshot } from "./read-v3.server";
 import { applyShopCarry } from "./shop-carry";
+import { reviewAskDays as reviewAskDaysOf } from "@/core/reviews/ask";
 
 /**
  * Переезд магазина v3 → v4 одной операцией (разбор 06.12: 1.9, 1.10, 1.2, 36.19).
@@ -91,12 +92,32 @@ export async function prepareMove(
     throw serverFailure("v4.copy_from_public: пустой ответ");
   const copy = copyRaw as Record<string, unknown>;
   const notCopied = counts(copy.not_copied);
+  // Категории (153): id те же, связи с товарами — после копии товаров. Повтор безопасен.
+  const cats = (await d.v4.call("copy_categories_from_public", { p_bot_id: botId }))[0]
+    ?.copy_categories_from_public;
+  if (!cats || typeof cats !== "object")
+    throw serverFailure("v4.copy_categories_from_public: пустой ответ");
+  delete notCopied.categories;
 
   const snapshot = await readV3Snapshot(d.ctx, d.v4);
   const plan = planTransfer(snapshot);
   const seller = await applyTransfer(d.v4, botId, plan, { withBalance: false, by: d.by, now });
 
   const shop = await readV3Shop(d.ctx);
+  // Проценты баллов переносятся только магазину с модулем лояльности (121).
+  if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
+  // Возвратные продажи (125) — только магазину с модулем.
+  if (d.ctx.tenant.modules?.winback !== true) delete shop.winback;
+  if (d.ctx.tenant.modules?.winback !== true) delete shop.similar;
+  if (d.ctx.tenant.modules?.funnel !== true) delete shop.birthdayGreeting;
+  if (d.ctx.tenant.modules?.quiz !== true) delete shop.quiz;
+  if (d.ctx.tenant.modules?.helpdesk !== true) delete shop.tickets;
+  if (d.ctx.tenant.modules?.crm_integration !== true) delete shop.crm;
+  if (d.ctx.tenant.modules?.crm_pipeline !== true) delete shop.leads;
+  if (d.ctx.tenant.modules?.limited_offers !== true) delete shop.offers;
+  // Срок просьбы оценить (124) — как в v3 (1–30, по умолчанию 3), если модуль включён.
+  if (d.ctx.tenant.modules?.review_request === true)
+    shop.reviewAskDays = reviewAskDaysOf(d.ctx.tenant.settings.review_ask_days);
   const carry = await applyShopCarry(d.v4, botId, shop, now);
 
   const preflight = await shopPreflight(d.v4, botId);
@@ -118,7 +139,7 @@ export async function prepareMove(
   const blockers = preflight.blockers.map((b) => PREFLIGHT_WORDS[b] ?? b);
   if (shop.openOrders.length > 0)
     blockers.push(
-      `в v3 ${shop.openOrders.length} открытых заказов: закрыть их в v3 до переключения`,
+      `в v3 ${shop.openOrders.length} открытых заказов (ждут оплаты или ещё не выданы): довести их в v3 до переключения`,
     );
   const ready = canCutOver({
     buttonsGreen: cutoverDecision(preflight).ready,

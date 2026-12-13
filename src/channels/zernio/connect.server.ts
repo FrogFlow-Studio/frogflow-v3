@@ -12,7 +12,7 @@ import {
   zernioReconnects,
   type ZernioReconnect,
 } from "@/core/tenant/zernio-accounts";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { UserError } from "@/core/i18n/user-error";
 import { serverFailure } from "@/lib/server-failure";
 import { ZernioApiError } from "./errors";
@@ -159,11 +159,11 @@ export async function syncAccounts(tenant: Tenant): Promise<SyncResult> {
 
 /**
  * Оператору — о каждом переподключении (новый id той же страницы). Только
- * клиенты v2; сбой отправки не роняет сверку и не повторяется: сообщение
+ * магазины v3 и v4 (servedHere); сбой отправки не роняет сверку и не повторяется: сообщение
  * могло дойти, а тишину всё равно поймает проба входящих.
  */
 async function alertReconnects(tenant: Tenant, moved: readonly ZernioReconnect[]): Promise<void> {
-  if (!servedByV2(tenant)) return;
+  if (!servedHere(tenant)) return;
   try {
     const [{ sendOperatorAlert }, { reconnectAlertText }] = await Promise.all([
       import("@/app/operator/health-alerts.server"),
@@ -295,7 +295,7 @@ export async function disconnectAccount(
   tenant: Tenant,
   accountId: string,
 ): Promise<DisconnectResult> {
-  if (!servedByV2(tenant)) throw serverFailure("Магазин обслуживает прежняя платформа");
+  if (!servedHere(tenant)) throw serverFailure("Магазин обслуживает прежняя платформа");
   const z = tenant.settings.zernio;
   const id = accountId.trim();
   const inSnapshot = (z?.accounts ?? []).some((a) => a.id === id);

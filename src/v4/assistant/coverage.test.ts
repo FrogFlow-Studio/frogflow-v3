@@ -18,10 +18,12 @@ const COVERED: Record<string, string> = {
   v4CreatePromoFn: "create_promo",
   v4TogglePromoFn: "set_promo_active",
   v4TrackFn: "send_tracking",
+  v4CourierFn: "hand_to_courier",
   v4TodayFn: "shop_brief",
   v4AdvanceFn: "advance_order",
   v4BulkAdvanceFn: "advance_order",
   v4SaveProductFn: "add_product",
+  v4PublishProductFn: "publish_product",
   v4CaseActionFn: "case_action",
   v4ReplyFn: "reply_case",
   v4QuickRepliesFn: "list_quick_replies",
@@ -92,10 +94,57 @@ const COVERED: Record<string, string> = {
   v4VariantsFn: "list_variants",
   v4SaveVariantFn: "save_variant",
   v4SetVariantActiveFn: "set_variant_active",
+  v4PointsFn: "get_points_settings",
+  v4SavePointsFn: "set_points_rates",
+  v4ProductBundleFn: "product_bundle",
+  v4SetProductBundleFn: "set_product_bundle",
+  // Срок читает list_products/помощник из ответа set_renew_days; отдельного чтения ему не нужно.
+  v4RenewDaysFn: "product_renew_days",
+  v4SetRenewDaysFn: "set_renew_days",
+  v4ReviewsFn: "list_reviews",
+  v4SaveReviewAskDaysFn: "set_review_ask_days",
+  v4WinbackFn: "get_winback",
+  v4SaveWinbackFn: "set_winback",
+  v4BirthdayFn: "get_birthday",
+  v4SaveBirthdayFn: "set_birthday",
+  v4SimilarFn: "get_similar",
+  v4SaveSimilarFn: "set_similar",
+  v4ProductQuizFn: "get_quiz",
+  v4SaveProductQuizFn: "set_quiz",
+  v4TicketsFn: "list_tickets",
+  v4TicketHistoryFn: "ticket_history",
+  v4UpdateTicketFn: "update_ticket",
+  v4PipelineFn: "pipeline_board",
+  v4SaveLeadFn: "save_lead",
+  v4MoveLeadFn: "move_lead",
+  v4LimitedOffersFn: "list_limited_offers",
+  v4SaveLimitedOfferFn: "start_limited_offer",
+  v4StopLimitedOfferFn: "stop_limited_offer",
+  v4AnnounceLimitedOfferFn: "announce_limited_offer",
+  v4SetTicketOverdueFn: "set_ticket_overdue_hours",
+  v4CrmFn: "get_crm_hook",
+  v4SaveCrmFn: "set_crm_hook",
+  v4RetryCrmFn: "retry_crm_event",
+  v4OrderLegalFn: "get_order_buyer_legal",
+  v4SaveOrderLegalFn: "save_order_buyer_legal",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
 const PENDING = new Set<string>([
+  // Каталог файлом и из Google Таблицы (152): файл выбирается в браузере, таблица —
+  // предпросмотр и галочки продавца; помощнику в чат передать нечего.
+  "v4ImportCatalogFn",
+  "v4CatalogSheetFn",
+  "v4PreviewCatalogSheetFn",
+  "v4SaveCatalogSheetFn",
+  "v4DisconnectCatalogSheetFn",
+  // Разделы каталога (153): помощник заведёт их позже, вместе с карточкой товара.
+  "v4CategoriesFn",
+  "v4SaveCategoryFn",
+  "v4DeleteCategoryFn",
+  "v4SetCategoryProductsFn",
+  // День рождения покупателя (143): помощник ставит его позже, вместе с карточкой покупателя.
+  "v4SetBuyerBirthdayFn",
   // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —
   // помощнику нечего передать в чат.
   "v4ProductFilesFn",
@@ -105,6 +154,18 @@ const PENDING = new Set<string>([
   "v4SetProductPhotosFn",
   // Файл чека (14.7): ссылка на 10 минут открывается в браузере продавца — в чат её не передать.
   "v4ReceiptLinkFn",
+  // «Проверить вебхук» (128): запрос с сервера на адрес продавца прямо сейчас — проверка
+  // для того, кто настраивает CRM у себя; помощник видит итог в журнале (get_crm_hook).
+  "v4TestCrmFn",
+  // PDF счёта и акта (136): файл скачивается в браузере продавца — в чат его не передать.
+  "v4OrderDocFn",
+  // Примеры ниши (137): набор из шаблонов v3 кладёт кнопка пустого каталога.
+  "v4ApplyStarterFn",
+  // Фото упаковки (138): снимок загружается из браузера в хранилище.
+  "v4OrderPhotoFn",
+  // Видео-кружок товара (139): файл загружается из браузера.
+  "v4ProductCircleFn",
+  "v4SetProductCircleFn",
 ]);
 
 /** Сам помощник — не функция панели, которую надо ему отдавать. */

@@ -80,7 +80,8 @@ export const saveDirectBotSettingsFn = createServerFn({ method: "POST" })
  * Zernio не отменяет сохранение — продавцу говорим, крон повторит.
  */
 export const iceBreakersFn = createServerFn({ method: "GET" }).handler(async () => {
-  const ctx = await admin();
+  // Общая с v4 (этап 5): подсказки ставит тот же крон, нажатие разбирает v4.
+  const ctx = await adminV4();
   const { loadIceBreakers } = await import("@/core/instagram/ice-breakers");
   return loadIceBreakers(ctx);
 });
@@ -103,7 +104,7 @@ export const saveIceBreakersFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await adminLevel();
+    const ctx = await adminLevelV4();
     const { saveIceBreakers } = await import("@/core/instagram/ice-breakers");
     await saveIceBreakers(ctx, data);
     const { refreshIceBreakers } = await import("@/channels/zernio/ice-breakers.server");

@@ -228,3 +228,275 @@ describe("вторая опись переноса", () => {
     expect(spring!.expires_at!.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 });
+
+describe("проценты баллов v3 (121)", () => {
+  const empty = (): ShopSnapshot => ({
+    openOrders: [],
+    stock: [],
+    discounts: [],
+    promos: [],
+    students: [],
+    courses: [],
+    vip: [],
+    broadcasts: [],
+    cabinetFiles: [],
+    deliveryZones: [],
+  });
+  const rates = async () =>
+    (
+      await pg.query<{ earn: string; redeem: string }>(
+        "select points_earn_pct::text earn, points_redeem_pct::text redeem from v4.shops where bot_id = $1",
+        [A],
+      )
+    ).rows[0]!;
+
+  it("есть в описи — переносятся; нет — проценты v4 не трогаются", async () => {
+    await applyShopCarry(svc(), A, { ...empty(), points: { earnPct: 7, redeemPct: 40 } });
+    expect(await rates()).toEqual({ earn: "7.00", redeem: "40.00" });
+    await applyShopCarry(svc(), A, empty());
+    expect(await rates()).toEqual({ earn: "7.00", redeem: "40.00" });
+  });
+});
+
+describe("составы наборов v3 (122)", () => {
+  it("переносятся; составляющей нет в v4 — в «проверить», остальное не мешает", async () => {
+    const mk = async (title: string) => {
+      const r = await saveProduct(svc(), { botId: A, title, kind: "file", priceMinor: 1000 });
+      if (!r.ok) throw new Error(r.code);
+      return r.value;
+    };
+    const kit = await mk("Набор");
+    const part = await mk("Свеча");
+    const lost = await mk("Набор без составляющей");
+    const r = await applyShopCarry(svc(), A, {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+      bundles: [
+        { productId: kit, parts: [{ productId: part, qty: 2 }] },
+        { productId: lost, parts: [{ productId: "00000000-0000-4000-8000-000000000000", qty: 1 }] },
+      ],
+    });
+    const parts = await pg.query<{ qty: number }>(
+      "select bi.qty from v4.bundles b join v4.bundle_items bi on bi.bundle_id = b.id where b.product_id = $1",
+      [kit],
+    );
+    expect(parts.rows.map((x) => x.qty)).toEqual([2]);
+    expect(r.checks.find((c) => c.area === "bundles")?.item).toBe(lost);
+  });
+});
+
+describe("заявки воронки v3 (131)", () => {
+  it("переносятся с покупателем из того же канала; повтор и пустая — не переносятся", async () => {
+    const buyer = await touchBuyer(svc(), {
+      botId: A,
+      channel: "telegram",
+      externalId: "777131",
+      country: "KZ",
+    });
+    const base = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const lead = {
+      channel: "telegram" as const,
+      externalId: "777131",
+      stage: "in_progress",
+      name: "Айгерим",
+      contact: "@aigerim",
+      amountMinor: 1_200_000,
+      currency: "KZT",
+      note: "Хочет набор",
+      owner: "manager1",
+      createdAt: "2026-12-01T10:00:00.000Z",
+      closedAt: null,
+    };
+    const empty = { ...lead, channel: null, externalId: null, name: "", contact: "" };
+    const r = await applyShopCarry(svc(), A, { ...base, leads: [lead, empty] });
+    expect(r.checks.find((c) => c.area === "leads")?.item).toBe("1");
+    const rows = await pg.query<{ buyer_id: string; stage: string; amount_minor: number }>(
+      "select buyer_id, stage, amount_minor from v4.leads where bot_id = $1 and source = 'migration'",
+      [A],
+    );
+    expect(rows.rows).toEqual([{ buyer_id: buyer, stage: "in_progress", amount_minor: 1200000 }]);
+    const again = await applyShopCarry(svc(), A, { ...base, leads: [lead] });
+    expect(again.checks.find((c) => c.area === "leads")?.item).toBe("1");
+  });
+});
+
+describe("ограниченные предложения v3 (132)", () => {
+  it("акция на товар переносится процентом; на категорию — в «проверить»", async () => {
+    const p = await saveProduct(svc(), {
+      botId: A,
+      title: "Акционный",
+      kind: "file",
+      priceMinor: 100_000,
+    });
+    if (!p.ok) throw new Error(p.code);
+    const ends = new Date(Date.now() + 86_400_000).toISOString();
+    const r = await applyShopCarry(svc(), A, {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+      offers: [
+        {
+          id: "o1",
+          productId: p.value,
+          categoryId: null,
+          percent: 15,
+          startsAt: new Date().toISOString(),
+          endsAt: ends,
+          limit: 5,
+          title: null,
+        },
+        {
+          id: "o2",
+          productId: "",
+          categoryId: "c1",
+          percent: 10,
+          startsAt: new Date().toISOString(),
+          endsAt: ends,
+          limit: null,
+          title: null,
+        },
+      ],
+    });
+    expect(r.checks.find((c) => c.area === "offers")?.item).toBe("1");
+    const price = await pg.query<{ p: number }>("select v4.price_minor($1, $2, 'KZT') p", [
+      A,
+      p.value,
+    ]);
+    expect(Number(price.rows[0]!.p)).toBe(85_000);
+  });
+});
+
+describe("«Не напоминать» о подписке v3 (147)", () => {
+  it("отказ переносится один раз; чужой покупатель и неизвестный товар — в проверку", async () => {
+    const buyer = await touchBuyer(svc(), {
+      botId: A,
+      channel: "telegram",
+      externalId: "147147",
+      country: "KZ",
+    });
+    const p = await pg.query<{ id: string }>(
+      "select v4.save_product(p_bot_id => $1, p_title => 'Подписка 147', p_kind => 'file', p_price_minor => 1000) id",
+      [A],
+    );
+    const productId = p.rows[0]!.id;
+    const base: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const snap: ShopSnapshot = {
+      ...base,
+      renewOff: [
+        { channel: "telegram", externalId: "147147", productId },
+        { channel: "telegram", externalId: "nobody147", productId },
+        {
+          channel: "telegram",
+          externalId: "147147",
+          productId: "00000000-0000-4000-8000-000000000147",
+        },
+      ],
+    };
+    const r = await applyShopCarry(svc(), A, snap);
+    expect(r.checks.find((c) => c.area === "renewals" && c.item === "2")).toBeTruthy();
+    await applyShopCarry(svc(), A, snap);
+    const rows = await pg.query<{ buyer_id: string; product_id: string }>(
+      "select buyer_id, product_id from v4.renew_off where bot_id = $1",
+      [A],
+    );
+    expect(rows.rows).toEqual([{ buyer_id: buyer, product_id: productId }]);
+  });
+});
+
+describe("дни рождения v3 (143)", () => {
+  it("настройка и дни покупателей переносятся; уже заданный день и чужой покупатель — нет", async () => {
+    const known = await touchBuyer(svc(), {
+      botId: A,
+      channel: "instagram",
+      externalId: "ig143",
+      country: "KZ",
+    });
+    const set = await touchBuyer(svc(), {
+      botId: A,
+      channel: "telegram",
+      externalId: "143143",
+      country: "KZ",
+    });
+    await pg.query("update v4.buyers set birthday = '01-01' where id = $1", [set]);
+    const base: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const r = await applyShopCarry(svc(), A, {
+      ...base,
+      birthdayGreeting: { enabled: true, text: "{name}, с праздником!", promo: "BD" },
+      similar: { enabled: true, days: 10, text: "{name}, ещё пригодится:" },
+      birthdays: [
+        { channel: "instagram", externalId: "ig143", day: "05-20" },
+        { channel: "telegram", externalId: "143143", day: "06-06" },
+        { channel: "telegram", externalId: "nobody", day: "07-07" },
+      ],
+    });
+    expect(r.checks.find((c) => c.area === "birthdays")?.item).toBe("2");
+    const rows = await pg.query<{ id: string; birthday: string }>(
+      "select id, birthday from v4.buyers where id = any($1::uuid[]) order by birthday",
+      [[known, set]],
+    );
+    expect(rows.rows).toEqual([
+      { id: set, birthday: "01-01" },
+      { id: known, birthday: "05-20" },
+    ]);
+    const g = await pg.query<{ enabled: boolean; promo: string }>(
+      "select enabled, promo from v4.birthday_greeting where bot_id = $1",
+      [A],
+    );
+    expect(g.rows).toEqual([{ enabled: true, promo: "BD" }]);
+    // «Похожие материалы» (145) — настройка целиком, со включением.
+    const sm = await pg.query<{ enabled: boolean; days: number; text: string }>(
+      "select enabled, days, text from v4.similar_materials where bot_id = $1",
+      [A],
+    );
+    expect(sm.rows).toEqual([{ enabled: true, days: 10, text: "{name}, ещё пригодится:" }]);
+    expect(r.checks.find((c) => c.area === "similar")).toBeUndefined();
+  });
+});

@@ -1,5 +1,5 @@
 import { availableModules } from "@/core/modules/registry";
-import { servedByV2 } from "./directory";
+import { servedHere } from "./directory";
 import type { Tenant } from "./types";
 
 /**
@@ -19,14 +19,18 @@ export function multiBotOn(t: Pick<Tenant, "modules">): boolean {
   return availableModules(t.modules).multi_bot;
 }
 
-/** Магазин, в котором сейчас можно работать из группы: на v2, не в архиве, с модулем. */
+/**
+ * Магазин, в котором сейчас можно работать из группы: этот деплой его обслуживает
+ * (v3 — `"v2"` или v4 — `"v4"`, этап 9.10), не в архиве, с модулем. Группа может
+ * быть смешанной: магазин переезжает на v4 отдельно, а вход у продавца один.
+ */
 function usable(t: Tenant): boolean {
-  return !t.archived && servedByV2(t) && multiBotOn(t);
+  return !t.archived && servedHere(t) && multiBotOn(t);
 }
 
 /**
  * Можно ли из магазина `home` (где лежит логин продавца) работать в `target`.
- * Оба в одной непустой группе, у обоих действует модуль, target — на v2.
+ * Оба в одной непустой группе, у обоих действует модуль, оба на v3 или v4.
  */
 export function canSwitchShop(home: Tenant, target: Tenant): boolean {
   if (home.id === target.id) return true;

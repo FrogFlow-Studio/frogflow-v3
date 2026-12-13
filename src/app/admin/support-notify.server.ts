@@ -4,7 +4,7 @@ import { serviceDb } from "@/core/db/client.server";
 import { deliverToEach } from "@/core/notify/deliver";
 import { adminRecipients } from "@/core/notify/recipients";
 import { operatorAlertHtml, sellerReplyText } from "@/core/support/notice-text";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { requireTenant, tenantContext } from "@/core/tenant/resolve.server";
 import { serverFailure } from "@/lib/server-failure";
 
@@ -60,7 +60,7 @@ export async function notifySeller(
   body: string,
 ): Promise<NoticeResult> {
   const tenant = await requireTenant({ by: "id", value: botId });
-  if (tenant.archived || !servedByV2(tenant)) return "skipped";
+  if (tenant.archived || !servedHere(tenant)) return "skipped";
   const ctx = tenantContext(tenant);
   const ids = tenant.telegramTokenEnc ? await adminRecipients(ctx) : [];
   if (ids.length === 0) return "no_telegram";

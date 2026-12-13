@@ -25,7 +25,12 @@ export const Route = createFileRoute("/api/cron/$job")({
         const preview = previewWebhookResponse();
         if (preview) return preview;
         const { tenantDirectory } = await import("@/core/tenant/resolve.server");
-        const tenants = (await tenantDirectory(true)).filter((t) => t.settings.served_by === "v2");
+        const { servedHere } = await import("@/core/tenant/directory");
+        const directory = await tenantDirectory(true);
+        const tenants = directory.filter((t) => t.settings.served_by === "v2");
+        // Работы платформы (вебхук и аватар бота, тариф, сводка оператору) нужны и
+        // магазину v4: пары у v4 нет, это тот же бот и тот же тариф (v4/jobs/cron-parity).
+        const here = directory.filter(servedHere);
         const results: Record<string, unknown> = {};
         const startedAt = Date.now();
         const { recordCronRun, summarizeResults, readCronResume } =
@@ -34,7 +39,7 @@ export const Route = createFileRoute("/api/cron/$job")({
         // функции, следующий запуск продолжает с первого пропущенного (lib/cron-budget).
         const budget = cronBudget(startedAt);
         const resumeFrom = await readCronResume(params.job).catch(() => null);
-        const ordered = inTurn(tenants, resumeFrom);
+        const ordered = inTurn(params.job === "ensure-webhook" ? here : tenants, resumeFrom);
         const skipped = new Set<string>();
         let resume: string | null = null;
         const finish = async (ok: boolean, error: string | null) => {
@@ -108,9 +113,11 @@ export const Route = createFileRoute("/api/cron/$job")({
                   results[`${t.id}:avatar`] = await tenantFailure(t.id, e);
                 }
               });
-              // Быстрые вопросы Instagram: только клиентам v2 и только когда набор сменился.
+              // Быстрые вопросы Instagram: клиентам v2 и v4, только когда набор сменился.
               const { ensureIceBreakers } = await import("@/channels/zernio/ice-breakers.server");
               await eachWithin(ordered, budget, skipped, async (t) => {
+                // Нажатие у v4 разбирает v4 (shop-hook legacyPayload, cron-parity ice_breakers).
+                if (!servedHere(t)) return;
                 if (!t.settings.zernio?.accounts?.length) return;
                 try {
                   const r = await ensureIceBreakers(t);
@@ -381,7 +388,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   run: async () => {
                     const { syncZernioAccountsFor } =
                       await import("@/channels/zernio/health.server");
-                    results.zernio = await syncZernioAccountsFor(tenants);
+                    results.zernio = await syncZernioAccountsFor(here);
                   },
                 },
                 {
@@ -390,9 +397,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   id: "channelGuard",
                   run: async () => {
                     const { tenantDirectory } = await import("@/core/tenant/resolve.server");
-                    const fresh = (await tenantDirectory(true)).filter(
-                      (t) => t.settings.served_by === "v2",
-                    );
+                    const fresh = (await tenantDirectory(true)).filter(servedHere);
                     const inUse = fresh.some((t) => t.settings.zernio?.accounts?.length);
                     const { v2WebhookStatus } = await import("@/channels/zernio/connect.server");
                     const hook = inUse ? await v2WebhookStatus().catch(() => null) : null;
@@ -476,7 +481,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   id: "morning",
                   run: async () => {
                     const { runMorningBrief } = await import("@/app/operator/morning-brief.server");
-                    results.morning = await runMorningBrief(tenants);
+                    results.morning = await runMorningBrief(here);
                   },
                 },
               ];
@@ -492,27 +497,32 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Пробный период: одно напоминание за 3 дня и одно в последний день.
               try {
                 const { remindTrials } = await import("@/app/operator/trial-remind.server");
-                results.trials = await remindTrials(tenants);
+                results.trials = await remindTrials(here);
               } catch (e) {
                 results.trials = await tenantFailure("trial", e);
               }
               // Платящим: напоминание за 7, 3 и 1 день и в день окончания (воронка продлений).
               try {
                 const { runRenewals } = await import("@/app/operator/renewals.server");
-                results.renewals = await runRenewals(tenants);
+                results.renewals = await runRenewals(here);
               } catch (e) {
                 results.renewals = await tenantFailure("renewals", e);
               }
               // Раз в сутки — каталоги из Google Таблиц (отдельный крон не заводим:
               // функция на Vercel одна). Не скачалась или закрыта — каталог не
               // трогаем, продавцу одно сообщение.
+              // Магазин v4 — та же таблица с записью в каталог v4 (152).
               const { runSheetSync } = await import("@/core/catalog/sheet.server");
               const { tenantContext } = await import("@/core/tenant/resolve.server");
               const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
+              const { servedByV4: isV4 } = await import("@/core/tenant/directory");
               await eachWithin(ordered, budget, skipped, async (t) => {
                 try {
                   const ctx = tenantContext(t);
-                  const r = await runSheetSync(ctx, "nightly");
+                  const engine = isV4(t)
+                    ? (await import("@/app/admin/v4-import.server")).V4_SHEET_ENGINE
+                    : undefined;
+                  const r = await runSheetSync(ctx, "nightly", undefined, engine);
                   if (!r) return;
                   if (r.notify) await notifyAdminsHtml(ctx, r.notify, { kind: "system" });
                   results[`${t.id}:sheet`] = r.run.ok ? { ok: true } : r.run;
@@ -527,9 +537,22 @@ export const Route = createFileRoute("/api/cron/$job")({
               // Один проход на всех клиентов: журналы, переписка, попытки входа.
               const { runRetention } = await import("@/core/retention/retention");
               results.retention = await runRetention();
+              // Очереди v4 (входящие и их заявки) — только когда магазины v4 есть:
+              // без них схема v4 может быть не открыта (v4/jobs/retention).
+              const { servedByV4 } = await import("@/core/tenant/directory");
+              if (here.some(servedByV4)) {
+                try {
+                  const { pruneV4Queues } = await import("@/v4/jobs/retention");
+                  const { postgrestV4Db } = await import("@/v4/core/db");
+                  const { serviceDb } = await import("@/core/db/client.server");
+                  results.v4Queues = await pruneV4Queues(postgrestV4Db(serviceDb()));
+                } catch (e) {
+                  results.v4Queues = await tenantFailure("v4", e);
+                }
+              }
               // Удаление магазина по запросу владельца: холд 30 дней истёк — архив и файлы.
               const { finalizeDueDeletions } = await import("@/app/admin/deletion.server");
-              results.deletion = await finalizeDueDeletions(tenants);
+              results.deletion = await finalizeDueDeletions(here);
               break;
             }
             case "leads": {

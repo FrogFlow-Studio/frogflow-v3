@@ -1,3 +1,16 @@
+import { setPointsRates } from "../core/points";
+import { setProductBundle } from "../core/bundle-product";
+import { setRenewDays } from "../core/renewals";
+import { setReviewAskDays } from "../core/reviews";
+import { setWinback, type WinbackConfig } from "../core/winback";
+import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
+import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
+import { setQuiz } from "../core/quiz";
+import { setOverdueHours } from "../core/tickets";
+import { setCrmHook } from "../core/crm";
+import { saveLimitedOffer } from "../core/limited-offers";
+import { setPaymentMode, type PaymentMode } from "../core/deposit";
+import type { Quiz } from "@/core/quiz/pure";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -22,6 +35,19 @@ export const CARRY_AREAS = [
   "broadcasts",
   "cabinet",
   "delivery",
+  "bundles",
+  "renewals",
+  "marketing_off",
+  "reviews",
+  "winback",
+  "birthdays",
+  "similar",
+  "quiz",
+  "tickets",
+  "crm",
+  "leads",
+  "offers",
+  "payment_mode",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -44,9 +70,94 @@ export type ShopSnapshot = {
   courses: CourseCarry[];
   vip: { chatId: string; count: number }[];
   broadcasts: { id: string }[];
-  /** delivery_zones v3 (включённые): в v4 зон доставки нет — только в отчёт. */
+  /** delivery_zones v3 (включённые): v4 читает их из общих настроек (119, 141) — в отчёт для сверки цен. */
   deliveryZones: { name: string; price: number }[];
   cabinetFiles: { id: string }[];
+  /**
+   * Проценты баллов v3 (loyalty_earn_percent, loyalty_max_redeem_percent) — только
+   * у магазина с модулем лояльности; нет поля — проценты v4 не трогаются (121).
+   */
+  points?: { earnPct: number; redeemPct: number };
+  /**
+   * Составы наборов v3 (app_settings bundle:<товар>): составляющая — вариант, если
+   * он выбран, иначе товар (id в v4 те же, 107). Нет поля — наборы не трогаются (122).
+   */
+  bundles?: { productId: string; parts: { productId: string; qty: number }[] }[];
+  /** Товары-подписки v3 (product_subscription:<товар>): срок в днях (123). */
+  renewals?: { productId: string; days: number }[];
+  /** Оценки v3 (product_reviews): покупатель по Telegram id, без перезаписи новых (124). */
+  reviews?: {
+    telegramId: number;
+    productId: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+  }[];
+  /** Через сколько дней после выдачи просить оценку (v3 settings.review_ask_days). */
+  reviewAskDays?: number;
+  /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
+  paymentMode?: { mode: PaymentMode; percent: number };
+  /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
+  winback?: WinbackConfig;
+  /** «Похожие материалы» v3 (app_settings similar_materials), со включением (145). */
+  similar?: SimilarMaterials;
+  /** Поздравление с днём рождения v3 (app_settings birthday_greeting), со включением (143). */
+  birthdayGreeting?: BirthdayGreeting;
+  /** Дни рождения покупателей v3 (bot_users.state.birthday, «MM-DD») по каналу и id (143). */
+  birthdays?: { channel: "telegram" | "instagram" | "whatsapp"; externalId: string; day: string }[];
+  /** Отказы v3 от напоминаний о подписке (bot_users.state.sub_off) по каналу и id (147). */
+  renewOff?: {
+    channel: "telegram" | "instagram" | "whatsapp";
+    externalId: string;
+    productId: string;
+  }[];
+  /** Отписавшиеся от рекламы в v3 (bot_users.opt_out) по каналу и id (149). */
+  marketingOff?: { channel: "telegram" | "instagram" | "whatsapp"; externalId: string }[];
+  /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
+  quiz?: Quiz;
+  /**
+   * Обращения v3 (127): счётчик номеров (helpdesk_seq), срок напоминания и открытые
+   * обращения. Номера сохраняются; IG/WhatsApp-обращения (нет Telegram id) — в проверку.
+   */
+  /** Вебхук CRM v3 (app_settings crm_webhook): адрес, секрет, события (128). */
+  crm?: { url: string; secret: string; events: readonly string[] };
+  /** Ограниченные предложения v3 (app_settings limited_offers, 132): действующие и будущие. */
+  offers?: {
+    id: string;
+    productId: string;
+    categoryId: string | null;
+    percent: number;
+    startsAt: string;
+    endsAt: string;
+    limit: number | null;
+    title: string | null;
+  }[];
+  /** Заявки воронки v3 (app_settings crm:lead:<id>, 131): покупатель по каналу, если он уже в v4. */
+  leads?: {
+    channel: "telegram" | "instagram" | "whatsapp" | "web" | null;
+    externalId: string | null;
+    stage: string;
+    name: string;
+    contact: string;
+    amountMinor: number | null;
+    currency: string | null;
+    note: string | null;
+    owner: string | null;
+    createdAt: string;
+    closedAt: string | null;
+  }[];
+  tickets?: {
+    seq: number;
+    overdueHours: number;
+    open: {
+      no: number;
+      telegramId: number | null;
+      subject: string;
+      status: "open" | "waiting";
+      assignee: string | null;
+      createdAt: string;
+    }[];
+  };
 };
 
 export type V3Promo = {
@@ -81,7 +192,8 @@ const REASON = {
   discounts: "скидка не стала ценой v4",
   broadcasts: "история не ставится в очередь повторно",
   cabinet: "файл остаётся в хранилище v3",
-  delivery: "в v4 нет зон доставки: цену доставки продавец называет покупателю сам",
+  delivery:
+    "зона и порог бесплатной доставки остаются в настройках магазина: v4 берёт их оттуда и прибавляет цену к заказу — проверить цену",
 } as const;
 
 function linesOf(
@@ -201,6 +313,294 @@ export async function applyShopCarry(
   const checks: CarryLine[] = [];
   let carried = 0;
   for (const line of planShopCarry(s, now)) if (line.action === "check") checks.push(line);
+
+  for (const b of s.bundles ?? []) {
+    const r = await setProductBundle(db, {
+      botId,
+      productId: b.productId,
+      parts: b.parts,
+      by: "transfer",
+    });
+    if (r.ok) carried += 1;
+    else
+      checks.push({
+        area: "bundles",
+        action: "check",
+        item: b.productId,
+        reason:
+          r.code === "not_found"
+            ? "набор или составляющая не перенесены в каталог v4 — состав не задан"
+            : r.code === "nested"
+              ? "в составе другой набор — в v4 так нельзя, состав не задан"
+              : "состав не принят v4",
+      });
+  }
+
+  for (const r of s.renewals ?? []) {
+    const done = await setRenewDays(db, { botId, productId: r.productId, days: r.days });
+    if (done.ok) carried += 1;
+    else
+      checks.push({
+        area: "renewals",
+        action: "check",
+        item: r.productId,
+        reason: "товар-подписка не перенесена в каталог v4 — срок не задан",
+      });
+  }
+
+  // «Не напоминать» v3 (147): покупатель и товар уже перенесены; кого нет — одной строкой.
+  if (s.renewOff?.length) {
+    let missed = 0;
+    for (const o of s.renewOff) {
+      const r = await db.call("carry_renew_off", {
+        p_bot_id: botId,
+        p_channel: o.channel,
+        p_external_id: o.externalId,
+        p_product_id: o.productId,
+      });
+      if (r[0]?.carry_renew_off === true) carried += 1;
+      else missed += 1;
+    }
+    if (missed > 0)
+      checks.push({
+        area: "renewals",
+        action: "check",
+        item: String(missed),
+        reason: "отказы «не напоминать» без перенесённого покупателя или товара — не перенесены",
+      });
+  }
+
+  // Отписка от рекламы v3 (149): кого нет в v4 — одной строкой.
+  if (s.marketingOff?.length) {
+    let missed = 0;
+    for (const o of s.marketingOff) {
+      const r = await db.call("carry_marketing_off", {
+        p_bot_id: botId,
+        p_channel: o.channel,
+        p_external_id: o.externalId,
+      });
+      if (r[0]?.carry_marketing_off === true) carried += 1;
+      else missed += 1;
+    }
+    if (missed > 0)
+      checks.push({
+        area: "marketing_off",
+        action: "check",
+        item: String(missed),
+        reason: "отписавшиеся от рассылок без перенесённого покупателя — отписка не перенесена",
+      });
+  }
+
+  // Оценки v3 (124): покупатель уже перенесён (107) по Telegram id; кого нет — одной строкой.
+  let reviewsMissed = 0;
+  for (const r of s.reviews ?? []) {
+    const done = await db.call("carry_review", {
+      p_bot_id: botId,
+      p_telegram_id: r.telegramId,
+      p_product_id: r.productId,
+      p_rating: r.rating,
+      p_comment: r.comment,
+      p_created_at: r.createdAt,
+    });
+    if (done[0]?.carry_review === true) carried += 1;
+    else reviewsMissed += 1;
+  }
+  if (reviewsMissed > 0)
+    checks.push({
+      area: "reviews",
+      action: "check",
+      item: String(reviewsMissed),
+      reason:
+        "оценки без перенесённого покупателя или товара, либо уже оценённые в v4 — не перенесены",
+    });
+  if (s.reviewAskDays !== undefined) {
+    const d = await setReviewAskDays(db, { botId, days: s.reviewAskDays });
+    if (d.ok) carried += 1;
+  }
+  if (s.paymentMode) {
+    const pm = await setPaymentMode(db, { botId, ...s.paymentMode });
+    if (pm.ok) carried += 1;
+    else
+      checks.push({
+        area: "payment_mode",
+        action: "check",
+        item: s.paymentMode.mode,
+        reason: "правило оплаты (задаток или при получении) не записано — проверьте настройку",
+      });
+  }
+
+  if (s.winback) {
+    const w = await setWinback(db, botId, s.winback);
+    if (w.ok) carried += 1;
+    else
+      checks.push({
+        area: "winback",
+        action: "check",
+        item: "winback",
+        reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
+      });
+  }
+
+  if (s.similar?.text.trim()) {
+    const g = await setSimilarMaterials(db, botId, s.similar);
+    if (g.ok) carried += 1;
+    else
+      checks.push({
+        area: "similar",
+        action: "check",
+        item: "similar_materials",
+        reason: "«Похожие материалы» v3 не приняты v4 — задайте на странице «Покупатели»",
+      });
+  }
+
+  if (s.birthdayGreeting?.text.trim()) {
+    const g = await setBirthdayGreeting(db, botId, s.birthdayGreeting);
+    if (g.ok) carried += 1;
+    else
+      checks.push({
+        area: "birthdays",
+        action: "check",
+        item: "birthday_greeting",
+        reason: "поздравление v3 не принято v4 — задайте на странице «Покупатели»",
+      });
+  }
+  if (s.birthdays?.length) {
+    let missed = 0;
+    for (const b of s.birthdays) {
+      const r = await db.call("carry_birthday", {
+        p_bot_id: botId,
+        p_channel: b.channel,
+        p_external_id: b.externalId,
+        p_day: b.day,
+      });
+      if (r[0]?.carry_birthday === true) carried += 1;
+      else missed += 1;
+    }
+    if (missed > 0)
+      checks.push({
+        area: "birthdays",
+        action: "check",
+        item: String(missed),
+        reason: "дни рождения без перенесённого покупателя или уже заданные в v4 — не перенесены",
+      });
+  }
+
+  if (s.crm) {
+    const h = await setCrmHook(db, botId, {
+      url: s.crm.url,
+      secret: s.crm.secret,
+      events: s.crm.events,
+    });
+    if (h.ok) carried += 1;
+    else
+      checks.push({
+        area: "crm",
+        action: "check",
+        item: "crm",
+        reason: "адрес вебхука v3 не принят v4 — задайте в «Настройках»",
+      });
+  }
+
+  if (s.offers) {
+    let offersMissed = 0;
+    for (const o of s.offers) {
+      // На категорию в v4 акций нет; «новая цена» v3 переходит своим процентом (он хранится рядом).
+      const r = o.categoryId
+        ? null
+        : await saveLimitedOffer(db, {
+            botId,
+            productId: o.productId,
+            percent: o.percent,
+            startsAt: o.startsAt,
+            endsAt: o.endsAt,
+            limit: o.limit,
+            title: o.title,
+            by: "migration",
+          });
+      if (r?.ok) carried += 1;
+      else offersMissed += 1;
+    }
+    if (offersMissed > 0)
+      checks.push({
+        area: "offers",
+        action: "check",
+        item: String(offersMissed),
+        reason:
+          "акции v3 на категорию, на товар не из v4 или уже закончившиеся — не перенесены; заведите в «Промокодах»",
+      });
+  }
+
+  if (s.leads) {
+    let leadsMissed = 0;
+    for (const l of s.leads) {
+      const done = await db.call("carry_lead", {
+        p_bot_id: botId,
+        p_channel: l.channel,
+        p_external_id: l.externalId,
+        p_stage: l.stage,
+        p_name: l.name,
+        p_contact: l.contact,
+        p_source: "migration",
+        p_amount_minor: l.amountMinor,
+        p_currency: l.currency,
+        p_note: l.note,
+        p_owner: l.owner,
+        p_created_at: l.createdAt,
+        p_closed_at: l.closedAt,
+      });
+      if (done[0]?.carry_lead === true) carried += 1;
+      else leadsMissed += 1;
+    }
+    if (leadsMissed > 0)
+      checks.push({
+        area: "leads",
+        action: "check",
+        item: String(leadsMissed),
+        reason:
+          "заявки воронки v3 без имени и контакта, с открытой заявкой того же покупателя или уже перенесённые — не перенесены",
+      });
+  }
+
+  if (s.tickets) {
+    await db.call("carry_ticket_seq", { p_bot_id: botId, p_seq: s.tickets.seq });
+    const h = await setOverdueHours(db, botId, s.tickets.overdueHours);
+    if (h.ok) carried += 1;
+    let ticketsMissed = 0;
+    for (const t of s.tickets.open) {
+      const done =
+        t.telegramId == null
+          ? []
+          : await db.call("carry_ticket", {
+              p_bot_id: botId,
+              p_telegram_id: t.telegramId,
+              p_no: t.no,
+              p_subject: t.subject,
+              p_status: t.status,
+              p_assignee: t.assignee,
+              p_created_at: t.createdAt,
+            });
+      if (done[0]?.carry_ticket === true) carried += 1;
+      else ticketsMissed += 1;
+    }
+    if (ticketsMissed > 0)
+      checks.push({
+        area: "tickets",
+        action: "check",
+        item: String(ticketsMissed),
+        reason:
+          "открытые обращения не из Telegram или без перенесённого покупателя — не перенесены, номера не повторятся",
+      });
+  }
+
+  if (s.quiz && s.quiz.questions.length > 0) {
+    await setQuiz(db, botId, s.quiz);
+    carried += 1;
+  }
+
+  if (s.points) {
+    await setPointsRates(db, { botId, ...s.points });
+    carried += 1;
+  }
 
   for (const p of s.promos) {
     if (promoSkip(p, now) !== null) continue;

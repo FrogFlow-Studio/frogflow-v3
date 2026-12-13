@@ -108,10 +108,10 @@ export const tgLogoutFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ slug }).parse(d))
   .handler(async ({ data }) => {
     const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
-    const { servedByV2 } = await import("@/core/tenant/directory");
+    const { servedHere } = await import("@/core/tenant/directory");
     const t = await resolveTenant({ by: "slug", value: data.slug });
-    // Выйти можно и после того, как продавец выключил вход; клиента v1 не трогаем.
-    if (!t || !servedByV2(t)) return { ok: true };
+    // Выйти можно и после того, как продавец выключил вход; клиента v1 не трогаем, магазин v4 — да.
+    if (!t || !servedHere(t)) return { ok: true };
     const { endBuyerSession } = await import("./tg-login.server");
     endBuyerSession(tenantContext(t));
     return { ok: true };
@@ -151,8 +151,8 @@ export const webMyRewardsFn = createServerFn({ method: "POST" })
     const { takeWeb } = await import("@/core/storefront/checkout-guard");
     if (!(await takeWeb(ctx, "myOrders", String(tgId))))
       throw shownError((await shopT(ctx))("error.tooManyRequests"));
-    const { myRewards } = await import("@/core/storefront/my-rewards");
-    return myRewards(ctx, tgId);
+    const { buyerRewards } = await import("./buyer-orders.server");
+    return buyerRewards(ctx, tgId);
   });
 
 /** «Повторить заказ» из списка «Мои заказы» на сайте — для вошедшего покупателя. */
@@ -167,8 +167,8 @@ export const webMyReorderFn = createServerFn({ method: "POST" })
     const { takeWeb } = await import("@/core/storefront/checkout-guard");
     if (!(await takeWeb(ctx, "myOrders", String(tgId))))
       throw shownError((await shopT(ctx))("error.tooManyRequests"));
-    const { planReorderForBuyer } = await import("@/core/storefront/reorder");
-    const plan = await planReorderForBuyer(ctx, tgId, data.orderId);
+    const { buyerReorder } = await import("./buyer-orders.server");
+    const plan = await buyerReorder(ctx, tgId, data.orderId);
     if (!plan) throw notFound();
     return plan;
   });

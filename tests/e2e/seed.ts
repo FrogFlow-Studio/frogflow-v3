@@ -25,6 +25,7 @@ import { seedShop12Crumbs } from "./seed/shop12-crumbs.ts";
 import { seedShop19V3Design } from "./seed/shop19-v3-design.ts";
 import { seedShop14Cost } from "./seed/shop14-cost.ts";
 import { seedV4Today } from "./seed/v4-today.ts";
+import { seedV4Live } from "./seed/v4-live.ts";
 import { seedShop14Delivery } from "./seed/shop14-delivery.ts";
 import { seedShop19V5CodeLogin } from "./seed/shop19-v5-code-login.ts";
 import { seedShop14Integrations } from "./seed/shop14-integrations.ts";
@@ -152,5 +153,6 @@ export function seedDb(): StubDb {
   seedMarketApprove(db, now);
   seedCustomersBlock(db, now);
   seedV4Today(db, now);
+  seedV4Live(db, now);
   return db;
 }

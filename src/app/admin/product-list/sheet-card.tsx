@@ -21,14 +21,25 @@ type SheetRun = NonNullable<Awaited<ReturnType<typeof saveCatalogSheetFn>>>;
  * обновление каждую ночь (core/catalog/sheet). Удалять таблица не умеет,
  * скрывает и перезаписывает ручные правки только по галочкам продавца.
  */
+const V3_SHEET_API = {
+  load: catalogSheetFn,
+  preview: previewCatalogSheetFn,
+  save: saveCatalogSheetFn,
+  disconnect: disconnectCatalogSheetFn,
+};
+export type SheetApi = typeof V3_SHEET_API;
+
 export function SheetCard({
   t,
   locale,
   onDone,
+  api = V3_SHEET_API,
 }: {
   t: AdminT;
   locale: string;
   onDone: () => Promise<void>;
+  /** Магазин v4 передаёт свои функции: та же таблица, запись в каталог v4. */
+  api?: SheetApi;
 }) {
   const [info, setInfo] = useState<SheetInfo | null>(null);
   const [url, setUrl] = useState("");
@@ -36,7 +47,7 @@ export function SheetCard({
   const [overwriteManual, setOverwriteManual] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const reload = async () => {
-    const r = await catalogSheetFn();
+    const r = await api.load();
     setInfo(r);
     if (r.config) {
       setUrl(r.config.url);
@@ -50,26 +61,26 @@ export function SheetCard({
   const reasonText = (r: string) => t(`sheet.reason.${r}` as Parameters<AdminT>[0]);
   const check = useAction(async () => {
     setPreview(null);
-    const r = await previewCatalogSheetFn({ data: { url } });
+    const r = await api.preview({ data: { url } });
     if (!r.ok) throw new Error(reasonText(r.reason));
     setPreview(r.preview);
   });
   const load = useAction(async () => {
     if (!preview) return;
     if (!confirm(t("sheet.confirm", { create: preview.create, update: preview.update }))) return;
-    const r = await saveCatalogSheetFn({ data: { url, hideMissing, overwriteManual, run: true } });
+    const r = await api.save({ data: { url, hideMissing, overwriteManual, run: true } });
     setPreview(null);
     await reload();
     await onDone();
     if (r && !r.ok) throw new Error(reasonText(r.reason));
   });
   const save = useAction(async () => {
-    await saveCatalogSheetFn({ data: { url, hideMissing, overwriteManual, run: false } });
+    await api.save({ data: { url, hideMissing, overwriteManual, run: false } });
     await reload();
   });
   const disconnect = useAction(async () => {
     if (!confirm(t("sheet.disconnectConfirm"))) return;
-    await disconnectCatalogSheetFn();
+    await api.disconnect();
     setUrl("");
     setPreview(null);
     await reload();

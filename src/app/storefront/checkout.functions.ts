@@ -296,7 +296,14 @@ export const webCheckoutFn = createServerFn({ method: "POST" })
       }
     }
     if (isV4WebOrder(r)) {
-      return { via: "v4" as const, id: r.no, orderId: r.orderId };
+      // Страница заказа v4 (/o4/<заказ>) подписана той же подписью, что страница оплаты (116).
+      const { payPageToken } = await import("@/v4/channels/pay-page");
+      return {
+        via: "v4" as const,
+        id: r.no,
+        orderId: r.orderId,
+        t: payPageToken(await secret(), ctx.tenant.id, r.orderId),
+      };
     }
     if (consent.offer || consent.privacy) {
       const { recordOrderEvent } = await import("@/core/orders/events");

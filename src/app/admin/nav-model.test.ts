@@ -42,6 +42,9 @@ describe("места панели v4 — настоящие маршруты (р
           coupons: true,
           giveaways: true,
           instagram: true,
+          review_request: true,
+          helpdesk: true,
+          crm_pipeline: true,
         },
       }),
     );
@@ -53,6 +56,7 @@ describe("места панели v4 — настоящие маршруты (р
     const v4 = { platform: "v4" as const };
     expect(v4PageOf(v4, "/admin/warehouse/stocktake")).toBe("/admin/v4-catalog");
     expect(v4PageOf(v4, "/admin/categories")).toBe("/admin/v4-catalog");
+    expect(v4PageOf(v4, "/admin/reviews")).toBe("/admin/v4-reviews");
     expect(v4PageOf(v4, "/admin/customers/1")).toBe("/admin/v4-buyers");
     expect(v4PageOf(v4, "/admin/broadcasts")).toBe("/admin/v4-growth");
     expect(v4PageOf(v4, "/admin/help/start")).toBeNull();
@@ -122,6 +126,8 @@ describe("меню магазина v4", () => {
       expect(
         p === "/admin/help/start" ||
           p === "/admin/billing" ||
+          // «Ваш план» с «Оплатить» (10.6): тариф — данные платформы.
+          p === "/admin/modules" ||
           p === "/admin/log" ||
           p === "/admin/settings" ||
           // Правила комментариев: DM шлёт Zernio, «+» отвечает v4 (решение 06.12).
@@ -130,6 +136,7 @@ describe("меню магазина v4", () => {
         p,
       ).toBe(true);
     expect(paths).toContain("/admin/billing");
+    expect(paths).toContain("/admin/modules");
     expect(paths).toContain("/admin/settings");
     // Модули тарифа: без промокодов и рассылок/воронок этих пунктов нет.
     const bare = buildAdminNav(shop({ platform: "v4", modules: {}, vertical: "courses" }));
@@ -139,6 +146,7 @@ describe("меню магазина v4", () => {
     expect(bare.primary.map((i) => i.to)).not.toContain("/admin/v4-promos");
     const manager = buildAdminNav(shop({ platform: "v4", role: "manager" }));
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/billing");
+    expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/modules");
     // Журнал команды (данные платформы) — владельцу и администратору, не менеджеру.
     expect(paths).toContain("/admin/log");
     expect(manager.groups.flatMap((g) => g.items.map((i) => i.to))).not.toContain("/admin/log");
@@ -167,7 +175,13 @@ describe("меню магазина v4", () => {
       for (const p of paths)
         expect(
           p.startsWith("/admin/v4-") ||
-            ["/admin/help/start", "/admin/billing", "/admin/log", "/admin/settings"].includes(p),
+            [
+              "/admin/help/start",
+              "/admin/billing",
+              "/admin/modules",
+              "/admin/log",
+              "/admin/settings",
+            ].includes(p),
           p,
         ).toBe(true);
     }

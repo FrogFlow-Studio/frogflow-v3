@@ -3,8 +3,9 @@
  */
 
 import type { V4Db } from "../../core/db";
-import { orderMoney } from "../../core/money/money";
+import { orderMoney, orderPayNow } from "../../core/money/money";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../../core/promo";
+import { orderPoints } from "../../core/points";
 import { applyGift } from "../../seller/gifts";
 import { trackingOf } from "../../core/tracking";
 import { pressBuy } from "../../seller/offers";
@@ -62,6 +63,7 @@ export async function orderFace(
   const can = await db.call("buyer_can_cancel", { p_bot_id: botId, p_order_id: memory.orderId });
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: memory.orderId });
   const pay = await orderPay(db, botId, memory.orderId, memory, link);
+  const payNow = money.dueMinor > 0 ? await orderPayNow(db, botId, memory.orderId) : null;
   // «Где мой заказ» и ввод промокода — модули тарифа (order_status, coupons):
   // без модуля строки трека и кнопки «Промокод» нет, уже применённый код виден.
   const track = moduleOn(mods, "order_status")
@@ -71,6 +73,8 @@ export async function orderFace(
   const found = await orderPromo(db, botId, memory.orderId);
   const promo = moduleOn(mods, "coupons") ? found : { ...found, can: false };
   if (!promo.can) memory.askPromo = false;
+  // Баллы (121) — модуль loyalty: без модуля ни баланса, ни кнопки «Списать».
+  const points = moduleOn(mods, "loyalty") ? await orderPoints(db, botId, memory.orderId) : null;
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -83,6 +87,7 @@ export async function orderFace(
       state: money.state,
       paidMinor: money.paidMinor,
       dueMinor: money.dueMinor,
+      ...(payNow != null && payNow < money.dueMinor ? { payNowMinor: payNow } : {}),
       totalMinor: money.totalMinor,
       currency: money.currency,
       ...(others.length ? { others } : {}),
@@ -97,6 +102,7 @@ export async function orderFace(
         ...(memory.askPromo ? { ask: true } : {}),
         ...(refused ? { refused } : {}),
       },
+      ...(points ? { points } : {}),
     }),
   );
 }
@@ -196,6 +202,9 @@ export async function place(
       p_phone: draft.phone,
       p_zone_fee_minor: zone?.feeMinor ?? 0,
       p_zone_fee_currency: zone?.currency ?? null,
+      // Бесплатная доставка от суммы (141): порог решает база по сумме заказа.
+      p_free_from_minor: zone?.freeFromMinor ?? null,
+      p_free_currency: zone?.freeCurrency ?? null,
     });
   }
   return orderFace(db, input.botId, input.channel, input.memory, input.shop.modules);
@@ -221,9 +230,12 @@ export async function payLinkFor(
   if (gateway !== undefined && (own !== "online" || gateway === "online")) return null;
   const kind = gateway ?? own;
   if (!money || !linker || !kind || kind === "transfer" || !(money.dueMinor > 0)) return null;
+  // Ссылка — на сумму «сейчас» (135): задаток, пока он не внесён; «при получении» — без ссылки.
+  const now = await orderPayNow(db, botId, orderId);
+  if (!(now != null && now > 0)) return null;
   const status = await db.call("order_status", { p_bot_id: botId, p_order_id: orderId });
   if (status[0]?.order_status !== "open") return null;
-  const order = { orderId, no: money.no, kind, dueMinor: money.dueMinor, currency: money.currency };
+  const order = { orderId, no: money.no, kind, dueMinor: now, currency: money.currency };
   // Страница оплаты (116) денег не принимает: отмену держит только ссылка шлюза,
   // которую покупатель возьмёт уже на странице.
   if (kind === "online") {

@@ -26,6 +26,7 @@ import { Route as AdminPrintBatchRouteImport } from './routes/admin.print-batch'
 import { Route as AdminTgLoginRouteImport } from './routes/admin.tg-login'
 import { Route as ApiClientErrorRouteImport } from './routes/api/client-error'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiTelegramManagerRouteImport } from './routes/api/telegram-manager'
 import { Route as AuthorSlugRouteImport } from './routes/author.$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as ForNicheRouteImport } from './routes/for.$niche'
@@ -86,9 +87,12 @@ import { Route as AdminAuthedV4GiveawaysRouteImport } from './routes/admin._auth
 import { Route as AdminAuthedV4GrowthRouteImport } from './routes/admin._authed.v4-growth'
 import { Route as AdminAuthedV4MoneyRouteImport } from './routes/admin._authed.v4-money'
 import { Route as AdminAuthedV4OrdersRouteImport } from './routes/admin._authed.v4-orders'
+import { Route as AdminAuthedV4PipelineRouteImport } from './routes/admin._authed.v4-pipeline'
 import { Route as AdminAuthedV4PromosRouteImport } from './routes/admin._authed.v4-promos'
+import { Route as AdminAuthedV4ReviewsRouteImport } from './routes/admin._authed.v4-reviews'
 import { Route as AdminAuthedV4SellerRouteImport } from './routes/admin._authed.v4-seller'
 import { Route as AdminAuthedV4TalksRouteImport } from './routes/admin._authed.v4-talks'
+import { Route as AdminAuthedV4TicketsRouteImport } from './routes/admin._authed.v4-tickets'
 import { Route as AdminAuthedV4TodayRouteImport } from './routes/admin._authed.v4-today'
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
 import { Route as AdminPackingIdRouteImport } from './routes/admin.packing.$id'
@@ -177,6 +181,7 @@ import { Route as SSlugColIdRouteImport } from './routes/s.$slug.col.$id'
 import { Route as SSlugCourseItemIdRouteImport } from './routes/s.$slug.course.$itemId'
 import { Route as SSlugGiveawayIdRouteImport } from './routes/s.$slug.giveaway.$id'
 import { Route as SSlugLegalDocRouteImport } from './routes/s.$slug.legal.$doc'
+import { Route as SSlugO4OrderIdRouteImport } from './routes/s.$slug.o4.$orderId'
 import { Route as SSlugOrderIdRouteImport } from './routes/s.$slug.order.$id'
 import { Route as SSlugPIdRouteImport } from './routes/s.$slug.p.$id'
 import { Route as SSlugIconSizeRouteImport } from './routes/s.$slug_.icon.$size'
@@ -267,6 +272,11 @@ const ApiClientErrorRoute = ApiClientErrorRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramManagerRoute = ApiTelegramManagerRouteImport.update({
+  id: '/api/telegram-manager',
+  path: '/api/telegram-manager',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthorSlugRoute = AuthorSlugRouteImport.update({
@@ -569,9 +579,19 @@ const AdminAuthedV4OrdersRoute = AdminAuthedV4OrdersRouteImport.update({
   path: '/v4-orders',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
+const AdminAuthedV4PipelineRoute = AdminAuthedV4PipelineRouteImport.update({
+  id: '/v4-pipeline',
+  path: '/v4-pipeline',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
 const AdminAuthedV4PromosRoute = AdminAuthedV4PromosRouteImport.update({
   id: '/v4-promos',
   path: '/v4-promos',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedV4ReviewsRoute = AdminAuthedV4ReviewsRouteImport.update({
+  id: '/v4-reviews',
+  path: '/v4-reviews',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedV4SellerRoute = AdminAuthedV4SellerRouteImport.update({
@@ -582,6 +602,11 @@ const AdminAuthedV4SellerRoute = AdminAuthedV4SellerRouteImport.update({
 const AdminAuthedV4TalksRoute = AdminAuthedV4TalksRouteImport.update({
   id: '/v4-talks',
   path: '/v4-talks',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedV4TicketsRoute = AdminAuthedV4TicketsRouteImport.update({
+  id: '/v4-tickets',
+  path: '/v4-tickets',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedV4TodayRoute = AdminAuthedV4TodayRouteImport.update({
@@ -1041,6 +1066,11 @@ const SSlugLegalDocRoute = SSlugLegalDocRouteImport.update({
   path: '/legal/$doc',
   getParentRoute: () => SSlugRoute,
 } as any)
+const SSlugO4OrderIdRoute = SSlugO4OrderIdRouteImport.update({
+  id: '/o4/$orderId',
+  path: '/o4/$orderId',
+  getParentRoute: () => SSlugRoute,
+} as any)
 const SSlugOrderIdRoute = SSlugOrderIdRouteImport.update({
   id: '/order/$id',
   path: '/order/$id',
@@ -1095,6 +1125,7 @@ export interface FileRoutesByFullPath {
   '/admin/tg-login': typeof AdminTgLoginRoute
   '/api/client-error': typeof ApiClientErrorRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/telegram-manager': typeof ApiTelegramManagerRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/for/$niche': typeof ForNicheRoute
@@ -1153,9 +1184,12 @@ export interface FileRoutesByFullPath {
   '/admin/v4-growth': typeof AdminAuthedV4GrowthRoute
   '/admin/v4-money': typeof AdminAuthedV4MoneyRoute
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
+  '/admin/v4-pipeline': typeof AdminAuthedV4PipelineRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
+  '/admin/v4-reviews': typeof AdminAuthedV4ReviewsRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
+  '/admin/v4-tickets': typeof AdminAuthedV4TicketsRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1243,6 +1277,7 @@ export interface FileRoutesByFullPath {
   '/s/$slug/course/$itemId': typeof SSlugCourseItemIdRoute
   '/s/$slug/giveaway/$id': typeof SSlugGiveawayIdRoute
   '/s/$slug/legal/$doc': typeof SSlugLegalDocRoute
+  '/s/$slug/o4/$orderId': typeof SSlugO4OrderIdRoute
   '/s/$slug/order/$id': typeof SSlugOrderIdRoute
   '/s/$slug/p/$id': typeof SSlugPIdRoute
   '/s/$slug/icon/$size': typeof SSlugIconSizeRoute
@@ -1269,6 +1304,7 @@ export interface FileRoutesByTo {
   '/admin/tg-login': typeof AdminTgLoginRoute
   '/api/client-error': typeof ApiClientErrorRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/telegram-manager': typeof ApiTelegramManagerRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/for/$niche': typeof ForNicheRoute
@@ -1326,9 +1362,12 @@ export interface FileRoutesByTo {
   '/admin/v4-growth': typeof AdminAuthedV4GrowthRoute
   '/admin/v4-money': typeof AdminAuthedV4MoneyRoute
   '/admin/v4-orders': typeof AdminAuthedV4OrdersRoute
+  '/admin/v4-pipeline': typeof AdminAuthedV4PipelineRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
+  '/admin/v4-reviews': typeof AdminAuthedV4ReviewsRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
+  '/admin/v4-tickets': typeof AdminAuthedV4TicketsRoute
   '/admin/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1414,6 +1453,7 @@ export interface FileRoutesByTo {
   '/s/$slug/course/$itemId': typeof SSlugCourseItemIdRoute
   '/s/$slug/giveaway/$id': typeof SSlugGiveawayIdRoute
   '/s/$slug/legal/$doc': typeof SSlugLegalDocRoute
+  '/s/$slug/o4/$orderId': typeof SSlugO4OrderIdRoute
   '/s/$slug/order/$id': typeof SSlugOrderIdRoute
   '/s/$slug/p/$id': typeof SSlugPIdRoute
   '/s/$slug/icon/$size': typeof SSlugIconSizeRoute
@@ -1443,6 +1483,7 @@ export interface FileRoutesById {
   '/admin/tg-login': typeof AdminTgLoginRoute
   '/api/client-error': typeof ApiClientErrorRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/telegram-manager': typeof ApiTelegramManagerRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/for/$niche': typeof ForNicheRoute
@@ -1502,9 +1543,12 @@ export interface FileRoutesById {
   '/admin/_authed/v4-growth': typeof AdminAuthedV4GrowthRoute
   '/admin/_authed/v4-money': typeof AdminAuthedV4MoneyRoute
   '/admin/_authed/v4-orders': typeof AdminAuthedV4OrdersRoute
+  '/admin/_authed/v4-pipeline': typeof AdminAuthedV4PipelineRoute
   '/admin/_authed/v4-promos': typeof AdminAuthedV4PromosRoute
+  '/admin/_authed/v4-reviews': typeof AdminAuthedV4ReviewsRoute
   '/admin/_authed/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/_authed/v4-talks': typeof AdminAuthedV4TalksRoute
+  '/admin/_authed/v4-tickets': typeof AdminAuthedV4TicketsRoute
   '/admin/_authed/v4-today': typeof AdminAuthedV4TodayRoute
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
@@ -1592,6 +1636,7 @@ export interface FileRoutesById {
   '/s/$slug/course/$itemId': typeof SSlugCourseItemIdRoute
   '/s/$slug/giveaway/$id': typeof SSlugGiveawayIdRoute
   '/s/$slug/legal/$doc': typeof SSlugLegalDocRoute
+  '/s/$slug/o4/$orderId': typeof SSlugO4OrderIdRoute
   '/s/$slug/order/$id': typeof SSlugOrderIdRoute
   '/s/$slug/p/$id': typeof SSlugPIdRoute
   '/s/$slug_/icon/$size': typeof SSlugIconSizeRoute
@@ -1621,6 +1666,7 @@ export interface FileRouteTypes {
     | '/admin/tg-login'
     | '/api/client-error'
     | '/api/health'
+    | '/api/telegram-manager'
     | '/author/$slug'
     | '/blog/$slug'
     | '/for/$niche'
@@ -1679,9 +1725,12 @@ export interface FileRouteTypes {
     | '/admin/v4-growth'
     | '/admin/v4-money'
     | '/admin/v4-orders'
+    | '/admin/v4-pipeline'
     | '/admin/v4-promos'
+    | '/admin/v4-reviews'
     | '/admin/v4-seller'
     | '/admin/v4-talks'
+    | '/admin/v4-tickets'
     | '/admin/v4-today'
     | '/admin/vip'
     | '/admin/packing/$id'
@@ -1769,6 +1818,7 @@ export interface FileRouteTypes {
     | '/s/$slug/course/$itemId'
     | '/s/$slug/giveaway/$id'
     | '/s/$slug/legal/$doc'
+    | '/s/$slug/o4/$orderId'
     | '/s/$slug/order/$id'
     | '/s/$slug/p/$id'
     | '/s/$slug/icon/$size'
@@ -1795,6 +1845,7 @@ export interface FileRouteTypes {
     | '/admin/tg-login'
     | '/api/client-error'
     | '/api/health'
+    | '/api/telegram-manager'
     | '/author/$slug'
     | '/blog/$slug'
     | '/for/$niche'
@@ -1852,9 +1903,12 @@ export interface FileRouteTypes {
     | '/admin/v4-growth'
     | '/admin/v4-money'
     | '/admin/v4-orders'
+    | '/admin/v4-pipeline'
     | '/admin/v4-promos'
+    | '/admin/v4-reviews'
     | '/admin/v4-seller'
     | '/admin/v4-talks'
+    | '/admin/v4-tickets'
     | '/admin/v4-today'
     | '/admin/vip'
     | '/admin/packing/$id'
@@ -1940,6 +1994,7 @@ export interface FileRouteTypes {
     | '/s/$slug/course/$itemId'
     | '/s/$slug/giveaway/$id'
     | '/s/$slug/legal/$doc'
+    | '/s/$slug/o4/$orderId'
     | '/s/$slug/order/$id'
     | '/s/$slug/p/$id'
     | '/s/$slug/icon/$size'
@@ -1968,6 +2023,7 @@ export interface FileRouteTypes {
     | '/admin/tg-login'
     | '/api/client-error'
     | '/api/health'
+    | '/api/telegram-manager'
     | '/author/$slug'
     | '/blog/$slug'
     | '/for/$niche'
@@ -2027,9 +2083,12 @@ export interface FileRouteTypes {
     | '/admin/_authed/v4-growth'
     | '/admin/_authed/v4-money'
     | '/admin/_authed/v4-orders'
+    | '/admin/_authed/v4-pipeline'
     | '/admin/_authed/v4-promos'
+    | '/admin/_authed/v4-reviews'
     | '/admin/_authed/v4-seller'
     | '/admin/_authed/v4-talks'
+    | '/admin/_authed/v4-tickets'
     | '/admin/_authed/v4-today'
     | '/admin/_authed/vip'
     | '/admin/packing/$id'
@@ -2117,6 +2176,7 @@ export interface FileRouteTypes {
     | '/s/$slug/course/$itemId'
     | '/s/$slug/giveaway/$id'
     | '/s/$slug/legal/$doc'
+    | '/s/$slug/o4/$orderId'
     | '/s/$slug/order/$id'
     | '/s/$slug/p/$id'
     | '/s/$slug_/icon/$size'
@@ -2141,6 +2201,7 @@ export interface RootRouteChildren {
   StatusRoute: typeof StatusRoute
   ApiClientErrorRoute: typeof ApiClientErrorRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiTelegramManagerRoute: typeof ApiTelegramManagerRoute
   AuthorSlugRoute: typeof AuthorSlugRoute
   BlogSlugRoute: typeof BlogSlugRoute
   ForNicheRoute: typeof ForNicheRoute
@@ -2299,6 +2360,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram-manager': {
+      id: '/api/telegram-manager'
+      path: '/api/telegram-manager'
+      fullPath: '/api/telegram-manager'
+      preLoaderRoute: typeof ApiTelegramManagerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/author/$slug': {
@@ -2721,11 +2789,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuthedV4OrdersRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
+    '/admin/_authed/v4-pipeline': {
+      id: '/admin/_authed/v4-pipeline'
+      path: '/v4-pipeline'
+      fullPath: '/admin/v4-pipeline'
+      preLoaderRoute: typeof AdminAuthedV4PipelineRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
     '/admin/_authed/v4-promos': {
       id: '/admin/_authed/v4-promos'
       path: '/v4-promos'
       fullPath: '/admin/v4-promos'
       preLoaderRoute: typeof AdminAuthedV4PromosRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/v4-reviews': {
+      id: '/admin/_authed/v4-reviews'
+      path: '/v4-reviews'
+      fullPath: '/admin/v4-reviews'
+      preLoaderRoute: typeof AdminAuthedV4ReviewsRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/v4-seller': {
@@ -2740,6 +2822,13 @@ declare module '@tanstack/react-router' {
       path: '/v4-talks'
       fullPath: '/admin/v4-talks'
       preLoaderRoute: typeof AdminAuthedV4TalksRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/v4-tickets': {
+      id: '/admin/_authed/v4-tickets'
+      path: '/v4-tickets'
+      fullPath: '/admin/v4-tickets'
+      preLoaderRoute: typeof AdminAuthedV4TicketsRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/v4-today': {
@@ -3358,6 +3447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSlugLegalDocRouteImport
       parentRoute: typeof SSlugRoute
     }
+    '/s/$slug/o4/$orderId': {
+      id: '/s/$slug/o4/$orderId'
+      path: '/o4/$orderId'
+      fullPath: '/s/$slug/o4/$orderId'
+      preLoaderRoute: typeof SSlugO4OrderIdRouteImport
+      parentRoute: typeof SSlugRoute
+    }
     '/s/$slug/order/$id': {
       id: '/s/$slug/order/$id'
       path: '/order/$id'
@@ -3470,9 +3566,12 @@ interface AdminAuthedRouteChildren {
   AdminAuthedV4GrowthRoute: typeof AdminAuthedV4GrowthRoute
   AdminAuthedV4MoneyRoute: typeof AdminAuthedV4MoneyRoute
   AdminAuthedV4OrdersRoute: typeof AdminAuthedV4OrdersRoute
+  AdminAuthedV4PipelineRoute: typeof AdminAuthedV4PipelineRoute
   AdminAuthedV4PromosRoute: typeof AdminAuthedV4PromosRoute
+  AdminAuthedV4ReviewsRoute: typeof AdminAuthedV4ReviewsRoute
   AdminAuthedV4SellerRoute: typeof AdminAuthedV4SellerRoute
   AdminAuthedV4TalksRoute: typeof AdminAuthedV4TalksRoute
+  AdminAuthedV4TicketsRoute: typeof AdminAuthedV4TicketsRoute
   AdminAuthedV4TodayRoute: typeof AdminAuthedV4TodayRoute
   AdminAuthedVipRoute: typeof AdminAuthedVipRoute
   AdminAuthedIndexRoute: typeof AdminAuthedIndexRoute
@@ -3538,9 +3637,12 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedV4GrowthRoute: AdminAuthedV4GrowthRoute,
   AdminAuthedV4MoneyRoute: AdminAuthedV4MoneyRoute,
   AdminAuthedV4OrdersRoute: AdminAuthedV4OrdersRoute,
+  AdminAuthedV4PipelineRoute: AdminAuthedV4PipelineRoute,
   AdminAuthedV4PromosRoute: AdminAuthedV4PromosRoute,
+  AdminAuthedV4ReviewsRoute: AdminAuthedV4ReviewsRoute,
   AdminAuthedV4SellerRoute: AdminAuthedV4SellerRoute,
   AdminAuthedV4TalksRoute: AdminAuthedV4TalksRoute,
+  AdminAuthedV4TicketsRoute: AdminAuthedV4TicketsRoute,
   AdminAuthedV4TodayRoute: AdminAuthedV4TodayRoute,
   AdminAuthedVipRoute: AdminAuthedVipRoute,
   AdminAuthedIndexRoute: AdminAuthedIndexRoute,
@@ -3699,6 +3801,7 @@ interface SSlugRouteChildren {
   SSlugCourseItemIdRoute: typeof SSlugCourseItemIdRoute
   SSlugGiveawayIdRoute: typeof SSlugGiveawayIdRoute
   SSlugLegalDocRoute: typeof SSlugLegalDocRoute
+  SSlugO4OrderIdRoute: typeof SSlugO4OrderIdRoute
   SSlugOrderIdRoute: typeof SSlugOrderIdRoute
   SSlugPIdRoute: typeof SSlugPIdRoute
 }
@@ -3718,6 +3821,7 @@ const SSlugRouteChildren: SSlugRouteChildren = {
   SSlugCourseItemIdRoute: SSlugCourseItemIdRoute,
   SSlugGiveawayIdRoute: SSlugGiveawayIdRoute,
   SSlugLegalDocRoute: SSlugLegalDocRoute,
+  SSlugO4OrderIdRoute: SSlugO4OrderIdRoute,
   SSlugOrderIdRoute: SSlugOrderIdRoute,
   SSlugPIdRoute: SSlugPIdRoute,
 }
@@ -3748,6 +3852,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatusRoute: StatusRoute,
   ApiClientErrorRoute: ApiClientErrorRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiTelegramManagerRoute: ApiTelegramManagerRoute,
   AuthorSlugRoute: AuthorSlugRoute,
   BlogSlugRoute: BlogSlugRoute,
   ForNicheRoute: ForNicheRoute,

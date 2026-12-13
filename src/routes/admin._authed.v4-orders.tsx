@@ -10,7 +10,8 @@ import {
 import { v4OrdersFn } from "@/app/admin/v4-orders.functions";
 import type { V4OrderRow } from "@/app/admin/v4-orders.server";
 import { v4AdvanceFn, v4BulkAdvanceFn } from "@/app/admin/v4-today.functions";
-import { V4TrackForm } from "@/app/admin/v4-track-form";
+import { V4CourierForm, V4PackPhotoForm, V4TrackForm } from "@/app/admin/v4-track-form";
+import { V4DocsForm } from "@/app/admin/v4-docs-form";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
@@ -524,6 +525,15 @@ function OrderLine({
       </div>
       {open && canEdit(shop.role) ? (
         <V4TrackForm orderId={order.orderId} lang={shop.locale} />
+      ) : null}
+      {open && canEdit(shop.role) ? (
+        <V4PackPhotoForm orderId={order.orderId} lang={shop.locale} />
+      ) : null}
+      {open && canEdit(shop.role) && shop.modules.courier ? (
+        <V4CourierForm orderId={order.orderId} lang={shop.locale} />
+      ) : null}
+      {order.status !== "cancelled" && order.status !== "expired" ? (
+        <V4DocsForm orderId={order.orderId} lang={shop.locale} canEdit={shop.role !== "viewer"} />
       ) : null}
     </li>
   );

@@ -370,4 +370,228 @@ export const MARKETING_ACTIONS: AssistantAction[] = [
       return r.ok ? { ok: true, data: { replacement: r.value } } : { ok: false, reason: r.code };
     },
   },
+  {
+    name: "get_points_settings",
+    description:
+      "Программа лояльности: earn_pct — сколько процентов от оплаченного заказа покупатель получает баллами, redeem_pct — какую долю суммы товаров можно оплатить баллами, outstanding — сколько баллов сейчас у всех покупателей. 1 балл = 1 единица основной валюты.",
+    input: { type: "object", properties: {} },
+    module: "loyalty",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { pointsSettings } = await import("../../core/points");
+      const s = await pointsSettings(ctx.db, ctx.botId);
+      return s ? { ok: true, data: s } : { ok: false, reason: "no_shop" };
+    },
+  },
+  {
+    name: "get_winback",
+    description:
+      "Возвратные продажи: включено ли, через сколько дней после последнего заказа первое (days1) и второе (days2, может не быть) сообщение, их тексты ({name}, {promo}) и промокод.",
+    input: { type: "object", properties: {} },
+    module: "winback",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { winbackSettings } = await import("../../core/winback");
+      return { ok: true, data: await winbackSettings(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_winback",
+    description:
+      "Настроить возвратные продажи: enabled, days1 (3–365), text1, days2 (больше days1, до 365, или null — без второго), text2, promo (до 40 знаков, можно пусто). В тексте {name} — имя, {promo} — промокод; строка с {promo} без промокода не уходит. Пишем днём, не чаще одного сообщения в сутки, не старше 180 дней. Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        days1: { type: "integer", minimum: 3, maximum: 365 },
+        text1: { type: "string", maxLength: 1000 },
+        days2: { type: ["integer", "null"], minimum: 4, maximum: 365 },
+        text2: { type: "string", maxLength: 1000 },
+        promo: { type: "string", maxLength: 40 },
+      },
+      required: ["enabled", "days1", "text1", "days2", "text2", "promo"],
+    },
+    module: "winback",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const days1 = num(input.days1);
+      const days2 = input.days2 === null ? null : num(input.days2);
+      if (days1 === null || (input.days2 !== null && days2 === null))
+        return { ok: false, reason: "bad_input" };
+      const { setWinback, winbackSettings } = await import("../../core/winback");
+      const before = await winbackSettings(ctx.db, ctx.botId);
+      const r = await setWinback(ctx.db, ctx.botId, {
+        enabled: input.enabled === true,
+        days1,
+        text1: str(input.text1) ?? "",
+        days2,
+        text2: str(input.text2) ?? "",
+        promo: typeof input.promo === "string" ? input.promo : "",
+      });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as Record<string, unknown> | null;
+      if (!b) return false;
+      const { setWinback } = await import("../../core/winback");
+      const r = await setWinback(ctx.db, ctx.botId, {
+        enabled: b.enabled === true,
+        days1: Number(b.days1),
+        text1: String(b.text1 ?? ""),
+        days2: b.days2 == null ? null : Number(b.days2),
+        text2: String(b.text2 ?? ""),
+        promo: String(b.promo ?? ""),
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "get_birthday",
+    description:
+      "Поздравление с днём рождения: включено ли, текст ({name}, {promo}) и промокод. Уходит покупателю в его день, днём, раз в год.",
+    input: { type: "object", properties: {} },
+    module: "funnel",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { birthdayGreeting } = await import("../../core/birthday");
+      return { ok: true, data: await birthdayGreeting(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_birthday",
+    description:
+      "Настроить поздравление с днём рождения: enabled, text (1–2000 знаков; {name} — имя, {promo} — промокод), promo (до 40 знаков, можно пусто). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        text: { type: "string", maxLength: 2000 },
+        promo: { type: "string", maxLength: 40 },
+      },
+      required: ["enabled", "text", "promo"],
+    },
+    module: "funnel",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const { setBirthdayGreeting, birthdayGreeting } = await import("../../core/birthday");
+      const before = await birthdayGreeting(ctx.db, ctx.botId);
+      const r = await setBirthdayGreeting(ctx.db, ctx.botId, {
+        enabled: input.enabled === true,
+        text: str(input.text) ?? "",
+        promo: typeof input.promo === "string" ? input.promo : "",
+      });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as Record<string, unknown> | null;
+      if (!b) return false;
+      const { setBirthdayGreeting } = await import("../../core/birthday");
+      const r = await setBirthdayGreeting(ctx.db, ctx.botId, {
+        enabled: b.enabled === true,
+        text: String(b.text ?? ""),
+        promo: String(b.promo ?? ""),
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "get_similar",
+    description:
+      "«Похожие материалы»: включено ли, через сколько дней после выдачи заказа и текст ({name}). Товары — из «С этим берут» купленных, в наличии и ещё не купленные, до трёх.",
+    input: { type: "object", properties: {} },
+    module: "winback",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { similarMaterials } = await import("../../core/similar");
+      return { ok: true, data: await similarMaterials(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_similar",
+    description:
+      "Настроить «Похожие материалы»: enabled, days (1–60 дней после выдачи), text (1–1000 знаков; {name} — имя). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        days: { type: "integer", minimum: 1, maximum: 60 },
+        text: { type: "string", maxLength: 1000 },
+      },
+      required: ["enabled", "days", "text"],
+    },
+    module: "winback",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const { setSimilarMaterials, similarMaterials } = await import("../../core/similar");
+      const before = await similarMaterials(ctx.db, ctx.botId);
+      const r = await setSimilarMaterials(ctx.db, ctx.botId, {
+        enabled: input.enabled === true,
+        days: Number(input.days),
+        text: str(input.text) ?? "",
+      });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as Record<string, unknown> | null;
+      if (!b) return false;
+      const { setSimilarMaterials } = await import("../../core/similar");
+      const r = await setSimilarMaterials(ctx.db, ctx.botId, {
+        enabled: b.enabled === true,
+        days: Number(b.days ?? 7),
+        text: String(b.text ?? ""),
+      });
+      return r.ok;
+    },
+  },
+  {
+    name: "set_points_rates",
+    description:
+      "Поставить проценты баллов: earn_pct (0–100) — начисление от оплаченного заказа, redeem_pct (0–100) — сколько процентов суммы товаров можно списать баллами. 0 выключает. Откат вернёт прежние проценты.",
+    input: {
+      type: "object",
+      properties: {
+        earn_pct: { type: "number", minimum: 0, maximum: 100 },
+        redeem_pct: { type: "number", minimum: 0, maximum: 100 },
+      },
+      required: ["earn_pct", "redeem_pct"],
+    },
+    module: "loyalty",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const earn = num(input.earn_pct);
+      const redeem = num(input.redeem_pct);
+      if (earn == null || redeem == null || earn < 0 || earn > 100 || redeem < 0 || redeem > 100)
+        return { ok: false, reason: "bad_input" };
+      const { pointsSettings, setPointsRates } = await import("../../core/points");
+      const before = await pointsSettings(ctx.db, ctx.botId);
+      if (!before) return { ok: false, reason: "no_shop" };
+      const after = await setPointsRates(ctx.db, {
+        botId: ctx.botId,
+        earnPct: earn,
+        redeemPct: redeem,
+      });
+      return {
+        ok: true,
+        data: { earn_pct: after.earnPct, redeem_pct: after.redeemPct },
+        before: { earn_pct: before.earnPct, redeem_pct: before.redeemPct },
+      };
+    },
+    undo: async (ctx, e) => {
+      const before = e.before as { earn_pct?: unknown; redeem_pct?: unknown } | null;
+      const earn = num(before?.earn_pct);
+      const redeem = num(before?.redeem_pct);
+      if (earn == null || redeem == null) return false;
+      const { setPointsRates } = await import("../../core/points");
+      await setPointsRates(ctx.db, { botId: ctx.botId, earnPct: earn, redeemPct: redeem });
+      return true;
+    },
+  },
 ];

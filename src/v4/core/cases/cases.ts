@@ -28,6 +28,7 @@ export const CASE_KINDS = [
   "giveaway",
   "waitlist",
   "payment_unmatched",
+  "bot_silent",
 ] as const;
 export type CaseKind = (typeof CASE_KINDS)[number];
 

@@ -1,6 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
+import { v4ProductBundleFn, v4SetProductBundleFn } from "@/app/admin/v4-bundle.functions";
+import { v4RenewDaysFn, v4SetRenewDaysFn } from "@/app/admin/v4-renew.functions";
 import {
   v4AddStreamFn,
   v4ClubChatFn,
@@ -26,7 +28,9 @@ import {
   v4AddProductFileFn,
   v4CurrencyPricesFn,
   v4ProductFilesFn,
+  v4ProductCircleFn,
   v4ProductPhotosFn,
+  v4SetProductCircleFn,
   v4RemoveProductFileFn,
   v4SaveCurrencyPriceFn,
   v4SetProductPhotosFn,
@@ -70,12 +74,18 @@ export function V4ProductDesk({
   part = "all",
   upsell = false,
   gifts = false,
+  bundles = false,
+  renewals = false,
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
   lang: SellerLang;
   /** Модуль upsell: блок «С этим берут» только с ним. */
   upsell?: boolean;
+  /** Модуль bundles: состав товара-набора (122) только с ним. */
+  bundles?: boolean;
+  /** Модуль subscriptions: срок товара-подписки (123) только с ним. */
+  renewals?: boolean;
   /** Модуль сертификатов: вид «Подарочный сертификат» (111, 19.6) только с ним. */
   gifts?: boolean;
   /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
@@ -235,6 +245,17 @@ export function V4ProductDesk({
           lang={lang}
         />
       ) : null}
+      {renewals && current && (part === "all" || part === "goods") ? (
+        <RenewBox key={`r-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {bundles && current && (part === "all" || part === "goods") ? (
+        <BundleBox
+          key={`b-${current.id}`}
+          productId={current.id}
+          others={products.filter((p) => p.id !== current.id && p.status === "active")}
+          lang={lang}
+        />
+      ) : null}
       {current && (part === "all" || part === "goods") ? (
         <PricesBox key={`c-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
@@ -245,7 +266,10 @@ export function V4ProductDesk({
         <TextsBox key={`t-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {current && (part === "all" || part === "goods") ? (
-        <PhotosBox key={`p-${current.id}`} productId={current.id} lang={lang} />
+        <>
+          <PhotosBox key={`p-${current.id}`} productId={current.id} lang={lang} />
+          <CircleBox key={`c-${current.id}`} productId={current.id} lang={lang} />
+        </>
       ) : null}
       {current && current.kind !== "physical" && (part === "all" || part === "goods") ? (
         <FilesBox key={`f-${current.id}`} productId={current.id} lang={lang} />
@@ -620,6 +644,165 @@ function LessonBox({
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </form>
     </div>
+  );
+}
+
+/** Товар-подписка (123, модуль subscriptions): через сколько дней напомнить продлить. */
+function RenewBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [days, setDays] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4RenewDaysFn({ data: { productId } }).then((r) => {
+      if (live) setDays(r.days == null ? "" : String(r.days));
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async () => {
+    const raw = days.trim();
+    const n = raw ? Number(raw) : null;
+    if (n !== null && (!Number.isInteger(n) || n < 7 || n > 365)) {
+      setNote(t("renewBad"));
+      return;
+    }
+    const r = await v4SetRenewDaysFn({ data: { productId, days: n } });
+    setNote(r.ok ? t("saved") : t("renewBad"));
+  });
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("renewTitle")}</p>
+      <p className="text-xs text-muted">{t("renewHint")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          {t("renewDays")}
+          <input
+            className="input w-24"
+            inputMode="numeric"
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+      </div>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
+  );
+}
+
+/** Товар-набор (122, модуль bundles): составляющие и штуки; пустой состав — обычный товар. */
+function BundleBox({
+  productId,
+  others,
+  lang,
+}: {
+  productId: string;
+  others: ListedProduct[];
+  lang: SellerLang;
+}) {
+  const t = panelT(lang);
+  const [rows, setRows] = useState<{ productId: string; qty: string }[]>([]);
+  const [canMake, setCanMake] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductBundleFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setRows(r.items.map((i) => ({ productId: i.productId, qty: String(i.qty) })));
+      setCanMake(r.onHand);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async () => {
+    const parts = rows
+      .filter((r) => r.productId)
+      .map((r) => ({ productId: r.productId, qty: Number(r.qty) }));
+    if (parts.some((p) => !Number.isInteger(p.qty) || p.qty < 1 || p.qty > 99)) {
+      setNote(t("bundleBad"));
+      return;
+    }
+    const r = await v4SetProductBundleFn({ data: { productId, parts } });
+    setNote(r.ok ? t("saved") : r.code === "nested" ? t("bundleNested") : t("bundleBad"));
+    if (r.ok) setCanMake((await v4ProductBundleFn({ data: { productId } })).onHand);
+  });
+  if (others.length === 0) return null;
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("bundleTitle")}</p>
+      <p className="text-xs text-muted">{t("bundleHint")}</p>
+      {rows.map((row, i) => (
+        <div key={i} className="flex flex-wrap gap-2">
+          <select
+            className="input"
+            aria-label={`${t("bundlePart")} ${i + 1}`}
+            value={row.productId}
+            onChange={(e) => {
+              const next = [...rows];
+              next[i] = { ...row, productId: e.target.value };
+              setRows(next);
+            }}
+          >
+            <option value="">{t("linksNone")}</option>
+            {others.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input w-20"
+            inputMode="numeric"
+            aria-label={`${t("bundleQty")} ${i + 1}`}
+            value={row.qty}
+            onChange={(e) => {
+              const next = [...rows];
+              next[i] = { ...row, qty: e.target.value };
+              setRows(next);
+            }}
+          />
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {rows.length < 20 ? (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setRows([...rows, { productId: "", qty: "1" }])}
+          >
+            {t("bundleAdd")}
+          </button>
+        ) : null}
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("bundleSave")}
+        </button>
+      </div>
+      {canMake != null ? (
+        <p className="text-xs text-muted">
+          {t("bundleCanMake")}: {canMake}
+        </p>
+      ) : null}
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
   );
 }
 
@@ -1173,6 +1356,76 @@ function PhotosBox({ productId, lang }: { productId: string; lang: SellerLang })
         >
           {t("photosClear")}
         </button>
+        {note ? <span className="text-sm text-muted">{note}</span> : null}
+      </div>
+      <ErrorBox error={act.error ?? clear.error} />
+    </div>
+  );
+}
+
+/**
+ * Видео-кружок товара (139): квадратное mp4 до минуты. В Telegram приходит
+ * под карточкой товара, когда покупатель её открывает.
+ */
+function CircleBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [key, setKey] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProductCircleFn({ data: { productId } }).then((r) => {
+      if (!live) return;
+      setKey(r.key);
+      setLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const save = async (next: string | null) => {
+    const r = await v4SetProductCircleFn({ data: { productId, key: next } });
+    if (r.ok) setKey(next);
+    setNote(r.ok ? t("saved") : r.code);
+  };
+  const act = useAction(async (file: File) => {
+    const at = adminT(lang);
+    const uploaded = await uploadFile("circle", file, at, (status) =>
+      at("product.uploadFailed", { status }),
+    );
+    await save(uploaded);
+  });
+  const clear = useAction(async () => save(null));
+  if (!loaded) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("circleTitle")}</p>
+      <p className="text-xs text-muted">{t(key ? "circleOn" : "circleHint")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="btn-secondary cursor-pointer">
+          {t("circleAdd")}
+          <input
+            type="file"
+            accept="video/mp4"
+            className="sr-only"
+            disabled={act.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void act.run(file).catch(() => {});
+            }}
+          />
+        </label>
+        {key ? (
+          <button
+            type="button"
+            className="btn-ghost text-sm"
+            disabled={clear.busy}
+            onClick={() => void clear.run().catch(() => {})}
+          >
+            {t("circleClear")}
+          </button>
+        ) : null}
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </div>
       <ErrorBox error={act.error ?? clear.error} />

@@ -1,6 +1,6 @@
 import { serverFailure } from "@/lib/server-failure";
 import { serviceDb } from "@/core/db/client.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { LEAD_PREFIX, isClosedStage, parseLead } from "@/core/pipeline/stages";
 import { RECEIPT_CHECKS_PREFIX, receiptChecksDay } from "@/core/receipts/attempts";
 import { RATE_LIMIT_PREFIX, parseCounter } from "@/core/storefront/rate-limit";
@@ -65,7 +65,7 @@ const DELETE_CHUNK = 150;
 export type PruneResult = { deleted: number; done: boolean };
 
 /**
- * Границы прохода: только клиенты v2 (`servedByV2`) — журналы клиентов
+ * Границы прохода: клиенты этого деплоя, v3 и v4 (`servedHere`) — журналы клиентов
  * прежней платформы чистит она сама. `undefined` — без границ (тесты);
  * пустой список — чистить нечего.
  */
@@ -536,12 +536,12 @@ export async function pruneCheckoutChallenges(
 export async function runRetention(
   now = Date.now(),
   budgetMs = 40_000,
-  /** Клиенты, чьи журналы чистим; по умолчанию — все на v2, включая архивных. */
+  /** Клиенты, чьи журналы чистим; по умолчанию — все на v2 и v4, включая архивных. */
   scope?: Scope,
 ): Promise<Record<string, PruneResult | { error: string }>> {
   if (!scope) {
     const { tenantDirectory } = await import("@/core/tenant/resolve.server");
-    scope = (await tenantDirectory(true)).filter(servedByV2).map((t) => t.id);
+    scope = (await tenantDirectory(true)).filter(servedHere).map((t) => t.id);
   }
   // Список клиентов идёт в `.in("bot_id", …)`: чистим по IN_CHUNK клиентов за раз.
   const all: readonly string[] = scope ?? [];

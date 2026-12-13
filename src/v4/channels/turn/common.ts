@@ -109,12 +109,18 @@ const CHOICE_HEAD: Record<CardLang, string> = {
   uz: "Yoki raqamini yozing:",
 };
 
-export function show(channel: CardChannel, memory: ShopMemory, card: ShopCard): ShopTurnResult {
+export function show(
+  channel: CardChannel,
+  memory: ShopMemory,
+  card: ShopCard,
+  videoNote: ShopCard["videoNote"] | null = null,
+): ShopTurnResult {
+  if (videoNote) card = { ...card, videoNote };
   const options = card.buttons.filter((b) => !b.webAppUrl && !b.url);
   if (
     channel !== "telegram" &&
-    (card.screen === "checkout" || card.screen === "lesson") &&
-    options.length > 3
+    (((card.screen === "checkout" || card.screen === "lesson") && options.length > 3) ||
+      card.screen === "quiz")
   ) {
     memory.choices = { data: options.map((b) => b.data), at: Date.now() };
     const list = options.map((b, i) => `${i + 1}. ${b.label}`).join("\n");

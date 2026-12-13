@@ -87,6 +87,13 @@ describe("напоминания о пробном периоде", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("магазин на v4 — тоже напоминаем (этап 8)", async () => {
+    expect(await remindTrials([tenant({}, { served_by: "v4" })], NOW, notify)).toEqual({
+      [BOT]: "sent",
+    });
+    expect(sent).toHaveLength(1);
+  });
+
   it("клиент прежней платформы, архивный, приостановленный — ничего", async () => {
     for (const t of [
       tenant({}, { served_by: "v1" }),

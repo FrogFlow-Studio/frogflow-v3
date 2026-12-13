@@ -145,7 +145,14 @@ export async function loadV4Student(
 
 export async function issueV4Certificate(
   ctx: Pick<TenantContext, "db" | "tenant">,
-  input: { buyerId: string; productId: string; holder: string; lang: SellerLang },
+  input: {
+    buyerId: string;
+    productId: string;
+    holder: string;
+    lang: SellerLang;
+    /** Адрес витрины (storefrontBase): есть — к сертификату добавляется ссылка проверки. */
+    shopBase?: string;
+  },
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string>> {
   if (!ctx.tenant.modules.courses) return { ok: false, code: "bad_status" };
@@ -159,7 +166,17 @@ export async function issueV4Certificate(
       })
     )[0]?.issue_certificate;
     if (typeof holder !== "string" || !holder) throw new Error("v4:bad_status");
-    return certificateCard(holder, input.lang).text;
+    const code = (
+      await db.call("certificate_code_of", {
+        p_bot_id: ctx.tenant.id,
+        p_buyer_id: input.buyerId,
+        p_product_id: input.productId,
+      })
+    )[0]?.certificate_code_of;
+    // Ссылка проверки — как в v3: /s/<магазин>/cert/<код>; продавец пересылает её ученику.
+    const link =
+      typeof code === "string" && input.shopBase ? `\n${input.shopBase}/cert/${code}` : "";
+    return certificateCard(holder, input.lang).text + link;
   });
 }
 

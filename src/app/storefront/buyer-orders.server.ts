@@ -11,11 +11,18 @@ export { LIBRARY_FILES };
  * покупателя в этом магазине (ctx.db — роль арендатора).
  */
 export async function buyerOrders(ctx: TenantContext, telegramId: number, offset: number) {
+  // Магазин на v4: заказы и материалы из книги v4 (154), материалы — кабинетом v4.
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (servedByV4(ctx.tenant)) {
+    const { v4BuyerOrders } = await import("./v4-buyer.server");
+    return v4BuyerOrders(ctx, telegramId);
+  }
   const { getCustomerByTelegramId } = await import("@/core/customers/customers");
   const customer = await getCustomerByTelegramId(ctx, telegramId);
   // Метки языка — только с модулем «Мультиязычность», как значки на витрине (#90).
   const libraryLangs = Boolean(ctx.tenant.modules.multi_language);
-  if (!customer) return { orders: [], library: [], libraryNext: null, libraryLangs };
+  if (!customer)
+    return { orders: [], library: [], libraryNext: null, libraryLangs, cabinetUrl: null };
   const {
     listCustomerOrders,
     listDeliveredOrders,
@@ -114,5 +121,39 @@ export async function buyerOrders(ctx: TenantContext, telegramId: number, offset
     library,
     libraryNext,
     libraryLangs,
+    cabinetUrl: null as string | null,
   };
+}
+
+/** «Мои баллы и приглашения»: у магазина v4 — из v4. */
+export async function buyerRewards(ctx: TenantContext, telegramId: number) {
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (servedByV4(ctx.tenant)) {
+    const { v4BuyerRewards } = await import("./v4-buyer.server");
+    return v4BuyerRewards(ctx, telegramId);
+  }
+  const { myRewards } = await import("@/core/storefront/my-rewards");
+  return myRewards(ctx, telegramId);
+}
+
+/** «Повторить заказ»: у магазина v4 — по номеру заказа v4. */
+export async function buyerReorder(ctx: TenantContext, telegramId: number, orderId: number) {
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (servedByV4(ctx.tenant)) {
+    const { v4Reorder } = await import("./v4-buyer.server");
+    return v4Reorder(ctx, telegramId, orderId);
+  }
+  const { planReorderForBuyer } = await import("@/core/storefront/reorder");
+  return planReorderForBuyer(ctx, telegramId, orderId);
+}
+
+/** «Поддержка»: у магазина v4 — обращения v4 (127), дописывают в чат. */
+export async function buyerTickets(ctx: TenantContext, telegramId: number) {
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (servedByV4(ctx.tenant)) {
+    const { v4BuyerTickets } = await import("./v4-buyer.server");
+    return v4BuyerTickets(ctx, telegramId);
+  }
+  const { myTickets } = await import("@/core/helpdesk/mine");
+  return myTickets(ctx, telegramId);
 }

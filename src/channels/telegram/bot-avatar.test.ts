@@ -131,6 +131,21 @@ describe("аватар бота для витрины", () => {
     expect(x.row()).toMatchObject({ path: null });
   });
 
+  it("магазин v4 тоже получает аватар (крон ставит его и магазинам v4, cron-parity)", async () => {
+    const x = shop([{ file_unique_id: "AQADv4", width: 320 }]);
+    const v4 = { ...x.tenant, settings: { served_by: "v4" } } as unknown as Tenant;
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new Uint8Array([4])));
+    uploads.length = 0;
+    expect(await syncBotAvatar(v4, NOW, { api: x.api, ctx: x.ctx })).toEqual({
+      action: "updated",
+      path: `${T}/brand/bot-avatar-AQADv4.jpg`,
+    });
+    expect(uploads).toEqual([`${T}/brand/bot-avatar-AQADv4.jpg`]);
+    fetchMock.mockRestore();
+  });
+
   it("клиент v1 и бот без токена не трогаются", async () => {
     const x = shop([{ file_unique_id: "AQADone", width: 320 }]);
     const v1 = { ...x.tenant, settings: { served_by: "v1" } } as unknown as Tenant;

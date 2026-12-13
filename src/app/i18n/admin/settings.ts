@@ -88,6 +88,13 @@ export const ru = {
   "settings.tg.legacy":
     "Магазин обслуживается старой платформой — вставьте токен ещё раз, чтобы перевести сюда.",
   "settings.tg.reinstall": "Вставьте токен ещё раз, чтобы переустановить.",
+  "settings.tg.managedTitle":
+    "Или без BotFather: бот создаётся в Telegram одним нажатием, владелец — вы.",
+  "settings.tg.managedCreate": "Создать бота в Telegram",
+  "settings.tg.managedOpen":
+    "Откройте ссылку и подтвердите создание бота @{username}. Имя можно поменять. Через минуту обновите страницу — бот подключится сам.",
+  "settings.tg.managedOff": "Создание бота без BotFather пока не включено на платформе.",
+  "settings.tg.managedBusy": "Это имя бота уже ждёт подтверждения в другом магазине.",
   "settings.tg.checkBot": "Проверить бота",
   "settings.tg.repair": "Починить",
   "settings.tg.checkOk": "Всё в порядке: бот готов принимать сообщения.",
@@ -313,6 +320,9 @@ export const ru = {
   "settings.legal.offer": "Публичная оферта",
   "settings.legal.privacy": "Политика конфиденциальности",
   "settings.legal.requisites": "Реквизиты продавца",
+  "settings.legal.vat": "Ставка НДС, %",
+  "settings.legal.vatHint":
+    "Для счёта и акта. Пусто — «Без НДС» (упрощёнка). Сумма прописью пишется всегда.",
   "settings.legal.templateSchool": "Вставить шаблон для онлайн-школы (РФ)",
   "settings.legal.templateReplace": "Заменить текущий текст шаблоном?",
   "settings.legal.templateHint":
@@ -728,6 +738,13 @@ export const kk: SectionDict<typeof ru> = {
   "settings.tg.legacy":
     "Дүкенге ескі платформа қызмет көрсетіп тұр — осында көшіру үшін токенді қайта қойыңыз.",
   "settings.tg.reinstall": "Қайта орнату үшін токенді тағы бір рет қойыңыз.",
+  "settings.tg.managedTitle":
+    "Немесе BotFather-сіз: бот Telegram-да бір басумен жасалады, иесі — сіз.",
+  "settings.tg.managedCreate": "Telegram-да бот жасау",
+  "settings.tg.managedOpen":
+    "Сілтемені ашып, @{username} ботын жасауды растаңыз. Атын өзгертуге болады. Бір минуттан кейін бетті жаңартыңыз — бот өзі қосылады.",
+  "settings.tg.managedOff": "BotFather-сіз бот жасау платформада әлі қосылмаған.",
+  "settings.tg.managedBusy": "Бұл бот аты басқа дүкенде растауды күтіп тұр.",
   "settings.tg.checkBot": "Ботты тексеру",
   "settings.tg.repair": "Түзету",
   "settings.tg.checkOk": "Бәрі дұрыс: бот хабарламаларды қабылдауға дайын.",
@@ -953,6 +970,9 @@ export const kk: SectionDict<typeof ru> = {
   "settings.legal.offer": "Жария оферта",
   "settings.legal.privacy": "Құпиялылық саясаты",
   "settings.legal.requisites": "Сатушының реквизиттері",
+  "settings.legal.vat": "ҚҚС мөлшерлемесі, %",
+  "settings.legal.vatHint":
+    "Шот пен акт үшін. Бос — «ҚҚС-сыз» (оңайлатылған режим). Сома жазбаша әрқашан жазылады.",
   "settings.legal.templateSchool": "Онлайн-мектепке арналған үлгіні қою (РФ)",
   "settings.legal.templateReplace": "Ағымдағы мәтінді үлгімен ауыстыру керек пе?",
   "settings.legal.templateHint":
@@ -1367,6 +1387,14 @@ export const en: SectionDict<typeof ru> = {
   "settings.tg.legacy":
     "The shop is served by the old platform — paste the token again to move it here.",
   "settings.tg.reinstall": "Paste the token again to reinstall it.",
+  "settings.tg.managedTitle":
+    "Or without BotFather: the bot is created in Telegram with one tap, and you own it.",
+  "settings.tg.managedCreate": "Create a bot in Telegram",
+  "settings.tg.managedOpen":
+    "Open the link and confirm creating the bot @{username}. You can change the name. Refresh the page in a minute — the bot connects by itself.",
+  "settings.tg.managedOff":
+    "Creating a bot without BotFather is not switched on for the platform yet.",
+  "settings.tg.managedBusy": "This bot name is already waiting for confirmation in another shop.",
   "settings.tg.checkBot": "Check the bot",
   "settings.tg.repair": "Fix it",
   "settings.tg.checkOk": "All good: the bot is ready to receive messages.",
@@ -1590,6 +1618,9 @@ export const en: SectionDict<typeof ru> = {
   "settings.legal.offer": "Public offer",
   "settings.legal.privacy": "Privacy policy",
   "settings.legal.requisites": "Seller details",
+  "settings.legal.vat": "VAT rate, %",
+  "settings.legal.vatHint":
+    "For the invoice and act. Empty means “VAT not applicable” (simplified regime). The amount in words is always printed.",
   "settings.legal.templateSchool": "Insert the online school template (Russia)",
   "settings.legal.templateReplace": "Replace the current text with the template?",
   "settings.legal.templateHint":
@@ -2002,6 +2033,13 @@ export const uz: SectionDict<typeof ru> = {
   "settings.tg.legacy":
     "Do‘konga eski platforma xizmat ko‘rsatmoqda — bu yerga o‘tkazish uchun tokenni qayta kiriting.",
   "settings.tg.reinstall": "Qayta o‘rnatish uchun tokenni yana bir bor kiriting.",
+  "settings.tg.managedTitle":
+    "Yoki BotFather'siz: bot Telegram'da bir bosishda yaratiladi, egasi — siz.",
+  "settings.tg.managedCreate": "Telegram'da bot yaratish",
+  "settings.tg.managedOpen":
+    "Havolani oching va @{username} botini yaratishni tasdiqlang. Nomini o'zgartirish mumkin. Bir daqiqadan so'ng sahifani yangilang — bot o'zi ulanadi.",
+  "settings.tg.managedOff": "BotFather'siz bot yaratish platformada hali yoqilmagan.",
+  "settings.tg.managedBusy": "Bu bot nomi boshqa do'konda tasdiqlashni kutmoqda.",
   "settings.tg.checkBot": "Botni tekshirish",
   "settings.tg.repair": "Tuzatish",
   "settings.tg.checkOk": "Hammasi joyida: bot xabarlarni qabul qilishga tayyor.",
@@ -2230,6 +2268,9 @@ export const uz: SectionDict<typeof ru> = {
   "settings.legal.offer": "Ommaviy oferta",
   "settings.legal.privacy": "Maxfiylik siyosati",
   "settings.legal.requisites": "Sotuvchi rekvizitlari",
+  "settings.legal.vat": "QQS stavkasi, %",
+  "settings.legal.vatHint":
+    "Hisob va dalolatnoma uchun. Bo'sh — «QQSsiz» (soddalashtirilgan rejim). Summa so'z bilan har doim yoziladi.",
   "settings.legal.templateSchool": "Onlayn maktab uchun shablonni qo‘yish (RF)",
   "settings.legal.templateReplace": "Joriy matn shablon bilan almashtirilsinmi?",
   "settings.legal.templateHint":

@@ -73,6 +73,7 @@ export function LegalCard({ settings }: { settings: Record<string, string> }) {
         legal_privacy: String(f.get("legal_privacy")),
         legal_requisites: String(f.get("legal_requisites")),
         legal_about: String(f.get("legal_about")),
+        ...(shop.platform === "v4" ? { legal_vat: String(f.get("legal_vat") ?? "") } : {}),
       },
     });
     setSaved(true);
@@ -118,6 +119,16 @@ export function LegalCard({ settings }: { settings: Record<string, string> }) {
             )}
           </Field>
         ))}
+        {shop.platform === "v4" && (
+          <Field label={t("settings.legal.vat")} hint={t("settings.legal.vatHint")}>
+            <input
+              className="input"
+              name="legal_vat"
+              inputMode="decimal"
+              defaultValue={settings.legal_vat ?? ""}
+            />
+          </Field>
+        )}
         {!studio && (
           <p className="text-xs text-muted md:col-span-2">{t("settings.legal.templateHint")}</p>
         )}

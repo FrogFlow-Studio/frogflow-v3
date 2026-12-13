@@ -32,6 +32,8 @@ export type BuyerSender = (
   text: string,
   signal: AbortSignal,
   buttons?: readonly SendButton[],
+  /** Фото к сообщению (138): текст уходит подписью. */
+  photoUrl?: string,
 ) => Promise<SendOutcome>;
 
 const TEXT: Record<Lang, { file: string; club: string }> = {

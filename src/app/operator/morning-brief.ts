@@ -1,5 +1,6 @@
 import { escapeHtml } from "@/channels/telegram/copy";
 import type { ClientView } from "./operator.server";
+import type { AttentionScreen } from "@/v4/screens/screens";
 
 /**
  * Утренняя сводка оператору: кому позвонить сегодня. Чистая часть — отбор
@@ -64,14 +65,65 @@ export function suspendedCount(clients: readonly { status?: ClientView["status"]
   return clients.filter((c) => c.status === "suspended").length;
 }
 
+export const V4_UNREAD_LINE = "⚠️ магазины v4 не прочитаны — их дел не видно";
+const LIGHT_RANK = { red: 0, yellow: 1, green: 2 } as const;
+
+/**
+ * Блок магазинов v4 (этап 10.2): светофор пульта (v4.attention) — сколько
+ * магазинов, заказов за 2 дня, и кто горит: красные и жёлтые с первыми делами
+ * (молчит бот — дело сторожа bot_silent). Магазинов v4 нет — пусто; не
+ * прочитан — одна честная строка. Зелёные магазины строк не дают.
+ */
+export function v4MorningLines(
+  screen: AttentionScreen | "unread" | null,
+  names: Record<string, string>,
+  base: string,
+): string[] {
+  if (screen === null) return [];
+  if (screen === "unread") return [V4_UNREAD_LINE];
+  if (screen.shops.length === 0) return [];
+  const orders = screen.shops.reduce((a, s) => a + s.orders2d, 0);
+  const lit = screen.shops
+    .filter((s) => s.light !== "green")
+    .sort(
+      (a, b) =>
+        LIGHT_RANK[a.light] - LIGHT_RANK[b.light] ||
+        b.openCases - a.openCases ||
+        a.botId.localeCompare(b.botId),
+    );
+  const head =
+    `🆕 <b>Магазины v4</b>: ${screen.shops.length}, заказов за 2 дня ${orders}` +
+    (lit.length ? `, горят ${lit.length}` : ", всё спокойно");
+  const lines = [head];
+  for (const s of lit.slice(0, MAX_LINES)) {
+    const titles = [
+      ...new Set(screen.cases.filter((c) => c.botId === s.botId).map((c) => c.title)),
+    ].slice(0, 3);
+    const mark = s.light === "red" ? "🔴" : "🟡";
+    const name = escapeHtml(names[s.botId] ?? s.botId.slice(0, 8));
+    lines.push(
+      `${mark} <a href="${base}/operator/clients/${s.botId}">${name}</a> — открытых дел ${s.openCases}` +
+        (titles.length ? `: ${titles.map(escapeHtml).join("; ")}` : ""),
+    );
+  }
+  if (lit.length > MAX_LINES) lines.push(`…и ещё ${lit.length - MAX_LINES}`);
+  return lines;
+}
+
 /** null — звонить некому, сообщение не шлём. */
 export function morningText(
   rows: Row[],
   base: string,
   pulseMissing = false,
   suspended = 0,
+  v4Lines: string[] = [],
 ): string | null {
-  if (rows.length === 0 && !pulseMissing) return null;
+  const v4Tail = v4Lines.length ? `\n\n${v4Lines.join("\n")}` : "";
+  if (rows.length === 0 && !pulseMissing) {
+    // Звонить некому, но в v4 что-то горит или не прочитано — шлём только блок v4.
+    const v4Alarm = v4Lines.length > 1 || v4Lines[0] === V4_UNREAD_LINE;
+    return v4Alarm ? `☀️ <b>Утро</b>${v4Tail}` : null;
+  }
   const lines = rows
     .slice(0, MAX_LINES)
     .map(
@@ -83,7 +135,7 @@ export function morningText(
   if (rows.length > MAX_LINES) lines.push(`…и ещё ${rows.length - MAX_LINES}`);
   if (suspended > 0) lines.push(`⏸ приостановлено: ${suspended}`);
   if (pulseMissing) lines.push(PULSE_UNREAD_LINE);
-  return `☀️ <b>Кому позвонить сегодня</b> (${rows.length})\n\n${lines.join("\n")}`;
+  return `☀️ <b>Кому позвонить сегодня</b> (${rows.length})\n\n${lines.join("\n")}${v4Tail}`;
 }
 
 /** Дата и час по поясу платформы: день — ключ отметки «уже слали». */

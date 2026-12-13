@@ -4,7 +4,7 @@ import { reportError } from "@/lib/errors";
 import { readPolicy } from "@/core/billing/subscription";
 import { updateSettingAtomic } from "@/core/settings/settings";
 import { tenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import type { Tenant } from "@/core/tenant/types";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
 import { adminLocale } from "@/app/admin/locale.server";
@@ -80,7 +80,7 @@ export async function remindTrials(
 ): Promise<TrialRemindResult> {
   const out: TrialRemindResult = {};
   const candidates = tenants.filter(
-    (t) => servedByV2(t) && !t.archived && t.status === "active" && t.settings.billing?.trial_until,
+    (t) => servedHere(t) && !t.archived && t.status === "active" && t.settings.billing?.trial_until,
   );
   if (!candidates.length) return out;
   const rows = await inChunks(

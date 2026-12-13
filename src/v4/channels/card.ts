@@ -17,12 +17,16 @@ import {
   OPEN,
   PAID,
   UNPAID,
+  WORD_TEXTS,
 } from "./buyer-texts";
 
 const {
   TOTAL,
   MANY,
   NEXT,
+  CATS_HEAD,
+  CATS_REST,
+  CATS_UP,
   VOICE,
   CANCEL,
   CANCELLED,
@@ -35,13 +39,20 @@ const {
   PROMO_BTN,
   PROMO_ASK,
   PROMO_LINE,
+  POINTS_LINE,
+  POINTS_BALANCE,
+  POINTS_BTN,
   PROMO_REFUSED,
   LINK_FAILED,
   OVER,
   DUE,
+  PAY_NOW_PART,
+  ON_RECEIPT,
   OTHER,
   STEP,
   WITH_IT,
+  IN_BUNDLE,
+  RATING,
   PREORDER,
   PREORDER_NO_DATE,
   SOLD_OUT,
@@ -67,16 +78,29 @@ export type CardButton = {
 };
 
 export type ShopCard = {
-  screen: "catalog" | "product" | "cart" | "order" | "checkout" | "lesson";
+  screen: "catalog" | "product" | "cart" | "order" | "checkout" | "lesson" | "quiz";
   text: string;
   photoUrl?: string;
   buttons: CardButton[];
+  /** Видео-кружок товара (139): Telegram шлёт его под карточкой, один раз на показ товара. */
+  videoNote?: CardVideoNote;
 };
+
+export type CardVideoNote = { productId: string; path: string; fileId: string | null };
 
 export type Delivery =
   { op: "send"; card: ShopCard } | { op: "edit"; messageId: string; card: ShopCard };
 
 /** Промокод на карточке заказа (047): какой стоит, можно ли ввести, ждём ли код, почему отказ. */
+/** Баллы на карточке заказа (121): уже списано, баланс и сколько можно списать. */
+export type OrderPointsView = {
+  balance: number;
+  used: number;
+  usedMinor: number;
+  canPoints: number;
+  canMinor: number;
+};
+
 export type OrderPromoView = {
   code: string | null;
   discountMinor: number;
@@ -170,8 +194,15 @@ export function productCard(input: {
    * предзаказа — «нет в наличии» и без «Купить».
    */
   stock?: { soldOut: boolean; preorder: { from: string | null } | null };
+  /** Товар-набор (122): из чего состоит, «название ×штук». */
+  parts?: { title: string; qty: number }[];
+  /** Оценки покупателей (124): средняя и сколько. */
+  rating?: { avg: number; count: number };
+  /** Ограниченное предложение (132): готовая строка «🔥 Акция −20% до …». */
+  sale?: string;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
+  const parts = input.parts ?? [];
   const pre = input.stock?.soldOut ? input.stock.preorder : null;
   const soldOut = Boolean(input.stock?.soldOut && !pre);
   const stockLine = pre
@@ -195,6 +226,19 @@ export function productCard(input: {
     text: [
       input.title,
       money(input.totalMinor, input.currency),
+      ...(input.sale ? [input.sale] : []),
+      ...(input.rating && input.rating.count > 0
+        ? [
+            `★ ${RATING[l]
+              .replace("{avg}", input.rating.avg.toFixed(1).replace(".", l === "en" ? "." : ","))
+              .replace("{count}", String(input.rating.count))}`,
+          ]
+        : []),
+      ...(parts.length
+        ? [
+            `${IN_BUNDLE[l]}: ${parts.map((p) => (p.qty > 1 ? `${p.title} ×${p.qty}` : p.title)).join(", ")}`,
+          ]
+        : []),
       ...(stockLine ? [stockLine] : []),
       ...(related.length ? ["", `${WITH_IT[l]}: ${related.map((r) => r.title).join(", ")}`] : []),
     ].join("\n"),
@@ -208,7 +252,8 @@ export function productCard(input: {
   };
 }
 
-export type CatalogItem = { id: string; title: string };
+/** no — номер товара во всём каталоге (153): в разделе «3» значит тот же товар, что и в общем списке. */
+export type CatalogItem = { id: string; title: string; no?: number };
 
 /** Названий на странице каталога (9.8): список текстом, кнопка на каждое. */
 export const CATALOG_PAGE = 6;
@@ -232,26 +277,69 @@ export function catalogCard(input: {
   many?: boolean;
   /** Товаров в общей корзине (115): кнопка «Корзина (N)». */
   basket?: number;
+  /** Квиз-подбор (126): кнопка «Подобрать товар». */
+  quiz?: boolean;
+  /** Разделы на этом уровне (153): кнопки над товарами, только на первой странице. */
+  cats?: Array<{ id: string; name: string }>;
+  /** Название раздела над списком. */
+  head?: string;
+  /** Куда ведёт «⬅️ Разделы» (cat:<id> или cat:root); нет — кнопки нет. */
+  up?: string;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const pages = catalogPages(input.items.length);
   const page = Math.min(Math.max(0, input.page), pages - 1);
   const from = page * CATALOG_PAGE;
   const onPage = input.items.slice(from, from + CATALOG_PAGE);
-  const buttons: CardButton[] = onPage.map((it, i) => ({
-    label: `${from + i + 1}. ${it.title}`,
-    data: `open:${it.id}`,
-  }));
+  const no = (it: CatalogItem, i: number) => it.no ?? from + i + 1;
+  const cats = page === 0 ? (input.cats ?? []) : [];
+  const buttons: CardButton[] = [
+    ...cats.map((c) => ({ label: `📁 ${c.name}`, data: `cat:${c.id}` })),
+    ...onPage.map((it, i) => ({ label: `${no(it, i)}. ${it.title}`, data: `open:${it.id}` })),
+  ];
   if (page > 0) buttons.push({ label: BACK[l], data: `nav:${page - 1}` });
   if (page + 1 < pages) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
+  if (input.up) buttons.push({ label: CATS_UP[l], data: input.up });
   if (input.basket && input.basket > 0)
     buttons.push({ label: `${BASKET[l]} (${input.basket})`, data: "basket" });
+  if (input.quiz) buttons.push({ label: WORD_TEXTS.QUIZ_BTN[l], data: "quiz" });
   const lines = [
-    `${page + 1}/${pages}`,
-    ...(onPage.length ? onPage.map((it, i) => `${from + i + 1}. ${it.title}`) : ["—"]),
+    ...(input.head ? [input.head] : []),
+    ...(cats.length ? [CATS_HEAD[l], ...cats.map((c) => `📁 ${c.name}`), ""] : []),
+    ...(onPage.length || !cats.length ? [`${page + 1}/${pages}`] : []),
+    ...(onPage.length
+      ? onPage.map((it, i) => `${no(it, i)}. ${it.title}`)
+      : cats.length
+        ? []
+        : ["—"]),
   ];
   if (input.items.length > 1 && input.many !== false) lines.push("", MANY[l]);
-  return { screen: "catalog", text: lines.join("\n"), buttons };
+  return { screen: "catalog", text: lines.join("\n").trim(), buttons };
+}
+
+/**
+ * Разделы в Direct (153): кнопок там три, поэтому разделы — номерами в тексте
+ * (номер нажимает кнопку раздела, как шаг оформления), а товары без раздела —
+ * пунктом «Другие товары». Товары раздела показывает catalogCard.
+ */
+export function sectionsCard(input: {
+  cats: Array<{ id: string; name: string }>;
+  rest?: string;
+  up?: string;
+  head?: string;
+  lang?: string;
+}): ShopCard {
+  const l = langOf(input.lang ?? "ru");
+  const options: CardButton[] = [
+    ...input.cats.map((c) => ({ label: `📁 ${c.name}`, data: `cat:${c.id}` })),
+    ...(input.rest ? [{ label: CATS_REST[l], data: input.rest }] : []),
+    ...(input.up ? [{ label: CATS_UP[l], data: input.up }] : []),
+  ];
+  return {
+    screen: "catalog",
+    text: [...(input.head ? [input.head] : []), CATS_HEAD[l]].join("\n"),
+    buttons: options,
+  };
 }
 
 /**
@@ -329,7 +417,7 @@ export type OrderPay = {
 
 /** Действия карточки заказа, которые несут id заказа (12.8). */
 /** order — открыть заказ (кнопка напоминания о выдаче, 16.4). */
-export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo", "order"] as const;
+export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo", "points", "order"] as const;
 export type OrderAct = (typeof ORDER_ACTS)[number];
 
 /** «receipt:<id>» → действие и id; без id — id из памяти хода (старые карточки). */
@@ -350,6 +438,11 @@ export function orderCard(input: {
   state: "unpaid" | "partial" | "paid" | "overpaid";
   paidMinor: number;
   dueMinor: number;
+  /**
+   * Сколько просить сейчас, если меньше долга (135): задаток или 0 «при
+   * получении». Нет поля — просим весь долг.
+   */
+  payNowMinor?: number;
   totalMinor?: number;
   currency: string;
   others?: { currency: string; amountMinor: number }[];
@@ -363,6 +456,8 @@ export function orderCard(input: {
   /** Оплата из карточки: способ, реквизиты, последний чек, ссылка шлюза. */
   pay?: OrderPay;
   promo?: OrderPromoView;
+  /** Нет поля — модуль баллов выключен: ни строки баланса, ни кнопки. */
+  points?: OrderPointsView;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const withOrder = (kind: OrderAct) => (input.orderId ? `${kind}:${input.orderId}` : kind);
@@ -372,6 +467,12 @@ export function orderCard(input: {
     `${moneyWord(input.state, l)}: ${money(input.paidMinor, input.currency)}`,
   ];
   if (input.dueMinor > 0) lines.push(`${DUE[l]}: ${money(input.dueMinor, input.currency)}`);
+  const askNow =
+    input.payNowMinor != null && input.payNowMinor < input.dueMinor
+      ? Math.max(input.payNowMinor, 0)
+      : input.dueMinor;
+  if (askNow < input.dueMinor && !input.cancelled)
+    lines.push(askNow > 0 ? `${PAY_NOW_PART[l]}: ${money(askNow, input.currency)}` : ON_RECEIPT[l]);
   if (
     input.state === "overpaid" &&
     input.totalMinor != null &&
@@ -387,6 +488,13 @@ export function orderCard(input: {
   if (promo?.code && promo.discountMinor > 0)
     lines.push(`${PROMO_LINE[l]} ${promo.code}: −${money(promo.discountMinor, input.currency)}`);
   if (promo?.refused) lines.push(PROMO_REFUSED[promo.refused][l]);
+  const points = input.points;
+  if (points && points.used > 0 && points.usedMinor > 0)
+    lines.push(`${POINTS_LINE[l]}: ${points.used} (−${money(points.usedMinor, input.currency)})`);
+  if (points && points.balance > 0) lines.push(`${POINTS_BALANCE[l]}: ${points.balance}`);
+  const pointsOpen = Boolean(
+    points && points.canPoints > 0 && points.canMinor > 0 && !input.cancelled && input.dueMinor > 0,
+  );
   const promoOpen = Boolean(promo?.can && !input.cancelled && input.dueMinor > 0);
   if (promoOpen && promo?.ask) lines.push(PROMO_ASK[l]);
   const step = input.step ? STEP[input.step] : undefined;
@@ -394,7 +502,7 @@ export function orderCard(input: {
   if (input.tracking) lines.push(...trackingLines(l, input.tracking));
   const payButtons: CardButton[] = [];
   const pay = input.pay;
-  if (pay?.kind && !input.cancelled && input.dueMinor > 0) {
+  if (pay?.kind && !input.cancelled && askNow > 0) {
     if (pay.kind === "transfer") {
       const waiting = pay.receipt?.status === "waiting";
       if (pay.details) lines.push("", `${DETAILS[l]}:`, pay.details);
@@ -418,6 +526,16 @@ export function orderCard(input: {
       ...payButtons,
       ...(input.cancellable ? [{ label: CANCEL[l], data: withOrder("cancel") }] : []),
       ...(promoOpen && !promo?.ask ? [{ label: PROMO_BTN[l], data: withOrder("promo") }] : []),
+      ...(pointsOpen && points
+        ? [
+            {
+              label: POINTS_BTN[l]
+                .replace("{n}", String(points.canPoints))
+                .replace("{sum}", money(points.canMinor, input.currency)),
+              data: withOrder("points"),
+            },
+          ]
+        : []),
       // Ведёт в каталог (корзины строками в v4 нет, 10.6) — и называется «Каталог».
       { label: CATALOG[l], data: "cart" },
       { label: BACK[l], data: "back" },

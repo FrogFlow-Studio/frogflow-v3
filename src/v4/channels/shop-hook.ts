@@ -100,6 +100,8 @@ export type HandoverFacts = {
   /** Цена зоны — в домашней валюте продавца (`zoneCurrency`), как в v3. */
   zones: { id: string; name: string; price?: number }[];
   zoneCurrency?: string;
+  /** Бесплатная доставка от суммы (141): порог зоны, иначе общий, в валюте магазина v3. */
+  freeFrom?: { currency: string; general: number; zones: Record<string, number> };
   /** Ближайшие рабочие даты, по возрастанию. */
   dates: string[];
   today: string;
@@ -248,12 +250,21 @@ export function buttonShop(
       ...(z.price && z.price > 0 && handover.zoneCurrency
         ? { feeMinor: Math.round(z.price * 100), currency: handover.zoneCurrency }
         : {}),
+      ...freeOf(handover, z.id),
     })),
     dates: handover.dates,
     minDate: handover.today,
     ...(handover.timezone ? { timezone: handover.timezone } : {}),
     ...(tenant.modules ? { modules: tenant.modules } : {}),
   };
+}
+
+/** Порог бесплатной доставки зоны в копейках: свой у зоны, иначе общий; 0 — нет. */
+function freeOf(handover: HandoverFacts, zoneId: string) {
+  const f = handover.freeFrom;
+  if (!f) return {};
+  const units = f.zones[zoneId.toLowerCase()] ?? f.general;
+  return units > 0 ? { freeFromMinor: Math.round(units * 100), freeCurrency: f.currency } : {};
 }
 
 export function telegramShopEvent(update: TgUpdate, photo?: Uint8Array): ShopEvent | null {
@@ -392,6 +403,13 @@ export function legacyPayload(payload: string): string {
   const open = /^(?:PROD|product):([0-9a-f-]{36})$/i.exec(p);
   if (open) return `open:${open[1]!.toLowerCase()}`;
   if (p === "CATALOG" || p === "/start") return "cart";
+  // Быстрые вопросы Instagram (core/instagram/ice-breakers): каталог, продавец; «Мои
+  // заказы» и «Как оплатить» — текущий заказ с шагом оплаты (своего списка заказов у
+  // покупателя в Direct v4 нет).
+  if (p === "IB:catalog") return "catalog";
+  if (p === "IB:contact") return "human";
+  // «Мои заказы» (150): список своих заказов; «Как оплатить» — тот же список, в нём кнопка заказа.
+  if (p === "IB:orders" || p === "IB:pay") return "myorders";
   return payload;
 }
 
@@ -492,7 +510,37 @@ export function memoryOf(raw: unknown): ShopMemory {
       ? { ownedKey: row.ownedKey }
       : {}),
     ...(row.asBuyer === true ? { asBuyer: true as const } : {}),
+    ...(typeof row.bdayAt === "number" ? { bdayAt: row.bdayAt } : {}),
+    ...(typeof row.circleShown === "string" && row.circleShown.length <= 40
+      ? { circleShown: row.circleShown }
+      : {}),
+    ...(quizOfMemory(row.quiz) ? { quiz: quizOfMemory(row.quiz)! } : {}),
+    ...(catOfMemory(row.cat) ? { cat: catOfMemory(row.cat)! } : {}),
   };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Раздел каталога из памяти (153): id раздела или верх, и «Другие товары». */
+function catOfMemory(v: unknown): ShopMemory["cat"] | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as { id?: unknown; rest?: unknown };
+  if (o.id !== null && !(typeof o.id === "string" && UUID_RE.test(o.id))) return null;
+  return { id: o.id, ...(o.rest === true ? { rest: true as const } : {}) };
+}
+
+/** Шаг квиза из памяти (126): номер вопроса 0–4 и теги (до 60 строк по 40 знаков). */
+function quizOfMemory(v: unknown): ShopMemory["quiz"] | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as { q?: unknown; tags?: unknown };
+  if (typeof o.q !== "number" || !Number.isInteger(o.q) || o.q < 0 || o.q > 4) return null;
+  if (
+    !Array.isArray(o.tags) ||
+    o.tags.length > 60 ||
+    !o.tags.every((t) => typeof t === "string" && t.length <= 40)
+  )
+    return null;
+  return { q: o.q, tags: o.tags as string[] };
 }
 
 /** Чат продавца в режиме покупателя (/buyer, 4.13)? Только чтение памяти. */
@@ -569,6 +617,8 @@ export type CardPost = {
   buttons: { label: string; data: string; webAppUrl?: string; url?: string }[];
   photoUrl?: string;
   editMessageId?: string;
+  /** Кружок товара (139): шлётся отдельным сообщением, только если карточка ушла. */
+  videoNote?: import("./card").CardVideoNote;
 };
 
 export type CardPoster = (
@@ -590,6 +640,7 @@ export async function postCard(
     text: card.text,
     buttons: card.buttons,
     ...(card.photoUrl ? { photoUrl: card.photoUrl } : {}),
+    ...(card.videoNote ? { videoNote: card.videoNote } : {}),
   };
   if (delivery.op === "edit") {
     const edited = await post({ ...body, editMessageId: delivery.messageId });

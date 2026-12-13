@@ -3,7 +3,7 @@ import { useState } from "react";
 import { v4FirstWeekFn } from "@/app/admin/v4-first-week.functions";
 import { v4RatesFn, v4SaveRateFn } from "@/app/admin/v4-media.functions";
 import { v4AdvanceFn, v4NoteFn, v4SaveMethodFn, v4TodayFn } from "@/app/admin/v4-today.functions";
-import { V4TrackForm } from "@/app/admin/v4-track-form";
+import { V4CourierForm, V4PackPhotoForm, V4TrackForm } from "@/app/admin/v4-track-form";
 import { V4CaseRow } from "@/app/admin/v4-case-row";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit, roleAllows } from "@/core/auth/roles";
@@ -323,6 +323,14 @@ function OrderRow({ order }: { order: DeskOrder }) {
       </div>
       {order.status === "cancelled" || order.status === "expired" ? null : (
         <V4TrackForm orderId={order.orderId} lang={shop.locale} />
+      )}
+      {order.status === "cancelled" || order.status === "expired" ? null : (
+        <V4PackPhotoForm orderId={order.orderId} lang={shop.locale} />
+      )}
+      {order.status === "cancelled" ||
+      order.status === "expired" ||
+      !shop.modules.courier ? null : (
+        <V4CourierForm orderId={order.orderId} lang={shop.locale} />
       )}
     </li>
   );

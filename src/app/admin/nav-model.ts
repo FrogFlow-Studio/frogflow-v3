@@ -413,9 +413,12 @@ export function v4PageOf(
   if (path === "/admin") return "/admin/v4-today";
   if (under("/admin/orders")) return "/admin/v4-orders";
   if (under("/admin/discounts")) return "/admin/v4-promos";
+  if (under("/admin/reviews")) return "/admin/v4-reviews";
   if (under("/admin/broadcasts")) return "/admin/v4-growth";
   if (under("/admin/customers")) return "/admin/v4-buyers";
-  if (under("/admin/chat") || under("/admin/tickets")) return "/admin/v4-talks";
+  if (under("/admin/tickets")) return "/admin/v4-tickets";
+  if (under("/admin/pipeline")) return "/admin/v4-pipeline";
+  if (under("/admin/chat")) return "/admin/v4-talks";
   if (
     ["/admin/products", "/admin/categories", "/admin/collections", "/admin/warehouse"].some(under)
   )
@@ -457,13 +460,31 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   // Модули тарифа: рассылки и воронки, промокоды. Нет модуля — нет пункта.
   const growth: NavItem | false = (shop.modules.broadcasts === true ||
     shop.modules.funnel === true) && { to: "/admin/v4-growth", label: "nav.v4Broadcasts" };
-  const promos: NavItem | false = shop.modules.coupons === true && {
+  // Промокоды и баллы (121) на одной странице: пункт есть, если включён хоть один модуль.
+  const promos: NavItem | false = (shop.modules.coupons === true ||
+    shop.modules.loyalty === true ||
+    shop.modules.limited_offers === true) && {
     to: "/admin/v4-promos",
     label: "nav.v4Promos",
   };
   const giveaways: NavItem | false = shop.modules.giveaways === true && {
     to: "/admin/v4-giveaways",
     label: "nav.giveaways",
+  };
+  // Обращения (127) — модуль helpdesk.
+  const tickets: NavItem | false = shop.modules.helpdesk === true && {
+    to: "/admin/v4-tickets",
+    label: "nav.tickets",
+  };
+  // Воронка сделок (131) — модуль crm_pipeline.
+  const pipeline: NavItem | false = shop.modules.crm_pipeline === true && {
+    to: "/admin/v4-pipeline",
+    label: "nav.pipeline",
+  };
+  // Оценки покупателей (124) — модуль review_request.
+  const reviews: NavItem | false = shop.modules.review_request === true && {
+    to: "/admin/v4-reviews",
+    label: "nav.reviews",
   };
   const seller: NavItem = { to: "/admin/v4-seller", label: "nav.v4Seller" };
   const help: NavItem = { to: "/admin/help/start", label: "help.nav" };
@@ -476,6 +497,11 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   const billing: NavItem | false = shop.role === "owner" && {
     to: "/admin/billing",
     label: "billing.nav",
+  };
+  // «Ваш план»: тариф, срок и «Оплатить» (10.6) — тоже данные платформы, только владельцу.
+  const plan: NavItem | false = shop.role === "owner" && {
+    to: "/admin/modules",
+    label: "nav.modules",
   };
   // Журнал команды — данные платформы (bot_events), владельцу и администратору.
   const log: NavItem | false = (shop.role === "owner" || shop.role === "admin") && {
@@ -493,8 +519,8 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
       overview: today,
       groups: [
         { id: "v4-today", label: "nav.today", items: [today] },
-        { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
-        { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
+        { id: "v4-talks", label: "nav.v4Talks", items: compact<NavItem>([talks, tickets]) },
+        { id: "v4-buyers", label: "nav.v4Buyers", items: compact<NavItem>([buyers, pipeline]) },
         {
           id: "v4-growth",
           label: "nav.v4Growth",
@@ -503,7 +529,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
         {
           id: "v4-settings",
           label: "nav.v4Settings",
-          items: compact<NavItem>([seller, settings, billing, log, help]),
+          items: compact<NavItem>([seller, settings, plan, billing, log, help]),
         },
       ],
       primary: [today, talks, buyers, seller],
@@ -514,10 +540,10 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
     overview: today,
     groups: [
       { id: "v4-today", label: "nav.today", items: [today] },
-      { id: "v4-talks", label: "nav.v4Talks", items: [talks] },
+      { id: "v4-talks", label: "nav.v4Talks", items: compact<NavItem>([talks, tickets]) },
       { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
-      { id: "v4-catalog", label: "nav.v4Catalog", items: [catalog] },
-      { id: "v4-buyers", label: "nav.v4Buyers", items: [buyers] },
+      { id: "v4-catalog", label: "nav.v4Catalog", items: compact<NavItem>([catalog, reviews]) },
+      { id: "v4-buyers", label: "nav.v4Buyers", items: compact<NavItem>([buyers, pipeline]) },
       {
         id: "v4-growth",
         label: "nav.v4Growth",
@@ -526,7 +552,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
       {
         id: "v4-settings",
         label: "nav.v4Settings",
-        items: compact<NavItem>([seller, settings, billing, log, help]),
+        items: compact<NavItem>([seller, settings, plan, billing, log, help]),
       },
     ],
     primary: compact<NavItem>([today, orders, catalog, promos]),

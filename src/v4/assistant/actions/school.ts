@@ -490,9 +490,23 @@ export const SCHOOL_ACTIONS: AssistantAction[] = [
           p_holder: holder,
         })
       )[0]?.issue_certificate;
-      return typeof issued === "string" && issued
-        ? { ok: true, data: { holder: issued, product: found.product.title } }
-        : { ok: false, reason: "bad_status" };
+      if (typeof issued !== "string" || !issued) return { ok: false, reason: "bad_status" };
+      // Код проверки (154): ученик получает ссылку /cert/<код> в уведомлении.
+      const code = (
+        await ctx.db.call("certificate_code_of", {
+          p_bot_id: ctx.botId,
+          p_buyer_id: buyerId,
+          p_product_id: found.product.id,
+        })
+      )[0]?.certificate_code_of;
+      return {
+        ok: true,
+        data: {
+          holder: issued,
+          product: found.product.title,
+          ...(typeof code === "string" ? { code } : {}),
+        },
+      };
     },
   },
   {

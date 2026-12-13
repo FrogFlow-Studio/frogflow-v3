@@ -19,6 +19,10 @@ order: 450
 
 Forma ostida — oxirgi 100 ta yuborish: hodisa, buyurtma, serveringiz javobi va vaqt. Server 10 soniya ichida javob bermasa yoki xato bilan javob bersa, hodisa o‘zi qayta yuborilmaydi, chunki u yetib borgan bo‘lishi mumkin. CRM’ga qarang, u yerda hodisa bo‘lmasa, «Qayta yuborish»ni bosing: u o‘sha hodisa raqami bilan yana ketadi va CRM dublikatni tashlab yuborishi mumkin. Ulanish bo‘lmagan bo‘lsa, platforma o‘zi qayta yuboradi.
 
+## v4 do'konidagi CRM va Jadvallar {#crm-v4}
+
+Yangi platformadagi do'kon uchun xuddi shu karta: manzil, maxfiy kalit va hodisalar xuddi shunday sozlanadi. Hodisalar yettita: buyurtma yaratildi, chek keldi, buyurtma topshirildi, buyurtma rad etildi, holat o'zgardi (bekor qilindi yoki muddati o'tdi), to'lov olindi, qaytarish. Jurnalda oxirgi 50 ta hodisa; navbatdagi hodisa bir daqiqa ichida ketadi. Serveringiz 4xx xatosi bilan javob bersa yoki ulanish bo'lmasa, platforma o'sib boruvchi tanaffus bilan 5 martagacha o'zi qayta yuboradi. Taym-aut va 5xx javobi o'zi qayta yuborilmaydi: CRMni tekshiring va «Qayta yuborish»ni bosing. Hodisa matni faqat yetkazilgunga qadar saqlanadi.
+
 ## Dasturchilar uchun API {#api}
 
 «Dasturchilar uchun API» moduli bo‘lganda bor; faqat egasi. Kalit hisob tizimingizga do‘kon buyurtmalari, mahsulotlari va xaridorlariga kirish imkonini beradi. Uni parol kabi saqlang: kalit kimda bo‘lsa, u xaridorlar kontaktlari bor buyurtmalarni ko‘radi.
@@ -26,7 +30,7 @@ Forma ostida — oxirgi 100 ta yuborish: hodisa, buyurtma, serveringiz javobi va
 1. «Kalit huquqlari»ni tanlang: «Tovarlarni o‘qish va tahrirlash (qoldiq, narx)» yoki «Faqat o‘qish».
 2. «Kalit yaratish»ni bosing va uni darhol nusxalab oling — u boshqa ko‘rsatilmaydi.
 
-«Yangi kalit chiqarish» — oldingisi darhol ishlamay qoladi. «Kalitni bekor qilish» — u bilan integratsiyalar ishlamay qoladi. Kartada kalit oxirgi marta qachon va qayerdan ishlatilgani ko‘rinadi. Real vaqtdagi buyurtma hodisalarini CRM integratsiyasi yuboradi (yuqoridagi bo‘lim).
+«Yangi kalit chiqarish» — oldingisi darhol ishlamay qoladi. «Kalitni bekor qilish» — u bilan integratsiyalar ishlamay qoladi. Kartada kalit oxirgi marta qachon va qayerdan ishlatilgani ko‘rinadi. Real vaqtdagi buyurtma hodisalarini CRM integratsiyasi yuboradi (yuqoridagi bo‘lim). v4 do'konida kalit mahsulotlarni (o'qish; qoldiq va narxni o'zgartirish; mahsulot variantini sotuvdan olish va qaytarish mumkin) va buyurtmalar ro'yxatini beradi. Xaridorlar va raqam bo'yicha bitta buyurtma hozircha berilmaydi: javob 409.
 
 ## Ma’lumotlarimni olish {#takeout}
 

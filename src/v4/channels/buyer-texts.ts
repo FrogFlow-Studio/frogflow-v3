@@ -40,6 +40,25 @@ export const CARD_TEXTS = {
     uz: "Bir nechta mahsulot — raqamlarini vergul bilan yozing: 1, 3",
   } satisfies L,
   NEXT: { ru: "Дальше", kk: "Келесі", en: "Next", uz: "Keyingi" } satisfies L,
+  /** Категории каталога (153). */
+  CATS_HEAD: {
+    ru: "Выберите раздел:",
+    kk: "Бөлімді таңдаңыз:",
+    en: "Choose a section:",
+    uz: "Bo'limni tanlang:",
+  } satisfies L,
+  CATS_REST: {
+    ru: "Другие товары",
+    kk: "Басқа тауарлар",
+    en: "Other items",
+    uz: "Boshqa mahsulotlar",
+  } satisfies L,
+  CATS_UP: {
+    ru: "⬅️ Разделы",
+    kk: "⬅️ Бөлімдер",
+    en: "⬅️ Sections",
+    uz: "⬅️ Bo'limlar",
+  } satisfies L,
   VOICE: {
     ru: "Голос заказ не оформляет. Нажмите кнопку или напишите адрес.",
     kk: "Дауыс тапсырыс жасамайды. Батырманы басыңыз немесе мекенжай жазыңыз.",
@@ -97,6 +116,25 @@ export const CARD_TEXTS = {
     uz: "Promokodni bitta xabarda yozing.",
   } satisfies L,
   PROMO_LINE: { ru: "Промокод", kk: "Промокод", en: "Promo code", uz: "Promokod" } satisfies L,
+  POINTS_LINE: {
+    ru: "Списано баллов",
+    kk: "Есептен шығарылған бонус",
+    en: "Points used",
+    uz: "Ishlatilgan ballar",
+  } satisfies L,
+  POINTS_BALANCE: {
+    ru: "Ваши баллы",
+    kk: "Сіздің бонустарыңыз",
+    en: "Your points",
+    uz: "Sizning ballaringiz",
+  } satisfies L,
+  /** {n} — баллы, {sum} — скидка в валюте заказа. */
+  POINTS_BTN: {
+    ru: "Списать {n} баллов (−{sum})",
+    kk: "{n} бонусты жұмсау (−{sum})",
+    en: "Use {n} points (−{sum})",
+    uz: "{n} ballni ishlatish (−{sum})",
+  } satisfies L,
   PROMO_REFUSED: {
     not_found: {
       ru: "Такого промокода нет.",
@@ -154,6 +192,20 @@ export const CARD_TEXTS = {
     uz: "Hozir to'lov havolasini berib bo'lmadi. «Odam» tugmasini bosing — sotuvchi yordam beradi.",
   } satisfies L,
   OVER: { ru: "Переплата", kk: "Артық төлем", en: "Overpaid", uz: "Ortiqcha to'lov" } satisfies L,
+  /** Задаток сейчас (135): правило магазина для физического товара. */
+  PAY_NOW_PART: {
+    ru: "Сейчас — задаток",
+    kk: "Қазір — алдын ала төлем",
+    en: "Pay now (deposit)",
+    uz: "Hozir — oldindan to'lov",
+  } satisfies L,
+  /** Оплата при получении (135): ссылки и чека нет, продавец примет деньги при выдаче. */
+  ON_RECEIPT: {
+    ru: "Оплата при получении",
+    kk: "Алған кезде төлеу",
+    en: "Pay on delivery",
+    uz: "Olganda to'lash",
+  } satisfies L,
   DUE: {
     ru: "Осталось оплатить",
     kk: "Төлеуге қалды",
@@ -189,6 +241,18 @@ export const CARD_TEXTS = {
     kk: "Қоймада жоқ",
     en: "Out of stock",
     uz: "Mavjud emas",
+  } satisfies L,
+  RATING: {
+    ru: "Оценка {avg} из 5 ({count})",
+    kk: "Баға 5-тен {avg} ({count})",
+    en: "Rated {avg} of 5 ({count})",
+    uz: "Baho 5 dan {avg} ({count})",
+  } satisfies L,
+  IN_BUNDLE: {
+    ru: "В наборе",
+    kk: "Жинақта",
+    en: "In the bundle",
+    uz: "To'plamda",
   } satisfies L,
   WITH_IT: {
     ru: "С этим берут",
@@ -506,6 +570,13 @@ export const NOTIFY_JOB_TEXTS = {
   T: {
     reminder: { ru: "Напоминание", kk: "Еске салу", en: "Reminder", uz: "Eslatma" },
     order: { ru: "Заказ", kk: "Тапсырыс", en: "Order", uz: "Buyurtma" },
+    /** Шаг «Готов»/«Передан» с долгом (135): остаток к оплате. */
+    stepDue: {
+      ru: "Осталось оплатить: {sum}. Кнопка «Заказ» — оплатить.",
+      kk: "Төлеуге қалды: {sum}. «Тапсырыс» батырмасы — төлеу.",
+      en: "Left to pay: {sum}. Tap “Order” to pay.",
+      uz: "To'lash qoldi: {sum}. «Buyurtma» tugmasi — to'lash.",
+    },
     open: {
       ru: "Открыть «Сегодня»",
       kk: "«Бүгін» ашу",
@@ -603,6 +674,80 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Lesson “{lesson}” of “{course}” is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
       uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
     },
+    renewRemind: {
+      ru: "Пора продлить «{title}»: прошло {days} дн. с прошлой покупки. Нажмите «Продлить», чтобы оформить снова.",
+      kk: "«{title}» ұзартатын уақыт келді: соңғы сатып алудан {days} күн өтті. Қайта рәсімдеу үшін «Ұзарту» басыңыз.",
+      en: "Time to renew “{title}”: {days} days since your last purchase. Tap “Renew” to order again.",
+      uz: "«{title}»ni uzaytirish vaqti keldi: oxirgi xariddan {days} kun o'tdi. Qayta rasmiylashtirish uchun «Uzaytirish»ni bosing.",
+    },
+    reviewAsk: {
+      ru: "Как вам «{title}»? Оцените, пожалуйста, от 1 до 5 — это займёт секунду.",
+      kk: "«{title}» ұнады ма? 1-ден 5-ке дейін бағалаңызшы — бір секунд қана.",
+      en: "How do you like “{title}”? Please rate it from 1 to 5 — it takes a second.",
+      uz: "«{title}» sizga yoqdimi? Iltimos, 1 dan 5 gacha baholang — bir soniya oladi.",
+    },
+    winbackBtn: CATALOG,
+    // «Отписаться» под рекламой (149).
+    unsubBtn: {
+      ru: "🔕 Отписаться",
+      kk: "🔕 Жазылымнан шығу",
+      en: "🔕 Unsubscribe",
+      uz: "🔕 Obunadan chiqish",
+    },
+    // «Позвать покупателей» и «Акция кончается завтра» (144), как в v3 core/offers/texts.
+    offerAnnounce: {
+      ru: "🔥 Акция: «{what}» — {discount} до {until}. Загляните в каталог!",
+      kk: "🔥 Акция: «{what}» — {discount}, {until} дейін. Каталогқа кіріңіз!",
+      en: "🔥 Sale: “{what}” — {discount} until {until}. Take a look at the catalog!",
+      uz: "🔥 Aksiya: «{what}» — {discount}, {until} gacha. Katalogga kiring!",
+    },
+    offerRemind: {
+      ru: "⏰ Акция заканчивается {day}: «{what}» — {discount}, до {until}. Успейте заказать!",
+      kk: "⏰ Акция {day} аяқталады: «{what}» — {discount}, {until} дейін. Үлгеріп тапсырыс беріңіз!",
+      en: "⏰ The sale ends {day}: “{what}” — {discount}, until {until}. Order in time!",
+      uz: "⏰ Aksiya {day} tugaydi: «{what}» — {discount}, {until} gacha. Ulgurib buyurtma bering!",
+    },
+    offerNewPrice: {
+      ru: "теперь {price}",
+      kk: "енді {price}",
+      en: "now {price}",
+      uz: "endi {price}",
+    },
+    offerToday: { ru: "сегодня", kk: "бүгін", en: "today", uz: "bugun" },
+    offerTomorrow: { ru: "завтра", kk: "ертең", en: "tomorrow", uz: "ertaga" },
+    similarHello: { ru: "Здравствуйте", kk: "Сәлеметсіз бе", en: "Hello", uz: "Assalomu alaykum" },
+    offerOpen: { ru: "Посмотреть", kk: "Қарау", en: "View", uz: "Ko'rish" },
+    ticketRate: {
+      ru: "Обращение №{no} закрыто. Оцените, пожалуйста, как мы помогли, от 1 до 5.",
+      kk: "№{no} өтініш жабылды. Қалай көмектескенімізді 1-ден 5-ке дейін бағалаңызшы.",
+      en: "Request #{no} is closed. Please rate how we helped, from 1 to 5.",
+      uz: "№{no} murojaat yopildi. Qanday yordam berganimizni 1 dan 5 gacha baholang.",
+    },
+    ticketOverdue: {
+      ru: "Обращение №{no} ждёт ответа больше {hours} ч",
+      kk: "№{no} өтініш {hours} сағаттан астам жауап күтуде",
+      en: "Request #{no} has been waiting for a reply for over {hours} h",
+      uz: "№{no} murojaat {hours} soatdan ortiq javob kutmoqda",
+    },
+    ticketLowRating: {
+      ru: "Обращение №{no} оценили на {rating} из 5",
+      kk: "№{no} өтінішке 5-тен {rating} баға қойылды",
+      en: "Request #{no} was rated {rating} of 5",
+      uz: "№{no} murojaatga 5 dan {rating} baho qo'yildi",
+    },
+    renewBtn: { ru: "Продлить", kk: "Ұзарту", en: "Renew", uz: "Uzaytirish" },
+    renewOffBtn: {
+      ru: "Не напоминать",
+      kk: "Еске салмау",
+      en: "Don't remind me",
+      uz: "Eslatmang",
+    },
+    orderPhoto: {
+      ru: "📦 Ваш заказ №{no} собран — вот как он выглядит.",
+      kk: "📦 №{no} тапсырысыңыз жиналды — міне, оның көрінісі.",
+      en: "📦 Your order №{no} is packed — here is how it looks.",
+      uz: "📦 №{no} buyurtmangiz yig'ildi — mana uning ko'rinishi.",
+    },
     payRemind: {
       ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
       kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",
@@ -693,6 +838,36 @@ export const CABINET_TEXTS = {
 
 /** Ответы на слова покупателя без модели (channels/words.ts, разбор 33.4). */
 export const WORD_TEXTS = {
+  TICKET_NO: {
+    ru: "Номер вашего обращения: №{no}",
+    kk: "Өтінішіңіздің нөмірі: №{no}",
+    en: "Your request number: #{no}",
+    uz: "Murojaatingiz raqami: №{no}",
+  },
+  QUIZ_BTN: {
+    ru: "🧩 Подобрать товар",
+    kk: "🧩 Тауар таңдау",
+    en: "🧩 Help me choose",
+    uz: "🧩 Mahsulot tanlash",
+  },
+  QUIZ_STEP: {
+    ru: "Вопрос {n} из {total}",
+    kk: "{total} сұрақтың {n}-сі",
+    en: "Question {n} of {total}",
+    uz: "{total} savoldan {n}-si",
+  },
+  QUIZ_FOUND: {
+    ru: "Вот что подходит под ваши ответы:",
+    kk: "Жауаптарыңызға сәйкес келетіндер:",
+    en: "Here's what matches your answers:",
+    uz: "Javoblaringizga mos keladiganlar:",
+  },
+  QUIZ_NONE: {
+    ru: "Под ваши ответы ничего не нашлось — посмотрите каталог или напишите нам.",
+    kk: "Жауаптарыңызға ештеңе табылмады — каталогты қараңыз немесе бізге жазыңыз.",
+    en: "Nothing matched your answers — have a look at the catalog or message us.",
+    uz: "Javoblaringizga hech narsa topilmadi — katalogni ko'ring yoki bizga yozing.",
+  },
   PROMO_HOW: {
     ru: "Промокод вводится в заказе: выберите товар, нажмите «Купить», потом «Промокод» на карточке заказа.",
     kk: "Промокод тапсырыста енгізіледі: тауарды таңдап, «Сатып алу», сосын тапсырыс карточкасындағы «Промокод» түймесін басыңыз.",
@@ -704,6 +879,25 @@ export const WORD_TEXTS = {
     kk: "🎁 Сертификатты сатушы қолданады — оған жібердім, ол осында жауап береді.",
     en: "🎁 The seller applies gift certificates — I've passed it on, they will reply here.",
     uz: "🎁 Sertifikatni sotuvchi qo'llaydi — unga uzatdim, u shu yerda javob beradi.",
+  },
+  // Самозапись дня рождения по ссылке ?start=bday (как v3 birthdayAsk).
+  BDAY_ASK: {
+    ru: "🎂 Когда у вас день рождения? Напишите дату, например 15.03 — поздравим с подарком.",
+    kk: "🎂 Туған күніңіз қашан? Күнін жазыңыз, мысалы 15.03 — сыйлықпен құттықтаймыз.",
+    en: "🎂 When is your birthday? Write the date, e.g. 15.03 — we'll greet you with a gift.",
+    uz: "🎂 Tug'ilgan kuningiz qachon? Sanani yozing, masalan 15.03 — sovg'a bilan tabriklaymiz.",
+  },
+  BDAY_BAD: {
+    ru: "Не разобрал дату. Напишите день и месяц, например 15.03.",
+    kk: "Күнді түсінбедім. Күн мен айды жазыңыз, мысалы 15.03.",
+    en: "I couldn't read the date. Write the day and month, e.g. 15.03.",
+    uz: "Sanani tushunmadim. Kun va oyni yozing, masalan 15.03.",
+  },
+  BDAY_SAVED: {
+    ru: "Запомнил 🎉 Поздравим в ваш день!",
+    kk: "Есте сақтадым 🎉 Сіздің күніңізде құттықтаймыз!",
+    en: "Saved 🎉 We'll greet you on your day!",
+    uz: "Eslab qoldim 🎉 Sizning kuningizda tabriklaymiz!",
   },
   REF_WELCOME: {
     ru: "🎁 Вас пригласил друг. Ваш промокод {code} — скидка {percent}% на первый заказ: введите его на карточке заказа (кнопка «Промокод»).",

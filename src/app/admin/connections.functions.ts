@@ -20,11 +20,47 @@ const adminLevel = async () =>
 export const telegramStateFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { webhookState } = await import("@/app/operator/operator.server");
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  // Бот без BotFather (10.9) — пока только магазинам v4 и если оператор завёл бот-создателя.
+  const managed =
+    servedByV4(ctx.tenant) &&
+    (await (await import("@/app/operator/managed-bot.server")).managerBotStatus()).configured;
   return {
     connected: Boolean(ctx.tenant.telegramTokenEnc),
     username: ctx.tenant.settings.telegram?.username ?? null,
     servedBy: ctx.tenant.settings.served_by ?? null,
     webhook: await webhookState(ctx.tenant.id),
+    managed,
+  };
+});
+
+/**
+ * «Создать бота без BotFather» (Managed Bots, 10.9): заявка магазина v4 на
+ * предложенное имя и ссылка t.me/newbot. Бота создаёт и владеет им продавец;
+ * токен приходит бот-создателю платформы, бот подключается сам.
+ */
+export const v4ManagedBotLinkFn = createServerFn({ method: "POST" }).handler(async () => {
+  const ctx = await adminLevel();
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (!servedByV4(ctx.tenant)) return { ok: false as const, code: "not_v4" as const };
+  const { managerBotStatus } = await import("@/app/operator/managed-bot.server");
+  const manager = await managerBotStatus();
+  if (!manager.configured || !manager.username)
+    return { ok: false as const, code: "not_configured" as const };
+  const { claimManagedBot, managedBotLink, suggestedBotUsername } =
+    await import("@/v4/channels/managed-bots");
+  const { v4DbOf } = await import("@/v4/core/db");
+  const username = suggestedBotUsername(ctx.tenant.settings.slug || ctx.tenant.name, ctx.tenant.id);
+  const r = await claimManagedBot(v4DbOf(ctx), {
+    botId: ctx.tenant.id,
+    username,
+    ownerTg: ctx.tenant.ownerTelegramId,
+  });
+  if (!r.ok) return { ok: false as const, code: r.code };
+  return {
+    ok: true as const,
+    username,
+    link: managedBotLink(manager.username, username, ctx.tenant.name),
   };
 });
 
@@ -123,8 +159,13 @@ export const connectTelegramAdminFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await adminLevel();
-    const { connectTelegram, setServedBy } = await import("@/app/operator/operator.server");
+    const { connectTelegram, reinstallWebhook, setServedBy } =
+      await import("@/app/operator/operator.server");
+    const { servedByV4 } = await import("@/core/tenant/directory");
     const r = await connectTelegram(ctx.tenant.id, data.token, "admin");
-    const webhook = await setServedBy(ctx.tenant.id, "v2", "admin");
+    // Магазин v4 линию не меняет (переводит только пульт переезда): вебхук на новый токен.
+    const webhook = servedByV4(ctx.tenant)
+      ? await reinstallWebhook(ctx.tenant.id, "admin")
+      : await setServedBy(ctx.tenant.id, "v2", "admin");
     return { username: r.username, webhook };
   });

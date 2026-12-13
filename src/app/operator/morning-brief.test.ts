@@ -5,7 +5,10 @@ import {
   morningText,
   pulseUnread,
   suspendedCount,
+  V4_UNREAD_LINE,
+  v4MorningLines,
 } from "./morning-brief";
+import type { AttentionScreen } from "@/v4/screens/screens";
 import { computePulse } from "./pulse";
 
 const now = new Date("2026-10-20T12:00:00Z");
@@ -146,5 +149,81 @@ describe("утренняя сводка", () => {
     expect(pulseUnread([])).toBe(false);
     expect(morningText([], "https://f.tech", true)).toContain("пульс клиентов не прочитан");
     expect(morningText([], "https://f.tech", false)).toBeNull();
+  });
+});
+
+describe("блок магазинов v4 в утренней сводке (этап 10.2)", () => {
+  const A = "aaaaaaaa-0000-4000-8000-000000000001";
+  const B = "bbbbbbbb-0000-4000-8000-000000000002";
+  const C = "cccccccc-0000-4000-8000-000000000003";
+  const screen: AttentionScreen = {
+    shops: [
+      { botId: A, light: "green", openCases: 0, orders2d: 7, aiRoomMicroUsd: 0 },
+      { botId: B, light: "yellow", openCases: 1, orders2d: 2, aiRoomMicroUsd: 0 },
+      { botId: C, light: "red", openCases: 2, orders2d: 0, aiRoomMicroUsd: 0 },
+    ],
+    cases: [
+      {
+        id: "1",
+        botId: C,
+        kind: "bot_silent",
+        light: "red",
+        title: "Бот молчит",
+        orderNo: null,
+        openedAt: now,
+      },
+      {
+        id: "2",
+        botId: C,
+        kind: "bot_silent",
+        light: "red",
+        title: "Бот молчит",
+        orderNo: null,
+        openedAt: now,
+      },
+      {
+        id: "3",
+        botId: B,
+        kind: "receipt_review",
+        light: "yellow",
+        title: "Чек <ждёт>",
+        orderNo: 5,
+        openedAt: now,
+      },
+    ],
+  };
+  const names = { [A]: "Копилка", [B]: "Дидактика", [C]: "BOVI & Co" };
+
+  it("итог и горящие: красные первыми, дела без повторов, имена экранированы, зелёных нет", () => {
+    const lines = v4MorningLines(screen, names, "https://f.tech");
+    expect(lines[0]).toBe("🆕 <b>Магазины v4</b>: 3, заказов за 2 дня 9, горят 2");
+    expect(lines[1]).toBe(
+      `🔴 <a href="https://f.tech/operator/clients/${C}">BOVI &amp; Co</a> — открытых дел 2: Бот молчит`,
+    );
+    expect(lines[2]).toContain("🟡");
+    expect(lines[2]).toContain("Чек &lt;ждёт&gt;");
+    expect(lines.join("\n")).not.toContain("Копилка");
+  });
+
+  it("нет магазинов v4 или схема не открыта — блока нет; сбой чтения — честная строка", () => {
+    expect(v4MorningLines(null, {}, "x")).toEqual([]);
+    expect(v4MorningLines({ shops: [], cases: [] }, {}, "x")).toEqual([]);
+    expect(v4MorningLines("unread", {}, "x")).toEqual([V4_UNREAD_LINE]);
+  });
+
+  it("звонить некому: всё спокойно в v4 — не шлём; горит или не прочитано — шлём один блок", () => {
+    const calm = v4MorningLines({ shops: [screen.shops[0]!], cases: [] }, names, "x");
+    expect(calm[0]).toContain("всё спокойно");
+    expect(morningText([], "x", false, 0, calm)).toBeNull();
+    const hot = morningText([], "x", false, 0, v4MorningLines(screen, names, "x"))!;
+    expect(hot).toContain("☀️ <b>Утро</b>");
+    expect(hot).toContain("горят 2");
+    expect(morningText([], "x", false, 0, [V4_UNREAD_LINE])).toContain(V4_UNREAD_LINE);
+  });
+
+  it("с клиентами v3 блок v4 идёт в конце того же сообщения", () => {
+    const rows = [{ id: "r1", name: "Лаш", reasons: ["подписка истекает через 2 дн"], risk: 40 }];
+    const t = morningText(rows, "x", false, 0, v4MorningLines(screen, names, "x"))!;
+    expect(t.indexOf("Кому позвонить")).toBeLessThan(t.indexOf("Магазины v4"));
   });
 });

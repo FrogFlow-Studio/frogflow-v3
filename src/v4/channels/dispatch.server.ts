@@ -41,7 +41,13 @@ import {
   type V4ShopFacts,
 } from "./shop-hook";
 import { handoverFacts, legalLinks } from "./shop-config.server";
-import { postTelegramCard, postZernioCard, sendTelegramCard } from "./senders.server";
+import {
+  postTelegramCard,
+  postZernioCard,
+  sendTelegramCard,
+  sendTelegramCircle,
+} from "./senders.server";
+import { rememberCircle } from "../seller/media-rates";
 
 /**
  * Ветка вебхука для магазина с served_by = v4. Модель припаркована: текст
@@ -239,14 +245,29 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
         ...(tenant.modules.referral ? { referral: referralOf(ctx, tenant) } : {}),
         ...(api
           ? {
-              send: (message: CardPost) =>
-                postTelegramCard(api, {
+              send: async (message: CardPost) => {
+                const posted = await postTelegramCard(api, {
                   chatId: message.chatId,
                   text: message.text,
                   buttons: message.buttons,
                   ...(message.photoUrl ? { photoUrl: message.photoUrl } : {}),
                   ...(message.editMessageId ? { editMessageId: message.editMessageId } : {}),
-                }),
+                });
+                // Кружок товара (139) — только под дошедшей карточкой.
+                const note = message.videoNote;
+                if (posted.outcome === "sent" && note)
+                  await sendTelegramCircle(api, message.chatId, note, {
+                    download: downloadCircle,
+                    remember: (fileId) =>
+                      rememberCircle(db(botId), {
+                        botId,
+                        productId: note.productId,
+                        path: note.path,
+                        fileId,
+                      }),
+                  }).catch((e: unknown) => reportError(e, { where: "v4:circle", botId }));
+                return posted;
+              },
             }
           : {}),
       });
@@ -296,6 +317,16 @@ async function sellerAssistant(a: {
   if (r.kind === "parked" || r.kind === "no_access") return null;
   // Номер предложения — в кнопку (098, 21.8); 0 — предложение без номера (старый ответ базы).
   return { text: r.text, confirm: r.kind === "reply" && r.confirm ? (r.confirm.id ?? 0) : null };
+}
+
+/** Файл кружка из хранилища фото товаров (ключ под префиксом магазина). */
+async function downloadCircle(path: string): Promise<Blob | null> {
+  const { data, error } = await serviceDb().storage.from("product-images").download(path);
+  if (error) {
+    console.error(`[v4:circle] файл не прочитан: ${error.message}`);
+    return null;
+  }
+  return data;
 }
 
 /** Чек в общий бакет payment-proofs. Повтор того же файла перезаписывает ключ, не плодит второй. */

@@ -141,6 +141,11 @@ describe("воронка продлений", () => {
     expect(texts[1]).toContain("07.11");
   });
 
+  it("магазин на v4 — тоже напоминаем (тот же бот и тот же тариф, этап 8)", async () => {
+    await runRenewals([tenant({}, { served_by: "v4" })], at(1), deps());
+    expect(texts).toHaveLength(1);
+  });
+
   it("клиент v1, без served_by, архивный, приостановленный — ничего", async () => {
     for (const t of [
       tenant({}, { served_by: "v1" }),

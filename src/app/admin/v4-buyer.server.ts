@@ -50,6 +50,8 @@ export type V4BuyerRow = {
   createdAt: string;
   /** Покупатель заблокирован (панелью или при переносе из v3): каталог ему закрыт. */
   blocked: boolean;
+  /** День рождения «MM-DD» (143) или null. */
+  birthday: string | null;
 };
 
 export type V4BuyersPage =
@@ -85,6 +87,7 @@ export async function loadV4Buyers(
       lastOrderAt: (r.last_order_at as string | null) ?? null,
       createdAt: String(r.created_at),
       blocked: false,
+      birthday: null,
     }));
     if (page.length) {
       const blocked = await db.call("blocked_buyers", {
@@ -93,6 +96,13 @@ export async function loadV4Buyers(
       });
       const ids = new Set(blocked.map((b) => String(b.buyer_id)));
       for (const b of page) b.blocked = ids.has(b.buyerId);
+      const { buyerBirthdays } = await import("@/v4/core/birthday");
+      const days = await buyerBirthdays(
+        db,
+        ctx.tenant.id,
+        page.map((b) => b.buyerId),
+      );
+      for (const b of page) b.birthday = days.get(b.buyerId) ?? null;
     }
     const last = rows.length > V4_BUYERS_PAGE ? rows[V4_BUYERS_PAGE - 1] : undefined;
     return {

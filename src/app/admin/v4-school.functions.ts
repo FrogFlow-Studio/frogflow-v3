@@ -96,7 +96,8 @@ export const v4CertificateFn = createServerFn({ method: "POST" })
       await import("@/app/auth/guards.server")
     ).requireAdminModule("courses", "manager", { v4: true });
     const { issueV4Certificate } = await import("./v4-school.server");
-    return issueV4Certificate(ctx, data);
+    const { storefrontBase } = await import("@/core/tenant/custom-domain");
+    return issueV4Certificate(ctx, { ...data, shopBase: storefrontBase(ctx.tenant, ctx.appUrl) });
   });
 
 /** Продление пишет новую строку доступа. Срок присылает форма, подпись — нет. */

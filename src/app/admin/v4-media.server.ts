@@ -6,10 +6,12 @@ import {
   listCurrencyPrices,
   listFxRates,
   listProductFiles,
+  productCircle,
   productPhotoPaths,
   removeProductFile,
   setCurrencyPrice,
   setFxRate,
+  setProductCircle,
   setProductPhotos,
   type CurrencyPrice,
   type FxRate,
@@ -93,6 +95,28 @@ export async function setV4ProductPhotos(
     botId: ctx.tenant.id,
     productId: input.productId,
     paths: input.keys,
+  });
+}
+
+export async function loadV4ProductCircle(
+  ctx: Ctx,
+  productId: string,
+  db: V4Db = v4DbOf(ctx),
+): Promise<{ key: string | null }> {
+  return { key: (await productCircle(db, ctx.tenant.id, productId))?.path ?? null };
+}
+
+export async function setV4ProductCircle(
+  ctx: Ctx,
+  input: { productId: string; key: string | null },
+  db: V4Db = v4DbOf(ctx),
+): Promise<V4Result<boolean> | Refused> {
+  if (input.key && !isTenantStorageKey(ctx.tenant.id, input.key))
+    return { ok: false, code: "bad_key" };
+  return setProductCircle(db, {
+    botId: ctx.tenant.id,
+    productId: input.productId,
+    path: input.key,
   });
 }
 

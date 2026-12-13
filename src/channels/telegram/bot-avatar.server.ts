@@ -9,7 +9,7 @@ import {
   type BotAvatar,
 } from "@/core/storefront/bot-avatar";
 import { tenantContext, type TenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import type { Tenant } from "@/core/tenant/types";
 import { telegramApi, type TelegramApi } from "./api";
 
@@ -41,7 +41,8 @@ export async function syncBotAvatar(
   now = Date.now(),
   deps: { api?: TelegramApi; ctx?: TenantContext } = {},
 ): Promise<BotAvatarResult> {
-  if (!servedByV2(tenant) || !tenant.telegramTokenEnc) return { action: "skipped" };
+  // Магазины v3 и v4 (servedHere): аватар нужен витрине и Mini App обоих; клиента v1 не трогаем.
+  if (!servedHere(tenant) || !tenant.telegramTokenEnc) return { action: "skipped" };
   const ctx = deps.ctx ?? tenantContext(tenant);
   let prev: BotAvatar | null = null;
   const at = new Date(now).toISOString();

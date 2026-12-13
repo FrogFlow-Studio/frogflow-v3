@@ -15,7 +15,7 @@ import type { Certificate } from "@/core/courses/certificate";
 export async function openCertificate(
   slug: string,
   code: string,
-): Promise<{ ctx: TenantContext; cert: Certificate } | null> {
+): Promise<{ ctx: TenantContext; cert: Certificate; v4Revoked?: boolean } | null> {
   if (!SHOP_SLUG_RE.test(slug) || !CERT_CODE_RE.test(code)) return null;
   const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
   const t = await resolveTenant({ by: "slug", value: slug });
@@ -24,14 +24,47 @@ export async function openCertificate(
   const { takeCourse } = await import("@/core/storefront/rate-limit");
   if (!(await takeCourse(ctx, code))) return null;
   const cert = await certificateByCode(ctx, code);
-  return cert ? { ctx, cert } : null;
+  if (cert) return { ctx, cert };
+  // Магазин на v4: выданные до переезда — по коду v3 выше, новые — из v4 (154).
+  const { servedByV4 } = await import("@/core/tenant/directory");
+  if (!servedByV4(t)) return null;
+  const v4 = await v4Certificate(ctx, code);
+  return v4 ? { ctx, cert: v4.cert, v4Revoked: v4.revoked } : null;
+}
+
+async function v4Certificate(
+  ctx: TenantContext,
+  code: string,
+): Promise<{ cert: Certificate; revoked: boolean } | null> {
+  const { postgrestV4Db } = await import("@/v4/core/db");
+  const rows = await postgrestV4Db(ctx.db).call("certificate_by_code", {
+    p_bot_id: ctx.tenant.id,
+    p_code: code,
+  });
+  const r = rows[0]?.certificate_by_code as Record<string, unknown> | null | undefined;
+  if (!r) return null;
+  return {
+    cert: {
+      code,
+      no: Number(r.no ?? 0),
+      orderItemId: "",
+      student: String(r.student ?? "").slice(0, 120),
+      course: String(r.course ?? "").slice(0, 200),
+      issuedAt: String(r.issued_at ?? ""),
+    },
+    revoked: r.revoked === true,
+  };
 }
 
 /** Возврат или отмена покупки отзывает сертификат: «действителен» ему не показываем. */
 export async function openValidCertificate(slug: string, code: string) {
   const found = await openCertificate(slug, code);
   if (!found) return null;
-  return { ...found, revoked: await certificateRevoked(found.ctx, found.cert) };
+  const { v4Revoked, ...rest } = found;
+  return {
+    ...rest,
+    revoked: v4Revoked ?? (await certificateRevoked(found.ctx, found.cert)),
+  };
 }
 
 export type CertificateView = {

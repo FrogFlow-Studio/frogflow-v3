@@ -20,7 +20,9 @@ import { ZERNIO_IN, zernioHandler } from "../channels/zernio-queue";
 import { OFFER_CARD, offerCardHandler } from "../channels/offer-card";
 import { CLUB_INVITE, CLUB_REMOVE, clubInviteHandler, clubRemoveHandler } from "./club-chat";
 import { deliverHandler } from "./deliver";
+import { imagePath } from "@/core/catalog/image-url";
 import { runNotifications, type NotifyTarget } from "./notify";
+import { runDueGiveaways } from "./giveaways-due";
 import { runJobs } from "./runner";
 
 /**
@@ -70,6 +72,8 @@ export type V4Shop = {
    * null — не задан: вне суток продавцу одно дело на покупателя.
    */
   waTemplate?: { name: string; language?: string } | null;
+  /** Адрес витрины (/s/<магазин> или свой домен): ссылки на страницы витрины в уведомлениях. */
+  shopBase?: string | null;
 };
 
 /** Отправка шаблоном WhatsApp вне суток: текст уведомления — параметр шаблона. */
@@ -105,6 +109,11 @@ export type V4CronDeps = {
    */
   cartReminderHours?: () => Promise<ReadonlyMap<string, number>>;
   /**
+   * Telegram id сотрудников магазина (не побеждают в розыгрыше). Не задан —
+   * розыгрыши по сроку в этот проход не разыгрываются (ждут следующего).
+   */
+  giveawayStaff?: (botId: string) => Promise<readonly string[]>;
+  /**
    * Модуль тарифа включён у магазина (tenant.modules). Работа модуля без него
    * не идёт: лист ожидания, курсы, воронки. Нет — всё включено (тесты).
    */
@@ -120,6 +129,8 @@ export type V4CronDeps = {
   telegramInbound?: (botId: string, update: unknown) => Promise<unknown>;
   /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
   instagram?: (accountId: string) => import("../channels/channel").InstagramChannel;
+  /** Отправка вебхука в CRM продавца (128, crm_integration); не задана — события ждут в очереди. */
+  crm?: import("./crm-send").CrmTools;
   budgetMs?: number;
   now?: () => number;
 };
@@ -254,21 +265,172 @@ export async function runV4Cron(
       if (k === undefined) throw serverFailure("v4.nudge_offers: пустой ответ");
       cartNudged += Number(k);
     }
+    // Товары-подписки (123, пара v3 fulfillment-reminder:subscriptions): днём по поясу
+    // магазина — одно напоминание продлить на заказ и товар (dedupe в базе).
+    let renewals = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "subscriptions")) continue;
+      const q = (
+        await deps.db.call("queue_renewals", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_renewals;
+      if (q === undefined) throw serverFailure("v4.queue_renewals: пустой ответ");
+      renewals += Number(q);
+    }
+    // Просьба оценить (124, пара v3 fulfillment-reminder:reviewAsk): днём, через N дней
+    // после выдачи — одна на заказ (dedupe в базе).
+    let reviewAsks = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "review_request")) continue;
+      const q = (
+        await deps.db.call("queue_review_asks", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_review_asks;
+      if (q === undefined) throw serverFailure("v4.queue_review_asks: пустой ответ");
+      reviewAsks += Number(q);
+    }
+    // Возвратные продажи (125, пара v3 fulfillment-reminder:winback): днём, до 50 за проход.
+    let winback = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "winback")) continue;
+      const q = (
+        await deps.db.call("queue_winback", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_winback;
+      if (q === undefined) throw serverFailure("v4.queue_winback: пустой ответ");
+      winback += Number(q);
+    }
+    // День рождения (143, пара v3 fulfillment-reminder:birthdays): днём, раз в год, до 50 за проход.
+    let birthdays = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "funnel")) continue;
+      const q = (
+        await deps.db.call("queue_birthdays", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_birthdays;
+      if (q === undefined) throw serverFailure("v4.queue_birthdays: пустой ответ");
+      birthdays += Number(q);
+    }
+    // Обращения без ответа (127, пара v3 broadcast:overdueTickets): одно напоминание продавцу на отрезок ожидания.
+    let ticketsOverdue = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "helpdesk")) continue;
+      const q = (
+        await deps.db.call("queue_ticket_overdue", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_ticket_overdue;
+      if (q === undefined) throw serverFailure("v4.queue_ticket_overdue: пустой ответ");
+      ticketsOverdue += Number(q);
+    }
+    // Сторож (133): раз в час на магазин — проба каталога и сигналы книги; плохо — дело оператору.
+    let watched = 0;
+    let watchFailing = 0;
+    {
+      const { watchShop } = await import("./watchdog");
+      for (const botId of deps.botIds) {
+        const w = await watchShop(deps.db, botId, deps.now ? new Date(deps.now()) : undefined);
+        if (!w) continue;
+        watched++;
+        if (!w.ok) watchFailing++;
+      }
+    }
+    // Ограниченные предложения (132): модуль выключили — действующие акции останавливаются.
+    let offersStopped = 0;
+    for (const botId of deps.botIds) {
+      if (on(botId, "limited_offers")) continue;
+      const q = (await deps.db.call("stop_limited_offers", { p_bot_id: botId }))[0]
+        ?.stop_limited_offers;
+      if (q === undefined) throw serverFailure("v4.stop_limited_offers: пустой ответ");
+      offersStopped += Number(q);
+    }
+    // Похожие материалы (145, пара v3 fulfillment-reminder:similar): днём, раз на заказ, до 50 за проход.
+    let similar = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "winback")) continue;
+      const q = (
+        await deps.db.call("queue_similar", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_similar;
+      if (q === undefined) throw serverFailure("v4.queue_similar: пустой ответ");
+      similar += Number(q);
+    }
+    // «Акция кончается завтра» (144, пара v3 fulfillment-reminder:saleEnding): тем, кого звали.
+    let offerReminders = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "limited_offers")) continue;
+      const q = (
+        await deps.db.call("queue_offer_reminders", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_offer_reminders;
+      if (q === undefined) throw serverFailure("v4.queue_offer_reminders: пустой ответ");
+      offerReminders += Number(q);
+    }
+    // События заказов в CRM продавца (128, пара v3 outbox crm_webhook): до 10 на магазин за проход.
+    let crmSent = 0;
+    let crmFailed = 0;
+    if (deps.crm) {
+      const { sendCrmEvents } = await import("./crm-send");
+      const clock = deps.now ?? Date.now;
+      const deadline = clock() + Math.min(40_000, (deps.budgetMs ?? 80_000) / 2);
+      for (const botId of deps.botIds) {
+        if (!on(botId, "crm_integration")) continue;
+        const c = await sendCrmEvents(deps.db, botId, deps.crm, { deadline, now: clock });
+        crmSent += c.sent;
+        crmFailed += c.failed;
+      }
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
       new Date(deps.now ? deps.now() : Date.now()),
       waitPoster(deps),
     );
+    // Розыгрыши по сроку (пара крона v3 `giveaways`).
+    const giveaways = deps.giveawayStaff
+      ? await runDueGiveaways(
+          deps.db,
+          deps.botIds.filter((b) => on(b, "giveaways")),
+          new Date(deps.now ? deps.now() : Date.now()),
+          deps.giveawayStaff,
+        )
+      : { drawn: 0, failed: 0 };
     return {
       shops: deps.botIds.length,
       ...r,
+      giveawaysDrawn: giveaways.drawn,
+      giveawaysFailed: giveaways.failed,
       walletDrift,
       reminded,
       waitlist,
       studentsNudged,
       lessonsOpened,
       cartNudged,
+      renewals,
+      reviewAsks,
+      winback,
+      birthdays,
+      offerReminders,
+      similar,
+      ticketsOverdue,
+      offersStopped,
+      watched,
+      watchFailing,
+      crmSent,
+      crmFailed,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,
@@ -440,7 +602,7 @@ export async function runV4Cron(
     const send = senderOf(shop, deps);
     return {
       lang: langOf(addr.language),
-      send: (text, signal, buttons) =>
+      send: (text, signal, buttons, photoUrl) =>
         send(
           addr.channel as Exclude<DeliveryChannel, "email">,
           {
@@ -451,6 +613,7 @@ export async function runV4Cron(
           text,
           signal,
           buttons,
+          photoUrl,
         ),
     };
   };
@@ -459,6 +622,8 @@ export async function runV4Cron(
       db: deps.db,
       resolve,
       panelUrl: () => `${base}/admin/v4-today`,
+      imageUrl: (botId, path) => `${base}${imagePath(botId, path)}`,
+      shopBase: (botId) => shops.get(botId)?.shopBase ?? null,
       botIds: deps.botIds,
       budgetMs: deps.budgetMs,
       now: deps.now,

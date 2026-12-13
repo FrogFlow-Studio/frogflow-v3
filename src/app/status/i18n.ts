@@ -21,6 +21,7 @@ const ru = {
   "service.reminders": "Напоминания покупателям",
   "service.vip": "VIP-подписки",
   "service.daily": "Ежедневные задачи",
+  "service.v4shops": "Магазины на новой версии (сторож)",
   note: "Страница не показывает данные клиентов. «Нет данных» — мы не смогли это проверить, а не «всё хорошо».",
 } as const;
 
@@ -45,6 +46,7 @@ const kk: Record<Key, string> = {
   "service.reminders": "Сатып алушыларға еске салулар",
   "service.vip": "VIP-жазылымдар",
   "service.daily": "Күнделікті тапсырмалар",
+  "service.v4shops": "Жаңа нұсқадағы дүкендер (күзетші)",
   note: "Бет клиенттердің деректерін көрсетпейді. «Деректер жоқ» — біз оны тексере алмадық, «бәрі жақсы» дегенді білдірмейді.",
 };
 
@@ -67,6 +69,7 @@ const en: Record<Key, string> = {
   "service.reminders": "Customer reminders",
   "service.vip": "VIP subscriptions",
   "service.daily": "Daily jobs",
+  "service.v4shops": "Shops on the new version (watchdog)",
   note: "This page shows no customer data. “No data” means we could not check, not that everything is fine.",
 };
 
@@ -89,6 +92,7 @@ const uz: Record<Key, string> = {
   "service.reminders": "Xaridorlarga eslatmalar",
   "service.vip": "VIP-obunalar",
   "service.daily": "Kundalik vazifalar",
+  "service.v4shops": "Yangi versiyadagi do'konlar (qorovul)",
   note: "Sahifa mijozlar ma’lumotini ko‘rsatmaydi. «Ma’lumot yo‘q» — tekshira olmadik degani, «hammasi yaxshi» degani emas.",
 };
 

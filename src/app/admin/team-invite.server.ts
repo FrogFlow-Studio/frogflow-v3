@@ -3,7 +3,7 @@ import { env } from "@/config/env";
 import { UserError } from "@/core/i18n/user-error";
 import { adminLoginTaken, normalizeLogin, STAFF_LOGIN_RE, type StaffRole } from "@/core/auth/roles";
 import { INVITE_TTL_MS, MAX_PENDING_INVITES, liveInvites } from "@/core/auth/staff-invite";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import {
   resolveTenant,
   tenantDirectory,
@@ -85,7 +85,7 @@ export async function revokeInvite(ctx: TenantContext, id: string): Promise<void
 async function inviteShop(botId: string): Promise<Tenant | null> {
   const t = await resolveTenant({ by: "id", value: botId });
   // Сотрудники входят, только пока оплачен модуль admin_roles (core/auth/roles).
-  if (!t || t.archived || !servedByV2(t) || !t.modules.admin_roles) return null;
+  if (!t || t.archived || !servedHere(t) || !t.modules.admin_roles) return null;
   return t;
 }
 

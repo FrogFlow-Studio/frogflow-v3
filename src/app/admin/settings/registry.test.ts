@@ -195,7 +195,7 @@ describe("поиск и «изменено недавно»", () => {
 });
 
 describe("настройки магазина на v4", () => {
-  it("только общие для обеих версий разделы: каналы, команда, выдача, документы, шлюзы, архив данных", async () => {
+  it("только общие для обеих версий разделы: каналы (и быстрые вопросы Instagram), команда, выдача, документы, шлюзы, архив данных", async () => {
     const { entryVisible: visible, SETTINGS_REGISTRY: all } = await import("./registry");
     const modules = new Proxy({}, { get: () => true }) as Record<string, boolean>;
     const shown = all
@@ -204,10 +204,13 @@ describe("настройки магазина на v4", () => {
       .sort();
     expect(shown).toEqual(
       [
+        "api",
         "billing",
         "channel-wizard",
+        "crm-v4",
         "crypto",
         "fulfillment",
+        "ice-breakers",
         "instagram-whatsapp",
         "kaspi",
         "legal",

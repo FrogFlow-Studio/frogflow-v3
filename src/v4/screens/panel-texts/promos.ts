@@ -2,6 +2,54 @@ import type { SellerLang } from "../screens";
 
 /** Страница «Промокоды»: строки панели v4 на 4 языках. */
 export const PROMOS = {
+  pointsTitle: {
+    ru: "Баллы покупателей",
+    kk: "Сатып алушылардың бонустары",
+    en: "Buyer points",
+    uz: "Xaridorlar ballari",
+  },
+  pointsHint: {
+    ru: "1 балл = 1 {currency}. Баллы начисляются, когда заказ оплачен целиком; на карточке неоплаченного заказа покупатель жмёт «Списать». Отменённый заказ баллы возвращает. 0 — выключено.",
+    kk: "1 бонус = 1 {currency}. Бонус тапсырыс толық төленгенде есептеледі; төленбеген тапсырыс карточкасында сатып алушы «Жұмсау» басады. Бас тартылған тапсырыс бонусты қайтарады. 0 — өшірулі.",
+    en: "1 point = 1 {currency}. Points are earned when an order is paid in full; on an unpaid order card the buyer taps “Use”. A cancelled order returns the points. 0 turns it off.",
+    uz: "1 ball = 1 {currency}. Ballar buyurtma to'liq to'langanda beriladi; to'lanmagan buyurtma kartochkasida xaridor «Ishlatish» tugmasini bosadi. Bekor qilingan buyurtma ballarni qaytaradi. 0 — o'chirilgan.",
+  },
+  pointsEarn: {
+    ru: "Начислять, % от оплаты",
+    kk: "Есептеу, төлемнің %",
+    en: "Earn, % of payment",
+    uz: "Berish, to'lovning %",
+  },
+  pointsRedeem: {
+    ru: "Списывать до, % суммы товаров",
+    kk: "Жұмсау, тауар сомасының % дейін",
+    en: "Use up to, % of items total",
+    uz: "Ishlatish, mahsulotlar summasining % gacha",
+  },
+  pointsOutstanding: {
+    ru: "Сейчас у покупателей баллов",
+    kk: "Қазір сатып алушыларда бонус",
+    en: "Points buyers hold now",
+    uz: "Hozir xaridorlarda ballar",
+  },
+  pointsSave: {
+    ru: "Сохранить",
+    kk: "Сақтау",
+    en: "Save",
+    uz: "Saqlash",
+  },
+  pointsSaved: {
+    ru: "Сохранено",
+    kk: "Сақталды",
+    en: "Saved",
+    uz: "Saqlandi",
+  },
+  pointsBad: {
+    ru: "Проценты — от 0 до 100",
+    kk: "Пайыз — 0-ден 100-ге дейін",
+    en: "Percent must be 0 to 100",
+    uz: "Foiz 0 dan 100 gacha",
+  },
   promosTitle: {
     ru: "Промокоды (v4)",
     kk: "Промокодтар (v4)",

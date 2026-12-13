@@ -1,3 +1,5 @@
+import { laneOf } from "@/core/tenant/directory";
+
 /**
  * Вебхук Zernio для v2 — чистое решение, что записать, без ключа и сети.
  *
@@ -58,14 +60,20 @@ export function deliveredProfiles(webhooks: readonly ZernioWebhookRecord[], url:
   return [...new Set((own.profileIds ?? []).map((p) => p.trim()).filter(Boolean))].sort();
 }
 
-/** Профили Zernio клиентов, которых обслуживает v2, — фильтр записи v2. */
+/**
+ * Профили Zernio клиентов, которых обслуживает эта платформа (v2 и v4), — фильтр
+ * записи. Вебхук один: intake сам отдаёт событие магазина v4 в очередь v4.
+ */
 export function v2ProfileIds(
   tenants: readonly {
     settings: { served_by?: string; zernio?: { profile_id?: string } };
   }[],
 ): string[] {
   const ids = tenants
-    .filter((t) => t.settings.served_by === "v2")
+    .filter((t) => {
+      const lane = laneOf(t.settings.served_by);
+      return lane === "v2" || lane === "v4";
+    })
     .map((t) => t.settings.zernio?.profile_id?.trim())
     .filter((p): p is string => Boolean(p));
   return [...new Set(ids)].sort();

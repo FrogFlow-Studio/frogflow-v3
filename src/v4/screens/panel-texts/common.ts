@@ -47,4 +47,41 @@ export const COMMON = {
     en: "Promo codes",
     uz: "Promokodlar",
   },
+  courierUrl: {
+    ru: "Ссылка на отслеживание (https://)",
+    kk: "Бақылау сілтемесі (https://)",
+    en: "Tracking link (https://)",
+    uz: "Kuzatish havolasi (https://)",
+  },
+  courierPhone: {
+    ru: "Телефон курьера",
+    kk: "Курьердің телефоны",
+    en: "Courier's phone",
+    uz: "Kuryer telefoni",
+  },
+  courierService: { ru: "Служба", kk: "Қызмет", en: "Service", uz: "Xizmat" },
+  courierSend: {
+    ru: "Передать курьеру",
+    kk: "Курьерге беру",
+    en: "Hand to courier",
+    uz: "Kuryerga topshirish",
+  },
+  courierSent: {
+    ru: "Покупатель получил сообщение о курьере",
+    kk: "Сатып алушы курьер туралы хабар алды",
+    en: "The buyer got a message about the courier",
+    uz: "Xaridor kuryer haqida xabar oldi",
+  },
+  courierAlready: {
+    ru: "Это покупатель уже получил",
+    kk: "Мұны сатып алушы алған",
+    en: "The buyer already has this",
+    uz: "Xaridor buni allaqachon olgan",
+  },
+  courierBad: {
+    ru: "Ссылка — только https://, телефон — 5–20 цифр",
+    kk: "Сілтеме тек https://, телефон 5–20 сан",
+    en: "Link must be https://, phone 5–20 digits",
+    uz: "Havola faqat https://, telefon 5–20 raqam",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;

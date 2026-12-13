@@ -75,6 +75,49 @@ export function isReorderWord(text: string): boolean {
   return t.length > 0 && t.length <= 60 && REORDER.some((re) => re.test(t));
 }
 
+/** «Мои заказы» (150): заголовок списка, пустой список и состояние заказа. */
+export const MY_ORDERS: Record<"head" | "none", Record<CardLang, string>> = {
+  head: {
+    ru: "Ваши последние заказы:",
+    kk: "Соңғы тапсырыстарыңыз:",
+    en: "Your latest orders:",
+    uz: "Oxirgi buyurtmalaringiz:",
+  },
+  none: {
+    ru: "Заказов у вас пока нет. Вот каталог:",
+    kk: "Сізде әзірге тапсырыс жоқ. Міне, каталог:",
+    en: "You have no orders yet. Here is the catalog:",
+    uz: "Sizda hali buyurtma yo'q. Mana katalog:",
+  },
+};
+export const ORDER_STATE_WORD: Record<
+  "unpaid" | "partial" | "review" | "paid" | "fulfilled" | "cancelled" | "expired",
+  Record<CardLang, string>
+> = {
+  unpaid: {
+    ru: "ждёт оплаты",
+    kk: "төлемді күтуде",
+    en: "awaiting payment",
+    uz: "to'lov kutilmoqda",
+  },
+  partial: {
+    ru: "оплачен частично",
+    kk: "ішінара төленді",
+    en: "partly paid",
+    uz: "qisman to'langan",
+  },
+  review: {
+    ru: "чек на проверке",
+    kk: "чек тексерілуде",
+    en: "receipt under review",
+    uz: "chek tekshirilmoqda",
+  },
+  paid: { ru: "оплачен", kk: "төленді", en: "paid", uz: "to'langan" },
+  fulfilled: { ru: "выдан", kk: "берілді", en: "delivered", uz: "topshirildi" },
+  cancelled: { ru: "отменён", kk: "болдырылмады", en: "cancelled", uz: "bekor qilingan" },
+  expired: { ru: "истёк", kk: "мерзімі өтті", en: "expired", uz: "muddati o'tgan" },
+};
+
 /** Оплаченных заказов нет: честно и каталог следом. */
 export const NO_REORDER: Record<CardLang, string> = {
   ru: "Оплаченных заказов у вас пока нет, повторять нечего. Вот каталог:",
@@ -225,9 +268,48 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
  * покупатель видел «вернулись в каталог» без объяснения.
  */
 export const OFFER_GONE: Record<
-  "unavailable" | "mixed" | "too_many" | "gone" | "sold_out",
+  | "unavailable"
+  | "mixed"
+  | "too_many"
+  | "gone"
+  | "sold_out"
+  | "renew_off"
+  | "unsub"
+  | "resub"
+  | "rated"
+  | "rate_denied",
   Record<CardLang, string>
 > = {
+  rated: {
+    ru: "Спасибо за оценку!",
+    kk: "Бағаңызға рақмет!",
+    en: "Thank you for your rating!",
+    uz: "Bahoyingiz uchun rahmat!",
+  },
+  rate_denied: {
+    ru: "Оценить можно товар, который вы уже получили.",
+    kk: "Тек алған тауарыңызды бағалай аласыз.",
+    en: "You can rate a product once you have received it.",
+    uz: "Faqat olgan mahsulotingizni baholay olasiz.",
+  },
+  unsub: {
+    ru: "Готово: акции и новости больше не пришлём. Сообщения о заказах будут приходить. Передумаете — напишите «подписаться».",
+    kk: "Дайын: акциялар мен жаңалықтарды енді жібермейміз. Тапсырыс туралы хабарлар келе береді. Ойыңыз өзгерсе, «жазылу» деп жазыңыз.",
+    en: "Done: no more sales or news from us. Order messages will still arrive. Changed your mind? Write “subscribe”.",
+    uz: "Tayyor: aksiya va yangiliklarni endi yubormaymiz. Buyurtma haqidagi xabarlar kelaveradi. Fikringiz o'zgarsa, «obuna» deb yozing.",
+  },
+  resub: {
+    ru: "Вы снова подписаны на акции и новости.",
+    kk: "Сіз акциялар мен жаңалықтарға қайта жазылдыңыз.",
+    en: "You are subscribed to sales and news again.",
+    uz: "Siz aksiya va yangiliklarga qayta obuna bo'ldingiz.",
+  },
+  renew_off: {
+    ru: "Хорошо, больше не напомним об этом товаре.",
+    kk: "Жақсы, бұл тауар туралы енді еске салмаймыз.",
+    en: "OK, we won't remind you about this product again.",
+    uz: "Yaxshi, bu mahsulot haqida boshqa eslatmaymiz.",
+  },
   unavailable: {
     ru: "Этого товара сейчас нет — выберите другой.",
     kk: "Бұл тауар қазір жоқ — басқасын таңдаңыз.",

@@ -43,6 +43,17 @@ beforeAll(async () => {
     "insert into public.payment_methods (bot_id, country_code, currency, instructions, is_active) values ($1, 'KZ', 'KZT', 'Kaspi', true)",
     [BOT],
   );
+  // Категории v3 (153): дерево и связь «Свеча» → «Свечи».
+  await pg.query(
+    `insert into public.categories (id, bot_id, name, parent_id, sort_order, is_visible) values
+      ('6a7e0000-0000-4000-8000-0000000000c1', $1, 'Декор', null, 0, true),
+      ('6a7e0000-0000-4000-8000-0000000000c2', $1, 'Свечи', '6a7e0000-0000-4000-8000-0000000000c1', 1, true)`,
+    [BOT],
+  );
+  await pg.query(
+    "update public.products set category_ids = array['6a7e0000-0000-4000-8000-0000000000c2'::uuid, '6a7e0000-0000-4000-8000-0000000000ff'::uuid] where id = $1",
+    [P2],
+  );
   await pg.query(
     "insert into public.orders values (7, $1, 'tg_555', 'awaiting_payment', 'KZ', 40, 40, now())",
     [BOT],
@@ -104,8 +115,22 @@ describe("переезд одной операцией", () => {
     expect(r.report.currency).toBe("KZT");
     expect(r.report.carried).toBeGreaterThan(0);
     expect(r.report.ready).toBe(false);
-    expect(r.report.blockers).toEqual(["в v3 1 открытых заказов: закрыть их в v3 до переключения"]);
+    expect(r.report.blockers).toEqual([
+      "в v3 1 открытых заказов (ждут оплаты или ещё не выданы): довести их в v3 до переключения",
+    ]);
     const areas = r.report.check.map((c) => c.area);
+    // Категории перенесены (153): дерево и связь товара; чужой id отброшен.
+    expect(r.report.check.some((c) => c.item.startsWith("categories"))).toBe(false);
+    const cats = await pg.query(
+      "select name, parent_id from v4.categories where bot_id = $1 order by sort_order",
+      [BOT],
+    );
+    expect(cats.rows).toEqual([
+      { name: "Декор", parent_id: null },
+      { name: "Свечи", parent_id: "6a7e0000-0000-4000-8000-0000000000c1" },
+    ]);
+    const link = await pg.query("select category_ids from v4.products where id = $1", [P2]);
+    expect(link.rows[0]).toEqual({ category_ids: ["6a7e0000-0000-4000-8000-0000000000c2"] });
     expect(areas).toContain("orders");
     expect(areas).toContain("broadcasts");
     expect(areas).toContain("уроки");
@@ -118,6 +143,14 @@ describe("переезд одной операцией", () => {
     // Склад свечи — 7, один раз.
     const stock = await pg.query<{ n: number }>("select v4.stock_on_hand($1, $2) n", [BOT, P2]);
     expect(Number(stock.rows[0]!.n)).toBe(7);
+  });
+
+  it("заказ v3 в работе (готов, ещё не выдан) тоже держит флаг: v4 о нём не узнает (вопрос 8)", async () => {
+    v3.tables.orders = [{ bot_id: BOT, id: 9, status: "ready" }];
+    const r = await prepareMove({ ctx: ctxOf("v2"), v4: pgliteV4(pg), by: "op" });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.report.ready).toBe(false);
+    expect(r.report.blockers[0]).toContain("в v3 1 открытых заказов");
   });
 
   it("повтор ничего не задваивает; без открытых заказов v3 магазин готов", async () => {

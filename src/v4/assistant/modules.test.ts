@@ -12,6 +12,7 @@ const EXPECTED: Record<string, string> = {
   broadcast: "broadcasts",
   profit_by_currency: "profit",
   send_tracking: "order_status",
+  hand_to_courier: "courier",
   product_links: "upsell",
   set_product_links: "upsell",
   issue_gift: "gift_certificates",

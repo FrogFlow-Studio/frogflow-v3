@@ -196,11 +196,23 @@ export function v4BuyerSender(deps: {
   sendInbox?: SendInbox;
 }): BuyerSender {
   const sendInbox = deps.sendInbox ?? sendInboxMessage;
-  return async (channel, to, text, _signal, buttons = []) => {
+  return async (channel, to, text, _signal, buttons = [], photoUrl) => {
     const keys = buttons.map((b) => ({ label: b.label, data: b.data }));
     if (channel === "telegram") {
       if (!deps.telegram) return "failed";
       const markup = keyboardOf({ buttons: keys });
+      if (photoUrl) {
+        const withPhoto = telegramOutcome(
+          await deps.telegram.call("sendPhoto", {
+            chat_id: to.externalId,
+            photo: photoUrl,
+            caption: text,
+            ...(markup ? { reply_markup: markup } : {}),
+          }),
+        );
+        // Фото точно не принято (битая картинка) — шлём текст; «могло дойти» не повторяем.
+        if (withPhoto !== "failed") return withPhoto;
+      }
       return telegramOutcome(
         await deps.telegram.call("sendMessage", {
           chat_id: to.externalId,
@@ -224,6 +236,7 @@ export function v4BuyerSender(deps: {
         const raw = await sendInbox(conversationId, account, text, {
           platform: channel,
           idempotencyScope: "v4",
+          ...(photoUrl ? { attachmentUrl: photoUrl, attachmentType: "image" as const } : {}),
           ...(keys.length ? { buttons: keys.slice(0, 3).map(zernioButton) } : {}),
         });
         return { result: { outcome: zernioOutcome(raw) }, raw };
@@ -324,4 +337,39 @@ export async function postZernioCard(
       .map(zernioButton),
   });
   return { outcome: zernioOutcome(sent), messageId: sent.ok ? (sent.messageId ?? null) : null };
+}
+
+/**
+ * Кружок товара (139) под карточкой Telegram. Telegram не принимает кружок
+ * ссылкой: есть file_id — шлём его; нет — загружаем файл один раз (без повтора:
+ * мог дойти) и запоминаем file_id. Сбой кружка карточку не ломает — итог
+ * только в журнал.
+ */
+export async function sendTelegramCircle(
+  api: TelegramApi,
+  chatId: string,
+  note: { path: string; fileId: string | null },
+  deps: {
+    download: (path: string) => Promise<Blob | null>;
+    remember: (fileId: string) => Promise<unknown>;
+  },
+): Promise<SendOutcome> {
+  if (note.fileId) {
+    const r = await api.call("sendVideoNote", { chat_id: chatId, video_note: note.fileId });
+    if (r.ok || !rejectedForSure(r)) return telegramOutcome(r);
+    // file_id устарел (Telegram отверг) — пробуем загрузить файл заново.
+  }
+  if (!api.upload) return "failed";
+  const file = await deps.download(note.path);
+  if (!file) return "failed";
+  const r = await api.upload(
+    "sendVideoNote",
+    { chat_id: chatId },
+    { field: "video_note", name: "circle.mp4", data: file },
+    { once: true, timeoutMs: 30_000 },
+  );
+  const fileId = (r.result as { video_note?: { file_id?: unknown } } | undefined)?.video_note
+    ?.file_id;
+  if (r.ok && typeof fileId === "string" && fileId) await deps.remember(fileId);
+  return telegramOutcome(r);
 }

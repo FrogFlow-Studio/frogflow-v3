@@ -15,7 +15,18 @@ export function seedV4Today(db: StubDb, now: string) {
         bot_name: F.V4T_SHOP_NAMES[i],
         status: "active",
         vertical: "digital",
-        modules: { shop: true, dashboard: true, notify_in_bot: true },
+        modules: {
+          shop: true,
+          dashboard: true,
+          notify_in_bot: true,
+          review_request: true,
+          winback: true,
+          quiz: true,
+          helpdesk: true,
+          courier: true,
+          crm_pipeline: true,
+          limited_offers: true,
+        },
         settings: {
           served_by: "v2",
           default_locale: "ru",
@@ -55,6 +66,8 @@ export function seedV4Today(db: StubDb, now: string) {
           p_product_ids => array[prod], p_created_by => 'bot');
         perform v4.submit_receipt(p_bot_id => b, p_order_id => o.id,
           p_storage_path => 'receipts/e2e-${i}.jpg', p_fingerprint => repeat('${i}', 64));
+        -- Обращение (127) без дела передачи: «Сегодня» не меняется.
+        perform v4.open_ticket(b, buyer, null, 'Где мой заказ?', 'bot');
       end $seed$;
     `);
   });

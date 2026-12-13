@@ -179,9 +179,32 @@ export const saveSettingsFn = createServerFn({ method: "POST" })
         parseWeeklySections(data.weekly_report_sections),
       );
     }
+    // Ставка НДС (вопрос 10): число 0–30 или пусто — «без НДС»; иное — отказ, а не тихий ноль.
+    if (data.legal_vat !== undefined) {
+      const { parseVatRate } = await import("@/v4/core/money-words");
+      const rate = parseVatRate(data.legal_vat);
+      if (data.legal_vat.trim() && rate === null)
+        throw new UserError("err.settings.vat", "Ставка НДС — число от 0 до 30 или пусто.");
+      out.legal_vat = rate === null ? "" : String(rate);
+    }
     for (const key of ["fulfillment_day_limit", "fulfillment_slot_limit"] as const)
       if (data[key] !== undefined) out[key] = String(parseLimit(data[key]) ?? "");
     for (const [k, v] of Object.entries(out)) await setSetting(ctx, k, v);
+    // Магазин на v4 (135): правило оплаты действует из его книги — копия туда же.
+    if (out.payment_mode !== undefined || out.deposit_percent !== undefined) {
+      const { servedByV4 } = await import("@/core/tenant/directory");
+      if (servedByV4(ctx.tenant)) {
+        const { getSettingsStrict } = await import("@/core/settings/settings");
+        const now = await getSettingsStrict(ctx, ["payment_mode", "deposit_percent"]);
+        const { paymentModeOf, setPaymentMode } = await import("@/v4/core/deposit");
+        const { v4DbOf } = await import("@/v4/core/db");
+        const r = await setPaymentMode(v4DbOf(ctx), {
+          botId: ctx.tenant.id,
+          ...paymentModeOf(now.payment_mode, now.deposit_percent),
+        });
+        if (!r.ok) throw serverFailure(`v4.set_payment_mode: ${r.code}`);
+      }
+    }
     return { ok: true };
   });
 
@@ -221,7 +244,7 @@ export const requestModuleFn = createServerFn({ method: "POST" })
     z.object({ key: z.enum(MODULE_KEYS as [string, ...string[]]) }).parse(d),
   )
   .handler(async ({ data }) => {
-    const ctx = await adminOwner();
+    const ctx = await adminOwnerV4();
     const { error } = await ctx.db
       .from("module_requests")
       .insert({ bot_id: ctx.tenant.id, module_key: data.key });

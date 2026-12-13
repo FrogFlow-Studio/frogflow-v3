@@ -136,7 +136,13 @@ function OrdersPage() {
           {data.orders.map((o) => (
             <li key={o.id} className="px-3 py-2 text-sm">
               <div className="flex items-center justify-between">
-                <span className="font-medium">#{o.no}</span>
+                {"href" in o && typeof o.href === "string" ? (
+                  <a href={o.href} className="font-medium text-accent hover:underline">
+                    #{o.no}
+                  </a>
+                ) : (
+                  <span className="font-medium">#{o.no}</span>
+                )}
                 <span className="tabular-nums">{formatMoneyUi(o.total, o.currency)}</span>
               </div>
               <div className="text-xs text-muted">
@@ -158,7 +164,13 @@ function OrdersPage() {
           ))}
         </ul>
       )}
-      {view === "library" && data && data.library.length === 0 && (
+      {/* Магазин на v4: купленное — в кабинете v4 (файлы на языке покупателя, уроки). */}
+      {showLibrary && data?.cabinetUrl && (
+        <a className="btn-primary block w-full text-center" href={data.cabinetUrl}>
+          {t("orders.cabinet")}
+        </a>
+      )}
+      {view === "library" && data && data.library.length === 0 && !data.cabinetUrl && (
         <Empty>{t("orders.libraryEmpty")}</Empty>
       )}
       {showLibrary && data && data.library.length > 0 && (

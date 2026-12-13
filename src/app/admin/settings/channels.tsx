@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   connectTelegramAdminFn,
   disconnectZernioAccountFn,
+  v4ManagedBotLinkFn,
   syncZernioAccountsFn,
   zernioConnectLinkFn,
   zernioStateFn,
@@ -113,7 +114,9 @@ export function TelegramCard({ telegram }: { telegram: TelegramState }) {
     );
     await router.invalidate();
   });
-  const ok = telegram.connected && telegram.servedBy === "v2" && telegram.webhook?.ok;
+  // Магазин v4 — тот же бот на этом деплое, что и v2.
+  const here = telegram.servedBy === "v2" || telegram.servedBy === "v4";
+  const ok = telegram.connected && here && telegram.webhook?.ok;
   return (
     <Card
       title={t("settings.tg.title")}
@@ -176,16 +179,59 @@ export function TelegramCard({ telegram }: { telegram: TelegramState }) {
       </form>
       {result && <p className="mt-2 text-sm text-muted">{result}</p>}
       <ErrorBox error={connect.error} />
+      {telegram.managed && <ManagedBotBlock />}
       {telegram.connected && <BotCheckPanel />}
       {telegram.connected && telegram.webhook && !telegram.webhook.ok && (
         <p className="mt-2 text-xs text-warn">
           {t("settings.tg.webhookNow", {
             url: telegram.webhook.url ?? t("settings.tg.webhookNone"),
           })}{" "}
-          {telegram.servedBy !== "v2" ? t("settings.tg.legacy") : t("settings.tg.reinstall")}
+          {!here ? t("settings.tg.legacy") : t("settings.tg.reinstall")}
         </p>
       )}
     </Card>
+  );
+}
+
+/** Бот без BotFather (Telegram Managed Bots, 10.9): ссылка на создание бота продавцом. */
+function ManagedBotBlock() {
+  const { shop } = settingsRoute.useRouteContext();
+  const t = adminT(shop.locale);
+  const [made, setMade] = useState<{ link: string; username: string } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const create = useAction(async () => {
+    const r = await v4ManagedBotLinkFn();
+    if (r.ok) {
+      setMade({ link: r.link, username: r.username });
+      setNote(null);
+    } else
+      setNote(t(r.code === "bad_status" ? "settings.tg.managedBusy" : "settings.tg.managedOff"));
+  });
+  return (
+    <div className="mt-3 space-y-2 border-t border-line pt-3 text-sm">
+      <p className="text-muted">{t("settings.tg.managedTitle")}</p>
+      {made ? (
+        <p>
+          <a className="btn-primary" href={made.link} target="_blank" rel="noreferrer">
+            {t("settings.tg.managedCreate")}
+          </a>
+          <span className="ml-2 text-muted">
+            {t("settings.tg.managedOpen", { username: made.username })}
+          </span>
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={create.busy}
+          onClick={() => void create.run().catch(() => {})}
+        >
+          {t("settings.tg.managedCreate")}
+        </button>
+      )}
+      {note && <p className="text-muted">{note}</p>}
+      <ErrorBox error={create.error} />
+    </div>
   );
 }
 

@@ -1,8 +1,13 @@
 import type { Tenant } from "@/core/tenant/types";
 import { patchTenantSettings, requireTenant, tenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedByV4, servedHere } from "@/core/tenant/directory";
 import { directBotSettingKeys, directBotSettingsFrom } from "@/core/instagram/direct-bot-settings";
-import { ICE_BREAKERS_KEY, iceBreakersFor, parseIceBreakers } from "@/core/instagram/ice-breakers";
+import {
+  ICE_BREAKERS_KEY,
+  iceBreakersFor,
+  iceBreakersForV4,
+  parseIceBreakers,
+} from "@/core/instagram/ice-breakers";
 import { serviceDb } from "@/core/db/client.server";
 import { serverFailure } from "@/lib/server-failure";
 import {
@@ -61,10 +66,11 @@ async function readConfig(tenant: Tenant) {
 }
 
 /**
- * Клиент всё ещё на v2 — по свежему чтению bots.settings, а не по снимку:
- * крон, начавший прогон до отката на v1, не должен вернуть подсказки.
+ * Клиент всё ещё на той же платформе (v2 или v4), что и в снимке, — по свежему
+ * чтению bots.settings: крон, начавший прогон до отката на v1 или переключения
+ * между v3 и v4, не должен поставить набор не той стороны.
  */
-async function stillServedByV2(botId: string): Promise<boolean> {
+async function stillServedBy(botId: string, lane: string): Promise<boolean> {
   const { data, error } = await serviceDb()
     .from("bots")
     .select("settings")
@@ -72,7 +78,7 @@ async function stillServedByV2(botId: string): Promise<boolean> {
     .maybeSingle();
   if (error) throw serverFailure(`быстрые вопросы: клиент не прочитан (${error.message})`);
   const settings = (data?.settings ?? {}) as { served_by?: unknown };
-  return settings.served_by === "v2";
+  return settings.served_by === lane;
 }
 
 export function iceBreakersVersion(accounts: string[], items: IceBreaker[]): string {
@@ -85,15 +91,20 @@ export async function ensureIceBreakers(
   tenant: Tenant,
   api: IceBreakerApi = liveApi,
 ): Promise<IceBreakersState> {
-  if (!servedByV2(tenant) || tenant.archived || !zernioConfigured())
+  if (!servedHere(tenant) || tenant.archived || !zernioConfigured())
     return { ok: true, action: "skipped" };
+  const lane = servedByV4(tenant) ? "v4" : "v2";
   const { cfg, bot } = await readConfig(tenant);
-  const items = iceBreakersFor(cfg, bot, tenant.modules);
+  // v4 (этап 5, cron-parity ice_breakers): магазин в Direct ведёт v4, без автоответчика v3.
+  const items =
+    lane === "v4"
+      ? iceBreakersForV4(cfg, tenant.modules)
+      : iceBreakersFor(cfg, bot, tenant.modules);
   const accounts = instagramAccounts(tenant);
   const want = iceBreakersVersion(accounts, items);
   const have = tenant.settings.zernio?.ice_breakers_v ?? "";
   if (want === have) return { ok: true, action: "unchanged" };
-  if (!(await stillServedByV2(tenant.id))) return { ok: true, action: "skipped" };
+  if (!(await stillServedBy(tenant.id, lane))) return { ok: true, action: "skipped" };
   const failed: string[] = [];
   for (const id of want ? accounts : instagramAccounts(tenant, true)) {
     try {
@@ -106,7 +117,7 @@ export async function ensureIceBreakers(
     return { ok: false, action: want ? "set" : "cleared", error: failed.join("; ") };
   // Откат мог случиться, пока шли вызовы Zernio: отпечаток v2 клиенту v1 не
   // пишем, а только что поставленное снимаем — откат его уже не увидит.
-  if (!(await stillServedByV2(tenant.id))) {
+  if (!(await stillServedBy(tenant.id, lane))) {
     if (want) for (const id of accounts) await api.clear(id).catch(() => undefined);
     return { ok: true, action: "skipped" };
   }

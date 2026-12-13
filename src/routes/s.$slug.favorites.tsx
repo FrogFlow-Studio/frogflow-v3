@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { usePhotoFrame } from "@/app/storefront/photo-frame";
 import { useEffect, useState } from "react";
 import { storeFavoritesFn } from "@/app/storefront/catalog.functions";
 import { createHandoffFn, miniAppCheckoutFn } from "@/app/storefront/storefront.functions";
-import { useTelegramWebApp } from "@/app/storefront/cart";
+import { useCart, useTelegramWebApp } from "@/app/storefront/cart";
+import { shopPayLaneFn } from "@/app/storefront/shop-order.functions";
 import { FavoriteButton, useFavorites } from "@/app/storefront/favorites";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { OfferPrice } from "@/app/storefront/offer";
@@ -13,6 +14,9 @@ import { Empty, ErrorBox, useAction } from "@/app/ui";
 import { StorePageMissing } from "@/app/storefront/missing";
 
 export const Route = createFileRoute("/s/$slug/favorites")({
+  loader: async ({ params }) => ({
+    lane: (await shopPayLaneFn({ data: { slug: params.slug } })).lane,
+  }),
   component: FavoritesPage,
   notFoundComponent: StorePageMissing,
 });
@@ -30,6 +34,9 @@ function FavoritesPage() {
   const [items, setItems] = useState<StoreProduct[] | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
   const wa = useTelegramWebApp();
+  const cart = useCart();
+  const navigate = useNavigate();
+  const { lane } = Route.useLoaderData();
   const [done, setDone] = useState("");
   // Товар с вариантами в корзину «без варианта» не ложится, а закончившийся не купить: в бот идут остальные.
   const sendable =
@@ -42,6 +49,23 @@ function FavoritesPage() {
       product_variant_id: null,
       quantity: 1,
     }));
+    // Магазин на v4 в Telegram оформляет заказ в корзине Mini App (общая с чатом, 115).
+    if (wa && lane === "v4") {
+      cart.addMany(
+        sendable.map((p) => ({
+          productId: p.id,
+          variantId: null,
+          name: p.name,
+          price: p.price,
+          currency: p.currency,
+          image: p.images[0] ?? null,
+          qty: 1,
+          kind: p.kind,
+        })),
+      );
+      await navigate({ to: "/s/$slug/cart", params: { slug } });
+      return;
+    }
     if (wa) {
       await miniAppCheckoutFn({ data: { slug, initData: wa.initData, items: lines } });
       setDone(t("cart.sentToBot"));

@@ -2,15 +2,15 @@ import { env } from "@/config/env";
 import { serviceDb } from "@/core/db/client.server";
 import { pageAll } from "@/core/db/page";
 import { INVITE_NOTE_PREFIX, inviteToken, parseInviteToken } from "@/core/invites/invites";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { tenantDirectory, type TenantContext } from "@/core/tenant/resolve.server";
 
-/** Пригласивший по токену из ссылки регистрации: только живой магазин на v2; иначе null (регистрация идёт без приглашения). */
+/** Пригласивший по токену из ссылки регистрации: только живой магазин v3 или v4; иначе null (регистрация идёт без приглашения). */
 export async function inviterForSignup(token: string | null | undefined): Promise<string | null> {
   const id = parseInviteToken(env().SESSION_SECRET, token);
   if (!id) return null;
   const t = (await tenantDirectory()).find((x) => x.id === id);
-  return t && !t.archived && servedByV2(t) ? id : null;
+  return t && !t.archived && servedHere(t) ? id : null;
 }
 
 /** Запомнить приглашение у нового магазина. Сбой не ломает регистрацию — вызывающий ловит. */

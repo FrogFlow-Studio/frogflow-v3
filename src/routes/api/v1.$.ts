@@ -10,7 +10,8 @@ import { pageAll } from "@/core/db/page";
  *   GET   /api/v1/products
  *   GET   /api/v1/customers?updated_since=&limit=&after=
  *   PATCH /api/v1/products/<id>   {"stock": 5 | null, "price": 1000, "active": true}
- *                                 (только ключ с правом «write»; «read» — 403)
+ *                                 (только ключ с правом «write»; «read» — 403;
+ *                                 у магазина v4 — те же поля, см. public-api-v4)
  *
  * Ключ — `Authorization: Bearer ffk_<bot_id>_<секрет>`, магазин берётся из
  * ключа. Магазин на v4 — данные v4 (core/api/public-api-v4). Клиент прежней
@@ -72,7 +73,10 @@ async function handle(request: Request, path: string): Promise<Response> {
         import("@/v4/core/db"),
       ]);
       const db = postgrestV4Db(ctx.db);
-      const r = await handleV4Api(db, ctx.tenant.id, method, parts, new URL(request.url));
+      const r = await handleV4Api(db, ctx.tenant.id, method, parts, new URL(request.url), {
+        scope: meta?.scope,
+        body: () => request.text(),
+      });
       return json(r.body, r.status);
     } catch (e) {
       console.error(`[api:${ctx.tenant.id}] v4 ${method} /${path}`, e);

@@ -226,6 +226,9 @@ export const miniAppCheckoutFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await shopCtx(data.slug, "mini_app");
+    // Магазин на v4 оформляет в корзине Mini App (shopOrderFn): корзину v3 ему не пишем.
+    if (laneOf(ctx.tenant.settings.served_by) === "v4")
+      throw shownError((await shopT(ctx))("error.orderUnavailable"));
     const { validateInitData } = await import("@/core/storefront/init-data");
     const v = validateInitData(data.initData, ctx.secrets.telegramToken());
     if (!v.ok)
@@ -314,8 +317,8 @@ export const miniAppReorderFn = createServerFn({ method: "POST" })
     const { takeMiniApp } = await import("@/core/storefront/rate-limit");
     if (!(await takeMiniApp(ctx, v.user.id, "orders")))
       throw shownError(t("error.tooManyRequests"));
-    const { planReorderForBuyer } = await import("@/core/storefront/reorder");
-    const plan = await planReorderForBuyer(ctx, v.user.id, data.orderId);
+    const { buyerReorder } = await import("./buyer-orders.server");
+    const plan = await buyerReorder(ctx, v.user.id, data.orderId);
     if (!plan) throw notFound();
     return plan;
   });
@@ -334,8 +337,8 @@ export const miniAppRewardsFn = createServerFn({ method: "POST" })
     const { takeMiniApp } = await import("@/core/storefront/rate-limit");
     if (!(await takeMiniApp(ctx, v.user.id, "orders")))
       throw shownError(t("error.tooManyRequests"));
-    const { myRewards } = await import("@/core/storefront/my-rewards");
-    return myRewards(ctx, v.user.id);
+    const { buyerRewards } = await import("./buyer-orders.server");
+    return buyerRewards(ctx, v.user.id);
   });
 
 /** Подпись initData и счётчик запросов — общий вход «Поддержки» Mini App. */
@@ -362,8 +365,8 @@ export const miniAppTicketsFn = createServerFn({ method: "POST" })
     // Без модуля «Поддержка» блока в Mini App нет: пустой ответ, не ошибка на странице заказов.
     if (!support) return { tickets: [], more: 0, canAppend: false };
     const { ctx, user } = support;
-    const { myTickets } = await import("@/core/helpdesk/mine");
-    return myTickets(ctx, user.id);
+    const { buyerTickets } = await import("./buyer-orders.server");
+    return buyerTickets(ctx, user.id);
   });
 
 /** Дописать в своё открытое обращение из Mini App; продавцу уходит так же, как из бота. */
@@ -381,6 +384,8 @@ export const miniAppTicketAppendFn = createServerFn({ method: "POST" })
     const support = await supportCtx(data.slug, data.initData, "ticket");
     if (!support) throw notFound();
     const { ctx, t, user } = support;
+    // Магазин на v4: в обращение дописывают в чате бота (127), здесь его нет.
+    if (laneOf(ctx.tenant.settings.served_by) === "v4") throw shownError(t("tickets.noOpen"));
     const { isBlocked } = await import("@/core/customers/customers");
     if (await isBlocked(ctx, user.id)) throw shownError(t("error.orderUnavailable"));
     const { openTicketFor, createTicket } = await import("@/core/helpdesk/tickets");

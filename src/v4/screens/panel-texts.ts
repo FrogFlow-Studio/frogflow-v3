@@ -4,9 +4,14 @@ import { CASES } from "./panel-texts/cases";
 import { CATALOG } from "./panel-texts/catalog";
 import { COMMON } from "./panel-texts/common";
 import { GIVEAWAYS } from "./panel-texts/giveaways";
+import { REVIEWS } from "./panel-texts/reviews";
+import { TICKETS } from "./panel-texts/tickets";
 import { GROWTH } from "./panel-texts/growth";
 import { MONEY } from "./panel-texts/money";
 import { ORDERS } from "./panel-texts/orders";
+import { OFFERS } from "./panel-texts/offers";
+import { DOCS } from "./panel-texts/docs";
+import { PIPELINE } from "./panel-texts/pipeline";
 import { PROMOS } from "./panel-texts/promos";
 import { SELLER } from "./panel-texts/seller";
 import { TALKS } from "./panel-texts/talks";
@@ -25,6 +30,11 @@ export const PANEL_PAGES = {
   orders: ORDERS,
   catalog: CATALOG,
   giveaways: GIVEAWAYS,
+  reviews: REVIEWS,
+  tickets: TICKETS,
+  pipeline: PIPELINE,
+  offers: OFFERS,
+  docs: DOCS,
   seller: SELLER,
   talks: TALKS,
   money: MONEY,
@@ -40,6 +50,11 @@ export const PANEL_TEXTS = {
   ...ORDERS,
   ...CATALOG,
   ...GIVEAWAYS,
+  ...REVIEWS,
+  ...TICKETS,
+  ...PIPELINE,
+  ...OFFERS,
+  ...DOCS,
   ...SELLER,
   ...TALKS,
   ...MONEY,

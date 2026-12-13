@@ -116,7 +116,7 @@ describe("вебхук v2 в Zernio", () => {
     ]);
   });
 
-  it("фильтр — профили только клиентов на v2, без повторов и пустых", () => {
+  it("фильтр — профили клиентов на v2 и v4, без v1, повторов и пустых", () => {
     const t = (served_by: string, profile_id?: string) => ({
       settings: { served_by, zernio: profile_id === undefined ? undefined : { profile_id } },
     });
@@ -128,8 +128,9 @@ describe("вебхук v2 в Zernio", () => {
         t("v2", "p-b"),
         t("v2"),
         t("v2", " "),
+        t("v4", "p-c"),
       ]),
-    ).toEqual(["p-a", "p-b"]);
+    ).toEqual(["p-a", "p-b", "p-c"]);
   });
 });
 

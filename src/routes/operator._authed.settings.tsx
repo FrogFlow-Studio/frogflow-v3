@@ -24,6 +24,8 @@ import {
   testAlertChannelFn,
   v2WebhookStatusFn,
   syncV2WebhookFn,
+  managerBotStatusFn,
+  saveManagerBotFn,
 } from "@/app/operator/platform.functions";
 import { Badge, Card, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import { UnmatchedZernioCard } from "@/app/operator/client/channels";
@@ -100,6 +102,7 @@ function SettingsPage() {
           <UnmatchedZernioCard />
         </div>
         <ApipayPartnerKeyCard />
+        <ManagerBotCard />
       </WorkspaceGroup>
       <WorkspaceGroup title="Безопасность оператора">
         <TwoFactorCard status={cred.twoFactor} />
@@ -443,6 +446,66 @@ function ZernioWebhookCard() {
         </button>
       </div>
       <ErrorBox error={check.error ?? sync.error} />
+    </Card>
+  );
+}
+
+/**
+ * Бот-создатель (Telegram Managed Bots, 10.9): с ним продавец магазина v4
+ * создаёт своего бота без BotFather. Бот от BotFather с включённым
+ * Bot Management Mode; токен проверяется getMe (can_manage_bots).
+ */
+function ManagerBotCard() {
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof managerBotStatusFn>> | null>(null);
+  const check = useAction(async () => setStatus(await managerBotStatusFn()));
+  const save = useAction(async (token: string) => {
+    await saveManagerBotFn({ data: { token } });
+    setStatus(await managerBotStatusFn());
+  });
+  return (
+    <Card title="Бот-создатель (боты без BotFather)">
+      <p className="mb-3 text-sm text-muted">
+        Продавец магазина v4 создаёт своего бота одним нажатием в Telegram, владелец бота — он.
+        Нужен отдельный бот от @BotFather с включённым Bot Management Mode.
+      </p>
+      {status && (
+        <p className="mb-3 text-sm">
+          <Badge tone={status.configured ? "ok" : "warn"}>
+            {status.configured ? `@${status.username}` : "не настроен"}
+          </Badge>
+        </p>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          void save
+            .run(String(new FormData(form).get("token")).trim())
+            .then(() => form.reset())
+            .catch(() => {});
+        }}
+      >
+        <input
+          className="input"
+          name="token"
+          placeholder="123456789:AA…"
+          autoComplete="off"
+          required
+        />
+        <button className="btn-primary shrink-0" disabled={save.busy}>
+          Сохранить
+        </button>
+        <button
+          type="button"
+          className="btn-secondary shrink-0"
+          disabled={check.busy}
+          onClick={() => void check.run().catch(() => {})}
+        >
+          Проверить
+        </button>
+      </form>
+      <ErrorBox error={check.error ?? save.error} />
     </Card>
   );
 }

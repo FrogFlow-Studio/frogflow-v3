@@ -3,7 +3,8 @@ import { pageAll } from "@/core/db/page";
 import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { THRESHOLD, parseAlertStates } from "@/app/operator/health-alerts";
 import { listCronStatus } from "@/app/operator/cron-status.server";
-import { overallState, serviceStatuses, type Signal } from "./status";
+import { overallState, serviceStatuses, v4WatchState, type Signal } from "./status";
+import { postgrestV4Db } from "@/v4/core/db";
 
 /** Сколько снимков здоровья берём как «сейчас»: последние 30 минут (раз в 15 минут пишется один). */
 const FRESH_MS = 30 * 60_000;
@@ -77,17 +78,36 @@ async function databaseSignal(now: Date): Promise<Signal> {
   }
 }
 
+/** Сторож магазинов v4 (133): сводка без имён — сколько проверено и сколько с перебоями. */
+export async function v4WatchSignal(now: Date): Promise<Signal> {
+  try {
+    const rows = await postgrestV4Db(serviceDb()).call("watch_summary", {
+      p_now: now.toISOString(),
+    });
+    const r = (rows[0]?.watch_summary ?? {}) as Record<string, unknown>;
+    return {
+      state: v4WatchState(Number(r.shops ?? 0), Number(r.failing ?? 0)),
+      lastFailAt: typeof r.last_fail_at === "string" ? r.last_fail_at : null,
+    };
+  } catch {
+    // Схема v4 не открыта или функции ещё нет — «нет данных», а не «работает».
+    return { state: "unknown", readFailed: true };
+  }
+}
+
 export async function platformStatus(now = new Date()) {
-  const [telegram, zernio, database, crons] = await Promise.all([
+  const [telegram, zernio, database, v4watch, crons] = await Promise.all([
     telegramSignal(now),
     zernioSignal(),
     databaseSignal(now),
+    v4WatchSignal(now),
     listCronStatus(now).catch(() => null),
   ]);
   const services = serviceStatuses(crons, {
     telegram_bots: telegram,
     zernio_webhook: zernio,
     database,
+    v4_watch: v4watch,
   });
   return { at: now.toISOString(), overall: overallState(services), services };
 }

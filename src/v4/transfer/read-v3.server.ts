@@ -1,3 +1,16 @@
+import { QUIZ_KEY, parseQuiz } from "@/core/quiz/pure";
+import { OPEN_TICKET_DB_STATUSES, TICKET_PREFIX, TICKET_SEQ_KEY } from "@/core/helpdesk/tickets";
+import { OVERDUE_KEY, parseOverdueHours } from "@/core/helpdesk/overdue";
+import { CRM_KEY, parseCrm } from "@/core/crm/webhook";
+import { LEAD_PREFIX, leadKey, parseLead } from "@/core/pipeline/stages";
+import { OFFERS_KEY, parseOffers } from "@/core/offers/offers";
+import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
+import { BIRTHDAY_KEY, parseBirthday, parseBirthdayConfig } from "@/core/funnel/birthday";
+import { SIMILAR_KEY, parseSimilar } from "@/core/similar/similar";
+import { paymentModeOf } from "../core/deposit";
+import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
+import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
+import { LOYALTY_MAX_REDEEM_KEY, parseMaxRedeemPercent } from "@/core/discounts/discounts";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { parseKnowledge } from "@/core/consultant/knowledge";
 import { parseProfile } from "@/core/consultant/profile";
@@ -6,6 +19,10 @@ import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import type { HistoryChannel, V3Snapshot } from "./plan";
 import type { ShopSnapshot, V3Promo } from "./shop-carry";
+
+/** Заказы v3 в работе после оплаты: переезд ждёт их выдачи. */
+const V3_IN_WORK = ["accepted", "in_production", "ready"] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
 import { DELIVERABLE_STATUSES } from "@/core/orders/order-model";
 import { COURSE_KEY_PREFIX, parseCourse } from "@/core/courses/course";
@@ -200,7 +217,7 @@ export async function readV3Promos(ctx: Pick<TenantContext, "db">): Promise<V3Pr
  * Склад — товары с учётом остатка. VIP — группа и число активных подписок. Рассылки —
  * те, что ещё стоят в очереди. Скидок, уроков и файлов кабинета отдельными строками
  * v3 не хранит: области остаются пустыми, отчёт их всё равно называет. Зоны доставки —
- * только в отчёт: в v4 их нет.
+ * в отчёт для сверки цен: v4 читает их из общих настроек (119, 141).
  * Каждая ошибка чтения — сбой, а не «пусто».
  */
 export async function readV3Shop(
@@ -211,7 +228,9 @@ export async function readV3Shop(
       ctx.db
         .from("orders")
         .select("id")
-        .in("status", [...DELIVERABLE_STATUSES])
+        // Ждут оплаты и уже в работе (принят, готовится, готов): v4 о них не узнает —
+        // ни шагов выдачи, ни курьера, ни трека (вопрос 8). Довести в v3 до переключения.
+        .in("status", [...DELIVERABLE_STATUSES, ...V3_IN_WORK])
         .order("id")
         .range(from, to),
     "перенос v3: открытые заказы",
@@ -261,7 +280,266 @@ export async function readV3Shop(
     "перенос v3: зоны доставки",
   );
   const courses = await readV3Courses(ctx, ctx.timezone ?? "UTC");
+  const { data: rates, error: ratesError } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["loyalty_earn_percent", LOYALTY_MAX_REDEEM_KEY]);
+  if (ratesError) throw serverFailure("перенос v3: проценты баллов");
+  const rate = (k: string) => rates?.find((r) => r.key === k)?.value ?? null;
+  const earn = Number(rate("loyalty_earn_percent"));
+  const bundleRows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${BUNDLE_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: наборы",
+  );
+  const renewRows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${SUBSCRIPTION_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: товары-подписки",
+  );
+  const renewals: NonNullable<ShopSnapshot["renewals"]> = [];
+  for (const r of renewRows) {
+    const days = parseSubscriptionDays(r.value);
+    if (days) renewals.push({ productId: r.key.slice(SUBSCRIPTION_PREFIX.length), days });
+  }
+  const reviewRows = await pageAll<{
+    product_id: string;
+    telegram_id: number;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+    id: string;
+  }>(
+    (from, to) =>
+      ctx.db
+        .from("product_reviews")
+        .select("id, product_id, telegram_id, rating, comment, created_at")
+        .order("id")
+        .range(from, to),
+    "перенос v3: оценки товаров",
+  );
+  const { data: wb, error: wbError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", WINBACK_KEY)
+    .maybeSingle();
+  if (wbError) throw serverFailure("перенос v3: возвратные продажи");
+  // Похожие материалы (145): настройка целиком.
+  const { data: sm, error: smError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", SIMILAR_KEY)
+    .maybeSingle();
+  if (smError) throw serverFailure("перенос v3: похожие материалы");
+  // День рождения (143): настройка поздравления и дни покупателей из state.birthday.
+  const { data: bd, error: bdError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", BIRTHDAY_KEY)
+    .maybeSingle();
+  if (bdError) throw serverFailure("перенос v3: поздравление с днём рождения");
+  const bdUsers = await pageAll<{
+    user_key: string;
+    telegram_id: number;
+    state: unknown;
+    opt_out: boolean | null;
+  }>(
+    (from, to) =>
+      ctx.db
+        .from("bot_users")
+        .select("user_key, telegram_id, state, opt_out")
+        .order("user_key")
+        .range(from, to),
+    "перенос v3: дни рождения",
+  );
+  const birthdays: NonNullable<ShopSnapshot["birthdays"]> = [];
+  for (const u of bdUsers) {
+    const raw = (u.state as { birthday?: unknown } | null)?.birthday;
+    const day = typeof raw === "string" ? parseBirthday(raw) : null;
+    const who = day ? historyChannelOf(u.user_key, Number(u.telegram_id)) : null;
+    if (day && who) birthdays.push({ ...who, day });
+  }
+  // Отписка от рекламы (149): bot_users.opt_out.
+  const marketingOff: NonNullable<ShopSnapshot["marketingOff"]> = [];
+  for (const u of bdUsers) {
+    if (u.opt_out !== true) continue;
+    const who = historyChannelOf(u.user_key, Number(u.telegram_id));
+    if (who) marketingOff.push(who);
+  }
+  // «Не напоминать» о подписке (147): state.sub_off — id товаров.
+  const renewOff: NonNullable<ShopSnapshot["renewOff"]> = [];
+  for (const u of bdUsers) {
+    const off = (u.state as { sub_off?: unknown } | null)?.sub_off;
+    if (!Array.isArray(off)) continue;
+    const who = historyChannelOf(u.user_key, Number(u.telegram_id));
+    if (!who) continue;
+    for (const id of off)
+      if (typeof id === "string" && UUID_RE.test(id)) renewOff.push({ ...who, productId: id });
+  }
+  const { data: qz, error: qzError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", QUIZ_KEY)
+    .maybeSingle();
+  if (qzError) throw serverFailure("перенос v3: квиз-подбор");
+  // Обращения (127): счётчик номеров, срок напоминания и открытые обращения Telegram.
+  const { data: hd, error: hdError } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", [TICKET_SEQ_KEY, OVERDUE_KEY, CRM_KEY])
+    .order("key");
+  if (hdError) throw serverFailure("перенос v3: настройки обращений и вебхука");
+  // Правило оплаты физического товара (135): задаток или при получении.
+  const { data: pm, error: pmError } = await ctx.db
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["payment_mode", "deposit_percent"])
+    .order("key");
+  if (pmError) throw serverFailure("перенос v3: правило оплаты");
+  const pmValue = (k: string) => pm?.find((r) => r.key === k)?.value ?? null;
+  const hdValue = (k: string) => hd?.find((r) => r.key === k)?.value ?? null;
+  // Вебхук CRM (128): адрес, секрет и события v3, как есть.
+  const crm = parseCrm(hdValue(CRM_KEY));
+  // Ограниченные предложения (132): действующие и будущие акции v3, как есть.
+  const { data: lo, error: loError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", OFFERS_KEY)
+    .maybeSingle();
+  if (loError) throw serverFailure("перенос v3: ограниченные предложения");
+  const nowMs = Date.now();
+  const offers = parseOffers(lo?.value ?? null)
+    .filter((o) => Date.parse(o.ends_at) > nowMs)
+    .map((o) => ({
+      id: o.id,
+      productId: o.product_id,
+      categoryId: o.category_id ?? null,
+      percent: Math.round(Number(o.percent)),
+      startsAt: o.starts_at,
+      endsAt: o.ends_at,
+      limit: o.limit,
+      title: o.title ?? null,
+    }));
+  // Заявки воронки (131): app_settings crm:lead:<id>, все страницы.
+  const leadRows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${LEAD_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: заявки воронки",
+  );
+  const leads = leadRows.flatMap((r) => {
+    const l = parseLead(r.value);
+    if (!l || leadKey(l.id) !== r.key) return [];
+    const m = l.user_key ? /^(tg|ig|wa|web)_(.+)$/.exec(l.user_key) : null;
+    const channel = m
+      ? ({ tg: "telegram", ig: "instagram", wa: "whatsapp", web: "web" } as const)[
+          m[1] as "tg" | "ig" | "wa" | "web"
+        ]
+      : null;
+    return [
+      {
+        channel,
+        externalId: m ? m[2]! : null,
+        stage: l.stage,
+        name: l.name,
+        contact: l.contact,
+        amountMinor: l.amount == null ? null : Math.round(l.amount * 100),
+        currency: l.currency,
+        note: l.note,
+        owner: l.owner,
+        createdAt: l.created_at,
+        closedAt: l.closed_at,
+      },
+    ];
+  });
+  const ticketRows = await pageAll<{
+    id: string;
+    status: string;
+    payload: unknown;
+    created_at: string;
+  }>(
+    (from, to) =>
+      ctx.db
+        .from("zernio_logs")
+        .select("id, status, payload, created_at")
+        .like("event_id", `${TICKET_PREFIX}%`)
+        .in("status", [...OPEN_TICKET_DB_STATUSES])
+        .order("id")
+        .range(from, to),
+    "перенос v3: открытые обращения",
+  );
+  const openTickets: NonNullable<ShopSnapshot["tickets"]>["open"] = [];
+  for (const r of ticketRows) {
+    const p = (r.payload ?? {}) as Record<string, unknown>;
+    const no = Number(p.number);
+    const tg = Number(p.telegram_id);
+    if (!Number.isInteger(no) || no < 1) continue;
+    openTickets.push({
+      no,
+      telegramId: (p.platform ?? "telegram") === "telegram" && tg > 0 ? tg : null,
+      subject: typeof p.subject === "string" ? p.subject : "",
+      status: r.status === "open" ? "open" : "waiting",
+      assignee: typeof p.assignee === "string" ? p.assignee : null,
+      createdAt: r.created_at,
+    });
+  }
+  const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
+  for (const r of bundleRows) {
+    const items = parseBundle(r.value);
+    if (!items?.length) continue;
+    bundles.push({
+      productId: r.key.slice(BUNDLE_PREFIX.length),
+      parts: items.map((i) => ({ productId: i.variantId ?? i.productId, qty: i.qty })),
+    });
+  }
   return {
+    // Как в v3 (core/discounts): начисление не задано — 5 %, потолок списания — 100 %.
+    bundles,
+    renewals,
+    ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
+    ...(sm?.value ? { similar: parseSimilar(sm.value) } : {}),
+    ...(bd?.value ? { birthdayGreeting: parseBirthdayConfig(bd.value) } : {}),
+    ...(birthdays.length ? { birthdays } : {}),
+    ...(renewOff.length ? { renewOff } : {}),
+    ...(marketingOff.length ? { marketingOff } : {}),
+    ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
+    ...(crm ? { crm } : {}),
+    ...(leads.length ? { leads } : {}),
+    ...(offers.length ? { offers } : {}),
+    // «Всё сразу» — как по умолчанию в v4, переносить нечего.
+    ...(pmValue("payment_mode") === "deposit" || pmValue("payment_mode") === "on_receipt"
+      ? { paymentMode: paymentModeOf(pmValue("payment_mode"), pmValue("deposit_percent")) }
+      : {}),
+    tickets: {
+      seq: Math.max(Number(hdValue(TICKET_SEQ_KEY)) || 0, ...openTickets.map((t) => t.no)),
+      overdueHours: parseOverdueHours(hdValue(OVERDUE_KEY)),
+      open: openTickets,
+    },
+    reviews: reviewRows.map((r) => ({
+      telegramId: Number(r.telegram_id),
+      productId: r.product_id,
+      rating: Number(r.rating),
+      comment: r.comment,
+      createdAt: r.created_at,
+    })),
+    points: {
+      earnPct: Number.isFinite(earn) && earn > 0 && earn <= 100 ? earn : 5,
+      redeemPct: parseMaxRedeemPercent(rate(LOYALTY_MAX_REDEEM_KEY)),
+    },
     openOrders: open.map((o) => ({ id: String(o.id) })),
     stock: stock.map((p) => ({ productId: p.id, onHand: Math.max(0, p.stock_quantity ?? 0) })),
     discounts: [],

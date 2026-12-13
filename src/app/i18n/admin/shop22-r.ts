@@ -2,6 +2,8 @@ import type { SectionDict } from "../section";
 
 /** Путь Р партии 22: первая продажа продавца (импорт, шаблоны, чек-лист, пробный заказ, «Поделиться»). */
 export const ru = {
+  "products.import.introV4":
+    "Загрузите таблицу CSV или Excel (.xlsx), первый лист. Колонки: Название (обязательно), Артикул, Цена, Категория, Описание, Ключевые слова, В продаже, Остаток, Тип, Фото (ссылки https через пробел, до 5). Товар находится по id, артикулу или названию, поэтому повторная загрузка ничего не задваивает. Файлы материалов загружаются в карточке товара.",
   "products.import.intro22":
     "Загрузите таблицу CSV или Excel (.xlsx), первый лист. Колонки: Название (обязательно), Артикул, Цена, Категория, Описание, Остаток, Фото (ссылки https через пробел, до 5). Товар находится по артикулу, а если его нет — по названию, поэтому повторная загрузка ничего не задваивает.",
   "products.import.choose22": "Выбрать CSV или Excel",
@@ -15,6 +17,8 @@ export const ru = {
 };
 
 export const kk: SectionDict<typeof ru> = {
+  "products.import.introV4":
+    "CSV немесе Excel (.xlsx) кестесін жүктеңіз, бірінші парақ. Бағандар: Атауы (міндетті), Артикул, Баға, Санат, Сипаттама, Кілт сөздер, Сатылымда, Қалдық, Түрі, Фото (https сілтемелері бос орынмен, 5-ке дейін). Тауар id, артикул немесе атауы бойынша табылады, сондықтан қайта жүктеу ештеңені екі еселемейді. Материал файлдары тауар карточкасында жүктеледі.",
   "products.import.intro22":
     "CSV немесе Excel (.xlsx) кестесін жүктеңіз, бірінші парақ. Бағандар: Атауы (міндетті), Артикул, Баға, Санат, Сипаттама, Қалдық, Фото (https сілтемелері бос орынмен, 5-ке дейін). Тауар артикул бойынша, ол болмаса атауы бойынша табылады, сондықтан қайта жүктеу ештеңені екі еселемейді.",
   "products.import.choose22": "CSV немесе Excel таңдау",
@@ -28,6 +32,8 @@ export const kk: SectionDict<typeof ru> = {
 };
 
 export const en: SectionDict<typeof ru> = {
+  "products.import.introV4":
+    "Upload a CSV or Excel (.xlsx) table, first sheet. Columns: Name (required), SKU, Price, Category, Description, Keywords, Active, Stock, Type, Photo (https links separated by spaces, up to 5). A product is matched by id, SKU or name, so uploading again never duplicates anything. Material files are uploaded on the product card.",
   "products.import.intro22":
     "Upload a CSV or Excel (.xlsx) table, first sheet. Columns: Name (required), SKU, Price, Category, Description, Stock, Photos (https links separated by spaces, up to 5). A product is matched by SKU, or by name when there is none, so uploading again never creates duplicates.",
   "products.import.choose22": "Choose CSV or Excel",
@@ -41,6 +47,8 @@ export const en: SectionDict<typeof ru> = {
 };
 
 export const uz: SectionDict<typeof ru> = {
+  "products.import.introV4":
+    "CSV yoki Excel (.xlsx) jadvalini yuklang, birinchi varaq. Ustunlar: Nomi (majburiy), Artikul, Narx, Kategoriya, Tavsif, Kalit so'zlar, Sotuvda, Qoldiq, Turi, Foto (https havolalar bo'sh joy bilan, 5 tagacha). Mahsulot id, artikul yoki nomi bo'yicha topiladi, shuning uchun qayta yuklash hech narsani ikkilantirmaydi. Material fayllari mahsulot kartasida yuklanadi.",
   "products.import.intro22":
     "CSV yoki Excel (.xlsx) jadvalini yuklang, birinchi varaq. Ustunlar: Nomi (majburiy), Artikul, Narx, Kategoriya, Tavsif, Qoldiq, Foto (https havolalari bo‘sh joy bilan, 5 tagacha). Mahsulot artikul bo‘yicha, u bo‘lmasa nomi bo‘yicha topiladi, shuning uchun qayta yuklash hech narsani ikkilantirmaydi.",
   "products.import.choose22": "CSV yoki Excel tanlash",

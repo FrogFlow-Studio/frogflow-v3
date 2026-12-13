@@ -16,7 +16,11 @@ const DIR = "src/app/admin";
  */
 const ROLE_CHECKED_INSIDE = new Set(["v4-assistant.functions.ts:v4AssistantFn"]);
 /** Бухгалтер гасит сертификат, потому что видит деньги. Рассылку эта функция не запускает. */
-const FINANCE_POST = new Set(["v4-gifts.functions.ts:v4RedeemGiftFn"]);
+const FINANCE_POST = new Set([
+  "v4-gifts.functions.ts:v4RedeemGiftFn",
+  // Реквизиты покупателя для счёта и акта (136): бухгалтерская работа.
+  "v4-docs.functions.ts:v4SaveOrderLegalFn",
+]);
 
 function postFns(): { id: string; body: string }[] {
   const out: { id: string; body: string }[] = [];

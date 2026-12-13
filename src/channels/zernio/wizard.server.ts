@@ -1,6 +1,6 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { updateZernioWizard } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedByV4, servedHere } from "@/core/tenant/directory";
 import type {
   WizardEntry,
   WizardPlatform,
@@ -25,7 +25,9 @@ import {
  * сообщение мы не отправляем: продавец пишет в свой канал с другого аккаунта,
  * а мы ищем это входящее в журнале вебхука (zernio_logs) — так проверяется
  * весь путь Zernio → вебхук → магазин, и отправлять нечего, значит, нечему
- * удвоиться при повторе. Клиентов прежней платформы мастер не трогает.
+ * удвоиться при повторе. У магазина v4 входящие идут не в журнал, а в очередь
+ * v4 (задача zernio_in) — там их и ищем (миграция 142). Клиентов прежней
+ * платформы мастер не трогает.
  */
 export type WizardState = WizardView & {
   platform: WizardPlatform;
@@ -89,6 +91,7 @@ async function testMessageSeen(
   platform: WizardPlatform,
   since: string,
 ): Promise<string | null> {
+  if (servedByV4(ctx.tenant)) return v4TestMessageSeen(ctx, platform, since);
   const rows = await pageAll<{ payload: unknown; created_at: string }>(
     (from, to) =>
       ctx.db
@@ -107,6 +110,30 @@ async function testMessageSeen(
     if (!m.outgoing && m.platform === platform) return r.created_at;
   }
   return null;
+}
+
+/** То же для магазина v4: события из очереди v4 постранично по id (страница 200). */
+export async function v4TestMessageSeen(
+  ctx: TenantContext,
+  platform: WizardPlatform,
+  since: string,
+): Promise<string | null> {
+  const { v4DbOf } = await import("@/v4/core/db");
+  const db = v4DbOf(ctx);
+  let after = 0;
+  for (;;) {
+    const rows = (await db.call("zernio_inbound_since", {
+      p_bot_id: ctx.tenant.id,
+      p_since: since,
+      p_after_id: after,
+    })) as { id: number | string; payload: unknown; created_at: string }[];
+    for (const r of rows) {
+      const m = parseZernioMessage(r.payload as ZernioWebhookMessagePayload);
+      if (!m.outgoing && m.platform === platform) return r.created_at;
+    }
+    if (rows.length < 200) return null;
+    after = Number(rows.at(-1)!.id);
+  }
 }
 
 type Probe = { ok: true; sync: SyncResult } | { ok: false; problem: WizardProblem };
@@ -145,7 +172,7 @@ export async function checkWizard(
   const now = opts.now ?? new Date();
   const create = opts.create === true;
   const cur = entryOf(ctx, platform);
-  if (!servedByV2(ctx.tenant)) return stateOf(platform, { step: "login" }, undefined);
+  if (!servedHere(ctx.tenant)) return stateOf(platform, { step: "login" }, undefined);
   const configured = zernioConfigured();
   if (!configured) {
     const v: WizardView = { step: "login", problem: "not_configured" };
@@ -194,7 +221,7 @@ export async function startWizard(
   platform: WizardPlatform,
   now = new Date(),
 ): Promise<WizardStart> {
-  if (!servedByV2(ctx.tenant))
+  if (!servedHere(ctx.tenant))
     return { url: null, state: stateOf(platform, { step: "login" }, undefined) };
   if (!zernioConfigured()) {
     const v: WizardView = { step: "login", problem: "not_configured" };

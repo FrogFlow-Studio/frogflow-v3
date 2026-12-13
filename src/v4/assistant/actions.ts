@@ -7,6 +7,12 @@ import { MARKETING_ACTIONS } from "./actions/marketing";
 import { BUYERS_ACTIONS } from "./actions/buyers";
 import { SCHOOL_ACTIONS } from "./actions/school";
 import { SETTINGS_ACTIONS } from "./actions/settings";
+import { COMPOSITE_ACTIONS } from "./actions/composite";
+import { TICKET_ACTIONS } from "./actions/tickets";
+import { PIPELINE_ACTIONS } from "./actions/pipeline";
+import { LIMITED_OFFER_ACTIONS } from "./actions/offers";
+import { ORDER_DOC_ACTIONS } from "./actions/docs";
+import { CRM_ACTIONS } from "./actions/crm";
 
 export type { ActionCtx, ActionOutcome, AssistantAction, AssistantServices } from "./actions/kit";
 
@@ -29,6 +35,12 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   ...BUYERS_ACTIONS,
   ...SCHOOL_ACTIONS,
   ...SETTINGS_ACTIONS,
+  ...COMPOSITE_ACTIONS,
+  ...TICKET_ACTIONS,
+  ...PIPELINE_ACTIONS,
+  ...LIMITED_OFFER_ACTIONS,
+  ...ORDER_DOC_ACTIONS,
+  ...CRM_ACTIONS,
   {
     name: "recent_actions",
     description:

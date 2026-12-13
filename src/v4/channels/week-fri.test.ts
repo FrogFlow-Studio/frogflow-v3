@@ -129,7 +129,13 @@ describe("пятница: школа и склад на экране", () => {
     });
     const paper = await issueV4Certificate(
       ctx,
-      { buyerId: who, productId: course, holder: "Айгерим", lang: "ru" },
+      {
+        buyerId: who,
+        productId: course,
+        holder: "Айгерим",
+        lang: "ru",
+        shopBase: "https://shop.test/s/demo",
+      },
       db(),
     );
     const again = await issueV4Certificate(
@@ -139,6 +145,9 @@ describe("пятница: школа и склад на экране", () => {
     );
     expect(paper.ok && paper.value).toContain("Сертификат");
     expect(paper.ok && paper.value).toContain("Айгерим");
+    expect(paper.ok && paper.value).toMatch(
+      /https:\/\/shop\.test\/s\/demo\/cert\/[2-9A-HJ-NP-Z]{12}$/,
+    );
     expect(again.ok).toBe(true);
     const certs = await pg.query<{ n: number }>(
       "select count(*)::int n from v4.certificates where buyer_id = $1",
@@ -165,6 +174,27 @@ describe("пятница: школа и склад на экране", () => {
         "ru",
       ),
     ).toMatch(/^🎓 Курс «.+» пройден! Сертификат выдан на имя: Айгерим\.$/);
+    // Код проверки (154): ученику — ссылка на страницу сертификата, как в v3.
+    const code = String(note.rows[0]!.params.code ?? "");
+    expect(code).toMatch(/^[2-9A-HJ-NP-Z]{12}$/);
+    expect(
+      notificationLine(
+        {
+          id: 1,
+          botId: A,
+          audience: "buyer",
+          kind: "certificate",
+          caseId: null,
+          orderId: null,
+          params: note.rows[0]!.params,
+        },
+        "ru",
+        "https://shop.test/s/demo",
+      ),
+    ).toMatch(new RegExp(`\\nhttps://shop\\.test/s/demo/cert/${code}$`));
+    const page = (await db().call("certificate_by_code", { p_bot_id: A, p_code: code }))[0]
+      ?.certificate_by_code as Record<string, unknown>;
+    expect(page).toMatchObject({ student: "Айгерим", no: 1, revoked: false });
     const access = await pg.query<{ id: string; ends_at: Date }>(
       "select id, ends_at from v4.access where order_id = $1",
       [order.value.id],

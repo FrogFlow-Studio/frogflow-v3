@@ -2,6 +2,7 @@ import { sha256Hex } from "@/lib/hash";
 import { productCard } from "../channels/card";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
+import { courierName, type CourierProvider } from "../core/tracking";
 import type { SellerLang } from "./screens";
 
 /**
@@ -159,15 +160,23 @@ export function orderSheetText(input: {
   receipt: { fingerprint: string; status: string } | null;
   step: string | null;
   events: { by: string; kind: string }[];
-  tracking?: { number: string | null; url: string | null } | null;
+  tracking?: {
+    number: string | null;
+    url: string | null;
+    courier?: { provider: CourierProvider; phone: string | null };
+  } | null;
   lang?: string;
 }): string {
   const lang = langOf(input.lang ?? "ru");
   const lines = [input.money];
   if (input.receipt) lines.push(word(RECEIPT, input.receipt.status, lang));
   if (input.step) lines.push(word(STEP, input.step, lang));
-  if (input.tracking)
-    lines.push(`${TRACK[lang]}: ${input.tracking.number ?? input.tracking.url ?? ""}`);
+  const track = input.tracking;
+  if (track?.courier) {
+    // Курьер (130): служба, телефон и ссылка — продавец видит, кому передал.
+    const parts = [courierName(lang, track.courier.provider), track.courier.phone, track.url];
+    lines.push(`🚚 ${parts.filter(Boolean).join(" · ")}`);
+  } else if (track) lines.push(`${TRACK[lang]}: ${track.number ?? track.url ?? ""}`);
   for (const event of input.events)
     lines.push(`${person(event.by)} · ${word(KIND, event.kind, lang)}`);
   return lines.join("\n");

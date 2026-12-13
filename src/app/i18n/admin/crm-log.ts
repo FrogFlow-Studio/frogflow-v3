@@ -21,6 +21,12 @@ export const ru = {
   "crmlog.retryHint":
     "Событие уйдёт ещё раз с тем же event_id — ваша CRM может отбросить дубль. Таймаут и ответ 5xx сами не повторяются: событие могло дойти.",
   "crmlog.retried": "Событие поставлено на повтор: уйдёт в ближайшую минуту.",
+  "crmlog.v4.hint":
+    "Последние 50 событий: событие, заказ, ответ вашего сервера и время. Тело события хранится только до доставки, секрет сюда не пишется.",
+  "crmlog.v4.queued": "в очереди: уйдёт в ближайшую минуту",
+  "crmlog.v4.sending": "отправляется",
+  "crmlog.v4.willRetry": "повторим сами позже",
+  "crmlog.v4.gaveUp": "не доставлено после 5 попыток",
   "err.admin.crmPingWait": "Проверять вебхук можно не чаще раза в 10 секунд.",
   "err.admin.crmRetryGone":
     "Это событие уже нельзя повторить: оно доставлено или его нет в очереди.",
@@ -46,6 +52,12 @@ export const kk: SectionDict<typeof ru> = {
   "crmlog.retryHint":
     "Оқиға сол event_id-мен тағы бір рет кетеді — CRM-іңіз телнұсқаны қабылдамай тастай алады. Тайм-аут және 5xx жауабы өздігінен қайталанбайды: оқиға жетіп қалған болуы мүмкін.",
   "crmlog.retried": "Оқиға қайталауға қойылды: жақын минутта кетеді.",
+  "crmlog.v4.hint":
+    "Соңғы 50 оқиға: оқиға, тапсырыс, серверіңіздің жауабы және уақыты. Оқиға мәтіні тек жеткізілгенге дейін сақталады, құпия кілт мұнда жазылмайды.",
+  "crmlog.v4.queued": "кезекте: жақын минутта кетеді",
+  "crmlog.v4.sending": "жіберілуде",
+  "crmlog.v4.willRetry": "кейінірек өзіміз қайталаймыз",
+  "crmlog.v4.gaveUp": "5 әрекеттен кейін жеткізілмеді",
   "err.admin.crmPingWait": "Вебхукті 10 секундта бір реттен жиі тексеруге болмайды.",
   "err.admin.crmRetryGone":
     "Бұл оқиғаны енді қайталауға болмайды: ол жеткізілген немесе кезекте жоқ.",
@@ -71,6 +83,12 @@ export const en: SectionDict<typeof ru> = {
   "crmlog.retryHint":
     "The event is sent again with the same event_id, so your CRM can drop the duplicate. A timeout or a 5xx reply is not retried automatically: the event may have arrived.",
   "crmlog.retried": "The event is queued for a retry: it goes out within a minute.",
+  "crmlog.v4.hint":
+    "The last 50 events: event, order, your server's reply and time. The event body is kept only until delivery; the secret is never stored here.",
+  "crmlog.v4.queued": "queued: goes out within a minute",
+  "crmlog.v4.sending": "sending",
+  "crmlog.v4.willRetry": "we will retry later on our own",
+  "crmlog.v4.gaveUp": "not delivered after 5 attempts",
   "err.admin.crmPingWait": "The webhook can be checked once every 10 seconds at most.",
   "err.admin.crmRetryGone":
     "This event can no longer be retried: it was delivered or is not in the queue.",
@@ -96,6 +114,12 @@ export const uz: SectionDict<typeof ru> = {
   "crmlog.retryHint":
     "Hodisa o‘sha event_id bilan yana yuboriladi — CRM dublikatni tashlab yuborishi mumkin. Taym-aut va 5xx javobi o‘zi qayta yuborilmaydi: hodisa yetib borgan bo‘lishi mumkin.",
   "crmlog.retried": "Hodisa qayta yuborishga qo‘yildi: bir daqiqa ichida ketadi.",
+  "crmlog.v4.hint":
+    "Oxirgi 50 ta hodisa: hodisa, buyurtma, serveringiz javobi va vaqti. Hodisa matni faqat yetkazilgunga qadar saqlanadi, maxfiy kalit bu yerga yozilmaydi.",
+  "crmlog.v4.queued": "navbatda: bir daqiqa ichida ketadi",
+  "crmlog.v4.sending": "yuborilmoqda",
+  "crmlog.v4.willRetry": "keyinroq o'zimiz qayta yuboramiz",
+  "crmlog.v4.gaveUp": "5 urinishdan keyin yetkazilmadi",
   "err.admin.crmPingWait": "Vebhukni 10 soniyada bir martadan ko‘p tekshirib bo‘lmaydi.",
   "err.admin.crmRetryGone":
     "Bu hodisani endi qayta yuborib bo‘lmaydi: u yetkazilgan yoki navbatda yo‘q.",

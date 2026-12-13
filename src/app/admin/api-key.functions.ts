@@ -1,9 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-/** Ключ публичного API магазина (модуль public_api): только владелец. */
+/**
+ * Ключ публичного API магазина (модуль public_api): только владелец. Ключ общий для
+ * обеих версий (app_settings): магазин на v4 тем же ключом читает и правит данные v4.
+ */
 const owner = async () =>
-  (await import("@/app/auth/guards.server")).requireAdminModule("public_api", "owner");
+  (await import("@/app/auth/guards.server")).requireAdminModule("public_api", "owner", {
+    v4: true,
+  });
 
 export const apiKeyStatusFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await owner();

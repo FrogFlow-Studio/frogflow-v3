@@ -2,8 +2,14 @@
  * Каталог, карточка товара, поиск, метки, корзина, повтор заказа.
  */
 
-import { WORD_TEXTS } from "../buyer-texts";
+import { productBundle } from "../../core/bundle-product";
+import { productRating } from "../../core/reviews";
+import { offerBadge, offerBadgeLine } from "../../core/limited-offers";
+import { quizOf } from "../../core/quiz";
+import { CATALOG, WORD_TEXTS } from "../buyer-texts";
+import { categoryLevel, listCategories, parentOf } from "../../core/categories";
 import { listVariants } from "../../seller/variants";
+import { productCircle } from "../../seller/media-rates";
 import { imagePath } from "@/core/catalog/image-url";
 import type { V4Db } from "../../core/db";
 import { listProducts, productStock } from "../../core/platform";
@@ -17,14 +23,18 @@ import {
   catalogPages,
   foundCard,
   offerHeadLine,
+  sectionsCard,
   productCard,
   variantsCard,
   type CardChannel,
   type CardLang,
+  type ShopCard,
 } from "../card";
 import {
   hashTags,
+  MY_ORDERS,
   NO_REORDER,
+  ORDER_STATE_WORD,
   OFFER_GONE,
   offerGoneKey,
   OWNED,
@@ -54,36 +64,82 @@ export async function catalog(
   spoken?: string,
   /** Почему каталог вместо карточки (10.1, 10.3) — строка над списком. */
   notice?: keyof typeof OFFER_GONE,
+  /** Модуль quiz у магазина (126): кнопка «Подобрать товар», если квиз задан. */
+  withQuiz?: boolean,
 ): Promise<ShopTurnResult> {
   const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
-  const page = Math.min(memory.page, catalogPages(products.length) - 1);
-  memory.page = page;
   delete memory.found;
   if (channel !== "telegram") {
     memory.listedAt = Date.now();
     delete memory.listHinted;
   }
-  const names = await localNames(
-    db,
-    botId,
-    products.map((p) => p.id),
-    lang,
-  );
+  // Разделы (153): есть видимые с товарами — каталог по разделам; номер товара
+  // везде его номер во всём каталоге, поэтому «1, 3» значит одно и то же.
+  const categories = await listCategories(db, botId);
+  const ids = products.map((p) => p.id);
+  let at = memory.cat?.id ?? null;
+  if (at && !categories.some((c) => c.id === at && c.visible)) {
+    delete memory.cat;
+    at = null;
+  }
+  let level = categories.length ? categoryLevel(categories, ids, at) : null;
+  if (at && level && level.cats.length === 0 && level.products.length === 0) {
+    delete memory.cat;
+    at = null;
+    level = categoryLevel(categories, ids, null);
+  }
+  if (!at && level && level.cats.length === 0) level = null;
+  if (!level) delete memory.cat;
+  const shown = level ? level.products : ids;
+  const page = Math.min(memory.page, catalogPages(shown.length) - 1);
+  memory.page = page;
+  const names = await localNames(db, botId, shown, lang);
+  const titles = new Map(products.map((p) => [p.id, p.title]));
+  const numberOf = new Map(ids.map((id, i) => [id, i + 1]));
+  const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
+  const head = notice ? OFFER_GONE[notice][key] : "";
+  const withHead = (card: ShopCard) => (head ? { ...card, text: `${head}\n\n${card.text}` } : card);
+  const catName = at ? categories.find((c) => c.id === at)?.name : undefined;
+  // «⬅️ Разделы»: из «Других товаров» — к разделам этого уровня, из раздела — к родителю.
+  const up = memory.cat?.rest
+    ? `cat:${at ?? "root"}`
+    : at
+      ? `cat:${parentOf(categories, at) ?? "root"}`
+      : undefined;
+  if (level && channel !== "telegram" && level.cats.length > 0 && !memory.cat?.rest) {
+    const card = sectionsCard({
+      cats: level.cats,
+      ...(level.products.length ? { rest: `cat:rest:${at ?? "root"}` } : {}),
+      ...(up ? { up } : {}),
+      ...(catName ? { head: catName } : {}),
+      lang: lang ?? "ru",
+    });
+    const list = card.buttons.map((b, i) => `${i + 1}. ${b.label}`).join("\n");
+    const result = show(channel, memory, withHead({ ...card, text: `${card.text}\n${list}` }));
+    result.memory.choices = { data: card.buttons.map((b) => b.data), at: Date.now() };
+    return result;
+  }
   // Общая корзина с Mini App (115) — только в Telegram: Mini App есть только там.
   const basket =
     channel === "telegram" && memory.buyerId
       ? (await readCart(db, botId, memory.buyerId)).lines.reduce((n, l) => n + l.qty, 0)
       : 0;
   const card = catalogCard({
-    items: products.map((p) => ({ id: p.id, title: names.get(p.id) ?? p.title })),
+    items: shown.map((id) => ({
+      id,
+      title: names.get(id) ?? titles.get(id) ?? "",
+      ...(level ? { no: numberOf.get(id)! } : {}),
+    })),
     page,
     lang: lang ?? "ru",
     ...(basket > 0 ? { basket } : {}),
+    ...(!at && withQuiz && (await quizOf(db, botId)).questions.length > 0 ? { quiz: true } : {}),
+    ...(level && channel === "telegram" && !memory.cat?.rest ? { cats: level.cats } : {}),
+    ...(catName ? { head: catName } : {}),
+    ...(up ? { up } : {}),
   });
-  const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
-  const head = notice ? OFFER_GONE[notice][key] : "";
-  return show(channel, memory, head ? { ...card, text: `${head}\n\n${card.text}` } : card);
+  return show(channel, memory, withHead(card));
 }
 
 /**
@@ -169,6 +225,13 @@ export async function openProduct(
   input.memory.draft = { ...emptyDraft(), lang: input.memory.draft.lang };
   const item = made.offer.items[0];
   const photo = await photoUrl(db, input.botId, input.productId, input.appUrl);
+  // Кружок (139) есть только в Telegram; тот же товар второй раз подряд его не шлёт.
+  const circle =
+    input.channel === "telegram" && input.memory.circleShown !== input.productId
+      ? await productCircle(db, input.botId, input.productId)
+      : null;
+  if (circle) input.memory.circleShown = input.productId;
+  else if (input.memory.circleShown !== input.productId) delete input.memory.circleShown;
   const related = await relatedOf(
     db,
     input.botId,
@@ -178,6 +241,26 @@ export async function openProduct(
   );
   const local = await localNames(db, input.botId, [input.productId], input.memory.draft.lang);
   const stock = await productStock(db, input.botId, input.productId);
+  // Набор (122) — модуль bundles: строка «В наборе: …» на языке покупателя.
+  const bundle = moduleOn(input.shop.modules, "bundles")
+    ? (await productBundle(db, input.botId, input.productId)).items
+    : [];
+  // Оценки (124) — модуль review_request: «★ Оценка 4,8 из 5 (12)».
+  const rating = moduleOn(input.shop.modules, "review_request")
+    ? await productRating(db, input.botId, input.productId)
+    : null;
+  // Ограниченное предложение (132) — модуль limited_offers: отсчёт и остаток.
+  const sale = moduleOn(input.shop.modules, "limited_offers")
+    ? await offerBadge(db, input.botId, input.productId)
+    : null;
+  const partNames = bundle.length
+    ? await localNames(
+        db,
+        input.botId,
+        bundle.map((b) => b.productId),
+        input.memory.draft.lang,
+      )
+    : new Map<string, string>();
   return show(
     input.channel,
     input.memory,
@@ -190,9 +273,20 @@ export async function openProduct(
       productId: input.productId,
       related,
       ...(stock ? { stock } : {}),
+      ...(rating ? { rating } : {}),
+      ...(sale ? { sale: offerBadgeLine(cardLang(lang), sale) } : {}),
+      ...(bundle.length
+        ? {
+            parts: bundle.map((b) => ({
+              title: partNames.get(b.productId) ?? b.title,
+              qty: b.qty,
+            })),
+          }
+        : {}),
       ...(photo ? { photoUrl: photo } : {}),
       ...(input.shopBase ? { shopBase: input.shopBase } : {}),
     }),
+    circle ? { productId: input.productId, ...circle } : null,
   );
 }
 
@@ -372,6 +466,49 @@ export async function reorder(
 }
 
 /**
+ * «Мои заказы» (150, быстрый вопрос Instagram): последние 3 заказа строками с
+ * состоянием и кнопка на каждый (карточка своего заказа). Заказов нет — честно и каталог.
+ */
+export async function myOrders(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  memory: ShopMemory,
+): Promise<ShopTurnResult> {
+  const buyerId = await buyerOf(db, input);
+  const rows = await db.call("buyer_recent_orders", {
+    p_bot_id: input.botId,
+    p_buyer_id: buyerId,
+  });
+  const raw = rows[0]?.buyer_recent_orders;
+  const list = (Array.isArray(raw) ? raw : []) as {
+    id: string;
+    no: number;
+    total_minor: number;
+    currency: string;
+    state: keyof typeof ORDER_STATE_WORD;
+  }[];
+  const l = langKey(memory);
+  if (list.length === 0) {
+    const shown = await catalog(db, input.botId, input.channel, memory);
+    const plan = shown.delivery;
+    if (plan) plan.card = { ...plan.card, text: `${MY_ORDERS.none[l]}\n\n${plan.card.text}` };
+    return shown;
+  }
+  const lines = list.map(
+    (o) =>
+      `№${o.no} · ${(Number(o.total_minor) / 100).toFixed(2)} ${o.currency} · ${(ORDER_STATE_WORD[o.state] ?? ORDER_STATE_WORD.unpaid)[l]}`,
+  );
+  return show(input.channel, memory, {
+    screen: "catalog",
+    text: `${MY_ORDERS.head[l]}\n${lines.join("\n")}`,
+    buttons: [
+      ...list.map((o) => ({ label: `№${o.no}`, data: `order:${o.id}` })),
+      { label: CATALOG[l], data: "catalog" },
+    ],
+  });
+}
+
+/**
  * «Купить» по цифровому товару, который покупатель только что получил или чей
  * чек уже на проверке: второй заказ не создаётся (Копилка #221/#222). Сказали
  * один раз — повтор молчит. null — можно покупать.
@@ -420,6 +557,19 @@ export async function basketTurn(
   if (memory.offerId && memory.offerId !== before)
     await markCartOffered(db, input.botId, buyerId, cart.rev, memory.offerId);
   return shown;
+}
+
+/**
+ * Корзина с сайта (154): позиции, которые бот забрал по ссылке ?start=wc_<токен>,
+ * одним предложением с итогом и «Купить», как «Корзина (N)».
+ */
+export async function handoffBasket(
+  db: V4Db,
+  input: Omit<Parameters<typeof openProduct>[1], "productId">,
+  productIds: string[],
+): Promise<ShopTurnResult> {
+  if (productIds.length === 0) return catalog(db, input.botId, input.channel, input.memory);
+  return offerOf(db, input, input.memory, productIds);
 }
 
 /** Одно предложение на эти товары: карточка корзины с итогом. */

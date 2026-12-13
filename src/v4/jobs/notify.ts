@@ -1,5 +1,6 @@
 import { NOTIFY_JOB_TEXTS } from "../channels/buyer-texts";
 import type { CaseKind, QueuedNotification, SendOutcome } from "../core/cases/cases";
+import { MARKETING_KINDS } from "../core/marketing-off";
 import { claimNotifications, finishNotification, openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { trackingMessage, trackingOf } from "../core/tracking";
@@ -26,6 +27,8 @@ export type NotifyTarget = {
     text: string,
     signal: AbortSignal,
     buttons?: readonly SendButton[],
+    /** Фото к сообщению (138, фото упаковки): текст уходит подписью. */
+    photoUrl?: string,
   ) => Promise<SendOutcome>;
 };
 export type NotifyDeps = {
@@ -34,6 +37,10 @@ export type NotifyDeps = {
   resolve: (n: QueuedNotification) => Promise<NotifyTarget | null>;
   /** Ссылка на «Сегодня (v4)» магазина. */
   panelUrl: (botId: string) => string;
+  /** Адрес картинки из хранилища магазина (фото упаковки); не задан — фото не шлём. */
+  imageUrl?: (botId: string, path: string) => string;
+  /** Адрес витрины магазина (storefrontBase); нет — ссылки на страницы витрины не добавляются. */
+  shopBase?: (botId: string) => string | null;
   budgetMs?: number;
   perSendMs?: number;
   now?: () => number;
@@ -50,6 +57,14 @@ export const NOTIFY_TEXTS = T;
  */
 export function notificationButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
   if (n.audience !== "buyer") return [];
+  const own = kindButtons(n, lang);
+  // Реклама (149): последней — «Отписаться», кроме оценки 1–5 (там и так пять кнопок).
+  if (MARKETING_KINDS.has(n.kind) && n.kind !== "review_ask")
+    return [...own, { label: T.unsubBtn[lang], data: "unsub" }];
+  return own;
+}
+
+function kindButtons(n: QueuedNotification, lang: SellerLang): SendButton[] {
   if (n.kind === "waitlist_back") {
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
     if (!productId) return [];
@@ -57,6 +72,48 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
     return backInStockCard({ title, productId, lang }).buttons.filter((b) =>
       b.data.startsWith("open:"),
     );
+  }
+  // Оценка закрытого обращения (127): кнопки 1–5.
+  if (n.kind === "ticket_rate") {
+    const id = typeof n.params.ticket_id === "string" ? n.params.ticket_id : "";
+    if (!id) return [];
+    return [1, 2, 3, 4, 5].map((r) => ({ label: `${r} ⭐`, data: `trate:${id}:${r}` }));
+  }
+  // Возвратная продажа (125): текст продавца и кнопка в каталог.
+  if (n.kind === "winback") return [{ label: T.winbackBtn[lang], data: "catalog" }];
+  // День рождения (143): текст продавца и та же кнопка в каталог.
+  if (n.kind === "birthday") return [{ label: T.winbackBtn[lang], data: "catalog" }];
+  // Похожие материалы (145): до трёх товаров кнопками в карточку.
+  if (n.kind === "similar") {
+    const list = Array.isArray(n.params.products) ? n.params.products : [];
+    return list
+      .map((x) => x as { id?: unknown; title?: unknown })
+      .filter((x) => typeof x.id === "string" && typeof x.title === "string")
+      .slice(0, 3)
+      .map((x) => ({ label: String(x.title).slice(0, 60), data: `open:${String(x.id)}` }));
+  }
+  // Акция (144): товар и каталог.
+  if (n.kind === "offer_announce" || n.kind === "offer_remind") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    const catalog = { label: T.winbackBtn[lang], data: "catalog" };
+    return productId
+      ? [{ label: T.offerOpen[lang], data: `open:${productId}` }, catalog]
+      : [catalog];
+  }
+  // Просьба оценить (124): кнопки 1–5 на первый не оценённый товар заказа.
+  if (n.kind === "review_ask") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    if (!productId) return [];
+    return [1, 2, 3, 4, 5].map((r) => ({ label: `${r} ⭐`, data: `rate:${productId}:${r}` }));
+  }
+  // Товар-подписка (123): «Продлить» открывает товар в чате, «Не напоминать» — отказ.
+  if (n.kind === "renew_remind") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    if (!productId) return [];
+    return [
+      { label: T.renewBtn[lang], data: `open:${productId}` },
+      { label: T.renewOffBtn[lang], data: `renewoff:${productId}` },
+    ];
   }
   // Напоминание о выдаче — с кнопкой «Заказ» на свой заказ (16.4).
   if (n.kind === "fulfill_remind") {
@@ -72,7 +129,12 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
 }
 
 /** Одна строка уведомления на языке адресата; null — вид неизвестен. */
-export function notificationLine(n: QueuedNotification, lang: SellerLang): string | null {
+export function notificationLine(
+  n: QueuedNotification,
+  lang: SellerLang,
+  /** Адрес витрины магазина (/s/<магазин>): к сертификату — ссылка проверки. */
+  shopBase?: string | null,
+): string | null {
   const [what, kind] = n.kind.split(":") as [string, CaseKind | undefined];
   const orderNo =
     n.params.order_no != null ? ` · ${T.order[lang]} №${String(n.params.order_no)}` : "";
@@ -84,7 +146,11 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const step = typeof n.params.step === "string" ? n.params.step : "";
     const no = Number(n.params.order_no);
     if (!step || !Number.isFinite(no) || !n.orderId) return null;
-    return fulfillmentStepCard({ no, step, orderId: n.orderId, lang }).text;
+    const text = fulfillmentStepCard({ no, step, orderId: n.orderId, lang }).text;
+    const due = Number(n.params.due_minor ?? 0);
+    if (!(due > 0)) return text;
+    const sum = `${(due / 100).toFixed(2)} ${String(n.params.currency ?? "")}`.trim();
+    return `${text}\n\n${T.stepDue[lang].replace("{sum}", sum)}`;
   }
   if (n.kind === "waitlist_back") {
     const title = typeof n.params.title === "string" ? n.params.title : "";
@@ -123,6 +189,39 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     return course && lesson
       ? T.lessonOpen[lang].replace("{lesson}", lesson).replace("{course}", course)
       : null;
+  }
+  if (n.kind === "ticket_rate" || n.kind === "ticket_overdue" || n.kind === "ticket_low_rating") {
+    const no = n.params.no != null ? String(n.params.no) : "";
+    if (!no) return null;
+    if (n.kind === "ticket_rate") return T.ticketRate[lang].replace("{no}", no);
+    if (n.kind === "ticket_overdue")
+      return T.ticketOverdue[lang]
+        .replace("{no}", no)
+        .replace("{hours}", String(n.params.hours ?? ""));
+    return T.ticketLowRating[lang]
+      .replace("{no}", no)
+      .replace("{rating}", String(n.params.rating ?? ""));
+  }
+  if (n.kind === "offer_announce" || n.kind === "offer_remind") return offerLine(n.params, lang);
+  if (n.kind === "similar") {
+    // Без имени {name} в базе стал {hello} — приветствие на языке покупателя (в v3 «Здравствуйте»).
+    const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
+    return text ? text.replaceAll("{hello}", T.similarHello[lang]) : null;
+  }
+  if (n.kind === "winback" || n.kind === "birthday") {
+    const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
+    return text || null;
+  }
+  if (n.kind === "review_ask") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    return title ? T.reviewAsk[lang].replace("{title}", title) : null;
+  }
+  if (n.kind === "renew_remind") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    if (!title) return null;
+    return T.renewRemind[lang]
+      .replace("{title}", title)
+      .replace("{days}", String(n.params.days ?? ""));
   }
   if (n.kind === "pay_remind") {
     const no = n.params.order_no != null ? String(n.params.order_no) : "";
@@ -170,12 +269,20 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     const holder = typeof n.params.holder === "string" ? n.params.holder.trim() : "";
     const title = typeof n.params.title === "string" ? n.params.title.trim() : "";
     if (!holder || !title) return null;
-    return T.certificate[lang].replace("{title}", title).replace("{holder}", holder);
+    const line = T.certificate[lang].replace("{title}", title).replace("{holder}", holder);
+    // Код проверки (154): страница /cert/<код> с PDF, как в v3.
+    const code = typeof n.params.code === "string" ? n.params.code : "";
+    return code && shopBase ? `${line}\n${shopBase}/cert/${code}` : line;
   }
   if (n.kind === "seller_reply") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
     // Номер заказа в начале (099, 16.3): с двумя заказами покупатель видит, о каком речь.
     return text ? `${T.sellerSays[lang]}${orderNo}: ${text}` : null;
+  }
+  if (n.kind === "order_photo") {
+    // Фото упаковки (138): текст — подпись к фото, само фото добавляет runNotifications.
+    const no = n.params.order_no != null ? String(n.params.order_no) : "";
+    return no ? T.orderPhoto[lang].replace("{no}", no) : null;
   }
   if (n.kind === "tracking") {
     const t = trackingOf(n.params);
@@ -293,7 +400,7 @@ export async function runNotifications(
       continue;
     }
     const lines = group
-      .map((n) => notificationLine(n, target.lang))
+      .map((n) => notificationLine(n, target.lang, deps.shopBase?.(n.botId)))
       .filter((l): l is string => l !== null);
     if (!lines.length) {
       await finishAll(group, "failed", `неизвестный вид: ${first.kind}`);
@@ -305,10 +412,16 @@ export async function runNotifications(
     let outcome: SendOutcome;
     try {
       const buttons = group.length === 1 ? notificationButtons(first, target.lang) : [];
+      const photoPath =
+        group.length === 1 && typeof first.params.photo_path === "string"
+          ? first.params.photo_path
+          : "";
+      const photo = photoPath && deps.imageUrl ? deps.imageUrl(first.botId, photoPath) : "";
       outcome = await target.send(
         message(lines, target.lang, first, url),
         AbortSignal.timeout(perSend),
-        ...(buttons.length ? [buttons] : []),
+        ...(buttons.length || photo ? [buttons] : []),
+        ...(photo ? [photo] : []),
       );
     } catch {
       outcome = "unknown";
@@ -341,4 +454,40 @@ async function undelivered(db: V4Db, group: QueuedNotification[], why: "no_addre
     }).catch((e: unknown) => ({ ok: false as const, code: String(e) }));
     if (!opened.ok) console.error(`[v4:notify] дело «не ушло» не открылось: ${opened.code}`);
   }
+}
+
+/** Текст акции (144): «−20 %» или «теперь 9 900 KZT», конец по часам магазина. */
+function offerLine(p: Record<string, unknown>, lang: SellerLang): string | null {
+  const what = typeof p.title === "string" ? p.title.trim() : "";
+  const ends = typeof p.ends_at === "string" ? new Date(p.ends_at) : null;
+  if (!what || !ends || Number.isNaN(ends.getTime())) return null;
+  const tz = typeof p.tz === "string" && p.tz ? p.tz : undefined;
+  let until: string;
+  try {
+    until = ends.toLocaleString(LOCALE[lang], {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(tz ? { timeZone: tz } : {}),
+    });
+  } catch {
+    until = ends.toLocaleString(LOCALE[lang]);
+  }
+  const price = p.new_price_minor == null ? null : Number(p.new_price_minor);
+  const currency = typeof p.currency === "string" ? p.currency : "";
+  const discount =
+    price != null && Number.isFinite(price)
+      ? T.offerNewPrice[lang].replace(
+          "{price}",
+          `${price % 100 === 0 ? String(price / 100) : (price / 100).toFixed(2)} ${currency}`.trim(),
+        )
+      : `−${String(p.percent ?? "")} %`;
+  const base = p.day === undefined ? T.offerAnnounce[lang] : T.offerRemind[lang];
+  const day = p.day === "today" ? T.offerToday[lang] : T.offerTomorrow[lang];
+  return base
+    .replace("{what}", what)
+    .replace("{discount}", discount)
+    .replace("{until}", until)
+    .replace("{day}", day);
 }

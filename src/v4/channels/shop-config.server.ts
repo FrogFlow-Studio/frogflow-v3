@@ -3,6 +3,8 @@ import { closedRules, nextOpenDay, type ClosedRules } from "@/core/fulfillment/c
 import { activeDeliveryZones, fulfillmentSettings } from "@/core/fulfillment/fulfillment";
 import { addDaysToIso, todayInTz } from "@/core/fulfillment/pure";
 import { currencyForCountry, defaultCountryCode } from "@/core/pricing/pricing";
+import { loadFreeDeliveryRules } from "@/core/fulfillment/free-delivery";
+import { getSettingStrict } from "@/core/settings/settings";
 import { legalConsentNeeded } from "@/core/storefront/consent";
 import { storefrontBase } from "@/core/tenant/custom-domain";
 import type { CheckoutShop } from "./checkout-card";
@@ -29,11 +31,13 @@ export function openDates(today: string, rules: ClosedRules, count = OPEN_DATES)
  * реквизитах, как `zoneFee` в v3); в заказ её переводит `set_fulfillment` (119).
  */
 export async function handoverFacts(ctx: TenantContext, now = new Date()): Promise<HandoverFacts> {
-  const [fs, zones, rules, home] = await Promise.all([
+  const [fs, zones, rules, home, free, freeCurrency] = await Promise.all([
     fulfillmentSettings(ctx),
     activeDeliveryZones(ctx),
     closedRules(ctx),
     defaultCountryCode(ctx).then((c) => currencyForCountry(ctx, c)),
+    loadFreeDeliveryRules(ctx),
+    getSettingStrict(ctx, "shop_currency").then((c) => (c || "KZT").toUpperCase()),
   ]);
   const today = todayInTz(ctx.timezone, now);
   return {
@@ -41,6 +45,10 @@ export async function handoverFacts(ctx: TenantContext, now = new Date()): Promi
     delivery: fs.delivery,
     zones: zones.map((z) => ({ id: z.id, name: z.name, price: z.price })),
     zoneCurrency: home || "KZT",
+    // Пороги бесплатной доставки v3 (141): в валюте магазина, как free-delivery v3.
+    ...(free.general > 0 || Object.keys(free.zones).length
+      ? { freeFrom: { currency: freeCurrency, general: free.general, zones: free.zones } }
+      : {}),
     dates: openDates(today, rules),
     today,
     timezone: ctx.timezone,

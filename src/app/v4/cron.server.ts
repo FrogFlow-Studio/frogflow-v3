@@ -1,3 +1,4 @@
+import { storefrontBase } from "@/core/tenant/custom-domain";
 import { telegramApi } from "@/channels/telegram/api";
 import { escapeHtml } from "@/channels/telegram/copy";
 import { env } from "@/config/env";
@@ -61,6 +62,7 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
     sellerChatIds: sellerIds(st.admin_chat_id, t.ownerTelegramId),
     sellerLang: locale,
     waTemplate: parseNotifyTemplate(st.whatsapp_bot_notify_template),
+    shopBase: storefrontBase(t, env().APP_URL),
   };
 }
 
@@ -120,6 +122,12 @@ async function operatorSend(text: string): Promise<SendOutcome> {
   return r.reason === "failed" && r.maybeSent ? "unknown" : "failed";
 }
 
+/** Отправка вебхука CRM (128): та же подпись, закреплённый адрес и проверка, что в v3. */
+async function crmTools(): Promise<import("@/v4/jobs/crm-send").CrmTools> {
+  const { postPinned, safeWebhookUrl, signBody } = await import("@/core/crm/webhook");
+  return { post: postPinned, sign: signBody, safeUrl: safeWebhookUrl };
+}
+
 export async function runV4CronJob(
   job: V4CronJob,
   over: Partial<V4CronDeps> & { tenants?: Tenant[] } = {},
@@ -132,7 +140,14 @@ export async function runV4CronJob(
       botIds: tenants.map((t) => t.id),
       shops: () => shopsOf(tenants),
       cartReminderHours: () => cartReminderHours(tenants),
+      giveawayStaff: async (botId) => {
+        const t = tenants.find((x) => x.id === botId);
+        if (!t) return [];
+        const { giveawayStaff } = await import("@/app/admin/v4-giveaways.server");
+        return giveawayStaff(tenantContext(t));
+      },
       whatsappTemplate,
+      crm: await crmTools(),
       moduleOn: (botId, key) => tenants.find((t) => t.id === botId)?.modules[key] === true,
       appUrl: env().APP_URL,
       operator: operatorSend,

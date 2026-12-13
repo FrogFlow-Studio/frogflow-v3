@@ -99,6 +99,38 @@ export const v4TrackFn = createServerFn({ method: "POST" })
     return setV4Tracking(ctx, { ...data, by });
   });
 
+/** Фото упаковки покупателю (138): файл уже в хранилище магазина, здесь ключ. */
+export const v4OrderPhotoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ orderId: z.string().uuid(), key: z.string().min(1).max(600) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const { sendV4OrderPhoto } = await import("./v4-today.server");
+    return sendV4OrderPhoto(ctx, data);
+  });
+
+/** Передать заказ курьеру (130, модуль courier): служба, ссылка https, телефон. */
+export const v4CourierFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        orderId: z.string().uuid(),
+        provider: z.enum(["yandex", "indrive", "own", "other"]),
+        url: z.string().trim().max(500).optional(),
+        phone: z.string().trim().max(40).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminModule("courier", "manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { setV4Courier } = await import("./v4-today.server");
+    return setV4Courier(ctx, { ...data, by });
+  });
+
 const productKind = z.enum(["file", "club", "gift"]);
 const payKind = z.enum([
   "transfer",

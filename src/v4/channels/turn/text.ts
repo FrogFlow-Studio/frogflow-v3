@@ -5,13 +5,18 @@
  * промокод раньше «я оплатил», воронка раньше корзины и поиска.
  */
 
-import { REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { CATALOG, REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { parseBirthdayDay, setBuyerBirthday } from "../../core/birthday";
+
+import { withTicketNo } from "./ticket";
+import { isQuizWord, quizTurn } from "../quiz-chat";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
 import { orderPromo } from "../../core/promo";
 import { deliverPlan } from "../card";
 import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
+import { optOutCommand } from "@/core/customers/opt-out";
 import {
   HUMAN_REPLY,
   LIST_HINT,
@@ -48,6 +53,9 @@ import {
   type ShopTurnResult,
 } from "./memory";
 import { orderFace, place, typedPromo } from "./order";
+
+/** Сколько ждём дату после вопроса «когда у вас день рождения». */
+const BDAY_WAIT_MS = 30 * 60_000;
 
 /** Что знает шаг: фраза, память, вход хода и вид оформления. */
 export type TextTurn = {
@@ -100,6 +108,42 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       return show(t.input.channel, t.memory, next.card);
     },
   ],
+  // День рождения после ссылки ?start=bday: ответ ждём 30 минут.
+  [
+    "birthday",
+    async (t) => {
+      const at = t.memory.bdayAt;
+      if (at === undefined) return null;
+      if (t.now - at > BDAY_WAIT_MS) {
+        delete t.memory.bdayAt;
+        return null;
+      }
+      const l = langKey(t.memory);
+      const day = parseBirthdayDay(t.text);
+      if (!day)
+        return show(t.input.channel, t.memory, {
+          screen: "catalog",
+          text: WORD_TEXTS.BDAY_BAD[l],
+          buttons: [],
+        });
+      const r = await setBuyerBirthday(t.db, t.input.botId, await buyerOf(t.db, t.input), day);
+      if (!r.ok) throw new Error(`v4:${r.code}`);
+      delete t.memory.bdayAt;
+      return show(t.input.channel, t.memory, {
+        screen: "catalog",
+        text: WORD_TEXTS.BDAY_SAVED[l],
+        buttons: [{ label: CATALOG[l], data: "catalog" }],
+      });
+    },
+  ],
+  // «Стоп», «отписаться», «подписаться» (149): реклама выкл/вкл, как в v3.
+  [
+    "opt_out",
+    (t) => {
+      const cmd = optOutCommand(t.text);
+      return cmd ? t.press(cmd === "unsubscribe" ? "unsub" : "resub") : null;
+    },
+  ],
   // Продавец отвечал руками недавно: свободный текст ему, кроме «каталог».
   [
     "seller_talking",
@@ -127,22 +171,43 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
     "human",
     async (t) => {
       if (!isHumanCallWord(t.text)) return null;
-      await buyerOf(t.db, t.input);
+      const buyerId = await buyerOf(t.db, t.input);
       await rememberHuman(t.db, t.input.botId, t.memory);
-      return show(t.input.channel, t.memory, {
+      const shown = show(t.input.channel, t.memory, {
         screen: "catalog",
         text: HUMAN_REPLY[langKey(t.memory)],
         buttons: [],
       });
+      return moduleOn(mods(t), "helpdesk")
+        ? withTicketNo(t.db, t.input.botId, buyerId, t.memory, shown)
+        : shown;
     },
   ],
   [
     "catalog",
-    (t) => (isCatalogWord(t.text) ? catalog(t.db, t.input.botId, t.input.channel, t.memory) : null),
+    (t) =>
+      isCatalogWord(t.text)
+        ? catalog(
+            t.db,
+            t.input.botId,
+            t.input.channel,
+            t.memory,
+            undefined,
+            undefined,
+            moduleOn(mods(t), "quiz"),
+          )
+        : null,
   ],
   [
     "lessons",
     (t) => (isLessonsWord(t.text) ? lessonsTurn(t.db, t.input, t.memory, { kind: "list" }) : null),
+  ],
+  [
+    "quiz",
+    (t) =>
+      isQuizWord(t.text) && moduleOn(mods(t), "quiz")
+        ? quizTurn(t.db, t.input, t.memory, "quiz")
+        : null,
   ],
   ["reorder", (t) => (isReorderWord(t.text) ? reorder(t.db, t.input, t.memory) : null)],
   [

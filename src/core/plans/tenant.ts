@@ -1,6 +1,6 @@
 import type { Tenant } from "@/core/tenant/types";
 import { parseMonthly } from "@/core/consultant/budget";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedHere } from "@/core/tenant/directory";
 import { planLimits } from "./plans";
 import {
   CONNECTION_PRICE,
@@ -22,7 +22,8 @@ export function tenantLimits(tenant: Pick<Tenant, "plan" | "settings">): PlanLim
  * одна кнопка выключила бы ему модули. Возвращает причину отказа или null.
  */
 export function planWriteBlock(tenant: Pick<Tenant, "settings">): string | null {
-  return servedByV2(tenant)
+  // v3 и v4 (servedHere): у магазина v4 модули тоже из плана (10.6); клиента v1 не трогаем.
+  return servedHere(tenant)
     ? null
     : "Тариф назначается после переезда клиента на v2: пока его обслуживает v1, модули не трогаем.";
 }

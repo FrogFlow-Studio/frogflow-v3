@@ -101,6 +101,46 @@ export async function productPhotoPaths(
   return Array.isArray(v) ? v.map(String) : [];
 }
 
+/** Видео-кружок товара (139): путь в хранилище и file_id Telegram после первой загрузки. */
+export type ProductCircle = { path: string; fileId: string | null };
+
+export function setProductCircle(
+  db: V4Db,
+  input: { botId: string; productId: string; path: string | null },
+): Promise<V4Result<boolean>> {
+  return attempt(async () => {
+    await db.call("set_product_video_note", {
+      p_bot_id: input.botId,
+      p_product_id: input.productId,
+      p_path: input.path ?? "",
+    });
+    return true;
+  });
+}
+
+export async function productCircle(
+  db: V4Db,
+  botId: string,
+  productId: string,
+): Promise<ProductCircle | null> {
+  const r = (await db.call("product_video_note", { p_bot_id: botId, p_product_id: productId }))[0];
+  if (!r || typeof r.path !== "string" || !r.path) return null;
+  return { path: r.path, fileId: typeof r.file_id === "string" && r.file_id ? r.file_id : null };
+}
+
+export async function rememberCircle(
+  db: V4Db,
+  input: { botId: string; productId: string; path: string; fileId: string },
+): Promise<boolean> {
+  const rows = await db.call("remember_video_note", {
+    p_bot_id: input.botId,
+    p_product_id: input.productId,
+    p_path: input.path,
+    p_file_id: input.fileId,
+  });
+  return rows[0]?.remember_video_note === true;
+}
+
 export function setFxRate(
   db: V4Db,
   input: { botId: string; currency: string; unitsPerBase: number },

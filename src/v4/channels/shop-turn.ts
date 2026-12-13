@@ -5,9 +5,15 @@
  */
 
 import { textTurn } from "./turn/text";
+import { parseTicketRate, rateTicket } from "../core/tickets";
+import { withTicketNo } from "./turn/ticket";
+import { quizTurn } from "./quiz-chat";
+import { parseRateData, saveReview } from "../core/reviews";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
+import { applyPoints } from "../core/points";
+import { setMarketingOff } from "../core/marketing-off";
 import { peekOffer } from "../seller/offers";
 import { deliverPlan, orderActOf, voiceCard } from "./card";
 import { PHOTO_TO_SELLER, RECEIPT_REPEAT } from "./words";
@@ -33,7 +39,7 @@ import {
   langKey,
   keepProof,
 } from "./turn/common";
-import { basketTurn, catalog, openProduct, offerHead, ownedGuard } from "./turn/catalog";
+import { basketTurn, catalog, myOrders, openProduct, offerHead, ownedGuard } from "./turn/catalog";
 import { orderFace, place, payLinkFor } from "./turn/order";
 import { lessonsTurn, startPayload, blockedTurn } from "./turn/entry";
 
@@ -51,6 +57,7 @@ export {
 
 export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurnResult> {
   const memory = input.memory;
+  const quizOn = moduleOn(input.shop.modules, "quiz");
   if (input.tap.kind === "reaction") return quiet(memory);
   if (input.tap.kind === "automation") {
     memory.automation = { id: input.tap.automationId, at: input.now ?? Date.now() };
@@ -78,6 +85,8 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
   if (blocked) return blocked;
   if (input.tap.kind === "start") {
     memory.handoff = false;
+    // /start — каталог с верха, а не из раздела, где покупатель был вчера (153).
+    delete memory.cat;
     const payload = input.tap.payload;
     if (payload) {
       const opened = await startPayload(db, { ...input, payload });
@@ -98,7 +107,7 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
       const shown = fromLaunch(memory, run);
       if (shown) return shown;
     }
-    return catalog(db, input.botId, input.channel, memory, lang);
+    return catalog(db, input.botId, input.channel, memory, lang, undefined, quizOn);
   }
   if (input.tap.kind === "story") {
     const lang = await spokenLang(db, input);
@@ -205,6 +214,16 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     memory.page = Number(data.slice(4)) || 0;
     return catalog(db, input.botId, input.channel, memory);
   }
+  // Раздел каталога (153): cat:<id>, cat:root, cat:rest:<id|root> — «Другие товары».
+  if (data.startsWith("cat:")) {
+    const rest = /^cat:rest:(root|[0-9a-f-]{36})$/i.exec(data);
+    const one = /^cat:(root|[0-9a-f-]{36})$/i.exec(data);
+    const id = (rest?.[1] ?? one?.[1] ?? "root").toLowerCase();
+    memory.cat = { id: id === "root" ? null : id, ...(rest ? { rest: true as const } : {}) };
+    if (memory.cat.id === null && !rest) delete memory.cat;
+    memory.page = 0;
+    return catalog(db, input.botId, input.channel, memory, undefined, undefined, quizOn);
+  }
   if (data.startsWith("v4buy:")) {
     // «Купить» под карточкой второй ступени Direct: сразу оформление этого товара.
     const owned = await ownedGuard(db, input, memory, data.slice(6));
@@ -218,6 +237,52 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     const view = checkoutView(memory.draft, input.shop).card;
     const head = await offerHead(db, input, memory);
     return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
+  }
+  if (data.startsWith("trate:")) {
+    // Оценка закрытого обращения (127): один раз, только своего.
+    const rate = parseTicketRate(data);
+    const saved = rate
+      ? await rateTicket(db, {
+          botId: input.botId,
+          buyerId: await buyerOf(db, input),
+          ticketId: rate.ticketId,
+          rating: rate.rating,
+        })
+      : false;
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, saved ? "rated" : undefined);
+  }
+  if (data.startsWith("rate:")) {
+    // Оценка из просьбы (124): одна на покупателя и товар, только по выданному заказу.
+    const rate = parseRateData(data);
+    const saved = rate
+      ? await saveReview(db, {
+          botId: input.botId,
+          buyerId: await buyerOf(db, input),
+          productId: rate.productId,
+          rating: rate.rating,
+        })
+      : false;
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, saved ? "rated" : "rate_denied");
+  }
+  if (data.startsWith("renewoff:")) {
+    // «Не напоминать» под напоминанием продлить (123): отказ один раз на покупателя и товар.
+    const productId = data.slice(9);
+    if (ORDER_UUID.test(productId))
+      await db.call("renew_stop", {
+        p_bot_id: input.botId,
+        p_buyer_id: await buyerOf(db, input),
+        p_product_id: productId,
+      });
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, "renew_off");
+  }
+  if (data === "unsub" || data === "resub") {
+    // «Отписаться» под рекламой (149) и «подписаться» обратно.
+    await setMarketingOff(db, input.botId, await buyerOf(db, input), data === "unsub");
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, data);
   }
   if (data === "lessons") return lessonsTurn(db, input, memory, { kind: "list" });
   if (data.startsWith("lesson:"))
@@ -234,12 +299,21 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
   if (data === "basket") {
     return basketTurn(db, { ...input, ...(input.appUrl ? { appUrl: input.appUrl } : {}) }, memory);
   }
+  if (data === "myorders") return myOrders(db, input, memory);
   if (data === "cart" || (data === "back" && memory.orderId)) {
     return catalog(db, input.botId, input.channel, memory);
   }
+  // Кнопка «Каталог» под возвратной продажей (125): всегда каталог, начатое оформление не трогаем.
+  if (data === "catalog")
+    return catalog(db, input.botId, input.channel, memory, undefined, undefined, quizOn);
+  // Квиз-подбор (126): без модуля или без квиза — каталог.
+  if (data === "quiz" || data.startsWith("qz:")) {
+    const r = quizOn ? await quizTurn(db, input, memory, data) : null;
+    return r ?? catalog(db, input.botId, input.channel, memory);
+  }
   if (data === "back" && !draftStarted(memory.draft)) {
     memory.offerId = memory.orderId ? memory.offerId : null;
-    return catalog(db, input.botId, input.channel, memory);
+    return catalog(db, input.botId, input.channel, memory, undefined, undefined, quizOn);
   }
   const act = orderActOf(data);
   if (act) {
@@ -282,6 +356,12 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
       }
       return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
     }
+    if (act.act === "points" && moduleOn(input.shop.modules, "loyalty")) {
+      // Сколько списать и можно ли — решает база под замком заказа и покупателя
+      // (v4.apply_points): заказ с деньгами, ссылкой или чеком не меняется.
+      await applyPoints(db, { botId: input.botId, orderId, by: "buyer" });
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
+    }
     if (act.act === "promo" && moduleOn(input.shop.modules, "coupons")) {
       memory.askPromo = true;
       memory.askReceipt = false;
@@ -299,11 +379,15 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     );
   }
   if (data === "human") {
-    await buyerOf(db, input);
+    const buyerId = await buyerOf(db, input);
     await rememberHuman(db, input.botId, memory);
-    if (memory.orderId)
-      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
-    return show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+    const shown = memory.orderId
+      ? await orderFace(db, input.botId, input.channel, memory, input.shop.modules)
+      : show(input.channel, memory, checkoutView(memory.draft, input.shop).card);
+    // Обращение (127): номер покупателю, если модуль helpdesk включён.
+    return moduleOn(input.shop.modules, "helpdesk")
+      ? withTicketNo(db, input.botId, buyerId, memory, shown)
+      : shown;
   }
   if (data.startsWith("offer:")) {
     const peek = await peekOffer(db, {
