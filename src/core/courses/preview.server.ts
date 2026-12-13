@@ -37,6 +37,8 @@ export type CoursePreview = {
   everyDays: number | null;
   /** Режим «по заданиям»: следующий урок — после принятого (accepted) или сданного ДЗ. */
   afterTask: "accepted" | "submitted" | null;
+  /** v4: уроки открываются по своим дням, без ровного шага (core/storefront/v4-course). */
+  byDate?: boolean;
   cohort: { title: string; start: string } | null;
   enrollOpen: boolean;
   channel: boolean;

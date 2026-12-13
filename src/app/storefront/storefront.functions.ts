@@ -122,16 +122,20 @@ export const storeProductFn = createServerFn({ method: "GET" })
     const preview = (await loadPreview(ctx, product.id)).map((k) => imageUrl(ctx, k));
     // Курс (модуль courses): программа, поток, тарифы — как лендинг курса.
     const { coursePreview } = await import("@/core/courses/preview.server");
+    const { servedByV4 } = await import("@/core/tenant/directory");
     const course =
-      product.kind === "digital"
-        ? await coursePreview(
-            ctx,
-            product.id,
-            new Date(),
-            // Файлы открытых уроков подписываются в момент перехода (core/courses/preview.server).
-            (no, idx) => `/api/course-file/${data.slug}/${product.id}/${no}/${idx}`,
-          )
-        : null;
+      product.kind !== "digital"
+        ? null
+        : servedByV4(ctx.tenant)
+          ? // Магазин на v4: программа и поток — из схемы v4, у курса v4 нет настроек v3.
+            await (await import("@/core/storefront/v4-course")).v4CoursePreview(ctx, product.id)
+          : await coursePreview(
+              ctx,
+              product.id,
+              new Date(),
+              // Файлы открытых уроков подписываются в момент перехода (core/courses/preview.server).
+              (no, idx) => `/api/course-file/${data.slug}/${product.id}/${no}/${idx}`,
+            );
     // Страница курса (core/courses/landing): блоки продавца; нет — товар как раньше.
     const { storeLanding } = await import("@/core/courses/landing.server");
     const landing = course ? await storeLanding(ctx, product.id) : null;

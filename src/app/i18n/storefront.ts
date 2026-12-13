@@ -191,6 +191,7 @@ const ru = {
   "landing.free": "Есть открытый урок — его можно посмотреть до оплаты",
   "product.course.drip": "Уроки открываются раз в {n} дн.",
   "product.course.all": "Все уроки открываются сразу",
+  "product.course.byDate": "Уроки открываются по расписанию курса",
   "product.course.afterAccept":
     "Следующий урок открывается, когда преподаватель принял задание к предыдущему",
   "product.course.afterSubmit": "Следующий урок открывается, когда вы сдали задание к предыдущему",
@@ -806,6 +807,7 @@ const kk: Dict = {
   "landing.free": "Ашық сабақ бар — оны төлемге дейін көруге болады",
   "product.course.drip": "Сабақтар {n} күн сайын ашылады",
   "product.course.all": "Барлық сабақ бірден ашылады",
+  "product.course.byDate": "Сабақтар курс кестесі бойынша ашылады",
   "product.course.afterAccept":
     "Келесі сабақ алдыңғысының тапсырмасын оқытушы қабылдағанда ашылады",
   "product.course.afterSubmit": "Келесі сабақ алдыңғысының тапсырмасын тапсырғанда ашылады",
@@ -1413,6 +1415,7 @@ const en: Dict = {
   "landing.free": "There is an open lesson you can watch before paying",
   "product.course.drip": "Lessons open every {n} days",
   "product.course.all": "All lessons open at once",
+  "product.course.byDate": "Lessons open on the course schedule",
   "product.course.afterAccept":
     "The next lesson opens once the teacher accepts the homework of the previous one",
   "product.course.afterSubmit":
@@ -2023,6 +2026,7 @@ const uz: Dict = {
   "landing.free": "Ochiq dars bor — uni toʻlovdan oldin koʻrish mumkin",
   "product.course.drip": "Darslar har {n} kunda ochiladi",
   "product.course.all": "Barcha darslar darhol ochiladi",
+  "product.course.byDate": "Darslar kurs jadvali bo‘yicha ochiladi",
   "product.course.afterAccept":
     "Keyingi dars oldingisining vazifasini o‘qituvchi qabul qilgach ochiladi",
   "product.course.afterSubmit": "Keyingi dars oldingisining vazifasini topshirgach ochiladi",
