@@ -266,7 +266,9 @@ function ProductPage() {
                   ? "product.course.afterSubmit"
                   : "product.course.afterAccept",
               )
-            : t("product.course.all")}
+            : course.byDate
+              ? t("product.course.byDate")
+              : t("product.course.all")}
       </p>
       {landing ? (
         <>
