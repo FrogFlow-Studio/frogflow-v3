@@ -45,6 +45,15 @@ describe("несколько ботов: группа магазинов одн�
     );
   });
 
+  it("магазин группы на v4 — можно, в обе стороны (9.10); v1 — нет", () => {
+    const v4 = (id: string) =>
+      shop(id, { settings: { served_by: "v4", multi_bot: { group: "g1" } } as never });
+    expect(canSwitchShop(shop("a"), v4("b"))).toBe(true);
+    expect(canSwitchShop(v4("b"), shop("a"))).toBe(true);
+    expect(canSwitchShop(v4("b"), v4("c"))).toBe(true);
+    expect(groupShops([shop("a"), v4("b")], shop("a")).map((t) => t.id)).toEqual(["a", "b"]);
+  });
+
   it("список магазинов: свой первым, дальше доступные по названию", () => {
     const home = shop("c");
     const dir = [shop("b"), home, shop("x", {}, "g2"), shop("a"), shop("d", { archived: true })];
