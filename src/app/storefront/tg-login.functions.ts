@@ -151,8 +151,8 @@ export const webMyRewardsFn = createServerFn({ method: "POST" })
     const { takeWeb } = await import("@/core/storefront/checkout-guard");
     if (!(await takeWeb(ctx, "myOrders", String(tgId))))
       throw shownError((await shopT(ctx))("error.tooManyRequests"));
-    const { myRewards } = await import("@/core/storefront/my-rewards");
-    return myRewards(ctx, tgId);
+    const { buyerRewards } = await import("./buyer-orders.server");
+    return buyerRewards(ctx, tgId);
   });
 
 /** «Повторить заказ» из списка «Мои заказы» на сайте — для вошедшего покупателя. */
@@ -167,8 +167,8 @@ export const webMyReorderFn = createServerFn({ method: "POST" })
     const { takeWeb } = await import("@/core/storefront/checkout-guard");
     if (!(await takeWeb(ctx, "myOrders", String(tgId))))
       throw shownError((await shopT(ctx))("error.tooManyRequests"));
-    const { planReorderForBuyer } = await import("@/core/storefront/reorder");
-    const plan = await planReorderForBuyer(ctx, tgId, data.orderId);
+    const { buyerReorder } = await import("./buyer-orders.server");
+    const plan = await buyerReorder(ctx, tgId, data.orderId);
     if (!plan) throw notFound();
     return plan;
   });

@@ -444,6 +444,7 @@ const ru = {
     "Код приходит в чат магазина, где вы уже покупали. Он действует 10 минут и подходит один раз.",
   "orders.library": "Мои материалы",
   "orders.libraryEmpty": "Купленных материалов пока нет.",
+  "orders.cabinet": "Открыть купленное: файлы и уроки",
   "orders.libraryMore": "Показать ещё",
   "orders.libraryHint":
     "Ссылки действуют 7 дней; повторно файлы можно получить в боте из «Мои заказы».",
@@ -1058,6 +1059,7 @@ const kk: Dict = {
     "Код сіз бұрын сатып алған дүкен чатына келеді. 10 минут жарамды, бір рет қолданылады.",
   "orders.library": "Менің материалдарым",
   "orders.libraryEmpty": "Сатып алынған материалдар әзірге жоқ.",
+  "orders.cabinet": "Сатып алынғанды ашу: файлдар мен сабақтар",
   "orders.libraryMore": "Тағы көрсету",
   "orders.libraryHint":
     "Сілтемелер 7 күн жарамды; файлдарды қайта боттағы «Менің тапсырыстарым» бөлімінен алуға болады.",
@@ -1662,6 +1664,7 @@ const en: Dict = {
     "The code arrives in the shop chat where you have already bought. It is valid for 10 minutes and works once.",
   "orders.library": "My materials",
   "orders.libraryEmpty": "No purchased materials yet.",
+  "orders.cabinet": "Open my purchases: files and lessons",
   "orders.libraryMore": "Show more",
   "orders.libraryHint":
     "Links work for 7 days; you can get the files again in the bot under “My orders”.",
@@ -2272,6 +2275,7 @@ const uz: Dict = {
     "Kod avval xarid qilgan do‘kon chatiga keladi. 10 daqiqa amal qiladi va bir marta ishlaydi.",
   "orders.library": "Materiallarim",
   "orders.libraryEmpty": "Sotib olingan materiallar hozircha yo‘q.",
+  "orders.cabinet": "Xaridlarni ochish: fayllar va darslar",
   "orders.libraryMore": "Yana ko‘rsatish",
   "orders.libraryHint":
     "Havolalar 7 kun ishlaydi; fayllarni yana botdagi «Buyurtmalarim» bo‘limidan olish mumkin.",

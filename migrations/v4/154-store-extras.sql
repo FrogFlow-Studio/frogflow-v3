@@ -68,6 +68,58 @@ returns jsonb language sql stable security invoker set search_path = v4, pg_temp
   ) q
 $$;
 
+-- «Мои заказы» и «Мои баллы» Mini App и сайта (вход через Telegram): последние 30
+-- заказов покупателя (без пробных) с составом и состоянием, баланс и проценты
+-- баллов, итоги приглашений, последние 10 обращений. Состояние — как в «Мои заказы» чата (150).
+create or replace function v4.buyer_page(p_bot_id uuid, p_buyer_id uuid)
+returns jsonb language sql stable security invoker set search_path = v4, pg_temp as $$
+  select jsonb_build_object(
+    'currency', s.base_currency,
+    'points', jsonb_build_object('balance', v4.points_balance(p_bot_id, p_buyer_id),
+      'earn_pct', s.points_earn_pct, 'redeem_pct', s.points_redeem_pct),
+    'invite', (select jsonb_build_object('came', r.came, 'bought', r.bought)
+                 from v4.referral_stats(p_bot_id, p_buyer_id) r),
+    -- Обращения (127): номер, статус, тема и оценка; заметок команды здесь нет.
+    'tickets', coalesce((select jsonb_agg(jsonb_build_object('no', t.no, 'status', t.status,
+        'subject', left(t.subject, 120), 'updated_at', t.updated_at, 'rating', t.rating)
+        order by t.updated_at desc, t.id desc)
+      from (select * from v4.tickets
+             where bot_id = p_bot_id and buyer_id = p_buyer_id
+             order by updated_at desc, id desc limit 10) t), '[]'::jsonb),
+    'tickets_total', (select count(*) from v4.tickets
+                       where bot_id = p_bot_id and buyer_id = p_buyer_id),
+    'orders', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', q.id, 'no', q.no, 'total_minor', q.total_minor, 'currency', q.currency,
+        'created_at', q.created_at, 'state', q.state, 'items', q.items)
+        order by q.created_at desc, q.id desc)
+      from (
+        select o.id, o.no, o.total_minor, o.currency, o.created_at,
+          case
+            when o.status = 'fulfilled' then 'fulfilled'
+            when o.status = 'cancelled' then 'cancelled'
+            when o.status = 'expired' then 'expired'
+            when exists (select 1 from v4.receipts r where r.order_id = o.id and r.status = 'waiting')
+              then 'review'
+            when m.money_state in ('paid', 'overpaid') then 'paid'
+            when m.money_state = 'partial' then 'partial'
+            else 'unpaid' end as state,
+          (select coalesce(jsonb_agg(jsonb_build_object('product_id', g.product_id,
+                    'title', g.title, 'qty', g.n) order by g.first_id), '[]'::jsonb)
+             from (select i.product_id, i.title, count(*) as n, min(i.id) as first_id
+                     from v4.order_items i
+                    where i.bot_id = o.bot_id and i.order_id = o.id
+                    group by i.product_id, i.title) g) as items
+        from v4.orders o
+        join v4.order_money m on m.order_id = o.id
+        where o.bot_id = p_bot_id and o.buyer_id = p_buyer_id and not o.is_test
+        order by o.created_at desc, o.id desc
+        limit 30
+      ) q), '[]'::jsonb))
+  from v4.shops s where s.bot_id = p_bot_id
+$$;
+
+revoke all on function v4.buyer_page(uuid, uuid) from public, anon, authenticated;
+grant execute on function v4.buyer_page(uuid, uuid) to service_role, tenant_bot;
 revoke all on function v4.store_extras(uuid) from public, anon, authenticated;
 grant execute on function v4.store_extras(uuid) to service_role, tenant_bot;
 revoke all on function v4.store_reviews(uuid, uuid, integer, integer, integer) from public, anon, authenticated;

@@ -158,7 +158,13 @@ function OrdersPage() {
           ))}
         </ul>
       )}
-      {view === "library" && data && data.library.length === 0 && (
+      {/* Магазин на v4: купленное — в кабинете v4 (файлы на языке покупателя, уроки). */}
+      {showLibrary && data?.cabinetUrl && (
+        <a className="btn-primary block w-full text-center" href={data.cabinetUrl}>
+          {t("orders.cabinet")}
+        </a>
+      )}
+      {view === "library" && data && data.library.length === 0 && !data.cabinetUrl && (
         <Empty>{t("orders.libraryEmpty")}</Empty>
       )}
       {showLibrary && data && data.library.length > 0 && (
