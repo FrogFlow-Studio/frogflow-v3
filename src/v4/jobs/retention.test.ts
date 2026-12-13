@@ -5,7 +5,7 @@ import { pruneV4Queues } from "./retention";
 
 /**
  * Срок хранения очередей v4 (120). Удаляются только отработанные входящие
- * старше 14 дней и старые заявки входящих; свежие, не отработанные и задания
+ * старше 14 дней, старые заявки входящих и корзины с сайта (155); свежие, не отработанные и задания
  * других видов (выдача — ключ «один раз») остаются. Порция меньше остатка —
  * чистка идёт до конца несколькими вызовами.
  */
@@ -46,17 +46,29 @@ describe("срок хранения очередей v4", () => {
        values ($1, 'telegram', 'c-old', $2), ($1, 'telegram', 'c-fresh', $3)`,
       [A, OLD, FRESH],
     );
+    // Корзины с сайта (155): просроченные 14+ дней назад уходят, свежая остаётся.
+    await pg.query(
+      `insert into v4.cart_handoffs (token_sha256, bot_id, items, expires_at, claimed_at)
+       values (repeat('a', 64), $1, '[{"id":"x","q":1}]', $2, null),
+              (repeat('b', 64), $1, '[{"id":"x","q":1}]', $2, $2),
+              (repeat('c', 64), $1, '[{"id":"x","q":1}]', $3, null)`,
+      [A, OLD, FRESH],
+    );
 
     const r = await pruneV4Queues(pgliteV4(pg), { now: NOW, limit: 2 });
-    expect(r).toEqual({ jobs: 6, claims: 1, done: true });
+    expect(r).toEqual({ jobs: 6, claims: 1, handoffs: 2, done: true });
     expect(await keys()).toEqual(["deliver-old", "tg-failed-old", "tg-fresh", "tg-queued-old"]);
     expect(
       (await pg.query<{ e: string }>("select external_id e from v4.inbound_claims")).rows,
     ).toEqual([{ e: "c-fresh" }]);
+    expect(
+      (await pg.query<{ t: string }>("select left(token_sha256, 1) t from v4.cart_handoffs")).rows,
+    ).toEqual([{ t: "c" }]);
 
     expect(await pruneV4Queues(pgliteV4(pg), { now: NOW })).toEqual({
       jobs: 0,
       claims: 0,
+      handoffs: 0,
       done: true,
     });
   });

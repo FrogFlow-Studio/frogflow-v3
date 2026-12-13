@@ -115,6 +115,44 @@ async function cartReminderHours(tenants: Tenant[]): Promise<Map<string, number>
   return out;
 }
 
+/**
+ * Письмо покупателю сайта через 3 часа без оплаты (155): как v3 web-remind — без
+ * почты платформы и при выключенном оформлении на сайте магазину не пишем. Ссылка
+ * — подписанная страница заказа v4 (/o4, 116), та же, что покупатель получил при
+ * оформлении.
+ */
+async function webMailOf(t: Tenant): Promise<import("@/v4/jobs/web-remind").WebRemindShop | null> {
+  const [mail, { webCheckoutSettings }] = await Promise.all([
+    import("@/core/mail/mail.server"),
+    import("@/core/storefront/web-customer"),
+  ]);
+  if (!mail.isMailConfigured() || !t.settings.slug) return null;
+  const ctx = tenantContext(t);
+  if (!(await webCheckoutSettings(ctx)).enabled) return null;
+  const secret = env().SESSION_SECRET;
+  if (!secret) return null;
+  const [{ getSetting }, { formatMoney }, { payPageToken }] = await Promise.all([
+    import("@/core/settings/settings"),
+    import("@/core/money/money"),
+    import("@/v4/channels/pay-page"),
+  ]);
+  const shopName = (await getSetting(ctx, "shop_name")) || t.name;
+  const base = storefrontBase(t, env().APP_URL);
+  return {
+    send: async (o, hoursLeft) =>
+      mail.smtpMailer({
+        to: o.email,
+        ...mail.unpaidOrderMail({
+          orderNo: o.no,
+          shopName,
+          amount: formatMoney(o.dueMinor / 100, o.currency),
+          url: `${base}/o4/${o.id}?t=${payPageToken(secret, t.id, o.id)}`,
+          hoursLeft,
+        }),
+      }),
+  };
+}
+
 async function operatorSend(text: string): Promise<SendOutcome> {
   const { sendOperatorAlert } = await import("@/app/operator/health-alerts.server");
   const r = await sendOperatorAlert(escapeHtml(text));
@@ -148,6 +186,15 @@ export async function runV4CronJob(
       },
       whatsappTemplate,
       crm: await crmTools(),
+      webMail: async (botId) => {
+        const t = tenants.find((x) => x.id === botId);
+        // Настройки магазина не прочитались — этому магазину в этот проход без писем.
+        if (!t) return null;
+        return webMailOf(t).catch(async (e: unknown) => {
+          await reportError(e, { where: "cron:v4:web-mail", botId });
+          return null;
+        });
+      },
       moduleOn: (botId, key) => tenants.find((t) => t.id === botId)?.modules[key] === true,
       appUrl: env().APP_URL,
       operator: operatorSend,

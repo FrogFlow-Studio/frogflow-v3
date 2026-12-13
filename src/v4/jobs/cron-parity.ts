@@ -93,9 +93,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
   "fulfillment-reminder:courses": { status: "v4", where: "notify_opened_lessons (tick, 066)" },
   "fulfillment-reminder:webOrders": { status: "v4", where: "expire_orders в tick (002)" },
   "fulfillment-reminder:webReminders": {
-    status: "todo",
-    stage: "10",
-    what: "письмо покупателю сайта через 3 часа без оплаты",
+    status: "v4",
+    where: "remindV4WebOrders в tick (web_unpaid_mails, claim_order_mail, 155)",
   },
   "fulfillment-reminder:chatPayReminders": { status: "v4", where: "pay_remind (notify)" },
   "fulfillment-reminder:marketplace": {

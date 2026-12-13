@@ -84,7 +84,11 @@ export async function placeWebOrder(
       customer.userKey,
       items,
       countryCode,
-      { ...opts, giftCode: ctx.tenant.modules.gift_certificates ? opts.giftCode : null },
+      {
+        ...opts,
+        giftCode: ctx.tenant.modules.gift_certificates ? opts.giftCode : null,
+        email: customer.email,
+      },
       await v4Handover(ctx, db, items),
     );
   }
@@ -209,7 +213,10 @@ export async function placeOnV4(
   opts: Pick<
     NonNullable<Parameters<typeof placeWebOrder>[4]>,
     "claimId" | "promoCode" | "giftCode" | "gift" | "giftWrap" | "fulfillment" | "contact"
-  >,
+  > & {
+    /** Почта из оформления: письмо через 3 часа без оплаты (155) и карточка покупателя. */
+    email?: string | null;
+  },
   /** Есть вещи в корзине — выдача магазина; null — только цифровое. */
   handover: V4WebHandover | null = null,
 ): Promise<WebPlaceResult> {
@@ -303,6 +310,20 @@ export async function placeOnV4(
       await cancel("gift:invalid");
       return { ok: false, reason: "gift_invalid" };
     }
+  }
+  // Имя и почта из формы — покупателю v4 (155): продавец видит, кто заказал, а
+  // напоминание об оплате знает, куда писать. Сбой записи заказ не отменяет.
+  if (opts.contact?.name?.trim() || opts.email?.trim()) {
+    await db
+      .call("set_web_contact", {
+        p_bot_id: botId,
+        p_buyer_id: bought.buyerId,
+        p_name: opts.contact?.name ?? null,
+        p_email: opts.email ?? null,
+      })
+      .catch((e: unknown) =>
+        console.error(`[web-order-v4:${botId}] контакт не записан`, (e as Error)?.message),
+      );
   }
   return { ok: true, via: "v4", orderId: bought.orderId, no: bought.no };
 }

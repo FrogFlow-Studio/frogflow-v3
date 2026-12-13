@@ -129,6 +129,12 @@ export type V4CronDeps = {
   telegramInbound?: (botId: string, update: unknown) => Promise<unknown>;
   /** Канал Instagram по аккаунту Zernio (comment-to-DM); нет — настоящий Zernio. */
   instagram?: (accountId: string) => import("../channels/channel").InstagramChannel;
+  /**
+   * Письмо покупателю сайта через 3 часа без оплаты (155, пара v3 webReminders):
+   * чем писать магазину; null — этому магазину не пишем (почта платформы не
+   * настроена, оформление на сайте выключено). Не задано — писем нет.
+   */
+  webMail?: (botId: string) => Promise<import("./web-remind").WebRemindShop | null>;
   /** Отправка вебхука в CRM продавца (128, crm_integration); не задана — события ждут в очереди. */
   crm?: import("./crm-send").CrmTools;
   budgetMs?: number;
@@ -393,6 +399,26 @@ export async function runV4Cron(
         crmFailed += c.failed;
       }
     }
+    // Заказ с сайта без оплаты 3 часа (155): одно письмо на заказ, общий срок прохода.
+    let webMailed = 0;
+    let webMailFailed = 0;
+    if (deps.webMail) {
+      const { remindV4WebOrders } = await import("./web-remind");
+      const clock = deps.now ?? Date.now;
+      const deadline = clock() + Math.min(30_000, (deps.budgetMs ?? 80_000) / 3);
+      for (const botId of deps.botIds) {
+        if (clock() > deadline) break;
+        const shop = await deps.webMail(botId);
+        if (!shop) continue;
+        const m = await remindV4WebOrders(deps.db, botId, shop, {
+          now: new Date(clock()),
+          deadline,
+          clock,
+        });
+        webMailed += m.sent;
+        webMailFailed += m.failed;
+      }
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
@@ -431,6 +457,8 @@ export async function runV4Cron(
       watchFailing,
       crmSent,
       crmFailed,
+      webMailed,
+      webMailFailed,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,
