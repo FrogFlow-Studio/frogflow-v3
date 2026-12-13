@@ -74,9 +74,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
   },
   "fulfillment-reminder:waitlist": { status: "v4", where: "ping_waitlist (tick)" },
   "fulfillment-reminder:subscriptions": {
-    status: "todo",
-    stage: "9",
-    what: "подписки покупателей (9.3)",
+    status: "v4",
+    where: "queue_renewals в tick (123): напоминание продлить товар-подписку",
   },
   "fulfillment-reminder:courses": { status: "v4", where: "notify_opened_lessons (tick, 066)" },
   "fulfillment-reminder:webOrders": { status: "v4", where: "expire_orders в tick (002)" },

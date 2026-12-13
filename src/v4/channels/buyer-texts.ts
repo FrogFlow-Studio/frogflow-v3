@@ -628,6 +628,19 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Lesson “{lesson}” of “{course}” is now open. Write “lessons” and the bot will open it here. If you have questions, message us.",
       uz: "«{course}» kursining «{lesson}» darsi ochildi. «darslar» deb yozing, bot uni shu yerda ochadi. Savollar bo'lsa, bizga yozing.",
     },
+    renewRemind: {
+      ru: "Пора продлить «{title}»: прошло {days} дн. с прошлой покупки. Нажмите «Продлить», чтобы оформить снова.",
+      kk: "«{title}» ұзартатын уақыт келді: соңғы сатып алудан {days} күн өтті. Қайта рәсімдеу үшін «Ұзарту» басыңыз.",
+      en: "Time to renew “{title}”: {days} days since your last purchase. Tap “Renew” to order again.",
+      uz: "«{title}»ni uzaytirish vaqti keldi: oxirgi xariddan {days} kun o'tdi. Qayta rasmiylashtirish uchun «Uzaytirish»ni bosing.",
+    },
+    renewBtn: { ru: "Продлить", kk: "Ұзарту", en: "Renew", uz: "Uzaytirish" },
+    renewOffBtn: {
+      ru: "Не напоминать",
+      kk: "Еске салмау",
+      en: "Don't remind me",
+      uz: "Eslatmang",
+    },
     payRemind: {
       ru: "Заказ №{no} ждёт оплаты: осталось {due}. Если есть вопрос или вы передумали, напишите нам здесь.",
       kk: "№{no} тапсырыс төлемді күтуде: қалғаны {due}. Сұрағыңыз болса немесе ойыңыз өзгерсе, бізге осында жазыңыз.",

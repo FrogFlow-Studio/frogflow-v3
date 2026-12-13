@@ -79,7 +79,6 @@ describe("пары кронов v3 → v4", () => {
       "fulfillment-reminder:reviewAsk",
       "fulfillment-reminder:saleEnding",
       "fulfillment-reminder:similar",
-      "fulfillment-reminder:subscriptions",
       "fulfillment-reminder:webReminders",
       "fulfillment-reminder:winback",
       "subscriptions:sheet",

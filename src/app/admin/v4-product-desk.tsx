@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
 import { v4ProductBundleFn, v4SetProductBundleFn } from "@/app/admin/v4-bundle.functions";
+import { v4RenewDaysFn, v4SetRenewDaysFn } from "@/app/admin/v4-renew.functions";
 import {
   v4AddStreamFn,
   v4ClubChatFn,
@@ -72,6 +73,7 @@ export function V4ProductDesk({
   upsell = false,
   gifts = false,
   bundles = false,
+  renewals = false,
 }: {
   products: ListedProduct[];
   lessons: LessonRow[];
@@ -80,6 +82,8 @@ export function V4ProductDesk({
   upsell?: boolean;
   /** Модуль bundles: состав товара-набора (122) только с ним. */
   bundles?: boolean;
+  /** Модуль subscriptions: срок товара-подписки (123) только с ним. */
+  renewals?: boolean;
   /** Модуль сертификатов: вид «Подарочный сертификат» (111, 19.6) только с ним. */
   gifts?: boolean;
   /** Вкладка каталога: товары, курсы или склад. `all` — всё сразу. */
@@ -238,6 +242,9 @@ export function V4ProductDesk({
           others={products.filter((p) => p.id !== current.id && p.status === "active")}
           lang={lang}
         />
+      ) : null}
+      {renewals && current && (part === "all" || part === "goods") ? (
+        <RenewBox key={`r-${current.id}`} productId={current.id} lang={lang} />
       ) : null}
       {bundles && current && (part === "all" || part === "goods") ? (
         <BundleBox
@@ -632,6 +639,60 @@ function LessonBox({
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </form>
     </div>
+  );
+}
+
+/** Товар-подписка (123, модуль subscriptions): через сколько дней напомнить продлить. */
+function RenewBox({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [days, setDays] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4RenewDaysFn({ data: { productId } }).then((r) => {
+      if (live) setDays(r.days == null ? "" : String(r.days));
+    });
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  const act = useAction(async () => {
+    const raw = days.trim();
+    const n = raw ? Number(raw) : null;
+    if (n !== null && (!Number.isInteger(n) || n < 7 || n > 365)) {
+      setNote(t("renewBad"));
+      return;
+    }
+    const r = await v4SetRenewDaysFn({ data: { productId, days: n } });
+    setNote(r.ok ? t("saved") : t("renewBad"));
+  });
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("renewTitle")}</p>
+      <p className="text-xs text-muted">{t("renewHint")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          {t("renewDays")}
+          <input
+            className="input w-24"
+            inputMode="numeric"
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+      </div>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
   );
 }
 

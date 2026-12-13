@@ -58,6 +58,15 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
       b.data.startsWith("open:"),
     );
   }
+  // Товар-подписка (123): «Продлить» открывает товар в чате, «Не напоминать» — отказ.
+  if (n.kind === "renew_remind") {
+    const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
+    if (!productId) return [];
+    return [
+      { label: T.renewBtn[lang], data: `open:${productId}` },
+      { label: T.renewOffBtn[lang], data: `renewoff:${productId}` },
+    ];
+  }
   // Напоминание о выдаче — с кнопкой «Заказ» на свой заказ (16.4).
   if (n.kind === "fulfill_remind") {
     if (!n.orderId) return [];
@@ -123,6 +132,13 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
     return course && lesson
       ? T.lessonOpen[lang].replace("{lesson}", lesson).replace("{course}", course)
       : null;
+  }
+  if (n.kind === "renew_remind") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    if (!title) return null;
+    return T.renewRemind[lang]
+      .replace("{title}", title)
+      .replace("{days}", String(n.params.days ?? ""));
   }
   if (n.kind === "pay_remind") {
     const no = n.params.order_no != null ? String(n.params.order_no) : "";

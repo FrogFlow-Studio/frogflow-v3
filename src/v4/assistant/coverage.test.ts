@@ -96,6 +96,9 @@ const COVERED: Record<string, string> = {
   v4SavePointsFn: "set_points_rates",
   v4ProductBundleFn: "product_bundle",
   v4SetProductBundleFn: "set_product_bundle",
+  // Срок читает list_products/помощник из ответа set_renew_days; отдельного чтения ему не нужно.
+  v4RenewDaysFn: "product_renew_days",
+  v4SetRenewDaysFn: "set_renew_days",
 };
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */

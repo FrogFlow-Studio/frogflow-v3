@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
 import { LOYALTY_MAX_REDEEM_KEY, parseMaxRedeemPercent } from "@/core/discounts/discounts";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -280,6 +281,21 @@ export async function readV3Shop(
         .range(from, to),
     "перенос v3: наборы",
   );
+  const renewRows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${SUBSCRIPTION_PREFIX}%`)
+        .order("key")
+        .range(from, to),
+    "перенос v3: товары-подписки",
+  );
+  const renewals: NonNullable<ShopSnapshot["renewals"]> = [];
+  for (const r of renewRows) {
+    const days = parseSubscriptionDays(r.value);
+    if (days) renewals.push({ productId: r.key.slice(SUBSCRIPTION_PREFIX.length), days });
+  }
   const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
   for (const r of bundleRows) {
     const items = parseBundle(r.value);
@@ -292,6 +308,7 @@ export async function readV3Shop(
   return {
     // Как в v3 (core/discounts): начисление не задано — 5 %, потолок списания — 100 %.
     bundles,
+    renewals,
     points: {
       earnPct: Number.isFinite(earn) && earn > 0 && earn <= 100 ? earn : 5,
       redeemPct: parseMaxRedeemPercent(rate(LOYALTY_MAX_REDEEM_KEY)),

@@ -2,6 +2,30 @@ import type { SellerLang } from "../screens";
 
 /** Страница «Каталог» и карточка товара: строки панели v4 на 4 языках. */
 export const CATALOG = {
+  renewTitle: {
+    ru: "Подписка: напомнить продлить",
+    kk: "Жазылым: ұзартуды еске салу",
+    en: "Subscription: remind to renew",
+    uz: "Obuna: uzaytirishni eslatish",
+  },
+  renewHint: {
+    ru: "Через столько дней после оплаченного заказа бот один раз напомнит покупателю продлить (кнопки «Продлить» и «Не напоминать»). Днём, 7–365 дней. Пусто — не подписка. Автосписания нет.",
+    kk: "Төленген тапсырыстан кейін осынша күн өткенде бот сатып алушыға бір рет ұзартуды еске салады («Ұзарту» және «Еске салмау» батырмалары). Күндіз, 7–365 күн. Бос — жазылым емес. Автоматты есептен шығару жоқ.",
+    en: "This many days after a paid order the bot reminds the buyer once to renew (buttons “Renew” and “Don't remind me”). Daytime, 7–365 days. Empty means not a subscription. No automatic charge.",
+    uz: "To'langan buyurtmadan shuncha kun o'tgach bot xaridorga bir marta uzaytirishni eslatadi («Uzaytirish» va «Eslatmang» tugmalari). Kunduzi, 7–365 kun. Bo'sh — obuna emas. Avtomatik yechish yo'q.",
+  },
+  renewDays: {
+    ru: "Дней",
+    kk: "Күн",
+    en: "Days",
+    uz: "Kun",
+  },
+  renewBad: {
+    ru: "Срок — от 7 до 365 дней или пусто",
+    kk: "Мерзім — 7-ден 365 күнге дейін немесе бос",
+    en: "Period must be 7 to 365 days or empty",
+    uz: "Muddat 7 dan 365 kungacha yoki bo'sh",
+  },
   bundleTitle: {
     ru: "Набор: из чего состоит",
     kk: "Жинақ: неден тұрады",

@@ -1,5 +1,6 @@
 import { setPointsRates } from "../core/points";
 import { setProductBundle } from "../core/bundle-product";
+import { setRenewDays } from "../core/renewals";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -25,6 +26,7 @@ export const CARRY_AREAS = [
   "cabinet",
   "delivery",
   "bundles",
+  "renewals",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -60,6 +62,8 @@ export type ShopSnapshot = {
    * он выбран, иначе товар (id в v4 те же, 107). Нет поля — наборы не трогаются (122).
    */
   bundles?: { productId: string; parts: { productId: string; qty: number }[] }[];
+  /** Товары-подписки v3 (product_subscription:<товар>): срок в днях (123). */
+  renewals?: { productId: string; days: number }[];
 };
 
 export type V3Promo = {
@@ -234,6 +238,18 @@ export async function applyShopCarry(
             : r.code === "nested"
               ? "в составе другой набор — в v4 так нельзя, состав не задан"
               : "состав не принят v4",
+      });
+  }
+
+  for (const r of s.renewals ?? []) {
+    const done = await setRenewDays(db, { botId, productId: r.productId, days: r.days });
+    if (done.ok) carried += 1;
+    else
+      checks.push({
+        area: "renewals",
+        action: "check",
+        item: r.productId,
+        reason: "товар-подписка не перенесена в каталог v4 — срок не задан",
       });
   }
 

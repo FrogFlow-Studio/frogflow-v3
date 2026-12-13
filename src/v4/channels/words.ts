@@ -225,9 +225,15 @@ export const OWNED: Record<"fulfilled" | "paid" | "review", Record<CardLang, str
  * покупатель видел «вернулись в каталог» без объяснения.
  */
 export const OFFER_GONE: Record<
-  "unavailable" | "mixed" | "too_many" | "gone" | "sold_out",
+  "unavailable" | "mixed" | "too_many" | "gone" | "sold_out" | "renew_off",
   Record<CardLang, string>
 > = {
+  renew_off: {
+    ru: "Хорошо, больше не напомним об этом товаре.",
+    kk: "Жақсы, бұл тауар туралы енді еске салмаймыз.",
+    en: "OK, we won't remind you about this product again.",
+    uz: "Yaxshi, bu mahsulot haqida boshqa eslatmaymiz.",
+  },
   unavailable: {
     ru: "Этого товара сейчас нет — выберите другой.",
     kk: "Бұл тауар қазір жоқ — басқасын таңдаңыз.",

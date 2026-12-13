@@ -232,6 +232,20 @@ export async function runV4Cron(
       if (k === undefined) throw serverFailure("v4.nudge_offers: пустой ответ");
       cartNudged += Number(k);
     }
+    // Товары-подписки (123, пара v3 fulfillment-reminder:subscriptions): днём по поясу
+    // магазина — одно напоминание продлить на заказ и товар (dedupe в базе).
+    let renewals = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "subscriptions")) continue;
+      const q = (
+        await deps.db.call("queue_renewals", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_renewals;
+      if (q === undefined) throw serverFailure("v4.queue_renewals: пустой ответ");
+      renewals += Number(q);
+    }
     const waits = await runDueWaits(
       deps.db,
       deps.botIds.filter((b) => on(b, "funnel")),
@@ -258,6 +272,7 @@ export async function runV4Cron(
       studentsNudged,
       lessonsOpened,
       cartNudged,
+      renewals,
       funnelWaits: waits.sent,
       funnelWaitsUnknown: waits.unknown,
       funnelWaitsFailed: waits.failed,

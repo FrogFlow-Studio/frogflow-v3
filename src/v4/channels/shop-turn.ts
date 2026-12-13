@@ -220,6 +220,18 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     const head = await offerHead(db, input, memory);
     return show(input.channel, memory, head ? { ...view, text: `${head}\n\n${view.text}` } : view);
   }
+  if (data.startsWith("renewoff:")) {
+    // «Не напоминать» под напоминанием продлить (123): отказ один раз на покупателя и товар.
+    const productId = data.slice(9);
+    if (ORDER_UUID.test(productId))
+      await db.call("renew_stop", {
+        p_bot_id: input.botId,
+        p_buyer_id: await buyerOf(db, input),
+        p_product_id: productId,
+      });
+    const lang = memory.draft.lang ?? (await spokenLang(db, input));
+    return catalog(db, input.botId, input.channel, memory, lang, "renew_off");
+  }
   if (data === "lessons") return lessonsTurn(db, input, memory, { kind: "list" });
   if (data.startsWith("lesson:"))
     return lessonsTurn(db, input, memory, { kind: "open", lessonId: data.slice(7) });

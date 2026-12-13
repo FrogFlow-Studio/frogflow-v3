@@ -142,6 +142,7 @@ function V4CatalogPage() {
               part="goods"
               upsell={shop.modules.upsell === true}
               bundles={shop.modules.bundles === true}
+              renewals={shop.modules.subscriptions === true}
               gifts={shop.modules.gift_certificates === true}
             />
           ) : null}
