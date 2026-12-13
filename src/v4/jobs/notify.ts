@@ -72,6 +72,15 @@ export function notificationButtons(n: QueuedNotification, lang: SellerLang): Se
   if (n.kind === "winback") return [{ label: T.winbackBtn[lang], data: "catalog" }];
   // День рождения (143): текст продавца и та же кнопка в каталог.
   if (n.kind === "birthday") return [{ label: T.winbackBtn[lang], data: "catalog" }];
+  // Похожие материалы (145): до трёх товаров кнопками в карточку.
+  if (n.kind === "similar") {
+    const list = Array.isArray(n.params.products) ? n.params.products : [];
+    return list
+      .map((x) => x as { id?: unknown; title?: unknown })
+      .filter((x) => typeof x.id === "string" && typeof x.title === "string")
+      .slice(0, 3)
+      .map((x) => ({ label: String(x.title).slice(0, 60), data: `open:${String(x.id)}` }));
+  }
   // Акция (144): товар и каталог.
   if (n.kind === "offer_announce" || n.kind === "offer_remind") {
     const productId = typeof n.params.product_id === "string" ? n.params.product_id : "";
@@ -178,6 +187,11 @@ export function notificationLine(n: QueuedNotification, lang: SellerLang): strin
       .replace("{rating}", String(n.params.rating ?? ""));
   }
   if (n.kind === "offer_announce" || n.kind === "offer_remind") return offerLine(n.params, lang);
+  if (n.kind === "similar") {
+    // Без имени {name} в базе стал {hello} — приветствие на языке покупателя (в v3 «Здравствуйте»).
+    const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
+    return text ? text.replaceAll("{hello}", T.similarHello[lang]) : null;
+  }
   if (n.kind === "winback" || n.kind === "birthday") {
     const text = typeof n.params.text === "string" ? n.params.text.trim() : "";
     return text || null;

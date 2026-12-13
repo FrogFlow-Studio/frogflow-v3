@@ -72,7 +72,10 @@ export const CRON_PARITY: Record<string, CronPair> = {
     status: "v4",
     where: "queue_winback в tick (125): до двух сообщений давно не заказывавшим",
   },
-  "fulfillment-reminder:similar": { status: "todo", stage: "9", what: "«похожие материалы»" },
+  "fulfillment-reminder:similar": {
+    status: "v4",
+    where: "queue_similar в tick (145): товары из «С этим берут» через N дней после выдачи",
+  },
   "fulfillment-reminder:reviewAsk": {
     status: "v4",
     where: "queue_review_asks в tick (124): просьба оценить через N дней после выдачи",

@@ -107,6 +107,8 @@ const COVERED: Record<string, string> = {
   v4SaveWinbackFn: "set_winback",
   v4BirthdayFn: "get_birthday",
   v4SaveBirthdayFn: "set_birthday",
+  v4SimilarFn: "get_similar",
+  v4SaveSimilarFn: "set_similar",
   v4ProductQuizFn: "get_quiz",
   v4SaveProductQuizFn: "set_quiz",
   v4TicketsFn: "list_tickets",

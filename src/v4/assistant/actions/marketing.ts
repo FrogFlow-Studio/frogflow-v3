@@ -500,6 +500,57 @@ export const MARKETING_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "get_similar",
+    description:
+      "«Похожие материалы»: включено ли, через сколько дней после выдачи заказа и текст ({name}). Товары — из «С этим берут» купленных, в наличии и ещё не купленные, до трёх.",
+    input: { type: "object", properties: {} },
+    module: "winback",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { similarMaterials } = await import("../../core/similar");
+      return { ok: true, data: await similarMaterials(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_similar",
+    description:
+      "Настроить «Похожие материалы»: enabled, days (1–60 дней после выдачи), text (1–1000 знаков; {name} — имя). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        days: { type: "integer", minimum: 1, maximum: 60 },
+        text: { type: "string", maxLength: 1000 },
+      },
+      required: ["enabled", "days", "text"],
+    },
+    module: "winback",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const { setSimilarMaterials, similarMaterials } = await import("../../core/similar");
+      const before = await similarMaterials(ctx.db, ctx.botId);
+      const r = await setSimilarMaterials(ctx.db, ctx.botId, {
+        enabled: input.enabled === true,
+        days: Number(input.days),
+        text: str(input.text) ?? "",
+      });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as Record<string, unknown> | null;
+      if (!b) return false;
+      const { setSimilarMaterials } = await import("../../core/similar");
+      const r = await setSimilarMaterials(ctx.db, ctx.botId, {
+        enabled: b.enabled === true,
+        days: Number(b.days ?? 7),
+        text: String(b.text ?? ""),
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "set_points_rates",
     description:
       "Поставить проценты баллов: earn_pct (0–100) — начисление от оплаченного заказа, redeem_pct (0–100) — сколько процентов суммы товаров можно списать баллами. 0 выключает. Откат вернёт прежние проценты.",

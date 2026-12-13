@@ -323,6 +323,19 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.stop_limited_offers: пустой ответ");
       offersStopped += Number(q);
     }
+    // Похожие материалы (145, пара v3 fulfillment-reminder:similar): днём, раз на заказ, до 50 за проход.
+    let similar = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "winback")) continue;
+      const q = (
+        await deps.db.call("queue_similar", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_similar;
+      if (q === undefined) throw serverFailure("v4.queue_similar: пустой ответ");
+      similar += Number(q);
+    }
     // «Акция кончается завтра» (144, пара v3 fulfillment-reminder:saleEnding): тем, кого звали.
     let offerReminders = 0;
     for (const botId of deps.botIds) {
@@ -381,6 +394,7 @@ export async function runV4Cron(
       winback,
       birthdays,
       offerReminders,
+      similar,
       ticketsOverdue,
       offersStopped,
       watched,

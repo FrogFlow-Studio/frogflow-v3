@@ -74,7 +74,6 @@ describe("пары кронов v3 → v4", () => {
     expect(todo).toEqual([
       "course-lives",
       "ensure-webhook:ice_breakers",
-      "fulfillment-reminder:similar",
       "fulfillment-reminder:webReminders",
       "subscriptions:sheet",
     ]);

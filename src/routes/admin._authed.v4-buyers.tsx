@@ -5,6 +5,8 @@ import { v4WinbackFn } from "@/app/admin/v4-winback.functions";
 import { WinbackCard } from "@/app/admin/v4-winback-card";
 import { v4BirthdayFn, v4SetBuyerBirthdayFn } from "@/app/admin/v4-birthday.functions";
 import { BirthdayCard } from "@/app/admin/v4-birthday-card";
+import { v4SimilarFn } from "@/app/admin/v4-similar.functions";
+import { SimilarCard } from "@/app/admin/v4-similar-card";
 import { parseBirthdayDay, showBirthdayDay } from "@/v4/core/birthday-day";
 import {
   v4BlockBuyerFn,
@@ -23,18 +25,19 @@ import { panelT } from "@/v4/screens/panel-texts";
  */
 export const Route = createFileRoute("/admin/_authed/v4-buyers")({
   loader: async ({ context }) => {
-    const [buyers, winback, birthday] = await Promise.all([
+    const [buyers, winback, birthday, similar] = await Promise.all([
       v4BuyersFn({ data: {} }),
       context.shop.modules.winback ? v4WinbackFn() : Promise.resolve(null),
       context.shop.modules.funnel ? v4BirthdayFn() : Promise.resolve(null),
+      context.shop.modules.winback ? v4SimilarFn() : Promise.resolve(null),
     ]);
-    return { buyers, winback, birthday };
+    return { buyers, winback, birthday, similar };
   },
   component: V4BuyersPage,
 });
 
 function V4BuyersPage() {
-  const { buyers: first, winback, birthday } = Route.useLoaderData();
+  const { buyers: first, winback, birthday, similar } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   const loc = intlLocale(shop.locale);
@@ -61,6 +64,9 @@ function V4BuyersPage() {
       <PageTitle title={t("buyersTitle")} subtitle={t("buyersSubtitle")} />
       {winback ? (
         <WinbackCard initial={winback} locale={shop.locale} role={shop.role as AdminRole} />
+      ) : null}
+      {similar ? (
+        <SimilarCard initial={similar} locale={shop.locale} role={shop.role as AdminRole} />
       ) : null}
       {birthday ? (
         <BirthdayCard initial={birthday} locale={shop.locale} role={shop.role as AdminRole} />

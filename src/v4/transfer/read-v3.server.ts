@@ -6,6 +6,7 @@ import { LEAD_PREFIX, leadKey, parseLead } from "@/core/pipeline/stages";
 import { OFFERS_KEY, parseOffers } from "@/core/offers/offers";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { BIRTHDAY_KEY, parseBirthday, parseBirthdayConfig } from "@/core/funnel/birthday";
+import { SIMILAR_KEY, parseSimilar } from "@/core/similar/similar";
 import { paymentModeOf } from "../core/deposit";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -327,6 +328,13 @@ export async function readV3Shop(
     .eq("key", WINBACK_KEY)
     .maybeSingle();
   if (wbError) throw serverFailure("перенос v3: возвратные продажи");
+  // Похожие материалы (145): настройка целиком.
+  const { data: sm, error: smError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", SIMILAR_KEY)
+    .maybeSingle();
+  if (smError) throw serverFailure("перенос v3: похожие материалы");
   // День рождения (143): настройка поздравления и дни покупателей из state.birthday.
   const { data: bd, error: bdError } = await ctx.db
     .from("app_settings")
@@ -475,6 +483,7 @@ export async function readV3Shop(
     bundles,
     renewals,
     ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
+    ...(sm?.value ? { similar: parseSimilar(sm.value) } : {}),
     ...(bd?.value ? { birthdayGreeting: parseBirthdayConfig(bd.value) } : {}),
     ...(birthdays.length ? { birthdays } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),

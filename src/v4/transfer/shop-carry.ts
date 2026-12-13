@@ -4,6 +4,7 @@ import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
+import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
 import { setQuiz } from "../core/quiz";
 import { setOverdueHours } from "../core/tickets";
 import { setCrmHook } from "../core/crm";
@@ -39,6 +40,7 @@ export const CARRY_AREAS = [
   "reviews",
   "winback",
   "birthdays",
+  "similar",
   "quiz",
   "tickets",
   "crm",
@@ -96,6 +98,8 @@ export type ShopSnapshot = {
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
   winback?: WinbackConfig;
+  /** «Похожие материалы» v3 (app_settings similar_materials), со включением (145). */
+  similar?: SimilarMaterials;
   /** Поздравление с днём рождения v3 (app_settings birthday_greeting), со включением (143). */
   birthdayGreeting?: BirthdayGreeting;
   /** Дни рождения покупателей v3 (bot_users.state.birthday, «MM-DD») по каналу и id (143). */
@@ -382,6 +386,18 @@ export async function applyShopCarry(
         action: "check",
         item: "winback",
         reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
+      });
+  }
+
+  if (s.similar?.text.trim()) {
+    const g = await setSimilarMaterials(db, botId, s.similar);
+    if (g.ok) carried += 1;
+    else
+      checks.push({
+        area: "similar",
+        action: "check",
+        item: "similar_materials",
+        reason: "«Похожие материалы» v3 не приняты v4 — задайте на странице «Покупатели»",
       });
   }
 

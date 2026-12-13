@@ -422,6 +422,7 @@ describe("дни рождения v3 (143)", () => {
     const r = await applyShopCarry(svc(), A, {
       ...base,
       birthdayGreeting: { enabled: true, text: "{name}, с праздником!", promo: "BD" },
+      similar: { enabled: true, days: 10, text: "{name}, ещё пригодится:" },
       birthdays: [
         { channel: "instagram", externalId: "ig143", day: "05-20" },
         { channel: "telegram", externalId: "143143", day: "06-06" },
@@ -442,5 +443,12 @@ describe("дни рождения v3 (143)", () => {
       [A],
     );
     expect(g.rows).toEqual([{ enabled: true, promo: "BD" }]);
+    // «Похожие материалы» (145) — настройка целиком, со включением.
+    const sm = await pg.query<{ enabled: boolean; days: number; text: string }>(
+      "select enabled, days, text from v4.similar_materials where bot_id = $1",
+      [A],
+    );
+    expect(sm.rows).toEqual([{ enabled: true, days: 10, text: "{name}, ещё пригодится:" }]);
+    expect(r.checks.find((c) => c.area === "similar")).toBeUndefined();
   });
 });

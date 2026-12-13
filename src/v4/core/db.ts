@@ -79,6 +79,7 @@ export const V4_REFUSALS = [
   "giveaway_open",
   "birthday_bad",
   "offer_announced",
+  "similar_bad",
 ] as const;
 export type V4Refusal = (typeof V4_REFUSALS)[number];
 
@@ -205,10 +206,12 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "set_points_rates",
   "set_product_bundle",
   "set_quiz",
+  "set_similar_materials",
   "set_winback",
   "shop_brief",
   "shop_checkout",
   "shop_preflight",
+  "similar_materials_settings",
   "stock_forecast",
   "student_card",
   "tick",
@@ -226,7 +229,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
  * «v4 не подключена» (503 у вебхука, сбой у оператора), а не 500 посреди хода покупателя.
  * Новая миграция: номер здесь и `select v4.bump_schema(<номер>);` в её конце.
  */
-export const V4_SCHEMA = 144;
+export const V4_SCHEMA = 145;
 
 const SCHEMA_TTL_MS = 5 * 60_000;
 let schemaOkUntil = 0;

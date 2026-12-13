@@ -689,6 +689,7 @@ export const NOTIFY_JOB_TEXTS = {
     },
     offerToday: { ru: "сегодня", kk: "бүгін", en: "today", uz: "bugun" },
     offerTomorrow: { ru: "завтра", kk: "ертең", en: "tomorrow", uz: "ertaga" },
+    similarHello: { ru: "Здравствуйте", kk: "Сәлеметсіз бе", en: "Hello", uz: "Assalomu alaykum" },
     offerOpen: { ru: "Посмотреть", kk: "Қарау", en: "View", uz: "Ko'rish" },
     ticketRate: {
       ru: "Обращение №{no} закрыто. Оцените, пожалуйста, как мы помогли, от 1 до 5.",

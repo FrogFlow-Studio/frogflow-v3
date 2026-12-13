@@ -117,6 +117,30 @@ export const BUYERS = {
     en: "First: 3–365 days; second: more than the first and up to 365; texts not empty; promo code up to 40 characters",
     uz: "Birinchisi — 3–365 kun, ikkinchisi — birinchisidan ko'p va 365 gacha, matnlar bo'sh emas, promokod 40 belgigacha",
   },
+  smTitle: {
+    ru: "Похожие материалы после покупки",
+    kk: "Сатып алудан кейін ұқсас материалдар",
+    en: "Similar items after a purchase",
+    uz: "Xariddan keyin o'xshash materiallar",
+  },
+  smHint: {
+    ru: "Через N дней после выдачи заказа бот днём один раз пишет покупателю этот текст и до трёх товаров кнопками — из «С этим берут» купленных товаров, в наличии и ещё не купленных. {name} — имя.",
+    kk: "Тапсырыс берілгеннен кейін N күннен соң бот күндіз бір рет сатып алушыға осы мәтінді және батырмалармен үш тауарға дейін жазады — сатып алынған тауарлардың «Бірге алады» тізімінен, қолда бар және әлі сатып алынбаған. {name} — аты.",
+    en: "N days after an order is delivered, the bot writes this text to the buyer once, in the daytime, with up to three products as buttons: from “Bought together” of the purchased items, in stock and not bought yet. {name} is the name.",
+    uz: "Buyurtma topshirilgandan N kun o'tib bot kunduzi bir marta xaridorga shu matnni va tugmalar bilan uchtagacha mahsulotni yozadi — sotib olingan mahsulotlarning «Birga olishadi» ro'yxatidan, mavjud va hali sotib olinmagan. {name} — ism.",
+  },
+  smDays: {
+    ru: "Через сколько дней после выдачи",
+    kk: "Берілгеннен кейін неше күннен соң",
+    en: "Days after delivery",
+    uz: "Topshirilgandan necha kun keyin",
+  },
+  smBad: {
+    ru: "Дней 1–60, текст не пустой и до 1000 знаков",
+    kk: "Күн 1–60, мәтін бос емес және 1000 таңбаға дейін",
+    en: "Days 1–60; text not empty and up to 1000 characters",
+    uz: "Kun 1–60, matn bo'sh emas va 1000 belgigacha",
+  },
   bdTitle: {
     ru: "Поздравить с днём рождения",
     kk: "Туған күнімен құттықтау",
