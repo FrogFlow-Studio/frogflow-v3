@@ -2,7 +2,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPromo } from "@/v4/core/promo";
 import { pgliteV4, v4Db } from "@/v4/test/pg";
-import { cartProductIds, placeOnV4 } from "./web-place";
+import { todayInTz } from "@/core/fulfillment/pure";
+import { cartProductIds, placeOnV4, type V4WebHandover } from "./web-place";
 
 describe("корзина сайта → заказ v4", () => {
   it("вариант товара не теряется: в заказ идёт id варианта, количество — повтором", () => {
@@ -135,5 +136,161 @@ describe("сайт → v4: промокод и подарок", () => {
       claimId: "box1",
     });
     expect(r).toEqual({ ok: false, reason: "out_of_stock" });
+  });
+});
+
+/**
+ * Вещь с сайта для магазина v4: способ получения, дата, адрес, зона и телефон
+ * раньше терялись — продавец получал заказ без адреса, без платы за зону.
+ */
+describe("сайт → v4: выдача вещи", () => {
+  let cake: string;
+  // Сегодня в поясе магазина (база берёт Asia/Almaty, когда пояс не задан).
+  const today = todayInTz("Asia/Almaty");
+  const plus = (d: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
+  const handover = (over: Partial<V4WebHandover> = {}): V4WebHandover => ({
+    physical: true,
+    facts: {
+      pickup: true,
+      delivery: true,
+      zones: [
+        { id: "center", name: "Центр", price: 1500 },
+        { id: "far", name: "Пригород", price: 3000 },
+      ],
+      zoneCurrency: "KZT",
+      freeFrom: { currency: "KZT", general: 0, zones: { far: 3000 } },
+      dates: [today],
+      today,
+    },
+    rules: { weekdays: [], ranges: [{ from: plus(10), to: plus(10) }] },
+    slots: [],
+    ...over,
+  });
+  const buy = (opts: Parameters<typeof placeOnV4>[5], h = handover(), id = cake) =>
+    placeOnV4(
+      db(),
+      A,
+      `web_${++n}`,
+      [{ product_id: id, quantity: 1 }],
+      "KZ",
+      {
+        claimId: `c${n}`,
+        ...opts,
+      },
+      h,
+    );
+  const row = (id: string) =>
+    pg
+      .query<Record<string, string | null>>(
+        `select fulfill_on::text on_, fulfill_zone zone, fulfill_address address, fulfill_phone phone,
+                delivery_minor::text delivery, total_minor::text total, flower->>'note' note, status
+           from v4.orders where id = $1`,
+        [id],
+      )
+      .then((r) => r.rows[0]!);
+  const count = async () =>
+    Number((await pg.query<{ c: string }>("select count(*) c from v4.orders")).rows[0]!.c);
+
+  beforeAll(async () => {
+    cake = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor, physical) values ($1, 'Торт', 'file', 400000, true) returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+  });
+
+  it("доставка в зону: дата, адрес, телефон и плата за зону в заказе", async () => {
+    const r = await buy({
+      fulfillment: {
+        type: "delivery",
+        date: plus(2),
+        zoneId: "center",
+        address: " Абая 1 ",
+        note: "домофон 12",
+      },
+      contact: { name: "Аня", phone: "+77010000000" },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok || !("orderId" in r)) return;
+    expect(await row(r.orderId)).toMatchObject({
+      on_: plus(2),
+      zone: "center",
+      address: "Абая 1",
+      phone: "+77010000000",
+      delivery: "150000",
+      total: "550000",
+      note: "домофон 12",
+    });
+  });
+
+  it("порог бесплатной доставки зоны: сумма товаров выше — доставка 0", async () => {
+    const r = await buy({
+      fulfillment: { type: "delivery", date: plus(1), zoneId: "far", address: "Дачи" },
+    });
+    if (!r.ok || !("orderId" in r)) throw new Error("заказ не создан");
+    expect(await row(r.orderId)).toMatchObject({ zone: "far", delivery: "0", total: "400000" });
+  });
+
+  it("самовывоз: дата без адреса и без платы", async () => {
+    const r = await buy({ fulfillment: { type: "pickup", date: today, address: "лишнее" } });
+    if (!r.ok || !("orderId" in r)) throw new Error("заказ не создан");
+    expect(await row(r.orderId)).toMatchObject({ on_: today, address: null, delivery: "0" });
+  });
+
+  it("неверная форма — отказ до заказа: заказов не прибавилось", async () => {
+    const before = await count();
+    expect(await buy({})).toEqual({ ok: false, reason: "missing" });
+    expect(
+      await buy({ fulfillment: { type: "delivery", date: plus(1), zoneId: "moon", address: "x" } }),
+    ).toEqual({ ok: false, reason: "zone" });
+    expect(
+      await buy({ fulfillment: { type: "delivery", date: plus(1), zoneId: "center" } }),
+    ).toEqual({ ok: false, reason: "address" });
+    expect(await buy({ fulfillment: { type: "pickup", date: plus(-1) } })).toEqual({
+      ok: false,
+      reason: "date_early",
+      minDate: today,
+    });
+    expect(await buy({ fulfillment: { type: "pickup", date: plus(10) } })).toEqual({
+      ok: false,
+      reason: "date_closed",
+      nextDate: plus(11),
+    });
+    expect(
+      await buy(
+        { fulfillment: { type: "pickup", date: plus(1) } },
+        handover({ facts: { ...handover().facts, pickup: false } }),
+      ),
+    ).toEqual({ ok: false, reason: "type" });
+    expect(
+      await buy(
+        { fulfillment: { type: "pickup", date: plus(1), slot: "9:00" } },
+        handover({ slots: ["10:00–12:00"] }),
+      ),
+    ).toEqual({ ok: false, reason: "slot" });
+    expect(await count()).toBe(before);
+  });
+
+  it("срок изготовления длиннее даты — заказ отменён, покупатель видит отказ", async () => {
+    await pg.query("update v4.products set lead_days = 3 where id = $1", [cake]);
+    try {
+      expect(await buy({ fulfillment: { type: "pickup", date: plus(1) } })).toEqual({
+        ok: false,
+        reason: "date",
+      });
+      const last = await pg.query<{ status: string; close_reason: string }>(
+        "select status, close_reason from v4.orders order by created_at desc, id desc limit 1",
+      );
+      expect(last.rows[0]).toEqual({ status: "cancelled", close_reason: "fulfillment:early" });
+    } finally {
+      await pg.query("update v4.products set lead_days = 0 where id = $1", [cake]);
+    }
+  });
+
+  it("цифровое без выдачи: форма доставки не нужна", async () => {
+    const r = await buy({}, null as unknown as V4WebHandover, product);
+    expect(r.ok).toBe(true);
   });
 });

@@ -8,7 +8,8 @@ import { shownError } from "@/lib/shown-error";
 /**
  * Квиз-подбор на витрине (модуль quiz). Вопросы отдаём без тегов: подсчёт
  * ответов и результат — в core/quiz, те же, что у Telegram и Instagram/WhatsApp.
- * Только клиенты v2 с открытым каталогом и включённым модулем, иначе 404.
+ * Клиенты v2 и v4 с открытым каталогом и включённым модулем, иначе 404; квиз и
+ * товары магазина v4 — из его схемы (quiz.server).
  */
 const slug = z.string().regex(SHOP_SLUG_RE);
 
@@ -24,8 +25,8 @@ export const storeQuizFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ slug }).parse(d))
   .handler(async ({ data }) => {
     const ctx = await quizCtx(data.slug);
-    const { loadQuiz } = await import("@/core/quiz/quiz");
-    const quiz = await loadQuiz(ctx);
+    const { shopQuiz } = await import("./quiz.server");
+    const quiz = await shopQuiz(ctx);
     return {
       intro: quiz.intro,
       questions: quiz.questions.map((q) => ({
@@ -55,18 +56,16 @@ export const storeQuizResultFn = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const ctx = await quizCtx(data.slug);
-    const { loadQuiz, tagsForAnswers, quizResult } = await import("@/core/quiz/quiz");
-    const tags = tagsForAnswers(await loadQuiz(ctx), data.answers);
+    const { tagsForAnswers } = await import("@/core/quiz/quiz");
+    const { shopQuiz, shopQuizPicks } = await import("./quiz.server");
+    const tags = tagsForAnswers(await shopQuiz(ctx), data.answers);
     if (!tags) {
       const { storefrontT } = await import("@/app/i18n/storefront");
       throw shownError(storefrontT(ctx.tenant.settings.default_locale ?? "ru")("quiz.notReady"));
     }
     const { storeProductsByIds } = await import("@/core/storefront/catalog");
-    const found = await quizResult(ctx, tags);
+    const found = await shopQuizPicks(ctx, tags);
     const { recordWebEngage } = await import("@/core/automsg/engage");
     await recordWebEngage(ctx, "quiz_done");
-    return storeProductsByIds(
-      ctx,
-      found.map((p) => p.id),
-    );
+    return storeProductsByIds(ctx, found);
   });
