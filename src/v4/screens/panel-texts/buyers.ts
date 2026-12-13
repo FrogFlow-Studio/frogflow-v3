@@ -117,4 +117,47 @@ export const BUYERS = {
     en: "First: 3–365 days; second: more than the first and up to 365; texts not empty; promo code up to 40 characters",
     uz: "Birinchisi — 3–365 kun, ikkinchisi — birinchisidan ko'p va 365 gacha, matnlar bo'sh emas, promokod 40 belgigacha",
   },
+  bdTitle: {
+    ru: "Поздравить с днём рождения",
+    kk: "Туған күнімен құттықтау",
+    en: "Birthday greetings",
+    uz: "Tug'ilgan kun bilan tabriklash",
+  },
+  bdHint: {
+    ru: "В день рождения покупателя бот пишет ему днём один раз в год. {name} — имя, {promo} — промокод. День рождения покупателя укажите ниже, в его строке.",
+    kk: "Сатып алушының туған күнінде бот оған күндіз жылына бір рет жазады. {name} — аты, {promo} — промокод. Сатып алушының туған күнін төменде, оның жолында көрсетіңіз.",
+    en: "On a buyer's birthday the bot writes to them once a year, in the daytime. {name} is the name, {promo} the promo code. Set the buyer's birthday below, in their row.",
+    uz: "Xaridorning tug'ilgan kunida bot unga yiliga bir marta kunduzi yozadi. {name} — ism, {promo} — promokod. Xaridorning tug'ilgan kunini quyida, uning qatorida ko'rsating.",
+  },
+  bdText: { ru: "Текст", kk: "Мәтін", en: "Text", uz: "Matn" },
+  bdBad: {
+    ru: "Текст не пустой и до 2000 знаков, промокод до 40 знаков",
+    kk: "Мәтін бос емес және 2000 таңбаға дейін, промокод 40 таңбаға дейін",
+    en: "Text not empty and up to 2000 characters; promo code up to 40 characters",
+    uz: "Matn bo'sh emas va 2000 belgigacha, promokod 40 belgigacha",
+  },
+  buyerBirthday: {
+    ru: "День рождения",
+    kk: "Туған күні",
+    en: "Birthday",
+    uz: "Tug'ilgan kun",
+  },
+  buyerBirthdaySet: {
+    ru: "Указать день рождения",
+    kk: "Туған күнін көрсету",
+    en: "Set birthday",
+    uz: "Tug'ilgan kunni ko'rsatish",
+  },
+  buyerBirthdayAsk: {
+    ru: "День рождения — день и месяц, например 15.03. Пусто — стереть.",
+    kk: "Туған күні — күні мен айы, мысалы 15.03. Бос — өшіру.",
+    en: "Birthday: day and month, for example 15.03. Leave empty to clear.",
+    uz: "Tug'ilgan kun — kun va oy, masalan 15.03. Bo'sh — o'chirish.",
+  },
+  buyerBirthdayBad: {
+    ru: "Не похоже на дату: нужен день и месяц, например 15.03",
+    kk: "Күнге ұқсамайды: күні мен айы керек, мысалы 15.03",
+    en: "That doesn't look like a date: day and month, for example 15.03",
+    uz: "Sanaga o'xshamaydi: kun va oy kerak, masalan 15.03",
+  },
 } satisfies Record<string, Record<SellerLang, string>>;

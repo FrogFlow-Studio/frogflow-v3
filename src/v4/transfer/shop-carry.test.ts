@@ -391,3 +391,56 @@ describe("ограниченные предложения v3 (132)", () => {
     expect(Number(price.rows[0]!.p)).toBe(85_000);
   });
 });
+
+describe("дни рождения v3 (143)", () => {
+  it("настройка и дни покупателей переносятся; уже заданный день и чужой покупатель — нет", async () => {
+    const known = await touchBuyer(svc(), {
+      botId: A,
+      channel: "instagram",
+      externalId: "ig143",
+      country: "KZ",
+    });
+    const set = await touchBuyer(svc(), {
+      botId: A,
+      channel: "telegram",
+      externalId: "143143",
+      country: "KZ",
+    });
+    await pg.query("update v4.buyers set birthday = '01-01' where id = $1", [set]);
+    const base: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const r = await applyShopCarry(svc(), A, {
+      ...base,
+      birthdayGreeting: { enabled: true, text: "{name}, с праздником!", promo: "BD" },
+      birthdays: [
+        { channel: "instagram", externalId: "ig143", day: "05-20" },
+        { channel: "telegram", externalId: "143143", day: "06-06" },
+        { channel: "telegram", externalId: "nobody", day: "07-07" },
+      ],
+    });
+    expect(r.checks.find((c) => c.area === "birthdays")?.item).toBe("2");
+    const rows = await pg.query<{ id: string; birthday: string }>(
+      "select id, birthday from v4.buyers where id = any($1::uuid[]) order by birthday",
+      [[known, set]],
+    );
+    expect(rows.rows).toEqual([
+      { id: set, birthday: "01-01" },
+      { id: known, birthday: "05-20" },
+    ]);
+    const g = await pg.query<{ enabled: boolean; promo: string }>(
+      "select enabled, promo from v4.birthday_greeting where bot_id = $1",
+      [A],
+    );
+    expect(g.rows).toEqual([{ enabled: true, promo: "BD" }]);
+  });
+});

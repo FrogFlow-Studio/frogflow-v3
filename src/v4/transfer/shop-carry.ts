@@ -3,6 +3,7 @@ import { setProductBundle } from "../core/bundle-product";
 import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
 import { setWinback, type WinbackConfig } from "../core/winback";
+import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
 import { setQuiz } from "../core/quiz";
 import { setOverdueHours } from "../core/tickets";
 import { setCrmHook } from "../core/crm";
@@ -37,6 +38,7 @@ export const CARRY_AREAS = [
   "renewals",
   "reviews",
   "winback",
+  "birthdays",
   "quiz",
   "tickets",
   "crm",
@@ -94,6 +96,10 @@ export type ShopSnapshot = {
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
   winback?: WinbackConfig;
+  /** Поздравление с днём рождения v3 (app_settings birthday_greeting), со включением (143). */
+  birthdayGreeting?: BirthdayGreeting;
+  /** Дни рождения покупателей v3 (bot_users.state.birthday, «MM-DD») по каналу и id (143). */
+  birthdays?: { channel: "telegram" | "instagram" | "whatsapp"; externalId: string; day: string }[];
   /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
   quiz?: Quiz;
   /**
@@ -376,6 +382,38 @@ export async function applyShopCarry(
         action: "check",
         item: "winback",
         reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
+      });
+  }
+
+  if (s.birthdayGreeting?.text.trim()) {
+    const g = await setBirthdayGreeting(db, botId, s.birthdayGreeting);
+    if (g.ok) carried += 1;
+    else
+      checks.push({
+        area: "birthdays",
+        action: "check",
+        item: "birthday_greeting",
+        reason: "поздравление v3 не принято v4 — задайте на странице «Покупатели»",
+      });
+  }
+  if (s.birthdays?.length) {
+    let missed = 0;
+    for (const b of s.birthdays) {
+      const r = await db.call("carry_birthday", {
+        p_bot_id: botId,
+        p_channel: b.channel,
+        p_external_id: b.externalId,
+        p_day: b.day,
+      });
+      if (r[0]?.carry_birthday === true) carried += 1;
+      else missed += 1;
+    }
+    if (missed > 0)
+      checks.push({
+        area: "birthdays",
+        action: "check",
+        item: String(missed),
+        reason: "дни рождения без перенесённого покупателя или уже заданные в v4 — не перенесены",
       });
   }
 

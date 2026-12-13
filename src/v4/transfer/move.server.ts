@@ -102,6 +102,7 @@ export async function prepareMove(
   if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
   // Возвратные продажи (125) — только магазину с модулем.
   if (d.ctx.tenant.modules?.winback !== true) delete shop.winback;
+  if (d.ctx.tenant.modules?.funnel !== true) delete shop.birthdayGreeting;
   if (d.ctx.tenant.modules?.quiz !== true) delete shop.quiz;
   if (d.ctx.tenant.modules?.helpdesk !== true) delete shop.tickets;
   if (d.ctx.tenant.modules?.crm_integration !== true) delete shop.crm;

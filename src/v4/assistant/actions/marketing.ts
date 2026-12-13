@@ -449,6 +449,57 @@ export const MARKETING_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "get_birthday",
+    description:
+      "Поздравление с днём рождения: включено ли, текст ({name}, {promo}) и промокод. Уходит покупателю в его день, днём, раз в год.",
+    input: { type: "object", properties: {} },
+    module: "funnel",
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { birthdayGreeting } = await import("../../core/birthday");
+      return { ok: true, data: await birthdayGreeting(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_birthday",
+    description:
+      "Настроить поздравление с днём рождения: enabled, text (1–2000 знаков; {name} — имя, {promo} — промокод), promo (до 40 знаков, можно пусто). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        text: { type: "string", maxLength: 2000 },
+        promo: { type: "string", maxLength: 40 },
+      },
+      required: ["enabled", "text", "promo"],
+    },
+    module: "funnel",
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const { setBirthdayGreeting, birthdayGreeting } = await import("../../core/birthday");
+      const before = await birthdayGreeting(ctx.db, ctx.botId);
+      const r = await setBirthdayGreeting(ctx.db, ctx.botId, {
+        enabled: input.enabled === true,
+        text: str(input.text) ?? "",
+        promo: typeof input.promo === "string" ? input.promo : "",
+      });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as Record<string, unknown> | null;
+      if (!b) return false;
+      const { setBirthdayGreeting } = await import("../../core/birthday");
+      const r = await setBirthdayGreeting(ctx.db, ctx.botId, {
+        enabled: b.enabled === true,
+        text: String(b.text ?? ""),
+        promo: String(b.promo ?? ""),
+      });
+      return r.ok;
+    },
+  },
+  {
     name: "set_points_rates",
     description:
       "Поставить проценты баллов: earn_pct (0–100) — начисление от оплаченного заказа, redeem_pct (0–100) — сколько процентов суммы товаров можно списать баллами. 0 выключает. Откат вернёт прежние проценты.",

@@ -65,9 +65,8 @@ export const CRON_PARITY: Record<string, CronPair> = {
     where: "remind_physical / fulfill_remind (tick)",
   },
   "fulfillment-reminder:birthdays": {
-    status: "todo",
-    stage: "9",
-    what: "поздравление с днём рождения",
+    status: "v4",
+    where: "queue_birthdays в tick (143): поздравление раз в год, днём",
   },
   "fulfillment-reminder:winback": {
     status: "v4",

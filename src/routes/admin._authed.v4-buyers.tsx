@@ -3,6 +3,9 @@ import { useState } from "react";
 import { v4BuyersFn } from "@/app/admin/v4-buyer.functions";
 import { v4WinbackFn } from "@/app/admin/v4-winback.functions";
 import { WinbackCard } from "@/app/admin/v4-winback-card";
+import { v4BirthdayFn, v4SetBuyerBirthdayFn } from "@/app/admin/v4-birthday.functions";
+import { BirthdayCard } from "@/app/admin/v4-birthday-card";
+import { parseBirthdayDay, showBirthdayDay } from "@/v4/core/birthday-day";
 import {
   v4BlockBuyerFn,
   v4ForgetBuyerFn,
@@ -20,17 +23,18 @@ import { panelT } from "@/v4/screens/panel-texts";
  */
 export const Route = createFileRoute("/admin/_authed/v4-buyers")({
   loader: async ({ context }) => {
-    const [buyers, winback] = await Promise.all([
+    const [buyers, winback, birthday] = await Promise.all([
       v4BuyersFn({ data: {} }),
       context.shop.modules.winback ? v4WinbackFn() : Promise.resolve(null),
+      context.shop.modules.funnel ? v4BirthdayFn() : Promise.resolve(null),
     ]);
-    return { buyers, winback };
+    return { buyers, winback, birthday };
   },
   component: V4BuyersPage,
 });
 
 function V4BuyersPage() {
-  const { buyers: first, winback } = Route.useLoaderData();
+  const { buyers: first, winback, birthday } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = panelT(shop.locale);
   const loc = intlLocale(shop.locale);
@@ -58,6 +62,9 @@ function V4BuyersPage() {
       {winback ? (
         <WinbackCard initial={winback} locale={shop.locale} role={shop.role as AdminRole} />
       ) : null}
+      {birthday ? (
+        <BirthdayCard initial={birthday} locale={shop.locale} role={shop.role as AdminRole} />
+      ) : null}
       <Card>
         {rows.length === 0 ? (
           <Empty>{t("empty")}</Empty>
@@ -70,6 +77,27 @@ function V4BuyersPage() {
                   {[b.contacts, b.country, b.language].filter(Boolean).join(" · ")}
                 </div>
                 {b.blocked ? <div className="text-danger">{t("buyerBlocked")}</div> : null}
+                {b.birthday ? (
+                  <div className="text-muted">
+                    {t("buyerBirthday")}: {showBirthdayDay(b.birthday)}
+                  </div>
+                ) : null}
+                {birthday && canEdit(shop.role as AdminRole) ? (
+                  <BirthdayButton
+                    buyerId={b.buyerId}
+                    current={b.birthday}
+                    labels={{
+                      set: t("buyerBirthdaySet"),
+                      ask: t("buyerBirthdayAsk"),
+                      bad: t("buyerBirthdayBad"),
+                    }}
+                    onDone={(day) =>
+                      setMore((m) =>
+                        m.map((x) => (x.buyerId === b.buyerId ? { ...x, birthday: day } : x)),
+                      )
+                    }
+                  />
+                ) : null}
                 {canEdit(shop.role as AdminRole) ? (
                   <BlockButton
                     buyerId={b.buyerId}
@@ -124,6 +152,48 @@ function V4BuyersPage() {
         ) : null}
         <ErrorBox error={act.error} />
       </Card>
+    </>
+  );
+}
+
+/** День рождения покупателя (143): день и месяц через prompt; пусто — стереть. */
+function BirthdayButton({
+  buyerId,
+  current,
+  labels,
+  onDone,
+}: {
+  buyerId: string;
+  current: string | null;
+  labels: { set: string; ask: string; bad: string };
+  onDone: (day: string | null) => void;
+}) {
+  const router = useRouter();
+  const [note, setNote] = useState<string | null>(null);
+  const act = useAction(async () => {
+    const raw = prompt(labels.ask, current ? showBirthdayDay(current) : "");
+    if (raw === null) return;
+    const r = await v4SetBuyerBirthdayFn({ data: { buyerId, day: raw.slice(0, 20) } });
+    if (!r.ok) {
+      setNote(labels.bad);
+      return;
+    }
+    setNote(null);
+    onDone(raw.trim() === "" ? null : parseBirthdayDay(raw));
+    await router.invalidate();
+  });
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary mt-1 mr-2"
+        disabled={act.busy}
+        onClick={() => void act.run().catch(() => {})}
+      >
+        {labels.set}
+      </button>
+      {note ? <div className="text-danger">{note}</div> : null}
+      <ErrorBox error={act.error} />
     </>
   );
 }

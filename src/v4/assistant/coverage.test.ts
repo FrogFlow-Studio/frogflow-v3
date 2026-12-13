@@ -105,6 +105,8 @@ const COVERED: Record<string, string> = {
   v4SaveReviewAskDaysFn: "set_review_ask_days",
   v4WinbackFn: "get_winback",
   v4SaveWinbackFn: "set_winback",
+  v4BirthdayFn: "get_birthday",
+  v4SaveBirthdayFn: "set_birthday",
   v4ProductQuizFn: "get_quiz",
   v4SaveProductQuizFn: "set_quiz",
   v4TicketsFn: "list_tickets",
@@ -126,6 +128,8 @@ const COVERED: Record<string, string> = {
 
 /** Ещё не подключены. Пусто с 29.11: новая функция панели — сразу действие помощника. */
 const PENDING = new Set<string>([
+  // День рождения покупателя (143): помощник ставит его позже, вместе с карточкой покупателя.
+  "v4SetBuyerBirthdayFn",
   // Файлы, фото и курс товара (079): загрузка идёт из браузера в хранилище —
   // помощнику нечего передать в чат.
   "v4ProductFilesFn",

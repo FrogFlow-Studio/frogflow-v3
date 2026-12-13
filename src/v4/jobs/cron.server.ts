@@ -276,6 +276,19 @@ export async function runV4Cron(
       if (q === undefined) throw serverFailure("v4.queue_winback: пустой ответ");
       winback += Number(q);
     }
+    // День рождения (143, пара v3 fulfillment-reminder:birthdays): днём, раз в год, до 50 за проход.
+    let birthdays = 0;
+    for (const botId of deps.botIds) {
+      if (!on(botId, "funnel")) continue;
+      const q = (
+        await deps.db.call("queue_birthdays", {
+          p_bot_id: botId,
+          ...(deps.now ? { p_now: new Date(deps.now()).toISOString() } : {}),
+        })
+      )[0]?.queue_birthdays;
+      if (q === undefined) throw serverFailure("v4.queue_birthdays: пустой ответ");
+      birthdays += Number(q);
+    }
     // Обращения без ответа (127, пара v3 broadcast:overdueTickets): одно напоминание продавцу на отрезок ожидания.
     let ticketsOverdue = 0;
     for (const botId of deps.botIds) {
@@ -353,6 +366,7 @@ export async function runV4Cron(
       renewals,
       reviewAsks,
       winback,
+      birthdays,
       ticketsOverdue,
       offersStopped,
       watched,

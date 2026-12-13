@@ -5,6 +5,7 @@ import { CRM_KEY, parseCrm } from "@/core/crm/webhook";
 import { LEAD_PREFIX, leadKey, parseLead } from "@/core/pipeline/stages";
 import { OFFERS_KEY, parseOffers } from "@/core/offers/offers";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
+import { BIRTHDAY_KEY, parseBirthday, parseBirthdayConfig } from "@/core/funnel/birthday";
 import { paymentModeOf } from "../core/deposit";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -326,6 +327,29 @@ export async function readV3Shop(
     .eq("key", WINBACK_KEY)
     .maybeSingle();
   if (wbError) throw serverFailure("перенос v3: возвратные продажи");
+  // День рождения (143): настройка поздравления и дни покупателей из state.birthday.
+  const { data: bd, error: bdError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", BIRTHDAY_KEY)
+    .maybeSingle();
+  if (bdError) throw serverFailure("перенос v3: поздравление с днём рождения");
+  const bdUsers = await pageAll<{ user_key: string; telegram_id: number; state: unknown }>(
+    (from, to) =>
+      ctx.db
+        .from("bot_users")
+        .select("user_key, telegram_id, state")
+        .order("user_key")
+        .range(from, to),
+    "перенос v3: дни рождения",
+  );
+  const birthdays: NonNullable<ShopSnapshot["birthdays"]> = [];
+  for (const u of bdUsers) {
+    const raw = (u.state as { birthday?: unknown } | null)?.birthday;
+    const day = typeof raw === "string" ? parseBirthday(raw) : null;
+    const who = day ? historyChannelOf(u.user_key, Number(u.telegram_id)) : null;
+    if (day && who) birthdays.push({ ...who, day });
+  }
   const { data: qz, error: qzError } = await ctx.db
     .from("app_settings")
     .select("value")
@@ -451,6 +475,8 @@ export async function readV3Shop(
     bundles,
     renewals,
     ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
+    ...(bd?.value ? { birthdayGreeting: parseBirthdayConfig(bd.value) } : {}),
+    ...(birthdays.length ? { birthdays } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),
