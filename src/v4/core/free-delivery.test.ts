@@ -166,6 +166,53 @@ describe("бесплатная доставка от суммы (141)", () => {
   });
 });
 
+describe("доставка пересчитывается после промокода (148)", () => {
+  it("промокод опустил сумму ниже порога — доставка платная, событие в истории", async () => {
+    const id = await order();
+    // Товар 5000 ₸, порог 4000 ₸ — бесплатно.
+    await fulfil(id, "center", 150000, 400000);
+    expect(await money(id)).toMatchObject({ total_minor: "500000", delivery_minor: "0" });
+    await pg.query(
+      `insert into v4.promo_codes (bot_id, code, kind, value, currency, created_by)
+       values ($1, 'MINUS2000', 'fixed', 200000, 'KZT', 'seller')`,
+      [A],
+    );
+    const r = await db().call("apply_promo", {
+      p_bot_id: A,
+      p_order_id: id,
+      p_code: "minus2000",
+      p_by: "buyer",
+    });
+    expect(r[0]?.apply_promo).toMatchObject({ ok: true, total_minor: 450000 });
+    // Товары 3000 ₸ < 4000 ₸: доставка 1500 ₸, итог 5000 − 2000 + 1500.
+    expect(await money(id)).toMatchObject({ total_minor: "450000", delivery_minor: "150000" });
+    expect((await events(id)).at(-1)).toMatchObject({
+      repriced: true,
+      amount_minor: 150000,
+      total_minor: 450000,
+    });
+    expect((await events(id)).at(-1)).not.toHaveProperty("free");
+  });
+
+  it("без порога промокод доставку не трогает", async () => {
+    const id = await order();
+    await fulfil(id, "center", 150000, null);
+    await pg.query(
+      `insert into v4.promo_codes (bot_id, code, kind, value, created_by)
+       values ($1, 'TEN148', 'percent', 10, 'seller')`,
+      [A],
+    );
+    await db().call("apply_promo", {
+      p_bot_id: A,
+      p_order_id: id,
+      p_code: "TEN148",
+      p_by: "buyer",
+    });
+    expect(await money(id)).toMatchObject({ total_minor: "600000", delivery_minor: "150000" });
+    expect(await events(id)).toHaveLength(1);
+  });
+});
+
 describe("порог бесплатной доставки из настроек v3 до кнопки", () => {
   const Z1 = "11111111-1111-4111-8111-111111111111";
   const Z2 = "22222222-2222-4222-8222-222222222222";

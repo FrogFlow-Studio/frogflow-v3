@@ -104,6 +104,12 @@ export type ShopSnapshot = {
   birthdayGreeting?: BirthdayGreeting;
   /** Дни рождения покупателей v3 (bot_users.state.birthday, «MM-DD») по каналу и id (143). */
   birthdays?: { channel: "telegram" | "instagram" | "whatsapp"; externalId: string; day: string }[];
+  /** Отказы v3 от напоминаний о подписке (bot_users.state.sub_off) по каналу и id (147). */
+  renewOff?: {
+    channel: "telegram" | "instagram" | "whatsapp";
+    externalId: string;
+    productId: string;
+  }[];
   /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
   quiz?: Quiz;
   /**
@@ -336,6 +342,28 @@ export async function applyShopCarry(
         action: "check",
         item: r.productId,
         reason: "товар-подписка не перенесена в каталог v4 — срок не задан",
+      });
+  }
+
+  // «Не напоминать» v3 (147): покупатель и товар уже перенесены; кого нет — одной строкой.
+  if (s.renewOff?.length) {
+    let missed = 0;
+    for (const o of s.renewOff) {
+      const r = await db.call("carry_renew_off", {
+        p_bot_id: botId,
+        p_channel: o.channel,
+        p_external_id: o.externalId,
+        p_product_id: o.productId,
+      });
+      if (r[0]?.carry_renew_off === true) carried += 1;
+      else missed += 1;
+    }
+    if (missed > 0)
+      checks.push({
+        area: "renewals",
+        action: "check",
+        item: String(missed),
+        reason: "отказы «не напоминать» без перенесённого покупателя или товара — не перенесены",
       });
   }
 

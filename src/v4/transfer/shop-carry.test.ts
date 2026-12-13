@@ -392,6 +392,54 @@ describe("ограниченные предложения v3 (132)", () => {
   });
 });
 
+describe("«Не напоминать» о подписке v3 (147)", () => {
+  it("отказ переносится один раз; чужой покупатель и неизвестный товар — в проверку", async () => {
+    const buyer = await touchBuyer(svc(), {
+      botId: A,
+      channel: "telegram",
+      externalId: "147147",
+      country: "KZ",
+    });
+    const p = await pg.query<{ id: string }>(
+      "select v4.save_product(p_bot_id => $1, p_title => 'Подписка 147', p_kind => 'file', p_price_minor => 1000) id",
+      [A],
+    );
+    const productId = p.rows[0]!.id;
+    const base: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const snap: ShopSnapshot = {
+      ...base,
+      renewOff: [
+        { channel: "telegram", externalId: "147147", productId },
+        { channel: "telegram", externalId: "nobody147", productId },
+        {
+          channel: "telegram",
+          externalId: "147147",
+          productId: "00000000-0000-4000-8000-000000000147",
+        },
+      ],
+    };
+    const r = await applyShopCarry(svc(), A, snap);
+    expect(r.checks.find((c) => c.area === "renewals" && c.item === "2")).toBeTruthy();
+    await applyShopCarry(svc(), A, snap);
+    const rows = await pg.query<{ buyer_id: string; product_id: string }>(
+      "select buyer_id, product_id from v4.renew_off where bot_id = $1",
+      [A],
+    );
+    expect(rows.rows).toEqual([{ buyer_id: buyer, product_id: productId }]);
+  });
+});
+
 describe("дни рождения v3 (143)", () => {
   it("настройка и дни покупателей переносятся; уже заданный день и чужой покупатель — нет", async () => {
     const known = await touchBuyer(svc(), {

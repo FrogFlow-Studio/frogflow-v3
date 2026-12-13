@@ -19,6 +19,8 @@ import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import type { HistoryChannel, V3Snapshot } from "./plan";
 import type { ShopSnapshot, V3Promo } from "./shop-carry";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { PROMO_ONCE_KEY, parsePromoOnce } from "@/core/discounts/promo-once";
 import { DELIVERABLE_STATUSES } from "@/core/orders/order-model";
 import { COURSE_KEY_PREFIX, parseCourse } from "@/core/courses/course";
@@ -358,6 +360,16 @@ export async function readV3Shop(
     const who = day ? historyChannelOf(u.user_key, Number(u.telegram_id)) : null;
     if (day && who) birthdays.push({ ...who, day });
   }
+  // «Не напоминать» о подписке (147): state.sub_off — id товаров.
+  const renewOff: NonNullable<ShopSnapshot["renewOff"]> = [];
+  for (const u of bdUsers) {
+    const off = (u.state as { sub_off?: unknown } | null)?.sub_off;
+    if (!Array.isArray(off)) continue;
+    const who = historyChannelOf(u.user_key, Number(u.telegram_id));
+    if (!who) continue;
+    for (const id of off)
+      if (typeof id === "string" && UUID_RE.test(id)) renewOff.push({ ...who, productId: id });
+  }
   const { data: qz, error: qzError } = await ctx.db
     .from("app_settings")
     .select("value")
@@ -486,6 +498,7 @@ export async function readV3Shop(
     ...(sm?.value ? { similar: parseSimilar(sm.value) } : {}),
     ...(bd?.value ? { birthdayGreeting: parseBirthdayConfig(bd.value) } : {}),
     ...(birthdays.length ? { birthdays } : {}),
+    ...(renewOff.length ? { renewOff } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),
