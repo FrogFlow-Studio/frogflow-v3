@@ -471,7 +471,13 @@ async function v4Pg(db: StubDb): Promise<PGlite> {
  * RPC схемы v4 под ролью арендатора, как PostgREST: RLS по bot_id из claims.
  * Ответ в форме PostgREST: значение функции (jsonb, скаляр) — как есть, строки таблицы — массивом.
  */
-async function v4Rpc(db: StubDb, tenant: string, fn: string, body: Buffer, res: ServerResponse) {
+async function v4Rpc(
+  db: StubDb,
+  tenant: string | null,
+  fn: string,
+  body: Buffer,
+  res: ServerResponse,
+) {
   const pg = await (db.v4.pg ??= v4Pg(db));
   const args = body.length ? (JSON.parse(body.toString()) as Row) : {};
   const names = Object.keys(args);
@@ -482,6 +488,8 @@ async function v4Rpc(db: StubDb, tenant: string, fn: string, body: Buffer, res: 
   });
   try {
     const out = await pg.transaction(async (tx) => {
+      // Сервисный ключ (кроны, вебхук до арендатора) — суперпользователь, как service_role.
+      if (!tenant) return (await tx.query<Row>(sql, values)).rows;
       await tx.query("set local role tenant_bot");
       await tx.query("select set_config('request.jwt.claims', $1, true)", [
         JSON.stringify({ role: "tenant_bot", bot_id: tenant }),
@@ -513,6 +521,9 @@ function rest(db: StubDb, req: IncomingMessage, url: URL, body: Buffer, res: Ser
   const profile = String(req.headers["accept-profile"] ?? req.headers["content-profile"] ?? "");
   if (profile === "v4" && tenant && db.v4.bots.has(tenant) && table.startsWith("rpc/"))
     return v4Rpc(db, tenant, table.slice(4), body, res);
+  // Сервисный ключ видит схему v4, когда в сиде есть магазины v4 (кроны и вебхук v4).
+  if (profile === "v4" && !tenant && db.v4.bots.size > 0 && table.startsWith("rpc/"))
+    return v4Rpc(db, null, table.slice(4), body, res);
   if (profile && profile !== "public")
     return send(res, 406, {
       code: "PGRST106",
@@ -1005,6 +1016,16 @@ export async function startPgStub(port: number, db: StubDb) {
         if (url.pathname.startsWith("/zernio/")) return zernio(db, req, url, body, res);
         if (url.pathname === "/__e2e/telegram") return send(res, 200, db.telegram);
         if (url.pathname === "/__e2e/zernio") return send(res, 200, db.zernio);
+        // Чтение схемы v4 из теста (только select): проверить запись, а не порядок вызовов.
+        if (url.pathname === "/__e2e/v4" && req.method === "POST" && db.v4.bots.size > 0) {
+          const { sql, params } = JSON.parse(body.toString()) as {
+            sql: string;
+            params?: unknown[];
+          };
+          if (!/^\s*select\b/i.test(sql)) return send(res, 400, { message: "only select" });
+          const pg = await (db.v4.pg ??= v4Pg(db));
+          return send(res, 200, (await pg.query<Row>(sql, params ?? [])).rows);
+        }
         if (url.pathname === "/anthropic/v1/messages") return anthropic(db, body, res);
         if (url.pathname === "/__e2e/anthropic") return send(res, 200, db.anthropic);
         const t = /^\/__e2e\/tables\/(\w+)$/.exec(url.pathname);
