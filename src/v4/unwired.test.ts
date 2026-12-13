@@ -34,16 +34,7 @@ const UNWIRED: Record<string, string> = {
   "src/v4/transfer/apply.ts:revertTransferBalance": "ИИ",
   // ИИ-продавец покупателю: обходной adaptDirect убран (5.5), до живого пути он не
   // доходил; войдёт в shopTurn вместе с ИИ-пунктами (4.7, 9.12).
-  "src/v4/agent/checks.ts": "ИИ",
-  "src/v4/agent/conversation.ts": "ИИ",
-  "src/v4/agent/media.ts": "ИИ",
-  "src/v4/agent/route.ts": "ИИ",
-  "src/v4/agent/run.ts": "ИИ",
-  "src/v4/agent/run.ts:runAgent": "ИИ",
   "src/v4/channels/reply.ts:outboundOf": "ИИ",
-  "src/v4/seller/role.ts": "ИИ",
-  "src/v4/seller/role.ts:sellerRole": "ИИ",
-  "src/v4/seller/tools.ts": "ИИ",
   "src/v4/seller/milestone.ts:dealStepText": "ИИ",
   "src/v4/agent/anthropic.server.ts": "ИИ",
   "src/v4/agent/anthropic.server.ts:FAST_AGENT_MODEL": "ИИ",

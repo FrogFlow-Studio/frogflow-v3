@@ -2,6 +2,9 @@
  * Память хода магазина и общие типы (разбор 8.10: shop-turn по частям).
  */
 
+import type { AgentModel } from "../../agent/model";
+import type { AgentResult } from "../../agent/run";
+import type { V4Db } from "../../core/db";
 import type { CardButton, CardChannel, Delivery } from "../card";
 import type { ModuleKey } from "@/core/modules/registry";
 import { emptyDraft, type CheckoutDraft, type CheckoutShop } from "../checkout-card";
@@ -223,4 +226,26 @@ export type ShopTurnInput = {
   saveProof?: SaveProof;
   /** «Пригласи друга» (095): имя бота и процент продавца. */
   referral?: ShopReferral;
+  /**
+   * ИИ-продавец на слова, которые не разобрал ни один шаг (разбор 20.4). Нет или
+   * модель на стоянке — шаг пропускается, ход как без ИИ (дело продавцу).
+   */
+  agent?: ShopAgent;
+};
+
+export type ShopAgent = {
+  model: AgentModel;
+  /** Быстрая модель на простое; нет — всё отвечает model. */
+  fastModel?: AgentModel;
+  /** Расчёт и возврат брони кошелька — сервисная роль. */
+  walletDb?: V4Db;
+  markupBp: () => Promise<number>;
+  /** Номер входящего: повтор вебхука модель второй раз не зовёт. */
+  externalId: string | null;
+  /**
+   * Ответ модели на это событие. Ход повторяется, если память проиграла запись
+   * (8.11): второй runAgent увидел бы duplicate и промолчал, а ответ первого
+   * потерялся бы. Шаг кладёт ответ сюда, повтор берёт его же.
+   */
+  result?: AgentResult;
 };

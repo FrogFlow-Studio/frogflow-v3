@@ -53,6 +53,7 @@ export {
   type SecondStep,
   type ShopMemory,
   type ShopReferral,
+  type ShopAgent,
   type ShopTap,
 } from "./turn/memory";
 
