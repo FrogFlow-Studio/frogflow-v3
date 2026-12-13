@@ -28,6 +28,7 @@ describe("порядок разбора слов покупателя (8.9)", ()
       "cart",
       "search",
       "gift",
+      "agent",
       "list_hint",
       "seller_case",
     ]);

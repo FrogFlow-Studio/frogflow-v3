@@ -13,7 +13,11 @@ import { isQuizWord, quizTurn } from "../quiz-chat";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
 import { orderPromo } from "../../core/promo";
-import { deliverPlan } from "../card";
+import { deliverPlan, type CardButton } from "../card";
+import { isParkedModel } from "../../agent/model";
+import { runAgent } from "../../agent/run";
+import type { ShownButton } from "../../agent/conversation";
+import { sellerRole } from "../../seller/role";
 import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
 import { isLivesWord } from "../lives-chat";
@@ -290,6 +294,49 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       });
     },
   ],
+  // ИИ-продавец (разбор 20.4): слова, которые не разобрали каталог, поиск, уроки и
+  // воронка. Модель на стоянке или ИИ не подключён — шаг молчит, ход как раньше.
+  // ИИ выключен у покупателя, не узнан или только эмодзи — дальше, к продавцу;
+  // повтор вебхука, блок, разговор у продавца, очередь — тишина.
+  [
+    "agent",
+    async (t) => {
+      const agent = t.input.agent;
+      if (!agent || isParkedModel(agent.model)) return null;
+      const buyerId = await buyerOf(t.db, t.input);
+      const r = (agent.result ??= await runAgent({
+        db: t.db,
+        ...(agent.walletDb ? { walletDb: agent.walletDb } : {}),
+        ...(agent.fastModel ? { fastModel: agent.fastModel } : {}),
+        role: sellerRole(),
+        model: agent.model,
+        markupBp: agent.markupBp,
+        botId: t.input.botId,
+        buyerId,
+        mode: "live",
+        channel: t.input.channel,
+        externalId: agent.externalId,
+        text: t.text,
+        now: new Date(t.now),
+      }));
+      if (r.kind === "silent") {
+        return r.reason === "ai_off" || r.reason === "unknown_buyer" || r.reason === "emoji"
+          ? null
+          : quiet(t.memory);
+      }
+      const text = r.replies
+        .map((x) => x.text.trim())
+        .filter(Boolean)
+        .join("\n\n");
+      const buttons = agentButtons(r.replies.flatMap((x) => x.buttons));
+      if (!text && buttons.length === 0) return quiet(t.memory);
+      return {
+        memory: t.memory,
+        delivery: deliverPlan(t.input.channel, { screen: "catalog", text, buttons }, null),
+        silent: false,
+      };
+    },
+  ],
   // Direct: список был недавно, а покупатель написал словами — одна подсказка про
   // номер; дальше слова — продавцу (v3: Копилка 09.10, AATeach 12.10).
   // Заказ уже открыт (ждём оплату или чек) — список устарел, слова идут продавцу.
@@ -347,6 +394,20 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
     },
   ],
 ];
+
+/** Кнопки ответа ИИ — нажатия хода магазина: предложение или карточка товара. */
+export function agentButtons(shown: readonly ShownButton[]): CardButton[] {
+  const out: CardButton[] = [];
+  const seen = new Set<string>();
+  for (const b of shown) {
+    const data = b.offerId ? `offer:${b.offerId}` : b.productId ? `open:${b.productId}` : null;
+    if (!data || seen.has(data) || !b.label.trim()) continue;
+    seen.add(data);
+    out.push({ label: b.label.trim().slice(0, 64), data });
+    if (out.length === 6) break;
+  }
+  return out;
+}
 
 /** Ход по словам: первый шаг, который ответил. Последний шаг отвечает всегда. */
 export async function textTurn(t: TextTurn): Promise<ShopTurnResult> {

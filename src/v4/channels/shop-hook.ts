@@ -28,6 +28,7 @@ import {
   type SecondStep,
   type ShopMemory,
   type ShopReferral,
+  type ShopAgent,
   type ShopTap,
 } from "./shop-turn";
 
@@ -701,6 +702,11 @@ export async function runShopHook(
     saveProof?: SaveProof;
     /** «Пригласи друга» (095): имя бота и процент продавца. */
     referral?: ShopReferral;
+    /**
+     * ИИ-продавец на неразобранные слова (20.4). Диспетчер пока не передаёт:
+     * модель на стоянке до решения о включении ИИ.
+     */
+    agent?: Omit<ShopAgent, "externalId" | "result">;
   },
 ): Promise<{ sent: boolean; duplicate: boolean; lost: boolean; memory: ShopMemory }> {
   let { event } = input;
@@ -800,6 +806,10 @@ export async function runShopHook(
     let turn: Awaited<ReturnType<typeof shopTurn>>;
     let saved: { rev: number; state: SaveState };
     let attempt = 0;
+    // Один объект на все повторы хода: ответ модели берётся из него, а не заново.
+    const agent: ShopAgent | undefined = input.agent
+      ? { ...input.agent, externalId: event.eventId }
+      : undefined;
     for (;;) {
       loaded = await loadMemory(db, {
         botId: input.botId,
@@ -822,6 +832,7 @@ export async function runShopHook(
         ...(input.secondStep ? { secondStep: input.secondStep } : {}),
         ...(input.saveProof ? { saveProof: input.saveProof } : {}),
         ...(input.referral ? { referral: input.referral } : {}),
+        ...(agent ? { agent } : {}),
       });
       saved = await saveMemory(db, {
         botId: input.botId,
