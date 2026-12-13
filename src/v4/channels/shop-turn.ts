@@ -5,6 +5,7 @@
  */
 
 import { textTurn } from "./turn/text";
+import { quizTurn } from "./quiz-chat";
 import { parseRateData, saveReview } from "../core/reviews";
 import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
@@ -53,6 +54,7 @@ export {
 
 export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurnResult> {
   const memory = input.memory;
+  const quizOn = moduleOn(input.shop.modules, "quiz");
   if (input.tap.kind === "reaction") return quiet(memory);
   if (input.tap.kind === "automation") {
     memory.automation = { id: input.tap.automationId, at: input.now ?? Date.now() };
@@ -100,7 +102,7 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
       const shown = fromLaunch(memory, run);
       if (shown) return shown;
     }
-    return catalog(db, input.botId, input.channel, memory, lang);
+    return catalog(db, input.botId, input.channel, memory, lang, undefined, quizOn);
   }
   if (input.tap.kind === "story") {
     const lang = await spokenLang(db, input);
@@ -266,10 +268,16 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
     return catalog(db, input.botId, input.channel, memory);
   }
   // Кнопка «Каталог» под возвратной продажей (125): всегда каталог, начатое оформление не трогаем.
-  if (data === "catalog") return catalog(db, input.botId, input.channel, memory);
+  if (data === "catalog")
+    return catalog(db, input.botId, input.channel, memory, undefined, undefined, quizOn);
+  // Квиз-подбор (126): без модуля или без квиза — каталог.
+  if (data === "quiz" || data.startsWith("qz:")) {
+    const r = quizOn ? await quizTurn(db, input, memory, data) : null;
+    return r ?? catalog(db, input.botId, input.channel, memory);
+  }
   if (data === "back" && !draftStarted(memory.draft)) {
     memory.offerId = memory.orderId ? memory.offerId : null;
-    return catalog(db, input.botId, input.channel, memory);
+    return catalog(db, input.botId, input.channel, memory, undefined, undefined, quizOn);
   }
   const act = orderActOf(data);
   if (act) {

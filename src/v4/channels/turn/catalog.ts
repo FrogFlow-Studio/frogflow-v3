@@ -4,6 +4,7 @@
 
 import { productBundle } from "../../core/bundle-product";
 import { productRating } from "../../core/reviews";
+import { quizOf } from "../../core/quiz";
 import { WORD_TEXTS } from "../buyer-texts";
 import { listVariants } from "../../seller/variants";
 import { imagePath } from "@/core/catalog/image-url";
@@ -56,6 +57,8 @@ export async function catalog(
   spoken?: string,
   /** Почему каталог вместо карточки (10.1, 10.3) — строка над списком. */
   notice?: keyof typeof OFFER_GONE,
+  /** Модуль quiz у магазина (126): кнопка «Подобрать товар», если квиз задан. */
+  withQuiz?: boolean,
 ): Promise<ShopTurnResult> {
   const lang = memory.draft.lang ?? spoken;
   const products = (await listProducts(db, botId)).filter((p) => p.status === "active");
@@ -82,6 +85,7 @@ export async function catalog(
     page,
     lang: lang ?? "ru",
     ...(basket > 0 ? { basket } : {}),
+    ...(withQuiz && (await quizOf(db, botId)).questions.length > 0 ? { quiz: true } : {}),
   });
   const key: CardLang = lang === "kk" || lang === "en" || lang === "uz" ? lang : "ru";
   const head = notice ? OFFER_GONE[notice][key] : "";

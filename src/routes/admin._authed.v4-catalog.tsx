@@ -4,6 +4,8 @@ import { v4StockForecastFn } from "@/app/admin/v4-forecast.functions";
 import { v4ExtendFn, v4StudentFn } from "@/app/admin/v4-school.functions";
 import { v4TodayFn } from "@/app/admin/v4-today.functions";
 import { V4ProductDesk } from "@/app/admin/v4-product-desk";
+import { QuizCard } from "@/app/admin/v4-quiz-card";
+import { v4ProductQuizFn } from "@/app/admin/v4-quiz.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
 import { panelT } from "@/v4/screens/panel-texts";
@@ -12,7 +14,7 @@ import { stockLine, warehouseLine } from "@/v4/screens/school-stock";
 import type { SellerLang } from "@/v4/screens/screens";
 import { FORECAST_WARN_DAYS, forecastLine, type StockForecast } from "@/v4/seller/stock-forecast";
 
-type CatalogTab = "goods" | "courses" | "stock";
+type CatalogTab = "goods" | "courses" | "stock" | "quiz";
 
 /**
  * «Каталог (v4)»: вкладки «Товары», «Курсы», «Склад». Курсы — только при
@@ -21,13 +23,16 @@ type CatalogTab = "goods" | "courses" | "stock";
  */
 export const Route = createFileRoute("/admin/_authed/v4-catalog")({
   validateSearch: (s: Record<string, unknown>): { tab?: CatalogTab } =>
-    s.tab === "goods" || s.tab === "courses" || s.tab === "stock" ? { tab: s.tab } : {},
+    s.tab === "goods" || s.tab === "courses" || s.tab === "stock" || s.tab === "quiz"
+      ? { tab: s.tab }
+      : {},
   loader: async ({ context }) => {
-    const [view, forecast] = await Promise.all([
+    const [view, forecast, quiz] = await Promise.all([
       v4TodayFn({ data: { lang: context.shop.locale } }),
       v4StockForecastFn(),
+      context.shop.modules.quiz ? v4ProductQuizFn() : Promise.resolve(null),
     ]);
-    return { ...view, forecast };
+    return { ...view, forecast, quiz };
   },
   component: V4CatalogPage,
 });
@@ -40,7 +45,9 @@ function V4CatalogPage() {
   const lang: SellerLang =
     shop.locale === "kk" || shop.locale === "en" || shop.locale === "uz" ? shop.locale : "ru";
   const coursesOn = shop.modules.courses === true;
-  const shown: CatalogTab = tab === "courses" && !coursesOn ? "goods" : tab;
+  const quizOn = shop.modules.quiz === true;
+  const shown: CatalogTab =
+    (tab === "courses" && !coursesOn) || (tab === "quiz" && !quizOn) ? "goods" : tab;
   const currency =
     view.state === "ready" ? (view.orders[0]?.currency ?? view.sales[0]?.currency ?? "KZT") : "KZT";
   return (
@@ -50,11 +57,14 @@ function V4CatalogPage() {
         <Tab to="goods" current={shown} label={t("tabGoods")} />
         {coursesOn ? <Tab to="courses" current={shown} label={t("tabCourses")} /> : null}
         <Tab to="stock" current={shown} label={t("tabStock")} />
+        {quizOn ? <Tab to="quiz" current={shown} label={t("tabQuiz")} /> : null}
       </div>
       {view.state === "not_connected" ? (
         <Empty>{t("notConnected")}</Empty>
       ) : view.state === "no_shop" ? (
         <Empty>{t("noShop")}</Empty>
+      ) : shown === "quiz" && view.quiz ? (
+        <QuizCard initial={view.quiz} lang={lang} editable={canEdit(shop.role)} />
       ) : shown === "courses" ? (
         <>
           <Card title={t("tabCourses")}>

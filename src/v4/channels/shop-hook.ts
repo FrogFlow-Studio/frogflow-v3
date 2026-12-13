@@ -492,7 +492,22 @@ export function memoryOf(raw: unknown): ShopMemory {
       ? { ownedKey: row.ownedKey }
       : {}),
     ...(row.asBuyer === true ? { asBuyer: true as const } : {}),
+    ...(quizOfMemory(row.quiz) ? { quiz: quizOfMemory(row.quiz)! } : {}),
   };
+}
+
+/** Шаг квиза из памяти (126): номер вопроса 0–4 и теги (до 60 строк по 40 знаков). */
+function quizOfMemory(v: unknown): ShopMemory["quiz"] | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as { q?: unknown; tags?: unknown };
+  if (typeof o.q !== "number" || !Number.isInteger(o.q) || o.q < 0 || o.q > 4) return null;
+  if (
+    !Array.isArray(o.tags) ||
+    o.tags.length > 60 ||
+    !o.tags.every((t) => typeof t === "string" && t.length <= 40)
+  )
+    return null;
+  return { q: o.q, tags: o.tags as string[] };
 }
 
 /** Чат продавца в режиме покупателя (/buyer, 4.13)? Только чтение памяти. */

@@ -17,6 +17,7 @@ import {
   OPEN,
   PAID,
   UNPAID,
+  WORD_TEXTS,
 } from "./buyer-texts";
 
 const {
@@ -72,7 +73,7 @@ export type CardButton = {
 };
 
 export type ShopCard = {
-  screen: "catalog" | "product" | "cart" | "order" | "checkout" | "lesson";
+  screen: "catalog" | "product" | "cart" | "order" | "checkout" | "lesson" | "quiz";
   text: string;
   photoUrl?: string;
   buttons: CardButton[];
@@ -263,6 +264,8 @@ export function catalogCard(input: {
   many?: boolean;
   /** Товаров в общей корзине (115): кнопка «Корзина (N)». */
   basket?: number;
+  /** Квиз-подбор (126): кнопка «Подобрать товар». */
+  quiz?: boolean;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const pages = catalogPages(input.items.length);
@@ -277,6 +280,7 @@ export function catalogCard(input: {
   if (page + 1 < pages) buttons.push({ label: NEXT[l], data: `nav:${page + 1}` });
   if (input.basket && input.basket > 0)
     buttons.push({ label: `${BASKET[l]} (${input.basket})`, data: "basket" });
+  if (input.quiz) buttons.push({ label: WORD_TEXTS.QUIZ_BTN[l], data: "quiz" });
   const lines = [
     `${page + 1}/${pages}`,
     ...(onPage.length ? onPage.map((it, i) => `${from + i + 1}. ${it.title}`) : ["—"]),

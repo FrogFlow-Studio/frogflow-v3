@@ -113,8 +113,8 @@ export function show(channel: CardChannel, memory: ShopMemory, card: ShopCard): 
   const options = card.buttons.filter((b) => !b.webAppUrl && !b.url);
   if (
     channel !== "telegram" &&
-    (card.screen === "checkout" || card.screen === "lesson") &&
-    options.length > 3
+    (((card.screen === "checkout" || card.screen === "lesson") && options.length > 3) ||
+      card.screen === "quiz")
   ) {
     memory.choices = { data: options.map((b) => b.data), at: Date.now() };
     const list = options.map((b, i) => `${i + 1}. ${b.label}`).join("\n");

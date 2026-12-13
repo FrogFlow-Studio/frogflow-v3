@@ -339,6 +339,47 @@ export const CATALOG = {
   tabGoods: { ru: "Товары", kk: "Тауарлар", en: "Products", uz: "Mahsulotlar" },
   tabCourses: { ru: "Курсы", kk: "Курстар", en: "Courses", uz: "Kurslar" },
   tabStock: { ru: "Склад", kk: "Қойма", en: "Stock", uz: "Ombor" },
+  tabQuiz: { ru: "Квиз", kk: "Квиз", en: "Quiz", uz: "Kviz" },
+  quizTitle: {
+    ru: "Квиз-подбор",
+    kk: "Квиз-таңдау",
+    en: "Product quiz",
+    uz: "Kviz-tanlov",
+  },
+  quizHint: {
+    ru: "Покупатель жмёт «Подобрать товар» в каталоге или пишет «подбор», отвечает на вопросы, и бот показывает до трёх товаров, в названии, ключевых словах или описании которых есть теги ответов. Вариант — строкой «Вариант: тег, тег».",
+    kk: "Сатып алушы каталогта «Тауар таңдау» басады немесе «таңдау» деп жазады, сұрақтарға жауап береді, ал бот атауында, кілт сөздерінде немесе сипаттамасында жауап тегтері бар үш тауарға дейін көрсетеді. Нұсқа — «Нұсқа: тег, тег» жолымен.",
+    en: "The buyer taps “Help me choose” in the catalog or writes “quiz”, answers the questions, and the bot shows up to three products whose title, keywords or description contain the answers' tags. One option per line: “Option: tag, tag”.",
+    uz: "Xaridor katalogda «Mahsulot tanlash»ni bosadi yoki «tanlash» deb yozadi, savollarga javob beradi va bot nomi, kalit so'zlari yoki tavsifida javob teglari bor uchtagacha mahsulotni ko'rsatadi. Variant — «Variant: teg, teg» qatori.",
+  },
+  quizIntro: { ru: "Вступление", kk: "Кіріспе", en: "Intro", uz: "Kirish" },
+  quizQuestion: { ru: "Вопрос", kk: "Сұрақ", en: "Question", uz: "Savol" },
+  quizOptions: {
+    ru: "Варианты вопроса",
+    kk: "Сұрақ нұсқалары",
+    en: "Options for question",
+    uz: "Savol variantlari",
+  },
+  quizOptionsHint: {
+    ru: "Собака: собак, щен\nКошка: кош, кот",
+    kk: "Ит: ит, күшік\nМысық: мысық",
+    en: "Dog: dog, puppy\nCat: cat, kitten",
+    uz: "It: it, kuchuk\nMushuk: mushuk",
+  },
+  quizSave: { ru: "Сохранить квиз", kk: "Квизді сақтау", en: "Save quiz", uz: "Kvizni saqlash" },
+  quizSaved: {
+    ru: "Сохранено, вопросов: {n}",
+    kk: "Сақталды, сұрақтар: {n}",
+    en: "Saved, questions: {n}",
+    uz: "Saqlandi, savollar: {n}",
+  },
+  quizBad: {
+    ru: "Не сохранилось: проверьте длину текстов",
+    kk: "Сақталмады: мәтін ұзындығын тексеріңіз",
+    en: "Not saved: check the text lengths",
+    uz: "Saqlanmadi: matnlar uzunligini tekshiring",
+  },
+
   stockOff: {
     ru: "Склад у этого товара не ведётся.",
     kk: "Бұл тауардың қоймасы жүргізілмейді.",

@@ -6,6 +6,7 @@
  */
 
 import { REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { isQuizWord, quizTurn } from "../quiz-chat";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
 import { orderPromo } from "../../core/promo";
@@ -138,11 +139,29 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
   ],
   [
     "catalog",
-    (t) => (isCatalogWord(t.text) ? catalog(t.db, t.input.botId, t.input.channel, t.memory) : null),
+    (t) =>
+      isCatalogWord(t.text)
+        ? catalog(
+            t.db,
+            t.input.botId,
+            t.input.channel,
+            t.memory,
+            undefined,
+            undefined,
+            moduleOn(mods(t), "quiz"),
+          )
+        : null,
   ],
   [
     "lessons",
     (t) => (isLessonsWord(t.text) ? lessonsTurn(t.db, t.input, t.memory, { kind: "list" }) : null),
+  ],
+  [
+    "quiz",
+    (t) =>
+      isQuizWord(t.text) && moduleOn(mods(t), "quiz")
+        ? quizTurn(t.db, t.input, t.memory, "quiz")
+        : null,
   ],
   ["reorder", (t) => (isReorderWord(t.text) ? reorder(t.db, t.input, t.memory) : null)],
   [

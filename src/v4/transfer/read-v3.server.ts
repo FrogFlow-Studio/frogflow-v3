@@ -1,3 +1,4 @@
+import { QUIZ_KEY, parseQuiz } from "@/core/quiz/pure";
 import { WINBACK_KEY, parseWinback } from "@/core/winback/winback";
 import { SUBSCRIPTION_PREFIX, parseSubscriptionDays } from "@/core/catalog/subscription";
 import { BUNDLE_PREFIX, parseBundle } from "@/core/bundles/bundle";
@@ -319,6 +320,12 @@ export async function readV3Shop(
     .eq("key", WINBACK_KEY)
     .maybeSingle();
   if (wbError) throw serverFailure("перенос v3: возвратные продажи");
+  const { data: qz, error: qzError } = await ctx.db
+    .from("app_settings")
+    .select("value")
+    .eq("key", QUIZ_KEY)
+    .maybeSingle();
+  if (qzError) throw serverFailure("перенос v3: квиз-подбор");
   const bundles: NonNullable<ShopSnapshot["bundles"]> = [];
   for (const r of bundleRows) {
     const items = parseBundle(r.value);
@@ -333,6 +340,7 @@ export async function readV3Shop(
     bundles,
     renewals,
     ...(wb?.value ? { winback: parseWinback(wb.value) } : {}),
+    ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
     reviews: reviewRows.map((r) => ({
       telegramId: Number(r.telegram_id),
       productId: r.product_id,

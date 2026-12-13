@@ -21,6 +21,7 @@ export function seedV4Today(db: StubDb, now: string) {
           notify_in_bot: true,
           review_request: true,
           winback: true,
+          quiz: true,
         },
         settings: {
           served_by: "v2",

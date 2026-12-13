@@ -63,6 +63,8 @@ export type ShopMemory = {
    * данные кнопок по порядку номеров и когда показали (разбор 06.12, 11.1, 11.2).
    */
   choices?: { data: string[]; at: number };
+  /** Квиз-подбор (126): на каком вопросе покупатель и теги его ответов. */
+  quiz?: { q: number; tags: string[] };
   /** Какое правило Zernio последним написало покупателю и когда (мс): «+» — его вторая ступень. */
   automation?: { id: string; at: number };
 };
@@ -176,7 +178,7 @@ export function draftStarted(draft: CheckoutDraft): boolean {
 }
 
 /** Кнопки просмотра: не снимают разговор с человеком. */
-export const BROWSE_TAP = /^(?:nav:|open:|lesson:|lessons$|cart$|back$)/;
+export const BROWSE_TAP = /^(?:nav:|open:|lesson:|lessons$|cart$|back$|catalog$|quiz$|qz:)/;
 /** Сколько номера шага оформления в Direct считаются ответом на него. */
 export const CHOICE_MS = 30 * 60_000;
 

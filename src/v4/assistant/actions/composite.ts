@@ -1,6 +1,6 @@
 import { num, str, type AssistantAction } from "./kit";
 
-/** Товары-наборы (состав), товары-подписки (срок напоминания) и оценки покупателей. */
+/** Товары-наборы (состав), товары-подписки (срок напоминания), оценки покупателей и квиз-подбор. */
 export const COMPOSITE_ACTIONS: AssistantAction[] = [
   {
     name: "product_bundle",
@@ -189,6 +189,77 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
       if (!Number.isInteger(days)) return false;
       const { setReviewAskDays } = await import("../../core/reviews");
       return (await setReviewAskDays(ctx.db, { botId: ctx.botId, days })).ok;
+    },
+  },
+  {
+    name: "get_quiz",
+    description:
+      "Квиз-подбор: вступление и вопросы (до 5), у каждого варианты (до 6) с тегами. Бот подбирает до трёх товаров, в названии, ключевых словах или описании которых есть теги ответов.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    module: "quiz",
+    run: async (ctx) => {
+      const { quizOf } = await import("../../core/quiz");
+      return { ok: true, data: await quizOf(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_quiz",
+    description:
+      "Записать квиз целиком: intro (до 500), questions — до 5 вопросов {text (до 300), options: до 6 {label (до 40), tags: начала слов, по которым искать товар}}. Вопрос без текста или с одним вариантом отбрасывается. Пустой список вопросов выключает квиз. Откат вернёт прежний.",
+    input: {
+      type: "object",
+      properties: {
+        intro: { type: "string", maxLength: 500 },
+        questions: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            type: "object",
+            properties: {
+              text: { type: "string", maxLength: 300 },
+              options: {
+                type: "array",
+                maxItems: 6,
+                items: {
+                  type: "object",
+                  properties: {
+                    label: { type: "string", maxLength: 40 },
+                    tags: { type: "array", items: { type: "string" }, maxItems: 10 },
+                  },
+                  required: ["label", "tags"],
+                },
+              },
+            },
+            required: ["text", "options"],
+          },
+        },
+      },
+      required: ["intro", "questions"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "quiz",
+    run: async (ctx, input) => {
+      if (!Array.isArray(input.questions)) return { ok: false, reason: "bad_input" };
+      const { quizOf, setQuiz } = await import("../../core/quiz");
+      const before = await quizOf(ctx.db, ctx.botId);
+      const saved = await setQuiz(ctx.db, ctx.botId, {
+        intro: typeof input.intro === "string" ? input.intro : "",
+        questions: input.questions as never,
+      });
+      return { ok: true, data: saved, before };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { intro?: unknown; questions?: unknown } | null;
+      if (!b || !Array.isArray(b.questions)) return false;
+      const { setQuiz } = await import("../../core/quiz");
+      await setQuiz(ctx.db, ctx.botId, {
+        intro: typeof b.intro === "string" ? b.intro : "",
+        questions: b.questions as never,
+      });
+      return true;
     },
   },
 ];

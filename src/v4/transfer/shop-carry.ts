@@ -3,6 +3,8 @@ import { setProductBundle } from "../core/bundle-product";
 import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
 import { setWinback, type WinbackConfig } from "../core/winback";
+import { setQuiz } from "../core/quiz";
+import type { Quiz } from "@/core/quiz/pure";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import { completeLesson, noteVipCount, stocktake } from "../core/platform";
@@ -31,6 +33,7 @@ export const CARRY_AREAS = [
   "renewals",
   "reviews",
   "winback",
+  "quiz",
 ] as const;
 
 export type CarryArea = (typeof CARRY_AREAS)[number];
@@ -80,6 +83,8 @@ export type ShopSnapshot = {
   reviewAskDays?: number;
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
   winback?: WinbackConfig;
+  /** Квиз-подбор v3 (app_settings quiz), уже разобранный (126). */
+  quiz?: Quiz;
 };
 
 export type V3Promo = {
@@ -306,6 +311,11 @@ export async function applyShopCarry(
         item: "winback",
         reason: "настройка возвратных продаж v3 не принята v4 — задайте на странице «Покупатели»",
       });
+  }
+
+  if (s.quiz && s.quiz.questions.length > 0) {
+    await setQuiz(db, botId, s.quiz);
+    carried += 1;
   }
 
   if (s.points) {

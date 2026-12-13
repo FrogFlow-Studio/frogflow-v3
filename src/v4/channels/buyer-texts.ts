@@ -744,6 +744,30 @@ export const CABINET_TEXTS = {
 
 /** Ответы на слова покупателя без модели (channels/words.ts, разбор 33.4). */
 export const WORD_TEXTS = {
+  QUIZ_BTN: {
+    ru: "🧩 Подобрать товар",
+    kk: "🧩 Тауар таңдау",
+    en: "🧩 Help me choose",
+    uz: "🧩 Mahsulot tanlash",
+  },
+  QUIZ_STEP: {
+    ru: "Вопрос {n} из {total}",
+    kk: "{total} сұрақтың {n}-сі",
+    en: "Question {n} of {total}",
+    uz: "{total} savoldan {n}-si",
+  },
+  QUIZ_FOUND: {
+    ru: "Вот что подходит под ваши ответы:",
+    kk: "Жауаптарыңызға сәйкес келетіндер:",
+    en: "Here's what matches your answers:",
+    uz: "Javoblaringizga mos keladiganlar:",
+  },
+  QUIZ_NONE: {
+    ru: "Под ваши ответы ничего не нашлось — посмотрите каталог или напишите нам.",
+    kk: "Жауаптарыңызға ештеңе табылмады — каталогты қараңыз немесе бізге жазыңыз.",
+    en: "Nothing matched your answers — have a look at the catalog or message us.",
+    uz: "Javoblaringizga hech narsa topilmadi — katalogni ko'ring yoki bizga yozing.",
+  },
   PROMO_HOW: {
     ru: "Промокод вводится в заказе: выберите товар, нажмите «Купить», потом «Промокод» на карточке заказа.",
     kk: "Промокод тапсырыста енгізіледі: тауарды таңдап, «Сатып алу», сосын тапсырыс карточкасындағы «Промокод» түймесін басыңыз.",

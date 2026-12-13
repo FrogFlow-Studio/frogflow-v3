@@ -169,6 +169,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "products_by_tag",
   "profit_by_currency",
   "prune_queues",
+  "quiz_of",
   "record_incoming",
   "remind_unpaid",
   "reply_speed",
@@ -180,6 +181,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
   "seller_settings",
   "set_points_rates",
   "set_product_bundle",
+  "set_quiz",
   "set_winback",
   "shop_brief",
   "shop_checkout",
@@ -198,7 +200,7 @@ export const V4_JSON_FUNCTIONS: ReadonlySet<string> = new Set([
  * «v4 не подключена» (503 у вебхука, сбой у оператора), а не 500 посреди хода покупателя.
  * Новая миграция: номер здесь и `select v4.bump_schema(<номер>);` в её конце.
  */
-export const V4_SCHEMA = 125;
+export const V4_SCHEMA = 126;
 
 const SCHEMA_TTL_MS = 5 * 60_000;
 let schemaOkUntil = 0;
