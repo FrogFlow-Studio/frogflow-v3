@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 /**
- * Помощник панели v4 (Ctrl+K). Наблюдатель тоже спрашивает: права проверяет
+ * Помощник панели v4 (блок на странице). Наблюдатель тоже спрашивает: права проверяет
  * сам помощник по каждому действию (роль из сессии, assistant/actions.ts),
  * поэтому здесь requireAdmin, а не requireAdminRole. Бухгалтеру закрыто.
  */
