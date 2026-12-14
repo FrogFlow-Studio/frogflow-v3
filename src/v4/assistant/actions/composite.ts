@@ -349,6 +349,55 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "proof_eta",
+    description:
+      "«Чек получен — кто проверит»: on — покупатель, приславший чек, видит «Чек получен. <кто> проверит его и подтвердит заказ…» вместо общего «Чек у продавца на проверке»; checker — кто проверяет (null — «Продавец»).",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { proofEta } = await import("../../core/proof-eta");
+      return { ok: true, data: await proofEta(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_proof_eta",
+    description:
+      "Включить или выключить текст «Чек получен — кто проверит»; checker — кто проверяет, до 40 знаков (пусто или null — «Продавец»). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: {
+        on: { type: "boolean" },
+        checker: { type: ["string", "null"], maxLength: 40 },
+      },
+      required: ["on"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (typeof input.on !== "boolean") return { ok: false, reason: "bad_input" };
+      const checker = input.checker ?? null;
+      if (checker !== null && typeof checker !== "string")
+        return { ok: false, reason: "bad_input" };
+      const { proofEta, setProofEta } = await import("../../core/proof-eta");
+      const before = await proofEta(ctx.db, ctx.botId);
+      const ok = await setProofEta(ctx.db, { botId: ctx.botId, on: input.on, checker });
+      return ok
+        ? { ok: true, data: await proofEta(ctx.db, ctx.botId), before }
+        : { ok: false, reason: "bad_input" };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { on?: unknown; checker?: unknown } | null;
+      if (typeof b?.on !== "boolean") return false;
+      const { setProofEta } = await import("../../core/proof-eta");
+      return setProofEta(ctx.db, {
+        botId: ctx.botId,
+        on: b.on,
+        checker: typeof b.checker === "string" ? b.checker : null,
+      });
+    },
+  },
+  {
     name: "contact_link",
     description:
       "Ссылка «связаться с продавцом» (@ник, t.me, сайт или телефон): бот показывает её покупателю после «Позвать человека», если модуль «Поддержка» выключен. null — ссылки нет.",

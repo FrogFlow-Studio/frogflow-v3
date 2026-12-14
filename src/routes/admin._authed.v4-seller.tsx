@@ -8,6 +8,7 @@ import {
 import { v4ContactLinkFn, v4SetContactLinkFn } from "@/app/admin/v4-contact.functions";
 import { v4DeliveryNoteFn, v4SetDeliveryNoteFn } from "@/app/admin/v4-delivery-note.functions";
 import { v4PdfWatermarkFn, v4SetPdfWatermarkFn } from "@/app/admin/v4-pdf-watermark.functions";
+import { v4ProofEtaFn, v4SetProofEtaFn } from "@/app/admin/v4-proof-eta.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
@@ -68,6 +69,7 @@ function V4SellerPage() {
           <ContactForm />
           <DeliveryNoteForm />
           <WatermarkForm />
+          <ProofEtaForm />
           <SellerForm settings={view.settings} />
         </>
       )}
@@ -178,6 +180,74 @@ function SellerForm({ settings }: { settings: SellerSettings }) {
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** «Чек получен — кто проверит» (171), как v3 delivery.proof_eta. */
+function ProofEtaForm() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const canWrite = roleAllows(shop.role, "manager");
+  const [on, setOn] = useState<boolean | null>(null);
+  const [checker, setChecker] = useState("");
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ProofEtaFn().then((r) => {
+      if (!live) return;
+      setOn(r.on);
+      setChecker(r.checker ?? "");
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const save = useAction(async (next: boolean) => {
+    const v = checker.trim();
+    if (v.length > 40 || /[<>&]/.test(v)) {
+      setSaid(t("etaBad"));
+      return;
+    }
+    const r = await v4SetProofEtaFn({ data: { on: next, checker: v || null } });
+    if (r.ok) setOn(next);
+    setSaid(r.ok ? t("saved") : t("etaBad"));
+  });
+  return (
+    <Card title={t("etaTitle")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("etaHint")}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={on === true}
+            disabled={!canWrite || on === null || save.busy}
+            onChange={(e) => void save.run(e.target.checked).catch(() => {})}
+          />
+          {t("etaOn")}
+        </label>
+        <input
+          className="input w-full"
+          aria-label={t("etaChecker")}
+          placeholder={t("etaChecker")}
+          disabled={!canWrite || on === null}
+          value={checker}
+          maxLength={40}
+          onChange={(e) => setChecker(e.target.value)}
+        />
+        {canWrite ? (
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={save.busy || on === null}
+            onClick={() => void save.run(on === true).catch(() => {})}
+          >
+            {t("save")}
+          </button>
+        ) : null}
+        {said ? <div className="text-sm">{said}</div> : null}
+        <ErrorBox error={save.error} />
+      </div>
+    </Card>
+  );
+}
 
 /** Водяной знак на PDF в кабинете (169), как v3 delivery.pdf_watermark. */
 function WatermarkForm() {

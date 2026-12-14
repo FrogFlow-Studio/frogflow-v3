@@ -135,6 +135,36 @@ export const SELLER = {
     en: "Watermark PDFs",
     uz: "PDF'ga belgi qo'yish",
   },
+  etaTitle: {
+    ru: "Чек получен — кто проверит",
+    kk: "Чек алынды — кім тексереді",
+    en: "Receipt received — who checks it",
+    uz: "Chek qabul qilindi — kim tekshiradi",
+  },
+  etaHint: {
+    ru: "Когда покупатель прислал чек, вместо «Чек у продавца на проверке» он увидит: «Чек получен. Продавец проверит его и подтвердит заказ. Как только чек проверят, бот сразу напишет сюда». Можно вписать, кто проверяет, например «Менеджер Айгерим».",
+    kk: "Сатып алушы чек жібергенде, «Чек сатушыда тексерілуде» орнына мынаны көреді: «Чек алынды. Сатушы оны тексеріп, тапсырысты растайды. Чек тексерілісімен бот осында бірден жазады». Кім тексеретінін жазуға болады, мысалы «Менеджер Айгерим».",
+    en: 'When the buyer sends a receipt, instead of "The seller is checking your receipt" they see: "Receipt received. The seller will check it and confirm the order. As soon as it is checked, the bot will message you here". You can enter who checks it, for example "Manager Aigerim".',
+    uz: "Xaridor chek yuborganda «Chek sotuvchida tekshirilmoqda» o'rniga ko'radi: «Chek qabul qilindi. Sotuvchi uni tekshirib, buyurtmani tasdiqlaydi. Chek tekshirilishi bilan bot shu yerga darhol yozadi». Kim tekshirishini yozish mumkin, masalan «Menejer Aygerim».",
+  },
+  etaOn: {
+    ru: "Показывать этот текст",
+    kk: "Осы мәтінді көрсету",
+    en: "Show this text",
+    uz: "Shu matnni ko'rsatish",
+  },
+  etaChecker: {
+    ru: "Кто проверяет (пусто — «Продавец»)",
+    kk: "Кім тексереді (бос — «Сатушы»)",
+    en: 'Who checks it (empty means "The seller")',
+    uz: "Kim tekshiradi (bo'sh — «Sotuvchi»)",
+  },
+  etaBad: {
+    ru: "Не длиннее 40 знаков, без < > &",
+    kk: "40 таңбадан аспайды, < > & жоқ",
+    en: "Up to 40 characters, no < > &",
+    uz: "40 belgidan oshmasin, < > & bo'lmasin",
+  },
   noteTitle: {
     ru: "Приписка к выдаче",
     kk: "Беруге қосымша жазба",

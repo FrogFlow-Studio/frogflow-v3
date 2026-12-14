@@ -7,6 +7,7 @@ import { setAllLangsOffer } from "../core/all-langs";
 import { setContactLink } from "../core/contact-link";
 import { setDeliveryNote } from "../core/delivery-note";
 import { setPdfWatermark } from "../core/pdf-watermark";
+import { setProofEta } from "../core/proof-eta";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
 import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
@@ -126,6 +127,8 @@ export type ShopSnapshot = {
   deliveryNote?: string;
   /** v3 bots.settings.delivery.pdf_watermark → знак на PDF в кабинете (169). */
   pdfWatermark?: boolean;
+  /** v3 bots.settings.delivery.proof_eta / proof_checker → «чек получен — кто проверит» (171). */
+  proofEta?: { checker: string | null };
   /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
@@ -494,6 +497,19 @@ export async function applyShopCarry(
         item: "all_langs",
         reason: "предложение «Все языки ×N» не включено — проверьте настройку товаров",
       });
+  }
+  if (s.proofEta) {
+    if (await setProofEta(db, { botId, on: true, checker: s.proofEta.checker })) carried += 1;
+    else if (await setProofEta(db, { botId, on: true, checker: null })) {
+      carried += 1;
+      checks.push({
+        area: "cabinet",
+        action: "check",
+        item: "proof_eta",
+        reason:
+          "имя проверяющего чек не перенесено (длиннее 40 знаков) — покупатель видит «Продавец»; впишите имя в панели",
+      });
+    }
   }
   if (s.pdfWatermark === true) {
     await setPdfWatermark(db, { botId, on: true });

@@ -9,6 +9,7 @@ import { orderPoints } from "../../core/points";
 import { orderAllLangs } from "../../core/all-langs";
 import { applyGift } from "../../seller/gifts";
 import { trackingOf } from "../../core/tracking";
+import { proofEta } from "../../core/proof-eta";
 import { pressBuy } from "../../seller/offers";
 import { clearCartAfterOrder, markCartOffered, readCart } from "../../core/cart/cart";
 import { orderCard, productCard, type CardChannel, type OrderPay } from "../card";
@@ -37,11 +38,15 @@ async function orderPay(
     | { kind?: string | null; details?: string | null; receipt?: OrderPay["receipt"] }
     | null
     | undefined;
+  // «Чек получен — кто проверит» (171): только пока чек ждёт проверки.
+  const eta =
+    row?.receipt?.status === "waiting" ? await proofEta(db, botId) : { on: false, checker: null };
   return {
     kind: row?.kind ?? null,
     details: row?.details ?? null,
     receipt: row?.receipt ?? null,
     askReceipt: memory.askReceipt === true,
+    ...(eta.on ? { eta: { checker: eta.checker } } : {}),
     ...(link !== undefined ? { link } : {}),
   };
 }
