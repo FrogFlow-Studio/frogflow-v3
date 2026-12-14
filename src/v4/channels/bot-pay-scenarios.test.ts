@@ -1,3 +1,4 @@
+import { caseAction } from "../screens/actions";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TelegramApi, TgResult } from "@/channels/telegram/api";
@@ -424,6 +425,200 @@ describe("вещь со складом: последняя единица", () =
   });
 });
 
+describe("доставка по платной зоне + шлюз", () => {
+  let mug = "";
+  beforeAll(async () => {
+    mug = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor, physical) values ($1, 'Кружка', 'file', 300000, true) returning id",
+        [S],
+      )
+    ).rows[0]!.id;
+  });
+
+  const zoneShop = async (): Promise<CheckoutShop> => ({
+    ...(await shopOf()),
+    physical: true,
+    dates: [later],
+    zones: [
+      {
+        id: "far",
+        label: { ru: "Пригород", kk: "Қала маңы", en: "Suburbs", uz: "Shahar atrofi" },
+        feeMinor: 100000,
+        currency: "KZT",
+      },
+    ],
+  });
+
+  async function orderMug(chatId: string) {
+    const c = chat(await zoneShop(), chatId);
+    await c.tap({ kind: "start" });
+    await c.press(`open:${mug}`);
+    const offer = c.last().data.find((d) => d.startsWith("offer:"));
+    if (offer) await c.press(offer);
+    const steps = [
+      "lang:ru",
+      "country:KZ",
+      "pay:robokassa",
+      "get:delivery",
+      `date:${later}`,
+      "zone:far",
+    ];
+    for (let i = 0; i < 10 && !/№\d+/.test(c.last().text); i++) {
+      const next = steps.find((d) => c.last().data.includes(d));
+      if (next) await c.press(next);
+      else if (/адрес/i.test(c.last().text)) await c.tap({ kind: "text", text: "Абая 1" });
+      else if (/телефон/i.test(c.last().text))
+        await c.tap({ kind: "text", text: "8 701 000 00 00" });
+      else break;
+    }
+    const no = Number(c.last().text.match(/№(\d+)/)![1]);
+    return (
+      await pg.query<{
+        id: string;
+        total_minor: string;
+        delivery_minor: string;
+        fulfill_zone: string;
+      }>(
+        "select id, total_minor, delivery_minor, fulfill_zone from v4.orders where bot_id = $1 and no = $2",
+        [S, no],
+      )
+    ).rows[0]!;
+  }
+
+  it("плата зоны в сумме заказа; оплата без неё — заказ открыт, доплата закрывает", async () => {
+    const o = await orderMug("tg-z1");
+    expect(o.fulfill_zone).toBe("far");
+    expect(Number(o.delivery_minor)).toBe(100000);
+    expect(Number(o.total_minor)).toBe(400000);
+    expect(await pay(o.id, 300_000, "rk-z1a")).toBe("recorded");
+    expect(await status(o.id)).toBe("open");
+    expect(await pay(o.id, 100_000, "rk-z1b")).toBe("recorded");
+    expect(await status(o.id)).not.toBe("open");
+    const paid = await pg.query<{ s: string }>(
+      "select sum(amount_minor)::text s from v4.ledger where order_id = $1 and kind = 'payment'",
+      [o.id],
+    );
+    expect(Number(paid.rows[0]!.s)).toBe(400000);
+  });
+});
+
+describe("баллы + шлюз + возврат", () => {
+  beforeAll(async () => {
+    await pg.query(
+      "update v4.shops set points_earn_pct = 10, points_redeem_pct = 50 where bot_id = $1",
+      [S],
+    );
+  });
+  afterAll(async () => {
+    await pg.query(
+      "update v4.shops set points_earn_pct = 0, points_redeem_pct = 0 where bot_id = $1",
+      [S],
+    );
+  });
+
+  const balanceOf = async (buyerId: string) =>
+    Number(
+      (await pgliteV4(pg).call("points_balance", { p_bot_id: S, p_buyer_id: buyerId }))[0]
+        ?.points_balance,
+    );
+
+  it("списал баллы, оплатил остаток через Kaspi, полный возврат: деньги назад, начисленное снято, списанное вернулось", async () => {
+    const { c, id } = await order("tg-p1");
+    const buyer = (
+      await pg.query<{ buyer_id: string }>("select buyer_id from v4.orders where id = $1", [id])
+    ).rows[0]!.buyer_id;
+    await pg.query(
+      "insert into v4.points (bot_id, buyer_id, kind, delta, created_by) values ($1, $2, 'adjust', 3000, 'test')",
+      [S, buyer],
+    );
+    await c.tap({ kind: "refresh" });
+    expect(c.last().data).toContain("points");
+    await c.press("points");
+    const after = (
+      await pg.query<{ total_minor: string; points_used: number }>(
+        "select total_minor, points_used from v4.orders where id = $1",
+        [id],
+      )
+    ).rows[0]!;
+    expect(after.points_used).toBe(3000);
+    expect(Number(after.total_minor)).toBe(1_200_000);
+    expect(await balanceOf(buyer)).toBe(0);
+
+    const db = pgliteV4(pg, { botId: S });
+    expect(
+      await applyVerifiedGateway(db, S, "kaspi", {
+        event: "invoice.status_changed",
+        invoice: { status: "paid", id: "kp-p1", v4_order_id: id, amount: "12000" },
+      }),
+    ).toBe("recorded");
+    expect(await status(id)).toBe("fulfilled");
+    expect(await balanceOf(buyer)).toBe(1200);
+
+    expect(
+      await applyVerifiedGateway(db, S, "kaspi", {
+        event: "invoice.refunded",
+        invoice: { id: "kp-p1", v4_order_id: id, is_fully_refunded: true },
+      }),
+    ).toBe("refunded");
+    expect(await accessOf(id)).toEqual({ n: 1, live: 0 });
+    const book = await pg.query<{ kind: string; delta: number }>(
+      "select kind, delta from v4.points where order_id = $1 order by id",
+      [id],
+    );
+    expect(book.rows.map((r) => r.kind)).toEqual(
+      expect.arrayContaining(["redeem", "earn", "earn_reversal"]),
+    );
+    expect(await balanceOf(buyer)).toBe(3000);
+  });
+
+  it("промокод на одно использование: после полного возврата его снова можно ввести", async () => {
+    await pg.query(
+      "insert into v4.promo_codes (bot_id, code, kind, value, max_uses, created_by) values ($1, 'ONCE10', 'percent', 10, 1, 'test')",
+      [S],
+    );
+    const discount = async (orderId: string) =>
+      Number(
+        (
+          await pg.query<{ d: string }>(
+            "select promo_discount_minor::text d from v4.orders where id = $1",
+            [orderId],
+          )
+        ).rows[0]!.d,
+      );
+    const usePromo = async (c: Awaited<ReturnType<typeof order>>["c"]) => {
+      await c.press("promo");
+      await c.tap({ kind: "text", text: "ONCE10" });
+    };
+
+    const first = await order("tg-p2");
+    await usePromo(first.c);
+    expect(await discount(first.id)).toBe(150_000);
+
+    const second = await order("tg-p3");
+    await usePromo(second.c);
+    expect(await discount(second.id)).toBe(0);
+
+    const db = pgliteV4(pg, { botId: S });
+    expect(
+      await applyVerifiedGateway(db, S, "kaspi", {
+        event: "invoice.status_changed",
+        invoice: { status: "paid", id: "kp-p2", v4_order_id: first.id, amount: "13500" },
+      }),
+    ).toBe("recorded");
+    expect(
+      await applyVerifiedGateway(db, S, "kaspi", {
+        event: "invoice.refunded",
+        invoice: { id: "kp-p2", v4_order_id: first.id, is_fully_refunded: true },
+      }),
+    ).toBe("refunded");
+
+    const third = await order("tg-p4");
+    await usePromo(third.c);
+    expect(await discount(third.id)).toBe(150_000);
+  });
+});
+
 describe("Instagram + шлюз: материал в Direct", () => {
   function igChat(shop: CheckoutShop, chatId: string) {
     const seen: Seen[] = [];
@@ -523,5 +718,41 @@ describe("Instagram + шлюз: материал в Direct", () => {
       [S, buyer],
     );
     expect(cases.rows.length).toBeGreaterThanOrEqual(1);
+  });
+  it("окно закрыто: «Отправить снова» ждёт, пока покупатель напишет; потом одна ссылка и дело закрыто", async () => {
+    const id = await igOrder("ig-s3");
+    await pg.query(
+      "update v4.buyer_channels set last_inbound_at = now() - interval '2 days' where external_id = 'ig-s3'",
+    );
+    expect(await pay(id, 1_500_000, "rk-ig3")).toBe("recorded");
+    const dm: unknown[][] = [];
+    await runV4Cron("jobs", igDeps(dm));
+    const mine = () => dm.filter((a) => JSON.stringify(a).includes("conv-ig-s3"));
+    expect(mine()).toEqual([]);
+    const openCase = async () =>
+      (
+        await pg.query<{ id: string; status: string }>(
+          "select c.id, c.status from v4.cases c join v4.orders o on o.id = c.order_id where o.id = $1 and c.kind = 'delivery_failed'",
+          [id],
+        )
+      ).rows;
+    const [kase] = await openCase();
+    expect(kase!.status).toBe("open");
+
+    const seller = pgliteV4(pg, { botId: S });
+    const retry = () =>
+      caseAction(seller, { botId: S, caseId: kase!.id, action: "retry_delivery", by: "seller:t" });
+    expect(await retry()).toEqual({ ok: true, queued: true });
+    await runV4Cron("jobs", igDeps(dm));
+    expect(mine()).toEqual([]);
+    expect((await openCase()).map((c) => c.status)).toEqual(["open"]);
+
+    await pg.query(
+      "update v4.buyer_channels set last_inbound_at = now() where external_id = 'ig-s3'",
+    );
+    expect(await retry()).toEqual({ ok: true, queued: true });
+    await runV4Cron("jobs", igDeps(dm));
+    expect(mine()).toHaveLength(1);
+    expect((await openCase()).map((c) => c.status)).not.toContain("open");
   });
 });
