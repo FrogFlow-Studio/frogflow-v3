@@ -47,10 +47,21 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
   } catch {
     telegram = null; // Telegram-бот не подключён — пишем только в Zernio.
   }
+  // VIP-бот v3 (второй бот магазина): запасной для клуба — группа, где он админ,
+  // и участники, которые писали только ему. Токена нет — только основной бот.
+  let clubTelegram: V4Shop["clubTelegram"] = null;
+  if (t.settings.vip?.token_enc) {
+    try {
+      clubTelegram = telegramApi(ctx.secrets.vipToken(), env().TELEGRAM_API_BASE);
+    } catch {
+      clubTelegram = null;
+    }
+  }
   const locale = isLocale(st.admin_locale) ? st.admin_locale : (t.settings.default_locale ?? "ru");
   return {
     botId: t.id,
     telegram,
+    clubTelegram,
     zernio: {
       instagram: soleZernioAccount(t.settings.zernio, "instagram"),
       whatsapp: soleZernioAccount(t.settings.zernio, "whatsapp"),

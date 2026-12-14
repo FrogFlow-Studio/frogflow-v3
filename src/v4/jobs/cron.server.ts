@@ -60,6 +60,12 @@ export const isV4CronJob = (j: string): j is V4CronJob =>
 export type V4Shop = {
   botId: string;
   telegram: TelegramApi | null;
+  /**
+   * VIP-бот магазина (второй бот v3), если подключён. Запасной для клуба: группа,
+   * где он админ, и участники, которые писали только ему (основной бот получает
+   * 403). Остальное им не шлётся.
+   */
+  clubTelegram?: TelegramApi | null;
   /** Единственный аккаунт Zernio на площадке (если у покупателя свой не записан). */
   zernio: { instagram: string | null; whatsapp: string | null };
   /** Все действующие аккаунты площадки: пробуем по очереди, если единственного нет (5.11). */
@@ -573,6 +579,7 @@ export async function runV4Cron(
     const club = {
       db: deps.db,
       telegram: (botId: string) => shops.get(botId)?.telegram ?? null,
+      clubTelegram: (botId: string) => shops.get(botId)?.clubTelegram ?? null,
       now: deps.now,
     };
     const report = await runJobs(
@@ -653,7 +660,18 @@ export async function runV4Cron(
         return null;
       }
     }
-    const send = senderOf(shop, deps);
+    const main = senderOf(shop, deps);
+    // Клуб: участник мог писать только VIP-боту — основной точно не принят, шлём VIP-ботом.
+    const club =
+      addr.channel === "telegram" && n.kind.startsWith("club_") && shop.clubTelegram
+        ? v4BuyerSender({ telegram: shop.clubTelegram, zernioAccount: {} })
+        : null;
+    const send: typeof main = club
+      ? async (...a) => {
+          const first = await main(...a);
+          return first === "failed" ? club(...a) : first;
+        }
+      : main;
     return {
       lang: langOf(addr.language),
       send: (text, signal, buttons, photoUrl) =>

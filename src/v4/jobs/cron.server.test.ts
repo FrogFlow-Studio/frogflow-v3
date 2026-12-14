@@ -249,6 +249,49 @@ describe("крон v4", () => {
     expect(tg).toEqual([{ chat: "7007", text: expect.stringContaining("Клубқа") }]);
   });
 
+  it("клуб: основной бот покупателю точно не доставил (403) — VIP-ботом; прочее — нет", async () => {
+    const buyer = await paid(A, ["telegram", "7008", null]);
+    await pg.query(
+      "select v4.notify($1, 'buyer', 'now', 'club_renew_reminder', 'renew-vip', null, null, $2::jsonb)",
+      [A, JSON.stringify({ buyer_id: buyer, ends_at: "2026-12-01T00:00:00Z" })],
+    );
+    const main: Tg[] = [];
+    const vipSent: Tg[] = [];
+    const forbidden: TgResult = { ok: false, error_code: 403, description: "Forbidden" };
+    const withVip = (answer: TgResult): V4Shop => ({
+      ...shop(A, main, answer),
+      clubTelegram: shop(A, vipSent).telegram,
+    });
+    const r = await runV4Cron("notify-now", deps({ shops: async () => [withVip(forbidden)] }));
+    expect(r).toMatchObject({ sent: 1 });
+    expect(main.map((m) => m.chat)).toEqual(["7008"]);
+    expect(vipSent).toEqual([{ chat: "7008", text: expect.stringContaining("Клубқа") }]);
+
+    // 502 — могло дойти: второй бот не пробуем.
+    await pg.query(
+      "select v4.notify($1, 'buyer', 'now', 'club_renew_reminder', 'renew-vip2', null, null, $2::jsonb)",
+      [A, JSON.stringify({ buyer_id: buyer, ends_at: "2026-12-02T00:00:00Z" })],
+    );
+    main.length = 0;
+    vipSent.length = 0;
+    await runV4Cron(
+      "notify-now",
+      deps({ shops: async () => [withVip({ ok: false, error_code: 502 })] }),
+    );
+    expect(main).toHaveLength(1);
+    expect(vipSent).toHaveLength(0);
+
+    // Не клубное уведомление VIP-ботом не уходит.
+    await pg.query(
+      "select v4.notify($1, 'buyer', 'now', 'winback', 'wb-vip', null, null, $2::jsonb)",
+      [A, JSON.stringify({ buyer_id: buyer })],
+    );
+    main.length = 0;
+    vipSent.length = 0;
+    await runV4Cron("notify-now", deps({ shops: async () => [withVip(forbidden)] }));
+    expect(vipSent).toHaveLength(0);
+  });
+
   it("у покупателя нет канала — «не отправлено», без повтора", async () => {
     const b = (
       await pg.query<{ id: string }>(
