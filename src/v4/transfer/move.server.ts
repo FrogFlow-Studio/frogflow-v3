@@ -314,7 +314,13 @@ export async function carryBackToV3(v4: V4Db, botId: string, since: string): Pro
     ?.copy_to_public;
   if (!r || typeof r !== "object") throw serverFailure("v4.copy_to_public: пустой ответ");
   const o = r as Record<string, unknown>;
-  return { carried: counts(o.carried), check: counts(o.check) };
+  // Заказы «Все языки» (165) — отметка 'all' в v3, чтобы выдача v3 отдала все языки (173).
+  const all = num(
+    (await v4.call("copy_all_langs_to_public", { p_bot_id: botId }))[0]?.copy_all_langs_to_public,
+  );
+  const carried = counts(o.carried);
+  if (all > 0) carried.all_langs_orders = all;
+  return { carried, check: counts(o.check) };
 }
 
 function addCarried(a: CarriedBack, b: CarriedBack): CarriedBack {

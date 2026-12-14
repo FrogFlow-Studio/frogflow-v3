@@ -254,6 +254,21 @@ describe("откат с v4 переносит в v3 то, что v4 принял
     expect(vip.rows[0]!.days).toBe(35);
   });
 
+  it("заказ «Все языки» приходит в v3 с отметкой 'all'; повтор — ничего (173)", async () => {
+    await pg.query("update v4.orders set all_langs = true where id = $1", [a.id]);
+    const first = await carryBackToV3(pgliteV4(pg), BOT, since);
+    expect(first.carried.all_langs_orders).toBe(1);
+    const choice = await pg.query<{ c: string | null }>(
+      "select delivery_lang_choice c from public.orders where bot_id = $1 and admin_note = $2",
+      [BOT, `Заказ v4 №${a.no}`],
+    );
+    expect(choice.rows).toEqual([{ c: "all" }]);
+    expect(
+      (await carryBackToV3(pgliteV4(pg), BOT, since)).carried.all_langs_orders,
+    ).toBeUndefined();
+    await pg.query("update v4.orders set all_langs = false where id = $1", [a.id]);
+  });
+
   it("повтор ничего не задваивает: ни заказов, ни баллов", async () => {
     const again = await carryBackToV3(pgliteV4(pg), BOT, since);
     expect(again.carried).toMatchObject({ orders: 0, items: 0, points_buyers: 0, buyers: 0 });

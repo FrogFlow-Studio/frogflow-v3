@@ -27,7 +27,8 @@ describe("миграции v4", () => {
       // 107, 153, 160, 165 и 166 (перенос): public только читается — каждое упоминание стоит после from/join.
       // 159 (откат на v3): кроме чтения — только строки в названных таблицах v3 (вставка
       // и правка баланса баллов и срока VIP); схему public, удаление и прочее — нельзя.
-      const carry = f.startsWith("159-")
+      // 173 (откат, «Все языки»): только правка отметки заказа v3.
+      const carry = f.startsWith("159-") || f.startsWith("173-")
         ? sql.replace(
             /\b(insert\s+into|update)\s+public\.(bot_users|orders|order_items|order_counters|zernio_logs|vip_subscriptions)\b/gi,
             "$1 v3w.$2",
@@ -39,7 +40,8 @@ describe("миграции v4", () => {
         f.startsWith("159-") ||
         f.startsWith("160-") ||
         f.startsWith("165-") ||
-        f.startsWith("166-")
+        f.startsWith("166-") ||
+        f.startsWith("173-")
           ? carry.replace(/\b(from|join)\s+public\./gi, "$1 v3.")
           : sql;
       expect(reads, f).not.toMatch(/\bpublic\./i);
