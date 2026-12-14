@@ -37,6 +37,26 @@ describe("вторая опись переноса", () => {
     expect(lines.find((l) => l.area === "broadcasts")!.reason).toContain("очеред");
   });
 
+  it("участники VIP, писавшие только VIP-боту, — в проверку с числом", () => {
+    const snap: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [{ chatId: "-100", count: 172, notInMainBot: 167 }],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const vip = planShopCarry(snap).filter((l) => l.area === "vip");
+    expect(vip.map((l) => l.action)).toEqual(["carry", "check"]);
+    expect(vip[1]!.reason).toContain("167 из 172");
+    const all = planShopCarry({ ...snap, vip: [{ chatId: "-100", count: 5, notInMainBot: 0 }] });
+    expect(all.filter((l) => l.area === "vip").map((l) => l.action)).toEqual(["carry"]);
+  });
+
   it("склад и VIP переносятся один раз, заказы и рассылки только в отчёте", async () => {
     const saved = await saveProduct(svc(), {
       botId: A,

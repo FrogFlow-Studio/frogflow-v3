@@ -72,7 +72,11 @@ export type ShopSnapshot = {
   students: { buyerId: string; lessonId: string }[];
   /** Курсы v3 с уроками (course-carry.ts): уроки, потоки, пройденные уроки. */
   courses: CourseCarry[];
-  vip: { chatId: string; count: number }[];
+  /**
+   * Группа VIP v3 и число живых подписок. notInMainBot — сколько участников писали
+   * только VIP-боту: основной бот v4 не сможет им написать, пока они не напишут ему.
+   */
+  vip: { chatId: string; count: number; notInMainBot?: number }[];
   broadcasts: { id: string }[];
   /** delivery_zones v3 (включённые): v4 читает их из общих настроек (119, 141) — в отчёт для сверки цен. */
   deliveryZones: { name: string; price: number }[];
@@ -288,6 +292,14 @@ export function planShopCarry(s: ShopSnapshot, now = new Date()): CarryLine[] {
       s.vip.length > 1 ? "check" : "carry",
       vipReason,
     ),
+    ...s.vip
+      .filter((v) => (v.notInMainBot ?? 0) > 0)
+      .map((v) => ({
+        area: "vip" as const,
+        action: "check" as const,
+        item: v.chatId,
+        reason: `${v.notInMainBot} из ${v.count} участников VIP писали только VIP-боту: основной бот v4 не сможет прислать им напоминание о продлении и ссылку в группу, пока они не напишут ему`,
+      })),
     ...linesOf(
       "broadcasts",
       s.broadcasts.map((b) => b.id),
