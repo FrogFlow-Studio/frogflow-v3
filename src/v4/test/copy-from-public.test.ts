@@ -304,6 +304,57 @@ describe("copy_from_public", () => {
     await pg.query("update public.orders set delivery_lang_choice = null where id = 3");
   });
 
+  it("файлы вариантов v3 (variant_materials) — у варианта, по id или названию (166)", async () => {
+    await pg.query(
+      `insert into public.app_settings (bot_id, key, value) values
+        ($1, $2, $3), ($1, 'variant_materials:' || $4, 'не json'), ($5, $2, $3)`,
+      [
+        BOT,
+        `variant_materials:${P1}`,
+        JSON.stringify({
+          "5 КЛАСС ": { filePath: "kop/v5.pdf", fileName: "5 класс.pdf" },
+          [V1]: { filePath: "kop/v5-kk.pdf", fileName: null, language: "kk" },
+          "вариант удалён": { filePath: "kop/old.pdf" },
+          пусто: { filePath: " " },
+        }),
+        P2,
+        OTHER,
+      ],
+    );
+    const carry = async () =>
+      (
+        await pg.query<{ r: Record<string, number> }>(
+          "select v4.carry_variant_files_from_public($1) r",
+          [BOT],
+        )
+      ).rows[0]!.r;
+    // Как v3: у варианта один файл — по id; запись по названию лишняя.
+    expect(await carry()).toEqual({ copied: 1, unmatched: 2, bad: 1 });
+    expect(await carry()).toEqual({ copied: 0, unmatched: 2, bad: 1 });
+    const files = (
+      await pg.query<{ language: string | null; storage_path: string; file_name: string }>(
+        "select language, storage_path, file_name from v4.product_files where bot_id = $1 and product_id = $2 order by storage_path",
+        [BOT, V1],
+      )
+    ).rows;
+    expect(files).toEqual([
+      { language: "kk", storage_path: "kop/v5-kk.pdf", file_name: "kop/v5-kk.pdf" },
+    ]);
+    // Без записи по id файл находится по названию без учёта регистра.
+    await pg.query("delete from v4.product_files where bot_id = $1 and product_id = $2", [BOT, V1]);
+    await pg.query(
+      "update public.app_settings set value = (value::jsonb - $2)::text where bot_id = $1 and key = $3",
+      [BOT, V1, `variant_materials:${P1}`],
+    );
+    expect(await carry()).toEqual({ copied: 1, unmatched: 1, bad: 1 });
+    const byName = await pg.query<{ storage_path: string }>(
+      "select storage_path from v4.product_files where bot_id = $1 and product_id = $2",
+      [BOT, V1],
+    );
+    expect(byName.rows).toEqual([{ storage_path: "kop/v5.pdf" }]);
+    await pg.query("delete from public.app_settings where key like 'variant_materials:%'");
+  });
+
   it("чужой магазин и public не тронуты", async () => {
     expect(
       (await pg.query("select 1 from v4.buyers where bot_id = $1", [OTHER])).rows,

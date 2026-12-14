@@ -152,6 +152,15 @@ export async function prepareMove(
   const pointsSynced = num(
     (await d.v4.call("points_sync_from_public", { p_bot_id: botId }))[0]?.points_sync_from_public,
   );
+  // Файлы вариантов v3 (app_settings variant_materials, 166): у варианта свой файл,
+  // как в v3; запись без варианта — в «не перенесено». Повтор безопасен.
+  const variantRaw = (await d.v4.call("carry_variant_files_from_public", { p_bot_id: botId }))[0]
+    ?.carry_variant_files_from_public;
+  if (!variantRaw || typeof variantRaw !== "object")
+    throw serverFailure("v4.carry_variant_files_from_public: пустой ответ");
+  const variantFiles = counts(variantRaw);
+  const variantLost = (variantFiles.unmatched ?? 0) + (variantFiles.bad ?? 0);
+  if (variantLost > 0) notCopied.variant_files = variantLost;
   // Заказы v3 «Все языки» (165): их доступы в v4 открывают файлы на всех языках. Повтор безопасен.
   const allLangs = num(
     (await d.v4.call("carry_all_langs_from_public", { p_bot_id: botId }))[0]
@@ -226,7 +235,12 @@ export async function prepareMove(
     report: {
       blockers,
       ready,
-      copied: { ...counts(copy.copied), points_synced: pointsSynced, all_langs_access: allLangs },
+      copied: {
+        ...counts(copy.copied),
+        points_synced: pointsSynced,
+        all_langs_access: allLangs,
+        variant_files: variantFiles.copied ?? 0,
+      },
       notCopied,
       currency: typeof copy.currency === "string" ? copy.currency : null,
       seller: {
