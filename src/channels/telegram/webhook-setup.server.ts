@@ -4,7 +4,7 @@ import { telegramWebhookSecret, telegramWebhookUrl } from "./secret";
 import { tenantContext, patchTenantSettings } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import { storefrontBase } from "@/core/tenant/custom-domain";
-import { servedByV2, servedHere } from "@/core/tenant/directory";
+import { laneOf, servedByV2, servedHere } from "@/core/tenant/directory";
 import { botCommandsVersion, clearBotCommands, syncBotCommands } from "./commands";
 import { sellsNowOrShop } from "@/core/tenant/sells.server";
 import { COPY } from "./copy";
@@ -14,10 +14,13 @@ export const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query
 
 /**
  * Модуль courses: ещё chat_member — кто вступил в закрытый канал курса по
- * личной ссылке (Telegram шлёт его, только если попросить явно).
+ * личной ссылке (Telegram шлёт его, только если попросить явно). Магазин v4 —
+ * тоже: вход в закрытый чат клуба по чужой ссылке (v4, 170).
  */
 export function allowedUpdatesFor(tenant: Tenant): string[] {
-  return tenant.modules.courses ? [...ALLOWED_UPDATES, "chat_member"] : ALLOWED_UPDATES;
+  return tenant.modules.courses || laneOf(tenant.settings.served_by) === "v4"
+    ? [...ALLOWED_UPDATES, "chat_member"]
+    : ALLOWED_UPDATES;
 }
 
 export type WebhookState = { ok: boolean; url: string | null; pending: number; error?: string };

@@ -140,6 +140,17 @@ describe("Проверить бота", () => {
     });
   });
 
+  it("магазин v4 без школы тоже ждёт chat_member (вход в чат клуба)", async () => {
+    const t = make({ settings: { served_by: "v4", telegram: {} } });
+    good(t);
+    replies.getMyCommands = goodCommands(t);
+    const r = await checkBot(t);
+    expect(r.items.find((i) => i.key === "updates")).toMatchObject({
+      status: "fail",
+      params: { list: "chat_member" },
+    });
+  });
+
   it("мёртвый токен — остальное не проверяем", async () => {
     const t = make();
     replies = { getMe: { ok: false, error_code: 401, description: "Unauthorized" } };

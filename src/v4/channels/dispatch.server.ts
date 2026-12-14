@@ -1,7 +1,7 @@
 import type { ModuleKey } from "@/core/modules/registry";
 import { reportError } from "@/lib/errors";
 import { readCapped } from "@/lib/read-capped";
-import { telegramApi } from "@/channels/telegram/api";
+import { telegramApi, type TelegramApi } from "@/channels/telegram/api";
 import { serverFailure } from "@/lib/server-failure";
 import { env } from "@/config/env";
 import { serviceDb, tenantDb } from "@/core/db/client.server";
@@ -148,6 +148,12 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
     // продавца и хода покупателя, это не реплика.
     const stars = await starsUpdate(ctx, botId, update, api);
     if (stars) return stars;
+    // Вход в закрытый чат клуба (170): по чужой ссылке — исключить, продавцу сказать.
+    const joined = (update as { chat_member?: unknown }).chat_member;
+    if (joined) {
+      await guardV4ClubJoin(tenant, joined, "main");
+      return { kind: "silent" as const, reason: "club_join" };
+    }
     const photoId = (update as { message?: { photo?: { file_id?: string }[] } }).message?.photo?.at(
       -1,
     )?.file_id;
@@ -598,6 +604,31 @@ export async function queueV4Zernio(
  * без update_id и раньше молчал). Схема v4 не открыта — «v4 not connected» (вебхук
  * ответит 503).
  */
+/**
+ * Вход в чат клуба (170): решает и исключает основной бот и VIP-бот магазина —
+ * первым тот, кто получил обновление; второй — если первый точно не смог
+ * (не админ чата, club-chat.ts).
+ */
+export async function guardV4ClubJoin(tenant: Tenant, joined: unknown, via: "main" | "vip") {
+  const { tenantContext } = await import("@/core/tenant/resolve.server");
+  const ctx = tenantContext(tenant);
+  const bot = (token: () => string): TelegramApi | null => {
+    try {
+      return telegramApi(token(), env().TELEGRAM_API_BASE);
+    } catch {
+      return null;
+    }
+  };
+  const main = bot(() => ctx.secrets.telegramToken());
+  const vip =
+    tenant.modules.vip && tenant.settings.vip?.token_enc ? bot(() => ctx.secrets.vipToken()) : null;
+  const bots = (via === "vip" ? [vip, main] : [main, vip]).filter(
+    (b): b is TelegramApi => b !== null,
+  );
+  const { guardClubJoin } = await import("../jobs/club-join");
+  return guardClubJoin({ db: walletDb(), botId: tenant.id, bots }, joined as never);
+}
+
 export async function queueV4Telegram(
   tenant: Tenant,
   update: unknown,
