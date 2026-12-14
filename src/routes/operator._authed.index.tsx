@@ -1,10 +1,9 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { type FormEvent } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { listClientsFn } from "@/app/operator/clients.functions";
 import { isPaymentSoon, isProblem, lastError } from "@/app/operator/client-health";
 import { TodayTasks } from "@/app/operator/client/notes";
 import { supportInboxFn } from "@/app/operator/support.functions";
-import { Badge, Empty } from "@/app/ui";
+import { Empty } from "@/app/ui";
 import { operatorPlatformLabel } from "@/core/tenant/directory";
 
 export const Route = createFileRoute("/operator/_authed/")({
@@ -20,13 +19,6 @@ export const Route = createFileRoute("/operator/_authed/")({
 
 function OperatorOverview() {
   const { clients, inbox } = Route.useLoaderData();
-  const { pendingRequests } = Route.useRouteContext();
-  const navigate = useNavigate();
-  const find = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
-    void navigate({ to: "/operator/clients", search: { q: q || undefined } });
-  };
   const problems = clients.filter(isProblem);
   const paymentSoon = clients.filter(isPaymentSoon);
   const quiet = clients.filter((c) => c.pulse?.quiet && !isProblem(c));
@@ -38,89 +30,67 @@ function OperatorOverview() {
   const unread = clients.filter(
     (c) => c.statsUnread || c.debtUnread || (c.servedBy === "v2" && !c.pulse),
   );
+  const supportUnread = inbox ? inbox.rows.filter((r) => r.unread > 0).length : null;
   return (
-    <div className="operator-overview">
-      <div className="operator-hero">
+    <div>
+      <header className="operator-sheet-head">
         <div>
-          <h1>К работе</h1>
+          <h1>Сводка</h1>
+          <p>
+            Проблем {problems.length}. Оплата скоро {paymentSoon.length}. Непрочитанных в поддержке{" "}
+            {supportUnread ?? "—"}.
+          </p>
         </div>
         <Link to="/operator/clients/new" className="btn-primary">
           Подключить клиента
         </Link>
-      </div>
-      <form className="operator-home-search" onSubmit={find}>
-        <input className="input" name="q" aria-label="Найти магазин" placeholder="Найти магазин" />
-      </form>
-      <div className="operator-work-links">
-        <Link to="/operator/v4-attention">Стол</Link>
-        <Link to="/operator/clients" search={{ view: "problem" }}>
-          Проблемы <b>{problems.length}</b>
-        </Link>
-        <Link to="/operator/requests">
-          Заявки <b>{pendingRequests ?? "—"}</b>
-        </Link>
-        <Link to="/operator/support">
-          Поддержка <b>{inbox ? inbox.rows.filter((r) => r.unread > 0).length : "—"}</b>
-        </Link>
-        <Link to="/operator/renewals">
-          Оплата <b>{paymentSoon.length}</b>
-        </Link>
-      </div>
-      <div className="operator-overview-columns">
-        <section>
-          <div className="operator-section-heading">
-            <h2>Клиенты, которым нужна помощь</h2>
-            <Link to="/operator/clients">Все клиенты</Link>
-          </div>
-          {actionClients.length === 0 ? (
-            <Empty>Сейчас нет клиентов с известными проблемами или приближающейся оплатой.</Empty>
-          ) : (
-            <div className="operator-queue">
-              {actionClients.slice(0, 8).map((c) => {
-                const reason =
-                  lastError(c) ??
-                  (c.subscription.state === "overdue" || c.subscription.state === "grace_over"
-                    ? "Подписка просрочена"
-                    : null);
-                const kind = reason ? "danger" : c.pulse?.quiet ? "warn" : "neutral";
-                return (
-                  <Link
-                    key={c.id}
-                    to="/operator/clients/$botId"
-                    params={{ botId: c.id }}
-                    className="operator-queue-row"
-                  >
-                    <div className="operator-queue-main">
-                      <strong>{c.name}</strong>
-                      <span>
-                        {reason ??
-                          (c.pulse?.quiet
-                            ? "Заказы или активность продавца снизились"
-                            : `Подписка заканчивается через ${c.subscription.daysLeft ?? 0} дн.`)}
-                      </span>
-                    </div>
-                    <Badge>{operatorPlatformLabel(c.servedBy)}</Badge>
-                    <Badge tone={kind}>
-                      {reason ? "Сбой" : c.pulse?.quiet ? "Пульс" : "Оплата"}
-                    </Badge>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
-        <div className="operator-overview-aside">
-          <TodayTasks />
-          <section className="operator-health-summary">
-            <h2>Состояние данных</h2>
-            <p>
-              {unread.length === 0
-                ? "Данные клиентов доступны."
-                : `Данные ${unread.length} клиентов прочитаны не полностью.`}
-            </p>
-            <Link to="/operator/health">Проверить платформу</Link>
-          </section>
-        </div>
+      </header>
+      {actionClients.length === 0 ? (
+        <Empty>Сейчас нет клиентов с известными проблемами или приближающейся оплатой.</Empty>
+      ) : (
+        <table className="table operator-blotter">
+          <thead>
+            <tr>
+              <th>Магазин</th>
+              <th>Платформа</th>
+              <th>Почему здесь</th>
+            </tr>
+          </thead>
+          <tbody>
+            {actionClients.map((c) => {
+              const reason =
+                lastError(c) ??
+                (c.subscription.state === "overdue" || c.subscription.state === "grace_over"
+                  ? "Подписка просрочена"
+                  : null);
+              return (
+                <tr key={c.id}>
+                  <td>
+                    <Link to="/operator/clients/$botId" params={{ botId: c.id }}>
+                      {c.name}
+                    </Link>
+                  </td>
+                  <td>{operatorPlatformLabel(c.servedBy)}</td>
+                  <td>
+                    {reason ??
+                      (c.pulse?.quiet
+                        ? "Заказы или активность продавца снизились"
+                        : `Подписка заканчивается через ${c.subscription.daysLeft ?? 0} дн.`)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {unread.length > 0 ? (
+        <p className="mt-4 text-sm text-muted">
+          Данные {unread.length} клиентов прочитаны не полностью.{" "}
+          <Link to="/operator/health">Здоровье платформы</Link>
+        </p>
+      ) : null}
+      <div className="mt-8">
+        <TodayTasks />
       </div>
     </div>
   );

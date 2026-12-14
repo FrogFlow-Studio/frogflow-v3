@@ -158,52 +158,47 @@ function V4AttentionPage() {
             {view.screen.shops.length === 0 ? (
               <Empty>В v4 пока нет ни одного магазина.</Empty>
             ) : (
-              <div className="operator-shop-board">
-                {view.screen.shops.map((s) => {
-                  const check = view.checks[s.botId];
-                  const line =
-                    s.light === "red"
-                      ? `Что горит: ${name(s.botId)}`
-                      : s.light === "yellow"
-                        ? `${name(s.botId)}: жёлтый сигнал, это не «горит»`
-                        : `${name(s.botId)}: всё хорошо`;
-                  return (
-                    <article key={s.botId} className={`operator-shop-card is-${s.light}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <h2>{name(s.botId)}</h2>
-                        <Badge tone={TONE[s.light]}>{LIGHT_WORD[s.light]}</Badge>
-                      </div>
-                      <p className="text-sm">{line}</p>
-                      <dl>
-                        <div>
-                          <dt>Дела</dt>
-                          <dd>{s.openCases}</dd>
-                        </div>
-                        <div>
-                          <dt>Заказы, 2 дня</dt>
-                          <dd>{s.orders2d}</dd>
-                        </div>
-                        <div>
-                          <dt>ИИ</dt>
-                          <dd>${(s.aiRoomMicroUsd / 1_000_000).toFixed(2)}</dd>
-                        </div>
-                      </dl>
-                      {check ? (
-                        <p className="text-xs text-muted">
-                          {check.blockers.length === 0
-                            ? "Блокеров нет. Флаг отсюда не ставится."
-                            : preflightLine(check.blockers)}
-                          {check.warnings.length ? ` · ${check.warnings.join(", ")}` : ""}
-                          {" · "}
-                          расход ${(check.spentMicroUsd / 1_000_000).toFixed(2)}, оплаченных{" "}
-                          {check.ordersPaid}
-                        </p>
-                      ) : null}
-                      <Look botId={s.botId} />
-                    </article>
-                  );
-                })}
-              </div>
+              <table className="table operator-blotter">
+                <thead>
+                  <tr>
+                    <th>Магазин</th>
+                    <th>Свет</th>
+                    <th className="text-right">Дела</th>
+                    <th className="text-right">Заказы, 2 дня</th>
+                    <th className="text-right">ИИ</th>
+                    <th>Проверка</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.screen.shops.map((s) => {
+                    const check = view.checks[s.botId];
+                    return (
+                      <tr key={s.botId}>
+                        <td>{name(s.botId)}</td>
+                        <td>
+                          <Badge tone={TONE[s.light]}>{LIGHT_WORD[s.light]}</Badge>
+                        </td>
+                        <td className="text-right">{s.openCases}</td>
+                        <td className="text-right">{s.orders2d}</td>
+                        <td className="text-right">${(s.aiRoomMicroUsd / 1_000_000).toFixed(2)}</td>
+                        <td className="text-xs text-muted">
+                          {check
+                            ? `${
+                                check.blockers.length === 0
+                                  ? "Блокеров нет. Флаг отсюда не ставится."
+                                  : preflightLine(check.blockers)
+                              }${check.warnings.length ? ` · ${check.warnings.join(", ")}` : ""} · расход $${(check.spentMicroUsd / 1_000_000).toFixed(2)}, оплаченных ${check.ordersPaid}`
+                            : "—"}
+                        </td>
+                        <td>
+                          <Look botId={s.botId} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
           </section>
           <section>
@@ -213,27 +208,40 @@ function V4AttentionPage() {
             {view.screen.cases.length === 0 ? (
               <Empty>Дел нет.</Empty>
             ) : (
-              <div className="operator-case-list">
-                {view.screen.cases.map((c) => (
-                  <article key={c.id} className="operator-case-row">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={TONE[c.light]}>{LIGHT_WORD[c.light]}</Badge>
-                      <b>{name(c.botId)}</b>
-                      <span className="text-sm">{c.title}</span>
-                      {c.orderNo != null ? <span className="text-muted">№{c.orderNo}</span> : null}
-                      <span className="text-muted text-xs">с {fmt(c.openedAt)}</span>
-                    </div>
-                    <div className="operator-row-actions">
-                      <Link to="/operator/clients/$botId" params={{ botId: c.botId }}>
-                        {buttons.openShop}
-                      </Link>
-                      {isMoneyCase(c.kind) ? (
-                        <span className="text-muted text-xs">{MONEY_STAYS}</span>
-                      ) : null}
-                    </div>
-                  </article>
-                ))}
-              </div>
+              <table className="table operator-blotter">
+                <thead>
+                  <tr>
+                    <th>Свет</th>
+                    <th>Магазин</th>
+                    <th>Дело</th>
+                    <th>С</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.screen.cases.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <Badge tone={TONE[c.light]}>{LIGHT_WORD[c.light]}</Badge>
+                      </td>
+                      <td>{name(c.botId)}</td>
+                      <td>
+                        {c.title}
+                        {c.orderNo != null ? ` · №${c.orderNo}` : ""}
+                      </td>
+                      <td>{fmt(c.openedAt)}</td>
+                      <td>
+                        <Link to="/operator/clients/$botId" params={{ botId: c.botId }}>
+                          {buttons.openShop}
+                        </Link>
+                        {isMoneyCase(c.kind) ? (
+                          <span className="ml-2 text-xs text-muted">{MONEY_STAYS}</span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </section>
         </div>
