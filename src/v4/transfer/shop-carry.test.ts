@@ -37,6 +37,47 @@ describe("вторая опись переноса", () => {
     expect(lines.find((l) => l.area === "broadcasts")!.reason).toContain("очеред");
   });
 
+  it("группа клуба: VIP-бот подключён — ему и писать; ни один бот не админ — проверка", () => {
+    const base: ShopSnapshot = {
+      openOrders: [],
+      stock: [],
+      discounts: [],
+      promos: [],
+      students: [],
+      courses: [],
+      vip: [],
+      broadcasts: [],
+      cabinetFiles: [],
+      deliveryZones: [],
+    };
+    const lines = (v: ShopSnapshot["vip"][number]) =>
+      planShopCarry({ ...base, vip: [v] })
+        .filter((l) => l.area === "vip" && l.action === "check")
+        .map((l) => l.reason);
+    const withVip = lines({
+      chatId: "-100",
+      count: 10,
+      notInMainBot: 7,
+      admins: { main: "not_admin", vip: "admin" },
+    });
+    expect(withVip).toHaveLength(1);
+    expect(withVip[0]).toContain("пришлёт VIP-бот");
+    const noAdmin = lines({
+      chatId: "-100",
+      count: 10,
+      notInMainBot: 0,
+      admins: { main: "not_admin", vip: "not_admin" },
+    });
+    expect(noAdmin).toEqual([expect.stringContaining("Ни основной, ни VIP-бот не админ")]);
+    expect(
+      lines({ chatId: "-100", count: 1, admins: { main: "not_admin", vip: "none" } })[0],
+    ).toContain("Основной бот не админ");
+    expect(
+      lines({ chatId: "-100", count: 1, admins: { main: "unknown", vip: "not_admin" } })[0],
+    ).toContain("Не удалось спросить");
+    expect(lines({ chatId: "-100", count: 1, admins: { main: "admin", vip: "none" } })).toEqual([]);
+  });
+
   it("участники VIP, писавшие только VIP-боту, — в проверку с числом", () => {
     const snap: ShopSnapshot = {
       openOrders: [],

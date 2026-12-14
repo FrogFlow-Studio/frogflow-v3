@@ -7,7 +7,7 @@ import { applyTransfer } from "./apply";
 import { canCutOver, servedByAfter } from "./cutover";
 import { planTransfer } from "./plan";
 import { readV3Shop, readV3Snapshot } from "./read-v3.server";
-import { applyShopCarry } from "./shop-carry";
+import { applyShopCarry, type ClubBotAdmin } from "./shop-carry";
 import { reviewAskDays as reviewAskDaysOf } from "@/core/reviews/ask";
 import { fxRates } from "@/core/pricing/pricing";
 
@@ -62,6 +62,8 @@ type Deps = {
   now?: Date;
   /** Курсы валют (единиц за 1 USD) для товаров не в основной валюте; по умолчанию — витрины v3. */
   fx?: () => Promise<Record<string, number> | null>;
+  /** Кто из ботов админ группы клуба (VIP-группа v3); нет — не проверяем. */
+  clubAdmins?: (chatId: string) => Promise<{ main: ClubBotAdmin; vip: ClubBotAdmin | "none" }>;
 };
 
 const num = (v: unknown): number => {
@@ -172,6 +174,13 @@ export async function prepareMove(
   const seller = await applyTransfer(d.v4, botId, plan, { withBalance: false, by: d.by, now });
 
   const shop = await readV3Shop(d.ctx);
+  // Группа клуба (VIP v3): ссылки и исключение делает бот-админ группы (#390, 170).
+  const group = shop.vip.length === 1 ? shop.vip[0] : undefined;
+  if (group && d.clubAdmins)
+    group.admins = await d.clubAdmins(group.chatId).catch(() => ({
+      main: "unknown" as const,
+      vip: "unknown" as const,
+    }));
   // Знак на PDF v3 живёт в bots.settings.delivery, а не в app_settings (169).
   if (d.ctx.tenant.settings?.delivery?.pdf_watermark === true) shop.pdfWatermark = true;
   // Проценты баллов переносятся только магазину с модулем лояльности (121).
