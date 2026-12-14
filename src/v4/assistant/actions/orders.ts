@@ -310,6 +310,111 @@ export const ORDERS_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "cancel_order",
+    description:
+      "Отменить открытый заказ по номеру с причиной. Оплаченный заказ не отменяется: сначала refund_order. Товар и подарочный сертификат возвращаются сами. Покупателю ничего не пишется. Только после «Да».",
+    input: {
+      type: "object",
+      properties: {
+        no: { type: "integer", minimum: 1 },
+        reason: { type: "string", maxLength: 500 },
+      },
+      required: ["no", "reason"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const no = num(input.no);
+      const reason = str(input.reason);
+      if (!no || !reason) return { ok: false, reason: "bad_input" };
+      const order = await orderByNo(ctx, Math.trunc(no));
+      if (!order) return { ok: false, reason: "not_found" };
+      const { sellerCancelOrder } = await import("../../core/money/seller-actions");
+      const r = await sellerCancelOrder(ctx.db, {
+        botId: ctx.botId,
+        orderId: order.orderId,
+        reason,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok ? { ok: true, data: { cancelled: true } } : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "record_payment",
+    description:
+      "Записать оплату заказа вручную (наличные, перевод мимо бота) в валюте заказа, в минорных единицах. Не больше, чем осталось оплатить; отменённый заказ не принимает. Покупателю ничего не пишется. Только после «Да».",
+    input: {
+      type: "object",
+      properties: {
+        no: { type: "integer", minimum: 1 },
+        amount_minor: { type: "integer", minimum: 1 },
+        note: { type: "string", maxLength: 500 },
+      },
+      required: ["no", "amount_minor"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const no = num(input.no);
+      const amount = num(input.amount_minor);
+      if (!no || amount === null || !Number.isSafeInteger(amount))
+        return { ok: false, reason: "bad_input" };
+      const order = await orderByNo(ctx, Math.trunc(no));
+      if (!order) return { ok: false, reason: "not_found" };
+      const { sellerRecordPayment } = await import("../../core/money/seller-actions");
+      const note = str(input.note);
+      const r = await sellerRecordPayment(ctx.db, {
+        botId: ctx.botId,
+        orderId: order.orderId,
+        amountMinor: amount,
+        key: crypto.randomUUID(),
+        by: `assistant:${ctx.actor}`,
+        ...(note ? { note } : {}),
+      });
+      return r.ok ? { ok: true, data: r.value } : { ok: false, reason: r.code };
+    },
+  },
+  {
+    name: "refund_order",
+    description:
+      "Записать возврат денег по заказу (в минорных единицах, не больше оплаченного) с причиной. Деньги покупателю продавец возвращает сам: это только запись. При полном возврате баллы, промокод и сертификат возвращаются; restock: true — товар заказа на склад (один раз). Покупателю ничего не пишется. Только после «Да».",
+    input: {
+      type: "object",
+      properties: {
+        no: { type: "integer", minimum: 1 },
+        amount_minor: { type: "integer", minimum: 1 },
+        reason: { type: "string", maxLength: 500 },
+        restock: { type: "boolean" },
+      },
+      required: ["no", "amount_minor", "reason"],
+    },
+    minRole: "manager",
+    write: true,
+    confirm: true,
+    run: async (ctx, input) => {
+      const no = num(input.no);
+      const amount = num(input.amount_minor);
+      const reason = str(input.reason);
+      if (!no || amount === null || !Number.isSafeInteger(amount) || !reason)
+        return { ok: false, reason: "bad_input" };
+      const order = await orderByNo(ctx, Math.trunc(no));
+      if (!order) return { ok: false, reason: "not_found" };
+      const { sellerRefund } = await import("../../core/money/seller-actions");
+      const r = await sellerRefund(ctx.db, {
+        botId: ctx.botId,
+        orderId: order.orderId,
+        amountMinor: amount,
+        reason,
+        key: crypto.randomUUID(),
+        restock: input.restock === true,
+        by: `assistant:${ctx.actor}`,
+      });
+      return r.ok ? { ok: true, data: r.value } : { ok: false, reason: r.code };
+    },
+  },
+  {
     name: "search_shop",
     description:
       "Поиск по магазину одной строкой: заказ по номеру («123» или «#123»), заказы по имени покупателя, товары по названию, покупатели по имени или контакту (телефон, @ник). До 5 каждого вида и флаг «есть ещё».",

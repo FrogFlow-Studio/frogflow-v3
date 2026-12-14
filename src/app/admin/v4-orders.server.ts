@@ -9,6 +9,14 @@ import {
 } from "@/v4/core/platform";
 import { shopReady } from "@/v4/screens/actions";
 import { v4DbOf } from "@/v4/core/db";
+import {
+  sellerCancelOrder,
+  sellerRecordPayment,
+  sellerRefund,
+  type ManualPayment,
+  type ManualRefund,
+  type SellerOrderOutcome,
+} from "@/v4/core/money/seller-actions";
 
 /**
  * Экран «Заказы» v4: все заказы магазина постранично (045) с фильтром и поиском по
@@ -61,4 +69,42 @@ export function redactV4Orders(view: V4OrdersView): V4OrdersView {
         rows: view.rows.map((r) => ({ ...r, buyerName: null, tracking: null, delivery: null })),
       }
     : view;
+}
+
+/**
+ * Действия продавца по заказу из «Заказы (v4)» (162): отмена, оплата вручную,
+ * возврат. Магазин не на v4 — «нет заказа», как у шага выдачи.
+ */
+export async function cancelV4Order(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { orderId: string; reason: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<SellerOrderOutcome> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
+  return sellerCancelOrder(db, { botId: ctx.tenant.id, ...input });
+}
+
+export async function payV4Order(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: { orderId: string; amountMinor: number; key: string; note?: string; by: string },
+  db: V4Db = v4DbOf(ctx),
+): Promise<SellerOrderOutcome<ManualPayment>> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
+  return sellerRecordPayment(db, { botId: ctx.tenant.id, ...input });
+}
+
+export async function refundV4Order(
+  ctx: Pick<TenantContext, "db" | "tenant">,
+  input: {
+    orderId: string;
+    amountMinor: number;
+    reason: string;
+    key: string;
+    restock: boolean;
+    by: string;
+  },
+  db: V4Db = v4DbOf(ctx),
+): Promise<SellerOrderOutcome<ManualRefund>> {
+  if (!(await shopReady(db, ctx.tenant.id))) return { ok: false, code: "order_not_found" };
+  return sellerRefund(db, { botId: ctx.tenant.id, ...input });
 }

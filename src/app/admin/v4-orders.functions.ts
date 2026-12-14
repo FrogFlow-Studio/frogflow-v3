@@ -28,3 +28,54 @@ export const v4OrdersFn = createServerFn({ method: "GET" })
     const view = await loadV4Orders(ctx, data);
     return accountant ? redactV4Orders(view) : view;
   });
+
+const orderId = z.string().uuid();
+const clickKey = z.string().min(8).max(64);
+const amountMinor = z.number().int().positive().max(1e13);
+
+/** Отменить неоплаченный заказ v4 с причиной (менеджер и выше, как в v3). */
+export const v4CancelOrderFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ orderId, reason: z.string().min(1).max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { cancelV4Order } = await import("./v4-orders.server");
+    return cancelV4Order(ctx, { ...data, by });
+  });
+
+/** Принять оплату вручную (наличные, перевод мимо бота) — запись в книге v4. */
+export const v4PayOrderFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({ orderId, amountMinor, key: clickKey, note: z.string().max(500).optional() })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { payV4Order } = await import("./v4-orders.server");
+    return payV4Order(ctx, { ...data, by });
+  });
+
+/** Возврат по заказу v4: запись в книге и, по выбору, товар на склад. Деньги продавец возвращает сам. */
+export const v4RefundOrderFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        orderId,
+        amountMinor,
+        reason: z.string().min(1).max(500),
+        key: clickKey,
+        restock: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const guards = await import("@/app/auth/guards.server");
+    const ctx = await guards.requireAdminRole("manager", { v4: true });
+    const by = await guards.adminActor({ v4: true });
+    const { refundV4Order } = await import("./v4-orders.server");
+    return refundV4Order(ctx, { ...data, by });
+  });

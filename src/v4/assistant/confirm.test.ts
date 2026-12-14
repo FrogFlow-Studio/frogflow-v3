@@ -75,17 +75,21 @@ describe("подтверждение «Да»", () => {
     for (const t of ["да, но позже", "давай", "нет", "ok", ""]) expect(isYes(t)).toBe(false);
   });
 
-  it("6 случаев помечены; читать реквизиты может наблюдатель, менять — нет", () => {
+  it("9 случаев помечены; читать реквизиты может наблюдатель, менять — нет", () => {
     const confirm = ASSISTANT_ACTIONS.filter((a) => a.confirm).map((a) => a.name);
     // Рассылка многим: broadcast, announce_limited_offer («Позвать покупателей», 144) и
     // remind_unpaid (напоминание об оплате всем неоплаченным).
     // Удаление: forget_buyer (обезличить покупателя, не откатывается). Реквизиты: save_payment_method.
-    // Деньги заказа: redeem_gift (сумма заказа уменьшается, не откатывается; 21.1).
+    // Деньги заказа: redeem_gift (сумма заказа уменьшается, не откатывается; 21.1),
+    // cancel_order, record_payment и refund_order (отмена, ручная оплата, возврат; 162).
     expect(confirm.sort()).toEqual([
       "announce_limited_offer",
       "broadcast",
+      "cancel_order",
       "forget_buyer",
+      "record_payment",
       "redeem_gift",
+      "refund_order",
       "remind_unpaid",
       "save_payment_method",
     ]);

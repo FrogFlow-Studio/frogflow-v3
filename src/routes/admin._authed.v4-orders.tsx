@@ -12,6 +12,7 @@ import type { V4OrderRow } from "@/app/admin/v4-orders.server";
 import { v4AdvanceFn, v4BulkAdvanceFn } from "@/app/admin/v4-today.functions";
 import { V4CourierForm, V4PackPhotoForm, V4TrackForm } from "@/app/admin/v4-track-form";
 import { V4DocsForm } from "@/app/admin/v4-docs-form";
+import { V4OrderMoneyForm } from "@/app/admin/v4-order-money-form";
 import { intlLocale } from "@/app/i18n/admin";
 import { Card, Empty, PageTitle, useAction } from "@/app/ui";
 import { canEdit } from "@/core/auth/roles";
@@ -531,6 +532,15 @@ function OrderLine({
       ) : null}
       {open && canEdit(shop.role) && shop.modules.courier ? (
         <V4CourierForm orderId={order.orderId} lang={shop.locale} />
+      ) : null}
+      {canEdit(shop.role) && (open || order.paidMinor > 0) ? (
+        <V4OrderMoneyForm
+          orderId={order.orderId}
+          lang={shop.locale}
+          open={open}
+          paidMinor={order.paidMinor}
+          dueMinor={order.dueMinor}
+        />
       ) : null}
       {order.status !== "cancelled" && order.status !== "expired" ? (
         <V4DocsForm orderId={order.orderId} lang={shop.locale} canEdit={shop.role !== "viewer"} />
