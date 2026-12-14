@@ -261,11 +261,15 @@ describe("крон v4", () => {
     const withVip = (answer: TgResult): V4Shop => ({
       ...shop(A, main, answer),
       clubTelegram: shop(A, vipSent).telegram,
+      mainBot: "shop_main_bot",
     });
     const r = await runV4Cron("notify-now", deps({ shops: async () => [withVip(forbidden)] }));
     expect(r).toMatchObject({ sent: 1 });
     expect(main.map((m) => m.chat)).toEqual(["7008"]);
     expect(vipSent).toEqual([{ chat: "7008", text: expect.stringContaining("Клубқа") }]);
+    // VIP-бот в v4 не продаёт: в его сообщении — ссылка в основной бот.
+    expect(vipSent[0]!.text).toContain("https://t.me/shop_main_bot?start=src_vip");
+    expect(main[0]!.text).not.toContain("t.me/");
 
     // 502 — могло дойти: второй бот не пробуем.
     await pg.query(

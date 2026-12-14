@@ -62,6 +62,7 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
     botId: t.id,
     telegram,
     clubTelegram,
+    mainBot: t.settings.telegram?.username ?? null,
     zernio: {
       instagram: soleZernioAccount(t.settings.zernio, "instagram"),
       whatsapp: soleZernioAccount(t.settings.zernio, "whatsapp"),
