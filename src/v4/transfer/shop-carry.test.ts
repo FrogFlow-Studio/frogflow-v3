@@ -583,6 +583,20 @@ describe("дни напоминаний VIP v3 → клубы (164)", () => {
     expect(await note()).toBe("Повтор — платно.\n\nСпасибо!");
   });
 
+  it("знак на PDF v3 (delivery.pdf_watermark) переносится (169)", async () => {
+    const on = async () =>
+      (
+        await pg.query<{ v: boolean }>("select pdf_watermark v from v4.shops where bot_id = $1", [
+          A,
+        ])
+      ).rows[0]!.v;
+    expect(await on()).toBe(false);
+    await applyShopCarry(svc(), A, empty());
+    expect(await on()).toBe(false);
+    await applyShopCarry(svc(), A, { ...empty(), pdfWatermark: true });
+    expect(await on()).toBe(true);
+  });
+
   it("ссылка «Связаться» v3 (admin_contact_link) переносится; длинная — в проверку (167)", async () => {
     const link = async () =>
       (

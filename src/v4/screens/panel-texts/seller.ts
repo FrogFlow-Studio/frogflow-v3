@@ -117,6 +117,24 @@ export const SELLER = {
     en: "For example: The seller replies from 9:00 to 21:00 Almaty time.",
     uz: "Masalan: Sotuvchi Olmaota vaqti bilan 9:00 dan 21:00 gacha javob beradi.",
   },
+  wmTitle: {
+    ru: "Водяной знак на PDF",
+    kk: "PDF-тегі су таңбасы",
+    en: "PDF watermark",
+    uz: "PDF'dagi suv belgisi",
+  },
+  wmHint: {
+    ru: "Покупатель скачивает из кабинета копию PDF, где на каждой странице его имя латиницей и номер заказа. Это отпугивает от перепродажи. Другие файлы не меняются.",
+    kk: "Сатып алушы кабинеттен әр бетінде латынша аты мен тапсырыс нөмірі бар PDF көшірмесін жүктейді. Бұл қайта сатудан тежейді. Басқа файлдар өзгермейді.",
+    en: "The buyer downloads a copy of the PDF from the cabinet with their name in Latin letters and the order number on every page. This discourages reselling. Other files stay as they are.",
+    uz: "Xaridor kabinetdan har bir sahifasida lotincha ismi va buyurtma raqami bo'lgan PDF nusxasini yuklab oladi. Bu qayta sotishdan to'xtatadi. Boshqa fayllar o'zgarmaydi.",
+  },
+  wmOn: {
+    ru: "Ставить знак на PDF",
+    kk: "PDF-ке таңба қою",
+    en: "Watermark PDFs",
+    uz: "PDF'ga belgi qo'yish",
+  },
   noteTitle: {
     ru: "Приписка к выдаче",
     kk: "Беруге қосымша жазба",

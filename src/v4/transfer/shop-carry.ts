@@ -6,6 +6,7 @@ import { setClubWarnDays, type ClubWarnDays } from "../core/club-warn";
 import { setAllLangsOffer } from "../core/all-langs";
 import { setContactLink } from "../core/contact-link";
 import { setDeliveryNote } from "../core/delivery-note";
+import { setPdfWatermark } from "../core/pdf-watermark";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
 import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
@@ -111,6 +112,8 @@ export type ShopSnapshot = {
   contactLink?: string;
   /** v3 delivery_email_note → приписка к выдаче в Instagram и WhatsApp (168). */
   deliveryNote?: string;
+  /** v3 bots.settings.delivery.pdf_watermark → знак на PDF в кабинете (169). */
+  pdfWatermark?: boolean;
   /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
@@ -461,6 +464,10 @@ export async function applyShopCarry(
         item: "all_langs",
         reason: "предложение «Все языки ×N» не включено — проверьте настройку товаров",
       });
+  }
+  if (s.pdfWatermark === true) {
+    await setPdfWatermark(db, { botId, on: true });
+    carried += 1;
   }
   if (s.deliveryNote) {
     if (await setDeliveryNote(db, { botId, note: s.deliveryNote })) carried += 1;

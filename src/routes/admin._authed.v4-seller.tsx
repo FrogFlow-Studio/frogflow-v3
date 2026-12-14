@@ -7,6 +7,7 @@ import {
 } from "@/app/admin/v4-seller.functions";
 import { v4ContactLinkFn, v4SetContactLinkFn } from "@/app/admin/v4-contact.functions";
 import { v4DeliveryNoteFn, v4SetDeliveryNoteFn } from "@/app/admin/v4-delivery-note.functions";
+import { v4PdfWatermarkFn, v4SetPdfWatermarkFn } from "@/app/admin/v4-pdf-watermark.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
@@ -66,6 +67,7 @@ function V4SellerPage() {
           {view.quiet && shop.modules.notify_in_bot ? <QuietForm quiet={view.quiet} /> : null}
           <ContactForm />
           <DeliveryNoteForm />
+          <WatermarkForm />
           <SellerForm settings={view.settings} />
         </>
       )}
@@ -176,6 +178,47 @@ function SellerForm({ settings }: { settings: SellerSettings }) {
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** Водяной знак на PDF в кабинете (169), как v3 delivery.pdf_watermark. */
+function WatermarkForm() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const canWrite = roleAllows(shop.role, "manager");
+  const [on, setOn] = useState<boolean | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4PdfWatermarkFn().then((r) => {
+      if (live) setOn(r.on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const save = useAction(async (next: boolean) => {
+    const r = await v4SetPdfWatermarkFn({ data: { on: next } });
+    setOn(r.on);
+    setSaid(t("saved"));
+  });
+  return (
+    <Card title={t("wmTitle")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("wmHint")}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={on === true}
+            disabled={!canWrite || on === null || save.busy}
+            onChange={(e) => void save.run(e.target.checked).catch(() => {})}
+          />
+          {t("wmOn")}
+        </label>
+        {said ? <div className="text-sm">{said}</div> : null}
+        <ErrorBox error={save.error} />
+      </div>
+    </Card>
+  );
+}
 
 /** Приписка к сообщению о выдаче (168), как v3 delivery_email_note. */
 function DeliveryNoteForm() {

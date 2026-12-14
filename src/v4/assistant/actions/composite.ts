@@ -312,6 +312,43 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "pdf_watermark",
+    description:
+      "Включён ли водяной знак на PDF: в кабинете покупатель скачивает копию с его именем и номером заказа на каждой странице.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { pdfWatermark } = await import("../../core/pdf-watermark");
+      return { ok: true, data: { on: await pdfWatermark(ctx.db, ctx.botId) } };
+    },
+  },
+  {
+    name: "set_pdf_watermark",
+    description:
+      "Включить или выключить водяной знак на PDF (имя покупателя латиницей и номер заказа на каждой странице). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: { on: { type: "boolean" } },
+      required: ["on"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (typeof input.on !== "boolean") return { ok: false, reason: "bad_input" };
+      const { pdfWatermark, setPdfWatermark } = await import("../../core/pdf-watermark");
+      const before = await pdfWatermark(ctx.db, ctx.botId);
+      const on = await setPdfWatermark(ctx.db, { botId: ctx.botId, on: input.on });
+      return { ok: true, data: { on }, before };
+    },
+    undo: async (ctx, e) => {
+      if (typeof e.before !== "boolean") return false;
+      const { setPdfWatermark } = await import("../../core/pdf-watermark");
+      await setPdfWatermark(ctx.db, { botId: ctx.botId, on: e.before });
+      return true;
+    },
+  },
+  {
     name: "contact_link",
     description:
       "Ссылка «связаться с продавцом» (@ник, t.me, сайт или телефон): бот показывает её покупателю после «Позвать человека», если модуль «Поддержка» выключен. null — ссылки нет.",

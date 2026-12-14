@@ -83,6 +83,68 @@ afterAll(async () => {
 });
 
 describe("кабинет покупателя", () => {
+  it("знак на PDF (169): у магазина со знаком — копия с именем и номером заказа; выключен — исходный файл", async () => {
+    const book = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor) values ($1, 'Пособие', 'file', 1000) returning id",
+        [A],
+      )
+    ).rows[0]!.id;
+    const files = await pg.query<{ id: string; file_name: string }>(
+      `insert into v4.product_files (bot_id, product_id, language, storage_path, file_name, sort) values
+         ($1, $2, 'ru', $3, 'Пособие.pdf', 1), ($1, $2, 'ru', $4, 'Аудио.mp3', 2)
+       returning id, file_name`,
+      [A, book, `${A}/book.pdf`, `${A}/audio.mp3`],
+    );
+    const pdf = files.rows.find((r) => r.file_name.endsWith(".pdf"))!.id;
+    const mp3 = files.rows.find((r) => r.file_name.endsWith(".mp3"))!.id;
+    const b = await buyer("ru");
+    await pg.query("update v4.buyers set name = 'Айгерим' where id = $1", [b]);
+    await pg.query(
+      "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, 'telegram', '777', $2)",
+      [A, b],
+    );
+    await buy(b, book);
+    const no = (await pg.query<{ no: string }>("select no from v4.orders where buyer_id = $1", [b]))
+      .rows[0]!.no;
+    const { token } = await issueCabinetLink(svc(), A, b);
+    const stamps: Array<{ key: string; path: string; line: string }> = [];
+    const stamp = async (key: string, path: string, line: string) => {
+      stamps.push({ key, path, line });
+      return key;
+    };
+    // Знак выключен: исходный файл, копия не делается.
+    const plain = await cabinetFileResponse(A, token, pdf, svc(), signed, stamp);
+    expect(plain.headers.get("location")).toContain(`${A}/book.pdf`);
+    expect(stamps).toEqual([]);
+
+    await pg.query("select v4.set_pdf_watermark($1, true)", [A]);
+    const marked = await cabinetFileResponse(A, token, pdf, svc(), signed, stamp);
+    expect(marked.status).toBe(302);
+    expect(stamps).toHaveLength(1);
+    expect(stamps[0]!.path).toBe(`${A}/book.pdf`);
+    expect(stamps[0]!.line).toBe(`Aygerim · ID 777 · #${no}`);
+    expect(stamps[0]!.key).toMatch(new RegExp(`^${A}/wm/${no}-[0-9a-f]{16}\\.pdf$`));
+    expect(marked.headers.get("location")).toContain(stamps[0]!.key);
+    // Не PDF — без знака.
+    const audio = await cabinetFileResponse(A, token, mp3, svc(), signed, stamp);
+    expect(audio.headers.get("location")).toContain(`${A}/audio.mp3`);
+    expect(stamps).toHaveLength(1);
+    // Знак не получился — покупатель всё равно получает файл.
+    const failed = await cabinetFileResponse(A, token, pdf, svc(), signed, async () => {
+      throw new Error("storage down");
+    });
+    expect(failed.status).toBe(302);
+    expect(failed.headers.get("location")).toContain(`${A}/book.pdf`);
+    // Чужая ссылка не узнаёт ни файла, ни покупателя.
+    const stranger = await issueCabinetLink(svc(), A, await buyer("ru"));
+    expect((await cabinetFileResponse(A, stranger.token, pdf, svc(), signed, stamp)).status).toBe(
+      404,
+    );
+    expect(stamps).toHaveLength(1);
+    await pg.query("select v4.set_pdf_watermark($1, false)", [A]);
+  });
+
   it("вариант без своих файлов показывает файлы основного товара на языке покупателя", async () => {
     const b = await buyer("kk");
     await buy(b, grade5);

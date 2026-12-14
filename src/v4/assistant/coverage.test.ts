@@ -118,6 +118,8 @@ const COVERED: Record<string, string> = {
   v4SetContactLinkFn: "set_contact_link",
   v4DeliveryNoteFn: "delivery_note",
   v4SetDeliveryNoteFn: "set_delivery_note",
+  v4PdfWatermarkFn: "pdf_watermark",
+  v4SetPdfWatermarkFn: "set_pdf_watermark",
   v4WinbackFn: "get_winback",
   v4SaveWinbackFn: "set_winback",
   v4BirthdayFn: "get_birthday",
