@@ -6,6 +6,7 @@ import type { RobokassaConfig } from "@/core/payments/robokassa";
 import { todayInTz } from "@/core/fulfillment/pure";
 import type { Tenant } from "@/core/tenant/types";
 import { decideReceipt, expireOrders } from "../core/money/money";
+import { setProofEta } from "../core/proof-eta";
 import { moveStock } from "../core/platform";
 import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
 import { caseAction } from "../screens/actions";
@@ -997,6 +998,34 @@ describe("перевод с чеком и отмена покупателем", 
     await o.press("cancel");
     expect(await status(o.id)).toBe("cancelled");
     expect(await accessOf(o.id)).toEqual({ n: 0, live: 0 });
+  });
+
+  it("«чек получен — кто проверит» (171): после фото чека — имя проверяющего вместо общего текста", async () => {
+    const o = await transferOrder("tg-r4");
+    await o.sendPhoto(new Uint8Array([5, 5, 5, 5]));
+    expect(o.last().text).toContain("Чек у продавца на проверке");
+    expect(await setProofEta(seller(), { botId: S, on: true, checker: "Менеджер  Айгерим" })).toBe(
+      true,
+    );
+    await o.tap({ kind: "refresh" });
+    expect(o.last().text).toContain("✅ Чек получен. Менеджер Айгерим проверит его");
+    expect(o.last().text).not.toContain("Чек у продавца на проверке");
+    expect(await setProofEta(seller(), { botId: S, on: true, checker: "<b>" })).toBe(false);
+    expect(await setProofEta(seller(), { botId: S, on: true, checker: null })).toBe(true);
+    await o.tap({ kind: "refresh" });
+    expect(o.last().text).toContain("✅ Чек получен. Продавец проверит его");
+    // Чек принят — текста о проверке нет.
+    const [r] = await receipts(o.id);
+    await decideReceipt(seller(), {
+      botId: S,
+      receiptId: r!.id,
+      accept: true,
+      amountMinor: 1_500_000,
+      by: "seller",
+    });
+    await o.tap({ kind: "refresh" });
+    expect(o.last().text).not.toContain("Чек получен");
+    expect(await setProofEta(seller(), { botId: S, on: false, checker: null })).toBe(true);
   });
 
   it("отмена с чеком на проверке не проходит; после оплаты кнопки отмены нет", async () => {

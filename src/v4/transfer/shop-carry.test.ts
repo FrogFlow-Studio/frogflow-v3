@@ -638,6 +638,27 @@ describe("дни напоминаний VIP v3 → клубы (164)", () => {
     expect(await on()).toBe(true);
   });
 
+  it("«чек получен — кто проверит» v3 (proof_eta, proof_checker) переносится (171)", async () => {
+    const eta = async () =>
+      (
+        await pg.query<{ eta: boolean; who: string | null }>(
+          "select proof_eta eta, proof_checker who from v4.shops where bot_id = $1",
+          [A],
+        )
+      ).rows[0]!;
+    await applyShopCarry(svc(), A, empty());
+    expect(await eta()).toEqual({ eta: false, who: null });
+    const r = await applyShopCarry(svc(), A, { ...empty(), proofEta: { checker: "Айс" } });
+    expect(await eta()).toEqual({ eta: true, who: "Айс" });
+    expect(r.checks.filter((c) => c.item === "proof_eta")).toEqual([]);
+    const long = await applyShopCarry(svc(), A, {
+      ...empty(),
+      proofEta: { checker: "x".repeat(41) },
+    });
+    expect(await eta()).toEqual({ eta: true, who: null });
+    expect(long.checks.filter((c) => c.item === "proof_eta")).toHaveLength(1);
+  });
+
   it("ссылка «Связаться» v3 (admin_contact_link) переносится; длинная — в проверку (167)", async () => {
     const link = async () =>
       (

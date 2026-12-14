@@ -118,6 +118,19 @@ export const CARD_TEXTS = {
     en: "The seller is checking your receipt. We'll write as soon as they decide.",
     uz: "Chek sotuvchida tekshirilmoqda. Qaror chiqishi bilan yozamiz.",
   } satisfies L,
+  /** «Чек получен — кто проверит» (171), как v3 delivery.proof_eta; {who} — имя или «Продавец». */
+  PROOF_ETA: {
+    ru: "✅ Чек получен. {who} проверит его и подтвердит заказ. Как только чек проверят, бот сразу напишет сюда — ничего больше делать не нужно.",
+    kk: "✅ Чек алынды. {who} оны тексеріп, тапсырысты растайды. Чек тексерілісімен бот осында бірден жазады — басқа ештеңе істеудің қажеті жоқ.",
+    en: "✅ Receipt received. {who} will check it and confirm the order. As soon as it is checked, the bot will message you here — nothing else to do.",
+    uz: "✅ Chek qabul qilindi. {who} uni tekshirib, buyurtmani tasdiqlaydi. Chek tekshirilishi bilan bot shu yerga darhol yozadi — boshqa hech narsa qilish shart emas.",
+  } satisfies L,
+  PROOF_SELLER: {
+    ru: "Продавец",
+    kk: "Сатушы",
+    en: "The seller",
+    uz: "Sotuvchi",
+  } satisfies L,
   REJECTED: {
     ru: "Чек не принят",
     kk: "Чек қабылданбады",

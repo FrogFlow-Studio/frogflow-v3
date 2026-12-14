@@ -35,6 +35,8 @@ const {
   DETAILS,
   SEND_PHOTO,
   CHECKING,
+  PROOF_ETA,
+  PROOF_SELLER,
   REJECTED,
   PROMO_BTN,
   PROMO_ASK,
@@ -422,6 +424,8 @@ export type OrderPay = {
   receipt: { status: "waiting" | "accepted" | "rejected"; reason: string | null } | null;
   /** Покупатель нажал «Я оплатил»: просим фото чека. */
   askReceipt?: boolean;
+  /** «Чек получен — кто проверит» (171): включено у магазина; checker — имя или null. */
+  eta?: { checker: string | null };
   /** Ссылка шлюза; null — выдать не получилось; нет поля — ещё не просили. */
   link?: string | null;
 };
@@ -533,7 +537,11 @@ export function orderCard(input: {
       if (pay.details) lines.push("", `${DETAILS[l]}:`, pay.details);
       if (pay.receipt?.status === "rejected")
         lines.push("", pay.receipt.reason ? `${REJECTED[l]}: ${pay.receipt.reason}` : REJECTED[l]);
-      if (waiting) lines.push("", CHECKING[l]);
+      if (waiting)
+        lines.push(
+          "",
+          pay.eta ? PROOF_ETA[l].replace("{who}", pay.eta.checker ?? PROOF_SELLER[l]) : CHECKING[l],
+        );
       else if (pay.askReceipt) lines.push("", SEND_PHOTO[l]);
       else payButtons.push({ label: RECEIPT[l], data: withOrder("receipt") });
     } else if (pay.link) {

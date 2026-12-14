@@ -183,6 +183,11 @@ export async function prepareMove(
     }));
   // Знак на PDF v3 живёт в bots.settings.delivery, а не в app_settings (169).
   if (d.ctx.tenant.settings?.delivery?.pdf_watermark === true) shop.pdfWatermark = true;
+  // «Чек получен — кто проверит» v3 — там же (171).
+  if (d.ctx.tenant.settings?.delivery?.proof_eta === true) {
+    const c = d.ctx.tenant.settings.delivery.proof_checker;
+    shop.proofEta = { checker: typeof c === "string" && c.trim() ? c.trim() : null };
+  }
   // Проценты баллов переносятся только магазину с модулем лояльности (121).
   if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
   // Возвратные продажи (125) — только магазину с модулем.
