@@ -238,23 +238,23 @@
   }
 }
 .operator-workspace {
-  --op-ink: #1b302b;
-  --op-muted: #61736c;
-  --op-line: #dbe7df;
+  --op-ink: #1a1d21;
+  --op-muted: #5c6570;
+  --op-line: #e4e7eb;
   --op-surface: #fff;
-  --op-canvas: #f3f7f3;
-  --op-deep: #204c3b;
+  --op-canvas: #f6f7f8;
+  --op-deep: #1f4fbf;
   min-height: 100vh;
   background: var(--op-canvas);
   color: var(--op-ink);
 }
 .dark .operator-workspace {
-  --op-ink: #e6f3e9;
-  --op-muted: #adc3b4;
-  --op-line: #355044;
-  --op-surface: #1d3026;
-  --op-canvas: #14221b;
-  --op-deep: #a3dcaf;
+  --op-ink: #e8eaed;
+  --op-muted: #a3acb8;
+  --op-line: #343a42;
+  --op-surface: #1c2026;
+  --op-canvas: #14181d;
+  --op-deep: #8eb0ff;
 }
 .operator-workspace aside {
   background: var(--op-surface);
@@ -920,22 +920,19 @@
   gap: 8px;
   height: 100vh;
   overflow: auto;
-  padding: 20px 14px 16px;
-  background: #163528;
-  color: #e7f6ec;
-}
-.dark .operator-studio .operator-rail {
-  background: #0c1914;
-  color: #d7efe0;
+  padding: 16px 12px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+  border-right: 1px solid var(--op-line);
 }
 .operator-studio .operator-rail a.operator-brand,
 .operator-studio .operator-rail a.operator-brand[aria-current="page"] {
   background: transparent;
-  color: #fff;
+  color: var(--op-ink);
   padding: 4px 8px 12px;
 }
 .operator-studio .operator-rail .operator-brand small {
-  color: #b7d4c4;
+  color: var(--op-muted);
 }
 .operator-studio .operator-primary-nav {
   display: grid;
@@ -953,40 +950,54 @@
   padding: 8px 10px;
   border: 0;
   border-radius: 8px;
-  color: #d5eadf;
+  color: var(--op-ink);
   font-size: 14px;
+  font-weight: 600;
 }
 .operator-studio .operator-primary-nav a[data-active="true"],
 .operator-studio .operator-primary-nav a[aria-current="page"] {
-  background: rgb(255 255 255 / 14%);
-  color: #fff;
+  background: #e8eefc;
+  color: var(--op-deep);
   border: 0;
-  font-weight: 700;
+}
+.dark .operator-studio .operator-primary-nav a[data-active="true"],
+.dark .operator-studio .operator-primary-nav a[aria-current="page"] {
+  background: #243044;
+  color: var(--op-deep);
 }
 .operator-studio .operator-context-nav {
-  padding: 10px 0 0;
-  border-top: 1px solid rgb(255 255 255 / 16%);
+  padding: 8px 0 0 8px;
+  border-top: 0;
   background: transparent;
 }
 .operator-studio .operator-context-nav > p {
-  padding: 0 10px 6px;
-  color: #b7d4c4;
+  padding: 8px 10px 4px;
+  color: var(--op-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .operator-studio .operator-context-nav nav {
   display: grid;
   gap: 2px;
 }
 .operator-studio .operator-context-nav a {
-  color: #d5eadf;
+  color: var(--op-ink);
   border-radius: 8px;
+  font-weight: 500;
 }
 .operator-studio .operator-context-nav a:hover {
-  background: rgb(255 255 255 / 10%);
-  color: #fff;
+  background: var(--op-canvas);
+  color: var(--op-ink);
 }
 .operator-studio .operator-context-nav a[aria-current="page"] {
-  background: #fff;
-  color: #163528;
+  background: #e8eefc;
+  color: var(--op-deep);
+}
+.dark .operator-studio .operator-context-nav a[aria-current="page"] {
+  background: #243044;
+  color: var(--op-deep);
 }
 .operator-studio .operator-context-select {
   display: none;
@@ -998,12 +1009,12 @@
   padding-top: 12px;
 }
 .operator-studio .operator-account .btn-ghost {
-  color: #e7f6ec;
+  color: var(--op-ink);
 }
 .operator-studio .operator-page-content {
   width: 100%;
-  max-width: 1180px;
-  padding: 28px 32px 64px;
+  max-width: none;
+  padding: 24px 24px 48px;
 }
 @media (max-width: 767px) {
   .operator-studio .operator-shell {
@@ -1045,10 +1056,44 @@
   align-items: end;
   margin-bottom: 20px;
 }
+.operator-home-search {
+  max-width: 32rem;
+  margin: 0 0 16px;
+}
+.operator-home-search .input {
+  width: 100%;
+}
+.operator-work-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.operator-work-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: var(--op-surface);
+  font-size: 14px;
+}
+.operator-work-links b {
+  font-variant-numeric: tabular-nums;
+}
+.operator-studio .operator-page-content h1,
+.operator-desk-head h1,
+.operator-hero h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
 .operator-desk-head h1 {
-  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
-  letter-spacing: -0.04em;
-  line-height: 1.1;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 .operator-desk-head p:not(.operator-kicker) {
   margin-top: 6px;

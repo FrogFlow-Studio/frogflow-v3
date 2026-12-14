@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { type FormEvent } from "react";
 import { listClientsFn } from "@/app/operator/clients.functions";
 import { isPaymentSoon, isProblem, lastError } from "@/app/operator/client-health";
 import { TodayTasks } from "@/app/operator/client/notes";
@@ -20,6 +21,12 @@ export const Route = createFileRoute("/operator/_authed/")({
 function OperatorOverview() {
   const { clients, inbox } = Route.useLoaderData();
   const { pendingRequests } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const find = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+    void navigate({ to: "/operator/clients", search: { q: q || undefined } });
+  };
   const problems = clients.filter(isProblem);
   const paymentSoon = clients.filter(isPaymentSoon);
   const quiet = clients.filter((c) => c.pulse?.quiet && !isProblem(c));
@@ -35,52 +42,28 @@ function OperatorOverview() {
     <div className="operator-overview">
       <div className="operator-hero">
         <div>
-          <p className="operator-kicker">Справочник этого деплоя</p>
-          <h1>Клиенты платформы</h1>
-          <p>
-            Каналы, заявки и подписки магазинов v2. Стол схемы v4 — отдельный экран, эти цифры с ним
-            не смешиваются.
-          </p>
+          <h1>К работе</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/operator/v4-attention" className="btn-primary">
-            Стол v4
-          </Link>
-          <Link to="/operator/clients/new" className="btn-secondary">
-            Подключить клиента
-          </Link>
-        </div>
+        <Link to="/operator/clients/new" className="btn-primary">
+          Подключить клиента
+        </Link>
       </div>
-      <div className="operator-signal-grid">
-        <Link
-          to="/operator/clients"
-          search={{ view: "problem" }}
-          className="operator-signal operator-signal-danger"
-        >
-          <strong>{problems.length}</strong>
-          <span>Проблемы клиентов</span>
-          <small>Каналы и просроченные подписки</small>
+      <form className="operator-home-search" onSubmit={find}>
+        <input className="input" name="q" aria-label="Найти магазин" placeholder="Найти магазин" />
+      </form>
+      <div className="operator-work-links">
+        <Link to="/operator/v4-attention">Стол</Link>
+        <Link to="/operator/clients" search={{ view: "problem" }}>
+          Проблемы <b>{problems.length}</b>
         </Link>
-        <Link to="/operator/requests" className="operator-signal operator-signal-warn">
-          <strong>{pendingRequests ?? "—"}</strong>
-          <span>Заявки на модули</span>
-          <small>
-            {pendingRequests === null
-              ? "Счётчик заявок недоступен"
-              : "Запросы владельцев магазинов"}
-          </small>
+        <Link to="/operator/requests">
+          Заявки <b>{pendingRequests ?? "—"}</b>
         </Link>
-        <Link to="/operator/support" className="operator-signal">
-          <strong>{inbox ? inbox.rows.filter((r) => r.unread > 0).length : "—"}</strong>
-          <span>Поддержка</span>
-          <small>
-            {inbox ? "Диалоги с непрочитанными сообщениями" : "Данные поддержки недоступны"}
-          </small>
+        <Link to="/operator/support">
+          Поддержка <b>{inbox ? inbox.rows.filter((r) => r.unread > 0).length : "—"}</b>
         </Link>
-        <Link to="/operator/renewals" className="operator-signal">
-          <strong>{paymentSoon.length}</strong>
-          <span>Оплата скоро</span>
-          <small>Подписки в ближайшие 14 дней</small>
+        <Link to="/operator/renewals">
+          Оплата <b>{paymentSoon.length}</b>
         </Link>
       </div>
       <div className="operator-overview-columns">

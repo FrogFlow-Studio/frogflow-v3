@@ -145,10 +145,7 @@ function V4AttentionPage() {
         <div>
           <p className="operator-kicker">Схема v4</p>
           <h1>Стол</h1>
-          <p>
-            Доска магазинов и сигналы. Жёлтый — не «горит». Денежное дело кнопкой «Закрыть» не
-            гасится. Это не обзор справочника.
-          </p>
+          <p>Жёлтый — не «горит». Денежное дело со стола не закрывается.</p>
         </div>
         <p className="text-sm text-muted">
           {view.screen.shops.length} магазинов · красных {red} · жёлтых {yellow}

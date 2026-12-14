@@ -24,7 +24,7 @@ export const OPERATOR_MENU: OperatorMenuGroup[] = [
     id: "desk",
     title: "Пульт",
     items: [
-      { to: "/operator/v4-attention", label: "Пульт" },
+      { to: "/operator/v4-attention", label: "Стол" },
       { to: "/operator", label: "Сводка", exact: true },
       { to: "/operator/health", label: "Здоровье платформы" },
       { to: "/operator/crons", label: "Кроны" },
