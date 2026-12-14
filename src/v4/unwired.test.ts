@@ -340,7 +340,7 @@ describe("v4 не пишет схему v3 (2.13)", () => {
   // Одно исключение — откат магазина на v3 (дыра 19, миграция 159): в этот миг магазин
   // возвращается к v3, и то, что приняла v4, переносится туда одной операцией оператора.
   // Пока магазин обслуживает v4, ни код, ни функции v4 public не пишут.
-  const ROLLBACK = new Set(["159-rollback-carry.sql"]);
+  const ROLLBACK = new Set(["159-rollback-carry.sql", "173-rollback-all-langs.sql"]);
   it("ни код v4, ни его миграции не меняют таблицы public (кроме отката на v3)", () => {
     const WRITE = /\b(update|insert\s+into|delete\s+from)\s+public\./i;
     const code = [...text]
