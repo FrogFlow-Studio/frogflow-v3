@@ -756,3 +756,121 @@ describe("Instagram + шлюз: материал в Direct", () => {
     expect((await openCase()).map((c) => c.status)).not.toContain("open");
   });
 });
+
+describe("WhatsApp + шлюз", () => {
+  function waChat(chatId: string) {
+    const seen: Seen[] = [];
+    const payLink = payLinker({ appUrl: "https://frogflow.tech", tenant: { id: S } }, linkDeps);
+    let n = 0;
+    const tap = async (t: ShopEvent["tap"]) =>
+      runShopHook(pgliteV4(pg, { botId: S }), {
+        botId: S,
+        shop: await shopOf(),
+        payLink,
+        send: async (m: CardPost) => {
+          seen.push({
+            text: m.text,
+            data: m.buttons.map((b) => orderActOf(b.data)?.act ?? b.data),
+          });
+          return { outcome: "sent" as const, messageId: null };
+        },
+        conversation: { conversationId: `conv-${chatId}`, accountId: "acc-wa" },
+        event: {
+          eventId: `${chatId}-${++n}`,
+          channel: "whatsapp",
+          chatId,
+          windowOpen: true,
+          tap: t,
+        },
+      });
+    return { tap, last: () => seen.at(-1)! };
+  }
+
+  async function waOrder(chatId: string) {
+    const c = waChat(chatId);
+    await c.tap({ kind: "start" });
+    await c.tap({ kind: "button", data: `open:${guide}` });
+    const steps = ["lang:ru", "country:KZ", "pay:robokassa"];
+    for (let i = 0; i < 6 && !/№\d+/.test(c.last().text); i++) {
+      const next =
+        steps.find((d) => c.last().data.includes(d)) ??
+        c.last().data.find((d) => d.startsWith("offer:"));
+      if (!next) break;
+      await c.tap({ kind: "button", data: next });
+    }
+    const no = Number(c.last().text.match(/№(\d+)/)![1]);
+    return (
+      await pg.query<{ id: string }>("select id from v4.orders where bot_id = $1 and no = $2", [
+        S,
+        no,
+      ])
+    ).rows[0]!.id;
+  }
+
+  type Tpl = { phone: string; text: string; scope: string };
+  const waDeps = (dm: unknown[][], tpl: Tpl[], template: boolean): V4CronDeps => ({
+    ...cronDeps([]),
+    shops: async () => [
+      {
+        botId: S,
+        telegram: null,
+        zernio: { instagram: null, whatsapp: "acc-wa" },
+        sellerChatIds: [],
+        sellerLang: "ru",
+        waTemplate: template ? { name: "order_update", language: "ru" } : null,
+      },
+    ],
+    sendInbox: async (...args): Promise<SendResult> => {
+      dm.push(args);
+      return { ok: true };
+    },
+    whatsappTemplate: async (x) => {
+      tpl.push({ phone: x.phone, text: x.text, scope: x.scope });
+      return "sent";
+    },
+  });
+
+  const quiet = (chatId: string) =>
+    pg.query(
+      "update v4.buyer_channels set last_inbound_at = now() - interval '2 days' where external_id = $1",
+      [chatId],
+    );
+
+  it("окно открыто: ссылка обычным сообщением, шаблон не нужен", async () => {
+    const id = await waOrder("77010000001");
+    expect(await pay(id, 1_500_000, "rk-wa1")).toBe("recorded");
+    const dm: unknown[][] = [];
+    const tpl: Tpl[] = [];
+    await runV4Cron("jobs", waDeps(dm, tpl, true));
+    expect(dm.filter((a) => JSON.stringify(a).includes("conv-77010000001"))).toHaveLength(1);
+    expect(tpl.filter((t) => t.phone === "77010000001")).toEqual([]);
+  });
+
+  it("окно закрыто, шаблон есть: ссылка шаблоном один раз, дела нет", async () => {
+    const id = await waOrder("77010000002");
+    await quiet("77010000002");
+    expect(await pay(id, 1_500_000, "rk-wa2")).toBe("recorded");
+    const dm: unknown[][] = [];
+    const tpl: Tpl[] = [];
+    await runV4Cron("jobs", waDeps(dm, tpl, true));
+    await runV4Cron("jobs", waDeps(dm, tpl, true));
+    const mine = tpl.filter((t) => t.phone === "77010000002");
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.text).toMatch(/frogflow\.tech\/c\//);
+    expect(mine[0]!.scope).toMatch(/^v4-deliver:/);
+    expect(dm.filter((a) => JSON.stringify(a).includes("conv-77010000002"))).toEqual([]);
+    expect(await casesOf(id)).not.toContain("delivery_failed");
+  });
+
+  it("окно закрыто, шаблона нет: не пишем, продавцу дело", async () => {
+    const id = await waOrder("77010000003");
+    await quiet("77010000003");
+    expect(await pay(id, 1_500_000, "rk-wa3")).toBe("recorded");
+    const dm: unknown[][] = [];
+    const tpl: Tpl[] = [];
+    await runV4Cron("jobs", waDeps(dm, tpl, false));
+    expect(dm.filter((a) => JSON.stringify(a).includes("conv-77010000003"))).toEqual([]);
+    expect(tpl).toEqual([]);
+    expect(await casesOf(id)).toContain("delivery_failed");
+  });
+});
