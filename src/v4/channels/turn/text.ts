@@ -34,7 +34,7 @@ import {
   isReorderWord,
   languageWord,
 } from "../words";
-import { byTag, cart, catalog, inviteTurn, reorder, search } from "./catalog";
+import { byTag, cart, catalog, foundList, inviteTurn, reorder, search, wideFound } from "./catalog";
 import {
   automationStep,
   buyerOf,
@@ -380,15 +380,21 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
         detail: { reason: "buyer_text", channel: t.input.channel, text: t.text.slice(0, 500) },
       });
       if (!opened.ok || !opened.value.created) return quiet(t.memory);
+      // Без модели «вот что нашлось» (разбор 20.2): слова совпали с ключевыми
+      // словами или описанием товара — под «передал продавцу» список с кнопками.
+      const handed = REPLY_TEXTS.handedOff[langKey(t.memory)];
+      const found = await wideFound(t.db, t.input.botId, t.text);
+      const card = found.length
+        ? (() => {
+            const list = foundList(t.memory, found);
+            return { ...list, text: `${handed}\n\n${list.text}` };
+          })()
+        : { screen: "catalog" as const, text: handed, buttons: [] };
       // Отдельным сообщением, как ответ на голосовое: карточка, на которой
       // стоит покупатель, остаётся на экране.
       return {
         memory: t.memory,
-        delivery: deliverPlan(
-          t.input.channel,
-          { screen: "catalog", text: REPLY_TEXTS.handedOff[langKey(t.memory)], buttons: [] },
-          null,
-        ),
+        delivery: deliverPlan(t.input.channel, card, null),
         silent: false,
       };
     },

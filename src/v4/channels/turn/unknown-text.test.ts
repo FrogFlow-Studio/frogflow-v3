@@ -110,3 +110,66 @@ describe("слова без ответа больше не молчат", () => 
     expect(r.delivery).toBeNull();
   });
 });
+
+describe("без модели «вот что нашлось» (разбор 20.2)", () => {
+  const B = "dddddddd-0000-4000-8000-000000000202";
+  let candle = "";
+  beforeAll(async () => {
+    await pg.query("insert into v4.shops (bot_id, base_currency) values ($1, 'KZT')", [B]);
+    candle = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor, keywords, description) values ($1, 'Свеча №3', 'file', 500000, '{хвоя}', 'Тёплый запах леса') returning id",
+        [B],
+      )
+    ).rows[0]!.id;
+    await pg.query(
+      "insert into v4.products (bot_id, title, kind, base_price_minor, status, archived_at) values ($1, 'Свеча хвоя (архив)', 'file', 500000, 'archived', now())",
+      [B],
+    );
+  });
+
+  it("слово из ключевых слов — «передал продавцу» и товар кнопкой; дело заведено", async () => {
+    const memory = { ...emptyMemory(), messageId: "m3" };
+    const r = await shopTurn(db(), {
+      botId: B,
+      channel: "telegram",
+      chatId: "601",
+      shop,
+      memory,
+      tap: { kind: "text", text: "а есть что-нибудь с хвоя" },
+    });
+    expect(r.silent).toBe(false);
+    const card = r.delivery?.op === "send" ? r.delivery.card : null;
+    expect(card?.text.startsWith(REPLY_TEXTS.handedOff.ru)).toBe(true);
+    expect(card?.text).toContain("1. Свеча №3");
+    expect(card?.text).not.toContain("архив");
+    expect(card?.buttons).toEqual([{ label: "Свеча №3", data: `open:${candle}` }]);
+    expect(r.memory.found).toEqual([candle]);
+    const n = await pg.query<{ n: number }>(
+      "select count(*)::int n from v4.cases where bot_id = $1 and kind = 'seller_request' and closed_at is null",
+      [B],
+    );
+    expect(n.rows[0]!.n).toBe(1);
+  });
+
+  it("слово из описания тоже находит; ничего не нашлось — только «передал продавцу»", async () => {
+    const hit = await shopTurn(db(), {
+      botId: B,
+      channel: "telegram",
+      chatId: "602",
+      shop,
+      memory: { ...emptyMemory(), messageId: "m4" },
+      tap: { kind: "text", text: "хочу запах леса" },
+    });
+    expect(text(hit)).toContain("1. Свеча №3");
+    const miss = await shopTurn(db(), {
+      botId: B,
+      channel: "telegram",
+      chatId: "603",
+      shop,
+      memory: { ...emptyMemory(), messageId: "m5" },
+      tap: { kind: "text", text: "вы работаете в выходные" },
+    });
+    expect(text(miss)).toBe(REPLY_TEXTS.handedOff.ru);
+  });
+});
