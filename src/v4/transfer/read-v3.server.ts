@@ -18,6 +18,7 @@ import { pageAll } from "@/core/db/page";
 import { serverFailure } from "@/lib/server-failure";
 import type { V4Db } from "../core/db";
 import type { HistoryChannel, V3Snapshot } from "./plan";
+import { clubWarnFromV3 } from "../core/club-warn";
 import type { ShopSnapshot, V3Promo } from "./shop-carry";
 
 /** Заказы v3 в работе после оплаты: переезд ждёт их выдачи. */
@@ -283,7 +284,12 @@ export async function readV3Shop(
   const { data: rates, error: ratesError } = await ctx.db
     .from("app_settings")
     .select("key, value")
-    .in("key", ["loyalty_earn_percent", LOYALTY_MAX_REDEEM_KEY]);
+    .in("key", [
+      "loyalty_earn_percent",
+      LOYALTY_MAX_REDEEM_KEY,
+      "vip_warn_days",
+      "vip_warn_days_2",
+    ]);
   if (ratesError) throw serverFailure("перенос v3: проценты баллов");
   const rate = (k: string) => rates?.find((r) => r.key === k)?.value ?? null;
   const earn = Number(rate("loyalty_earn_percent"));
@@ -517,6 +523,10 @@ export async function readV3Shop(
     ...(renewOff.length ? { renewOff } : {}),
     ...(marketingOff.length ? { marketingOff } : {}),
     ...(qz?.value ? { quiz: parseQuiz(qz.value) } : {}),
+    // Дни напоминаний VIP v3 → клубы v4 (164); не заданы — в v4 те же 3 и 1.
+    ...(rate("vip_warn_days") !== null || rate("vip_warn_days_2") !== null
+      ? { clubWarn: clubWarnFromV3(rate("vip_warn_days"), rate("vip_warn_days_2")) }
+      : {}),
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),
     ...(offers.length ? { offers } : {}),

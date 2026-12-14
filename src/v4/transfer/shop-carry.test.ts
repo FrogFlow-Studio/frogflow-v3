@@ -500,3 +500,33 @@ describe("дни рождения v3 (143)", () => {
     expect(r.checks.find((c) => c.area === "similar")).toBeUndefined();
   });
 });
+
+describe("дни напоминаний VIP v3 → клубы (164)", () => {
+  const empty = (): ShopSnapshot => ({
+    openOrders: [],
+    stock: [],
+    discounts: [],
+    promos: [],
+    students: [],
+    courses: [],
+    vip: [],
+    broadcasts: [],
+    cabinetFiles: [],
+    deliveryZones: [],
+  });
+  const days = async () =>
+    (
+      await pg.query<{ f: number; s: number | null }>(
+        "select club_warn_days f, club_warn_days_2 s from v4.shops where bot_id = $1",
+        [A],
+      )
+    ).rows[0]!;
+
+  it("есть в описи — переносятся; нет — дни v4 не трогаются", async () => {
+    const r = await applyShopCarry(svc(), A, { ...empty(), clubWarn: { first: 6, second: 2 } });
+    expect(await days()).toEqual({ f: 6, s: 2 });
+    expect(r.checks.filter((c) => c.reason.includes("продлении клуба"))).toEqual([]);
+    await applyShopCarry(svc(), A, empty());
+    expect(await days()).toEqual({ f: 6, s: 2 });
+  });
+});
