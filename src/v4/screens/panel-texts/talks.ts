@@ -3,10 +3,10 @@ import type { SellerLang } from "../screens";
 /** Страница «Разговоры»: строки панели v4 на 4 языках. */
 export const TALKS = {
   talksTitle: {
-    ru: "Разговоры (v4)",
-    kk: "Сөйлесулер (v4)",
-    en: "Conversations (v4)",
-    uz: "Suhbatlar (v4)",
+    ru: "Разговоры",
+    kk: "Сөйлесулер",
+    en: "Conversations",
+    uz: "Suhbatlar",
   },
   talksSubtitle: {
     ru: "Покупатели ждут ответа продавца. Ответ уходит покупателю в его канал.",

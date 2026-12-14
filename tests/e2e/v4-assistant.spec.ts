@@ -3,11 +3,10 @@ import * as F from "./fixtures.ts";
 import { watch } from "./helpers.ts";
 
 /**
- * Помощник в панели v4 виден на экране, без поиска. Живой модели нет, поэтому
- * он сразу пишет, что выключен. Магазин — из seed/v4-today.ts (в тени:
- * обслуживает v2, помощник есть на экранах v4).
+ * Вход на экран v4 открывает комнату помощника. Живой модели нет, поэтому
+ * одна фраза: модель не подключена и не отвечает. Сообщение её повторяет.
  */
-test("помощник виден на экране магазина v4", async ({ page }, info) => {
+test("комната помощника на экране магазина v4", async ({ page }, info) => {
   const i = F.V4T_PROJECTS.indexOf(info.project.name as (typeof F.V4T_PROJECTS)[number]);
   test.skip(i < 0, "свой магазин только у проектов desktop и phone");
   const errors = await watch(page);
@@ -16,16 +15,15 @@ test("помощник виден на экране магазина v4", async 
   await page.locator('input[name="password"]').fill(F.V4T_SELLER_PASSWORD);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  await page.goto("/admin/v4-today");
+  await page.goto("/admin/v4-room");
 
-  const desk = page.getByRole("region", { name: "Помощник", exact: true });
-  await expect(desk).toBeVisible();
-  await expect(desk).toContainText("Помощник пока выключен");
-  await desk
+  const voice = "Модель ещё не подключена и не отвечает.";
+  await expect(page.getByText(voice, { exact: true })).toBeVisible();
+  await page
     .getByRole("textbox", { name: "Помощник", exact: true })
     .fill("сколько заказов ждут оплаты");
-  await desk.getByRole("button", { name: "Отправить", exact: true }).click();
-  await expect(desk).toContainText("сколько заказов ждут оплаты");
-  await expect(desk).toContainText("Помощник пока выключен");
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect(page.getByText(voice, { exact: true })).toBeVisible();
+  await expect(page.getByText("сколько заказов ждут оплаты")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -116,7 +116,7 @@ export const CATALOG = {
     en: "Sell again",
     uz: "Sotuvga qaytarish",
   },
-  catalogTitle: { ru: "Каталог (v4)", kk: "Тауарлар (v4)", en: "Catalog (v4)", uz: "Katalog (v4)" },
+  catalogTitle: { ru: "Каталог", kk: "Тауарлар", en: "Catalog", uz: "Katalog" },
   catalogSubtitle: {
     ru: "Товары магазина: добавить, изменить цену и описание, склад, уроки курсов и клубов.",
     kk: "Дүкен тауарлары: қосу, баға мен сипаттаманы өзгерту, қойма, курс пен клуб сабақтары.",

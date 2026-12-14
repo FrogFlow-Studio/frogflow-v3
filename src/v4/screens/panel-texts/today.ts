@@ -3,10 +3,10 @@ import type { SellerLang } from "../screens";
 /** Страница «Сегодня»: строки панели v4 на 4 языках. */
 export const TODAY = {
   title: {
-    ru: "Сегодня (v4)",
-    kk: "Бүгін (v4)",
-    en: "Today (v4)",
-    uz: "Bugun (v4)",
+    ru: "Сегодня",
+    kk: "Бүгін",
+    en: "Today",
+    uz: "Bugun",
   },
   subtitle: {
     ru: "Дела, которые ждут вас, и что бот сделал сам за 2 дня",

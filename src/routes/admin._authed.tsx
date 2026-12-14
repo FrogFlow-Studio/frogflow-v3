@@ -25,7 +25,6 @@ import { TrialBanner } from "@/app/admin/trial-banner";
 import { CommandPalette } from "@/app/admin/command-palette";
 import { CreateMenu } from "@/app/admin/create-menu";
 import { createActions } from "@/app/admin/create-actions";
-import { ShopAssistant } from "@/app/admin/shop-assistant";
 import { SupportFab } from "@/app/admin/support-fab";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 
@@ -57,9 +56,6 @@ function Layout() {
     };
   }, [shop.locale]);
   const owner = shop.role === "owner";
-  const showAssistant =
-    shop.role !== "accountant" &&
-    (shop.platform === "v4" || location.pathname.startsWith("/admin/v4-"));
   const nav = buildAdminNav(shop);
   const create = createActions(nav, shop);
   const switchLocale = async (locale: Locale) => {
@@ -142,7 +138,6 @@ function Layout() {
       {shop.subscription && (
         <SubscriptionBanner locale={shop.locale} sub={shop.subscription} owner={owner} />
       )}
-      {showAssistant && <ShopAssistant locale={shop.locale} />}
       <div className="pb-16 md:pb-0">
         <HelpPanelProvider locale={shop.locale} t={t}>
           <PageTitleAddon.Provider value={<PageHelp print3d={shop.vertical === "print3d"} />}>

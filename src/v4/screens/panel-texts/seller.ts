@@ -3,10 +3,10 @@ import type { SellerLang } from "../screens";
 /** Страница «ИИ-продавец»: строки панели v4 на 4 языках. */
 export const SELLER = {
   sellerTitle: {
-    ru: "ИИ-продавец (v4)",
-    kk: "ЖИ-сатушы (v4)",
-    en: "AI seller (v4)",
-    uz: "SI-sotuvchi (v4)",
+    ru: "ИИ-продавец",
+    kk: "ЖИ-сатушы",
+    en: "AI seller",
+    uz: "SI-sotuvchi",
   },
   sellerSubtitle: {
     ru: "Условия оплаты и доставки бот берёт только отсюда — ничего не додумывает",

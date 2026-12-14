@@ -51,10 +51,10 @@ export const PROMOS = {
     uz: "Foiz 0 dan 100 gacha",
   },
   promosTitle: {
-    ru: "Промокоды (v4)",
-    kk: "Промокодтар (v4)",
-    en: "Promo codes (v4)",
-    uz: "Promokodlar (v4)",
+    ru: "Промокоды",
+    kk: "Промокодтар",
+    en: "Promo codes",
+    uz: "Promokodlar",
   },
   promosSubtitle: {
     ru: "Покупатель вводит код на карточке заказа до оплаты. Отменённый заказ код возвращает.",

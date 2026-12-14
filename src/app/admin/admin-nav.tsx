@@ -73,7 +73,10 @@ export function AdminNavLinks({
     .filter(isPinned)
     .sort((a, b) => order.indexOf(a.to) - order.indexOf(b.to));
   const groups = nav.groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => !isPinned(i)) }))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !isPinned(i) && i.to !== nav.overview.to),
+    }))
     .filter((g) => g.items.length > 0);
   const activeGroup = groups.find((g) => g.items.some(isActive))?.id ?? null;
   const [open, setOpen] = useState<string | null>(activeGroup);
