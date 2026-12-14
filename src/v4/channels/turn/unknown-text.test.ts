@@ -173,3 +173,41 @@ describe("без модели «вот что нашлось» (разбор 20.
     expect(text(miss)).toBe(REPLY_TEXTS.handedOff.ru);
   });
 });
+
+describe("без модели покупатель слышит, когда ответит продавец", () => {
+  const C = "dddddddd-0000-4000-8000-000000000203";
+
+  beforeAll(async () => {
+    await pg.query(
+      `insert into v4.shops (bot_id, base_currency, seller_profile)
+       values ($1, 'KZT', jsonb_build_object('work_hours_note', 'Отвечаем с 10:00 до 19:00, кроме воскресенья.'))`,
+      [C],
+    );
+  });
+
+  it("часы из анкеты продавца — после «передал продавцу»", async () => {
+    const r = await shopTurn(db(), {
+      botId: C,
+      channel: "telegram",
+      chatId: "701",
+      shop,
+      memory: { ...emptyMemory(), messageId: "m6" },
+      tap: { kind: "text", text: "а можно с доставкой в субботу" },
+    });
+    expect(text(r)).toBe(
+      `${REPLY_TEXTS.handedOff.ru} Отвечаем с 10:00 до 19:00, кроме воскресенья.`,
+    );
+  });
+
+  it("часов в анкете нет — только «передал продавцу»", async () => {
+    const r = await shopTurn(db(), {
+      botId: A,
+      channel: "telegram",
+      chatId: "702",
+      shop,
+      memory: { ...emptyMemory(), messageId: "m7" },
+      tap: { kind: "text", text: "а можно с доставкой в субботу" },
+    });
+    expect(text(r)).toBe(REPLY_TEXTS.handedOff.ru);
+  });
+});
