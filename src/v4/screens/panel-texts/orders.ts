@@ -9,10 +9,16 @@ export const ORDERS = {
     uz: "Buyurtmalar",
   },
   ordersSubtitle: {
-    ru: "Все заказы магазина в новой версии: фильтр, поиск по номеру, шаг и трек-номер",
-    kk: "Дүкеннің жаңа нұсқадағы барлық тапсырыстары: сүзгі, нөмір бойынша іздеу, қадам және трек-нөмір",
-    en: "All shop orders in the new version: filter, search by number, step and tracking number",
-    uz: "Do'konning yangi versiyadagi barcha buyurtmalari: filtr, raqam bo'yicha qidiruv, qadam va trek-raqam",
+    ru: "Что оплачено и что ещё должны. Сумма стоит рядом с номером заказа.",
+    kk: "Не төленгені және не берешек. Сома тапсырыс нөмірінің жанында.",
+    en: "What is paid and what is still due. The amount sits next to the order number.",
+    uz: "Nima to'langan va nima qarz. Summa buyurtma raqamining yonida.",
+  },
+  ordersEmpty: {
+    ru: "Заказов ещё нет. Оплат нет.",
+    kk: "Тапсырыс әлі жоқ. Төлем жоқ.",
+    en: "No orders yet. No payments.",
+    uz: "Hali buyurtma yo'q. To'lov yo'q.",
   },
   filterAll: { ru: "Все", kk: "Барлығы", en: "All", uz: "Hammasi" },
   filterUnpaid: {

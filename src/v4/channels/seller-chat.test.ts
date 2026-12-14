@@ -192,6 +192,16 @@ describe("помощник в чате продавца (2А)", () => {
       assistant: async () => null,
     });
     expect(parked).toBe(SELLER_CHAT_TEXTS.hint.ru);
+    const named = await sellerChatTurn(db, {
+      botId: S,
+      text: "Расскажи о магазине",
+      lang: "ru",
+      shopName: "Тест v4",
+      assistant: async () => null,
+    });
+    expect(named).toBe(
+      `${SELLER_CHAT_TEXTS.who.ru.replaceAll("{shop}", "Тест v4")} ${SELLER_CHAT_TEXTS.hint.ru}`,
+    );
     await sellerChatTurn(db, {
       botId: S,
       text: "reply:bad текст",

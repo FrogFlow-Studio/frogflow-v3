@@ -5,7 +5,7 @@
  * промокод раньше «я оплатил», воронка раньше корзины и поиска.
  */
 
-import { CATALOG, REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
+import { CATALOG, parkedBuyerStep, REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
 import { parseBirthdayDay, setBuyerBirthday } from "../../core/birthday";
 
 import { withTicketNo } from "./ticket";
@@ -387,7 +387,8 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       if (!opened.ok || !opened.value.created) return quiet(t.memory);
       // Без модели «вот что нашлось» (разбор 20.2): слова совпали с ключевыми
       // словами или описанием товара — под «передал продавцу» список с кнопками.
-      const said = REPLY_TEXTS.handedOff[langKey(t.memory)];
+      const named = parkedBuyerStep(langKey(t.memory), t.input.shop.name ?? "");
+      const said = named || REPLY_TEXTS.handedOff[langKey(t.memory)];
       const handed = note ? `${said} ${note}` : said;
       const found = await wideFound(t.db, t.input.botId, t.text);
       const card = found.length

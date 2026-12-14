@@ -88,7 +88,9 @@ async function shopOf(ctx: TenantContext, tenant: Tenant, botId: string, telegra
     legalLinks(ctx),
   ]);
   const shop = buttonShop(tenant, v4, handover);
-  return legal ? { ...shop, legal } : shop;
+  const shopName = typeof tenant?.name === "string" ? tenant.name.trim() : "";
+  const named = { ...shop, ...(shopName ? { name: shopName } : {}) };
+  return legal ? { ...named, legal } : named;
 }
 
 /**
@@ -201,6 +203,7 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
           botId,
           text,
           lang,
+          shopName: typeof tenant?.name === "string" ? tenant.name : "",
           replyTo: repliedTo?.text ?? repliedTo?.caption ?? null,
           assistant: (asked) =>
             sellerAssistant({

@@ -159,7 +159,7 @@ function V4OrdersPage() {
             </form>
           </div>
           {view.rows.length === 0 ? (
-            <Empty>{t("empty")}</Empty>
+            <Empty>{t("ordersEmpty")}</Empty>
           ) : (
             <ul className="space-y-3 text-sm">
               {view.rows.map((o) => (

@@ -79,10 +79,10 @@ export const TALKS = {
     uz: "Nega sotib olishmadi",
   },
   lostHint: {
-    ru: "По кнопке ИИ читает разговоры без оплаты за 7 дней и называет до трёх причин с советом. Разбор недели один, деньги списываются с баланса ИИ один раз. Имена покупателей ИИ не видит.",
-    kk: "Батырма бойынша ЖИ 7 күндегі төлемсіз сөйлесулерді оқып, кеңесімен бірге үш себепке дейін атайды. Апталық талдау біреу, ақша ЖИ балансынан бір рет алынады. ЖИ сатып алушылардың атын көрмейді.",
-    en: "On request the AI reads the last 7 days of chats that ended without payment and names up to three reasons with a fix. One report per week, charged to the AI balance once. The AI doesn't see buyer names.",
-    uz: "Tugma bosilganda SI 7 kunlik to'lovsiz suhbatlarni o'qib, maslahat bilan uchtagacha sababni aytadi. Haftalik tahlil bitta, pul SI balansidan bir marta yechiladi. SI xaridorlar ismini ko'rmaydi.",
+    ru: "Модель не подключена и разговоры не читает. Кнопка повторит это и ничего не спишет.",
+    kk: "Модель қосылмаған және сөйлесулерді оқымайды. Батырма мұны қайталайды және ештеңе алмайды.",
+    en: "The model isn't connected and doesn't read conversations. The button repeats that and charges nothing.",
+    uz: "Model ulanmagan va suhbatlarni o'qimaydi. Tugma shuni takrorlaydi va hech narsa yechmaydi.",
   },
   lostRun: {
     ru: "Разобрать неделю",

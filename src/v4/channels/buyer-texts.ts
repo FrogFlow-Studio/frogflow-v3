@@ -11,6 +11,22 @@ import type { Phrase } from "./checkout-card";
 type Lang = "ru" | "kk" | "en" | "uz";
 type L = Readonly<Record<Lang, string>>;
 
+/**
+ * Покупатель написал, а модель на стоянке. Имя — магазина. Фраза не говорит,
+ * что помощник уже ответил или думает: продавцу передано, и он ответит здесь.
+ */
+export function parkedBuyerStep(lang: Lang, shopName: string): string {
+  const shop = shopName.trim();
+  if (!shop) return "";
+  const line: L = {
+    ru: `Я помощник магазина «${shop}». Модель ещё не подключена и не отвечает. Продавец ответит здесь.`,
+    kk: `Мен «${shop}» дүкенінің көмекшісімін. Модель әлі қосылмаған және жауап бермейді. Сатушы осы жерде жауап береді.`,
+    en: `I'm the assistant of the shop “${shop}”. The model isn't connected yet and doesn't reply. The seller will reply here.`,
+    uz: `Men «${shop}» do'konining yordamchisiman. Model hali ulanmagan va javob bermaydi. Sotuvchi shu yerda javob beradi.`,
+  };
+  return line[lang];
+}
+
 export const BUY: L = { ru: "Купить", kk: "Сатып алу", en: "Buy", uz: "Sotib olish" };
 export const BACK: L = { ru: "Назад", kk: "Артқа", en: "Back", uz: "Orqaga" };
 export const OPEN: L = { ru: "Открыть", kk: "Ашу", en: "Open", uz: "Ochish" };
@@ -633,10 +649,10 @@ export const NOTIFY_JOB_TEXTS = {
       uz: "24 soatlik oyna yopiq — xaridorga yozmadik. O'zingiz yozing.",
     },
     replyHint: {
-      ru: "Ответить покупателю: ответьте на это сообщение (свайп «Ответить») или одной строкой reply:{case} ваш текст",
-      kk: "Сатып алушыға жауап беру: осы хабарламаға жауап беріңіз («Жауап беру» свайпы) немесе бір жолмен reply:{case} мәтініңіз",
-      en: "To reply to the buyer: reply to this message (swipe “Reply”) or write one line reply:{case} your text",
-      uz: "Xaridorga javob berish: shu xabarga javob bering («Javob berish» svaypi) yoki bir qatorda reply:{case} matningiz",
+      ru: "Ответить покупателю: ответьте на это сообщение (свайп «Ответить»). Разговор — в панели.\nreply:{case}",
+      kk: "Сатып алушыға жауап беру: осы хабарламаға жауап беріңіз («Жауап беру» свайпы). Сөйлесу — панельде.\nreply:{case}",
+      en: "To reply to the buyer: reply to this message (swipe “Reply”). The conversation is in the panel.\nreply:{case}",
+      uz: "Xaridorga javob berish: shu xabarga javob bering («Javob berish» svaypi). Suhbat — panelda.\nreply:{case}",
     },
     receiptAccepted: {
       ru: "Заказ №{no}: чек принят, оплата получена. Спасибо!",

@@ -75,10 +75,7 @@ async function currentAdmin(
   const active = await activeShop(tenant, login.role, a.activeBotId);
   // Магазин группы мог переехать отдельно: проверяется выбранный, а не домашний.
   if (!active.archived && servedByV4(active) && !opts.v4)
-    throw new UserError(
-      "err.auth.v4Closed",
-      "Этот раздел в новой версии панели ещё не открыт. Откройте «Сегодня».",
-    );
+    throw new UserError("err.auth.v4Closed", "Этот раздел здесь не открыт. Откройте «Помощник».");
   if (active.archived || !(servedByV2(active) || servedByV4(active)))
     throw new Unauthorized("admin");
   return { ctx: tenantContext(active), role: login.role, username: a.username, home: tenant };
