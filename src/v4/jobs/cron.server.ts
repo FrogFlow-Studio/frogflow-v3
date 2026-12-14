@@ -21,6 +21,7 @@ import { OFFER_CARD, offerCardHandler } from "../channels/offer-card";
 import { CLUB_INVITE, CLUB_REMOVE, clubInviteHandler, clubRemoveHandler } from "./club-chat";
 import { deliverHandler } from "./deliver";
 import { imagePath } from "@/core/catalog/image-url";
+import { NOTIFY_JOB_TEXTS } from "../channels/buyer-texts";
 import { runNotifications, type NotifyTarget } from "./notify";
 import { runDueGiveaways } from "./giveaways-due";
 import { runJobs } from "./runner";
@@ -66,6 +67,8 @@ export type V4Shop = {
    * 403). Остальное им не шлётся.
    */
   clubTelegram?: TelegramApi | null;
+  /** Имя основного бота в Telegram (без @): ссылка из сообщения VIP-бота. */
+  mainBot?: string | null;
   /** Единственный аккаунт Zernio на площадке (если у покупателя свой не записан). */
   zernio: { instagram: string | null; whatsapp: string | null };
   /** Все действующие аккаунты площадки: пробуем по очереди, если единственного нет (5.11). */
@@ -662,18 +665,30 @@ export async function runV4Cron(
     }
     const main = senderOf(shop, deps);
     // Клуб: участник мог писать только VIP-боту — основной точно не принят, шлём VIP-ботом.
+    // VIP-бот в v4 не продаёт и на кнопки отвечает «перейдите в основной бот»:
+    // без кнопок, со ссылкой в основной бот.
+    const lang = langOf(addr.language);
     const club =
       addr.channel === "telegram" && n.kind.startsWith("club_") && shop.clubTelegram
         ? v4BuyerSender({ telegram: shop.clubTelegram, zernioAccount: {} })
         : null;
+    const viaMain = (text: string) =>
+      shop.mainBot && /^[A-Za-z0-9_]{5,32}$/.test(shop.mainBot)
+        ? `${text}\n\n${NOTIFY_JOB_TEXTS.T.clubViaMain[lang].replace(
+            "{link}",
+            `https://t.me/${shop.mainBot}?start=src_vip`,
+          )}`
+        : text;
     const send: typeof main = club
-      ? async (...a) => {
-          const first = await main(...a);
-          return first === "failed" ? club(...a) : first;
+      ? async (channel, to, text, signal, buttons, photoUrl) => {
+          const first = await main(channel, to, text, signal, buttons, photoUrl);
+          return first === "failed"
+            ? club(channel, to, viaMain(text), signal, [], photoUrl)
+            : first;
         }
       : main;
     return {
-      lang: langOf(addr.language),
+      lang,
       send: (text, signal, buttons, photoUrl) =>
         send(
           addr.channel as Exclude<DeliveryChannel, "email">,

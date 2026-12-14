@@ -790,6 +790,14 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Request #{no} was rated {rating} of 5",
       uz: "№{no} murojaatga 5 dan {rating} baho qo'yildi",
     },
+    // Покупателю, когда клубное сообщение ушло VIP-ботом v3: сам VIP-бот в v4 не
+    // продаёт, продлевают в основном боте магазина.
+    clubViaMain: {
+      ru: "Продлить можно в основном боте магазина: {link}",
+      kk: "Дүкеннің негізгі ботында ұзартуға болады: {link}",
+      en: "You can renew in the shop's main bot: {link}",
+      uz: "Do'konning asosiy botida uzaytirish mumkin: {link}",
+    },
     // Продавцу (170): по одноразовой ссылке ученика в чат клуба вошёл другой.
     clubJoinKicked: {
       ru: "В закрытый чат «{title}» по ссылке ученика {owner} вошёл другой человек ({who}). Его исключили. Ссылка ученика уже использована — пригласите ученика в чат сами.",

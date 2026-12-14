@@ -22,6 +22,8 @@ import { completeLesson, noteVipCount, stocktake } from "../core/platform";
 import { createPromo, PROMO_CODE_RE } from "../core/promo";
 import type { CourseCarry } from "./course-carry";
 
+/** Бот в группе клуба: админ с правом приглашать и банить, нет, не удалось спросить. */
+export type ClubBotAdmin = "admin" | "not_admin" | "unknown";
 /**
  * Вторая опись переноса. Склад, VIP и живые промокоды пишутся в v4. Открытые заказы, скидки,
  * история рассылок и файлы кабинета не копируются: повтор отправил бы
@@ -77,7 +79,17 @@ export type ShopSnapshot = {
    * Группа VIP v3 и число живых подписок. notInMainBot — сколько участников писали
    * только VIP-боту: основной бот v4 не сможет им написать, пока они не напишут ему.
    */
-  vip: { chatId: string; count: number; notInMainBot?: number }[];
+  vip: {
+    chatId: string;
+    count: number;
+    notInMainBot?: number;
+    /**
+     * Кто из ботов админ группы с правом приглашать и банить (переезд спрашивает
+     * Telegram, getChatMember). vip "none" — VIP-бот не подключён; "unknown" — не
+     * удалось спросить. Нет поля — не проверяли.
+     */
+    admins?: { main: ClubBotAdmin; vip: ClubBotAdmin | "none" };
+  }[];
   broadcasts: { id: string }[];
   /** delivery_zones v3 (включённые): v4 читает их из общих настроек (119, 141) — в отчёт для сверки цен. */
   deliveryZones: { name: string; price: number }[];
@@ -301,8 +313,26 @@ export function planShopCarry(s: ShopSnapshot, now = new Date()): CarryLine[] {
         area: "vip" as const,
         action: "check" as const,
         item: v.chatId,
-        reason: `${v.notInMainBot} из ${v.count} участников VIP писали только VIP-боту: основной бот v4 не сможет прислать им напоминание о продлении и ссылку в группу, пока они не напишут ему`,
+        reason:
+          v.admins && v.admins.vip !== "none"
+            ? `${v.notInMainBot} из ${v.count} участников VIP писали только VIP-боту: ссылку в группу и напоминание о продлении им пришлёт VIP-бот (продлевают в основном боте). Не отключайте модуль VIP и не отзывайте токен VIP-бота`
+            : `${v.notInMainBot} из ${v.count} участников VIP писали только VIP-боту: основной бот v4 не сможет прислать им напоминание о продлении и ссылку в группу, пока они не напишут ему`,
       })),
+    ...s.vip.flatMap((v) => {
+      const a = v.admins;
+      if (!a || a.main === "admin" || a.vip === "admin") return [];
+      const unknown = a.main === "unknown" || a.vip === "unknown";
+      return [
+        {
+          area: "vip" as const,
+          action: "check" as const,
+          item: v.chatId,
+          reason: unknown
+            ? "Не удалось спросить Telegram, админ ли бот в группе клуба. Проверьте вручную: основной или VIP-бот должен быть админом с правом приглашать и банить, иначе ссылки в группу не создадутся и исключение не сработает"
+            : `${a.vip === "none" ? "Основной бот" : "Ни основной, ни VIP-бот"} не админ группы клуба с правом приглашать и банить: ссылки в группу не создадутся и исключение не сработает. Сделайте бота админом до переезда`,
+        },
+      ];
+    }),
     ...linesOf(
       "broadcasts",
       s.broadcasts.map((b) => b.id),
