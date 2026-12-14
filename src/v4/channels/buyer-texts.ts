@@ -790,6 +790,19 @@ export const NOTIFY_JOB_TEXTS = {
       en: "Request #{no} was rated {rating} of 5",
       uz: "№{no} murojaatga 5 dan {rating} baho qo'yildi",
     },
+    // Продавцу (170): по одноразовой ссылке ученика в чат клуба вошёл другой.
+    clubJoinKicked: {
+      ru: "В закрытый чат «{title}» по ссылке ученика {owner} вошёл другой человек ({who}). Его исключили. Ссылка ученика уже использована — пригласите ученика в чат сами.",
+      kk: "«{title}» жабық чатына {owner} оқушының сілтемесімен басқа адам ({who}) кірді. Ол чаттан шығарылды. Оқушының сілтемесі пайдаланылып қойды — оқушыны чатқа өзіңіз шақырыңыз.",
+      en: "Someone else ({who}) joined the private chat “{title}” using the link of student {owner}. They were removed. The student's link is already used, so please invite the student to the chat yourself.",
+      uz: "«{title}» yopiq chatiga {owner} o'quvchining havolasi orqali boshqa odam ({who}) kirdi. U chatdan chiqarildi. O'quvchining havolasi ishlatib bo'lingan — o'quvchini chatga o'zingiz taklif qiling.",
+    },
+    clubJoinNotKicked: {
+      ru: "В закрытый чат «{title}» по ссылке ученика {owner} вошёл другой человек ({who}), но исключить его не получилось. Проверьте, что бот — админ чата с правом банить, и исключите его сами.",
+      kk: "«{title}» жабық чатына {owner} оқушының сілтемесімен басқа адам ({who}) кірді, бірақ оны шығару мүмкін болмады. Боттың чатта бан құқығы бар әкімші екенін тексеріп, оны өзіңіз шығарыңыз.",
+      en: "Someone else ({who}) joined the private chat “{title}” using the link of student {owner}, but they couldn't be removed. Check that the bot is a chat admin allowed to ban members, and remove them yourself.",
+      uz: "«{title}» yopiq chatiga {owner} o'quvchining havolasi orqali boshqa odam ({who}) kirdi, lekin uni chiqarib bo'lmadi. Bot chatda ban qilish huquqiga ega admin ekanini tekshiring va uni o'zingiz chiqaring.",
+    },
     renewBtn: { ru: "Продлить", kk: "Ұзарту", en: "Renew", uz: "Uzaytirish" },
     renewOffBtn: {
       ru: "Не напоминать",

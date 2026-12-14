@@ -312,6 +312,16 @@ export function notificationLine(
     const reason = typeof n.params.reason === "string" ? n.params.reason : "—";
     return T.receiptRejected[lang].replace("{no}", no).replace("{reason}", reason);
   }
+  if (n.kind === "club_join_kicked") {
+    const title = typeof n.params.title === "string" ? n.params.title : "";
+    const owner = typeof n.params.owner === "string" ? n.params.owner : "";
+    const who = typeof n.params.who === "string" ? n.params.who : "";
+    if (!title) return null;
+    return T[n.params.kicked === true ? "clubJoinKicked" : "clubJoinNotKicked"][lang]
+      .replace("{title}", title)
+      .replace("{owner}", owner || "—")
+      .replace("{who}", who || "—");
+  }
   if (what === "handoff_returned") return T.returned[lang];
   if (what === "club_renew_reminder") {
     const ends = typeof n.params.ends_at === "string" ? new Date(n.params.ends_at) : null;

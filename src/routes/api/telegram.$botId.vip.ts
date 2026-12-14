@@ -35,17 +35,28 @@ export const Route = createFileRoute("/api/telegram/$botId/vip")({
         if (!tenant || !tenant.modules.vip || !tenant.settings.vip?.token_enc)
           return new Response("ok");
         if (laneOf(tenant.settings.served_by) === "v4") {
-          // Подписчики VIP перенесены в клуб v4 (решение 06.12): VIP-бот только
-          // отправляет в основной бот, ничего не продаёт и группу не ведёт.
+          // Подписчики VIP перенесены в клуб v4 (решение 06.12): VIP-бот отправляет
+          // в основной бот и ничего не продаёт. Группу клуба, где он админ, бережёт:
+          // вход по чужой ссылке — исключение (v4, 170).
           const ctx = tenantContext(tenant);
           const { claimTelegramUpdate } = await import("@/channels/telegram/dedupe");
-          if (await claimTelegramUpdate(ctx, (update as { update_id?: number }).update_id, "vip")) {
-            const [{ answerVipMoved }, { vipTelegramApi }] = await Promise.all([
-              import("@/channels/telegram/vip/moved"),
-              import("@/channels/telegram/vip/handle"),
-            ]);
-            await answerVipMoved(vipTelegramApi(ctx), update, tenant.settings.telegram?.username);
+          if (
+            !(await claimTelegramUpdate(ctx, (update as { update_id?: number }).update_id, "vip"))
+          )
+            return new Response("ok");
+          const joined = (update as { chat_member?: unknown }).chat_member;
+          if (joined) {
+            await runInBackground(async () => {
+              const { guardV4ClubJoin } = await import("@/v4/channels/dispatch.server");
+              await guardV4ClubJoin(tenant, joined, "vip");
+            }, "telegram.vip.v4-join");
+            return new Response("ok");
           }
+          const [{ answerVipMoved }, { vipTelegramApi }] = await Promise.all([
+            import("@/channels/telegram/vip/moved"),
+            import("@/channels/telegram/vip/handle"),
+          ]);
+          await answerVipMoved(vipTelegramApi(ctx), update, tenant.settings.telegram?.username);
           return new Response("ok");
         }
         if (laneOf(tenant.settings.served_by) !== "v2") return new Response("ok");
