@@ -11,7 +11,7 @@ import type { Locale } from "@/core/i18n/locale";
  */
 export function ShopAssistant({ name, locale }: { name: string; locale: Locale }) {
   const t = adminT(locale);
-  const parked = t("room.voice");
+  const parked = t("room.voice", { shop: name });
   const [text, setText] = useState("");
   const [voice, setVoice] = useState(parked);
   const [busy, setBusy] = useState(false);

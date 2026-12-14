@@ -36,10 +36,16 @@ export const SELLER_CHAT_TEXTS = {
     uz: "Bu ish allaqachon yopilgan — javob yuborilmadi.",
   },
   hint: {
-    ru: "Это чат уведомлений магазина, здесь вы — продавец. Чтобы ответить покупателю, ответьте на уведомление о его сообщении (свайп «Ответить») или напишите одной строкой: reply:<номер дела> ваш текст. Все дела — в панели «Сегодня». Проверить магазин глазами покупателя: /buyer",
-    kk: "Бұл дүкеннің хабарлама чаты, мұнда сіз — сатушысыз. Сатып алушыға жауап беру үшін оның хабарламасы туралы хабарландыруға жауап беріңіз («Жауап беру» свайпы) немесе бір жолмен жазыңыз: reply:<іс нөмірі> мәтініңіз. Барлық істер — «Бүгін» панелінде. Дүкенді сатып алушы көзімен тексеру: /buyer",
-    en: "This is the shop's notification chat; here you are the seller. To reply to a buyer, reply to the notification about their message (swipe “Reply”) or write one line: reply:<case number> your text. All cases are in the “Today” panel. To check the shop as a buyer: /buyer",
-    uz: "Bu do'kon bildirishnomalari chati, bu yerda siz sotuvchisiz. Xaridorga javob berish uchun uning xabari haqidagi bildirishnomaga javob bering («Javob berish» svaypi) yoki bir qatorda yozing: reply:<ish raqami> matningiz. Barcha ishlar — «Bugun» panelida. Do'konni xaridor ko'zi bilan tekshirish: /buyer",
+    ru: "Это чат уведомлений магазина. Модель ещё не подключена и не отвечает. Ответ покупателю — в разговоре в панели. Проверить магазин глазами покупателя: /buyer",
+    kk: "Бұл дүкеннің хабарлама чаты. Модель әлі қосылмаған және жауап бермейді. Сатып алушыға жауап — панельдегі сөйлесуде. Дүкенді сатып алушы көзімен тексеру: /buyer",
+    en: "This is the shop's notification chat. The model isn't connected yet and doesn't reply. Reply to the buyer in the conversation in the panel. To check the shop as a buyer: /buyer",
+    uz: "Bu do'kon bildirishnomalari chati. Model hali ulanmagan va javob bermaydi. Xaridorga javob — paneldagi suhbatda. Do'konni xaridor ko'zi bilan tekshirish: /buyer",
+  },
+  who: {
+    ru: "Я помощник магазина «{shop}».",
+    kk: "Мен «{shop}» дүкенінің көмекшісімін.",
+    en: "I'm the assistant of the shop “{shop}”.",
+    uz: "Men «{shop}» do'konining yordamchisiman.",
   },
   buyerOn: {
     ru: "Теперь в этом чате вы — покупатель: /start откроет магазин, заказы будут настоящими. Вернуться к продавцу: /seller",
@@ -76,6 +82,8 @@ export async function sellerChatTurn(
      * null — помощник не ответил (модель на стоянке, нет доступа): подсказка, как раньше.
      */
     assistant?: (text: string) => Promise<string | null>;
+    /** Имя магазина: на стоянке помощник называется им, не общей подсказкой. */
+    shopName?: string;
   },
 ): Promise<string> {
   const lang = langOf(input.lang);
@@ -93,7 +101,9 @@ export async function sellerChatTurn(
       const said = await input.assistant(text);
       if (said) return said;
     }
-    return SELLER_CHAT_TEXTS.hint[lang];
+    const name = input.shopName?.trim();
+    const who = name ? `${SELLER_CHAT_TEXTS.who[lang].replaceAll("{shop}", name)} ` : "";
+    return who + SELLER_CHAT_TEXTS.hint[lang];
   }
   const wrote = await sellerReply(db, {
     botId: input.botId,

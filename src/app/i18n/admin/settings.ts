@@ -3,6 +3,7 @@ import type { SectionDict } from "../section";
 /** Раздел «settings» — ключи с префиксом `settings.`. */
 export const ru = {
   "settings.title": "Оплата и настройки",
+  "settings.v4note": "Здесь только то, что у этого магазина включено и что страница умеет менять.",
   "settings.saved": "Сохранено",
   "settings.name": "Название",
   "settings.order": "Порядок",
@@ -655,6 +656,7 @@ export const ru = {
 
 export const kk: SectionDict<typeof ru> = {
   "settings.title": "Төлем және баптаулар",
+  "settings.v4note": "Мұнда тек осы дүкенде қосулы және бет өзгерте алатын нәрсе.",
   "settings.saved": "Сақталды",
   "settings.name": "Атауы",
   "settings.order": "Реті",
@@ -1304,6 +1306,7 @@ export const kk: SectionDict<typeof ru> = {
 
 export const en: SectionDict<typeof ru> = {
   "settings.title": "Payment and settings",
+  "settings.v4note": "Only what this shop has turned on, and what this page can change.",
   "settings.saved": "Saved",
   "settings.name": "Name",
   "settings.order": "Order",
@@ -1949,6 +1952,7 @@ export const en: SectionDict<typeof ru> = {
 
 export const uz: SectionDict<typeof ru> = {
   "settings.title": "To‘lov va sozlamalar",
+  "settings.v4note": "Bu yerda faqat shu do'konda yoqilgan va sahifa o'zgartira oladigan narsa.",
   "settings.saved": "Saqlandi",
   "settings.name": "Nomi",
   "settings.order": "Tartib",

@@ -9,10 +9,10 @@ export const TODAY = {
     uz: "Bugun",
   },
   subtitle: {
-    ru: "Дела, которые ждут вас, и что бот сделал сам за 2 дня",
-    kk: "Сізді күтіп тұрған істер және бот 2 күнде өзі не істеді",
-    en: "Cases waiting for you and what the bot did on its own in 2 days",
-    uz: "Sizni kutayotgan ishlar va bot 2 kunda o'zi nima qildi",
+    ru: "Дела, которые ждут вас.",
+    kk: "Сізді күтіп тұрған істер.",
+    en: "Cases waiting for you.",
+    uz: "Sizni kutayotgan ishlar.",
   },
   botDid: {
     ru: "Бот сделал сам за 2 дня",

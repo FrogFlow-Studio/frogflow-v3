@@ -69,6 +69,8 @@ function money(minor: number): string {
 }
 
 export type CheckoutShop = {
+  /** Имя магазина: речь помощника на стоянке зовёт себя им, не общим «помощником». */
+  name?: string;
   physical: boolean;
   flowers: boolean;
   countries: Choice[];

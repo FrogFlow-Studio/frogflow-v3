@@ -17,7 +17,7 @@ test("комната помощника на экране магазина v4", 
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/v4-room");
 
-  const voice = "Модель ещё не подключена и не отвечает.";
+  const voice = `Я помощник магазина «${F.V4T_SHOP_NAMES[i]}». Модель ещё не подключена и не отвечает.`;
   await expect(page.getByText(voice, { exact: true })).toBeVisible();
   await page
     .getByRole("textbox", { name: "Помощник", exact: true })

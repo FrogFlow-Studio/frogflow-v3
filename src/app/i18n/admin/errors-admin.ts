@@ -7,7 +7,7 @@ export const ru = {
   "err.auth.adminOnly": "Это может изменить только владелец или администратор магазина.",
   "err.auth.viewOnly": "У вашей роли нет прав на изменения — только просмотр.",
   "err.auth.accountantDenied": "Бухгалтеру этот раздел недоступен.",
-  "err.auth.v4Closed": "Этот раздел в новой версии панели ещё не открыт. Откройте «Сегодня».",
+  "err.auth.v4Closed": "Этот раздел здесь не открыт. Откройте «Помощник».",
   "err.auth.moduleOff": "Модуль «{module}» не подключён к вашему тарифу.",
   "err.homework.emptyRevise":
     "Напишите, что исправить: без комментария ученик не поймёт, что не так.",
@@ -260,7 +260,7 @@ export const kk: SectionDict<typeof ru> = {
   "err.auth.adminOnly": "Мұны тек дүкен иесі немесе әкімшісі өзгерте алады.",
   "err.auth.viewOnly": "Сіздің рөліңізге өзгерту құқығы берілмеген — тек қарау.",
   "err.auth.accountantDenied": "Бұл бөлім бухгалтерге қолжетімсіз.",
-  "err.auth.v4Closed": "Бұл бөлім панельдің жаңа нұсқасында әлі ашылмаған. «Бүгін» бөлімін ашыңыз.",
+  "err.auth.v4Closed": "Бұл бөлім мұнда ашылмаған. «Көмекшіні» ашыңыз.",
   "err.auth.moduleOff": "«{module}» модулі тарифіңізге қосылмаған.",
   "err.homework.emptyRevise":
     "Нені түзету керегін жазыңыз: түсініктемесіз оқушы не дұрыс емес екенін түсінбейді.",
@@ -511,7 +511,7 @@ export const en: SectionDict<typeof ru> = {
   "err.auth.adminOnly": "Only the shop owner or administrator can change this.",
   "err.auth.viewOnly": "Your role cannot make changes — view only.",
   "err.auth.accountantDenied": "This section is not available to the accountant.",
-  "err.auth.v4Closed": "This section is not open yet in the new panel. Open “Today”.",
+  "err.auth.v4Closed": "This section isn't open here. Open “Assistant”.",
   "err.auth.moduleOff": "The “{module}” module is not included in your plan.",
   "err.homework.emptyRevise":
     "Write what to fix: without a comment the student won't know what's wrong.",
@@ -765,8 +765,7 @@ export const uz: SectionDict<typeof ru> = {
   "err.auth.adminOnly": "Buni faqat doʻkon egasi yoki administratori oʻzgartira oladi.",
   "err.auth.viewOnly": "Sizning rolingizda oʻzgartirish huquqi yoʻq — faqat koʻrish.",
   "err.auth.accountantDenied": "Bu boʻlim buxgalter uchun yopiq.",
-  "err.auth.v4Closed":
-    "Bu boʻlim panelning yangi versiyasida hali ochilmagan. «Bugun» boʻlimini oching.",
+  "err.auth.v4Closed": "Bu bo'lim bu yerda ochilmagan. «Yordamchi»ni oching.",
   "err.auth.moduleOff": "«{module}» moduli tarifingizga ulanmagan.",
   "err.homework.emptyRevise":
     "Nimani tuzatish kerakligini yozing: izohsiz o‘quvchi nima noto‘g‘ri ekanini tushunmaydi.",

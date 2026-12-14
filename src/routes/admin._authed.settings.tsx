@@ -252,6 +252,7 @@ function SettingsPage() {
   return (
     <>
       <PageTitle title={pageTitle} />
+      {v4 ? <p className="mb-4 text-sm text-muted">{t("settings.v4note")}</p> : null}
       <div className="mb-4 space-y-2">
         <input
           type="search"

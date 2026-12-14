@@ -16,11 +16,7 @@ import {
   v4StreamChatFn,
   v4StreamsFn,
 } from "@/app/admin/v4-streams.functions";
-import {
-  v4ProductTextsFn,
-  v4SaveProductTextFn,
-  v4TranslateProductFn,
-} from "@/app/admin/v4-texts.functions";
+import { v4ProductTextsFn, v4SaveProductTextFn } from "@/app/admin/v4-texts.functions";
 import {
   v4AddLessonFn,
   v4SaveProductFn,
@@ -922,17 +918,6 @@ function TextsBox({ productId, lang }: { productId: string; lang: SellerLang }) 
       live = false;
     };
   }, [productId]);
-  const draft = useAction(async () => {
-    const r = await v4TranslateProductFn({ data: { productId } });
-    if (!r.ok) {
-      setNote(r.code === "parked" ? t("textsDraftOff") : r.code);
-      return;
-    }
-    const next = emptyRows();
-    for (const x of r.drafts) next[x.lang] = { title: x.title, description: x.description ?? "" };
-    setRows(next);
-    setNote(t("textsDraftReady"));
-  });
   const save = useAction(async () => {
     for (const l of TEXT_LANGS) {
       const row = rows[l];
@@ -982,21 +967,14 @@ function TextsBox({ productId, lang }: { productId: string; lang: SellerLang }) 
           />
         </div>
       ))}
+      <p className="text-sm text-muted">{t("textsDraftOff")}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={draft.busy}
-          onClick={() => void draft.run().catch(() => {})}
-        >
-          {t("textsDraft")}
-        </button>
         <button type="submit" className="btn-secondary" disabled={save.busy}>
           {t("textsSave")}
         </button>
         {note ? <span className="text-sm text-muted">{note}</span> : null}
       </div>
-      <ErrorBox error={draft.error ?? save.error} />
+      <ErrorBox error={save.error} />
     </form>
   );
 }

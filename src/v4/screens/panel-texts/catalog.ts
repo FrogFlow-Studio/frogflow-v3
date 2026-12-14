@@ -117,6 +117,24 @@ export const CATALOG = {
     uz: "Sotuvga qaytarish",
   },
   catalogTitle: { ru: "Каталог", kk: "Тауарлар", en: "Catalog", uz: "Katalog" },
+  catalogEmpty: {
+    ru: "Товаров ещё нет. Добавьте название, цену и что получит покупатель.",
+    kk: "Тауар әлі жоқ. Атауын, бағасын және сатып алушы не алатынын жазыңыз.",
+    en: "No products yet. Add a title, a price, and what the buyer receives.",
+    uz: "Hali mahsulot yo'q. Nom, narx va xaridor nima olishini yozing.",
+  },
+  coursesEmpty: {
+    ru: "Курсов пока нет.",
+    kk: "Курстар әзірге жоқ.",
+    en: "No courses yet.",
+    uz: "Hozircha kurslar yo'q.",
+  },
+  stockEmpty: {
+    ru: "На складе пока пусто.",
+    kk: "Қойма әзірге бос.",
+    en: "Nothing in stock yet.",
+    uz: "Hozircha ombor bo'sh.",
+  },
   catalogSubtitle: {
     ru: "Товары магазина: добавить, изменить цену и описание, склад, уроки курсов и клубов.",
     kk: "Дүкен тауарлары: қосу, баға мен сипаттаманы өзгерту, қойма, курс пен клуб сабақтары.",

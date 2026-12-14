@@ -81,7 +81,7 @@ function V4CatalogPage() {
         <>
           <Card title={t("tabCourses")}>
             {view.lessons.length === 0 ? (
-              <Empty>{t("empty")}</Empty>
+              <Empty>{t("coursesEmpty")}</Empty>
             ) : (
               <ul className="space-y-1 text-sm">
                 {view.lessons.map((l) => (
@@ -114,7 +114,7 @@ function V4CatalogPage() {
               )}
             </p>
             {view.products.length === 0 ? (
-              <Empty>{t("empty")}</Empty>
+              <Empty>{t("stockEmpty")}</Empty>
             ) : (
               <ul className="space-y-1 text-sm">
                 {view.products.map((p) => (
@@ -139,7 +139,7 @@ function V4CatalogPage() {
         <Card title={t("deskCatalog")}>
           {view.products.length === 0 ? (
             <>
-              <Empty>{t("empty")}</Empty>
+              <Empty>{t("catalogEmpty")}</Empty>
               {canEdit(shop.role) ? <StarterCard /> : null}
             </>
           ) : (
