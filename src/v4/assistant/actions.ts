@@ -6,6 +6,7 @@ import { CATALOG_ACTIONS } from "./actions/catalog";
 import { MARKETING_ACTIONS } from "./actions/marketing";
 import { BUYERS_ACTIONS } from "./actions/buyers";
 import { SCHOOL_ACTIONS } from "./actions/school";
+import { CLUB_ACTIONS } from "./actions/club";
 import { SETTINGS_ACTIONS } from "./actions/settings";
 import { COMPOSITE_ACTIONS } from "./actions/composite";
 import { TICKET_ACTIONS } from "./actions/tickets";
@@ -34,6 +35,7 @@ export const ASSISTANT_ACTIONS: AssistantAction[] = [
   ...MARKETING_ACTIONS,
   ...BUYERS_ACTIONS,
   ...SCHOOL_ACTIONS,
+  ...CLUB_ACTIONS,
   ...SETTINGS_ACTIONS,
   ...COMPOSITE_ACTIONS,
   ...TICKET_ACTIONS,

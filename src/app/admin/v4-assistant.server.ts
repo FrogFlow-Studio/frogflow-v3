@@ -55,6 +55,8 @@ export async function askV4Assistant(
     services: {
       broadcast: (b) => runV4Broadcast(ctx, b, { db }),
       giveawayStaff: async () => (await import("./v4-giveaways.server")).giveawayStaff(ctx),
+      clubBots: async (productId) =>
+        (await import("./v4-streams.server")).loadV4ClubBots(ctx, productId, db),
     },
   });
   if (r.kind === "parked") return { state: "off" };

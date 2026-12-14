@@ -8,6 +8,7 @@ import { v4AllLangsOfferFn, v4SetAllLangsOfferFn } from "@/app/admin/v4-all-lang
 import {
   v4AddStreamFn,
   v4ClubChatFn,
+  v4ClubBotsFn,
   v4DeleteLiveFn,
   v4DeleteStreamFn,
   v4LessonContentFn,
@@ -1209,6 +1210,11 @@ function StreamsBox({ productId, lang }: { productId: string; lang: SellerLang }
         save={async (chatId) => (await v4ClubChatFn({ data: { productId, chatId } })).ok}
         onSaved={reload}
       />
+      <ClubBotsNote
+        key={`bots-${clubChat ?? ""}-${streams.map((s) => s.chatId ?? "").join(",")}`}
+        productId={productId}
+        lang={lang}
+      />
       <p className="text-sm font-medium">{t("streamsTitle")}</p>
       <p className="text-xs text-muted">{t("streamsHint")}</p>
       {streams.length ? (
@@ -1554,6 +1560,58 @@ function ChatField({
       {note ? <span className="text-muted">{note}</span> : null}
       <ErrorBox error={act.error} />
     </form>
+  );
+}
+
+/**
+ * Боты чатов клуба (170): кто шлёт ссылки и исключает, админ ли он в чате.
+ * Спрашивает Telegram при открытии; без чатов — ничего не показывает.
+ */
+function ClubBotsNote({ productId, lang }: { productId: string; lang: SellerLang }) {
+  const t = panelT(lang);
+  const [bots, setBots] = useState<Awaited<ReturnType<typeof v4ClubBotsFn>> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ClubBotsFn({ data: { productId } })
+      .then((r) => {
+        if (live) setBots(r);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  if (!bots || !bots.chats.length) return null;
+  const main = bots.main ?? t("clubBotMainName");
+  const vip = bots.vip ? (bots.vip.bot ?? t("clubBotVipName")) : null;
+  const lines: string[] = [];
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  for (const c of bots.chats) {
+    const fill = (k: Parameters<typeof t>[0], bot: string) =>
+      cap(t(k).replace("{bot}", bot).replace("{chat}", c.chatId));
+    if (c.main !== "admin" && c.vip !== "admin" && c.main !== "unknown" && c.vip !== "unknown") {
+      lines.push(t("clubBotsNoAdmin").replace("{chat}", c.chatId));
+      continue;
+    }
+    if (c.main === "not_admin") lines.push(fill("clubBotNotAdmin", main));
+    if (c.main === "unknown") lines.push(fill("clubBotUnknown", main));
+    if (vip && c.vip === "not_admin") lines.push(fill("clubBotNotAdmin", vip));
+    if (vip && c.vip === "unknown") lines.push(fill("clubBotUnknown", vip));
+  }
+  return (
+    <div className="space-y-1 text-xs text-muted">
+      <p>{t("clubBotsMain").replace("{main}", main)}</p>
+      {vip ? <p>{t("clubBotsVip").replace("{vip}", vip)}</p> : null}
+      {lines.length ? (
+        lines.map((l) => (
+          <p key={l} className="text-danger">
+            {l}
+          </p>
+        ))
+      ) : (
+        <p>{t("clubBotsOk")}</p>
+      )}
+    </div>
   );
 }
 

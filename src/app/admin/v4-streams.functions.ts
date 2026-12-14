@@ -172,6 +172,20 @@ export const v4ClubChatFn = createServerFn({ method: "POST" })
     return setV4ClubChat(ctx, { ...data, by });
   });
 
+/**
+ * Боты чатов клуба (170): кто шлёт ссылки и исключает, админ ли он в чате.
+ * Смотреть — вся команда; спрашивает Telegram, ничего не меняет.
+ */
+export const v4ClubBotsFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await (
+      await import("@/app/auth/guards.server")
+    ).requireAdminModule("courses", undefined, { v4: true });
+    const { loadV4ClubBots } = await import("./v4-streams.server");
+    return loadV4ClubBots(ctx, data.productId);
+  });
+
 /** Свой чат потока (068): вместо чата клуба для учеников этого потока. */
 export const v4StreamChatFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ streamId: z.string().uuid(), chatId }).parse(d))

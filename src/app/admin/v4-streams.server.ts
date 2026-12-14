@@ -13,6 +13,7 @@ import {
   type CourseStream,
 } from "@/v4/seller/streams";
 import { v4DbOf } from "@/v4/core/db";
+import { clubBotsOf, type ClubBots } from "./v4-club-bots.server";
 import { deleteLive, listLives, saveLive, type CourseLive } from "@/v4/seller/lives";
 
 /** Потоки курса (066). Функции в базе ещё нет — «не подключено», не сбой. */
@@ -142,4 +143,18 @@ export async function deleteV4Live(
   db: V4Db = v4DbOf(ctx),
 ) {
   return { ok: await deleteLive(db, ctx.tenant.id, id) };
+}
+
+/**
+ * Боты чатов клуба для панели и помощника: кто шлёт ссылки и исключает, админ
+ * ли он в чате клуба и в чатах потоков. Схемы ещё нет — пусто.
+ */
+export async function loadV4ClubBots(
+  ctx: Pick<TenantContext, "db" | "tenant" | "secrets">,
+  productId: string,
+  db: V4Db = v4DbOf(ctx),
+  ask: typeof clubBotsOf = clubBotsOf,
+): Promise<ClubBots> {
+  const loaded = await loadV4Streams(ctx, productId, db);
+  return ask(ctx, [loaded.clubChat, ...loaded.streams.map((s) => s.chatId)]);
 }

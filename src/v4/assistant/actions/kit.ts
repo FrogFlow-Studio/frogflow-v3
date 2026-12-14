@@ -11,6 +11,8 @@ export type AssistantServices = {
   broadcast?: (input: { funnelId: string; runId: string }) => Promise<unknown>;
   /** Telegram id сотрудников магазина: в розыгрыше они не побеждают. */
   giveawayStaff?: () => Promise<string[]>;
+  /** Боты чатов клуба: кто шлёт ссылки и исключает, админ ли в чате (только чтение Telegram). */
+  clubBots?: (productId: string) => Promise<unknown>;
 };
 
 export type ActionCtx = {

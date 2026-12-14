@@ -78,6 +78,35 @@ describe("помощник: школа и анкета", () => {
     expect(JSON.stringify(model.requests[1]!.messages.at(-1))).toContain("module_off");
   });
 
+  it("боты чатов клуба: без службы — не подключено, со службой — её ответ по товару", async () => {
+    const off = scriptedAgentModel([
+      { toolCalls: [{ id: "x", name: "club_bots", input: { product_title: "Курс ресниц" } }] },
+      { text: "Не могу." },
+    ]);
+    await runAssistant(input({ model: off, text: "Кто ведёт чат клуба?" }));
+    expect(JSON.stringify(off.requests[1]!.messages.at(-1))).toContain("not_connected");
+
+    const asked: string[] = [];
+    const on = scriptedAgentModel([
+      { toolCalls: [{ id: "y", name: "club_bots", input: { product_title: "Курс ресниц" } }] },
+      { text: "Готово." },
+    ]);
+    await runAssistant(
+      input({
+        model: on,
+        text: "Кто ведёт чат клуба?",
+        services: {
+          clubBots: async (productId) => {
+            asked.push(productId);
+            return { main: "@shop_bot", vip: null, chats: [{ chatId: "-1001", main: "admin" }] };
+          },
+        },
+      }),
+    );
+    expect(asked).toEqual([course]);
+    expect(JSON.stringify(on.requests[1]!.messages.at(-1))).toContain("@shop_bot");
+  });
+
   it("найти ученика, сдать за него домашку, продлить доступ, выдать сертификат", async () => {
     const model = scriptedAgentModel([
       { toolCalls: [{ id: "b", name: "buyer_card", input: { telegram_id: "7001" } }] },
