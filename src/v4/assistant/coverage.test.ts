@@ -121,6 +121,8 @@ const COVERED: Record<string, string> = {
   v4SetDeliveryNoteFn: "set_delivery_note",
   v4ProofEtaFn: "proof_eta",
   v4SetProofEtaFn: "set_proof_eta",
+  v4LessonsByBotFn: "lessons_by_bot",
+  v4SetLessonsByBotFn: "set_lessons_by_bot",
   v4PdfWatermarkFn: "pdf_watermark",
   v4SetPdfWatermarkFn: "set_pdf_watermark",
   v4WinbackFn: "get_winback",

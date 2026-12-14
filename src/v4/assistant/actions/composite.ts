@@ -398,6 +398,45 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "lessons_by_bot",
+    description:
+      "Включены ли уроки сообщением боту: продавец шлёт своему боту в личку ссылку с подписью «1.2 Материалы» — урок добавляется в курс.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    module: "courses",
+    run: async (ctx) => {
+      const { lessonsByBot } = await import("../../core/lessons-by-bot");
+      return { ok: true, data: { on: await lessonsByBot(ctx.db, ctx.botId) } };
+    },
+  },
+  {
+    name: "set_lessons_by_bot",
+    description:
+      "Включить или выключить уроки сообщением боту (ссылка с подписью в личке бота — урок в курс; видео файлом не принимается). Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: { on: { type: "boolean" } },
+      required: ["on"],
+    },
+    minRole: "manager",
+    write: true,
+    module: "courses",
+    run: async (ctx, input) => {
+      if (typeof input.on !== "boolean") return { ok: false, reason: "bad_input" };
+      const { lessonsByBot, setLessonsByBot } = await import("../../core/lessons-by-bot");
+      const before = await lessonsByBot(ctx.db, ctx.botId);
+      const on = await setLessonsByBot(ctx.db, { botId: ctx.botId, on: input.on });
+      return { ok: true, data: { on }, before };
+    },
+    undo: async (ctx, e) => {
+      if (typeof e.before !== "boolean") return false;
+      const { setLessonsByBot } = await import("../../core/lessons-by-bot");
+      await setLessonsByBot(ctx.db, { botId: ctx.botId, on: e.before });
+      return true;
+    },
+  },
+  {
     name: "contact_link",
     description:
       "Ссылка «связаться с продавцом» (@ник, t.me, сайт или телефон): бот показывает её покупателю после «Позвать человека», если модуль «Поддержка» выключен. null — ссылки нет.",

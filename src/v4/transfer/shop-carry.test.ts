@@ -659,6 +659,22 @@ describe("дни напоминаний VIP v3 → клубы (164)", () => {
     expect(long.checks.filter((c) => c.item === "proof_eta")).toHaveLength(1);
   });
 
+  it("уроки сообщением боту v3 (lessons_by_bot) включаются; в проверке — только ссылкой (172)", async () => {
+    const on = async () =>
+      (
+        await pg.query<{ on: boolean }>(
+          'select lessons_by_bot as "on" from v4.shops where bot_id = $1',
+          [A],
+        )
+      ).rows[0]!.on;
+    const off = await applyShopCarry(svc(), A, empty());
+    expect(await on()).toBe(false);
+    expect(off.checks.filter((c) => c.item === "lessons_by_bot")).toEqual([]);
+    const r = await applyShopCarry(svc(), A, { ...empty(), lessonsByBot: true });
+    expect(await on()).toBe(true);
+    expect(r.checks.filter((c) => c.item === "lessons_by_bot")).toHaveLength(1);
+  });
+
   it("ссылка «Связаться» v3 (admin_contact_link) переносится; длинная — в проверку (167)", async () => {
     const link = async () =>
       (
