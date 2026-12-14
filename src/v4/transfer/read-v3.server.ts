@@ -262,7 +262,30 @@ export async function readV3Shop(
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString());
     if (error || count == null) throw serverFailure("перенос v3: vip_subscriptions");
-    vip = [{ chatId, count }];
+    // Участники VIP пишут отдельному VIP-боту; основной бот v4 не может написать тем,
+    // кто ему ни разу не писал (Telegram), — их число идёт в проверку переезда.
+    const subs = await pageAll<{ id: string; telegram_id: number }>(
+      (from, to) =>
+        ctx.db
+          .from("vip_subscriptions")
+          .select("id, telegram_id")
+          .eq("status", "active")
+          .gt("expires_at", new Date().toISOString())
+          .order("id")
+          .range(from, to),
+      "перенос v3: участники VIP",
+    );
+    const keys = [...new Set(subs.map((s) => `tg_${s.telegram_id}`))];
+    const known = new Set<string>();
+    for (let i = 0; i < keys.length; i += 200) {
+      const { data, error: usersError } = await ctx.db
+        .from("bot_users")
+        .select("user_key")
+        .in("user_key", keys.slice(i, i + 200));
+      if (usersError || !data) throw serverFailure("перенос v3: покупатели основного бота");
+      for (const u of data) known.add(u.user_key);
+    }
+    vip = [{ chatId, count, notInMainBot: keys.filter((k) => !known.has(k)).length }];
   }
   const queued = await pageAll<{ id: string }>(
     (from, to) =>
