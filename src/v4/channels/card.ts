@@ -42,6 +42,9 @@ const {
   POINTS_LINE,
   POINTS_BALANCE,
   POINTS_BTN,
+  ALL_LANGS_BTN,
+  ALL_LANGS_OFF_BTN,
+  ALL_LANGS_LINE,
   PROMO_REFUSED,
   LINK_FAILED,
   OVER,
@@ -99,6 +102,14 @@ export type OrderPointsView = {
   usedMinor: number;
   canPoints: number;
   canMinor: number;
+};
+
+/** «Все языки» на карточке заказа (165): выбрано ли, языки, доплата, можно ли нажать. */
+export type OrderAllLangsView = {
+  on: boolean;
+  langs: string[];
+  extraMinor: number;
+  can: boolean;
 };
 
 export type OrderPromoView = {
@@ -417,7 +428,15 @@ export type OrderPay = {
 
 /** Действия карточки заказа, которые несут id заказа (12.8). */
 /** order — открыть заказ (кнопка напоминания о выдаче, 16.4). */
-export const ORDER_ACTS = ["paynow", "receipt", "cancel", "promo", "points", "order"] as const;
+export const ORDER_ACTS = [
+  "paynow",
+  "receipt",
+  "cancel",
+  "promo",
+  "points",
+  "langs",
+  "order",
+] as const;
 export type OrderAct = (typeof ORDER_ACTS)[number];
 
 /** «receipt:<id>» → действие и id; без id — id из памяти хода (старые карточки). */
@@ -458,6 +477,8 @@ export function orderCard(input: {
   promo?: OrderPromoView;
   /** Нет поля — модуль баллов выключен: ни строки баланса, ни кнопки. */
   points?: OrderPointsView;
+  /** Нет поля — магазин не предлагает «Все языки». */
+  allLangs?: OrderAllLangsView;
 }): ShopCard {
   const l = langOf(input.lang ?? "ru");
   const withOrder = (kind: OrderAct) => (input.orderId ? `${kind}:${input.orderId}` : kind);
@@ -496,6 +517,10 @@ export function orderCard(input: {
     points && points.canPoints > 0 && points.canMinor > 0 && !input.cancelled && input.dueMinor > 0,
   );
   const promoOpen = Boolean(promo?.can && !input.cancelled && input.dueMinor > 0);
+  const all = input.allLangs;
+  if (all?.on && all.langs.length > 1)
+    lines.push(ALL_LANGS_LINE[l].replace("{langs}", all.langs.join(", ")));
+  const allOpen = Boolean(all && all.can && all.extraMinor > 0 && !input.cancelled);
   if (promoOpen && promo?.ask) lines.push(PROMO_ASK[l]);
   const step = input.step ? STEP[input.step] : undefined;
   if (step) lines.push(step[l]);
@@ -533,6 +558,16 @@ export function orderCard(input: {
                 .replace("{n}", String(points.canPoints))
                 .replace("{sum}", money(points.canMinor, input.currency)),
               data: withOrder("points"),
+            },
+          ]
+        : []),
+      ...(allOpen && all
+        ? [
+            {
+              label: (all.on ? ALL_LANGS_OFF_BTN[l] : ALL_LANGS_BTN[l])
+                .replace("{n}", String(all.langs.length))
+                .replace("{sum}", money(all.extraMinor, input.currency)),
+              data: withOrder("langs"),
             },
           ]
         : []),

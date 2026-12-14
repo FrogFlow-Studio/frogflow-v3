@@ -4,6 +4,7 @@ import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.func
 import { v4ProductBundleFn, v4SetProductBundleFn } from "@/app/admin/v4-bundle.functions";
 import { v4RenewDaysFn, v4SetRenewDaysFn } from "@/app/admin/v4-renew.functions";
 import { v4ClubWarnDaysFn, v4SetClubWarnDaysFn } from "@/app/admin/v4-club.functions";
+import { v4AllLangsOfferFn, v4SetAllLangsOfferFn } from "@/app/admin/v4-all-langs.functions";
 import {
   v4AddStreamFn,
   v4ClubChatFn,
@@ -254,6 +255,9 @@ export function V4ProductDesk({
       ) : null}
       {current && current.kind === "club" && (part === "all" || part === "goods") ? (
         <ClubWarnBox lang={lang} />
+      ) : null}
+      {current && current.kind === "file" && (part === "all" || part === "goods") ? (
+        <AllLangsBox lang={lang} />
       ) : null}
       {bundles && current && (part === "all" || part === "goods") ? (
         <BundleBox
@@ -781,6 +785,44 @@ function ClubWarnBox({ lang }: { lang: SellerLang }) {
       {note ? <span className="text-sm text-muted">{note}</span> : null}
       <ErrorBox error={act.error} />
     </form>
+  );
+}
+
+/** «Все языки» ×N (165): одно на магазин, как v3 «Все языки» до оформления. */
+function AllLangsBox({ lang }: { lang: SellerLang }) {
+  const t = panelT(lang);
+  const [on, setOn] = useState<boolean | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4AllLangsOfferFn().then((r) => {
+      if (live) setOn(r.on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const act = useAction(async (next: boolean) => {
+    const r = await v4SetAllLangsOfferFn({ data: { on: next } });
+    if (r.ok) setOn(next);
+    setNote(r.ok ? t("saved") : null);
+  });
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm font-medium">{t("allLangsTitle")}</p>
+      <p className="text-xs text-muted">{t("allLangsHint")}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={on === true}
+          disabled={on === null || act.busy}
+          onChange={(e) => void act.run(e.target.checked).catch(() => {})}
+        />
+        {t("allLangsOn")}
+      </label>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </div>
   );
 }
 

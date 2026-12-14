@@ -32,7 +32,7 @@ export const PUBLIC_V3 = `
       total numeric not null default 0, currency text not null default 'KZT', paid_amount numeric not null default 0,
       points_used integer not null default 0, points_earned integer not null default 0,
       fulfillment_kind text not null default 'digital' check (fulfillment_kind in ('digital', 'physical')),
-      admin_note text, check (paid_amount <= total), check (paid_amount >= 0));
+      admin_note text, delivery_lang_choice text, check (paid_amount <= total), check (paid_amount >= 0));
     create unique index orders_bot_order_no_idx on public.orders (bot_id, order_no);
     create table public.order_counters (bot_id uuid primary key, last_no bigint not null default 0);
     create function public.assign_order_no() returns trigger language plpgsql as $$

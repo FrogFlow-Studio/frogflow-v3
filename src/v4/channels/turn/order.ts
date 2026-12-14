@@ -6,6 +6,7 @@ import type { V4Db } from "../../core/db";
 import { orderMoney, orderPayNow } from "../../core/money/money";
 import { applyPromo, normalizePromoCode, orderPromo, type PromoRefusal } from "../../core/promo";
 import { orderPoints } from "../../core/points";
+import { orderAllLangs } from "../../core/all-langs";
 import { applyGift } from "../../seller/gifts";
 import { trackingOf } from "../../core/tracking";
 import { pressBuy } from "../../seller/offers";
@@ -75,6 +76,8 @@ export async function orderFace(
   if (!promo.can) memory.askPromo = false;
   // Баллы (121) — модуль loyalty: без модуля ни баланса, ни кнопки «Списать».
   const points = moduleOn(mods, "loyalty") ? await orderPoints(db, botId, memory.orderId) : null;
+  // «Все языки» (165): кнопки нет, пока магазин не предлагает и у товара один язык.
+  const allLangs = await orderAllLangs(db, botId, memory.orderId);
   const others = lines
     .filter((r) => r.order_currency !== true)
     .map((r) => ({ currency: String(r.currency), amountMinor: Number(r.amount_minor) }));
@@ -103,6 +106,16 @@ export async function orderFace(
         ...(refused ? { refused } : {}),
       },
       ...(points ? { points } : {}),
+      ...(allLangs && (allLangs.can || allLangs.on)
+        ? {
+            allLangs: {
+              on: allLangs.on,
+              langs: allLangs.langs,
+              extraMinor: allLangs.extraMinor,
+              can: allLangs.can,
+            },
+          }
+        : {}),
     }),
   );
 }

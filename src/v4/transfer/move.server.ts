@@ -152,6 +152,11 @@ export async function prepareMove(
   const pointsSynced = num(
     (await d.v4.call("points_sync_from_public", { p_bot_id: botId }))[0]?.points_sync_from_public,
   );
+  // Заказы v3 «Все языки» (165): их доступы в v4 открывают файлы на всех языках. Повтор безопасен.
+  const allLangs = num(
+    (await d.v4.call("carry_all_langs_from_public", { p_bot_id: botId }))[0]
+      ?.carry_all_langs_from_public,
+  );
 
   const snapshot = await readV3Snapshot(d.ctx, d.v4);
   const plan = planTransfer(snapshot);
@@ -165,6 +170,7 @@ export async function prepareMove(
   if (d.ctx.tenant.modules?.winback !== true) delete shop.similar;
   if (d.ctx.tenant.modules?.funnel !== true) delete shop.birthdayGreeting;
   if (d.ctx.tenant.modules?.quiz !== true) delete shop.quiz;
+  if (d.ctx.tenant.modules?.multi_language !== true) delete shop.allLangsOffer;
   if (d.ctx.tenant.modules?.helpdesk !== true) delete shop.tickets;
   if (d.ctx.tenant.modules?.crm_integration !== true) delete shop.crm;
   if (d.ctx.tenant.modules?.crm_pipeline !== true) delete shop.leads;
@@ -220,7 +226,7 @@ export async function prepareMove(
     report: {
       blockers,
       ready,
-      copied: { ...counts(copy.copied), points_synced: pointsSynced },
+      copied: { ...counts(copy.copied), points_synced: pointsSynced, all_langs_access: allLangs },
       notCopied,
       currency: typeof copy.currency === "string" ? copy.currency : null,
       seller: {

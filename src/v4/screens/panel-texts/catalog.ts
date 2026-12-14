@@ -50,6 +50,24 @@ export const CATALOG = {
     en: "First must be 1 to 30 days, second smaller than the first or empty",
     uz: "Birinchisi 1 dan 30 kungacha, ikkinchisi birinchidan kichik yoki bo'sh",
   },
+  allLangsTitle: {
+    ru: "Все языки за ×N",
+    kk: "Барлық тілдер ×N бағамен",
+    en: "All languages for ×N",
+    uz: "Barcha tillar ×N narxda",
+  },
+  allLangsHint: {
+    ru: "Для всех цифровых товаров магазина, у которых файлы на нескольких языках. На карточке неоплаченного заказа без скидок бот покажет кнопку «Все языки ×N»: цена такой строки умножится на число языков, покупатель получит файлы на всех языках. Можно вернуть один язык, пока заказ не оплачен.",
+    kk: "Файлдары бірнеше тілде бар дүкеннің барлық цифрлық тауарлары үшін. Жеңілдіксіз төленбеген тапсырыс карточкасында бот «Барлық тілдер ×N» батырмасын көрсетеді: жолдың бағасы тілдер санына көбейеді, сатып алушы барлық тілдегі файлдарды алады. Тапсырыс төленгенше бір тілге қайтаруға болады.",
+    en: "For all of the shop's digital products that have files in several languages. On an unpaid order card with no discounts the bot shows an \"All languages ×N\" button: that line's price is multiplied by the number of languages and the buyer gets the files in every language. The buyer can go back to one language until the order is paid.",
+    uz: "Do'konning fayllari bir nechta tilda bo'lgan barcha raqamli tovarlari uchun. Chegirmasiz to'lanmagan buyurtma kartochkasida bot «Barcha tillar ×N» tugmasini ko'rsatadi: qator narxi tillar soniga ko'payadi, xaridor barcha tillardagi fayllarni oladi. Buyurtma to'lanmaguncha bitta tilga qaytish mumkin.",
+  },
+  allLangsOn: {
+    ru: "Предлагать «Все языки»",
+    kk: "«Барлық тілдер» ұсыну",
+    en: 'Offer "All languages"',
+    uz: "«Barcha tillar»ni taklif qilish",
+  },
   renewBad: {
     ru: "Срок — от 7 до 365 дней или пусто",
     kk: "Мерзім — 7-ден 365 күнге дейін немесе бос",

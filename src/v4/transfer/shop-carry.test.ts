@@ -529,4 +529,18 @@ describe("дни напоминаний VIP v3 → клубы (164)", () => {
     await applyShopCarry(svc(), A, empty());
     expect(await days()).toEqual({ f: 6, s: 2 });
   });
+
+  it("«Все языки ×N» v3 (delivery_lang_timing = before) включает кнопку в v4 (165)", async () => {
+    const offer = async () =>
+      (
+        await pg.query<{ v: boolean }>("select all_langs_offer v from v4.shops where bot_id = $1", [
+          A,
+        ])
+      ).rows[0]!.v;
+    await applyShopCarry(svc(), A, empty());
+    expect(await offer()).toBe(false);
+    const r = await applyShopCarry(svc(), A, { ...empty(), allLangsOffer: true });
+    expect(await offer()).toBe(true);
+    expect(r.checks.filter((c) => c.item === "all_langs")).toEqual([]);
+  });
 });
