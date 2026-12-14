@@ -24,9 +24,11 @@ import { reviewAskDays as reviewAskDaysOf } from "@/core/reviews/ask";
  *
  * Переключение и откат флага (`switchMove`) написаны, но выключены `MOVE_SWITCH_ON`:
  * флаг обслуживания ставится только отдельным «да» Якова (решение 06.12: никаких живых
- * запусков до конца всех работ). Откат строки v4 в public не копирует (v4 не пишет public):
- * он отказывает, пока у магазина есть открытые заказы v4, и отдаёт опись того, что
- * осталось в v4 с момента переключения.
+ * запусков до конца всех работ). Откат отказывает, пока у магазина есть открытые заказы
+ * v4; иначе переносит в v3 то, что v4 приняла после переключения (`v4.copy_to_public`,
+ * 159: покупатели, исполненные заказы с оплатами в истории, баллы, клуб), возвращает
+ * флаг и переносит ещё раз — то, что успело исполниться между копией и флагом. Чего
+ * перенести нельзя, отчёт отдаёт в «проверить».
  */
 
 /** Переключение флага из панели оператора. Включает только отдельное «да» Якова. */
@@ -98,6 +100,10 @@ export async function prepareMove(
   if (!cats || typeof cats !== "object")
     throw serverFailure("v4.copy_categories_from_public: пустой ответ");
   delete notCopied.categories;
+  // Баллы, набранные в v3 между подготовками или после отката, — запись «adjust» (159).
+  const pointsSynced = num(
+    (await d.v4.call("points_sync_from_public", { p_bot_id: botId }))[0]?.points_sync_from_public,
+  );
 
   const snapshot = await readV3Snapshot(d.ctx, d.v4);
   const plan = planTransfer(snapshot);
@@ -153,7 +159,7 @@ export async function prepareMove(
     report: {
       blockers,
       ready,
-      copied: counts(copy.copied),
+      copied: { ...counts(copy.copied), points_synced: pointsSynced },
       notCopied,
       currency: typeof copy.currency === "string" ? copy.currency : null,
       seller: {
@@ -193,8 +199,30 @@ export async function leftInV4(v4: V4Db, botId: string, since: string): Promise<
   };
 }
 
+/** Что откат перенёс в v3 (`v4.copy_to_public`, 159) и что осталось проверить руками. */
+export type CarriedBack = {
+  carried: Record<string, number>;
+  check: Record<string, number>;
+};
+
+/** Перенести в v3 то, что v4 приняла с момента переключения. Повтор ничего не задваивает. */
+export async function carryBackToV3(v4: V4Db, botId: string, since: string): Promise<CarriedBack> {
+  const r = (await v4.call("copy_to_public", { p_bot_id: botId, p_since: since }))[0]
+    ?.copy_to_public;
+  if (!r || typeof r !== "object") throw serverFailure("v4.copy_to_public: пустой ответ");
+  const o = r as Record<string, unknown>;
+  return { carried: counts(o.carried), check: counts(o.check) };
+}
+
+function addCarried(a: CarriedBack, b: CarriedBack): CarriedBack {
+  const carried = { ...a.carried };
+  for (const [k, n] of Object.entries(b.carried)) carried[k] = (carried[k] ?? 0) + n;
+  // «Проверить» — по последнему переносу: он видит всё, что осталось.
+  return { carried, check: b.check };
+}
+
 export type SwitchResult =
-  | { ok: true; servedBy: "v4" | "v2"; left?: LeftInV4 }
+  | { ok: true; servedBy: "v4" | "v2"; left?: LeftInV4; back?: CarriedBack }
   | {
       ok: false;
       reason: "switch_off" | "not_ready" | "not_v2" | "not_v4" | "open_orders_v4";
@@ -230,7 +258,15 @@ export async function switchMove(
   const since = d.ctx.tenant.settings.served_by_since ?? new Date(0).toISOString();
   const left = await leftInV4(d.v4, d.ctx.tenant.id, since);
   if (left.openOrders > 0) return { ok: false, reason: "open_orders_v4", left };
+  const first = await carryBackToV3(d.v4, d.ctx.tenant.id, since);
   const to = servedByAfter("rollback", true)!;
   await d.write({ served_by: to as "v2", served_by_since: now.toISOString() });
-  return { ok: true, servedBy: "v2", left };
+  // Между копией и флагом v4 могла исполнить ещё заказ: второй проход его догонит.
+  // Заказ, открытый в этот миг, функция не переносит — он в описи «открытые».
+  const after = await leftInV4(d.v4, d.ctx.tenant.id, since);
+  const back =
+    after.openOrders > 0
+      ? first
+      : addCarried(first, await carryBackToV3(d.v4, d.ctx.tenant.id, since));
+  return { ok: true, servedBy: "v2", left: after, back };
 }
