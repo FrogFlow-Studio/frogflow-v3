@@ -83,7 +83,6 @@ function V4AttentionPage() {
       <>
         <header className="operator-desk-head">
           <div>
-            <p className="operator-kicker">Схема v4</p>
             <h1>Стол</h1>
           </div>
         </header>
@@ -143,7 +142,6 @@ function V4AttentionPage() {
     <div className="operator-desk">
       <header className="operator-desk-head">
         <div>
-          <p className="operator-kicker">Схема v4</p>
           <h1>Стол</h1>
           <p>Жёлтый — не «горит». Денежное дело со стола не закрывается.</p>
         </div>
