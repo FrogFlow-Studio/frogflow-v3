@@ -50,7 +50,7 @@ async function shopOf(t: Tenant): Promise<V4Shop> {
   // VIP-бот v3 (второй бот магазина): запасной для клуба — группа, где он админ,
   // и участники, которые писали только ему. Токена нет — только основной бот.
   let clubTelegram: V4Shop["clubTelegram"] = null;
-  if (t.settings.vip?.token_enc) {
+  if (t.modules.vip && t.settings.vip?.token_enc) {
     try {
       clubTelegram = telegramApi(ctx.secrets.vipToken(), env().TELEGRAM_API_BASE);
     } catch {
