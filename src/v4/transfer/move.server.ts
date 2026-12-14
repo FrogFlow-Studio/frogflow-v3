@@ -188,6 +188,12 @@ export async function prepareMove(
     const c = d.ctx.tenant.settings.delivery.proof_checker;
     shop.proofEta = { checker: typeof c === "string" && c.trim() ? c.trim() : null };
   }
+  // Урок сообщением боту v3 — там же (172), только у магазина с курсами.
+  if (
+    d.ctx.tenant.modules?.courses === true &&
+    d.ctx.tenant.settings?.delivery?.lessons_by_bot === true
+  )
+    shop.lessonsByBot = true;
   // Проценты баллов переносятся только магазину с модулем лояльности (121).
   if (d.ctx.tenant.modules?.loyalty !== true) delete shop.points;
   // Возвратные продажи (125) — только магазину с модулем.

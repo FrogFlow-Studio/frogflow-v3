@@ -6,6 +6,7 @@ import { setClubWarnDays, type ClubWarnDays } from "../core/club-warn";
 import { setAllLangsOffer } from "../core/all-langs";
 import { setContactLink } from "../core/contact-link";
 import { setDeliveryNote } from "../core/delivery-note";
+import { setLessonsByBot } from "../core/lessons-by-bot";
 import { setPdfWatermark } from "../core/pdf-watermark";
 import { setProofEta } from "../core/proof-eta";
 import { setWinback, type WinbackConfig } from "../core/winback";
@@ -129,6 +130,8 @@ export type ShopSnapshot = {
   pdfWatermark?: boolean;
   /** v3 bots.settings.delivery.proof_eta / proof_checker → «чек получен — кто проверит» (171). */
   proofEta?: { checker: string | null };
+  /** v3 bots.settings.delivery.lessons_by_bot → урок сообщением боту (172). */
+  lessonsByBot?: boolean;
   /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
@@ -510,6 +513,17 @@ export async function applyShopCarry(
           "имя проверяющего чек не перенесено (длиннее 40 знаков) — покупатель видит «Продавец»; впишите имя в панели",
       });
     }
+  }
+  if (s.lessonsByBot === true) {
+    await setLessonsByBot(db, { botId, on: true });
+    carried += 1;
+    checks.push({
+      area: "courses",
+      action: "check",
+      item: "lessons_by_bot",
+      reason:
+        "уроки сообщением боту включены: в v4 бот принимает только ссылку, видео файлом — нет; скажите продавцу",
+    });
   }
   if (s.pdfWatermark === true) {
     await setPdfWatermark(db, { botId, on: true });

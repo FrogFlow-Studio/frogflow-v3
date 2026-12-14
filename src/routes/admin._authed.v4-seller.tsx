@@ -7,6 +7,7 @@ import {
 } from "@/app/admin/v4-seller.functions";
 import { v4ContactLinkFn, v4SetContactLinkFn } from "@/app/admin/v4-contact.functions";
 import { v4DeliveryNoteFn, v4SetDeliveryNoteFn } from "@/app/admin/v4-delivery-note.functions";
+import { v4LessonsByBotFn, v4SetLessonsByBotFn } from "@/app/admin/v4-lessons-by-bot.functions";
 import { v4PdfWatermarkFn, v4SetPdfWatermarkFn } from "@/app/admin/v4-pdf-watermark.functions";
 import { v4ProofEtaFn, v4SetProofEtaFn } from "@/app/admin/v4-proof-eta.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
@@ -70,6 +71,7 @@ function V4SellerPage() {
           <DeliveryNoteForm />
           <WatermarkForm />
           <ProofEtaForm />
+          {shop.modules.courses ? <LessonsByBotForm /> : null}
           <SellerForm settings={view.settings} />
         </>
       )}
@@ -242,6 +244,47 @@ function ProofEtaForm() {
             {t("save")}
           </button>
         ) : null}
+        {said ? <div className="text-sm">{said}</div> : null}
+        <ErrorBox error={save.error} />
+      </div>
+    </Card>
+  );
+}
+
+/** Урок сообщением боту (172), как v3 delivery.lessons_by_bot. */
+function LessonsByBotForm() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const canWrite = roleAllows(shop.role, "manager");
+  const [on, setOn] = useState<boolean | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4LessonsByBotFn().then((r) => {
+      if (live) setOn(r.on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const save = useAction(async (next: boolean) => {
+    const r = await v4SetLessonsByBotFn({ data: { on: next } });
+    setOn(r.on);
+    setSaid(t("saved"));
+  });
+  return (
+    <Card title={t("lbbTitle")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("lbbHint")}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={on === true}
+            disabled={!canWrite || on === null || save.busy}
+            onChange={(e) => void save.run(e.target.checked).catch(() => {})}
+          />
+          {t("lbbOn")}
+        </label>
         {said ? <div className="text-sm">{said}</div> : null}
         <ErrorBox error={save.error} />
       </div>

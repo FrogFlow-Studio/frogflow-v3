@@ -22,6 +22,7 @@ import {
   type SuccessfulPayment,
 } from "./stars";
 import { sellerChatTurn, sellerOnce } from "./seller-chat";
+import { sellerLessonTurn } from "./lesson-by-bot";
 import { zernioInstagram } from "./zernio.server";
 import { secondStepOf } from "./zernio-second-step";
 import { sendOnce, type Outbound } from "./reply";
@@ -194,8 +195,15 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       const { getSettings } = await import("@/core/settings/settings");
       const st = await getSettings(ctx, ["admin_locale"]).catch(() => ({ admin_locale: "ru" }));
       const u = update as {
-        message?: { text?: string; reply_to_message?: { text?: string; caption?: string } };
-        callback_query?: { data?: string };
+        message?: {
+          text?: string;
+          caption?: string;
+          chat?: { type?: string };
+          video?: unknown;
+          document?: { mime_type?: string };
+          reply_to_message?: { text?: string; caption?: string };
+        };
+        callback_query?: { data?: string; message?: { text?: string } };
       };
       const repliedTo = u.message?.reply_to_message;
       // Кнопки «Да» / «Нет» под предложением помощника — тот же ответ словом.
@@ -204,6 +212,35 @@ export async function dispatchV4Telegram(botId: string, update: unknown, tenant:
       const lang = String(st.admin_locale ?? "ru");
       // Повтор того же апдейта — ни второй подсказки, ни второго вызова помощника (4.11).
       await sellerOnce(db(botId), botId, String(id), async () => {
+        // Урок сообщением боту (172): ссылка с подписью в личке — урок в курс.
+        if (tenant.modules.courses) {
+          const lesson = await sellerLessonTurn(db(botId), {
+            botId,
+            lang,
+            input: u.callback_query
+              ? {
+                  kind: "tap",
+                  data: u.callback_query.data ?? "",
+                  question: u.callback_query.message?.text ?? null,
+                }
+              : {
+                  kind: "message",
+                  text: u.message?.text ?? u.message?.caption ?? null,
+                  private: u.message?.chat?.type === "private",
+                  replied: Boolean(repliedTo),
+                  video:
+                    Boolean(u.message?.video) ||
+                    Boolean(u.message?.document?.mime_type?.startsWith("video/")),
+                },
+          });
+          if (lesson) {
+            if (send)
+              await sendOnce(send, { chatId: from, ...lesson }).catch((e: unknown) =>
+                reportError(e, { where: "v4:seller-chat:send", botId }),
+              );
+            return;
+          }
+        }
         let confirm: number | null = null;
         const answer = await sellerChatTurn(db(botId), {
           botId,

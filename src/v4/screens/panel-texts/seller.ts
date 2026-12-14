@@ -135,6 +135,24 @@ export const SELLER = {
     en: "Watermark PDFs",
     uz: "PDF'ga belgi qo'yish",
   },
+  lbbTitle: {
+    ru: "Уроки сообщением боту",
+    kk: "Сабақтарды ботқа хабарламамен жіберу",
+    en: "Lessons by message to the bot",
+    uz: "Darslarni botga xabar bilan yuborish",
+  },
+  lbbHint: {
+    ru: "Пришлите своему боту в личку ссылку на видео с подписью, например «1.2 Материалы», — урок добавится в курс. Номер в подписи — ссылка попадёт в урок с этим номером; без номера — новый урок в конце. Видео файлом пока не принимается, только ссылка.",
+    kk: "Ботқа жеке хабарламамен «1.2 Материалдар» сияқты жазуы бар бейне сілтемесін жіберіңіз — сабақ курсқа қосылады. Жазудағы нөмір — сілтеме сол нөмірлі сабаққа түседі; нөмірсіз — соңында жаңа сабақ. Бейне файлмен әзірге қабылданбайды, тек сілтеме.",
+    en: 'Send your bot a private message with a video link and a caption such as "1.2 Materials", and a lesson is added to the course. A number in the caption puts the link into that lesson; without one it becomes a new lesson at the end. Video files are not accepted yet, only links.',
+    uz: "Botingizga shaxsiy xabarda «1.2 Materiallar» kabi izohli video havolasini yuboring — dars kursga qo'shiladi. Izohdagi raqam — havola shu raqamli darsga tushadi; raqamsiz — oxirida yangi dars. Video fayl hozircha qabul qilinmaydi, faqat havola.",
+  },
+  lbbOn: {
+    ru: "Принимать уроки сообщением",
+    kk: "Сабақтарды хабарламамен қабылдау",
+    en: "Accept lessons by message",
+    uz: "Darslarni xabar bilan qabul qilish",
+  },
   etaTitle: {
     ru: "Чек получен — кто проверит",
     kk: "Чек алынды — кім тексереді",
