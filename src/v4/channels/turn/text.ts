@@ -18,6 +18,7 @@ import { isParkedModel } from "../../agent/model";
 import { runAgent } from "../../agent/run";
 import type { ShownButton } from "../../agent/conversation";
 import { sellerRole } from "../../seller/role";
+import { sellerSettings } from "../../seller/settings";
 import { checkoutView, pressCheckout, typeCheckout, typeDate } from "../checkout-card";
 import { isLessonsWord } from "../lessons-chat";
 import { isLivesWord } from "../lives-chat";
@@ -369,6 +370,10 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
     "seller_case",
     async (t) => {
       if (t.input.channel !== "telegram" || !t.memory.messageId) return quiet(t.memory);
+      // Когда отвечает продавец — из анкеты (как у ИИ-продавца, seller/role.ts):
+      // без модели покупатель тоже слышит часы. Читаем до записи дела: упавшее
+      // чтение не оставит открытое дело без ответа покупателю.
+      const note = (await sellerSettings(t.db, t.input.botId))?.profile.work_hours_note;
       const buyerId = await buyerOf(t.db, t.input);
       const opened = await openCase(t.db, {
         botId: t.input.botId,
@@ -382,7 +387,8 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       if (!opened.ok || !opened.value.created) return quiet(t.memory);
       // Без модели «вот что нашлось» (разбор 20.2): слова совпали с ключевыми
       // словами или описанием товара — под «передал продавцу» список с кнопками.
-      const handed = REPLY_TEXTS.handedOff[langKey(t.memory)];
+      const said = REPLY_TEXTS.handedOff[langKey(t.memory)];
+      const handed = note ? `${said} ${note}` : said;
       const found = await wideFound(t.db, t.input.botId, t.text);
       const card = found.length
         ? (() => {
