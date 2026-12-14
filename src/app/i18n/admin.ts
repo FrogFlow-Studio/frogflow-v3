@@ -107,6 +107,9 @@ const baseRu = {
   // навигация и оболочка
   "nav.overview": "Обзор",
   "nav.today": "Сегодня",
+  "nav.room": "Помощник",
+  "room.voice": "Модель ещё не подключена и не отвечает.",
+  "room.send": "Отправить",
   "nav.v4Orders": "Заказы и деньги",
   "nav.v4Talks": "Разговоры",
   "nav.v4Catalog": "Каталог",
@@ -622,6 +625,9 @@ type Dict = Partial<Record<AdminKey, string>>;
 const baseKk: Dict = {
   "nav.overview": "Шолу",
   "nav.today": "Бүгін",
+  "nav.room": "Көмекші",
+  "room.voice": "Модель әлі қосылмаған және жауап бермейді.",
+  "room.send": "Жіберу",
   "nav.v4Orders": "Тапсырыстар мен ақша",
   "nav.v4Talks": "Сөйлесулер",
   "nav.v4Catalog": "Тауарлар",
@@ -1028,6 +1034,9 @@ const baseKk: Dict = {
 const baseEn: Dict = {
   "nav.overview": "Overview",
   "nav.today": "Today",
+  "nav.room": "Assistant",
+  "room.voice": "The model isn't connected yet and doesn't reply.",
+  "room.send": "Send",
   "nav.v4Orders": "Orders & money",
   "nav.v4Talks": "Conversations",
   "nav.v4Catalog": "Catalog",
@@ -1433,6 +1442,9 @@ const baseEn: Dict = {
 const baseUz: Dict = {
   "nav.overview": "Umumiy",
   "nav.today": "Bugun",
+  "nav.room": "Yordamchi",
+  "room.voice": "Model hali ulanmagan va javob bermaydi.",
+  "room.send": "Yuborish",
   "nav.v4Orders": "Buyurtmalar va pul",
   "nav.v4Talks": "Suhbatlar",
   "nav.v4Catalog": "Katalog",

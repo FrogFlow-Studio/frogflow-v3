@@ -90,6 +90,7 @@ import { Route as AdminAuthedV4OrdersRouteImport } from './routes/admin._authed.
 import { Route as AdminAuthedV4PipelineRouteImport } from './routes/admin._authed.v4-pipeline'
 import { Route as AdminAuthedV4PromosRouteImport } from './routes/admin._authed.v4-promos'
 import { Route as AdminAuthedV4ReviewsRouteImport } from './routes/admin._authed.v4-reviews'
+import { Route as AdminAuthedV4RoomRouteImport } from './routes/admin._authed.v4-room'
 import { Route as AdminAuthedV4SellerRouteImport } from './routes/admin._authed.v4-seller'
 import { Route as AdminAuthedV4TalksRouteImport } from './routes/admin._authed.v4-talks'
 import { Route as AdminAuthedV4TicketsRouteImport } from './routes/admin._authed.v4-tickets'
@@ -592,6 +593,11 @@ const AdminAuthedV4PromosRoute = AdminAuthedV4PromosRouteImport.update({
 const AdminAuthedV4ReviewsRoute = AdminAuthedV4ReviewsRouteImport.update({
   id: '/v4-reviews',
   path: '/v4-reviews',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedV4RoomRoute = AdminAuthedV4RoomRouteImport.update({
+  id: '/v4-room',
+  path: '/v4-room',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedV4SellerRoute = AdminAuthedV4SellerRouteImport.update({
@@ -1187,6 +1193,7 @@ export interface FileRoutesByFullPath {
   '/admin/v4-pipeline': typeof AdminAuthedV4PipelineRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-reviews': typeof AdminAuthedV4ReviewsRoute
+  '/admin/v4-room': typeof AdminAuthedV4RoomRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/v4-tickets': typeof AdminAuthedV4TicketsRoute
@@ -1365,6 +1372,7 @@ export interface FileRoutesByTo {
   '/admin/v4-pipeline': typeof AdminAuthedV4PipelineRoute
   '/admin/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/v4-reviews': typeof AdminAuthedV4ReviewsRoute
+  '/admin/v4-room': typeof AdminAuthedV4RoomRoute
   '/admin/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/v4-tickets': typeof AdminAuthedV4TicketsRoute
@@ -1546,6 +1554,7 @@ export interface FileRoutesById {
   '/admin/_authed/v4-pipeline': typeof AdminAuthedV4PipelineRoute
   '/admin/_authed/v4-promos': typeof AdminAuthedV4PromosRoute
   '/admin/_authed/v4-reviews': typeof AdminAuthedV4ReviewsRoute
+  '/admin/_authed/v4-room': typeof AdminAuthedV4RoomRoute
   '/admin/_authed/v4-seller': typeof AdminAuthedV4SellerRoute
   '/admin/_authed/v4-talks': typeof AdminAuthedV4TalksRoute
   '/admin/_authed/v4-tickets': typeof AdminAuthedV4TicketsRoute
@@ -1728,6 +1737,7 @@ export interface FileRouteTypes {
     | '/admin/v4-pipeline'
     | '/admin/v4-promos'
     | '/admin/v4-reviews'
+    | '/admin/v4-room'
     | '/admin/v4-seller'
     | '/admin/v4-talks'
     | '/admin/v4-tickets'
@@ -1906,6 +1916,7 @@ export interface FileRouteTypes {
     | '/admin/v4-pipeline'
     | '/admin/v4-promos'
     | '/admin/v4-reviews'
+    | '/admin/v4-room'
     | '/admin/v4-seller'
     | '/admin/v4-talks'
     | '/admin/v4-tickets'
@@ -2086,6 +2097,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/v4-pipeline'
     | '/admin/_authed/v4-promos'
     | '/admin/_authed/v4-reviews'
+    | '/admin/_authed/v4-room'
     | '/admin/_authed/v4-seller'
     | '/admin/_authed/v4-talks'
     | '/admin/_authed/v4-tickets'
@@ -2808,6 +2820,13 @@ declare module '@tanstack/react-router' {
       path: '/v4-reviews'
       fullPath: '/admin/v4-reviews'
       preLoaderRoute: typeof AdminAuthedV4ReviewsRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/v4-room': {
+      id: '/admin/_authed/v4-room'
+      path: '/v4-room'
+      fullPath: '/admin/v4-room'
+      preLoaderRoute: typeof AdminAuthedV4RoomRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/v4-seller': {
@@ -3569,6 +3588,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedV4PipelineRoute: typeof AdminAuthedV4PipelineRoute
   AdminAuthedV4PromosRoute: typeof AdminAuthedV4PromosRoute
   AdminAuthedV4ReviewsRoute: typeof AdminAuthedV4ReviewsRoute
+  AdminAuthedV4RoomRoute: typeof AdminAuthedV4RoomRoute
   AdminAuthedV4SellerRoute: typeof AdminAuthedV4SellerRoute
   AdminAuthedV4TalksRoute: typeof AdminAuthedV4TalksRoute
   AdminAuthedV4TicketsRoute: typeof AdminAuthedV4TicketsRoute
@@ -3640,6 +3660,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedV4PipelineRoute: AdminAuthedV4PipelineRoute,
   AdminAuthedV4PromosRoute: AdminAuthedV4PromosRoute,
   AdminAuthedV4ReviewsRoute: AdminAuthedV4ReviewsRoute,
+  AdminAuthedV4RoomRoute: AdminAuthedV4RoomRoute,
   AdminAuthedV4SellerRoute: AdminAuthedV4SellerRoute,
   AdminAuthedV4TalksRoute: AdminAuthedV4TalksRoute,
   AdminAuthedV4TicketsRoute: AdminAuthedV4TicketsRoute,

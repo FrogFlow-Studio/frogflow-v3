@@ -126,7 +126,7 @@ describe("суббота: гонки", () => {
     };
     const nav = buildAdminNav(selling);
     expect(nav.primary.map((i) => i.to)).toEqual([
-      "/admin/v4-today",
+      "/admin/v4-room",
       "/admin/v4-orders",
       "/admin/v4-catalog",
       "/admin/v4-promos",

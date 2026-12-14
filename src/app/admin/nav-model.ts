@@ -408,9 +408,12 @@ export function v4PageOf(
   const path = pathname.replace(/\/+$/, "") || "/admin";
   const under = (p: string) => path === p || path.startsWith(`${p}/`);
   // Бухгалтеру «Сегодня» закрыто: его начало — «Заказы (v4)».
-  if (shop.role === "accountant" && (path === "/admin" || under("/admin/v4-today")))
+  if (
+    shop.role === "accountant" &&
+    (path === "/admin" || under("/admin/v4-today") || under("/admin/v4-room"))
+  )
     return "/admin/v4-orders";
-  if (path === "/admin") return "/admin/v4-today";
+  if (path === "/admin") return "/admin/v4-room";
   if (under("/admin/orders")) return "/admin/v4-orders";
   if (under("/admin/discounts")) return "/admin/v4-promos";
   if (under("/admin/reviews")) return "/admin/v4-reviews";
@@ -427,7 +430,7 @@ export function v4PageOf(
   // Остальные страницы v3 магазину v4 не показываем вовсе (22.4): их серверные
   // функции закрыты (`err.auth.v4Closed`), и вместо смеси двух панелей — «Сегодня».
   if (path.startsWith("/admin/v4-") || V4_SHARED_PAGES.some(under)) return null;
-  return shop.role === "accountant" ? "/admin/v4-orders" : "/admin/v4-today";
+  return shop.role === "accountant" ? "/admin/v4-orders" : "/admin/v4-room";
 }
 
 /**
@@ -451,6 +454,7 @@ export const V4_SHARED_PAGES = [
  * served_by=v4 закрыты (guards, `{ v4: true }`) и ведут на «Сегодня».
  */
 function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
+  const room: NavItem = { to: "/admin/v4-room", label: "nav.room", exact: true };
   const today: NavItem = { to: "/admin/v4-today", label: "nav.today", exact: true };
   const talks: NavItem = { to: "/admin/v4-talks", label: "nav.v4Talks" };
   const orders: NavItem = { to: "/admin/v4-orders", label: "nav.v4Orders" };
@@ -516,9 +520,9 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
   };
   if (!sells) {
     return {
-      overview: today,
+      overview: room,
       groups: [
-        { id: "v4-today", label: "nav.today", items: [today] },
+        { id: "v4-today", label: "nav.today", items: [room, today] },
         { id: "v4-talks", label: "nav.v4Talks", items: compact<NavItem>([talks, tickets]) },
         { id: "v4-buyers", label: "nav.v4Buyers", items: compact<NavItem>([buyers, pipeline]) },
         {
@@ -532,14 +536,14 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
           items: compact<NavItem>([seller, settings, plan, billing, log, help]),
         },
       ],
-      primary: [today, talks, buyers, seller],
+      primary: [room, talks, buyers, seller],
       pinned: ["/admin/v4-talks"],
     };
   }
   return {
-    overview: today,
+    overview: room,
     groups: [
-      { id: "v4-today", label: "nav.today", items: [today] },
+      { id: "v4-today", label: "nav.today", items: [room, today] },
       { id: "v4-talks", label: "nav.v4Talks", items: compact<NavItem>([talks, tickets]) },
       { id: "v4-orders", label: "nav.v4Orders", items: [orders, money] },
       { id: "v4-catalog", label: "nav.v4Catalog", items: compact<NavItem>([catalog, reviews]) },
@@ -555,7 +559,7 @@ function v4AdminNav(shop: NavShop, sells: boolean): AdminNav {
         items: compact<NavItem>([seller, settings, plan, billing, log, help]),
       },
     ],
-    primary: compact<NavItem>([today, orders, catalog, promos]),
+    primary: compact<NavItem>([room, orders, catalog, promos]),
     pinned: ["/admin/v4-orders", "/admin/v4-catalog"],
   };
 }

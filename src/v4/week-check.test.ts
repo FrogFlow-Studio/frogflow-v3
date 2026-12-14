@@ -453,7 +453,7 @@ describe("проверка недели", () => {
     };
     const v3 = buildAdminNav(base satisfies NavShop);
     const v4 = buildAdminNav({ ...base, platform: "v4" });
-    expect(v4.overview.to).toBe("/admin/v4-today");
+    expect(v4.overview.to).toBe("/admin/v4-room");
     expect(v3.overview.to).toBe("/admin");
     const kept = v3.groups.flatMap((g) => g.items.map((i) => i.to));
     for (const path of ["/admin/orders", "/admin/products", "/admin/customers", "/admin/settings"])

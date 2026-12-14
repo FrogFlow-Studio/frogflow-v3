@@ -3,10 +3,10 @@ import type { SellerLang } from "../screens";
 /** Страница «Заказы» и строка заказа: строки панели v4 на 4 языках. */
 export const ORDERS = {
   ordersTitle: {
-    ru: "Заказы (v4)",
-    kk: "Тапсырыстар (v4)",
-    en: "Orders (v4)",
-    uz: "Buyurtmalar (v4)",
+    ru: "Заказы",
+    kk: "Тапсырыстар",
+    en: "Orders",
+    uz: "Buyurtmalar",
   },
   ordersSubtitle: {
     ru: "Все заказы магазина в новой версии: фильтр, поиск по номеру, шаг и трек-номер",

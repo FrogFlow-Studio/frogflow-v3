@@ -3,10 +3,10 @@ import type { SellerLang } from "../screens";
 /** Страница «Покупатели»: строки панели v4 на 4 языках. */
 export const BUYERS = {
   buyersTitle: {
-    ru: "Покупатели (v4)",
-    kk: "Сатып алушылар (v4)",
-    en: "Buyers (v4)",
-    uz: "Xaridorlar (v4)",
+    ru: "Покупатели",
+    kk: "Сатып алушылар",
+    en: "Buyers",
+    uz: "Xaridorlar",
   },
   buyersSubtitle: {
     ru: "Кто писал магазину: каналы связи, заказы и оплаты. Новые сверху.",
