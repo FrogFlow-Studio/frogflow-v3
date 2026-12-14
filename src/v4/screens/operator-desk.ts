@@ -218,14 +218,6 @@ export function moneyBoard(input: {
 
 const LEAD_KINDS = new Set(["lead", "module_request"]);
 
-/** Лиды и заявки на модуль не стоят в одном списке с застрявшим магазином. */
-export function splitQueue(kinds: string[]): { leads: string[]; stuck: string[] } {
-  return {
-    leads: kinds.filter((k) => LEAD_KINDS.has(k)),
-    stuck: kinds.filter((k) => !LEAD_KINDS.has(k)),
-  };
-}
-
 export type QueueCase = {
   id: string;
   botId: string;
@@ -234,7 +226,7 @@ export type QueueCase = {
   title: string;
 };
 
-/** Те же два списка, но делами: магазин, вид и заголовок, не имя вида. */
+/** Лиды и заявки на модуль не стоят в одном списке с застрявшим магазином (делами: магазин, вид, заголовок). */
 export function splitQueueCases(items: QueueCase[]): { leads: QueueCase[]; stuck: QueueCase[] } {
   return {
     leads: items.filter((i) => LEAD_KINDS.has(i.kind)),
