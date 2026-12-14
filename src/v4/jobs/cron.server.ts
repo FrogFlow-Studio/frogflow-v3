@@ -552,6 +552,21 @@ export async function runV4Cron(
         // случай «не отправлено», а не «могло дойти».
         send: shop ? senderOf(shop, deps) : async () => "failed",
         cabinetUrl: (bot, token) => `${base}/c/${bot}/${token}`,
+        outsideWindow: (to, accessId) => {
+          const template = shop?.waTemplate ?? null;
+          const account = to.accountId ?? shop?.zernio.whatsapp ?? null;
+          const phone = whatsappPhone(to.externalId);
+          const viaTemplate = deps.whatsappTemplate;
+          if (!template || !account || !phone || !viaTemplate) return null;
+          return (text) =>
+            viaTemplate({
+              accountId: account,
+              phone,
+              template,
+              text,
+              scope: `v4-deliver:${accessId}`,
+            });
+        },
         now: deps.now,
       });
     };

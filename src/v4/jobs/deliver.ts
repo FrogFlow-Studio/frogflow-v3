@@ -77,6 +77,14 @@ export function deliverHandler(deps: {
   send: BuyerSender;
   /** Адрес кабинета по токену: `${appUrl}/c/${botId}/${token}`. */
   cabinetUrl: (botId: string, token: string) => string;
+  /**
+   * WhatsApp вне суток — одобренным шаблоном продавца (как уведомления, 7.6).
+   * null — шаблона нет или WhatsApp не тот: продавцу дело «материал не дошёл».
+   */
+  outsideWindow?: (
+    to: BuyerAddress,
+    accessId: string,
+  ) => ((text: string, signal: AbortSignal) => Promise<SendOutcome>) | null;
   now?: () => number;
 }): JobHandler {
   const { db } = deps;
@@ -120,8 +128,15 @@ export function deliverHandler(deps: {
     }
 
     // Instagram и WhatsApp пишут без шаблона только сутки после сообщения покупателя
-    // (как напоминания, 039). Окно закрыто — вслепую не шлём: продавцу дело
-    // «материал не дошёл» с кнопкой «Отправить снова», кабинет и доступ уже открыты.
+    // (как напоминания, 039). Окно закрыто: WhatsApp — шаблоном продавца, если он есть;
+    // иначе вслепую не шлём — продавцу дело «материал не дошёл» с кнопкой «Отправить
+    // снова», кабинет и доступ уже открыты.
+    const to: BuyerAddress = {
+      externalId: String(plan.external_id),
+      conversationId: (plan.conversation_id as string | null) ?? null,
+      accountId: (plan.account_id as string | null) ?? null,
+    };
+    let send = (text: string, signal: AbortSignal) => deps.send(channel, to, text, signal);
     if (channel !== "telegram") {
       const win = await db.call("chat_address", {
         p_bot_id: botId,
@@ -129,7 +144,12 @@ export function deliverHandler(deps: {
         p_external_id: String(plan.external_id),
         p_now: new Date(now()).toISOString(),
       });
-      if (win[0]?.window_open !== true) {
+      const viaTemplate =
+        win[0]?.window_open !== true && channel === "whatsapp"
+          ? (deps.outsideWindow?.(to, accessId) ?? null)
+          : null;
+      if (viaTemplate) send = viaTemplate;
+      else if (win[0]?.window_open !== true) {
         const c = await openCase(db, {
           botId,
           kind: "delivery_failed",
@@ -163,16 +183,7 @@ export function deliverHandler(deps: {
 
     let outcome: SendOutcome;
     try {
-      outcome = await deps.send(
-        channel,
-        {
-          externalId: String(plan.external_id),
-          conversationId: (plan.conversation_id as string | null) ?? null,
-          accountId: (plan.account_id as string | null) ?? null,
-        },
-        text,
-        signal,
-      );
+      outcome = await send(text, signal);
     } catch {
       outcome = "unknown";
     }
