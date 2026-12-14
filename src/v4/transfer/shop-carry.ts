@@ -2,6 +2,7 @@ import { setPointsRates } from "../core/points";
 import { setProductBundle } from "../core/bundle-product";
 import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
+import { setClubWarnDays, type ClubWarnDays } from "../core/club-warn";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
 import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
@@ -95,6 +96,8 @@ export type ShopSnapshot = {
   }[];
   /** Через сколько дней после выдачи просить оценку (v3 settings.review_ask_days). */
   reviewAskDays?: number;
+  /** Дни напоминаний о продлении VIP v3 (vip_warn_days, vip_warn_days_2) → клубы v4 (164). */
+  clubWarn?: ClubWarnDays;
   /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
@@ -416,6 +419,17 @@ export async function applyShopCarry(
   if (s.reviewAskDays !== undefined) {
     const d = await setReviewAskDays(db, { botId, days: s.reviewAskDays });
     if (d.ok) carried += 1;
+  }
+  if (s.clubWarn) {
+    const cw = await setClubWarnDays(db, { botId, ...s.clubWarn });
+    if (cw.ok) carried += 1;
+    else
+      checks.push({
+        area: "vip",
+        action: "check",
+        item: `${s.clubWarn.first}/${s.clubWarn.second ?? "-"}`,
+        reason: "дни напоминаний о продлении клуба не записаны — проверьте настройку",
+      });
   }
   if (s.paymentMode) {
     const pm = await setPaymentMode(db, { botId, ...s.paymentMode });

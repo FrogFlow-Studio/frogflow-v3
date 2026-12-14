@@ -20,6 +20,36 @@ export const CATALOG = {
     en: "Days",
     uz: "Kun",
   },
+  clubWarnTitle: {
+    ru: "Клуб: напомнить о продлении",
+    kk: "Клуб: ұзарту туралы еске салу",
+    en: "Club: renewal reminders",
+    uz: "Klub: uzaytirish haqida eslatma",
+  },
+  clubWarnHint: {
+    ru: "Для всех клубов магазина. Бот напомнит участнику дважды: за первое число дней до конца срока и за второе (меньше первого). Второе пусто — одно напоминание. Кто уже оплатил следующий срок, напоминаний не получает.",
+    kk: "Дүкеннің барлық клубтары үшін. Бот қатысушыға екі рет еске салады: мерзім біткенге дейін бірінші санда және екінші санда (біріншіден аз) күн қалғанда. Екіншісі бос — бір рет еске салады. Келесі мерзімді төлегендерге еске салынбайды.",
+    en: "Applies to all of the shop's clubs. The bot reminds a member twice: the first number of days before the term ends and the second (smaller than the first). Leave the second empty for one reminder. Members who already paid for the next term get none.",
+    uz: "Do'konning barcha klublari uchun. Bot a'zoga ikki marta eslatadi: muddat tugashidan birinchi son kun oldin va ikkinchi son (birinchidan kichik) kun oldin. Ikkinchisi bo'sh — bitta eslatma. Keyingi muddatni to'laganlarga eslatilmaydi.",
+  },
+  clubWarnFirst: {
+    ru: "Первое, за дней",
+    kk: "Бірінші, күн бұрын",
+    en: "First, days before",
+    uz: "Birinchi, kun oldin",
+  },
+  clubWarnSecond: {
+    ru: "Второе, за дней",
+    kk: "Екінші, күн бұрын",
+    en: "Second, days before",
+    uz: "Ikkinchi, kun oldin",
+  },
+  clubWarnBad: {
+    ru: "Первое — от 1 до 30 дней, второе — меньше первого или пусто",
+    kk: "Біріншісі — 1-ден 30 күнге дейін, екіншісі — біріншіден аз немесе бос",
+    en: "First must be 1 to 30 days, second smaller than the first or empty",
+    uz: "Birinchisi 1 dan 30 kungacha, ikkinchisi birinchidan kichik yoki bo'sh",
+  },
   renewBad: {
     ru: "Срок — от 7 до 365 дней или пусто",
     kk: "Мерзім — 7-ден 365 күнге дейін немесе бос",

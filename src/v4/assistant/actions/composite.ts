@@ -192,6 +192,51 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "club_warn_days",
+    description:
+      "За сколько дней до конца срока клуба бот напоминает участнику продлить: first — первое, second — второе (меньше первого; null — второго нет). Одно на все клубы магазина.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { clubWarnDays } = await import("../../core/club-warn");
+      return { ok: true, data: await clubWarnDays(ctx.db, ctx.botId) };
+    },
+  },
+  {
+    name: "set_club_warn_days",
+    description:
+      "Напоминания о продлении клуба для всех клубов магазина: first — за сколько дней до конца срока первое (1–30), second — второе, меньше первого, или null, чтобы напоминание было одно. Откат вернёт прежние дни.",
+    input: {
+      type: "object",
+      properties: {
+        first: { type: "integer", minimum: 1, maximum: 30 },
+        second: { type: ["integer", "null"], minimum: 1, maximum: 29 },
+      },
+      required: ["first"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      const first = num(input.first);
+      const second = input.second == null ? null : num(input.second);
+      if (first === null || (input.second != null && second === null))
+        return { ok: false, reason: "bad_input" };
+      const { clubWarnDays, setClubWarnDays } = await import("../../core/club-warn");
+      const before = await clubWarnDays(ctx.db, ctx.botId);
+      const r = await setClubWarnDays(ctx.db, { botId: ctx.botId, first, second });
+      return r.ok ? { ok: true, data: r.value, before } : { ok: false, reason: r.code };
+    },
+    undo: async (ctx, e) => {
+      const b = e.before as { first?: unknown; second?: unknown } | null;
+      const first = Number(b?.first);
+      const second = b?.second == null ? null : Number(b.second);
+      if (!Number.isInteger(first) || (second !== null && !Number.isInteger(second))) return false;
+      const { setClubWarnDays } = await import("../../core/club-warn");
+      return (await setClubWarnDays(ctx.db, { botId: ctx.botId, first, second })).ok;
+    },
+  },
+  {
     name: "get_quiz",
     description:
       "Квиз-подбор: вступление и вопросы (до 5), у каждого варианты (до 6) с тегами. Бот подбирает до трёх товаров, в названии, ключевых словах или описании которых есть теги ответов.",

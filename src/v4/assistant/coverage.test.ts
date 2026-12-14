@@ -110,6 +110,8 @@ const COVERED: Record<string, string> = {
   v4SetRenewDaysFn: "set_renew_days",
   v4ReviewsFn: "list_reviews",
   v4SaveReviewAskDaysFn: "set_review_ask_days",
+  v4ClubWarnDaysFn: "club_warn_days",
+  v4SetClubWarnDaysFn: "set_club_warn_days",
   v4WinbackFn: "get_winback",
   v4SaveWinbackFn: "set_winback",
   v4BirthdayFn: "get_birthday",

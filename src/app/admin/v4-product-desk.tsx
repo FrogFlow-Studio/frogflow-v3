@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { v4ProductLinksFn, v4SetProductLinksFn } from "@/app/admin/v4-links.functions";
 import { v4ProductBundleFn, v4SetProductBundleFn } from "@/app/admin/v4-bundle.functions";
 import { v4RenewDaysFn, v4SetRenewDaysFn } from "@/app/admin/v4-renew.functions";
+import { v4ClubWarnDaysFn, v4SetClubWarnDaysFn } from "@/app/admin/v4-club.functions";
 import {
   v4AddStreamFn,
   v4ClubChatFn,
@@ -250,6 +251,9 @@ export function V4ProductDesk({
       ) : null}
       {renewals && current && (part === "all" || part === "goods") ? (
         <RenewBox key={`r-${current.id}`} productId={current.id} lang={lang} />
+      ) : null}
+      {current && current.kind === "club" && (part === "all" || part === "goods") ? (
+        <ClubWarnBox lang={lang} />
       ) : null}
       {bundles && current && (part === "all" || part === "goods") ? (
         <BundleBox
@@ -696,6 +700,78 @@ function RenewBox({ productId, lang }: { productId: string; lang: SellerLang }) 
             inputMode="numeric"
             value={days}
             onChange={(e) => setDays(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn-secondary" disabled={act.busy}>
+          {t("save")}
+        </button>
+      </div>
+      {note ? <span className="text-sm text-muted">{note}</span> : null}
+      <ErrorBox error={act.error} />
+    </form>
+  );
+}
+
+/** Клуб (164): за сколько дней до конца срока напомнить продлить — одно на все клубы магазина. */
+function ClubWarnBox({ lang }: { lang: SellerLang }) {
+  const t = panelT(lang);
+  const [first, setFirst] = useState("");
+  const [second, setSecond] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ClubWarnDaysFn().then((r) => {
+      if (!live) return;
+      setFirst(String(r.first));
+      setSecond(r.second == null ? "" : String(r.second));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const act = useAction(async () => {
+    const f = Number(first.trim());
+    const raw = second.trim();
+    const s = raw ? Number(raw) : null;
+    if (
+      !Number.isInteger(f) ||
+      f < 1 ||
+      f > 30 ||
+      (s !== null && (!Number.isInteger(s) || s < 1 || s >= f))
+    ) {
+      setNote(t("clubWarnBad"));
+      return;
+    }
+    const r = await v4SetClubWarnDaysFn({ data: { first: f, second: s } });
+    setNote(r.ok ? t("saved") : t("clubWarnBad"));
+  });
+  return (
+    <form
+      className="space-y-2 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act.run().catch(() => {});
+      }}
+    >
+      <p className="text-sm font-medium">{t("clubWarnTitle")}</p>
+      <p className="text-xs text-muted">{t("clubWarnHint")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          {t("clubWarnFirst")}
+          <input
+            className="input w-24"
+            inputMode="numeric"
+            value={first}
+            onChange={(e) => setFirst(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t("clubWarnSecond")}
+          <input
+            className="input w-24"
+            inputMode="numeric"
+            value={second}
+            onChange={(e) => setSecond(e.target.value)}
           />
         </label>
         <button type="submit" className="btn-secondary" disabled={act.busy}>
