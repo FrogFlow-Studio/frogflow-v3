@@ -5,6 +5,7 @@ import type { SendOutcome } from "../core/cases/cases";
 import { createOrder, recordPayment } from "../core/money/money";
 import { caseAction } from "../screens/actions";
 import { pgliteV4, v4Db } from "../test/pg";
+import { setDeliveryNote } from "../core/delivery-note";
 import { deliverHandler, deliveryText, type BuyerSender } from "./deliver";
 import { runJobs, type Job } from "./runner";
 
@@ -133,6 +134,27 @@ describe("выдача задачей deliver", () => {
     const again = sender();
     await runJobs(svc(), { deliver: deliverHandler({ db: svc(), send: again.send, cabinetUrl }) });
     expect(again.sent.filter((s) => s.to === "ig-last")).toEqual([]);
+  });
+
+  it("приписка продавца последним абзацем в Instagram, в Telegram — без неё, как в v3 (168)", async () => {
+    const note = "Повторная отправка — платная.\nПодписывайтесь на канал.";
+    expect(await setDeliveryNote(asA(), { botId: A, note: `  ${note}  ` })).toBe(true);
+    try {
+      const ig = await paidBuyer();
+      const tg = await paidBuyer({ channels: [["telegram", "777"]] });
+      const { sent, send } = sender();
+      const h = deliverHandler({ db: svc(), send, cabinetUrl });
+      await h(asJob(ig.accessId), signal());
+      await h(asJob(tg.accessId), signal());
+      const igText = sent.find((s) => s.channel === "instagram")!.text;
+      expect(igText.endsWith(`\n\n${note}`)).toBe(true);
+      expect(igText).toContain("Спасибо за покупку");
+      const tgText = sent.find((s) => s.channel === "telegram")!.text;
+      expect(tgText).not.toContain("Повторная отправка");
+      expect(await setDeliveryNote(asA(), { botId: A, note: "x".repeat(1001) })).toBe(false);
+    } finally {
+      await setDeliveryNote(asA(), { botId: A, note: null });
+    }
   });
 
   it("повтор задачи и два исполнителя сразу — одно сообщение", async () => {

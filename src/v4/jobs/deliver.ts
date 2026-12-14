@@ -1,6 +1,7 @@
 import { deliveryResult, issueCabinetLink, type DeliveryChannel } from "../core/access/access";
 import { openCase, type SendOutcome } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
+import { deliveryNote, withDeliveryNote } from "../core/delivery-note";
 import type { Job, JobHandler } from "./runner";
 
 /**
@@ -137,6 +138,7 @@ export function deliverHandler(deps: {
       accountId: (plan.account_id as string | null) ?? null,
     };
     let send = (text: string, signal: AbortSignal) => deps.send(channel, to, text, signal);
+    let templated = false;
     if (channel !== "telegram") {
       const win = await db.call("chat_address", {
         p_bot_id: botId,
@@ -148,8 +150,10 @@ export function deliverHandler(deps: {
         win[0]?.window_open !== true && channel === "whatsapp"
           ? (deps.outsideWindow?.(to, accessId) ?? null)
           : null;
-      if (viaTemplate) send = viaTemplate;
-      else if (win[0]?.window_open !== true) {
+      if (viaTemplate) {
+        send = viaTemplate;
+        templated = true;
+      } else if (win[0]?.window_open !== true) {
         const c = await openCase(db, {
           botId,
           kind: "delivery_failed",
@@ -167,11 +171,13 @@ export function deliverHandler(deps: {
     // До отметки — всё, что может упасть без последствий для покупателя.
     const link = await issueCabinetLink(db, botId, String(plan.buyer_id));
     const lang = (["ru", "kk", "en", "uz"] as const).find((l) => l === plan.language) ?? "ru";
-    const text = deliveryText(lang, plan.kind === "club" ? "club" : "file", {
+    const said = deliveryText(lang, plan.kind === "club" ? "club" : "file", {
       title: String(plan.title),
       url: deps.cabinetUrl(botId, link.token),
       until: plan.ends_at ? new Date(String(plan.ends_at)) : null,
     });
+    // Приписка продавца (168), как v3: в Instagram и WhatsApp, не в шаблоне WhatsApp.
+    const text = templated ? said : withDeliveryNote(said, channel, await deliveryNote(db, botId));
 
     const claimed = await db.call("claim_delivery", {
       p_bot_id: botId,

@@ -6,6 +6,7 @@ import {
   v4SellerSettingsFn,
 } from "@/app/admin/v4-seller.functions";
 import { v4ContactLinkFn, v4SetContactLinkFn } from "@/app/admin/v4-contact.functions";
+import { v4DeliveryNoteFn, v4SetDeliveryNoteFn } from "@/app/admin/v4-delivery-note.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
@@ -64,6 +65,7 @@ function V4SellerPage() {
           <CheckCard issues={view.issues} />
           {view.quiet && shop.modules.notify_in_bot ? <QuietForm quiet={view.quiet} /> : null}
           <ContactForm />
+          <DeliveryNoteForm />
           <SellerForm settings={view.settings} />
         </>
       )}
@@ -174,6 +176,61 @@ function SellerForm({ settings }: { settings: SellerSettings }) {
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** Приписка к сообщению о выдаче (168), как v3 delivery_email_note. */
+function DeliveryNoteForm() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const canWrite = roleAllows(shop.role, "manager");
+  const [note, setNoteText] = useState("");
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4DeliveryNoteFn().then((r) => {
+      if (live) setNoteText(r.note ?? "");
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const save = useAction(async () => {
+    const v = note.trim();
+    if (v.length > 1000) {
+      setSaid(t("noteBad"));
+      return;
+    }
+    const r = await v4SetDeliveryNoteFn({ data: { note: v || null } });
+    setSaid(r.ok ? t("saved") : t("noteBad"));
+  });
+  return (
+    <Card title={t("noteTitle")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("noteHint")}</p>
+        <textarea
+          className="input w-full"
+          rows={3}
+          aria-label={t("noteTitle")}
+          disabled={!canWrite}
+          value={note}
+          maxLength={1000}
+          onChange={(e) => setNoteText(e.target.value)}
+        />
+        {canWrite ? (
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={save.busy}
+            onClick={() => void save.run().catch(() => {})}
+          >
+            {t("save")}
+          </button>
+        ) : null}
+        {said ? <div className="text-sm">{said}</div> : null}
+        <ErrorBox error={save.error} />
+      </div>
+    </Card>
+  );
+}
 
 /** Ссылка «связаться с продавцом» (167), как v3 admin_contact_link. */
 function ContactForm() {

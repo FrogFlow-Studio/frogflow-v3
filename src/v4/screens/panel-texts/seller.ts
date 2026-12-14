@@ -117,6 +117,24 @@ export const SELLER = {
     en: "For example: The seller replies from 9:00 to 21:00 Almaty time.",
     uz: "Masalan: Sotuvchi Olmaota vaqti bilan 9:00 dan 21:00 gacha javob beradi.",
   },
+  noteTitle: {
+    ru: "Приписка к выдаче",
+    kk: "Беруге қосымша жазба",
+    en: "Note on delivery",
+    uz: "Topshirishga izoh",
+  },
+  noteHint: {
+    ru: "Ваше правило последним абзацем в сообщении о выдаче в Instagram и WhatsApp, например «повторная отправка платная». В Telegram не добавляется. Пусто — без приписки.",
+    kk: "Instagram мен WhatsApp-тағы беру туралы хабарламаның соңғы абзацындағы сіздің ережеңіз, мысалы «қайта жіберу ақылы». Telegram-да қосылмайды. Бос — жазбасыз.",
+    en: 'Your rule as the last paragraph of the delivery message in Instagram and WhatsApp, for example "resending is paid". Not added in Telegram. Empty means no note.',
+    uz: "Instagram va WhatsApp'dagi topshirish xabarining oxirgi xatboshisi sifatida sizning qoidangiz, masalan «qayta yuborish pullik». Telegram'da qo'shilmaydi. Bo'sh — izohsiz.",
+  },
+  noteBad: {
+    ru: "Не длиннее 1000 знаков",
+    kk: "1000 таңбадан аспайды",
+    en: "Up to 1000 characters",
+    uz: "1000 belgidan oshmasin",
+  },
   contactTitle: {
     ru: "Связаться с продавцом",
     kk: "Сатушымен байланысу",
