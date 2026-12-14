@@ -9,6 +9,7 @@ import { planTransfer } from "./plan";
 import { readV3Shop, readV3Snapshot } from "./read-v3.server";
 import { applyShopCarry } from "./shop-carry";
 import { reviewAskDays as reviewAskDaysOf } from "@/core/reviews/ask";
+import { fxRates } from "@/core/pricing/pricing";
 
 /**
  * Переезд магазина v3 → v4 одной операцией (разбор 06.12: 1.9, 1.10, 1.2, 36.19).
@@ -17,6 +18,7 @@ import { reviewAskDays as reviewAskDaysOf } from "@/core/reviews/ask";
  * Supabase, код переноса ИИ-продавца, до которого не дотянуться из прода, и правка флага
  * в базе. Теперь `prepareMove` делает всё, кроме флага, по порядку и с одним отчётом:
  *   1. копия каталога, покупателей, баллов, клубов и доступов (`v4.copy_from_public`, 107);
+ *      товары и тарифы не в основной валюте — по курсу витрины v3 (`copy_other_currency`, 160);
  *   2. ИИ-продавец: анкета, знания, флажки, история, блоки, описания и фото (`transfer_from_v3`);
  *   3. вторая опись: склад, VIP, живые промокоды; открытые заказы и рассылки — в «проверить»;
  *   4. предполёт v4 и решение «можно ли переключать».
@@ -58,6 +60,8 @@ type Deps = {
   v4: V4Db;
   by: string;
   now?: Date;
+  /** Курсы валют (единиц за 1 USD) для товаров не в основной валюте; по умолчанию — витрины v3. */
+  fx?: () => Promise<Record<string, number> | null>;
 };
 
 const num = (v: unknown): number => {
@@ -70,6 +74,37 @@ function counts(v: unknown): Record<string, number> {
   if (v && typeof v === "object")
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = num(x);
   return out;
+}
+
+async function copyOtherCurrency(
+  d: Deps,
+  botId: string,
+): Promise<{ copied: number; noRate: number; currencies: string[] }> {
+  const run = async (rates: Record<string, number>) => {
+    const r = (await d.v4.call("copy_other_currency", { p_bot_id: botId, p_usd_rates: rates }))[0]
+      ?.copy_other_currency;
+    if (!r || typeof r !== "object") throw serverFailure("v4.copy_other_currency: пустой ответ");
+    return r as Record<string, unknown>;
+  };
+  // Без курсов функция ничего не переносит и только считает: за курсом идём, лишь если есть что.
+  let o = await run({});
+  const pending = counts(o.no_rate);
+  if ((pending.products ?? 0) + (pending.clubs ?? 0) > 0) {
+    let rates: Record<string, number> | null = null;
+    try {
+      rates = await (d.fx ?? fxRates)();
+    } catch {
+      rates = null;
+    }
+    if (rates) o = await run(rates);
+  }
+  const copied = counts(o.copied);
+  const noRate = counts(o.no_rate);
+  return {
+    copied: (copied.products ?? 0) + (copied.clubs ?? 0),
+    noRate: (noRate.products ?? 0) + (noRate.clubs ?? 0),
+    currencies: Array.isArray(o.currencies) ? o.currencies.map(String) : [],
+  };
 }
 
 const PREFLIGHT_WORDS: Record<string, string> = {
@@ -94,6 +129,19 @@ export async function prepareMove(
     throw serverFailure("v4.copy_from_public: пустой ответ");
   const copy = copyRaw as Record<string, unknown>;
   const notCopied = counts(copy.not_copied);
+  // Товары и тарифы не в основной валюте (160): цена по курсу витрины v3 на сегодня и
+  // своя цена в валюте товара. Повтор copy_from_public дописывает им фото, склад, файлы.
+  const other = await copyOtherCurrency(d, botId);
+  if (other.copied > 0) {
+    const again = (await d.v4.call("copy_from_public", { p_bot_id: botId }))[0]?.copy_from_public;
+    if (!again || typeof again !== "object")
+      throw serverFailure("v4.copy_from_public: пустой ответ");
+    const copied = counts(copy.copied);
+    for (const [k, n] of Object.entries(counts((again as Record<string, unknown>).copied)))
+      copied[k] = (copied[k] ?? 0) + n;
+    copy.copied = copied;
+  }
+  if ("products_other_currency" in notCopied) notCopied.products_other_currency = other.noRate;
   // Категории (153): id те же, связи с товарами — после копии товаров. Повтор безопасен.
   const cats = (await d.v4.call("copy_categories_from_public", { p_bot_id: botId }))[0]
     ?.copy_categories_from_public;
@@ -138,7 +186,20 @@ export async function prepareMove(
     },
   ];
   for (const [k, n] of Object.entries(notCopied))
-    if (n > 0) check.push({ area: "копия", item: `${k}: ${n}`, reason: "не перенесено" });
+    if (n > 0)
+      check.push({
+        area: "копия",
+        item: `${k}: ${n}`,
+        reason:
+          k === "products_other_currency" ? "не перенесено: нет курса валюты" : "не перенесено",
+      });
+  if (other.copied > 0)
+    check.push({
+      area: "валюта",
+      item: `товаров не в основной валюте: ${other.copied} (${other.currencies.join(", ")})`,
+      reason:
+        "цена в основной валюте пересчитана по курсу на день переезда вверх до целой единицы, своя цена в валюте товара сохранена: проверить цены",
+    });
   for (const w of preflight.warnings)
     check.push({ area: "предполёт", item: w, reason: PREFLIGHT_WORDS[w] ?? w });
 
