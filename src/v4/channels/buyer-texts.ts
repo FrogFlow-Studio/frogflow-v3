@@ -893,6 +893,13 @@ export const CABINET_TEXTS = {
 
 /** Ответы на слова покупателя без модели (channels/words.ts, разбор 33.4). */
 export const WORD_TEXTS = {
+  /** Ссылка продавца (v3 admin_contact_link): {link} — как её задал продавец. */
+  CONTACT_LINE: {
+    ru: "Или напишите продавцу напрямую: {link}",
+    kk: "Немесе сатушыға тікелей жазыңыз: {link}",
+    en: "Or write to the seller directly: {link}",
+    uz: "Yoki sotuvchiga to'g'ridan-to'g'ri yozing: {link}",
+  },
   TICKET_NO: {
     ru: "Номер вашего обращения: №{no}",
     kk: "Өтінішіңіздің нөмірі: №{no}",

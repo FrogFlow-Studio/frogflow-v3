@@ -117,6 +117,24 @@ export const SELLER = {
     en: "For example: The seller replies from 9:00 to 21:00 Almaty time.",
     uz: "Masalan: Sotuvchi Olmaota vaqti bilan 9:00 dan 21:00 gacha javob beradi.",
   },
+  contactTitle: {
+    ru: "Связаться с продавцом",
+    kk: "Сатушымен байланысу",
+    en: "Contact the seller",
+    uz: "Sotuvchi bilan bog'lanish",
+  },
+  contactHint: {
+    ru: "Когда покупатель зовёт человека, бот отвечает, что позвал продавца, и показывает эту ссылку: @ник, t.me, сайт или телефон. Пусто — без ссылки. С модулем «Поддержка» покупатель получает номер обращения.",
+    kk: "Сатып алушы адамды шақырғанда, бот сатушыны шақырғанын айтып, осы сілтемені көрсетеді: @ник, t.me, сайт немесе телефон. Бос — сілтемесіз. «Қолдау» модулімен сатып алушы өтініш нөмірін алады.",
+    en: "When a buyer asks for a person, the bot says it called the seller and shows this link: @username, t.me, a website or a phone number. Empty means no link. With the Support module the buyer gets a request number instead.",
+    uz: "Xaridor odamni chaqirganda, bot sotuvchini chaqirganini aytadi va shu havolani ko'rsatadi: @nik, t.me, sayt yoki telefon. Bo'sh — havolasiz. «Qo'llab-quvvatlash» moduli bilan xaridor murojaat raqamini oladi.",
+  },
+  contactBad: {
+    ru: "Одна строка, не длиннее 200 знаков",
+    kk: "Бір жол, 200 таңбадан аспайды",
+    en: "One line, up to 200 characters",
+    uz: "Bitta qator, 200 belgidan oshmasin",
+  },
   quietTitle: {
     ru: "Тихие часы и отпуск",
     kk: "Тыныш сағаттар және демалыс",

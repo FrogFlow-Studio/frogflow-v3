@@ -4,6 +4,7 @@ import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
 import { setClubWarnDays, type ClubWarnDays } from "../core/club-warn";
 import { setAllLangsOffer } from "../core/all-langs";
+import { setContactLink } from "../core/contact-link";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
 import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
@@ -101,6 +102,8 @@ export type ShopSnapshot = {
   clubWarn?: ClubWarnDays;
   /** v3 multi_language с delivery_lang_timing = "before" → кнопка «Все языки ×N» (165). */
   allLangsOffer?: boolean;
+  /** v3 admin_contact_link → ссылка «связаться с продавцом» после «Позвать человека» (167). */
+  contactLink?: string;
   /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
@@ -442,6 +445,17 @@ export async function applyShopCarry(
         action: "check",
         item: "all_langs",
         reason: "предложение «Все языки ×N» не включено — проверьте настройку товаров",
+      });
+  }
+  if (s.contactLink) {
+    if (await setContactLink(db, { botId, link: s.contactLink })) carried += 1;
+    else
+      checks.push({
+        area: "tickets",
+        action: "check",
+        item: "contact_link",
+        reason:
+          "ссылка «связаться с продавцом» длиннее 200 знаков или в несколько строк — задайте её в панели",
       });
   }
   if (s.paymentMode) {

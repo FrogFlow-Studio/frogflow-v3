@@ -8,7 +8,7 @@
 import { CATALOG, parkedBuyerStep, REPLY_TEXTS, WORD_TEXTS } from "../buyer-texts";
 import { parseBirthdayDay, setBuyerBirthday } from "../../core/birthday";
 
-import { withTicketNo } from "./ticket";
+import { withHandoffNote, withTicketNo } from "./ticket";
 import { isQuizWord, quizTurn } from "../quiz-chat";
 import { openCase } from "../../core/cases/cases";
 import type { V4Db } from "../../core/db";
@@ -186,7 +186,7 @@ export const TEXT_STEPS: readonly (readonly [string, TextStep])[] = [
       });
       return moduleOn(mods(t), "helpdesk")
         ? withTicketNo(t.db, t.input.botId, buyerId, t.memory, shown)
-        : shown;
+        : withHandoffNote(t.db, t.input.botId, t.memory, shown, { said: true });
     },
   ],
   [

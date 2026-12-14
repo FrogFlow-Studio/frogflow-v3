@@ -1,10 +1,11 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   saveV4QuietFn,
   saveV4SellerSettingsFn,
   v4SellerSettingsFn,
 } from "@/app/admin/v4-seller.functions";
+import { v4ContactLinkFn, v4SetContactLinkFn } from "@/app/admin/v4-contact.functions";
 import { Card, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { roleAllows } from "@/core/auth/roles";
 import { panelT, type PanelKey } from "@/v4/screens/panel-texts";
@@ -62,6 +63,7 @@ function V4SellerPage() {
           {view.readiness ? <ReadinessCard readiness={view.readiness} /> : null}
           <CheckCard issues={view.issues} />
           {view.quiet && shop.modules.notify_in_bot ? <QuietForm quiet={view.quiet} /> : null}
+          <ContactForm />
           <SellerForm settings={view.settings} />
         </>
       )}
@@ -172,6 +174,60 @@ function SellerForm({ settings }: { settings: SellerSettings }) {
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** Ссылка «связаться с продавцом» (167), как v3 admin_contact_link. */
+function ContactForm() {
+  const { shop } = Route.useRouteContext();
+  const t = panelT(shop.locale);
+  const canWrite = roleAllows(shop.role, "manager");
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void v4ContactLinkFn().then((r) => {
+      if (live) setLink(r.link ?? "");
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const save = useAction(async () => {
+    const v = link.trim();
+    if (v.length > 200 || /[\r\n]/.test(v)) {
+      setNote(t("contactBad"));
+      return;
+    }
+    const r = await v4SetContactLinkFn({ data: { link: v || null } });
+    setNote(r.ok ? t("saved") : t("contactBad"));
+  });
+  return (
+    <Card title={t("contactTitle")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("contactHint")}</p>
+        <input
+          className="input w-full"
+          aria-label={t("contactTitle")}
+          disabled={!canWrite}
+          value={link}
+          maxLength={200}
+          onChange={(e) => setLink(e.target.value)}
+        />
+        {canWrite ? (
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={save.busy}
+            onClick={() => void save.run().catch(() => {})}
+          >
+            {t("save")}
+          </button>
+        ) : null}
+        {note ? <div className="text-sm">{note}</div> : null}
+        <ErrorBox error={save.error} />
+      </div>
+    </Card>
+  );
+}
 
 function QuietForm({ quiet }: { quiet: SellerQuiet }) {
   const { shop } = Route.useRouteContext();
