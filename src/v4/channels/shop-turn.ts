@@ -6,7 +6,7 @@
 
 import { textTurn } from "./turn/text";
 import { parseTicketRate, rateTicket } from "../core/tickets";
-import { withTicketNo } from "./turn/ticket";
+import { withHandoffNote, withTicketNo } from "./turn/ticket";
 import { quizTurn } from "./quiz-chat";
 import { lessonQuizTurn } from "./lesson-quiz-chat";
 import { parseRateData, saveReview } from "../core/reviews";
@@ -411,7 +411,7 @@ export async function shopTurn(db: V4Db, given: ShopTurnInput): Promise<ShopTurn
     // Обращение (127): номер покупателю, если модуль helpdesk включён.
     return moduleOn(input.shop.modules, "helpdesk")
       ? withTicketNo(db, input.botId, buyerId, memory, shown)
-      : shown;
+      : withHandoffNote(db, input.botId, memory, shown);
   }
   if (data.startsWith("offer:")) {
     const peek = await peekOffer(db, {

@@ -543,4 +543,20 @@ describe("дни напоминаний VIP v3 → клубы (164)", () => {
     expect(await offer()).toBe(true);
     expect(r.checks.filter((c) => c.item === "all_langs")).toEqual([]);
   });
+
+  it("ссылка «Связаться» v3 (admin_contact_link) переносится; длинная — в проверку (167)", async () => {
+    const link = async () =>
+      (
+        await pg.query<{ v: string | null }>(
+          "select contact_link v from v4.shops where bot_id = $1",
+          [A],
+        )
+      ).rows[0]!.v;
+    const r = await applyShopCarry(svc(), A, { ...empty(), contactLink: "https://t.me/frog_help" });
+    expect(await link()).toBe("https://t.me/frog_help");
+    expect(r.checks.filter((c) => c.item === "contact_link")).toEqual([]);
+    const bad = await applyShopCarry(svc(), A, { ...empty(), contactLink: "x".repeat(201) });
+    expect(bad.checks.filter((c) => c.item === "contact_link")).toHaveLength(1);
+    expect(await link()).toBe("https://t.me/frog_help");
+  });
 });

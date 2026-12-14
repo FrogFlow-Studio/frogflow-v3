@@ -273,6 +273,45 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "contact_link",
+    description:
+      "Ссылка «связаться с продавцом» (@ник, t.me, сайт или телефон): бот показывает её покупателю после «Позвать человека», если модуль «Поддержка» выключен. null — ссылки нет.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { contactLink } = await import("../../core/contact-link");
+      return { ok: true, data: { link: await contactLink(ctx.db, ctx.botId) } };
+    },
+  },
+  {
+    name: "set_contact_link",
+    description:
+      "Задать ссылку «связаться с продавцом» одной строкой до 200 знаков (@ник, t.me, сайт или телефон); пустая строка или null — убрать. Откат вернёт прежнюю.",
+    input: {
+      type: "object",
+      properties: { link: { type: ["string", "null"], maxLength: 200 } },
+      required: ["link"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (input.link !== null && typeof input.link !== "string")
+        return { ok: false, reason: "bad_input" };
+      const { contactLink, setContactLink } = await import("../../core/contact-link");
+      const before = await contactLink(ctx.db, ctx.botId);
+      const ok = await setContactLink(ctx.db, { botId: ctx.botId, link: input.link });
+      return ok
+        ? { ok: true, data: { link: await contactLink(ctx.db, ctx.botId) }, before }
+        : { ok: false, reason: "bad_input" };
+    },
+    undo: async (ctx, e) => {
+      if (e.before !== null && typeof e.before !== "string") return false;
+      const { setContactLink } = await import("../../core/contact-link");
+      return setContactLink(ctx.db, { botId: ctx.botId, link: e.before });
+    },
+  },
+  {
     name: "get_quiz",
     description:
       "Квиз-подбор: вступление и вопросы (до 5), у каждого варианты (до 6) с тегами. Бот подбирает до трёх товаров, в названии, ключевых словах или описании которых есть теги ответов.",
