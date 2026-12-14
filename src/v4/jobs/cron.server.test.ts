@@ -70,7 +70,7 @@ async function paid(bot: string, channel: [string, string, string | null]) {
     )
   ).rows[0]!.id;
   await pg.query(
-    "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id, conversation_id) values ($1, $2, $3, $4, $5)",
+    "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id, conversation_id, last_inbound_at) values ($1, $2, $3, $4, $5, now())",
     [bot, channel[0], channel[1], b, channel[2]],
   );
   const asBot = pgliteV4(pg, { botId: bot });

@@ -16,6 +16,7 @@ import { orderMoney, submitReceipt } from "../core/money/money";
 import { applyPoints } from "../core/points";
 import { setMarketingOff } from "../core/marketing-off";
 import { peekOffer } from "../seller/offers";
+import { listProducts } from "../core/platform";
 import { deliverPlan, orderActOf, voiceCard } from "./card";
 import { PHOTO_TO_SELLER, RECEIPT_REPEAT } from "./words";
 import { checkoutView, pressCheckout } from "./checkout-card";
@@ -57,8 +58,9 @@ export {
   type ShopTap,
 } from "./turn/memory";
 
-export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurnResult> {
-  const memory = input.memory;
+export async function shopTurn(db: V4Db, given: ShopTurnInput): Promise<ShopTurnResult> {
+  const memory = given.memory;
+  let input = await narrowShop(db, given, memory.offerId);
   const quizOn = moduleOn(input.shop.modules, "quiz");
   if (input.tap.kind === "reaction") return quiet(memory);
   if (input.tap.kind === "automation") {
@@ -413,6 +415,7 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
       if (owned) return owned;
     }
     memory.offerId = data.slice(6).toUpperCase();
+    input = await narrowShop(db, input, memory.offerId);
     const ready = checkoutView(memory.draft, input.shop);
     if (ready.done) return place(db, input);
     // Одно сообщение: что покупаем и первый шаг оформления (как в v3, экзамен 02.12).
@@ -440,4 +443,30 @@ export async function shopTurn(db: V4Db, input: ShopTurnInput): Promise<ShopTurn
   memory.draft = view.draft;
   if (view.done && memory.offerId) return place(db, input);
   return show(input.channel, memory, view.card);
+}
+
+/**
+ * Магазин вещей и файлов: заказ одних файлов не спрашивает получение, дату и
+ * адрес — как в v3, где шаги доставки только у физического заказа
+ * (`priced.kind`). Вещь и файл в одном заказе база не пускает (033/035).
+ * Товар не нашёлся среди товаров витрины (вариант) — спрашиваем, как раньше.
+ */
+async function narrowShop(
+  db: V4Db,
+  input: ShopTurnInput,
+  offerId: string | null | undefined,
+): Promise<ShopTurnInput> {
+  if (!input.shop.physical || !offerId) return input;
+  const peek = await peekOffer(db, {
+    botId: input.botId,
+    buyerId: await buyerOf(db, input),
+    offerId,
+  });
+  if (!peek.ok || peek.productIds.length === 0) return input;
+  const products = await listProducts(db, input.botId);
+  // Вещей на витрине нет — «физический» магазин задан настройкой, не товарами: не трогаем.
+  if (!products.some((p) => p.physical)) return input;
+  const byId = new Map(products.map((p) => [p.id, p.physical]));
+  const files = peek.productIds.every((id) => byId.get(id) === false);
+  return files ? { ...input, shop: { ...input.shop, physical: false } } : input;
 }

@@ -119,6 +119,31 @@ export function deliverHandler(deps: {
       return r.ok ? { ok: true } : { ok: false, error: `delivery_result: ${r.code}` };
     }
 
+    // Instagram и WhatsApp пишут без шаблона только сутки после сообщения покупателя
+    // (как напоминания, 039). Окно закрыто — вслепую не шлём: продавцу дело
+    // «материал не дошёл» с кнопкой «Отправить снова», кабинет и доступ уже открыты.
+    if (channel !== "telegram") {
+      const win = await db.call("chat_address", {
+        p_bot_id: botId,
+        p_channel: channel,
+        p_external_id: String(plan.external_id),
+        p_now: new Date(now()).toISOString(),
+      });
+      if (win[0]?.window_open !== true) {
+        const c = await openCase(db, {
+          botId,
+          kind: "delivery_failed",
+          dedupeKey: `access:${accessId}`,
+          by: "delivery",
+          buyerId: String(plan.buyer_id),
+          orderId: (plan.order_id as string | null) ?? undefined,
+          detail: { access_id: accessId, reason: "window_closed", channel },
+        });
+        if (!c.ok) return { ok: false, error: `open_case: ${c.code}` };
+        return { ok: true };
+      }
+    }
+
     // До отметки — всё, что может упасть без последствий для покупателя.
     const link = await issueCabinetLink(db, botId, String(plan.buyer_id));
     const lang = (["ru", "kk", "en", "uz"] as const).find((l) => l === plan.language) ?? "ru";

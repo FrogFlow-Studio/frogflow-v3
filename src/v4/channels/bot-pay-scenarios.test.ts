@@ -6,6 +6,7 @@ import type { RobokassaConfig } from "@/core/payments/robokassa";
 import { todayInTz } from "@/core/fulfillment/pure";
 import type { Tenant } from "@/core/tenant/types";
 import { expireOrders } from "../core/money/money";
+import { moveStock } from "../core/platform";
 import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
 import { pgliteV4, v4Db } from "../test/pg";
 import { orderActOf } from "./card";
@@ -23,6 +24,9 @@ import { buttonShop, runShopHook, v4ShopFacts, type CardPost, type ShopEvent } f
 
 const S = "c8c8c8c8-0000-4000-8000-000000000501";
 const today = todayInTz("Asia/Almaty");
+const later = new Date(Date.parse(`${today}T00:00:00Z`) + 3 * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
 const courses = { vertical: "courses" } as unknown as Pick<Tenant, "vertical">;
 const rk: RobokassaConfig = {
   login: "shop",
@@ -286,5 +290,238 @@ describe("бот + шлюз: от кнопки до материала", () => {
     const tg: Tg[] = [];
     await runV4Cron("jobs", cronDeps(tg));
     expect(tg.filter((m) => m.chat === "tg-s6")).toEqual([]);
+  });
+});
+
+describe("вещь со складом: последняя единица", () => {
+  let vase = "";
+  beforeAll(async () => {
+    vase = (
+      await pg.query<{ id: string }>(
+        "insert into v4.products (bot_id, title, kind, base_price_minor, physical, track_stock) values ($1, 'Ваза', 'file', 400000, true, true) returning id",
+        [S],
+      )
+    ).rows[0]!.id;
+    const moved = await moveStock(pgliteV4(pg, { botId: S }), {
+      botId: S,
+      productId: vase,
+      delta: 1,
+      reason: "receipt",
+      externalRef: "scn-vase",
+      by: "seller",
+    });
+    if (!moved.ok) throw new Error(moved.code);
+  });
+
+  const onHand = async () =>
+    Number(
+      (await pgliteV4(pg).call("stock_on_hand", { p_bot_id: S, p_product_id: vase }))[0]
+        ?.stock_on_hand,
+    );
+
+  async function physicalShop(): Promise<CheckoutShop> {
+    return { ...(await shopOf()), physical: true, dates: [later], zones: [] };
+  }
+
+  async function orderVase(chatId: string) {
+    const c = chat(await physicalShop(), chatId);
+    await c.tap({ kind: "start" });
+    await c.press(`open:${vase}`);
+    const offer = c.last().data.find((d) => d.startsWith("offer:"));
+    if (!offer) return { c, id: null };
+    await c.press(offer);
+    const steps = ["lang:ru", "country:KZ", "pay:robokassa", "get:pickup", `date:${later}`];
+    for (let i = 0; i < 8 && !/№\d+/.test(c.last().text); i++) {
+      const next = steps.find((d) => c.last().data.includes(d));
+      if (!next) break;
+      await c.press(next);
+    }
+    const m = c.last().text.match(/№(\d+)/);
+    if (!m) return { c, id: null };
+    const no = Number(m[1]);
+    const id = (
+      await pg.query<{ id: string }>("select id from v4.orders where bot_id = $1 and no = $2", [
+        S,
+        no,
+      ])
+    ).rows[0]!.id;
+    return { c, id };
+  }
+
+  it("второй покупатель не купит проданное; истёкший заказ возвращает единицу; поздние деньги первого — дело, а не вторая продажа", async () => {
+    const a = await orderVase("tg-v1");
+    expect(a.id).not.toBeNull();
+    expect(await onHand()).toBe(0);
+
+    const blocked = await orderVase("tg-v2");
+    expect(blocked.id).toBeNull();
+    expect(blocked.c.last().text).toContain("Нет в наличии");
+    expect(blocked.c.last().data).toEqual(["back"]);
+
+    await pg.query(
+      "update v4.pay_links set expires_at = now() - interval '1 minute' where order_id = $1",
+      [a.id],
+    );
+    await expireOrders(pgliteV4(pg), S, new Date(Date.now() + 8 * 24 * 3600 * 1000));
+    expect(await status(a.id!)).toBe("expired");
+    expect(await onHand()).toBe(1);
+
+    const b = await orderVase("tg-v3");
+    expect(b.id).not.toBeNull();
+    expect(await onHand()).toBe(0);
+    expect(await pay(b.id!, 400_000, "rk-v3")).toBe("recorded");
+    expect(await status(b.id!)).toBe("fulfilled");
+    await b.c.tap({ kind: "refresh" });
+    expect(b.c.last().text).toMatch(/Оплачено: 4000\.00 KZT/);
+
+    expect(await pay(a.id!, 400_000, "rk-v1")).toBe("flagged");
+    expect(await status(a.id!)).toBe("expired");
+    expect(await onHand()).toBe(0);
+    expect((await casesOf(a.id!)).length).toBeGreaterThanOrEqual(1);
+  });
+  it("в магазине с вещами файл не спрашивает «Получение» и дату; вещь спрашивает", async () => {
+    const c = chat(await physicalShop(), "tg-mix");
+    await c.tap({ kind: "start" });
+    await c.press(`open:${guide}`);
+    const offer = c.last().data.find((d) => d.startsWith("offer:"));
+    if (offer) await c.press(offer);
+    const asked: string[] = [];
+    for (const step of ["lang:ru", "country:KZ", "pay:robokassa"]) {
+      asked.push(...c.last().data);
+      if (c.last().data.includes(step)) await c.press(step);
+    }
+    asked.push(...c.last().data);
+    expect(asked.some((d) => d.startsWith("get:") || d.startsWith("date:"))).toBe(false);
+    const no = Number(c.last().text.match(/№(\d+)/)![1]);
+    const row = (
+      await pg.query<{ fulfill_on: string | null }>(
+        "select fulfill_on from v4.orders where bot_id = $1 and no = $2",
+        [S, no],
+      )
+    ).rows[0]!;
+    expect(row.fulfill_on).toBeNull();
+
+    await moveStock(pgliteV4(pg, { botId: S }), {
+      botId: S,
+      productId: vase,
+      delta: 1,
+      reason: "receipt",
+      externalRef: "scn-vase-mix",
+      by: "seller",
+    });
+    const v = chat(await physicalShop(), "tg-mix-v");
+    await v.tap({ kind: "start" });
+    await v.press(`open:${vase}`);
+    const vOffer = v.last().data.find((d) => d.startsWith("offer:"));
+    if (vOffer) await v.press(vOffer);
+    const vAsked: string[] = [];
+    for (const step of ["lang:ru", "country:KZ", "pay:robokassa"]) {
+      vAsked.push(...v.last().data);
+      if (v.last().data.includes(step)) await v.press(step);
+    }
+    vAsked.push(...v.last().data);
+    expect(vAsked).toContain("get:pickup");
+  });
+});
+
+describe("Instagram + шлюз: материал в Direct", () => {
+  function igChat(shop: CheckoutShop, chatId: string) {
+    const seen: Seen[] = [];
+    const payLink = payLinker({ appUrl: "https://frogflow.tech", tenant: { id: S } }, linkDeps);
+    let n = 0;
+    const tap = (t: ShopEvent["tap"]) =>
+      runShopHook(pgliteV4(pg, { botId: S }), {
+        botId: S,
+        shop,
+        payLink,
+        send: async (m: CardPost) => {
+          seen.push({
+            text: m.text,
+            data: m.buttons.map((b) => orderActOf(b.data)?.act ?? b.data),
+          });
+          return { outcome: "sent" as const, messageId: null };
+        },
+        conversation: { conversationId: `conv-${chatId}`, accountId: "acc-ig" },
+        event: {
+          eventId: `${chatId}-${++n}`,
+          channel: "instagram",
+          chatId,
+          windowOpen: true,
+          tap: t,
+        },
+      });
+    return { seen, tap, last: () => seen.at(-1)! };
+  }
+
+  async function igOrder(chatId: string) {
+    const c = igChat(await shopOf(), chatId);
+    await c.tap({ kind: "start" });
+    await c.tap({ kind: "button", data: `open:${guide}` });
+    const steps = ["lang:ru", "country:KZ", "pay:robokassa"];
+    for (let i = 0; i < 6 && !/№\d+/.test(c.last().text); i++) {
+      const next =
+        steps.find((d) => c.last().data.includes(d)) ??
+        c.last().data.find((d) => d.startsWith("offer:"));
+      if (!next) break;
+      await c.tap({ kind: "button", data: next });
+    }
+    const no = Number(c.last().text.match(/№(\d+)/)![1]);
+    return (
+      await pg.query<{ id: string }>("select id from v4.orders where bot_id = $1 and no = $2", [
+        S,
+        no,
+      ])
+    ).rows[0]!.id;
+  }
+
+  const igDeps = (dm: unknown[][]): V4CronDeps => {
+    const base = cronDeps([]);
+    return {
+      ...base,
+      shops: async () => [
+        {
+          botId: S,
+          telegram: null,
+          zernio: { instagram: "acc-ig", whatsapp: null },
+          sellerChatIds: [],
+          sellerLang: "ru",
+        },
+      ],
+      sendInbox: async (...args): Promise<SendResult> => {
+        dm.push(args);
+        return { ok: true };
+      },
+    };
+  };
+
+  it("окно открыто: после оплаты одна ссылка на кабинет в Direct", async () => {
+    const id = await igOrder("ig-s1");
+    expect(await pay(id, 1_500_000, "rk-ig1")).toBe("recorded");
+    const dm: unknown[][] = [];
+    await runV4Cron("jobs", igDeps(dm));
+    const mine = dm.filter((a) => JSON.stringify(a).includes("conv-ig-s1"));
+    expect(mine).toHaveLength(1);
+    expect(JSON.stringify(mine[0])).toMatch(/frogflow\.tech\/c\//);
+    await runV4Cron("jobs", igDeps(dm));
+    expect(dm.filter((a) => JSON.stringify(a).includes("conv-ig-s1"))).toHaveLength(1);
+  });
+
+  it("окно закрылось до оплаты: в Direct не пишем, продавцу дело", async () => {
+    const id = await igOrder("ig-s2");
+    await pg.query(
+      "update v4.buyer_channels set last_inbound_at = now() - interval '2 days' where external_id = 'ig-s2'",
+    );
+    expect(await pay(id, 1_500_000, "rk-ig2")).toBe("recorded");
+    const dm: unknown[][] = [];
+    await runV4Cron("jobs", igDeps(dm));
+    expect(dm.filter((a) => JSON.stringify(a).includes("conv-ig-s2"))).toEqual([]);
+    const buyer = (
+      await pg.query<{ buyer_id: string }>("select buyer_id from v4.orders where id = $1", [id])
+    ).rows[0]!.buyer_id;
+    const cases = await pg.query<{ kind: string }>(
+      "select kind from v4.cases where bot_id = $1 and buyer_id = $2 and status = 'open'",
+      [S, buyer],
+    );
+    expect(cases.rows.length).toBeGreaterThanOrEqual(1);
   });
 });
