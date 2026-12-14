@@ -1082,6 +1082,18 @@
 .operator-work-links b {
   font-variant-numeric: tabular-nums;
 }
+.operator-work-links a.is-current {
+  background: #e8eefc;
+  color: var(--op-deep);
+  border-color: #c5d4f5;
+}
+.dark .operator-work-links a.is-current {
+  background: #243044;
+  border-color: #3a4d6e;
+}
+.operator-settings {
+  max-width: 52rem;
+}
 .operator-studio .operator-page-content h1,
 .operator-desk-head h1,
 .operator-hero h1 {

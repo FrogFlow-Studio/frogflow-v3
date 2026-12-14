@@ -54,8 +54,7 @@ function ClientDirectory() {
   return (
     <div className="operator-directory">
       <PageTitle
-        title="Клиенты"
-        subtitle="Состояние магазинов, отношения с владельцами и ближайшие действия."
+        title="Магазины"
         actions={
           <Link to="/operator/clients/new" className="btn-primary">
             Подключить клиента
@@ -88,8 +87,8 @@ function ClientDirectory() {
         <input
           className="input"
           type="search"
-          aria-label="Найти клиента"
-          placeholder="Название, адрес магазина…"
+          aria-label="Найти по названию или адресу"
+          placeholder="Название или адрес"
           value={search.q ?? ""}
           onChange={(e) =>
             void navigate({
@@ -134,8 +133,15 @@ function ClientDirectory() {
           {shown.length} из {clients.length}
         </span>
       </div>
-      {!shown.length ? (
-        <Empty>По этим условиям клиентов нет. Измените поиск или фильтры.</Empty>
+      {clients.length === 0 ? (
+        <Empty>Магазинов ещё нет. Подключите первого кнопкой сверху.</Empty>
+      ) : shown.length === 0 ? (
+        <Empty>
+          Ни один магазин не подошёл.{" "}
+          <button type="button" className="btn-ghost" onClick={() => void navigate({ search: {} })}>
+            Сбросить фильтры
+          </button>
+        </Empty>
       ) : (
         // Таблица: строка на магазин, чтобы сравнить оплату, каналы и заказы глазами.
         // На телефоне строки складываются в карточки (`.table-cards`).

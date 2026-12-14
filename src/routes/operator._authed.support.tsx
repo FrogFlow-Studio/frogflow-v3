@@ -91,13 +91,17 @@ function SupportInbox() {
     <>
       <PageTitle
         title="Поддержка"
-        subtitle={`Обращений в работе: ${inbox.rows.length}, решённых: ${inbox.resolved}. Среднее время первого ответа за неделю: ${inbox.week.avgMinutes === null ? "данных нет" : `${minutesLabel(inbox.week.avgMinutes)} рабочего времени (обращений: ${inbox.week.count})`}. Новые ответы клиентов подтягиваются раз в полминуты.`}
+        subtitle={
+          inbox.week.avgMinutes === null
+            ? `В работе ${inbox.rows.length}. Решённых ${inbox.resolved}.`
+            : `В работе ${inbox.rows.length}. Решённых ${inbox.resolved}. Первый ответ за неделю: ${minutesLabel(inbox.week.avgMinutes)}.`
+        }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+      <div className="operator-work-links">
         <Link
           to="/operator/support"
           search={{ bot }}
-          className={`btn-secondary ${!statusFilter && !labelFilter ? "font-semibold" : ""}`}
+          className={!statusFilter && !labelFilter ? "is-current" : undefined}
         >
           В работе
         </Link>
@@ -106,7 +110,7 @@ function SupportInbox() {
             key={st}
             to="/operator/support"
             search={{ bot, status: st }}
-            className={`btn-secondary ${statusFilter === st ? "font-semibold" : ""}`}
+            className={statusFilter === st ? "is-current" : undefined}
           >
             {STATUS_LABEL_RU[st]} · {inbox.counts[st]}
           </Link>
@@ -120,7 +124,7 @@ function SupportInbox() {
               status: statusFilter,
               label: labelFilter === l.label ? undefined : l.label,
             }}
-            className={`btn-secondary ${labelFilter === l.label ? "font-semibold" : ""}`}
+            className={labelFilter === l.label ? "is-current" : undefined}
           >
             #{l.label} · {l.count}
           </Link>

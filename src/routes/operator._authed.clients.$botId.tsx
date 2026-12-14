@@ -84,7 +84,7 @@ function ClientPage() {
                 disabled={status.busy}
                 onClick={() => void status.run("paused").catch(() => {})}
               >
-                ⏸ Поставить на паузу
+                Поставить на паузу
               </button>
             ) : (
               <button
@@ -92,7 +92,7 @@ function ClientPage() {
                 disabled={status.busy}
                 onClick={() => void status.run("active").catch(() => {})}
               >
-                ▶ Возобновить
+                Возобновить
               </button>
             )}
             <button
