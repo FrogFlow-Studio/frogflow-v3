@@ -42,7 +42,7 @@ async function paidBuyer(opts: { lang?: string; channels?: Array<[string, string
   ).rows[0]!.id;
   for (const [ch, ext] of opts.channels ?? [["instagram", `ig-${++n}`]])
     await pg.query(
-      "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id) values ($1, $2, $3, $4)",
+      "insert into v4.buyer_channels (bot_id, channel, external_id, buyer_id, last_inbound_at) values ($1, $2, $3, $4, now())",
       [A, ch, ext, b],
     );
   const o = await createOrder(asA(), {
