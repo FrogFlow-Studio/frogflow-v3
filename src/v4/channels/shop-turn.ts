@@ -14,6 +14,7 @@ import { openCase } from "../core/cases/cases";
 import type { V4Db } from "../core/db";
 import { orderMoney, submitReceipt } from "../core/money/money";
 import { applyPoints } from "../core/points";
+import { orderAllLangs, setAllLangs } from "../core/all-langs";
 import { setMarketingOff } from "../core/marketing-off";
 import { peekOffer } from "../seller/offers";
 import { listProducts } from "../core/platform";
@@ -375,6 +376,14 @@ export async function shopTurn(db: V4Db, given: ShopTurnInput): Promise<ShopTurn
       // Сколько списать и можно ли — решает база под замком заказа и покупателя
       // (v4.apply_points): заказ с деньгами, ссылкой или чеком не меняется.
       await applyPoints(db, { botId: input.botId, orderId, by: "buyer" });
+      return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
+    }
+    if (act.act === "langs") {
+      // «Все языки» ×N (165): включить или вернуть один язык решает база под
+      // замком заказа (v4.set_all_langs): оплаченный или со скидкой не меняется.
+      const now = await orderAllLangs(db, input.botId, orderId);
+      if (now?.can)
+        await setAllLangs(db, { botId: input.botId, orderId, on: !now.on, by: "buyer" });
       return orderFace(db, input.botId, input.channel, memory, input.shop.modules);
     }
     if (act.act === "promo" && moduleOn(input.shop.modules, "coupons")) {

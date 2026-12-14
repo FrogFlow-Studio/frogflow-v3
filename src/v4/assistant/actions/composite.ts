@@ -237,6 +237,42 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "all_langs_offer",
+    description:
+      "Предлагает ли магазин «Все языки ×N»: на карточке неоплаченного заказа без скидок кнопка, цена строки цифрового товара с файлами на N языках ×N, покупатель получает файлы на всех языках. Одно на магазин.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { allLangsOffer } = await import("../../core/all-langs");
+      return { ok: true, data: { on: await allLangsOffer(ctx.db, ctx.botId) } };
+    },
+  },
+  {
+    name: "set_all_langs_offer",
+    description:
+      "Включить (on: true) или выключить кнопку «Все языки ×N» на карточке заказа для всех цифровых товаров магазина с файлами на нескольких языках. Уже выбранное в открытых заказах остаётся. Откат вернёт прежнее.",
+    input: {
+      type: "object",
+      properties: { on: { type: "boolean" } },
+      required: ["on"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (typeof input.on !== "boolean") return { ok: false, reason: "bad_input" };
+      const { allLangsOffer, setAllLangsOffer } = await import("../../core/all-langs");
+      const before = await allLangsOffer(ctx.db, ctx.botId);
+      const ok = await setAllLangsOffer(ctx.db, { botId: ctx.botId, on: input.on });
+      return ok ? { ok: true, data: { on: input.on }, before } : { ok: false, reason: "not_found" };
+    },
+    undo: async (ctx, e) => {
+      if (typeof e.before !== "boolean") return false;
+      const { setAllLangsOffer } = await import("../../core/all-langs");
+      return setAllLangsOffer(ctx.db, { botId: ctx.botId, on: e.before });
+    },
+  },
+  {
     name: "get_quiz",
     description:
       "Квиз-подбор: вступление и вопросы (до 5), у каждого варианты (до 6) с тегами. Бот подбирает до трёх товаров, в названии, ключевых словах или описании которых есть теги ответов.",

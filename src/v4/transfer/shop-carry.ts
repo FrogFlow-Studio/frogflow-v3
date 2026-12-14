@@ -3,6 +3,7 @@ import { setProductBundle } from "../core/bundle-product";
 import { setRenewDays } from "../core/renewals";
 import { setReviewAskDays } from "../core/reviews";
 import { setClubWarnDays, type ClubWarnDays } from "../core/club-warn";
+import { setAllLangsOffer } from "../core/all-langs";
 import { setWinback, type WinbackConfig } from "../core/winback";
 import { setBirthdayGreeting, type BirthdayGreeting } from "../core/birthday";
 import { setSimilarMaterials, type SimilarMaterials } from "../core/similar";
@@ -98,6 +99,8 @@ export type ShopSnapshot = {
   reviewAskDays?: number;
   /** Дни напоминаний о продлении VIP v3 (vip_warn_days, vip_warn_days_2) → клубы v4 (164). */
   clubWarn?: ClubWarnDays;
+  /** v3 multi_language с delivery_lang_timing = "before" → кнопка «Все языки ×N» (165). */
+  allLangsOffer?: boolean;
   /** Правило оплаты физического товара (v3 payment_mode / deposit_percent, 135). */
   paymentMode?: { mode: PaymentMode; percent: number };
   /** Возвратные продажи v3 (app_settings winback), как есть, со включением (125). */
@@ -429,6 +432,16 @@ export async function applyShopCarry(
         action: "check",
         item: `${s.clubWarn.first}/${s.clubWarn.second ?? "-"}`,
         reason: "дни напоминаний о продлении клуба не записаны — проверьте настройку",
+      });
+  }
+  if (s.allLangsOffer) {
+    if (await setAllLangsOffer(db, { botId, on: true })) carried += 1;
+    else
+      checks.push({
+        area: "cabinet",
+        action: "check",
+        item: "all_langs",
+        reason: "предложение «Все языки ×N» не включено — проверьте настройку товаров",
       });
   }
   if (s.paymentMode) {

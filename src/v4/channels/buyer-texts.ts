@@ -151,6 +151,26 @@ export const CARD_TEXTS = {
     en: "Use {n} points (−{sum})",
     uz: "{n} ballni ishlatish (−{sum})",
   } satisfies L,
+  /** «Все языки» (165): {n} — сколько языков, {sum} — доплата в валюте заказа. */
+  ALL_LANGS_BTN: {
+    ru: "Все языки ×{n} (+{sum})",
+    kk: "Барлық тілдер ×{n} (+{sum})",
+    en: "All languages ×{n} (+{sum})",
+    uz: "Barcha tillar ×{n} (+{sum})",
+  } satisfies L,
+  ALL_LANGS_OFF_BTN: {
+    ru: "Только один язык (−{sum})",
+    kk: "Тек бір тіл (−{sum})",
+    en: "One language only (−{sum})",
+    uz: "Faqat bitta til (−{sum})",
+  } satisfies L,
+  /** Строка в карточке заказа, когда выбраны все языки: {langs} — коды языков. */
+  ALL_LANGS_LINE: {
+    ru: "Файлы на всех языках: {langs}",
+    kk: "Барлық тілдегі файлдар: {langs}",
+    en: "Files in all languages: {langs}",
+    uz: "Barcha tillardagi fayllar: {langs}",
+  } satisfies L,
   PROMO_REFUSED: {
     not_found: {
       ru: "Такого промокода нет.",

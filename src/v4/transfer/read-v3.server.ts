@@ -289,6 +289,7 @@ export async function readV3Shop(
       LOYALTY_MAX_REDEEM_KEY,
       "vip_warn_days",
       "vip_warn_days_2",
+      "delivery_lang_timing",
     ]);
   if (ratesError) throw serverFailure("перенос v3: проценты баллов");
   const rate = (k: string) => rates?.find((r) => r.key === k)?.value ?? null;
@@ -527,6 +528,8 @@ export async function readV3Shop(
     ...(rate("vip_warn_days") !== null || rate("vip_warn_days_2") !== null
       ? { clubWarn: clubWarnFromV3(rate("vip_warn_days"), rate("vip_warn_days_2")) }
       : {}),
+    // «Все языки ×N» до оформления (165); без модуля multi_language перенос его снимает.
+    ...(rate("delivery_lang_timing") === "before" ? { allLangsOffer: true } : {}),
     ...(crm ? { crm } : {}),
     ...(leads.length ? { leads } : {}),
     ...(offers.length ? { offers } : {}),

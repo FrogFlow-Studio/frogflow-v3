@@ -284,6 +284,26 @@ describe("copy_from_public", () => {
     expect(rows.find((r) => r.channel === "telegram")?.conversation_id).toBeNull();
   });
 
+  it("заказ v3 «Все языки» открывает файлы на всех языках (165), повтор безопасен", async () => {
+    await pg.query("update public.orders set delivery_lang_choice = 'all' where id = 3");
+    const carried = async () =>
+      (await pg.query<{ n: number }>("select v4.carry_all_langs_from_public($1) n", [BOT])).rows[0]!
+        .n;
+    expect(await carried()).toBe(1);
+    expect(await carried()).toBe(0);
+    const flags = (
+      await pg.query<{ all_langs: boolean; n: number }>(
+        "select all_langs, count(*)::int n from v4.access where bot_id = $1 and kind = 'file' group by all_langs order by all_langs",
+        [BOT],
+      )
+    ).rows;
+    expect(flags).toEqual([
+      { all_langs: false, n: 1 },
+      { all_langs: true, n: 1 },
+    ]);
+    await pg.query("update public.orders set delivery_lang_choice = null where id = 3");
+  });
+
   it("чужой магазин и public не тронуты", async () => {
     expect(
       (await pg.query("select 1 from v4.buyers where bot_id = $1", [OTHER])).rows,
