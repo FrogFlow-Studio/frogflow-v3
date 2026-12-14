@@ -73,7 +73,7 @@ function SettingsPage() {
     setDone(true);
   });
   return (
-    <>
+    <div className="operator-settings">
       <PageTitle title="Настройки платформы" />
       <WorkspaceGroup
         title="Финансовые условия"
@@ -189,7 +189,7 @@ function SettingsPage() {
           <ErrorBox error={save.error} />
         </Card>
       </WorkspaceGroup>
-    </>
+    </div>
   );
 }
 
