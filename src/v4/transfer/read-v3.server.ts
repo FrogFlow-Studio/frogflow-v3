@@ -291,6 +291,7 @@ export async function readV3Shop(
       "vip_warn_days_2",
       "delivery_lang_timing",
       "admin_contact_link",
+      "delivery_email_note",
     ]);
   if (ratesError) throw serverFailure("перенос v3: проценты баллов");
   const rate = (k: string) => rates?.find((r) => r.key === k)?.value ?? null;
@@ -531,6 +532,10 @@ export async function readV3Shop(
       : {}),
     // «Все языки ×N» до оформления (165); без модуля multi_language перенос его снимает.
     ...(rate("delivery_lang_timing") === "before" ? { allLangsOffer: true } : {}),
+    // Приписка к выдаче v3 (delivery_email_note) → приписка в Instagram и WhatsApp (168).
+    ...(rate("delivery_email_note")?.trim()
+      ? { deliveryNote: rate("delivery_email_note")!.trim() }
+      : {}),
     // «Связаться» v3 (admin_contact_link) → ссылка в ответе «Позвать человека» (167).
     ...(rate("admin_contact_link")?.trim()
       ? { contactLink: rate("admin_contact_link")!.trim() }

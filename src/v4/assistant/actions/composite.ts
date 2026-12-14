@@ -273,6 +273,45 @@ export const COMPOSITE_ACTIONS: AssistantAction[] = [
     },
   },
   {
+    name: "delivery_note",
+    description:
+      "Приписка продавца к сообщению о выдаче в Instagram и WhatsApp (его правило, например «повторная отправка платная»). null — приписки нет.",
+    input: { type: "object", properties: {} },
+    minRole: "viewer",
+    write: false,
+    run: async (ctx) => {
+      const { deliveryNote } = await import("../../core/delivery-note");
+      return { ok: true, data: { note: await deliveryNote(ctx.db, ctx.botId) } };
+    },
+  },
+  {
+    name: "set_delivery_note",
+    description:
+      "Задать приписку к сообщению о выдаче (до 1000 знаков, абзацы можно; в Telegram не добавляется); пустая строка или null — убрать. Откат вернёт прежнюю.",
+    input: {
+      type: "object",
+      properties: { note: { type: ["string", "null"], maxLength: 1000 } },
+      required: ["note"],
+    },
+    minRole: "manager",
+    write: true,
+    run: async (ctx, input) => {
+      if (input.note !== null && typeof input.note !== "string")
+        return { ok: false, reason: "bad_input" };
+      const { deliveryNote, setDeliveryNote } = await import("../../core/delivery-note");
+      const before = await deliveryNote(ctx.db, ctx.botId);
+      const ok = await setDeliveryNote(ctx.db, { botId: ctx.botId, note: input.note });
+      return ok
+        ? { ok: true, data: { note: await deliveryNote(ctx.db, ctx.botId) }, before }
+        : { ok: false, reason: "bad_input" };
+    },
+    undo: async (ctx, e) => {
+      if (e.before !== null && typeof e.before !== "string") return false;
+      const { setDeliveryNote } = await import("../../core/delivery-note");
+      return setDeliveryNote(ctx.db, { botId: ctx.botId, note: e.before });
+    },
+  },
+  {
     name: "contact_link",
     description:
       "Ссылка «связаться с продавцом» (@ник, t.me, сайт или телефон): бот показывает её покупателю после «Позвать человека», если модуль «Поддержка» выключен. null — ссылки нет.",
