@@ -28,12 +28,13 @@ describe("миграции v4", () => {
       // 159 (откат на v3): кроме чтения — только строки в названных таблицах v3 (вставка
       // и правка баланса баллов и срока VIP); схему public, удаление и прочее — нельзя.
       // 173 (откат, «Все языки»): только правка отметки заказа v3.
-      const carry = f.startsWith("159-") || f.startsWith("173-")
-        ? sql.replace(
-            /\b(insert\s+into|update)\s+public\.(bot_users|orders|order_items|order_counters|zernio_logs|vip_subscriptions)\b/gi,
-            "$1 v3w.$2",
-          )
-        : sql;
+      const carry =
+        f.startsWith("159-") || f.startsWith("173-")
+          ? sql.replace(
+              /\b(insert\s+into|update)\s+public\.(bot_users|orders|order_items|order_counters|zernio_logs|vip_subscriptions)\b/gi,
+              "$1 v3w.$2",
+            )
+          : sql;
       const reads =
         f.startsWith("107-") ||
         f.startsWith("153-") ||

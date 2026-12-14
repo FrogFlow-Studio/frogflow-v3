@@ -53,6 +53,9 @@ export async function addV4ProductFile(
   db: V4Db = v4DbOf(ctx),
 ): Promise<V4Result<string> | Refused> {
   if (!isTenantStorageKey(ctx.tenant.id, input.key)) return { ok: false, code: "bad_key" };
+  // Папка `<магазин>/wm/` — копии со знаком: их чистит крон retention через
+  // 21 день, оригинал там пропал бы (pruneStampedCopies смотрит ссылки только v3).
+  if (input.key.startsWith(`${ctx.tenant.id}/wm/`)) return { ok: false, code: "bad_key" };
   return addProductFile(db, {
     botId: ctx.tenant.id,
     productId: input.productId,

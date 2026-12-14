@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import { isStampedCopyKey, STAMP_KEEP_DAYS, staleStampedCopies } from "./watermark";
-import { CHECK_CHUNK, pruneStampedCopies, stampedKey } from "./watermark.server";
+import { CHECK_CHUNK, pruneStampedCopies, stampedKey, stampedKeyV4 } from "./watermark.server";
 
 const V2 = "11111111-2222-3333-4444-555555555555";
 const V1 = "99999999-8888-7777-6666-555555555555";
@@ -87,6 +87,19 @@ describe("чистка копий PDF со знаком", () => {
         copy(V1, 5),
       ].sort(),
     );
+  });
+
+  it("копии кабинета v4 (169) того же формата: старые удаляются, свежие остаются", async () => {
+    const buyer = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const old = stampedKeyV4(V2, 3, buyer, `${V2}/orig.pdf`);
+    const noOrder = stampedKeyV4(V2, null, buyer, `${V2}/other.pdf`);
+    const fresh = stampedKeyV4(V2, 4, buyer, `${V2}/orig.pdf`);
+    expect(isStampedCopyKey(V2, old)).toBe(true);
+    expect(isStampedCopyKey(V2, noOrder)).toBe(true);
+    const fs = fakeStorage({ [old]: daysAgo(40), [noOrder]: daysAgo(40), [fresh]: daysAgo(2) });
+    await pruneStampedCopies([V2], NOW, { storage: fs.storage, db: fakeDb() as never });
+    expect(fs.removed.sort()).toEqual([old, noOrder].sort());
+    expect(Object.keys(fs.files)).toEqual([fresh]);
   });
 
   it("ключ, на который ссылается товар или заказ как на оригинал, не удаляется", async () => {
