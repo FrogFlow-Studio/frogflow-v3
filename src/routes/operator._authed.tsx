@@ -30,84 +30,77 @@ function Layout() {
         item.to !== "/operator" && (pathname === item.to || pathname.startsWith(item.to + "/")),
     ),
   );
-  const currentItem = group?.items.find((item) => pathname === item.to);
+  const sectionItems = group?.items.filter((i) => i.to !== "/operator") ?? [];
+  const currentItem = sectionItems.find((item) => pathname === item.to);
+  const selectValue =
+    currentItem?.to ??
+    (pathname.startsWith("/operator/clients/") ? "/operator/clients" : sectionItems[0]?.to);
   return (
     <div className="operator-workspace operator-studio">
-      <header className="operator-appbar">
-        <Link to="/operator" className="operator-brand">
-          🐸 FrogFlow <small>Управление платформой</small>
-        </Link>
-        <div className="operator-account">
-          <ThemeToggle />
-          <button
-            type="button"
-            className="btn-ghost text-xs"
-            onClick={() => {
-              void operatorLogout().then(() => navigate({ to: "/operator/login" }));
-            }}
-          >
-            Выйти
-          </button>
-        </div>
-      </header>
-      <nav className="operator-primary-nav" aria-label="Рабочие области">
-        <Link to="/operator" activeOptions={{ exact: true }}>
-          Обзор
-        </Link>
-        {OPERATOR_MENU.map((g) => {
-          const first = g.items.find((i) => i.to !== "/operator")!;
-          return (
-            <Link key={g.id} to={first.to} data-active={group?.id === g.id}>
-              {g.title}
-              {g.id === "support" && (pendingRequests ?? 0) > 0 && <span>{pendingRequests}</span>}
+      <div className="operator-shell">
+        <aside className="operator-rail">
+          <Link to="/operator" className="operator-brand">
+            FrogFlow
+            <small>Пульт оператора</small>
+          </Link>
+          <nav className="operator-primary-nav" aria-label="Рабочие области">
+            <Link to="/operator" activeOptions={{ exact: true }}>
+              Обзор
             </Link>
-          );
-        })}
-      </nav>
-      <div className={group ? "operator-page-layout" : "operator-page-layout operator-page-full"}>
-        {group && (
-          <aside className="operator-context-nav">
-            <p>{group.title}</p>
-            <select
-              className="operator-context-select input"
-              aria-label="Раздел рабочей области"
-              value={
-                currentItem?.to ??
-                (pathname.startsWith("/operator/clients/")
-                  ? "/operator/clients"
-                  : group.items[0]?.to)
-              }
-              onChange={(e) => {
-                const item = group.items.find((i) => i.to === e.target.value);
-                if (item) void navigate({ to: item.to });
-              }}
-            >
-              {group.items
-                .filter((i) => i.to !== "/operator")
-                .map((item) => (
+            {OPERATOR_MENU.map((g) => {
+              const first = g.items.find((i) => i.to !== "/operator")!;
+              return (
+                <Link key={g.id} to={first.to} data-active={group?.id === g.id}>
+                  {g.title}
+                  {g.id === "support" && (pendingRequests ?? 0) > 0 && (
+                    <span>{pendingRequests}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+          {group && (
+            <div className="operator-context-nav">
+              <p>{group.title}</p>
+              <select
+                className="operator-context-select input"
+                aria-label="Раздел рабочей области"
+                value={selectValue}
+                onChange={(e) => {
+                  const item = sectionItems.find((i) => i.to === e.target.value);
+                  if (item) void navigate({ to: item.to });
+                }}
+              >
+                {sectionItems.map((item) => (
                   <option key={item.to} value={item.to}>
                     {item.label}
                   </option>
                 ))}
-            </select>
-            <nav aria-label={group.title}>
-              {group.items
-                .filter((i) => i.to !== "/operator")
-                .map((item) => (
+              </select>
+              <nav aria-label={group.title}>
+                {sectionItems.map((item) => (
                   <Link key={item.to} to={item.to} activeOptions={{ exact: true }}>
                     {item.label}
                     {item.badge && (pendingRequests ?? 0) > 0 && <span>{pendingRequests}</span>}
                   </Link>
                 ))}
-            </nav>
-          </aside>
-        )}
-        <main className="operator-page-content" data-page={pathname.split("/")[2] ?? "overview"}>
-          <div className="operator-breadcrumb">
-            <Link to="/operator">Платформа</Link>
-            <span>/</span>
-            <span>{currentItem?.label ?? group?.title ?? "Обзор"}</span>
+              </nav>
+            </div>
+          )}
+          <div className="operator-account">
+            <ThemeToggle />
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              onClick={() => {
+                void operatorLogout().then(() => navigate({ to: "/operator/login" }));
+              }}
+            >
+              Выйти
+            </button>
           </div>
+        </aside>
+        <main className="operator-page-content" data-page={pathname.split("/")[2] ?? "overview"}>
           <Outlet />
         </main>
       </div>

@@ -40,14 +40,17 @@ export function planLabel(plan: string | null): string {
 
 /**
  * Каналы с цветом состояния. Telegram: нет токена — серый; клиент v2 с отказом вебхука или
- * сбоем последней проверки — красный; у клиента v1 вебхук держит v1, его состояние мы не
- * проверяем, поэтому серый «на v1», а не зелёный. Instagram/WhatsApp: аккаунт с истёкшей
+ * сбоем последней проверки — красный; у клиента v1 вебхук держит v1, у клиента v4 —
+ * схема v4, его состояние мы не проверяем здесь, поэтому серый «на v1» или «на v4»,
+ * а не зелёный. Instagram/WhatsApp: аккаунт с истёкшей
  * авторизацией — красный.
  */
 export function channelStates(c: HealthClient): ChannelState[] {
   const out: ChannelState[] = [];
   if (!c.telegram.connected) {
     out.push({ key: "telegram", label: "Telegram", tone: "neutral", hint: "не подключён" });
+  } else if (c.servedBy === "v4") {
+    out.push({ key: "telegram", label: "Telegram", tone: "neutral", hint: "обслуживает v4" });
   } else if (c.servedBy !== "v2") {
     out.push({ key: "telegram", label: "Telegram", tone: "neutral", hint: "обслуживает v1" });
   } else if (!c.telegram.webhookOk) {

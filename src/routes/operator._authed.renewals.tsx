@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { renewalsOverviewFn } from "@/app/operator/client-billing.functions";
 import { Badge, Card, Empty, PageTitle, Stat } from "@/app/ui";
+import { operatorPlatformLabel } from "@/core/tenant/directory";
 
 const WINDOWS = [7, 14, 30] as const;
 
@@ -73,7 +74,7 @@ function RenewalsPage() {
                       {r.servedBy === "v2" ? (
                         <Badge tone="ok">v2</Badge>
                       ) : (
-                        <Badge>v1 — без напоминаний от нас</Badge>
+                        <Badge>{operatorPlatformLabel(r.servedBy)} — без напоминаний от нас</Badge>
                       )}
                     </td>
                     <td className="whitespace-nowrap">{r.expires}</td>

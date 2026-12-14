@@ -5,7 +5,7 @@ import { parkedAgentModel } from "../agent/model";
 import { runOperatorAssistant } from "../assistant/operator";
 import { openCase } from "../core/cases/cases";
 import { pgliteV4, v4Db } from "../test/pg";
-import { burningAnswer, consoleRow, lookAsSeller, MOVE_OFF } from "./console";
+import { burningAnswer, consoleRow, isBurningQuestion, lookAsSeller, MOVE_OFF } from "./console";
 import { operatorPress } from "./operator-desk";
 
 /**
@@ -87,7 +87,22 @@ describe("пульт", () => {
     expect(closed.rows[0]!.n).toBe(1);
   });
 
-  it("глазами продавца пишет журнал и не трогает флаг", async () => {
+  it("пример «что горит у магазинов» на стоянке отвечает тем же путём, что точная фраза", async () => {
+    expect(isBurningQuestion("что горит")).toBe(true);
+    expect(isBurningQuestion("что горит у магазинов?")).toBe(true);
+    const answer = await runOperatorAssistant({
+      db: db(),
+      model: parkedAgentModel,
+      actor: "operator",
+      text: "что горит у магазинов?",
+      lang: "ru",
+      services: { names: async () => [{ id: A, name: "Лавка" }] },
+    });
+    expect(answer.kind).toBe("reply");
+    if (answer.kind === "reply") expect(answer.text).toContain("Оплату не ставил");
+  });
+
+  it("запись в журнал открывает карточку оператора и не трогает флаг", async () => {
     const seen = await lookAsSeller(db(), { botId: A, by: "operator" });
     expect(seen.wroteOrder).toBe(false);
     expect(seen.href).toBe(`/operator/clients/${A}`);

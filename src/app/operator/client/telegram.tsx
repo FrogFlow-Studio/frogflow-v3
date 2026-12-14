@@ -128,11 +128,17 @@ export function TelegramCard({
               {c.vipBot.connected ? "Заменить" : "Подключить"}
             </button>
           </div>
-          {c.servedBy !== "v2" && (
+          {c.servedBy === "v4" ? (
             <p className="text-xs text-muted">
-              Пока клиент на v1, токен только сохраняется: вебхук VIP-бота переставится сюда при
-              переключении на v2.
+              Магазин на v4: токен сохраняется. Переключатель на v2 этому магазину не предлагается.
             </p>
+          ) : (
+            c.servedBy !== "v2" && (
+              <p className="text-xs text-muted">
+                Пока клиент на v1, токен только сохраняется: вебхук VIP-бота переставится сюда при
+                переключении на v2.
+              </p>
+            )
           )}
         </form>
       )}
@@ -202,6 +208,14 @@ export function MigrationCard({
       );
     if (notes.length) setServed(notes.join(" "));
   });
+  if (c.servedBy === "v4")
+    return (
+      <Card title="Переезд">
+        <p className="text-sm">
+          Магазин на v4. Переключатель v1↔v2 ему не предлагается. Флаг отсюда не пишется.
+        </p>
+      </Card>
+    );
   return (
     <Card title="Переезд на v2">
       <ErrorBox error={serve.error} />

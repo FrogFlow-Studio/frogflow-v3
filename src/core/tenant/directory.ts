@@ -460,6 +460,15 @@ export function laneOf(servedBy: string | null | undefined): Lane {
 }
 
 /**
+ * Подпись платформы в пульте. Магазин на v4 подписывается «v4»: не «v1» и не
+ * «прежняя». Пустое значение — прежняя платформа, как и явный v1.
+ */
+export function operatorPlatformLabel(servedBy: string | null | undefined): "v1" | "v2" | "v4" {
+  const lane = laneOf(servedBy);
+  return lane === "v2" || lane === "v4" ? lane : "v1";
+}
+
+/**
  * Магазин перенесён на v4 (схема v4). Админка пускает его продавца только в
  * функции, явно открытые для v4 (guards.server, `{ v4: true }`).
  */

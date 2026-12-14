@@ -4,7 +4,14 @@ import type { V4Db } from "../core/db";
 import { readValueReport } from "../core/depth";
 import { shopPreflight } from "../core/platform";
 import { burningAnswer, consoleRow, isBurningQuestion } from "../screens/console";
-import { loadOperatorDesk, moneyBoard, operatorPress, splitQueue } from "../screens/operator-desk";
+import {
+  caseTitleRu,
+  isMoneyCase,
+  loadOperatorDesk,
+  moneyBoard,
+  operatorPress,
+  splitQueueCases,
+} from "../screens/operator-desk";
 import { attention } from "../screens/screens";
 import type { ActionOutcome } from "./actions";
 import { historyMessages, refusalOf, toolLoop } from "./loop";
@@ -79,18 +86,35 @@ export const OPERATOR_ACTIONS: OperatorAction[] = [
   {
     name: "queue",
     description:
-      "Очередь открытых дел по видам: лиды и заявки на модули отдельно, остальное — застрявшее.",
+      "Очередь открытых дел: магазин, вид и заголовок. Лиды и заявки на модули отдельно, остальное — застрявшее.",
     input: { type: "object", properties: {} },
     write: false,
     run: async (ctx) => {
-      const rows = await ctx.db.call("open_case_kinds", {});
-      return { ok: true, data: splitQueue(rows.map((r) => String(r.kind ?? ""))) };
+      const rows = await ctx.db.call("open_cases", {});
+      const names: Record<string, string> = {};
+      if (ctx.services.names) for (const t of await ctx.services.names()) names[t.id] = t.name;
+      return {
+        ok: true,
+        data: splitQueueCases(
+          rows.map((r) => {
+            const botId = String(r.bot_id ?? "");
+            const kind = String(r.kind ?? "");
+            return {
+              id: String(r.id ?? ""),
+              botId,
+              shop: names[botId] ?? botId.slice(0, 8),
+              kind,
+              title: caseTitleRu(kind),
+            };
+          }),
+        ),
+      };
     },
   },
   {
     name: "money",
     description:
-      "Деньги платформы: книга подписок (счета подтверждены и не оплачены) и выручка магазинов — текстом.",
+      "Деньги платформы: подтверждённые счета v4 (это счётчик, не продления) и выручка книг billing и sales — текстом. С MRR в тенге не складывается.",
     input: { type: "object", properties: {} },
     write: false,
     run: async (ctx) => {
@@ -215,7 +239,7 @@ export const OPERATOR_ACTIONS: OperatorAction[] = [
   {
     name: "close_case",
     description:
-      "Закрыть дело оператора со стола (case_id и bot_id из attention). «Оплачено» этим не пишется.",
+      "Закрыть дело оператора со стола (case_id и bot_id из attention). Денежное дело не закрывается: оплата со стола не гаснет. «Оплачено» не пишется.",
     input: {
       type: "object",
       properties: { bot_id: { type: "string" }, case_id: { type: "string" } },
@@ -226,6 +250,9 @@ export const OPERATOR_ACTIONS: OperatorAction[] = [
       const botId = uuid(input.bot_id);
       const caseId = uuid(input.case_id);
       if (!botId || !caseId) return { ok: false, reason: "bad_input" };
+      const screen = await attention(ctx.db);
+      const kind = screen.cases.find((c) => c.id === caseId)?.kind;
+      if (isMoneyCase(kind)) return { ok: false, reason: "money_stays" };
       const r = await operatorPress(ctx.db, { action: "close", botId, caseId, by: ctx.actor });
       return r.ok ? { ok: true, data: { closed: caseId } } : { ok: false, reason: "not_found" };
     },

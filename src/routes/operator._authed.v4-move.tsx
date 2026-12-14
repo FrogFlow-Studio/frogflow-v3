@@ -40,69 +40,72 @@ function V4MovePage() {
     <>
       <PageTitle
         title="Переезд"
-        subtitle="Подготовка копирует магазин в v4 и проверяет его. Магазин остаётся на v3."
+        subtitle="«Подготовить» копирует каталог и покупателей в схему v4. Флаг не пишется. Кнопок переключения нет."
       />
       {!view.switchOn && (
-        <Card title="Переключение">
-          <p className="text-sm">{view.text}</p>
-        </Card>
+        <p className="operator-band text-sm">
+          {view.text} Кнопка ниже только копирует. Переключателя на этой странице нет.
+        </p>
       )}
       <div className="mt-4">
-        <Card title="Магазины">
-          {view.shops.length === 0 ? (
-            <Empty>Магазинов v3 и v4 нет.</Empty>
-          ) : (
-            <ul className="text-sm">
-              {view.shops.map((s) => (
-                <li key={s.botId} className="flex flex-wrap items-center gap-2 py-1">
-                  <span>{s.name}</span>
+        {view.shops.length === 0 ? (
+          <Empty>Магазинов v3 и v4 нет.</Empty>
+        ) : (
+          <div className="operator-move-board">
+            {view.shops.map((s) => (
+              <article key={s.botId} className="operator-move-card">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold">{s.name}</h2>
                   <Badge tone={s.lane === "v4" ? "ok" : "neutral"}>
                     {s.lane === "v4" ? "v4" : "v3"}
                   </Badge>
-                  {s.lane === "v2" && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={prepare.busy}
-                      onClick={async () =>
-                        setResult({
-                          botId: s.botId,
-                          prepared: (await prepare.run({ data: { botId: s.botId } })) as Prepared,
-                        })
-                      }
-                    >
-                      Подготовить
-                    </button>
-                  )}
-                  {view.switchOn && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={doSwitch.busy}
-                      onClick={async () =>
-                        setResult({
-                          botId: s.botId,
-                          switched: (await doSwitch.run({
-                            data: {
-                              botId: s.botId,
-                              action: s.lane === "v2" ? "switch" : "rollback",
-                            },
-                          })) as Switched,
-                        })
-                      }
-                    >
-                      {s.lane === "v2" ? "Переключить на v4" : "Вернуть на v3"}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {prepare.error ? <ErrorBox error={prepare.error} /> : null}
-          {doSwitch.error ? <ErrorBox error={doSwitch.error} /> : null}
-        </Card>
+                </div>
+                {s.lane === "v4" ? (
+                  <p className="text-xs text-muted">Уже на v4. Копировать нечего.</p>
+                ) : null}
+                {s.lane === "v2" && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={prepare.busy}
+                    onClick={async () =>
+                      setResult({
+                        botId: s.botId,
+                        prepared: (await prepare.run({ data: { botId: s.botId } })) as Prepared,
+                      })
+                    }
+                  >
+                    Подготовить
+                  </button>
+                )}
+                {view.switchOn && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={doSwitch.busy}
+                    onClick={async () =>
+                      setResult({
+                        botId: s.botId,
+                        switched: (await doSwitch.run({
+                          data: {
+                            botId: s.botId,
+                            action: s.lane === "v2" ? "switch" : "rollback",
+                          },
+                        })) as Switched,
+                      })
+                    }
+                  >
+                    {s.lane === "v2" ? "Переключить на v4" : "Вернуть на v3"}
+                  </button>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+        {prepare.error ? <ErrorBox error={prepare.error} /> : null}
+        {doSwitch.error ? <ErrorBox error={doSwitch.error} /> : null}
       </div>
-      {result?.prepared && <PreparedView prepared={result.prepared} />}
+      {result?.prepared && <PreparedView prepared={result.prepared} switchOn={view.switchOn} />}
       {result?.switched && (
         <div className="mt-4">
           <Card title="Переключение">
@@ -118,7 +121,7 @@ function V4MovePage() {
   );
 }
 
-function PreparedView({ prepared }: { prepared: Prepared }) {
+function PreparedView({ prepared, switchOn }: { prepared: Prepared; switchOn: boolean }) {
   if (!prepared.ok)
     return (
       <div className="mt-4">
@@ -130,10 +133,28 @@ function PreparedView({ prepared }: { prepared: Prepared }) {
   const r = prepared.report;
   return (
     <div className="mt-4">
-      <Card title={r.ready ? "Отчёт: магазин готов к переключению" : "Отчёт: переключать рано"}>
+      <Card
+        title={
+          switchOn
+            ? r.ready
+              ? "Отчёт: магазин готов к переключению"
+              : "Отчёт: переключать рано"
+            : "Отчёт: копия в v4"
+        }
+      >
+        {!switchOn && (
+          <p className="text-sm">
+            «Подготовить» скопировало каталог и покупателей в схему v4. Флаг обслуживания не
+            написан. Кнопок переключения нет.
+          </p>
+        )}
         {r.blockers.length > 0 && (
           <>
-            <p className="text-sm font-medium">Мешает</p>
+            <p className="mt-2 text-sm font-medium">
+              {switchOn
+                ? "Мешает"
+                : "Замечено при копировании. Переключение выключено, флаг не написан."}
+            </p>
             <ul className="text-sm">
               {r.blockers.map((b) => (
                 <li key={b}>{b}</li>

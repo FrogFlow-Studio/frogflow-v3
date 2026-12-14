@@ -40,7 +40,11 @@ export function ProdamusRateCard({ c }: { c: C }) {
       {!st ? (
         <p className="text-sm text-muted">{load.busy ? "Загружаю…" : "Нет данных."}</p>
       ) : !st.servedByV2 ? (
-        <p className="text-sm text-muted">Клиента обслуживает v1.</p>
+        <p className="text-sm text-muted">
+          {c.servedBy === "v4"
+            ? "Магазин на v4: курс Продамуса этой карточкой не задаётся."
+            : "Клиента обслуживает v1."}
+        </p>
       ) : (
         <form
           className="flex flex-wrap items-center gap-2"

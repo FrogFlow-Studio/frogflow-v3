@@ -120,21 +120,30 @@ export function AdminAccessCard({ c, onDone }: { c: C; onDone: () => Promise<voi
           </button>
           {done && (
             <span className="text-xs text-ok">
-              {c.servedBy === "v2"
-                ? "Сохранено. Вход: "
-                : "Сохранено для v2. Вход после переезда: "}
+              {c.servedBy === "v4"
+                ? "Сохранено. Магазин на v4, вход продавца — в админку этого деплоя: "
+                : c.servedBy === "v2"
+                  ? "Сохранено. Вход: "
+                  : "Сохранено для v2. Вход после переезда: "}
             </span>
           )}
           <Link to="/admin/login" className="text-xs text-accent hover:underline">
             /admin/login
           </Link>
         </div>
-        {c.servedBy !== "v2" && (
+        {c.servedBy === "v4" ? (
           <p className="text-xs text-muted">
-            Клиента пока обслуживает v1: вход в /admin v2 для него закрыт до переезда, и этот пароль
-            заработает только после переключения на v2. В прежнюю панель продавец входит по
-            ADMIN_USERNAME и ADMIN_PASSWORD из проекта клиента в Vercel, отсюда они не меняются.
+            Магазин на v4. Продавец входит в админку этого деплоя. Раздел, который для v4 ещё не
+            открыт, говорит об этом сам. Этот пароль флаг не переключает.
           </p>
+        ) : (
+          c.servedBy !== "v2" && (
+            <p className="text-xs text-muted">
+              Клиента пока обслуживает v1: вход в /admin v2 для него закрыт до переезда, и этот
+              пароль заработает только после переключения на v2. В прежнюю панель продавец входит по
+              ADMIN_USERNAME и ADMIN_PASSWORD из проекта клиента в Vercel, отсюда они не меняются.
+            </p>
+          )
         )}
         <ErrorBox error={set.error} />
       </form>

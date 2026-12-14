@@ -21,7 +21,7 @@ const body = z.object({
   zernio_account_ids: z.array(z.string()).optional(),
   /** Переключить обслуживание клиента на v2 (и поставить вебхук) или вернуть на v1. */
   served_by: z.enum(["v1", "v2"]).optional(),
-  /** Перевести на v2, даже если предполётная проверка против (осознанно, оператором). */
+  /** true отклоняется: флаг без предполёта не пишется. */
   force: z.boolean().optional(),
 });
 
@@ -80,6 +80,13 @@ export const Route = createFileRoute("/api/operator/bots")({
         if (!parsed.success)
           return Response.json({ error: parsed.error.flatten() }, { status: 400 });
         const input = parsed.data;
+        if (input.force)
+          return Response.json(
+            {
+              error: "force флаг не пишет: предполёт не пропускается, запись не делается.",
+            },
+            { status: 400 },
+          );
 
         const { serviceDb } = await import("@/core/db/client.server");
         const { encryptSecret } = await import("@/core/secrets/vault");
@@ -182,10 +189,7 @@ export const Route = createFileRoute("/api/operator/bots")({
         if (input.served_by && manualServedByRefused(prevServedBy))
           return Response.json({ error: MANUAL_SERVED_BY_REFUSAL, bot_id: botId }, { status: 409 });
         const needsPreflight =
-          input.served_by === "v2" &&
-          prevServedBy !== "v2" &&
-          Boolean(input.bot_id) &&
-          !input.force;
+          input.served_by === "v2" && prevServedBy !== "v2" && Boolean(input.bot_id);
         if (input.served_by && !needsPreflight) next.served_by = input.served_by;
 
         // Версия settings — сверка Zernio пишет условно по ней (core/tenant/resolve.server).

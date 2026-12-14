@@ -29,7 +29,7 @@ function NewClientPage() {
     <>
       <PageTitle
         title="Подключить клиента"
-        subtitle="Карточка создаётся сразу. Telegram, модули и логин админки — дальше в карточке."
+        subtitle="Карточка создаётся сразу с обслуживанием v2 (этот деплой). Telegram, модули и логин админки — дальше в карточке."
       />
       <div className="operator-onboarding">
         <form onSubmit={submit} className="space-y-5">

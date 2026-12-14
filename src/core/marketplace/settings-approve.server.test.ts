@@ -67,7 +67,7 @@ describe("одобрение магазина для площадки", () => {
   it("клиент прежней платформы — отказ без записи", async () => {
     raw = { served_by: "v1" };
     await expect(setMarketplaceApproved("b1", true, true)).rejects.toThrow(
-      "Площадка доступна магазинам на новой платформе.",
+      "Площадка открыта магазинам на v2.",
     );
     expect(raw.marketplace).toBeUndefined();
   });

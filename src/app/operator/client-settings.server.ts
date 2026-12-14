@@ -28,7 +28,7 @@ import { adminLoginTaken } from "@/core/auth/roles";
 import { hashPassword } from "@/app/auth/password";
 import { telegramWebhookUrl } from "@/channels/telegram/secret";
 import { serverFailure } from "@/lib/server-failure";
-import { storyTagsNote, type StoryTagsImport } from "./story-tags-import.server";
+import { type StoryTagsImport } from "./story-tags-import.server";
 import { logEvent } from "./client-log.server";
 
 /** Настройки клиента: переезд, модули, каналы, вебхуки, доступы. */
@@ -77,22 +77,19 @@ export async function preflightAll(): Promise<MigrationCandidate[]> {
   return out.sort((a, b) => Number(b.ready) - Number(a.ready) || a.name.localeCompare(b.name));
 }
 
-/** Массовый переезд: каждый клиент проходит ту же проверку, что и одиночный. */
+/**
+ * Массовый адрес флаг не пишет. Один магазин не на v4 переключается во вкладке
+ * «Переезд» карточки. Скрытая страница и этот вызов served_by не меняют.
+ */
 export async function setServedByBulk(
   botIds: string[],
-  actor = "operator",
+  _actor = "operator",
 ): Promise<Array<{ id: string; ok: boolean; error?: string; note?: string }>> {
-  const out: Array<{ id: string; ok: boolean; error?: string; note?: string }> = [];
-  for (const id of botIds) {
-    try {
-      const r = await setServedBy(id, "v2", actor);
-      const note = storyTagsNote(r && "storyTags" in r ? r.storyTags : undefined);
-      out.push({ id, ok: true, ...(note ? { note } : {}) });
-    } catch (e) {
-      out.push({ id, ok: false, error: e instanceof Error ? e.message : String(e) });
-    }
-  }
-  return out;
+  return botIds.map((id) => ({
+    id,
+    ok: false,
+    error: "Массовый адрес флаг не пишет. Один магазин не на v4 переключается в карточке.",
+  }));
 }
 
 export async function updateClientMeta(

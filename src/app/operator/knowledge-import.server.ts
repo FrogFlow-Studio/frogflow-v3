@@ -19,7 +19,7 @@ import {
 import { appendKnowledge } from "@/core/consultant/pricelist/knowledge.server";
 import type { ImportedArticle } from "@/core/consultant/pricelist/knowledge-import";
 import { requireTenant, tenantContext } from "@/core/tenant/resolve.server";
-import { servedByV2 } from "@/core/tenant/directory";
+import { servedByV2, servedByV4 } from "@/core/tenant/directory";
 
 /** Сколько заголовков показываем в списке: содержимое статей наружу не отдаём. */
 const TITLES_SHOWN = 5;
@@ -166,6 +166,8 @@ export async function importKnowledgeFrom(
   const tenant = await requireTenant({ by: "id", value: botId });
   // Клиент на прежней платформе невидим для v2: его строку статей читает и
   // пишет v1, и перенос менял бы ответы живого бота v1.
+  if (servedByV4(tenant))
+    throw new Error("Магазин на v4: перенос статей v1 этой карточкой не пишется.");
   if (!servedByV2(tenant))
     throw new Error(
       "Клиент ещё на прежней платформе (v1): сначала переключите обслуживание на v2.",

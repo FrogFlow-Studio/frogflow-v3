@@ -144,10 +144,15 @@ describe("стол оператора", () => {
       caseId: row.rows[0]!.id,
       by: "operator",
     });
-    expect(done.ok).toBe(true);
+    expect(done.ok).toBe(false);
+    expect(done.wrotePaid).toBe(false);
     expect(await paidCount(order.value.id)).toBe(paidBefore);
     const after = await loadOperatorDesk(svc());
-    expect(after.unbooked.some((c) => c.id === row.rows[0]!.id)).toBe(false);
+    expect(after.unbooked.some((c) => c.id === row.rows[0]!.id)).toBe(true);
+    const still = await pg.query<{ status: string }>("select status from v4.cases where id = $1", [
+      row.rows[0]!.id,
+    ]);
+    expect(still.rows[0]!.status).toBe("open");
   });
 
   it("тишина, пустой кошелёк, молчащий канал, предполёт и выдача читаются с текстами", async () => {

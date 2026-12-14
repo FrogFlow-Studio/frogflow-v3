@@ -4,6 +4,7 @@ import { isPaymentSoon, isProblem, lastError } from "@/app/operator/client-healt
 import { TodayTasks } from "@/app/operator/client/notes";
 import { supportInboxFn } from "@/app/operator/support.functions";
 import { Badge, Empty } from "@/app/ui";
+import { operatorPlatformLabel } from "@/core/tenant/directory";
 
 export const Route = createFileRoute("/operator/_authed/")({
   loader: async () => {
@@ -34,15 +35,21 @@ function OperatorOverview() {
     <div className="operator-overview">
       <div className="operator-hero">
         <div>
-          <p className="operator-kicker">Рабочий стол</p>
-          <h1>Что требует внимания сегодня</h1>
+          <p className="operator-kicker">Справочник этого деплоя</p>
+          <h1>Клиенты платформы</h1>
           <p>
-            Сигналы по клиентам и задачи в одном месте. Откройте клиента, чтобы принять решение.
+            Каналы, заявки и подписки магазинов v2. Стол схемы v4 — отдельный экран, эти цифры с ним
+            не смешиваются.
           </p>
         </div>
-        <Link to="/operator/clients/new" className="btn-primary">
-          Подключить клиента
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/operator/v4-attention" className="btn-primary">
+            Стол v4
+          </Link>
+          <Link to="/operator/clients/new" className="btn-secondary">
+            Подключить клиента
+          </Link>
+        </div>
       </div>
       <div className="operator-signal-grid">
         <Link
@@ -109,6 +116,7 @@ function OperatorOverview() {
                             : `Подписка заканчивается через ${c.subscription.daysLeft ?? 0} дн.`)}
                       </span>
                     </div>
+                    <Badge>{operatorPlatformLabel(c.servedBy)}</Badge>
                     <Badge tone={kind}>
                       {reason ? "Сбой" : c.pulse?.quiet ? "Пульс" : "Оплата"}
                     </Badge>

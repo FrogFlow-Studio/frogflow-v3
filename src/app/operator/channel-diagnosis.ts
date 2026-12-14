@@ -109,7 +109,14 @@ export function diagnoseTelegram(f: TelegramFacts): Diagnosis {
     });
   }
 
-  if (f.servedBy !== "v2") {
+  if (f.servedBy === "v4") {
+    checks.push({
+      key: "webhook",
+      title: "Вебхук",
+      state: "info",
+      detail: "Магазин на v4: вебхук этого деплоя здесь не проверяется.",
+    });
+  } else if (f.servedBy !== "v2") {
     checks.push({
       key: "webhook",
       title: "Вебхук",
@@ -185,7 +192,9 @@ export function diagnoseTelegram(f: TelegramFacts): Diagnosis {
       detail:
         f.servedBy === "v2"
           ? "В журнале платформы обновлений нет (журнал хранится 30 дней)."
-          : "Журнал этой платформы не ведётся: клиента обслуживает прежняя.",
+          : f.servedBy === "v4"
+            ? "Магазин на v4: журнал этого деплоя для него не ведётся."
+            : "Журнал этой платформы не ведётся: клиента обслуживает прежняя.",
     });
   } else {
     checks.push({
@@ -347,7 +356,14 @@ export function diagnoseZernio(channel: "instagram" | "whatsapp", f: ZernioFacts
     }
   }
 
-  if (f.servedBy !== "v2") {
+  if (f.servedBy === "v4") {
+    checks.push({
+      key: "webhook",
+      title: "Вебхук Zernio",
+      state: "info",
+      detail: "Магазин на v4: вебхук Zernio этого деплоя здесь не проверяется.",
+    });
+  } else if (f.servedBy !== "v2") {
     checks.push({
       key: "webhook",
       title: "Вебхук Zernio",
