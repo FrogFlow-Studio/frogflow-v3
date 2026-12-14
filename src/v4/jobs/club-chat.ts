@@ -1,4 +1,4 @@
-import type { TelegramApi } from "@/channels/telegram/api";
+import { rejectedForSure, type TelegramApi, type TgResult } from "@/channels/telegram/api";
 import { reportError } from "@/lib/errors";
 import type { V4Db } from "../core/db";
 import type { Job, JobHandler } from "./runner";
@@ -9,6 +9,12 @@ import type { Job, JobHandler } from "./runner";
  * задачи после отметки отправку не повторяет (могло дойти). club_remove —
  * исключение из чата, если другого живого доступа к клубу нет: бан и сразу
  * разбан, вернуться можно по новой ссылке; исключение повторять безопасно.
+ *
+ * Два бота (VIP-бот v3, план 14.12): у магазина, переехавшего с VIP-ботом, админ
+ * группы клуба — VIP-бот, а часть участников писала только ему. Каждый вызов
+ * идёт сначала основным ботом, и только если Telegram точно не принял (4xx: не
+ * админ, «бот заблокирован», чата нет) — VIP-ботом. Обрыв, тайм-аут, 5xx —
+ * «могло пройти», второй бот не пробуем.
  */
 export const CLUB_INVITE = "club_invite";
 export const CLUB_REMOVE = "club_remove";
@@ -45,14 +51,37 @@ async function planOf(db: V4Db, botId: string, accessId: string): Promise<Plan |
   return r ?? null;
 }
 
+type ClubDeps = {
+  db: V4Db;
+  telegram: (botId: string) => TelegramApi | null;
+  /** VIP-бот магазина (v3), если подключён: запасной для группы и сообщений клуба. */
+  clubTelegram?: (botId: string) => TelegramApi | null;
+  now?: () => number;
+};
+
+const botsOf = (deps: ClubDeps, botId: string): TelegramApi[] =>
+  [deps.telegram(botId), deps.clubTelegram?.(botId) ?? null].filter(
+    (t): t is TelegramApi => t !== null,
+  );
+
+/** Вызов первым ботом; второй — только если первый точно отклонён. */
+export async function callClubBots<T>(
+  bots: readonly TelegramApi[],
+  method: string,
+  payload: unknown,
+): Promise<TgResult<T>> {
+  let last: TgResult<T> = { ok: false };
+  for (const tg of bots) {
+    last = await tg.call<T>(method, payload);
+    if (last.ok || !rejectedForSure(last)) return last;
+  }
+  return last;
+}
+
 const accessOf = (job: Job) =>
   typeof job.payload.access_id === "string" ? job.payload.access_id : null;
 
-export function clubInviteHandler(deps: {
-  db: V4Db;
-  telegram: (botId: string) => TelegramApi | null;
-  now?: () => number;
-}): JobHandler {
+export function clubInviteHandler(deps: ClubDeps): JobHandler {
   const now = deps.now ?? Date.now;
   return async (job) => {
     const botId = job.botId;
@@ -64,8 +93,8 @@ export function clubInviteHandler(deps: {
     if (!plan || plan.status !== "active" || plan.kind !== "club" || !plan.chat_id || !plan.tg_user)
       return { ok: true };
     if (plan.invite_claimed_at || plan.in_chat) return { ok: true };
-    const tg = deps.telegram(botId);
-    if (!tg) return { ok: false, error: "нет бота магазина", retryInSec: 3600 };
+    const bots = botsOf(deps, botId);
+    if (bots.length === 0) return { ok: false, error: "нет бота магазина", retryInSec: 3600 };
     const at = new Date(now()).toISOString();
     const claimed = (
       await deps.db.call("claim_club_invite", {
@@ -88,7 +117,7 @@ export function clubInviteHandler(deps: {
     };
     let link: string | null = null;
     try {
-      const r = await tg.call<{ invite_link?: string }>("createChatInviteLink", {
+      const r = await callClubBots<{ invite_link?: string }>(bots, "createChatInviteLink", {
         chat_id: plan.chat_id,
         name: `access ${accessId.slice(0, 8)}`,
         expire_date: Math.floor(now() / 1000) + INVITE_DAYS * 86_400,
@@ -102,7 +131,8 @@ export function clubInviteHandler(deps: {
     if (!link) return result("failed", null);
     const lang = (["ru", "kk", "en", "uz"] as const).find((l) => l === plan.language) ?? "ru";
     try {
-      const sent = await tg.call("sendMessage", {
+      // Ученик мог писать только VIP-боту: основной бот получит 403 — шлём VIP-ботом.
+      const sent = await callClubBots(bots, "sendMessage", {
         chat_id: plan.tg_user,
         text: clubInviteText(lang, plan.title, link),
       });
@@ -113,11 +143,7 @@ export function clubInviteHandler(deps: {
   };
 }
 
-export function clubRemoveHandler(deps: {
-  db: V4Db;
-  telegram: (botId: string) => TelegramApi | null;
-  now?: () => number;
-}): JobHandler {
+export function clubRemoveHandler(deps: ClubDeps): JobHandler {
   const now = deps.now ?? Date.now;
   return async (job) => {
     const botId = job.botId;
@@ -139,16 +165,18 @@ export function clubRemoveHandler(deps: {
     };
     // Продлил или купил другой тариф того же клуба — остаётся в чате.
     if (plan.other_active) return plan.member_chat ? done("skipped") : { ok: true };
-    const tg = deps.telegram(botId);
-    if (!tg) return { ok: false, error: "нет бота магазина", retryInSec: 3600 };
+    const bots = botsOf(deps, botId);
+    if (bots.length === 0) return { ok: false, error: "нет бота магазина", retryInSec: 3600 };
     // Ссылку, по которой ещё не вошли, гасим; сбой не мешает исключению.
     if (plan.invite_link)
-      await tg
-        .call("revokeChatInviteLink", { chat_id: chat, invite_link: plan.invite_link })
-        .catch((e: unknown) => reportError(e, { where: "v4:club:revoke-link", botId }));
-    const ban = await tg
-      .call("banChatMember", { chat_id: chat, user_id: Number(plan.tg_user) })
-      .catch(() => ({ ok: false }) as const);
+      await callClubBots(bots, "revokeChatInviteLink", {
+        chat_id: chat,
+        invite_link: plan.invite_link,
+      }).catch((e: unknown) => reportError(e, { where: "v4:club:revoke-link", botId }));
+    const ban = await callClubBots(bots, "banChatMember", {
+      chat_id: chat,
+      user_id: Number(plan.tg_user),
+    }).catch(() => ({ ok: false }) as const);
     if (!ban.ok) {
       if (job.attempts < 3) return { ok: false, error: "banChatMember не прошёл", retryInSec: 600 };
       // Доступ кончился, а человек остался в клубе: это видно в журнале ошибок,
@@ -159,12 +187,11 @@ export function clubRemoveHandler(deps: {
       });
       return plan.member_chat ? done("failed") : { ok: true };
     }
-    await tg
-      .call("unbanChatMember", {
-        chat_id: chat,
-        user_id: Number(plan.tg_user),
-        only_if_banned: true,
-      })
+    await callClubBots(bots, "unbanChatMember", {
+      chat_id: chat,
+      user_id: Number(plan.tg_user),
+      only_if_banned: true,
+    })
       // Не сняли бан — после продления по новой ссылке он не войдёт: в журнал.
       .then((r) =>
         r.ok

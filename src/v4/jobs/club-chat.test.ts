@@ -22,15 +22,47 @@ let pg: PGlite;
 let club = "";
 let bare = "";
 
-type Call = { method: string; p: Record<string, unknown> };
+type Call = { method: string; p: Record<string, unknown>; bot?: "vip" };
 let calls: Call[] = [];
 let failLink = false;
 let n = 0;
+/**
+ * Второй бот (VIP-бот v3): основной не админ группы (400) и не знаком части
+ * участников (403 для vipOnly). sendUnknown — основной ответил 502 («могло дойти»).
+ */
+let vip: { vipOnly: Set<string>; sendUnknown?: boolean } | null = null;
+
+const vipApi = (): TelegramApi => ({
+  call: async <T>(method: string, p?: unknown) => {
+    calls.push({ method, p: p as Record<string, unknown>, bot: "vip" });
+    if (method === "createChatInviteLink") {
+      n += 1;
+      return { ok: true, result: { invite_link: `https://t.me/+link${n}` } } as TgResult<T>;
+    }
+    return { ok: true, result: true } as TgResult<T>;
+  },
+  fileUrl: (f) => f,
+});
 
 function deps(): V4CronDeps {
   const telegram: TelegramApi = {
     call: async <T>(method: string, p?: unknown) => {
       calls.push({ method, p: p as Record<string, unknown> });
+      const to = String((p as Record<string, unknown> | undefined)?.chat_id ?? "");
+      if (vip && method !== "sendMessage")
+        return {
+          ok: false,
+          error_code: 400,
+          description: "Bad Request: not enough rights",
+        } as TgResult<T>;
+      if (vip && method === "sendMessage" && vip.sendUnknown)
+        return { ok: false, error_code: 502, description: "Bad Gateway" } as TgResult<T>;
+      if (vip && method === "sendMessage" && vip.vipOnly.has(to))
+        return {
+          ok: false,
+          error_code: 403,
+          description: "Forbidden: bot can't initiate conversation with a user",
+        } as TgResult<T>;
       if (method === "createChatInviteLink") {
         if (failLink) return { ok: false, description: "not enough rights" } as TgResult<T>;
         n += 1;
@@ -43,6 +75,7 @@ function deps(): V4CronDeps {
   const shop: V4Shop = {
     botId: A,
     telegram,
+    clubTelegram: vip ? vipApi() : null,
     zernio: { instagram: null, whatsapp: null },
     sellerChatIds: [],
     sellerLang: "ru",
@@ -244,5 +277,53 @@ describe("закрытый чат клуба", () => {
     expect(calls.find((c) => c.method === "createChatInviteLink")?.p.chat_id).toBe(STREAM_CHAT);
     expect(sentTo("7002")).toHaveLength(1);
     expect((await member(access))?.chat_id).toBe(STREAM_CHAT);
+  });
+
+  it("VIP-бот админ группы: ссылка и исключение VIP-ботом; знакомым шлёт основной", async () => {
+    vip = { vipOnly: new Set(["7010"]) };
+    try {
+      // Ученик писал основному боту: ссылку создаёт VIP-бот (основной не админ),
+      // сообщение — основным.
+      calls = [];
+      const known = await student("7011");
+      const a1 = await buy(known, club, "cc-v1");
+      await runV4Cron("jobs", deps());
+      const link = calls.filter((c) => c.method === "createChatInviteLink");
+      expect(link.map((c) => c.bot ?? "main")).toEqual(["main", "vip"]);
+      expect(sentTo("7011").map((c) => c.bot ?? "main")).toEqual(["main"]);
+      expect((await member(a1))?.invite_status).toBe("sent");
+
+      // Участник VIP-бота v3: основной точно не принят (403) — то же сообщение VIP-ботом.
+      calls = [];
+      const only = await student("7010");
+      const a2 = await buy(only, club, "cc-v2");
+      await runV4Cron("jobs", deps());
+      expect(sentTo("7010").map((c) => c.bot ?? "main")).toEqual(["main", "vip"]);
+      expect((await member(a2))?.invite_status).toBe("sent");
+
+      // Исключение: бан и разбан VIP-ботом, у основного прав нет.
+      calls = [];
+      await pg.query("select v4.revoke_access($1, $2, 'возврат', 's')", [A, a2]);
+      await runV4Cron("jobs", deps());
+      const vipCalls = calls.filter((c) => c.bot === "vip").map((c) => c.method);
+      expect(vipCalls).toEqual(["revokeChatInviteLink", "banChatMember", "unbanChatMember"]);
+      expect((await member(a2))?.remove_status).toBe("removed");
+    } finally {
+      vip = null;
+    }
+  });
+
+  it("основной бот ответил 502 — могло дойти: VIP-ботом не дублируем", async () => {
+    vip = { vipOnly: new Set(), sendUnknown: true };
+    try {
+      calls = [];
+      const b = await student("7012");
+      const access = await buy(b, club, "cc-v3");
+      await runV4Cron("jobs", deps());
+      expect(sentTo("7012").map((c) => c.bot ?? "main")).toEqual(["main"]);
+      expect((await member(access))?.invite_status).toBe("unknown");
+    } finally {
+      vip = null;
+    }
   });
 });
