@@ -116,8 +116,35 @@ export async function protectMaterials(
 }
 
 async function stampedCopy(ctx: TenantContext, order: Order, path: string): Promise<string | null> {
+  const no = Number(order.display_no ?? order.order_no ?? order.id);
+  return stampedCopyAt(stampedKey(ctx.tenant.id, order.id, path), path, watermarkLine(order, no));
+}
+
+/**
+ * Ключ копии со знаком для кабинета v4 (169). Тот же формат, что у
+ * stampedKey (её чистит крон retention), но хеш — от покупателя и файла:
+ * номер заказа v4 может совпасть с id заказа v3, а копия чужая быть не должна.
+ */
+export function stampedKeyV4(
+  tenantId: string,
+  orderNo: number | null,
+  buyerId: string,
+  path: string,
+): string {
+  const h = sha256Hex(`v4:${buyerId}:${path}`, 16);
+  return `${tenantId}/wm/${orderNo ?? 0}-${h}.pdf`;
+}
+
+/**
+ * Копия PDF со знаком под ключом `key`: свежая берётся как есть, иначе пишется
+ * заново. null — файл слишком большой или не читается (отдаём исходный).
+ */
+export async function stampedCopyAt(
+  key: string,
+  path: string,
+  line: string,
+): Promise<string | null> {
   const bucket = serviceDb().storage.from(BUCKET);
-  const key = stampedKey(ctx.tenant.id, order.id, path);
   // Свежая копия — та же; старая переписывается, чтобы не удалить её
   // чисткой, пока живёт новая ссылка (STAMP_REUSE_DAYS < STAMP_KEEP_DAYS).
   const have = await bucket.info(key);
@@ -132,11 +159,7 @@ async function stampedCopy(ctx: TenantContext, order: Order, path: string): Prom
   if (!info.data || Number(info.data.size ?? 0) > MAX_BYTES) return null;
   const { data: file, error } = await bucket.download(path);
   if (error || !file) return null;
-  const no = Number(order.display_no ?? order.order_no ?? order.id);
-  const stamped = await stampPdf(
-    new Uint8Array(await file.arrayBuffer()),
-    watermarkLine(order, no),
-  );
+  const stamped = await stampPdf(new Uint8Array(await file.arrayBuffer()), line);
   const up = await bucket.upload(key, stamped, { contentType: "application/pdf", upsert: true });
   if (up.error) throw new Error(`watermark upload: ${up.error.message}`);
   return key;

@@ -20,6 +20,8 @@ describe("строка водяного знака", () => {
     );
     expect(watermarkLine({ display_name: null, customer_email: "a@b.kz" }, 3)).toBe("a@b.kz · #3");
     expect(watermarkLine({ telegram_id: 12345 }, 9)).toBe("ID 12345 · #9");
+    // Доступ без заказа (перенос, вручную) — без номера.
+    expect(watermarkLine({ display_name: "Мария", telegram_id: 5 }, null)).toBe("Mariya · ID 5");
   });
 
   it("метим только PDF", () => {

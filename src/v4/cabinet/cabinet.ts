@@ -133,3 +133,39 @@ export async function cabinetFile(
     ? { storagePath: String(r.storage_path), fileName: String(r.file_name) }
     : null;
 }
+
+/** Для знака на PDF (169): включён ли он у магазина, кто покупатель и номер заказа на файл. */
+export type CabinetStamp = {
+  watermark: boolean;
+  buyerId: string;
+  buyerName: string | null;
+  telegramId: number | null;
+  orderNo: number | null;
+};
+
+/** То же право, что у cabinetFile: живая ссылка и действующий доступ; иначе null. */
+export async function cabinetFileStamp(
+  db: V4Db,
+  botId: string,
+  token: string,
+  fileId: string,
+): Promise<CabinetStamp | null> {
+  if (!validCabinetParams(botId, token) || !UUID_RE.test(fileId)) return null;
+  const r = (
+    await db.call("cabinet_file_stamp", {
+      p_bot_id: botId,
+      p_token_sha256: sha256(token),
+      p_file_id: fileId,
+    })
+  )[0];
+  if (!r?.buyer_id) return null;
+  const tg = Number(r.telegram_id);
+  const no = Number(r.order_no);
+  return {
+    watermark: r.watermark === true,
+    buyerId: String(r.buyer_id),
+    buyerName: typeof r.buyer_name === "string" && r.buyer_name ? r.buyer_name : null,
+    telegramId: Number.isSafeInteger(tg) && tg > 0 ? tg : null,
+    orderNo: r.order_no != null && Number.isSafeInteger(no) && no > 0 ? no : null,
+  };
+}

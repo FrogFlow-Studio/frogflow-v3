@@ -76,14 +76,14 @@ export type WatermarkBuyer = {
   telegram_id?: number | null;
 };
 
-/** Строка знака: имя, @логин или почта, номер заказа. Пустых частей нет. */
-export function watermarkLine(buyer: WatermarkBuyer, orderNo: number): string {
+/** Строка знака: имя, @логин или почта, номер заказа. Пустых частей нет (без заказа — без номера). */
+export function watermarkLine(buyer: WatermarkBuyer, orderNo: number | null): string {
   const name = toPdfLatin(buyer.display_name ?? "").slice(0, 60);
   const handle = buyer.username
     ? `@${toPdfLatin(buyer.username).replace(/^@+/, "").slice(0, 40)}`
     : toPdfLatin(buyer.customer_email ?? "").slice(0, 60);
   const id = !handle && buyer.telegram_id && buyer.telegram_id > 0 ? `ID ${buyer.telegram_id}` : "";
-  return [name, handle || id, `#${orderNo}`].filter(Boolean).join(" · ");
+  return [name, handle || id, orderNo == null ? "" : `#${orderNo}`].filter(Boolean).join(" · ");
 }
 
 /** Файл, который метим: только PDF (по имени или ключу). */
