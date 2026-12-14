@@ -1,4 +1,3 @@
-import { caseAction } from "../screens/actions";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TelegramApi, TgResult } from "@/channels/telegram/api";
@@ -6,9 +5,10 @@ import type { SendResult } from "@/channels/zernio/api.server";
 import type { RobokassaConfig } from "@/core/payments/robokassa";
 import { todayInTz } from "@/core/fulfillment/pure";
 import type { Tenant } from "@/core/tenant/types";
-import { expireOrders } from "../core/money/money";
+import { decideReceipt, expireOrders } from "../core/money/money";
 import { moveStock } from "../core/platform";
 import { runV4Cron, type V4CronDeps } from "../jobs/cron.server";
+import { caseAction } from "../screens/actions";
 import { pgliteV4, v4Db } from "../test/pg";
 import { orderActOf } from "./card";
 import type { CheckoutShop } from "./checkout-card";
@@ -872,5 +872,150 @@ describe("WhatsApp + шлюз", () => {
     expect(dm.filter((a) => JSON.stringify(a).includes("conv-77010000003"))).toEqual([]);
     expect(tpl).toEqual([]);
     expect(await casesOf(id)).toContain("delivery_failed");
+  });
+});
+
+describe("перевод с чеком и отмена покупателем", () => {
+  beforeAll(async () => {
+    await pg.query(
+      "insert into v4.payment_methods (bot_id, kind, country, currency, details) values ($1, 'transfer', 'KZ', 'KZT', 'Kaspi 8 700 000 00 00')",
+      [S],
+    );
+  });
+
+  async function transferOrder(chatId: string) {
+    const seen: Seen[] = [];
+    const stored = new Map<string, Uint8Array>();
+    let n = 0;
+    const shop = await shopOf();
+    const tap = (t: ShopEvent["tap"]) =>
+      runShopHook(pgliteV4(pg, { botId: S }), {
+        botId: S,
+        shop,
+        send: async (m: CardPost) => {
+          seen.push({
+            text: m.text,
+            data: m.buttons.map((b) => orderActOf(b.data)?.act ?? b.data),
+          });
+          return { outcome: "sent" as const, messageId: `m${seen.length}` };
+        },
+        saveProof: async (path, body) => {
+          stored.set(path, body);
+        },
+        event: {
+          eventId: `${chatId}-${++n}`,
+          channel: "telegram",
+          chatId,
+          windowOpen: true,
+          tap: t,
+        },
+      });
+    const last = () => seen.at(-1)!;
+    const press = (data: string) => tap({ kind: "button", data });
+    await tap({ kind: "start" });
+    await press(`open:${guide}`);
+    for (const step of ["lang:ru", "country:KZ", "pay:transfer"]) {
+      const offer = last().data.find((d) => d.startsWith("offer:"));
+      if (offer) await press(offer);
+      if (last().data.includes(step)) await press(step);
+    }
+    const no = Number(last().text.match(/№(\d+)/)![1]);
+    const id = (
+      await pg.query<{ id: string }>("select id from v4.orders where bot_id = $1 and no = $2", [
+        S,
+        no,
+      ])
+    ).rows[0]!.id;
+    const sendPhoto = async (bytes: Uint8Array) => {
+      if (last().data.includes("receipt")) await press("receipt");
+      await tap({ kind: "photo", bytes });
+    };
+    return { id, last, press, tap, sendPhoto, stored };
+  }
+
+  const receipts = async (orderId: string) =>
+    (
+      await pg.query<{ id: string; status: string }>(
+        "select id, status from v4.receipts where order_id = $1 order by submitted_at, id",
+        [orderId],
+      )
+    ).rows;
+  const seller = () => pgliteV4(pg, { botId: S });
+
+  it("два чека: задаток, потом остаток; оплачено только после второго, материал один раз", async () => {
+    const o = await transferOrder("tg-r1");
+    await o.sendPhoto(new Uint8Array([1, 1, 1, 1]));
+    const [first] = await receipts(o.id);
+    expect(first!.status).toBe("waiting");
+    expect(o.last().text).not.toMatch(/Оплачено:/);
+    expect(o.last().data).not.toContain("cancel");
+
+    const a = await decideReceipt(seller(), {
+      botId: S,
+      receiptId: first!.id,
+      accept: true,
+      amountMinor: 500_000,
+      by: "seller",
+    });
+    expect(a.ok && a.value.becamePaid).toBe(false);
+    expect(await status(o.id)).toBe("open");
+    const tg: Tg[] = [];
+    await runV4Cron("jobs", cronDeps(tg));
+    expect(tg.filter((m) => m.chat === "tg-r1")).toEqual([]);
+
+    await o.sendPhoto(new Uint8Array([2, 2, 2, 2]));
+    const second = (await receipts(o.id)).find((r) => r.status === "waiting")!;
+    const b = await decideReceipt(seller(), {
+      botId: S,
+      receiptId: second.id,
+      accept: true,
+      amountMinor: 1_000_000,
+      by: "seller",
+    });
+    expect(b.ok && b.value.becamePaid).toBe(true);
+    expect(await status(o.id)).toBe("fulfilled");
+    await runV4Cron("jobs", cronDeps(tg));
+    await runV4Cron("jobs", cronDeps(tg));
+    expect(tg.filter((m) => m.chat === "tg-r1")).toHaveLength(1);
+  });
+
+  it("чек отклонён: заказ открыт, покупатель может прислать новый или отменить", async () => {
+    const o = await transferOrder("tg-r2");
+    await o.sendPhoto(new Uint8Array([3, 3, 3, 3]));
+    const [r] = await receipts(o.id);
+    const d = await decideReceipt(seller(), {
+      botId: S,
+      receiptId: r!.id,
+      accept: false,
+      reason: "не та сумма",
+      by: "seller",
+    });
+    expect(d.ok && d.value.status).toBe("rejected");
+    expect(await status(o.id)).toBe("open");
+    await o.tap({ kind: "refresh" });
+    expect(o.last().data).toContain("cancel");
+    await o.press("cancel");
+    expect(await status(o.id)).toBe("cancelled");
+    expect(await accessOf(o.id)).toEqual({ n: 0, live: 0 });
+  });
+
+  it("отмена с чеком на проверке не проходит; после оплаты кнопки отмены нет", async () => {
+    const o = await transferOrder("tg-r3");
+    await o.sendPhoto(new Uint8Array([4, 4, 4, 4]));
+    await o.press("cancel");
+    expect(await status(o.id)).toBe("open");
+    const [r] = await receipts(o.id);
+    await decideReceipt(seller(), {
+      botId: S,
+      receiptId: r!.id,
+      accept: true,
+      amountMinor: 1_500_000,
+      by: "seller",
+    });
+    expect(await status(o.id)).toBe("fulfilled");
+    await o.tap({ kind: "refresh" });
+    expect(o.last().data).not.toContain("cancel");
+    await o.press("cancel");
+    expect(await status(o.id)).toBe("fulfilled");
   });
 });
