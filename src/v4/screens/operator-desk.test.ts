@@ -15,7 +15,7 @@ import {
   operatorPress,
   preflightLine,
   silenceLine,
-  splitQueue,
+  splitQueueCases,
   unbookedLine,
   walletLine,
 } from "./operator-desk";
@@ -270,9 +270,16 @@ describe("стол оператора", () => {
     expect(card).toContain("Пауза");
     expect(card).toContain("served_by v2");
     expect(card).toContain(`Журнал /operator/clients/${A}?tab=log`);
-    const queue = splitQueue(["lead", "module_request", "payment_on_closed", "channel_down"]);
-    expect(queue.leads).toEqual(["lead", "module_request"]);
-    expect(queue.stuck).toEqual(["payment_on_closed", "channel_down"]);
-    expect(queue.leads.some((k) => queue.stuck.includes(k))).toBe(false);
+    const cases = ["lead", "module_request", "payment_on_closed", "channel_down"].map((kind) => ({
+      id: kind,
+      botId: A,
+      shop: "Магазин",
+      kind,
+      title: kind,
+    }));
+    const queue = splitQueueCases(cases);
+    expect(queue.leads.map((c) => c.kind)).toEqual(["lead", "module_request"]);
+    expect(queue.stuck.map((c) => c.kind)).toEqual(["payment_on_closed", "channel_down"]);
+    expect(queue.leads.some((c) => queue.stuck.includes(c))).toBe(false);
   });
 });
