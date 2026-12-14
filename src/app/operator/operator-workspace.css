@@ -91,16 +91,18 @@
   margin-bottom: 20px;
 }
 .operator-directory-views button {
-  padding: 12px 16px;
+  min-height: 32px;
+  padding: 6px 10px;
   background: var(--op-surface);
   border: 1px solid var(--op-line);
-  border-radius: 9px;
+  border-radius: 6px;
   font-size: 13px;
+  color: var(--op-ink);
 }
 .operator-directory-views button[aria-pressed="true"] {
-  background: var(--op-deep);
-  color: var(--op-surface);
-  border-color: var(--op-deep);
+  background: var(--op-tint);
+  color: var(--op-deep);
+  border-color: color-mix(in srgb, var(--op-deep) 35%, var(--op-line));
 }
 .operator-directory-views button span {
   margin-left: 12px;
@@ -238,23 +240,28 @@
   }
 }
 .operator-workspace {
-  --op-ink: #1a1d21;
-  --op-muted: #5c6570;
-  --op-line: #e4e7eb;
-  --op-surface: #fff;
-  --op-canvas: #f6f7f8;
-  --op-deep: #1f4fbf;
+  --op-ink: #1c1f1a;
+  --op-muted: #5c6560;
+  --op-line: #e3e6e1;
+  --op-surface: #fffcf8;
+  --op-canvas: #f3f4f1;
+  --op-rail: #e7ebe6;
+  --op-deep: #1b6b45;
+  --op-tint: #e5f2ea;
   min-height: 100vh;
   background: var(--op-canvas);
   color: var(--op-ink);
+  font-variant-numeric: tabular-nums;
 }
 .dark .operator-workspace {
-  --op-ink: #e8eaed;
-  --op-muted: #a3acb8;
-  --op-line: #343a42;
-  --op-surface: #1c2026;
-  --op-canvas: #14181d;
-  --op-deep: #8eb0ff;
+  --op-ink: #e7eee8;
+  --op-muted: #a3b0a8;
+  --op-line: #2e3832;
+  --op-surface: #1a211c;
+  --op-canvas: #121714;
+  --op-rail: #171e1a;
+  --op-deep: #8fd4ae;
+  --op-tint: #24382c;
 }
 .operator-workspace aside {
   background: var(--op-surface);
@@ -890,11 +897,17 @@
 }
 
 /* Клиенты таблицей: полоса слева у строки с проблемой. */
-.operator-client-table tr.is-alert > td:first-child {
-  box-shadow: inset 3px 0 0 var(--color-danger, #b42318);
+.operator-client-table tr.is-alert {
+  background: #fdf6f4;
 }
-.operator-client-table tr.is-warn > td:first-child {
-  box-shadow: inset 3px 0 0 var(--color-warn, #b45309);
+.operator-client-table tr.is-warn {
+  background: #fff8ef;
+}
+.dark .operator-client-table tr.is-alert {
+  background: #3a2422;
+}
+.dark .operator-client-table tr.is-warn {
+  background: #3a3124;
 }
 .operator-client-table .badge {
   white-space: normal;
@@ -903,7 +916,7 @@
 /* Колонка пульта: шесть разделов слева, страница справа. */
 .operator-studio .operator-shell {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100vh;
   align-items: start;
 }
@@ -920,8 +933,8 @@
   gap: 8px;
   height: 100vh;
   overflow: auto;
-  padding: 16px 12px;
-  background: var(--op-surface);
+  padding: 16px 12px 12px;
+  background: var(--op-rail);
   color: var(--op-ink);
   border-right: 1px solid var(--op-line);
 }
@@ -947,36 +960,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  min-height: 32px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--op-ink);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 }
 .operator-studio .operator-primary-nav a[data-active="true"],
 .operator-studio .operator-primary-nav a[aria-current="page"] {
-  background: #e8eefc;
+  background: var(--op-tint);
   color: var(--op-deep);
+  font-weight: 600;
   border: 0;
 }
 .dark .operator-studio .operator-primary-nav a[data-active="true"],
 .dark .operator-studio .operator-primary-nav a[aria-current="page"] {
-  background: #243044;
+  background: var(--op-tint);
   color: var(--op-deep);
 }
 .operator-studio .operator-context-nav {
-  padding: 8px 0 0 8px;
-  border-top: 0;
+  margin-top: 4px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--op-line);
   background: transparent;
 }
 .operator-studio .operator-context-nav > p {
-  padding: 8px 10px 4px;
-  color: var(--op-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  display: none;
 }
 .operator-studio .operator-context-nav nav {
   display: grid;
@@ -992,11 +1003,12 @@
   color: var(--op-ink);
 }
 .operator-studio .operator-context-nav a[aria-current="page"] {
-  background: #e8eefc;
+  background: var(--op-tint);
   color: var(--op-deep);
+  font-weight: 600;
 }
 .dark .operator-studio .operator-context-nav a[aria-current="page"] {
-  background: #243044;
+  background: var(--op-tint);
   color: var(--op-deep);
 }
 .operator-studio .operator-context-select {
@@ -1083,13 +1095,13 @@
   font-variant-numeric: tabular-nums;
 }
 .operator-work-links a.is-current {
-  background: #e8eefc;
+  background: var(--op-tint);
   color: var(--op-deep);
-  border-color: #c5d4f5;
+  border-color: color-mix(in srgb, var(--op-deep) 35%, var(--op-line));
 }
 .dark .operator-work-links a.is-current {
-  background: #243044;
-  border-color: #3a4d6e;
+  background: var(--op-tint);
+  border-color: color-mix(in srgb, var(--op-deep) 40%, var(--op-line));
 }
 .operator-settings {
   max-width: 52rem;
@@ -1128,23 +1140,21 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 180px;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--op-line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--op-surface);
-  border-top: 4px solid var(--op-line);
 }
 .operator-shop-card.is-red {
-  border-top-color: #b42318;
   background: #fdf6f4;
+  border-color: #e7c8c2;
 }
 .operator-shop-card.is-yellow {
-  border-top-color: #b45309;
   background: #fff8ef;
+  border-color: #ead7b8;
 }
 .operator-shop-card.is-green {
-  border-top-color: #1f7a4d;
+  border-color: var(--op-line);
 }
 .dark .operator-shop-card.is-red {
   background: #3a2422;
@@ -1258,4 +1268,48 @@
   .operator-tills {
     grid-template-columns: 1fr;
   }
+}
+
+/* Один масштаб пульта: заголовок 20, контролы 32, таблицы без крика шапки. */
+.operator-studio .operator-page-content h1,
+.operator-desk-head h1,
+.operator-hero h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 28px;
+}
+.operator-studio .table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 12px;
+}
+.operator-studio .table td {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.operator-studio .btn-primary,
+.operator-studio .btn-secondary,
+.operator-studio .btn-ghost,
+.operator-studio .input {
+  min-height: 32px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.operator-studio .card {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.operator-studio .operator-context-nav a {
+  min-height: 32px;
+  padding: 6px 10px 6px 18px;
+  font-size: 13px;
+}
+.operator-studio .operator-client-tabs a {
+  min-height: 32px;
+}
+.operator-kicker {
+  display: none;
 }

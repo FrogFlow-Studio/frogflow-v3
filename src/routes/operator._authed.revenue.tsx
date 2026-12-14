@@ -52,7 +52,6 @@ function RevenuePage() {
       />
       {money.state === "ready" ? (
         <section className="operator-band">
-          <p className="operator-kicker">Касса схемы v4</p>
           <Card title="Книга v4 — не складывается с MRR ниже">
             <p className="mb-2 text-sm text-muted">
               Подтверждённые счета — сколько счетов v4 в статусе «подтверждён», не список продлений
@@ -66,7 +65,7 @@ function RevenuePage() {
           </Card>
         </section>
       ) : null}
-      <p className="operator-kicker">Касса подписки в тенге</p>
+      <h2 className="mb-3 text-[15px] font-semibold">Подписка в тенге</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="MRR" value={tg(s.mrr)} hint={`${s.paying} платящих · ARR ${tg(s.arr)}`} />
         <Stat label="Средний чек в месяц" value={tg(s.arpu)} hint="на платящего клиента" />

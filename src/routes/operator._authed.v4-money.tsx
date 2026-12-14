@@ -24,7 +24,6 @@ function V4MoneyPage() {
       <>
         <header className="operator-desk-head">
           <div>
-            <p className="operator-kicker">Деньги</p>
             <h1>Две кассы</h1>
           </div>
         </header>
@@ -37,7 +36,6 @@ function V4MoneyPage() {
     <>
       <header className="operator-desk-head">
         <div>
-          <p className="operator-kicker">Деньги схемы v4</p>
           <h1>Две кассы</h1>
           <p>
             Слева книга платформы: подтверждённые счета и выручка billing. Справа книга магазинов:
@@ -48,7 +46,6 @@ function V4MoneyPage() {
       </header>
       <div className="operator-tills">
         <section className="operator-till">
-          <p className="operator-kicker">Книга billing</p>
           <h2>Платформа</h2>
           <ul>
             {billing.map((line) => (
@@ -59,7 +56,6 @@ function V4MoneyPage() {
           </ul>
         </section>
         <section className="operator-till operator-till-sales">
-          <p className="operator-kicker">Книга sales</p>
           <h2>Магазины</h2>
           <ul>
             {sales.map((line) => (

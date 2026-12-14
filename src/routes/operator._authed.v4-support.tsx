@@ -53,7 +53,6 @@ function V4SupportPage() {
       <>
         <header className="operator-desk-head">
           <div>
-            <p className="operator-kicker">Поддержка</p>
             <h1>Очередь v4</h1>
           </div>
         </header>
@@ -64,7 +63,6 @@ function V4SupportPage() {
     <>
       <header className="operator-desk-head">
         <div>
-          <p className="operator-kicker">Поддержка и продажи</p>
           <h1>Очередь дел</h1>
           <p>Строка — дело магазина, не имя вида. Лиды и заявки отдельно от застрявших.</p>
         </div>
