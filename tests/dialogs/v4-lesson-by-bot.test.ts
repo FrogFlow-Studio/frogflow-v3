@@ -20,7 +20,6 @@ const BUYER = "900172";
 type Call = { method: string; chat: string; text: string; data: string[] };
 const calls: Call[] = [];
 const proofs = new Map<string, Uint8Array>();
-let downloads = 0;
 
 vi.mock("@/config/env", () => ({ env: () => ({ TELEGRAM_API_BASE: undefined }) }));
 vi.mock("@/core/db/client.server", () => ({
@@ -64,19 +63,6 @@ vi.mock("@/channels/telegram/api", async (orig) => {
       },
       fileUrl: (f: string) => `https://files.test/${f}`,
     }),
-  };
-});
-vi.mock("@/channels/telegram/update/payments", async (orig) => {
-  const real = await orig<typeof import("@/channels/telegram/update/payments")>();
-  return {
-    ...real,
-    downloadTelegramFile: async () => (
-      downloads++,
-      {
-        bytes: new Uint8Array([3, 1, 4, 1, 5]),
-        mime: "image/jpeg",
-      }
-    ),
   };
 });
 vi.mock("@/core/notify/recipients", () => ({ adminRecipients: async () => [SELLER] }));

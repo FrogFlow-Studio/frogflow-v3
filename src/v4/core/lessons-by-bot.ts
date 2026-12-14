@@ -69,7 +69,12 @@ export async function addBotLesson(
   if (!r || typeof r.ok !== "boolean") throw serverFailure("v4.add_bot_lesson: пустой ответ");
   if (!r.ok) {
     const reason = String(r.reason);
-    if (reason === "full" || reason === "again" || reason === "videos_full" || reason === "bad_link")
+    if (
+      reason === "full" ||
+      reason === "again" ||
+      reason === "videos_full" ||
+      reason === "bad_link"
+    )
       return { ok: false, reason };
     throw serverFailure(`v4.add_bot_lesson: неизвестный ответ ${reason}`);
   }
