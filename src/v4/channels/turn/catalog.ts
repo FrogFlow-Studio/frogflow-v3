@@ -358,14 +358,7 @@ function showFound(
   memory: ShopMemory,
   items: { id: string; title: string }[],
 ): ShopTurnResult {
-  memory.found = items.slice(0, FOUND_MAX).map((it) => it.id);
-  memory.listedAt = Date.now();
-  delete memory.listHinted;
-  return show(
-    channel,
-    memory,
-    foundCard({ items: items.slice(0, FOUND_MAX), lang: memory.draft.lang ?? "ru" }),
-  );
+  return show(channel, memory, foundList(memory, items));
 }
 
 export async function search(
@@ -386,6 +379,47 @@ export async function search(
     memory,
     hits.map((p) => ({ id: p.id, title: p.title })),
   );
+}
+
+/** Сколько товаров показываем, когда слова нашлись не в названии (разбор 20.2). */
+export const WIDE_FOUND_MAX = 5;
+
+/**
+ * Поиск без модели шире названия (разбор 20.2): слова покупателя в названии,
+ * ключевых словах и описании — та же `find_products`, что у ИИ-продавца.
+ * Только активные товары витрины (без вариантов), не больше WIDE_FOUND_MAX.
+ * Слов из трёх букв нет — пусто (пустой запрос вернул бы весь каталог).
+ */
+export async function wideFound(
+  db: V4Db,
+  botId: string,
+  text: string,
+): Promise<{ id: string; title: string }[]> {
+  if (!/[\p{L}\p{N}]{3,}/u.test(text)) return [];
+  const rows = await db.call("find_products", {
+    p_bot_id: botId,
+    p_query: text,
+    p_limit: 20,
+  });
+  const shown = new Map(
+    (await listProducts(db, botId)).filter((p) => p.status === "active").map((p) => [p.id, p]),
+  );
+  const out: { id: string; title: string }[] = [];
+  for (const r of rows) {
+    const p = shown.get(String(r.product_id));
+    if (!p || out.some((x) => x.id === p.id)) continue;
+    out.push({ id: p.id, title: p.title });
+    if (out.length === WIDE_FOUND_MAX) break;
+  }
+  return out;
+}
+
+/** Список найденного одной карточкой: номера запоминаем, как у поиска. */
+export function foundList(memory: ShopMemory, items: { id: string; title: string }[]) {
+  memory.found = items.slice(0, FOUND_MAX).map((it) => it.id);
+  memory.listedAt = Date.now();
+  delete memory.listHinted;
+  return foundCard({ items: items.slice(0, FOUND_MAX), lang: memory.draft.lang ?? "ru" });
 }
 
 /** Товары и сумма открытого предложения; закрытое, просроченное или чужое — null. */
