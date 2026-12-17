@@ -84,7 +84,7 @@ export type LandingClient = {
   name: string;
   /** Чем занимается, на каждом языке главной; цифры — после « · », рисуются отдельной строкой. */
   note: Record<Locale, string>;
-  /** Ссылка на основного бота магазина (не VIP); нет — имя без ссылки. */
+  /** Куда ведёт имя: основной бот (не VIP) или сайт магазина; нет — имя без ссылки. */
   url?: string;
   /** Главная цифра крупно с подписью; нет — подпись «Новый запуск». В `note` её не повторять. */
   stat?: { value: string; label: Record<Locale, string> };
@@ -121,6 +121,8 @@ export const CLIENTS: LandingClient[] = [
         uz: "Direct’dagi xaridor",
       },
     },
+    // Сайт магазина: consultant_shop_url, иначе DEFAULT_SHOP_URL (catalog.server).
+    url: "https://bovi.kz",
     note: {
       ru: "домашний текстиль · ИИ-консультант в Instagram",
       kk: "үй тоқыма бұйымдары · Instagram-дағы ЖИ-кеңесші",
