@@ -621,6 +621,8 @@ function Icon({ name }: { name: string }) {
 const TILES = ["shop", "pay", "deliver", "site", "panel", "langs"] as const;
 /** Что ещё умеет консультант — строки тарифов ниши «ИИ-консультант» (они же в карточках цен). */
 const AI_LINES = ["pricing.ai.basic.f3", "pricing.ai.pro.f1", "pricing.ai.pro.f2"] as const;
+/** Строки из тарифа Pro: у них метка, чтобы на Basic не ждали их сразу. */
+const AI_PRO_LINES = new Set<string>(["pricing.ai.pro.f1", "pricing.ai.pro.f2"]);
 
 /** Возможности плиткой: ИИ-консультант крупно, остальные шесть вокруг. */
 export function Features({ t, lt }: HomeProps) {
@@ -652,7 +654,17 @@ export function Features({ t, lt }: HomeProps) {
                   <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--ink)]">
                     <Check className="text-[var(--ink)]" />
                   </span>
-                  {lt(k)}
+                  <span>
+                    {lt(k)}
+                    {AI_PRO_LINES.has(k) && (
+                      <span
+                        title={t("feat.ai.proHint")}
+                        className="ml-2 inline-block rounded-full border border-[var(--lime)]/50 px-1.5 py-px align-[2px] text-[11px] font-bold leading-4 text-[var(--lime)]"
+                      >
+                        Pro<span className="sr-only"> ({t("feat.ai.proHint")})</span>
+                      </span>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -675,33 +687,32 @@ export function Features({ t, lt }: HomeProps) {
                   {t("feat.ai.comment")}
                 </div>
               </div>
-              <div
-                data-reveal
-                style={delay(900)}
-                className="ml-9 w-fit rounded-2xl rounded-tl-md border border-[var(--lime)]/40 px-3 py-2 text-[var(--lime)]"
-              >
-                {t("feat.ai.public")}
-              </div>
               <p
                 data-reveal
-                style={delay(1250)}
+                style={delay(900)}
                 className="mt-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]"
               >
                 {t("feat.ai.lblDm")}
               </p>
-              <div
-                data-reveal
-                style={delay(1600)}
-                className="max-w-[90%] justify-self-start rounded-2xl rounded-bl-md bg-[#1f2522] px-3 py-2"
-              >
-                {t("feat.ai.dm")}
+              <div data-reveal style={delay(1250)} className="flex items-end gap-2">
+                <img
+                  src={BRAND.mark.src}
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 shrink-0 rounded-full ring-1 ring-white/15"
+                />
+                <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-[#1f2522] px-3 py-2">
+                  {t("feat.ai.dm")}
+                </div>
               </div>
-              <div
-                data-reveal
-                style={delay(1950)}
-                className="max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-white px-3 py-2 text-[var(--ink)]"
-              >
-                {t("feat.ai.yes")}
+              <div data-reveal style={delay(1600)} className="flex items-end justify-end gap-2">
+                <div className="max-w-[80%] rounded-2xl rounded-br-md bg-white px-3 py-2 text-[var(--ink)]">
+                  {t("feat.ai.yes")}
+                </div>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold">
+                  M
+                </span>
               </div>
             </div>
           </article>
