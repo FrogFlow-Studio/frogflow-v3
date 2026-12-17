@@ -32,7 +32,6 @@ const ru = {
   "hero.r3": "Бот на 4 языках: ru, kk, en, uz",
   "proof.title": "Уже продают с {brand}",
   "proof.total": "заказов выдано покупателям через платформу",
-  "proof.asOf": "По данным платформы на {date}",
   "feat.title": "Всё для продаж в мессенджерах — в одном месте",
   "feat.sub":
     "Вместо отдельных сервисов для бота, ответов в директе, оплаты, сайта и рассылок — одна панель и одна подписка.",
@@ -169,7 +168,6 @@ const kk: Dict = {
   "hero.r3": "Бот 4 тілде: ru, kk, en, uz",
   "proof.title": "{brand}-пен сатып жатыр",
   "proof.total": "тапсырыс платформа арқылы сатып алушыларға берілді",
-  "proof.asOf": "Платформа деректері бойынша, {date}",
   "feat.title": "Мессенджерлердегі сауданың бәрі — бір жерде",
   "feat.sub":
     "Бот, директтегі жауаптар, төлем, сайт және таратылымдар үшін бөлек сервистердің орнына — бір панель және бір жазылым.",
@@ -301,7 +299,6 @@ const en: Dict = {
   "hero.r3": "Bot speaks 4 languages: ru, kk, en, uz",
   "proof.title": "Already selling with {brand}",
   "proof.total": "orders delivered to customers through the platform",
-  "proof.asOf": "Platform data as of {date}",
   "feat.title": "Everything for selling in messengers, in one place",
   "feat.sub":
     "Instead of separate tools for the bot, Direct replies, payments, a website and broadcasts: one panel and one subscription.",
@@ -435,7 +432,6 @@ const uz: Dict = {
   "hero.r3": "Bot 4 tilda: ru, kk, en, uz",
   "proof.title": "{brand} bilan allaqachon sotmoqda",
   "proof.total": "buyurtma platforma orqali xaridorlarga berildi",
-  "proof.asOf": "Platforma ma’lumotlari, {date} holatiga",
   "feat.title": "Messenjerlarda savdo uchun hammasi — bir joyda",
   "feat.sub":
     "Bot, Direct’dagi javoblar, to‘lov, sayt va xabarnomalar uchun alohida servislar o‘rniga — bitta panel va bitta obuna.",
