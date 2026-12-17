@@ -2,6 +2,7 @@ import { publicHeaders } from "@/app/cache-policy";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { rememberWebSource } from "@/app/storefront/source";
+import { loadGoogleAds } from "@/app/landing/google-ads";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
@@ -94,6 +95,7 @@ function NichePageView() {
   }, [locale]);
   // utm и ref рекламы запоминаются и уйдут с регистрацией (core/signup/origin).
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
+  useEffect(() => loadGoogleAds(), []);
   const tier = niche === "courses" ? coursesFromTier() : null;
 
   return (
