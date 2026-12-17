@@ -460,7 +460,7 @@ export function Proof({ t, locale }: HomeProps) {
               </h2>
               <p className="text-xs text-muted">{t("proof.asOf", { date: CLIENTS_AS_OF })}</p>
             </div>
-            <ul className="-mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-5">
+            <ul className="-mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-4">
               {CLIENTS.map((c, i) => {
                 const [what, figures] = c.note[locale].split(" · ");
                 return (
