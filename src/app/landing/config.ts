@@ -92,7 +92,8 @@ export type LandingClient = {
 
 /**
  * Клиенты на главной. Цифры — из базы платформы (заказы со статусом «выдан»,
- * покупатели бота) на дату `CLIENTS_AS_OF`; обновлять вместе с датой.
+ * покупатели бота, действующие VIP-подписки) на дату `CLIENTS_AS_OF`;
+ * обновлять вместе с датой.
  */
 export const CLIENTS: LandingClient[] = [
   {
@@ -135,32 +136,29 @@ export const CLIENTS: LandingClient[] = [
     },
     url: "https://t.me/didaktika_03_bot",
     note: {
-      ru: "магазин материалов и VIP-бот · 940+ покупателей",
-      kk: "материалдар дүкені және VIP-бот · 940+ сатып алушы",
-      en: "materials shop and VIP bot · 940+ customers",
-      uz: "materiallar do‘koni va VIP-bot · 940+ xaridor",
+      ru: "магазин материалов и VIP-бот · 940+ покупателей, 30+ VIP-подписчиков",
+      kk: "материалдар дүкені және VIP-бот · 940+ сатып алушы, 30+ VIP-жазылушы",
+      en: "materials shop and VIP bot · 940+ customers, 30+ VIP subscribers",
+      uz: "materiallar do‘koni va VIP-bot · 940+ xaridor, 30+ VIP-obunachi",
     },
   },
   {
-    name: "Копилка Русоведа",
+    name: "Развивашка",
     stat: {
-      value: "50+",
-      label: { ru: "заказов", kk: "тапсырыс", en: "orders", uz: "buyurtma" },
+      value: "170+",
+      label: {
+        ru: "VIP-подписчиков",
+        kk: "VIP-жазылушы",
+        en: "VIP subscribers",
+        uz: "VIP-obunachi",
+      },
     },
+    url: "https://t.me/razvivashka_kaz_bot",
     note: {
-      ru: "материалы для учителей русского языка · 540+ покупателей",
-      kk: "орыс тілі мұғалімдеріне материалдар · 540+ сатып алушы",
-      en: "materials for Russian language teachers · 540+ customers",
-      uz: "rus tili o‘qituvchilari uchun materiallar · 540+ xaridor",
-    },
-  },
-  {
-    name: "Lash Academy Bishkek",
-    note: {
-      ru: "онлайн-курс по наращиванию ресниц · Кыргызстан, оплата переводом на карту",
-      kk: "кірпік жапсыру онлайн-курсы · Қырғызстан, картаға аударым арқылы төлем",
-      en: "online lash extension course · Kyrgyzstan, card transfer payments",
-      uz: "kiprik uzaytirish onlayn-kursi · Qirg‘iziston, kartaga o‘tkazma orqali to‘lov",
+      ru: "материалы на русском и казахском · магазин и VIP-бот, 380+ покупателей",
+      kk: "орыс және қазақ тілдеріндегі материалдар · дүкен және VIP-бот, 380+ сатып алушы",
+      en: "materials in Russian and Kazakh · shop and VIP bot, 380+ customers",
+      uz: "rus va qozoq tillaridagi materiallar · do‘kon va VIP-bot, 380+ xaridor",
     },
   },
 ];
