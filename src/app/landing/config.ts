@@ -98,21 +98,21 @@ export const CLIENTS: LandingClient[] = [
   {
     name: "AATeach",
     stat: {
-      value: "2 300+",
+      value: "3 000+",
       label: { ru: "заказов", kk: "тапсырыс", en: "orders", uz: "buyurtma" },
     },
     url: "https://t.me/maga21zzzbot",
     note: {
-      ru: "дидактика для педагогов · Telegram-бот, 560+ товаров",
-      kk: "педагогтерге арналған дидактика · Telegram-бот, 560+ тауар",
-      en: "teaching materials · Telegram bot, 560+ products",
-      uz: "o‘qituvchilar uchun didaktika · Telegram-bot, 560+ mahsulot",
+      ru: "дидактика для педагогов · Telegram-бот и магазин в Instagram, 600+ товаров",
+      kk: "педагогтерге арналған дидактика · Telegram-бот және Instagram-дағы дүкен, 600+ тауар",
+      en: "teaching materials · Telegram bot and Instagram shop, 600+ products",
+      uz: "o‘qituvchilar uchun didaktika · Telegram-bot va Instagram’dagi do‘kon, 600+ mahsulot",
     },
   },
   {
     name: "BOVI",
     stat: {
-      value: "590+",
+      value: "850+",
       label: {
         ru: "покупателей в Direct",
         kk: "Direct-тегі сатып алушы",
@@ -135,10 +135,10 @@ export const CLIENTS: LandingClient[] = [
     },
     url: "https://t.me/didaktika_03_bot",
     note: {
-      ru: "магазин материалов и VIP-бот · 890+ покупателей",
-      kk: "материалдар дүкені және VIP-бот · 890+ сатып алушы",
-      en: "materials shop and VIP bot · 890+ customers",
-      uz: "materiallar do‘koni va VIP-bot · 890+ xaridor",
+      ru: "магазин материалов и VIP-бот · 940+ покупателей",
+      kk: "материалдар дүкені және VIP-бот · 940+ сатып алушы",
+      en: "materials shop and VIP bot · 940+ customers",
+      uz: "materiallar do‘koni va VIP-bot · 940+ xaridor",
     },
   },
   {
@@ -148,10 +148,10 @@ export const CLIENTS: LandingClient[] = [
       label: { ru: "заказов", kk: "тапсырыс", en: "orders", uz: "buyurtma" },
     },
     note: {
-      ru: "материалы для учителей русского языка · 530+ покупателей",
-      kk: "орыс тілі мұғалімдеріне материалдар · 530+ сатып алушы",
-      en: "materials for Russian language teachers · 530+ customers",
-      uz: "rus tili o‘qituvchilari uchun materiallar · 530+ xaridor",
+      ru: "материалы для учителей русского языка · 540+ покупателей",
+      kk: "орыс тілі мұғалімдеріне материалдар · 540+ сатып алушы",
+      en: "materials for Russian language teachers · 540+ customers",
+      uz: "rus tili o‘qituvchilari uchun materiallar · 540+ xaridor",
     },
   },
   {
@@ -166,10 +166,10 @@ export const CLIENTS: LandingClient[] = [
 ];
 
 /** Дата цифр в `CLIENTS` и `PLATFORM_ORDERS`, ДД.ММ.ГГГГ. */
-export const CLIENTS_AS_OF = "27.11.2026";
+export const CLIENTS_AS_OF = "17.12.2026";
 
 /** Заказов выдано покупателям через платформу (все клиенты, без тестовых магазинов). */
-export const PLATFORM_ORDERS = "2 500+";
+export const PLATFORM_ORDERS = "3 200+";
 
 /** Контакты платформы. null — строка не показывается, оба null — блок связи скрыт. */
 export const CONTACTS: { telegram: string | null; whatsapp: string | null } = {
