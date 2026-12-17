@@ -21,7 +21,6 @@ import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 import { BRAND } from "./brand";
 import {
   CLIENTS,
-  CLIENTS_AS_OF,
   CONTACTS,
   DEMO_URL,
   PLAN_PRICES,
@@ -451,15 +450,13 @@ export function Proof({ t, locale }: HomeProps) {
         </ul>
         {CLIENTS.length > 0 && (
           <>
-            <div data-reveal className="mt-14 flex flex-wrap items-end justify-between gap-3">
-              <h2
-                id="proof-title"
-                className="font-display text-[26px] leading-tight md:text-[32px]"
-              >
-                {t("proof.title")}
-              </h2>
-              <p className="text-xs text-muted">{t("proof.asOf", { date: CLIENTS_AS_OF })}</p>
-            </div>
+            <h2
+              id="proof-title"
+              data-reveal
+              className="mt-14 font-display text-[26px] leading-tight md:text-[32px]"
+            >
+              {t("proof.title")}
+            </h2>
             <ul className="-mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-4">
               {CLIENTS.map((c, i) => {
                 const [what, figures] = c.note[locale].split(" · ");
@@ -485,7 +482,8 @@ export function Proof({ t, locale }: HomeProps) {
                         {LAUNCH_LABEL[locale]}
                       </span>
                     )}
-                    <span className="mt-auto border-t border-line pt-3 font-semibold">
+                    {/* Отступ фиксированный: иначе длинная подпись поднимает полоску только у этой карточки. */}
+                    <span className="mt-5 border-t border-line pt-3 font-semibold">
                       {c.url ? (
                         <a
                           href={c.url}
