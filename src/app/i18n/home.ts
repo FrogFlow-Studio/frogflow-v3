@@ -41,7 +41,7 @@ const ru = {
     "Каталог, корзина и заказ прямо в Telegram, WhatsApp и Instagram. Один каталог и одни цены на все каналы.",
   "feat.ai.title": "ИИ-консультант в Direct",
   "feat.ai.text":
-    "Отвечает по вашему прайсу и анкете днём и ночью, с комментария пишет покупателю в директ, сложное передаёт менеджеру с готовой заявкой.",
+    "Отвечает по вашему прайсу и анкете днём и ночью, с комментария пишет покупателю в Direct, сложное передаёт менеджеру с готовой заявкой.",
   "feat.pay.title": "Оплата Kaspi и картой",
   "feat.pay.text":
     "Реквизиты Kaspi и проверка чека, Робокасса и Продамус, задаток и оплата при получении.",
@@ -120,11 +120,11 @@ const ru = {
     "Покупатель выбирает язык, и бот отвечает на нём: русский, казахский, английский, узбекский.",
   "feat.ai.lblComment": "Комментарий под постом",
   "feat.ai.comment": "Цена?",
-  "feat.ai.public": "Отправили подробности в Direct ✉️",
-  "feat.ai.lblDm": "Сразу в Direct",
+  "feat.ai.lblDm": "Ответ в Direct",
   "feat.ai.dm":
     "Здравствуйте! Набор — 1 900 ₸, файл придёт сразу после оплаты. Показать, что внутри?",
   "feat.ai.yes": "Да, покажите",
+  "feat.ai.proHint": "на тарифе Pro",
   "feat.ai.q": "Сколько стоит набор и как оплатить?",
   "feat.ai.a":
     "Набор — 1 900 ₸. Оплатить можно Kaspi-переводом или картой, файл придёт сразу после оплаты 🙌",
@@ -178,7 +178,7 @@ const kk: Dict = {
     "Каталог, себет және тапсырыс тікелей Telegram, WhatsApp және Instagram-да. Барлық арнаға бір каталог және бір баға.",
   "feat.ai.title": "Direct-тегі ЖИ-кеңесші",
   "feat.ai.text":
-    "Прайсыңыз бен сауалнамаңыз бойынша күні-түні жауап береді, пікірден кейін сатып алушыға директке жазады, күрделі сұрақты дайын өтінішпен менеджерге береді.",
+    "Прайсыңыз бен сауалнамаңыз бойынша күні-түні жауап береді, пікірден кейін сатып алушыға Direct-ке жазады, күрделі сұрақты дайын өтінішпен менеджерге береді.",
   "feat.pay.title": "Kaspi және карта арқылы төлем",
   "feat.pay.text":
     "Kaspi деректемелері мен чекті тексеру, Робокасса және Продамус, кепілақы және алғанда төлеу.",
@@ -257,11 +257,11 @@ const kk: Dict = {
     "Сатып алушы тілді таңдайды, бот сол тілде жауап береді: орыс, қазақ, ағылшын, өзбек.",
   "feat.ai.lblComment": "Посттың астындағы пікір",
   "feat.ai.comment": "Бағасы?",
-  "feat.ai.public": "Толығын Direct-ке жібердік ✉️",
-  "feat.ai.lblDm": "Бірден Direct-ке",
+  "feat.ai.lblDm": "Direct-тегі жауап",
   "feat.ai.dm":
     "Сәлеметсіз бе! Жинақ 1 900 ₸, файл төлемнен кейін бірден келеді. Ішінде не барын көрсетейін бе?",
   "feat.ai.yes": "Иә, көрсетіңіз",
+  "feat.ai.proHint": "Pro тарифінде",
   "feat.ai.q": "Жинақ қанша тұрады, қалай төлеймін?",
   "feat.ai.a":
     "Жинақ — 1 900 ₸. Kaspi аударымымен немесе картамен төлеуге болады, файл төлемнен кейін бірден келеді 🙌",
@@ -391,11 +391,11 @@ const en: Dict = {
     "The customer picks a language and the bot answers in it: Russian, Kazakh, English, Uzbek.",
   "feat.ai.lblComment": "Comment under a post",
   "feat.ai.comment": "Price?",
-  "feat.ai.public": "Sent you the details in Direct ✉️",
-  "feat.ai.lblDm": "Straight to Direct",
+  "feat.ai.lblDm": "Reply in Direct",
   "feat.ai.dm":
     "Hi! The set is 1 900 ₸, and the file arrives right after payment. Want to see what’s inside?",
   "feat.ai.yes": "Yes, show me",
+  "feat.ai.proHint": "on the Pro plan",
   "feat.ai.q": "How much is the set and how do I pay?",
   "feat.ai.a":
     "The set is 1,900 ₸. You can pay by Kaspi transfer or card, and the file arrives right after payment 🙌",
@@ -524,11 +524,11 @@ const uz: Dict = {
     "Xaridor tilni tanlaydi va bot shu tilda javob beradi: rus, qozoq, ingliz, o‘zbek.",
   "feat.ai.lblComment": "Post ostidagi izoh",
   "feat.ai.comment": "Narxi?",
-  "feat.ai.public": "Batafsil ma’lumotni Direct’ga yubordik ✉️",
-  "feat.ai.lblDm": "Darhol Direct’ga",
+  "feat.ai.lblDm": "Direct’dagi javob",
   "feat.ai.dm":
     "Assalomu alaykum! To‘plam 1 900 ₸, fayl to‘lovdan so‘ng darhol keladi. Ichida nima borligini ko‘rsataymi?",
   "feat.ai.yes": "Ha, ko‘rsating",
+  "feat.ai.proHint": "Pro tarifida",
   "feat.ai.q": "To‘plam qancha turadi va qanday to‘layman?",
   "feat.ai.a":
     "To‘plam — 1 900 ₸. Kaspi o‘tkazmasi yoki karta bilan to‘lash mumkin, fayl to‘lovdan keyin darhol keladi 🙌",
