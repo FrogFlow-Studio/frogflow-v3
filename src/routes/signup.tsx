@@ -5,6 +5,7 @@ import { readWebSource, rememberWebSource } from "@/app/storefront/source";
 import { PLATFORM_SOURCE_SLUG, SIGNUP_PAGES } from "@/core/signup/origin";
 import { signupEnabledFn, signupFn } from "@/app/signup/signup.functions";
 import { solveChallenge } from "@/app/signup/challenge-solve";
+import { loadGoogleAds, reportSignupConversion } from "@/app/landing/google-ads";
 import { VERTICAL_KEYS, VERTICALS, type VerticalKey } from "@/core/verticals/registry";
 
 /** Что продавец может выбрать сам: консультант подключается через оператора. */
@@ -54,6 +55,7 @@ function SignupPage() {
   }, [locale]);
   // Пришли на регистрацию сразу по ссылке с метками — тоже запоминаем.
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
+  useEffect(() => loadGoogleAds(), []);
   const {
     run,
     busy,
@@ -77,6 +79,8 @@ function SignupPage() {
         invite: search.invite,
       },
     });
+    // Только после успешного ответа: при ошибке signupFn бросает, и сюда не доходим.
+    await reportSignupConversion();
     await navigate({ to: "/admin" });
   });
   const error = rawError ? new Error(signupErrorText(locale, rawError)) : null;

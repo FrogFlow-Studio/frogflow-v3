@@ -34,6 +34,7 @@ import { jsonLdScript } from "@/core/storefront/seo";
 import { landingJsonLd } from "@/app/landing/structured-data";
 import { rememberWebSource } from "@/app/storefront/source";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
+import { loadGoogleAds } from "@/app/landing/google-ads";
 
 export const Route = createFileRoute("/")({
   headers: publicHeaders,
@@ -116,6 +117,8 @@ function Landing() {
   }, [locale]);
   // utm и ref рекламы запоминаются и уйдут с регистрацией (core/signup/origin).
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
+  // Тег Google Рекламы: запоминает переход по объявлению для конверсии регистрации.
+  useEffect(() => loadGoogleAds(), []);
   const heroCta = useRef<HTMLDivElement>(null);
   const finalRef = useRef<HTMLDivElement>(null);
   const sticky = useStickyCta(heroCta, finalRef);
