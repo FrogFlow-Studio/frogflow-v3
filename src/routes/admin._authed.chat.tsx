@@ -20,6 +20,7 @@ import {
 import { adminT, intlLocale } from "@/app/i18n/admin";
 import { Badge, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { uploadFile } from "@/app/admin/upload-client";
+import { dialogStamp, threadNeedsReload } from "@/core/chat/dialog-stamp";
 import { mergeMessages } from "@/core/chat/merge-messages";
 import { SEARCH_MIN } from "@/core/chat/search";
 import { isIndefinite } from "@/core/consultant/pause";
@@ -228,10 +229,14 @@ function ChatPage() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // Опрос: список — только изменившееся с прошлого раза, переписка — для открытого диалога.
+  // Опрос списка остаётся. Ленту открытого диалога читаем, только если сдвинулось
+  // время последней реплики. Скрытая вкладка не спрашивает; вернулись — сразу сверка.
+  const seenThread = useRef("");
   useEffect(() => {
+    seenThread.current = "";
     let alive = true;
     const tick = async () => {
+      if (document.hidden) return;
       try {
         const r = await chatInboxPollFn({
           data: {
@@ -252,9 +257,12 @@ function ChatPage() {
           if (r.unreadIds) fns.current.applyUnread(r.unreadIds, f);
           if (r.selected) setOpenedItem(r.selected);
         }
-        if (selectedId !== null) {
-          const m = await chatMessagesFn({ data: { telegramId: selectedId } });
-          if (alive) setThread((p) => threadOf(p, selectedId, m));
+        const stamp = dialogStamp(r.selected, selectedId);
+        if (selectedId !== null && threadNeedsReload(seenThread.current, stamp)) {
+          const id = selectedId;
+          const m = await chatMessagesFn({ data: { telegramId: id } });
+          seenThread.current = stamp;
+          if (alive) setThread((p) => threadOf(p, id, m));
         }
         if (alive) setLoadError(null);
       } catch (e) {
@@ -263,9 +271,14 @@ function ChatPage() {
     };
     void tick();
     const t = setInterval(() => void tick(), POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) void tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [selectedId]);
 

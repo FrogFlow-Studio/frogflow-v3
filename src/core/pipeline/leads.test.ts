@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { createLead, listLeads, updateLead } from "./leads";
+import { createLead, leadsStamp, listLeads, updateLead } from "./leads";
 import { leadKey } from "./stages";
 
 const BOT = "00000000-0000-0000-0000-000000000001";
@@ -71,5 +71,15 @@ describe("заявки воронки", () => {
     ]);
     const [saved] = await listLeads(ctx);
     expect(saved).toMatchObject({ note: "заметка", owner: "manager1" });
+  });
+
+  it("метка — время и число заявок, чужие ключи не входят", async () => {
+    const { db, ctx } = setup();
+    expect(await leadsStamp(ctx)).toEqual({ latest: null, count: 0 });
+    const lead = await createLead(ctx, { name: "Анна", contact: "1" }, NOW);
+    const row = db.tables.app_settings!.find((r) => r.key === leadKey(lead.id))!;
+    expect(await leadsStamp(ctx)).toEqual({ latest: row.updated_at, count: 1 });
+    row.updated_at = "2026-12-18T12:00:00.000Z";
+    expect(await leadsStamp(ctx)).toEqual({ latest: "2026-12-18T12:00:00.000Z", count: 1 });
   });
 });

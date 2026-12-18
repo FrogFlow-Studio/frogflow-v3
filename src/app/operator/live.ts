@@ -10,6 +10,11 @@ export function operatorPageIsLive(pathname: string): boolean {
   return ["/operator", "/operator/requests", "/operator/leads"].includes(path);
 }
 
+/** Ящик поддержки: перечитывать, когда сдвинулось последнее открытое обращение, не заявка и не лид. */
+export function supportLiveKey(s: OperatorStamp): string {
+  return `${s.supportOpen ?? ""}:${s.supportLatest ?? ""}`;
+}
+
 export function operatorStampKey(s: OperatorStamp): string {
   return JSON.stringify([
     s.pendingRequests,

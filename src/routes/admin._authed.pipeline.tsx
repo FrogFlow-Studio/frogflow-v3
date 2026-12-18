@@ -2,7 +2,15 @@ import { HelpTip } from "@/app/admin/help-panel";
 import { canEdit } from "@/core/auth/roles";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { createLeadFn, pipelineFn, updateLeadFn } from "@/app/admin/pipeline.functions";
+import {
+  createLeadFn,
+  leadsStampFn,
+  pipelineFn,
+  updateLeadFn,
+} from "@/app/admin/pipeline.functions";
+import { useLiveOrders } from "@/app/admin/live-orders";
+import { useLiveStamp } from "@/app/live-stamp";
+import { rowStampKey } from "@/core/live/row-stamp";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
 import { ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import { formatMoneyUi } from "@/core/money/money";
@@ -29,6 +37,14 @@ function columnSum(cards: BoardCard[]): string {
 function PipelinePage() {
   const { board, team } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
+  const router = useRouter();
+  useLiveOrders();
+  useLiveStamp(
+    () => leadsStampFn(),
+    rowStampKey,
+    () => router.invalidate(),
+    15_000,
+  );
   const t = adminT(shop.locale);
   const canWrite = canEdit(shop.role);
   const [adding, setAdding] = useState(false);

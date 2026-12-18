@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { updateSettingAtomic } from "@/core/settings/settings";
 import { pageAll } from "@/core/db/page";
+import { readRowStamp, type RowStamp } from "@/core/live/row-stamp";
 import {
   LEAD_PREFIX,
   isClosedStage,
@@ -107,4 +108,25 @@ export async function listLeads(ctx: TenantContext): Promise<Lead[]> {
     if (lead && leadKey(lead.id) === row.key) out.push(lead);
   }
   return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+/**
+ * Отпечаток заявок воронки: заказы доски покрывает метка заказов, заявки —
+ * своя, по `updated_at` строки `crm:lead:*` и их числу. Список заявок при
+ * опросе не читается.
+ */
+export async function leadsStamp(ctx: TenantContext): Promise<RowStamp> {
+  return readRowStamp(
+    ctx.db
+      .from("app_settings")
+      .select("updated_at")
+      .like("key", `${LEAD_PREFIX}%`)
+      .order("updated_at", { ascending: false })
+      .limit(1),
+    ctx.db
+      .from("app_settings")
+      .select("key", { count: "exact", head: true })
+      .like("key", `${LEAD_PREFIX}%`),
+    "Заявки: метка",
+  );
 }

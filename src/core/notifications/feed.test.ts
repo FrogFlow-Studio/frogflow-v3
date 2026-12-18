@@ -10,7 +10,15 @@ vi.mock("@/core/db/client.server", () => ({
   tenantDb: () => ({}),
 }));
 
-const { groupFeed, isRead, listNotifications, sortFeed, typesForRole } = await import("./feed");
+const {
+  groupFeed,
+  isRead,
+  listNotifications,
+  notificationStamp,
+  notifyStampKey,
+  sortFeed,
+  typesForRole,
+} = await import("./feed");
 const { patchTenantSettings } = await import("@/core/tenant/resolve.server");
 
 /** Центр уведомлений: события из журналов, чужие не видны, роли и «прочитано». */
@@ -119,7 +127,7 @@ describe("лента уведомлений", () => {
     expect(isRead("2026-10-04T08:30:00Z", undefined)).toBe(false);
   });
 
-  it("длинная история читается постранично: тысяча с лишним событий не теряется в счёте", async () => {
+  it("месяц журнала не читается: в ленте не больше 100 самых свежих", async () => {
     const { ctx, db } = setup();
     db.tables.zernio_logs = Array.from({ length: 1500 }, (_, i) => ({
       id: uid(1000 + i),
@@ -130,9 +138,45 @@ describe("лента уведомлений", () => {
       created_at: "2026-10-04T08:00:00Z",
       payload: { order_id: 1 },
     }));
+    const before = db.queries;
     const feed = await listNotifications(ctx, { role: "accountant", now: NOW });
-    expect(feed.total).toBe(1500);
+    // Одно чтение событий и одно — заказов показанных строк, без страниц по 1000.
+    expect(db.queries - before).toBeLessThanOrEqual(3);
     expect(feed.items).toHaveLength(100);
+    expect(feed.total).toBe(100);
+    // Одинаковое время: самые большие id (свежие в порядке журнала).
+    expect(feed.items[0]!.id).toBe(`e:${uid(2499)}`);
+  });
+
+  it("метка — последнее событие и отзыв; чужой магазин её не двигает", async () => {
+    const { ctx, db } = setup();
+    const owner = notifyStampKey(await notificationStamp(ctx, { reviews: true }));
+    const accountant = notifyStampKey(await notificationStamp(ctx, { reviews: false }));
+    expect(owner).toContain("2026-10-04T09:50:00Z");
+    expect(owner).toContain(uid(50));
+    expect(accountant).not.toContain(uid(50));
+    db.tables.zernio_logs!.push({
+      id: uid(80),
+      bot_id: OTHER,
+      event_id: "foreign",
+      event_type: "order.placed",
+      status: "event",
+      created_at: "2026-10-04T12:00:00Z",
+      payload: { order_id: 2 },
+    });
+    expect(notifyStampKey(await notificationStamp(ctx, { reviews: true }))).toBe(owner);
+    db.tables.product_reviews!.push({
+      id: uid(81),
+      bot_id: ME,
+      product_id: uid(60),
+      telegram_id: 1,
+      rating: 5,
+      comment: "ещё",
+      created_at: "2026-10-04T11:00:00Z",
+    });
+    expect(notifyStampKey(await notificationStamp(ctx, { reviews: true }))).not.toBe(owner);
+    // Бухгалтер отзывы не видит: новый отзыв его метку не меняет.
+    expect(notifyStampKey(await notificationStamp(ctx, { reviews: false }))).toBe(accountant);
   });
 
   it("порядок: свежие первыми, одинаковое время — по id", () => {

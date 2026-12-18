@@ -44,8 +44,8 @@ export async function navBadges(
   ] = await Promise.all([
     // Работы учеников на проверке (модуль «Курсы») — бейдж «Домашние задания».
     ctx.tenant.modules.courses && !accountant
-      ? import("@/core/courses/homework.server")
-          .then(async (m) => m.waitingCount(await m.listHomework(ctx)))
+      ? import("@/core/courses/homework-badge")
+          .then((m) => m.waitingHomeworkCount(ctx))
           .catch(() => {
             waitingFailed.push("homework");
             return 0;

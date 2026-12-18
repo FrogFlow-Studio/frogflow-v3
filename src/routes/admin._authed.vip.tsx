@@ -8,11 +8,14 @@ import {
   disconnectVipBotFn,
   runVipCronFn,
   saveVipTariffFn,
+  vipPendingStampFn,
   vipProofUrlFn,
   vipStateFn,
   vipSubscriptionActionFn,
 } from "@/app/admin/vip.functions";
 import { adminT, intlLocale, type AdminKey, type AdminT } from "@/app/i18n/admin";
+import { useLiveStamp } from "@/app/live-stamp";
+import { rowStampKey } from "@/core/live/row-stamp";
 import { Badge, Card, Empty, ErrorBox, Field, PageTitle, Switch, useAction } from "@/app/ui";
 import { HelpTip } from "@/app/admin/help-panel";
 import { imagePath } from "@/core/catalog/image-url";
@@ -45,6 +48,14 @@ const fmt = (iso: string | null, locale: string) =>
 function VipPage() {
   const state = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
+  const router = useRouter();
+  // Список «ждёт оплаты» и чек. Формы тарифа и настроек — defaultValue и свой state, перечит их не стирает.
+  useLiveStamp(
+    () => vipPendingStampFn(),
+    rowStampKey,
+    () => router.invalidate(),
+    15_000,
+  );
   const t = adminT(shop.locale);
   return (
     <>

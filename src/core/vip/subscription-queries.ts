@@ -1,5 +1,6 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { pageAll } from "@/core/db/page";
+import { readRowStamp, type RowStamp } from "@/core/live/row-stamp";
 import { serverFailure } from "@/lib/server-failure";
 import { type SubscriptionWithTariff } from "./vip-model";
 
@@ -91,4 +92,25 @@ export async function listSubscriptions(
       error: { message: string } | null;
     }>;
   }, "VIP: список подписок");
+}
+
+/**
+ * Отпечаток подписок «ждёт оплаты»: чек и новая заявка двигают `updated_at`
+ * (триггер `trg_vip_subscriptions_touch`), подтверждение уводит строку из
+ * этого статуса и меняет число. Оплату эта метка не записывает.
+ */
+export async function vipPendingStamp(ctx: TenantContext): Promise<RowStamp> {
+  return readRowStamp(
+    ctx.db
+      .from("vip_subscriptions")
+      .select("updated_at")
+      .eq("status", "pending_payment")
+      .order("updated_at", { ascending: false })
+      .limit(1),
+    ctx.db
+      .from("vip_subscriptions")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending_payment"),
+    "VIP: ждёт оплаты",
+  );
 }

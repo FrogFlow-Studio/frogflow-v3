@@ -4,7 +4,7 @@ import { fakeDb } from "../../../tests/fake-db";
 const db = fakeDb();
 vi.mock("@/core/db/client.server", () => ({ serviceDb: () => db }));
 const { operatorStamp } = await import("./live.server");
-const { operatorPageIsLive, operatorStampKey } = await import("./live");
+const { operatorPageIsLive, operatorStampKey, supportLiveKey } = await import("./live");
 
 describe("живые входящие оператора", () => {
   it("число и время последней заявки, лида и открытого обращения", async () => {
@@ -48,5 +48,21 @@ describe("живые входящие оператора", () => {
       expect(operatorPageIsLive(p)).toBe(true);
     for (const p of ["/operator/clients/abc", "/operator/support", "/operator/leads/x"])
       expect(operatorPageIsLive(p)).toBe(false);
+  });
+
+  it("ящик поддержки смотрит только на обращения, не на заявку и лид", () => {
+    const s = {
+      pendingRequests: 1,
+      requestsLatest: "2026-12-18T10:00:00.000Z",
+      leads: 2,
+      leadsLatest: "2026-12-18T08:00:00.000Z",
+      supportOpen: 1,
+      supportLatest: "2026-12-18T07:00:00.000Z",
+    };
+    const key = supportLiveKey(s);
+    expect(supportLiveKey({ ...s, leadsLatest: "2026-12-18T13:00:00.000Z", leads: 3 })).toBe(key);
+    expect(supportLiveKey({ ...s, requestsLatest: "2026-12-18T14:00:00.000Z" })).toBe(key);
+    expect(supportLiveKey({ ...s, supportLatest: "2026-12-18T07:00:01.000Z" })).not.toBe(key);
+    expect(supportLiveKey({ ...s, supportOpen: 0, supportLatest: null })).not.toBe(key);
   });
 });

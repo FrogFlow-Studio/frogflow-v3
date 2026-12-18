@@ -1,5 +1,5 @@
-import { eachPage, pageAll } from "@/core/db/page";
 import { inChunks } from "@/lib/in-chunks";
+import { serverFailure } from "@/lib/server-failure";
 import { dayKey } from "@/core/analytics/pure";
 import type { Json } from "@/core/db-types";
 import type { AdminRole } from "@/core/auth/roles";
@@ -33,7 +33,11 @@ export type NotifyItem = {
   read: boolean;
 };
 
-/** Окно ленты: события за последние 30 дней; в ответе — не больше `FEED_SHOWN` свежих. */
+/**
+ * Окно ленты: события не старше 30 дней. Из каждого источника (события заказов
+ * и отзывы) читается не больше `FEED_SHOWN` самых свежих строк — месяц журнала
+ * ради сотни на экране не вычитывается. В ответе — не больше `FEED_SHOWN`.
+ */
 export const FEED_DAYS = 30;
 export const FEED_SHOWN = 100;
 
@@ -41,6 +45,9 @@ export const FEED_SHOWN = 100;
 export function typesForRole(role: AdminRole | undefined): NotifyType[] {
   return role === "accountant" ? ["order", "receipt", "refund"] : [...NOTIFY_TYPES];
 }
+
+/** События журнала, из которых собирается лента. Набор фиксированный, в `.in` целиком. */
+const NOTIFY_EVENTS = ["order.placed", "order.proof", "order.refund"] as const;
 
 const EVENT_TYPES: Record<string, NotifyType> = {
   "order.placed": "order",
@@ -80,6 +87,15 @@ export function groupFeed<T extends { at: string }>(
   };
 }
 
+async function take<T>(
+  q: PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  what: string,
+): Promise<T[]> {
+  const { data, error } = await q;
+  if (error) throw serverFailure(`${what}: ${error.message}`);
+  return data ?? [];
+}
+
 export async function listNotifications(
   ctx: TenantContext,
   opts: { role: AdminRole | undefined; readAt?: string; now?: Date },
@@ -89,58 +105,54 @@ export async function listNotifications(
   const allowed = new Set(typesForRole(opts.role));
   const raws: Raw[] = [];
 
-  const kinds = Object.entries(EVENT_TYPES)
-    .filter(([, type]) => allowed.has(type))
-    .map(([k]) => k);
-  if (kinds.length) {
-    await eachPage<{ id: string; created_at: string; event_type: string; payload: Json | null }>(
-      (from, to) =>
-        ctx.db
-          .from("zernio_logs")
-          .select("id, created_at, event_type, payload")
-          .eq("bot_id", ctx.tenant.id)
-          .eq("status", ORDER_EVENT_STATUS)
-          .in("event_type", kinds)
-          .gte("created_at", since)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, to),
-      "Уведомления: события заказов",
-      (rows) => {
-        for (const r of rows) {
-          const p = obj(r.payload);
-          const orderId = num(p.order_id);
-          const type = EVENT_TYPES[r.event_type]!;
-          raws.push({
-            id: `e:${r.id}`,
-            type,
-            at: r.created_at,
-            orderId,
-            amount: type === "refund" ? num(p.amount) : null,
-            currency: typeof p.currency === "string" ? p.currency : null,
-            rating: null,
-            comment: null,
-          });
-        }
-      },
-    );
+  const rows = await take<{
+    id: string;
+    created_at: string;
+    event_type: string;
+    payload: Json | null;
+  }>(
+    ctx.db
+      .from("zernio_logs")
+      .select("id, created_at, event_type, payload")
+      .eq("bot_id", ctx.tenant.id)
+      .eq("status", ORDER_EVENT_STATUS)
+      .in("event_type", NOTIFY_EVENTS)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(FEED_SHOWN),
+    "Уведомления: события заказов",
+  );
+  for (const r of rows) {
+    const p = obj(r.payload);
+    const orderId = num(p.order_id);
+    const type = EVENT_TYPES[r.event_type]!;
+    raws.push({
+      id: `e:${r.id}`,
+      type,
+      at: r.created_at,
+      orderId,
+      amount: type === "refund" ? num(p.amount) : null,
+      currency: typeof p.currency === "string" ? p.currency : null,
+      rating: null,
+      comment: null,
+    });
   }
   if (allowed.has("review")) {
-    const reviews = await pageAll<{
+    const reviews = await take<{
       id: string;
       created_at: string;
       rating: number;
       comment: string | null;
     }>(
-      (from, to) =>
-        ctx.db
-          .from("product_reviews")
-          .select("id, created_at, rating, comment")
-          .eq("bot_id", ctx.tenant.id)
-          .gte("created_at", since)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, to),
+      ctx.db
+        .from("product_reviews")
+        .select("id, created_at, rating, comment")
+        .eq("bot_id", ctx.tenant.id)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(FEED_SHOWN),
       "Уведомления: отзывы",
     );
     for (const r of reviews)
@@ -199,4 +211,56 @@ export async function listNotifications(
     });
   }
   return { items, total: sorted.length, unread: items.filter((i) => !i.read).length };
+}
+
+/**
+ * Метка ленты: последнее событие заказа и последний отзыв. Страница спрашивает
+ * её часто и перечитывает ленту, только когда метка сменилась. Бухгалтер
+ * отзывы не видит — их время в метку не входит.
+ */
+export type NotifyStamp = {
+  eventAt: string | null;
+  eventId: string | null;
+  reviewAt: string | null;
+  reviewId: string | null;
+};
+
+export function notifyStampKey(s: NotifyStamp): string {
+  return [s.eventAt, s.eventId, s.reviewAt, s.reviewId].map((x) => x ?? "").join("|");
+}
+
+export async function notificationStamp(
+  ctx: TenantContext,
+  opts: { reviews: boolean },
+): Promise<NotifyStamp> {
+  const events = await take<{ id: string; created_at: string }>(
+    ctx.db
+      .from("zernio_logs")
+      .select("id, created_at")
+      .eq("bot_id", ctx.tenant.id)
+      .eq("status", ORDER_EVENT_STATUS)
+      .in("event_type", NOTIFY_EVENTS)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1),
+    "Уведомления: метка событий",
+  );
+  const reviews = opts.reviews
+    ? await take<{ id: string; created_at: string }>(
+        ctx.db
+          .from("product_reviews")
+          .select("id, created_at")
+          .eq("bot_id", ctx.tenant.id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(1),
+        "Уведомления: метка отзывов",
+      )
+    : [];
+  return {
+    eventAt: events[0]?.created_at ?? null,
+    eventId: events[0]?.id ?? null,
+    reviewAt: reviews[0]?.created_at ?? null,
+    reviewId: reviews[0]?.id ?? null,
+  };
 }

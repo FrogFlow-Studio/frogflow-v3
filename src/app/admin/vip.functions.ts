@@ -90,6 +90,13 @@ export const vipStateFn = createServerFn({ method: "GET" }).handler(async () => 
   };
 });
 
+/** Метка подписок «ждёт оплаты». Подтверждение оплаты не пишет — только говорит, что список устарел. */
+export const vipPendingStampFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await vip();
+  const { vipPendingStamp } = await import("@/core/vip/subscription-queries");
+  return vipPendingStamp(ctx);
+});
+
 export const connectVipBotFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

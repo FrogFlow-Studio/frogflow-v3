@@ -160,6 +160,30 @@ export const setAdminLocaleFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Живой кусок обзора: последние заказы и сколько чеков ждёт продавца.
+ * Выручка и «Рост» сюда не входят — их не пересчитывают на каждый заказ.
+ */
+export const dashboardLiveFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { ctx, accountant } = await finance();
+  const sells = await sellsOrAsBefore(ctx, "обзор: заказы");
+  if (!sells) return { recent: [], awaiting: 0 };
+  const { listOrdersForAdmin } = await import("@/core/orders/admin");
+  const [recent, waiting] = await Promise.all([
+    listOrdersForAdmin(ctx, { limit: 5 }),
+    ctx.db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "awaiting_confirmation"),
+  ]);
+  if (waiting.error) throw serverFailure(`Админка: ${waiting.error.message}`);
+  const { redactOrders } = await import("@/core/orders/redact");
+  return {
+    recent: accountant ? redactOrders(recent) : recent,
+    awaiting: waiting.count ?? 0,
+  };
+});
+
 export const dashboardFn = createServerFn({ method: "GET" }).handler(async () => {
   const { ctx, accountant } = await finance();
   const { orderCounts, revenue, listOrdersForAdmin } = await import("@/core/orders/admin");

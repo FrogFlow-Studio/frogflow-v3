@@ -9,10 +9,13 @@ import {
   clearPublicReplyFn,
   replyToReviewFn,
   reviewsFn,
+  reviewsStampFn,
   setReviewAskDaysFn,
   setReviewStatusFn,
 } from "@/app/admin/reviews.functions";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
+import { useLiveStamp } from "@/app/live-stamp";
+import { rowStampKey } from "@/core/live/row-stamp";
 import { Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { REVIEW_REPLY_MAX, type AdminReview } from "@/core/reviews/admin";
 
@@ -54,6 +57,12 @@ function ReviewsPage() {
   const navigate = useNavigate();
   const canWrite = canEdit(shop.role);
   const router = useRouter();
+  useLiveStamp(
+    () => reviewsStampFn(),
+    rowStampKey,
+    () => router.invalidate(),
+    15_000,
+  );
   const [legacyDone, setLegacyDone] = useState<{ approved: number; remaining: number } | null>(
     null,
   );

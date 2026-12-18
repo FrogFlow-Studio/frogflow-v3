@@ -77,6 +77,10 @@ const ALLOWED: Record<string, string[]> = {
   "src/core/retention/retention.ts": Array<string>(15).fill(
     "уборка пачками BATCH: остальное в следующий запуск",
   ),
+  "src/core/notifications/feed.ts": [
+    `${SHOWN} (колокольчик: свежая страница событий, не больше FEED_SHOWN)`,
+    `${SHOWN} (колокольчик: свежая страница отзывов, не больше FEED_SHOWN)`,
+  ],
   "src/core/orders/admin.ts": [
     `${SHOWN} (заказы в админке, есть фильтр и поиск)`,
     `${SHOWN} (покупатели в админке, есть поиск)`,
