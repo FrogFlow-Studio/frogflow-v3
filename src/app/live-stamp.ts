@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 /**
@@ -56,4 +57,18 @@ export function useLiveStamp<T>(
 /** Первый ответ только запоминается; дальше — любое отличие. */
 export function stampChanged(prev: string | null, next: string): boolean {
   return prev !== null && prev !== next;
+}
+
+/**
+ * Перечитать страницу раз в `intervalMs`, пока вкладка видна: для страниц без
+ * своей метки (табло здоровья, покупатели, продления), где минута не срочно.
+ */
+export function useTimedRefresh(intervalMs = 60_000): void {
+  const router = useRouter();
+  useLiveStamp(
+    async () => Math.floor(Date.now() / intervalMs),
+    String,
+    () => router.invalidate(),
+    intervalMs,
+  );
 }

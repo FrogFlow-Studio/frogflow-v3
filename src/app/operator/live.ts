@@ -48,13 +48,4 @@ export function useLiveOperator(
   return pending;
 }
 
-/** Табло здоровья: перечитать раз в минуту, пока вкладка видна. */
-export function useTimedRefresh(intervalMs = 60_000): void {
-  const router = useRouter();
-  useLiveStamp(
-    async () => Math.floor(Date.now() / intervalMs),
-    String,
-    () => router.invalidate(),
-    intervalMs,
-  );
-}
+export { useTimedRefresh } from "@/app/live-stamp";

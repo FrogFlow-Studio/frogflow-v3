@@ -7,6 +7,7 @@ import { blockedListFn, customersFn, setBlockedFn } from "@/app/admin/customers.
 import { adminT, intlLocale } from "@/app/i18n/admin";
 import { CustomerSegments } from "@/app/admin/customer-segments";
 import { EmptyState } from "@/app/ui/states";
+import { useTimedRefresh } from "@/app/live-stamp";
 import { Badge, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 
 export const Route = createFileRoute("/admin/_authed/customers")({
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/admin/_authed/customers")({
 
 function CustomersPage() {
   const { rows, blocked } = Route.useLoaderData();
+  useTimedRefresh();
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
   const { q } = Route.useSearch();
