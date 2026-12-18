@@ -28,15 +28,15 @@ const INPUT: V2PromptInput = {
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /**
- * Отпечаток подсказки v2.26 (v2.25 + срез BOVI 28.10: другие страны, поставщики,
- * обещания без передачи, каталог, ориентир доставки из базы знаний; тот же INPUT).
+ * Отпечаток подсказки v2.27 (v2.26 + разбор переписки BOVI 18.12: цены в
+ * примерах, без вопроса после «спасибо», «нет в выгрузке» — менеджеру; тот же INPUT).
  */
-const BOVI_PROMPT_SHA = "babdf7eb6829ed291a7f58777db508c142a01c49ccc0e686324874d0e9119695";
+const BOVI_PROMPT_SHA = "061a17e4a768ac05448ae16ab327493500babfff98ad2120fbdf50a7d3a9116e";
 
 describe("образ консультанта по прайсу", () => {
   it("без настройки — подсказка BOVI слово в слово прежняя", () => {
     const prompt = buildV2SystemPrompt(INPUT);
-    expect(prompt.length).toBe(16255);
+    expect(prompt.length).toBe(17040);
     expect(sha(prompt)).toBe(BOVI_PROMPT_SHA);
     expect(prompt).not.toContain(SELLER_TEXT_OPEN);
     // BOVI 10.10 23:49, indirenokars: на «в каком цвете?» — цвета без цены.
@@ -60,6 +60,16 @@ describe("образ консультанта по прайсу", () => {
     expect(prompt).not.toContain("сумму доставки не называйте.");
   });
 
+  it("BOVI 18.12, разбор переписки: цена до вопроса, прощание без вопроса, ненайденное — менеджеру", () => {
+    const prompt = buildV2SystemPrompt(INPUT);
+    // 103 из 267 диалогов оборвались на вопросе бота; «50х100 и 70х140. Какой цвет?» — без цен.
+    expect(prompt).toContain("«50х100 — от 16 000 ₸, 70х140 — от 30 000 ₸. Какой цвет нужен?»");
+    expect(prompt).toContain("одна короткая фраза без вопроса");
+    // 34 ответа «нет в наличии»: выгрузка 1С неполная, бот предлагал похожее.
+    expect(prompt).toContain("Уточню наличие у менеджера, она напишет вам здесь");
+    expect(prompt).not.toContain("«Нет» — только если и так не нашлось.");
+  });
+
   it("BOVI 16.10: слово «евро» о размере не пишется, это 200х220", () => {
     expect(buildV2SystemPrompt(INPUT)).toContain(
       "Слова «евро» о размере не пишите: у магазина такого названия нет",
@@ -71,7 +81,7 @@ describe("образ консультанта по прайсу", () => {
     expect(off).not.toContain("ВИРТУАЛЬНЫЙ КОНСУЛЬТАНТ");
     const on = buildV2SystemPrompt({ ...INPUT, virtualIntro: { open: 10, close: 20 } });
     expect(on).toContain("ВИРТУАЛЬНЫЙ КОНСУЛЬТАНТ");
-    expect(on).toContain("Я виртуальный консультант BOVI");
+    expect(on).toContain("это виртуальный консультант BOVI");
     expect(on).toContain("вам ответят в рабочее время, с 10:00 до 20:00");
     expect(on).toContain("handoff_to_manager (human)");
     // Без галочки подсказка прежняя: раздел только добавляется.
@@ -81,7 +91,7 @@ describe("образ консультанта по прайсу", () => {
       persona: { brand: "Хлопок", about: "", tone: "", specialities: "" },
       virtualIntro: { open: 9, close: 18 },
     });
-    expect(own).toContain("Я виртуальный консультант Хлопок");
+    expect(own).toContain("это виртуальный консультант Хлопок");
     expect(own).toContain("с 09:00 до 18:00");
   });
 
