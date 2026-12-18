@@ -1,6 +1,9 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { WorkspaceTool } from "@/app/operator/workspace";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { supportLiveKey } from "@/app/operator/live";
+import { operatorStampFn } from "@/app/operator/platform.functions";
+import { useLiveStamp } from "@/app/live-stamp";
 import { z } from "zod";
 import {
   supportConversationFn,
@@ -57,12 +60,13 @@ function SupportInbox() {
   const { bot, status: statusFilter, label: labelFilter } = Route.useSearch();
   const router = useRouter();
   const [text, setText] = useState("");
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") void router.invalidate();
-    }, 30_000);
-    return () => clearInterval(id);
-  }, [router]);
+  // Черновик ответа лежит в state и от перечита не стирается. Скрытая вкладка не спрашивает.
+  useLiveStamp(
+    () => operatorStampFn(),
+    supportLiveKey,
+    () => router.invalidate(),
+    30_000,
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const reply = useAction(async () => {
     if (!bot) return;

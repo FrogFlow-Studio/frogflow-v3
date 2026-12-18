@@ -2,6 +2,7 @@ import { serverFailure } from "@/lib/server-failure";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { imagePath } from "@/core/catalog/image-url";
 import { eachPage } from "@/core/db/page";
+import { readRowStamp, type RowStamp } from "@/core/live/row-stamp";
 import { isReviewPhotoPath, REVIEW_REPLY_MAX, type ReviewStatus } from "./photos";
 
 /**
@@ -272,3 +273,20 @@ export function reviewStats(reviews: readonly { rating: number }[]): {
 }
 
 export { REVIEW_REPLY_MAX };
+
+/**
+ * Отпечаток отзывов: время последней правки (триггер `trg_product_reviews_touch`
+ * двигает его и на новую оценку, и на ответ) и число строк. Список при опросе
+ * не читается.
+ */
+export async function reviewsStamp(ctx: TenantContext): Promise<RowStamp> {
+  return readRowStamp(
+    ctx.db
+      .from("product_reviews")
+      .select("updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(1),
+    ctx.db.from("product_reviews").select("id", { count: "exact", head: true }),
+    "Отзывы: метка",
+  );
+}

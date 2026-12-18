@@ -35,6 +35,13 @@ export const reviewsFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Метка отзывов: новый отзыв с витрины и правка двигают `updated_at`. Список не читается. */
+export const reviewsStampFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await (await import("@/app/auth/guards.server")).requireAdminModule("review_request");
+  const { reviewsStamp } = await import("@/core/reviews/admin");
+  return reviewsStamp(ctx);
+});
+
 /** Через сколько дней после выдачи просить оценку (core/reviews/ask). */
 export const setReviewAskDaysFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ days: z.number().int().min(1).max(30) }).parse(d))

@@ -17,6 +17,13 @@ export const pipelineFn = createServerFn({ method: "GET" }).handler(async () => 
   return { board: await pipelineBoard(ctx), team: teamLogins(ctx.tenant) };
 });
 
+/** Метка заявок воронки. Колонки заказов сидят на метке заказов отдельно. */
+export const leadsStampFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await (await guards()).requireAdminModule("crm_pipeline");
+  const { leadsStamp } = await import("@/core/pipeline/leads");
+  return leadsStamp(ctx);
+});
+
 export const createLeadFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

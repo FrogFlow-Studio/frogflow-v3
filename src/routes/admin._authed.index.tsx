@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   applyNicheTemplateFn,
   dashboardFn,
+  dashboardLiveFn,
   hideSetupFn,
   skipSetupStepFn,
   removeStarterFn,
@@ -21,7 +22,9 @@ import { TIER_TITLES } from "@/core/plans/registry";
 import type { LimitNotice } from "@/core/plans/tenant";
 import { launchDone, type LaunchStepKey } from "@/core/courses/launch";
 import { MovedWelcome } from "@/app/admin/moved-welcome";
-import { useLiveOrders } from "@/app/admin/live-orders";
+import { ordersStampFn } from "@/app/admin/orders.functions";
+import { stampKey } from "@/core/orders/live";
+import { useLiveStamp, useTimedRefresh } from "@/app/live-stamp";
 import { waitingTiles } from "@/app/admin/waiting";
 import { WaitingCard } from "@/app/admin/waiting-card";
 import { PaceCard } from "@/app/admin/pace-card";
@@ -150,8 +153,29 @@ function Print3dOverview({
   );
 }
 
+/** Выручка и «Рост» обновляются редко: на каждый заказ их не пересчитываем. */
+const OVERVIEW_SLOW_MS = 5 * 60_000;
+
 function ShopDashboard({ d }: { d: ShopDashboardData }) {
-  useLiveOrders();
+  const [live, setLive] = useState<{
+    recent: ShopDashboardData["recent"];
+    awaiting: number;
+  } | null>(null);
+  // Свежий загрузчик (заход на страницу или редкий перечит) новее живых заказов.
+  useEffect(() => setLive(null), [d]);
+  useLiveStamp(
+    () => ordersStampFn(),
+    stampKey,
+    async () => {
+      if (!d.sells) return;
+      const next = await dashboardLiveFn();
+      setLive({ recent: next.recent, awaiting: next.awaiting });
+    },
+    10_000,
+  );
+  useTimedRefresh(OVERVIEW_SLOW_MS);
+  const recent = live?.recent ?? d.recent;
+  const awaiting = live?.awaiting ?? d.counts.awaiting_confirmation ?? 0;
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
   const loc = intlLocale(shop.locale);
@@ -205,10 +229,7 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
           {/* Рабочее место консультанта само показывает задачи и диалоги: магазинные «Ждёт вас»,
               «Что сделать сегодня» и «Покупателей» на нём лишние. */}
           {!d.workspace && (
-            <WaitingCard
-              tiles={waitingTiles(buildAdminNav(shop), shop, d.counts.awaiting_confirmation ?? 0)}
-              t={t}
-            />
+            <WaitingCard tiles={waitingTiles(buildAdminNav(shop), shop, awaiting)} t={t} />
           )}
           {/* Сначала дела, потом цифры: «Что сделать сегодня» — сразу под «Ждёт вас». */}
           {shop.role !== "accountant" && !d.workspace && (
@@ -414,7 +435,7 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
                   </Link>
                 }
               >
-                {d.recent.length === 0 ? (
+                {recent.length === 0 ? (
                   <Empty>{t("overview.noOrders")}</Empty>
                 ) : (
                   <div className="overflow-x-auto">
@@ -429,7 +450,7 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {d.recent.map((o) => (
+                        {recent.map((o) => (
                           <tr key={o.id}>
                             <td>
                               <Link

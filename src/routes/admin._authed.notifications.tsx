@@ -1,11 +1,17 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { markNotificationsReadFn, notificationsFn } from "@/app/admin/notifications.functions";
+import {
+  markNotificationsReadFn,
+  notificationsFn,
+  notificationsStampFn,
+} from "@/app/admin/notifications.functions";
+import { useLiveStamp } from "@/app/live-stamp";
 import { adminT, intlLocale, type AdminKey, type AdminT } from "@/app/i18n/admin";
 import { Badge, Empty, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { formatMoneyUi } from "@/core/money/money";
 import {
   groupFeed,
+  notifyStampKey,
   NOTIFY_TYPES,
   type NotifyItem,
   type NotifyType,
@@ -79,6 +85,13 @@ function NotificationsPage() {
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
   const router = useRouter();
+  // Новый чек появляется без перезагрузки: лента читается, только когда метка сменилась.
+  useLiveStamp(
+    () => notificationsStampFn(),
+    notifyStampKey,
+    () => router.invalidate(),
+    15_000,
+  );
   const [filter, setFilter] = useState<NotifyType | "all">("all");
   const markRead = useAction(async () => {
     await markNotificationsReadFn();

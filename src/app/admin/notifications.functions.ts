@@ -16,6 +16,13 @@ export const notificationsFn = createServerFn({ method: "GET" }).handler(async (
   return { ...feed, timezone: ctx.timezone };
 });
 
+/** Метка ленты: последнее событие и отзыв. Лента читается, только когда метка сменилась. */
+export const notificationsStampFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { ctx, accountant } = await finance();
+  const { notificationStamp } = await import("@/core/notifications/feed");
+  return notificationStamp(ctx, { reviews: !accountant });
+});
+
 /** «Отметить всё прочитанным»: время в `settings.notify_read` по логину, только вперёд. */
 export const markNotificationsReadFn = createServerFn({ method: "POST" }).handler(async () => {
   const { ctx } = await finance();

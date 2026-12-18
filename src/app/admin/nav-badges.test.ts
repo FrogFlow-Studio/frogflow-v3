@@ -8,9 +8,8 @@ const calls = vi.hoisted(() => ({
     calls.fail.has(name) ? Promise.reject(new Error(name)) : Promise.resolve(n),
 }));
 
-vi.mock("@/core/courses/homework.server", () => ({
-  listHomework: () => calls.count("homework", 0),
-  waitingCount: () => 3,
+vi.mock("@/core/courses/homework-badge", () => ({
+  waitingHomeworkCount: () => calls.count("homework", 3),
 }));
 vi.mock("@/core/consultant/tasks-badge", () => ({ openTasksCount: () => calls.count("tasks", 4) }));
 vi.mock("@/core/consultant/pricelist/media-catalog.server", () => ({

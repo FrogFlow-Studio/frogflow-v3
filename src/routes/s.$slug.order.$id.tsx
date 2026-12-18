@@ -20,6 +20,7 @@ import { ErrorBox, useAction } from "@/app/ui";
 import type { StorefrontKey } from "@/app/i18n/storefront";
 import { rememberOrderToken, savedOrderToken } from "@/app/storefront/order-token";
 import { ORDER_PAGE_HEADERS } from "@/app/storefront/order-page-headers";
+import { ORDER_PAGE_POLL_MS, orderStatusWaits } from "@/core/storefront/order-page-live";
 import { StorePageMissing } from "@/app/storefront/missing";
 
 export const Route = createFileRoute("/s/$slug/order/$id")({
@@ -85,6 +86,31 @@ function OrderPage() {
       .catch(setLoadError);
   }, [slug, id, token]);
   useEffect(load, [load]);
+  // Пока чек на проверке или шлюз не подтвердил оплату, страница сама перечитывает
+  // уже записанный статус. Скрытая вкладка не спрашивает. «Оплачено» здесь не пишется.
+  const waiting = view ? orderStatusWaits(view.status) : false;
+  useEffect(() => {
+    if (!waiting || !token) return;
+    let alive = true;
+    const tick = () => {
+      if (document.hidden) return;
+      webOrderFn({ data: { slug, id: Number(id), t: token } })
+        .then((next) => {
+          if (alive) setView(next);
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(tick, ORDER_PAGE_POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [waiting, token, slug, id]);
   const proof = useAction(async (file: File) => {
     const r = await webProofFn({
       data: { ...ref, mime: file.type || "application/octet-stream", data: await toBase64(file) },
