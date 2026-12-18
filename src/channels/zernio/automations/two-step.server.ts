@@ -76,8 +76,12 @@ export async function sendSecondStep(
   const { data: known, error: knownErr } = await ctx.db
     .from("bot_users")
     .select("zernio_conversation_id")
+    // bot_id явно: поиск идёт по индексу (bot_id, platform), а не по триграммам
+    // имён всех магазинов (до 0,7 с). Имя — без подстановок: «_» в имени
+    // Instagram иначе совпадает с любой буквой, и находится чужой покупатель.
+    .eq("bot_id", ctx.tenant.id)
     .eq("platform", "instagram")
-    .ilike("username", p.username)
+    .ilike("username", p.username.replace(/[\\%_]/g, "\\$&"))
     .maybeSingle();
   if (knownErr) console.error(`[zernio] переписка покупателя не прочитана: ${knownErr.message}`);
   let ok = false;

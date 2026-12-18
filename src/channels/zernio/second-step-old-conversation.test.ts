@@ -20,7 +20,7 @@ const BUTTONS = [
   { type: "postback", title: "Купить", payload: "PROD:p-1" },
 ];
 
-function setup(first: SendResult) {
+function setup(first: SendResult, author = "anya") {
   const db = fakeDb({ unique: { zernio_logs: [["bot_id", "event_id"]] } });
   db.tables.app_settings = [
     {
@@ -72,7 +72,7 @@ function setup(first: SendResult) {
       ctx,
       {
         account: { id: "acc-1" },
-        comment: { id: "c-1", text: "Хочу", author: { id: "u-1", username: "anya" } },
+        comment: { id: "c-1", text: "Хочу", author: { id: "u-1", username: author } },
       },
       api,
       { delayMs: 0 },
@@ -158,5 +158,47 @@ describe("второе сообщение текстом — на языке м�
     expect(secondStepFailureText({ status: 403 }, "failed")).toBe(
       "Instagram не принял сообщение в старой переписке ни с кнопками, ни текстом (HTTP 403). Второе сообщение с кнопками уйдёт, как только покупатель ответит в Direct.",
     );
+  });
+});
+
+describe("покупатель по имени из комментария", () => {
+  const convs = (t: ReturnType<typeof setup>) => vi.mocked(t.api.inbox).mock.calls.map((c) => c[0]);
+
+  it("«_» в имени — не подстановка: второе не уходит другому покупателю", async () => {
+    const t = setup({ ok: true }, "an_a");
+    // «an_a» как шаблон совпал бы с «anxa».
+    t.db.tables.bot_users = [
+      {
+        bot_id: BOT,
+        platform: "instagram",
+        username: "anxa",
+        zernio_conversation_id: "conv-other",
+      },
+    ];
+    expect((await t.comment()).note).toBe("в очередь pending @an_a");
+    expect(convs(t)).not.toContain("conv-other");
+  });
+
+  it("тот же ник в другом магазине — не этот покупатель", async () => {
+    const t = setup({ ok: true }, "an_a");
+    t.db.tables.bot_users = [
+      {
+        bot_id: "33333333-3333-3333-3333-333333333333",
+        platform: "instagram",
+        username: "an_a",
+        zernio_conversation_id: "conv-foreign",
+      },
+    ];
+    expect((await t.comment()).note).toBe("в очередь pending @an_a");
+    expect(convs(t)).not.toContain("conv-foreign");
+  });
+
+  it("то же имя другим регистром — тот же покупатель", async () => {
+    const t = setup({ ok: true }, "An_A");
+    t.db.tables.bot_users = [
+      { bot_id: BOT, platform: "instagram", username: "an_a", zernio_conversation_id: "conv-1" },
+    ];
+    await t.comment();
+    expect(convs(t)).toContain("conv-1");
   });
 });
