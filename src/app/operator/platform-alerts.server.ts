@@ -5,6 +5,8 @@ import {
   inboundProbe,
   platformKey,
   rateProbe,
+  ZERNIO_BILLING_WINDOW_MS,
+  zernioBillingProbe,
   zernioWebhookProbe,
   type HealthProbe,
 } from "./health-alerts";
@@ -35,6 +37,11 @@ export type PlatformReadings = {
   inbound?: InboundReading[];
   /** Курс рубля консультантов по прайсу (rateReadings). */
   rates?: RateReading[];
+  /**
+   * Свежий отказ Zernio 402 «нужна оплата» (billingReading). Нет поля или
+   * null — Zernio не используют или журнал не прочитан: пробы нет.
+   */
+  zernioBilling?: { lastPaymentRequired: string | null } | null;
   now?: number;
 };
 
@@ -53,6 +60,11 @@ export function platformProbes(r: PlatformReadings): {
     labels.set(p.bot_id, r.cronTitles.get(c.job) ?? c.job);
   }
   if (r.zernioWebhook) probes.push(zernioWebhookProbe(r.zernioWebhook));
+  if (r.zernioBilling) {
+    const p = zernioBillingProbe({ ...r.zernioBilling, now: r.now ?? Date.now() });
+    probes.push(p);
+    labels.set(p.bot_id, "Оплата Zernio");
+  }
   for (const t of r.tenants) {
     if (t.settings.served_by !== "v2" || t.archived) continue;
     for (const a of t.settings.zernio?.accounts ?? []) {
@@ -244,6 +256,39 @@ async function inboundReading(
 }
 
 /**
+ * Самый свежий отказ Zernio 402 PAYMENT_REQUIRED за ZERNIO_BILLING_WINDOW_MS
+ * у клиентов v2 с аккаунтами (журнал zernio_logs, serviceDb). Аккаунт Zernio
+ * у платформы один, поэтому хватает первой найденной строки. Запрос по
+ * клиенту идёт по индексу (bot_id, status, created_at): сбойных строк за
+ * полчаса единицы, текст ошибки сверяется только у них. Любой сбой чтения —
+ * исключение: «не прочитали» не равно «всё оплачено».
+ */
+export async function billingReading(
+  tenants: readonly Pick<Tenant, "id" | "settings">[],
+  now: number,
+): Promise<{ lastPaymentRequired: string | null }> {
+  const { serviceDb } = await import("@/core/db/client.server");
+  const db = serviceDb();
+  const since = new Date(now - ZERNIO_BILLING_WINDOW_MS).toISOString();
+  for (const t of tenants) {
+    if (!(t.settings.zernio?.accounts ?? []).some((a) => a.id && !a.expired)) continue;
+    const q = await db
+      .from("zernio_logs")
+      .select("created_at")
+      .eq("bot_id", t.id)
+      .eq("status", "failed")
+      .gte("created_at", since)
+      .ilike("error_message", "%PAYMENT_REQUIRED%")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (q.error) throw serverFailure(`zernio_logs: ${q.error.message}`);
+    const at = (q.data?.[0]?.created_at as string | undefined) ?? null;
+    if (at) return { lastPaymentRequired: at };
+  }
+  return { lastPaymentRequired: null };
+}
+
+/**
  * Ключи проб, которые в этот прогон не прочитаны: их состояние сбоя
  * переносится как было, а не сбрасывается (stepHealthAlerts, keep).
  * inbound null — входящие не прочитаны ни у кого; rates false — курс тоже.
@@ -251,12 +296,15 @@ async function inboundReading(
 export function unreadKeys(r: {
   inbound: { failed: string[] } | null;
   rates: boolean;
+  /** false — журнал оплаты Zernio не прочитан; по умолчанию прочитан. */
+  billing?: boolean;
 }): (key: string) => boolean {
   const failed = new Set((r.inbound?.failed ?? []).map((id) => `inbound:${id}`));
   return (key) =>
     (r.inbound === null && key.startsWith("inbound:")) ||
     failed.has(key) ||
-    (!r.rates && key.startsWith("rate:"));
+    (!r.rates && key.startsWith("rate:")) ||
+    (r.billing === false && key === platformKey({ kind: "zernio_billing" }));
 }
 
 /** Прогон из крона health: читает всё свежим и шлёт оператору переходы. */
@@ -293,6 +341,15 @@ export async function runPlatformAlerts(): Promise<unknown> {
       console.warn("[platform-alerts] курс не прочитан", e instanceof Error ? e.message : e);
       return null;
     });
+    const zernioBilling = zernioInUse
+      ? await billingReading(tenants, now).catch((e: unknown) => {
+          console.warn(
+            "[platform-alerts] оплата Zernio не прочитана",
+            e instanceof Error ? e.message : e,
+          );
+          return null;
+        })
+      : null;
     const { probes, labels } = platformProbes({
       crons: await listCronStatus(),
       zernioWebhook,
@@ -300,9 +357,14 @@ export async function runPlatformAlerts(): Promise<unknown> {
       cronTitles: new Map(CRON_JOBS.map((j) => [j.job, j.title])),
       inbound: inbound?.readings ?? [],
       rates: rates ?? [],
+      zernioBilling,
       now,
     });
-    const keep = unreadKeys({ inbound, rates: rates !== null });
+    const keep = unreadKeys({
+      inbound,
+      rates: rates !== null,
+      billing: !zernioInUse || zernioBilling !== null,
+    });
     const { processPlatformAlerts } = await import("./health-alerts.server");
     return await processPlatformAlerts(probes, labels, undefined, keep);
   } catch (e) {

@@ -34,6 +34,7 @@ const TWICE: Record<string, Evidence> = {
   funnel: { test: ["src/lib/cron-twice-marketing.test.ts"] },
   courses: { test: ["src/core/courses/announce.test.ts", "src/core/courses/reminders.test.ts"] },
   webOrders: { test: ["src/core/orders/reject-points.test.ts"] },
+  chatOrders: { test: ["src/core/orders/chat-expire.test.ts"] },
   webReminders: { test: ["src/core/storefront/web-remind.test.ts"] },
   chatPayReminders: { test: ["src/core/orders/pay-remind.test.ts"] },
   marketplace: { test: ["src/core/marketplace/shops.server.test.ts"] },

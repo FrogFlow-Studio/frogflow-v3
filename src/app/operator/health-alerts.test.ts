@@ -17,6 +17,8 @@ import {
   rateProbe,
   reconnectAlertText,
   stepHealthAlerts,
+  ZERNIO_BILLING_WINDOW_MS,
+  zernioBillingProbe,
   zernioWebhookProbe,
   type AlertStates,
   type HealthProbe,
@@ -565,5 +567,66 @@ describe("переподключение Instagram в Zernio (BOVI 07.10: нов
         { clientName: "X", botId: "x", base: o.base },
       ),
     ).toContain("Прежнее подключение в Zernio тоже живо");
+  });
+});
+
+describe("Zernio приостановил аккаунт за неуплату (1–5.12 и 17.12.2026: 402 PAYMENT_REQUIRED, оператор узнал от продавцов)", () => {
+  const now = Date.parse(T(0));
+  const minAgo = (m: number) => new Date(now - m * 60_000).toISOString();
+  const o = {
+    labels: new Map<string, string>(),
+    base: "https://ff.example",
+    timeZone: "Asia/Almaty",
+  };
+
+  it("свежий отказ 402 — сбой; старый или ни одного — в порядке", () => {
+    expect(zernioBillingProbe({ lastPaymentRequired: minAgo(3), now })).toEqual({
+      bot_id: "zernio:billing",
+      ok: false,
+      error: "Zernio отвечает 402: аккаунт приостановлен, нужна оплата",
+    });
+    const old = minAgo(ZERNIO_BILLING_WINDOW_MS / 60_000 + 1);
+    expect(zernioBillingProbe({ lastPaymentRequired: old, now }).ok).toBe(true);
+    expect(zernioBillingProbe({ lastPaymentRequired: null, now }).ok).toBe(true);
+  });
+
+  it("ключ разбирается обратно, текст говорит что делать и ведёт в настройки", () => {
+    expect(parsePlatformKey(platformKey({ kind: "zernio_billing" }))).toEqual({
+      kind: "zernio_billing",
+    });
+    const down = platformAlertText(
+      { kind: "down", botId: "zernio:billing", since: T(0), error: "Zernio отвечает 402" },
+      o,
+    );
+    expect(down).toContain("Zernio приостановил аккаунт: нужна оплата");
+    expect(down).toContain("Оплатите счёт в кабинете Zernio");
+    expect(down).toContain("https://ff.example/operator/settings");
+    const up = platformAlertText(
+      { kind: "up", botId: "zernio:billing", since: T(0), at: T(45) },
+      o,
+    );
+    expect(up).toContain("Zernio снова принимает отправки");
+  });
+
+  it("проба только когда журнал прочитан; два прогона подряд — оповещение", () => {
+    const base = { crons: [], zernioWebhook: null, tenants: [], cronTitles: new Map(), now };
+    expect(platformProbes(base).probes).toEqual([]);
+    expect(platformProbes({ ...base, zernioBilling: null }).probes).toEqual([]);
+    const { probes, labels } = platformProbes({
+      ...base,
+      zernioBilling: { lastPaymentRequired: minAgo(1) },
+    });
+    expect(probes.map((p) => [p.bot_id, p.ok])).toEqual([["zernio:billing", false]]);
+    expect(labels.get("zernio:billing")).toBe("Оплата Zernio");
+    const s1 = stepHealthAlerts({}, probes, T(0));
+    expect(s1.events).toEqual([]);
+    const s2 = stepHealthAlerts(s1.next, probes, T(15));
+    expect(s2.events.map((e) => [e.kind, e.botId])).toEqual([["down", "zernio:billing"]]);
+  });
+
+  it("журнал оплаты не прочитан — состояние переносится, а не закрывается", () => {
+    const keep = unreadKeys({ inbound: { failed: [] }, rates: true, billing: false });
+    expect(keep("zernio:billing")).toBe(true);
+    expect(unreadKeys({ inbound: { failed: [] }, rates: true })("zernio:billing")).toBe(false);
   });
 });

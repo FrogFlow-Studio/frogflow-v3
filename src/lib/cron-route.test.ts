@@ -97,6 +97,7 @@ vi.mock("@/channels/telegram/jobs", () => ({
   runCourseLives: hit("courseLives"),
 }));
 vi.mock("@/core/storefront/web-expire", () => ({ expireWebOrders: hit("webOrders") }));
+vi.mock("@/core/orders/chat-expire", () => ({ expireChatOrders: hit("chatOrders") }));
 vi.mock("@/core/storefront/web-remind", () => ({ remindWebOrders: hit("webReminders") }));
 vi.mock("@/core/marketplace/shops.server", () => ({
   refreshMarketplaceShop: hit("marketplace"),
@@ -188,6 +189,7 @@ const JOBS: Record<string, string[]> = {
     "saleEnding",
     "waitlist",
     "webOrders",
+    "chatOrders",
     "webReminders",
     "chatPayReminders",
     "marketplace",

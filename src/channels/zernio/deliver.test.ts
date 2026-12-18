@@ -22,6 +22,8 @@ vi.mock("@/core/db/client.server", () => ({
 
 const { zernioMaterialSender, downloadButtons } = await import("./deliver");
 const { RATE_LIMIT_RETRY } = await import("./rate-limit-retry");
+const { parseZernioFailure } = await import("./errors");
+const { IG_WINDOW_CLOSED_403 } = await import("./fixtures/real-failures");
 
 const BOT = "11111111-1111-1111-1111-111111111111";
 
@@ -173,6 +175,21 @@ describe("выдача материалов в Direct/WhatsApp", () => {
       expect(await send({ ...item, id: "i2" } as typeof item, mats)).toBe("sent");
       expect(onWindowClosed).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("Instagram, настоящий ответ Zernio 403 «окно закрыто» — страница заказа, позиция выдана (заказ 8186)", async () => {
+    const failure = parseZernioFailure(IG_WINDOW_CLOSED_403.status, IG_WINDOW_CLOSED_403.body);
+    const t = {
+      send: vi.fn(async () => ({ ok: false, error: "403", failure })),
+    } as unknown as ZernioTransport;
+    const onWindowClosed = vi.fn(async () => {});
+    const send = zernioMaterialSender(t, "c", "a", "instagram", {
+      pageUrl: "https://app.test/s/shop/order/8186?t=abc",
+      onWindowClosed,
+    });
+    const r = await send(item, [{ path: `${BOT}/propisi.pdf`, name: "Прописи.pdf", url: null }]);
+    expect(r).toBe("sent");
+    expect(onWindowClosed).toHaveBeenCalledTimes(1);
   });
 
   it("окно закрыто, а страницы заказа нет, или другой отказ — не выдано", async () => {

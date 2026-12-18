@@ -33,6 +33,12 @@ export type ConsultantRunRecord = {
   rate?: { value?: number | null; updatedAt?: string | null; source?: string | null } | null;
   tools?: string[];
   errorCode?: string | null;
+  /**
+   * Почему ответ не ушёл — текст отказа канала (Zernio, Telegram). Без него
+   * 30 строк send_failed за декабрь 2026 нельзя было разобрать: код был,
+   * причины нет. До 500 знаков.
+   */
+  errorMessage?: string | null;
   /** По умолчанию replied; ответ не ушёл — terminal_failed. */
   status?: "replied" | "cancelled" | "terminal_failed";
 };
@@ -75,6 +81,7 @@ export async function recordConsultantRun(
           : {}) as Json,
         tool_trace: (run.tools?.length ? [{ tools: run.tools.slice(0, 30) }] : []) as Json,
         error_code: run.errorCode ?? null,
+        error_message: run.errorMessage?.slice(0, 500) || null,
         sent_at: status === "replied" ? at : null,
         completed_at: at,
         updated_at: at,
