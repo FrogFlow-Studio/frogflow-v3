@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ConsultantProduct } from "./catalog";
-import { followUpText, isFollowUpCandidate, modelName, recentWithFollowUp } from "./follow-up";
+import {
+  customerClosed,
+  followUpProduct,
+  followUpText,
+  isFollowUpCandidate,
+  modelName,
+  recentWithFollowUp,
+} from "./follow-up";
 
 /** Одно напоминание пропавшему покупателю — в окне Instagram, не ночью (перенос тестов v1). */
 const zeroTwist: ConsultantProduct = {
@@ -14,7 +21,14 @@ const zeroTwist: ConsultantProduct = {
 };
 const now = new Date("2026-09-25T08:00:00Z"); // 13:00 по Алматы
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 60 * 60 * 1000).toISOString();
-const base = { last_product_ids: ["zt"], last_reply_at: hoursAgo(4) };
+const base = {
+  last_product_ids: ["zt"],
+  last_reply_at: hoursAgo(4),
+  recent: [
+    { role: "customer" as const, text: "Сколько стоит полотенце?" },
+    { role: "assistant" as const, text: "Zero Twist 70х140 - 55 000 ₸, есть белый." },
+  ],
+};
 
 describe("текст напоминания", () => {
   it("модель без размера и цвета", () => {
@@ -40,6 +54,72 @@ describe("текст напоминания", () => {
 
   it("товара из выдачи уже нет в прайсе — напоминания нет", () => {
     expect(followUpText(base, [])).toBeNull();
+  });
+});
+
+/** BOVI 18.12: две трети напоминаний называли первый товар поиска, а не обсуждаемый. */
+describe("о каком товаре напоминать", () => {
+  const topper: ConsultantProduct = {
+    ...zeroTwist,
+    id: "tp",
+    name: "Uchino Простынь натяжная на топпер, 160x200, цвет белый",
+    category: "Простыни",
+  };
+  const pip: ConsultantProduct = {
+    ...zeroTwist,
+    id: "pip",
+    name: "Bedding House PIP полотенце банное, 70x140, цвет бежевый",
+    category: "PIP",
+  };
+  const catalog = [topper, zeroTwist, pip];
+
+  it("товар из ответа бота, а не первый из поиска", () => {
+    const state = {
+      ...base,
+      last_product_ids: ["tp", "pip"],
+      recent: [{ role: "assistant" as const, text: "Есть подешевле: Bedding House PIP, 30 000 ₸." }],
+    };
+    expect(followUpProduct(state, catalog)?.id).toBe("pip");
+    expect(followUpText(state, catalog)).toContain("Bedding House PIP");
+  });
+
+  it("марка магазина товар не выдаёт: «Uchino» есть у всех", () => {
+    const state = {
+      ...base,
+      last_product_ids: ["tp", "zt"],
+      recent: [{ role: "assistant" as const, text: "Uchino есть разные, что именно ищете?" }],
+    };
+    expect(followUpProduct(state, catalog)).toBeUndefined();
+  });
+
+  it("бот не называл товар из выдачи — напоминания нет", () => {
+    const state = {
+      ...base,
+      last_product_ids: ["tp"],
+      recent: [{ role: "assistant" as const, text: "Матрасы есть от 180 000 ₸, какой размер?" }],
+    };
+    expect(followUpText(state, catalog)).toBeNull();
+  });
+});
+
+/** BOVI 18.12: каждое пятое напоминание уходило после «нет, спасибо». */
+describe("покупатель закрыл разговор", () => {
+  it("отказ, благодарность, «дорого», «подумаю» — напоминания нет", () => {
+    for (const text of ["Нет спасибо!", "пока обожду", "Дороговато", "Ок, спасибо", "Подумаю", "Рахмет", "No thanks"]) {
+      expect(customerClosed(text), text).toBe(true);
+      const state = { ...base, recent: [{ role: "customer" as const, text }, base.recent[1]] };
+      expect(followUpText(state, [zeroTwist]), text).toBeNull();
+    }
+  });
+
+  it("вопрос или новая просьба — не закрытие", () => {
+    expect(customerClosed("Спасибо, а 160 есть?")).toBe(false);
+    expect(customerClosed("Хочу белое полотенце")).toBe(false);
+    expect(customerClosed("Нормально")).toBe(false);
+    // Согласие купить — не отказ.
+    expect(customerClosed("Хорошо, беру")).toBe(false);
+    expect(customerClosed("Ок давайте закажу")).toBe(false);
+    expect(customerClosed(undefined)).toBe(false);
   });
 });
 
