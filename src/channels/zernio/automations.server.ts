@@ -11,7 +11,14 @@ import type { Json } from "@/core/db-types";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { servedByV2 } from "@/core/tenant/directory";
 import { inChunks } from "@/lib/in-chunks";
-import { getSetting, setSetting } from "@/core/settings/settings";
+import { getSetting, getSettings, setSetting, trySetSetting } from "@/core/settings/settings";
+import {
+  AUTOMATIONS_REV_KEY,
+  cachedAutomationList,
+  forgetAutomations,
+  markCacheable,
+  nextAutomationsRev,
+} from "./automations/list-cache";
 import {
   DEFAULT_REPLY_PROMPT,
   DEFAULT_SECOND_DM,
@@ -186,7 +193,7 @@ export class CommentsStopped extends Error {
 }
 
 export function makeAutomationApi(routingProfileId?: string): AutomationApi {
-  return {
+  return markCacheable<AutomationApi>({
     list: async (profileId) => {
       const r = await zernioRequest<{ automations?: CommentAutomation[] }>("/comment-automations", {
         query: profileId ? { profileId } : undefined,
@@ -289,14 +296,20 @@ export function makeAutomationApi(routingProfileId?: string): AutomationApi {
     },
     inbox: sendInboxMessage,
     tail: listConversationMessages,
-  };
+  });
 }
 
 export const liveAutomationApi = makeAutomationApi();
 
+/** Один клиент на профиль отдельного подключения — чтобы его список правил тоже кешировался. */
+const routedApis = new Map<string, AutomationApi>();
+
 export function automationApiFor(ctx: TenantContext): AutomationApi {
   const profileId = ctx.tenant.settings.zernio?.profile_id;
-  return isEducationalZernioProfile(profileId) ? makeAutomationApi(profileId) : liveAutomationApi;
+  if (!profileId || !isEducationalZernioProfile(profileId)) return liveAutomationApi;
+  let api = routedApis.get(profileId);
+  if (!api) routedApis.set(profileId, (api = makeAutomationApi(profileId)));
+  return api;
 }
 
 /* ── мета правил в app_settings ──────────────────────────────────────── */
@@ -306,7 +319,10 @@ const META_KEY = "ig_comment_automations_meta";
 export async function getAutomationsMeta(
   ctx: TenantContext,
 ): Promise<Record<string, AutomationMeta>> {
-  const raw = await getSetting(ctx, META_KEY);
+  return parseAutomationsMeta(await getSetting(ctx, META_KEY));
+}
+
+function parseAutomationsMeta(raw: string | null | undefined): Record<string, AutomationMeta> {
   if (!raw) return {};
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -327,6 +343,39 @@ export async function setAutomationMeta(
   if (meta) current[automationId] = { ...current[automationId], ...meta };
   else delete current[automationId];
   await setSetting(ctx, META_KEY, JSON.stringify(current));
+}
+
+/* ── версия правил (сброс кеша списка, automations/list-cache.ts) ────── */
+
+/**
+ * Правила клиента у Zernio изменились (или могли измениться — запрос ушёл):
+ * забыть список в этом экземпляре и сменить версию, чтобы остальные
+ * экземпляры перечитали его на следующем чтении. Сбой записи версии — в
+ * Sentry (trySetSetting), остальные экземпляры увидят правку по времени жизни кеша.
+ */
+export async function noteAutomationsChanged(ctx: TenantContext): Promise<void> {
+  forgetAutomations(ctx.tenant.id);
+  await trySetSetting(ctx, AUTOMATIONS_REV_KEY, nextAutomationsRev());
+}
+
+/** Клиент Zernio, который помнит, был ли запрос на изменение правил. */
+function trackingWrites(api: AutomationApi): { api: AutomationApi; wrote: () => boolean } {
+  let wrote = false;
+  const mark =
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    (...args: A): Promise<R> => {
+      wrote = true;
+      return fn(...args);
+    };
+  return {
+    api: {
+      ...api,
+      create: mark(api.create),
+      update: mark(api.update),
+      remove: mark(api.remove),
+    },
+    wrote: () => wrote,
+  };
 }
 
 /* ── список и сохранение ─────────────────────────────────────────────── */
@@ -358,11 +407,26 @@ export async function listAutomations(
 ): Promise<CommentAutomation[]> {
   const z = ctx.tenant.settings.zernio;
   if (!z?.profile_id && !z?.accounts?.length && !z?.account_ids?.length) return [];
-  const [all, meta] = await Promise.all([api.list(z.profile_id), getAutomationsMeta(ctx)]);
-  const own = all.filter((a) => ownsZernioAccount(ctx, a.accountId));
-  await upgradeLegacyButtons(ctx, own, meta, api);
-  await upgradeReplyPrompt(ctx, own, meta, api);
-  await upgradeRepeatPolicy(ctx, own, meta, api);
+  // Мета и версия правил — одним чтением базы; список у Zernio — из кеша, если
+  // версия та же (automations/list-cache.ts). Мету не кешируем: она в базе.
+  const stored = await getSettings(ctx, [META_KEY, AUTOMATIONS_REV_KEY]);
+  const meta = parseAutomationsMeta(stored[META_KEY]);
+  const all = await cachedAutomationList(
+    ctx.tenant.id,
+    stored[AUTOMATIONS_REV_KEY] ?? "",
+    api,
+    z.profile_id,
+  );
+  // Копии: приведение ниже правит поля правил, а закешированный список общий.
+  const own = all.filter((a) => ownsZernioAccount(ctx, a.accountId)).map((a) => ({ ...a }));
+  const tracked = trackingWrites(api);
+  try {
+    await upgradeLegacyButtons(ctx, own, meta, tracked.api);
+    await upgradeReplyPrompt(ctx, own, meta, tracked.api);
+    await upgradeRepeatPolicy(ctx, own, meta, tracked.api);
+  } finally {
+    if (tracked.wrote()) await noteAutomationsChanged(ctx);
+  }
   return own.map((a) => {
     const m = meta[automationId(a)];
     if (!m) return { ...a, firstMessage: a.dmMessage };
@@ -563,6 +627,22 @@ export async function saveAutomation(
 ): Promise<
   { ok: true; id: string } | { ok: false; error: string; key?: string; vars?: UserErrorVars }
 > {
+  const tracked = trackingWrites(api);
+  try {
+    return await saveAutomationWith(ctx, input, tracked.api);
+  } finally {
+    // И при отказе: правило могли успеть выключить или создать до сбоя.
+    if (tracked.wrote()) await noteAutomationsChanged(ctx);
+  }
+}
+
+async function saveAutomationWith(
+  ctx: TenantContext,
+  input: SaveAutomationInput,
+  api: AutomationApi,
+): Promise<
+  { ok: true; id: string } | { ok: false; error: string; key?: string; vars?: UserErrorVars }
+> {
   if (!ownsZernioAccount(ctx, input.accountId))
     return { ok: false, error: "Этот аккаунт Instagram не подключён к вашему магазину." };
   if (input.platformPostId && input.platformPostId === input.accountId)
@@ -699,7 +779,11 @@ export async function deleteAutomation(
   api: AutomationApi = automationApiFor(ctx),
 ): Promise<boolean> {
   if (!(await ownedAutomation(ctx, id, api))) return false;
-  await api.remove(id);
+  try {
+    await api.remove(id);
+  } finally {
+    await noteAutomationsChanged(ctx);
+  }
   await setAutomationMeta(ctx, id, null);
   return true;
 }
@@ -711,7 +795,11 @@ export async function toggleAutomation(
   api: AutomationApi = automationApiFor(ctx),
 ): Promise<boolean> {
   if (!(await ownedAutomation(ctx, id, api))) return false;
-  await api.update(id, { isActive });
+  try {
+    await api.update(id, { isActive });
+  } finally {
+    await noteAutomationsChanged(ctx);
+  }
   return true;
 }
 

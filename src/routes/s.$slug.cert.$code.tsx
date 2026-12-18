@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { certificateViewFn } from "@/app/storefront/certificate.functions";
 import { useStorefrontLocale } from "@/app/storefront/locale";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 
 /**
  * Проверка сертификата по коду: кто, какой курс, когда выдан. Адрес из

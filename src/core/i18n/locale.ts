@@ -15,6 +15,14 @@ export const localeFlags: Record<Locale, string> = {
   uz: "🇺🇿",
 };
 
+/**
+ * Тег языка для Intl (даты, числа, множественное число). Живёт здесь, а не в
+ * словаре админки: витрина берёт его, не загружая словарь админки на 1,6 МБ.
+ */
+export function intlLocale(locale: Locale): string {
+  return { ru: "ru", kk: "kk", en: "en-GB", uz: "uz" }[locale];
+}
+
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (SUPPORTED_LOCALES as readonly string[]).includes(value);
 }

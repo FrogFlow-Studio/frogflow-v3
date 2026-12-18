@@ -9,7 +9,7 @@ import { FavoriteButton } from "@/app/storefront/favorites";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { reviewsWord } from "@/app/i18n/storefront";
 import { formatMoneyUi } from "@/core/money/money";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import { Breadcrumbs } from "@/app/storefront/breadcrumbs";
 import { OfferNote, OfferPrice } from "@/app/storefront/offer";
 import { pageBadge } from "@/core/catalog/lead-time";

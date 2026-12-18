@@ -2048,9 +2048,8 @@ export function adminT(locale: Locale): AdminT {
 }
 
 /** Код для Intl: даты и числа в формате языка панели. */
-export function intlLocale(locale: Locale): string {
-  return { ru: "ru", kk: "kk", en: "en-GB", uz: "uz" }[locale];
-}
+/** Перенесено в `@/core/i18n/locale`, чтобы витрина не тянула словарь админки. */
+export { intlLocale } from "@/core/i18n/locale";
 
 /** Название языка на нём самом — для переключателя. */
 export const ADMIN_LOCALE_LABELS: Record<Locale, string> = {

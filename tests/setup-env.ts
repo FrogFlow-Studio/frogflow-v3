@@ -48,3 +48,9 @@ afterEach(() => {
   const found = schemaViolations.splice(0);
   expect(found, "обращение к несуществующей колонке").toEqual([]);
 });
+
+// Кеш списка правил Zernio (channels/zernio/automations/list-cache.ts) живёт в
+// памяти модуля: тесты, которые подменяют liveAutomationApi.list между
+// сценариями, иначе получили бы правила прошлого сценария.
+const { resetAutomationsCacheForTests } = await import("@/channels/zernio/automations/list-cache");
+afterEach(() => resetAutomationsCacheForTests());

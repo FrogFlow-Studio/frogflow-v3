@@ -17,7 +17,7 @@ import { ReorderButton } from "@/app/storefront/reorder";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { formatMoneyUi } from "@/core/money/money";
 import { Empty, ErrorBox } from "@/app/ui";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import { ordersView } from "@/core/storefront/tabs";
 import { StorePageMissing } from "@/app/storefront/missing";
 

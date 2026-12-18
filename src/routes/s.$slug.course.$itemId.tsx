@@ -13,7 +13,7 @@ import {
 import type { CourseView } from "@/app/storefront/course.server";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { COURSE_PAGE_CSP } from "@/core/courses/video";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import type { Locale } from "@/core/i18n/locale";
 import type { StorefrontT } from "@/app/i18n/storefront";
 import { ErrorBox, useAction } from "@/app/ui";

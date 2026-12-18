@@ -24,6 +24,7 @@ import {
   getAutomationsMeta,
   liveAutomationApi,
   makeAutomationApi,
+  noteAutomationsChanged,
   rateLimitOf,
   setAutomationMeta,
   type AutomationApi,
@@ -323,6 +324,8 @@ export async function moveTenantToSharedZernio(
     liveMoveDeps(ctx, target.id, listPosts),
   );
   if (dryRun) return report;
+  // Правила переехали на другой аккаунт: кешированные списки правил устарели.
+  await noteAutomationsChanged(ctx);
   if (separateAccount && sync.accountIds.includes(separateAccount))
     await patchTenantSettings(botId, {
       zernio: { account_ids: sync.accountIds.filter((id) => id !== separateAccount) },
