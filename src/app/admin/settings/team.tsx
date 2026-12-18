@@ -161,28 +161,30 @@ export function TeamCard() {
       )}
       {inviting && (
         <form
-          className="mt-4 grid gap-3 rounded-md border border-line p-3 sm:grid-cols-2"
+          className="mt-4 space-y-3 rounded-md border border-line p-3"
           onSubmit={(e) => {
             e.preventDefault();
             void invite.run(new FormData(e.currentTarget)).catch(() => {});
           }}
         >
-          <p className="text-sm text-muted sm:col-span-2">{t("settings.team.inviteIntro")}</p>
-          <Field label={t("settings.team.name")}>
-            <input className="input" name="name" maxLength={80} />
-          </Field>
-          <Field
-            label={t("settings.team.role")}
-            help={<HelpTip article="settings-team" anchor="team" />}
-          >
-            <select className="input" name="role" defaultValue="manager">
-              <option value="admin">{t("settings.team.roleAdmin")}</option>
-              <option value="manager">{t("settings.team.roleManager")}</option>
-              <option value="viewer">{t("settings.team.roleViewer")}</option>
-              <option value="accountant">{t("settings.team.roleAccountant")}</option>
-            </select>
-          </Field>
-          <div className="flex gap-2 sm:col-span-2">
+          <p className="text-sm text-muted">{t("settings.team.inviteIntro")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("settings.team.name")}>
+              <input className="input" name="name" maxLength={80} />
+            </Field>
+            <Field
+              label={t("settings.team.role")}
+              help={<HelpTip article="settings-team" anchor="team" />}
+            >
+              <select className="input" name="role" defaultValue="manager">
+                <option value="admin">{t("settings.team.roleAdmin")}</option>
+                <option value="manager">{t("settings.team.roleManager")}</option>
+                <option value="viewer">{t("settings.team.roleViewer")}</option>
+                <option value="accountant">{t("settings.team.roleAccountant")}</option>
+              </select>
+            </Field>
+          </div>
+          <div className="flex gap-2">
             <button className="btn-primary" disabled={invite.busy}>
               {t("settings.team.inviteCreate")}
             </button>
@@ -191,7 +193,7 @@ export function TeamCard() {
             </button>
           </div>
           {link && (
-            <div className="space-y-2 sm:col-span-2">
+            <div className="space-y-2">
               <p className="text-sm">
                 {t("settings.team.inviteLinkOnce", { date: fmtDate(link.until) })}
               </p>
@@ -215,9 +217,7 @@ export function TeamCard() {
               </button>
             </div>
           )}
-          <div className="sm:col-span-2">
-            <ErrorBox error={invite.error} />
-          </div>
+          <ErrorBox error={invite.error} />
         </form>
       )}
       {editing !== null && (

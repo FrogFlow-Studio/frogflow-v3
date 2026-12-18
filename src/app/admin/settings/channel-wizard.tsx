@@ -120,7 +120,7 @@ export function ChannelWizardCards({
   if (!entries) return null;
   const of = (p: Platform) => entries.find((e) => e.platform === p) ?? null;
   return (
-    <Card title="" className="lg:col-span-2">
+    <Card title="">
       {instagram && (
         <WizardPanel platform="instagram" initial={of("instagram")} returned={returned} />
       )}

@@ -55,6 +55,7 @@ import {
   parsePayRemindHours,
   payRemindHoldOn,
 } from "@/core/orders/pay-remind-settings";
+import { fieldGrid } from "./section";
 import { settingsRoute } from "./route";
 import { roleAllows } from "@/core/auth/roles";
 import { HelpTip } from "@/app/admin/help-panel";
@@ -85,14 +86,14 @@ export function LegalCard({ settings }: { settings: Record<string, string> }) {
     ["legal_about", t("settings.legal.about")],
   ] as const;
   return (
-    <Card title={t("settings.legal.title")} className="lg:col-span-2">
+    <Card title={t("settings.legal.title")}>
       {!studio && (
         <p className="mb-3 text-xs text-muted">
           {t("settings.legal.intro", { path: shop.slug ? ` /s/${shop.slug}/legal/…` : "" })}
         </p>
       )}
       <form
-        className="grid gap-3 md:grid-cols-2"
+        className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           void save.run(new FormData(e.currentTarget)).catch(() => {});
@@ -118,10 +119,8 @@ export function LegalCard({ settings }: { settings: Record<string, string> }) {
             )}
           </Field>
         ))}
-        {!studio && (
-          <p className="text-xs text-muted md:col-span-2">{t("settings.legal.templateHint")}</p>
-        )}
-        <div className="flex items-center gap-3 md:col-span-2">
+        {!studio && <p className="text-xs text-muted">{t("settings.legal.templateHint")}</p>}
+        <div className="flex items-center gap-3">
           <button className="btn-secondary" disabled={save.busy}>
             {t("common.save")}
           </button>
@@ -361,20 +360,22 @@ export function WeeklyReportCard({ settings }: { settings: Record<string, string
       <ErrorBox error={toggle.error} />
       <fieldset className="mt-4" disabled={pick.busy || !roleAllows(shop.role, "admin")}>
         <legend className="mb-2 text-sm text-muted">{t("weekly.sections.intro")}</legend>
-        {WEEKLY_SECTIONS.map((x) => (
-          <label key={x} className="flex items-center gap-2 py-1 text-sm">
-            <input
-              type="checkbox"
-              checked={sections.includes(x)}
-              onChange={(e) =>
-                void pick
-                  .run(e.target.checked ? [...sections, x] : sections.filter((y) => y !== x))
-                  .catch(() => {})
-              }
-            />
-            {t(`weekly.section.${x}` as AdminKey)}
-          </label>
-        ))}
+        <div className={fieldGrid}>
+          {WEEKLY_SECTIONS.map((x) => (
+            <label key={x} className="flex items-center gap-2 py-1 text-sm">
+              <input
+                type="checkbox"
+                checked={sections.includes(x)}
+                onChange={(e) =>
+                  void pick
+                    .run(e.target.checked ? [...sections, x] : sections.filter((y) => y !== x))
+                    .catch(() => {})
+                }
+              />
+              {t(`weekly.section.${x}` as AdminKey)}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <ErrorBox error={pick.error} />
     </Card>
@@ -430,7 +431,7 @@ export function ServiceNoticesCard({ settings }: { settings: Record<string, stri
   return (
     <Card title={t("settings.svcNotice.title")}>
       <p className="mb-3 text-sm text-muted">{t("settings.svcNotice.intro")}</p>
-      <div className="space-y-3">
+      <div className={fieldGrid}>
         {rows.map((r) => (
           <div key={r.key} className="flex items-center gap-3">
             <Switch
@@ -467,27 +468,31 @@ export function EmailAskCard({ settings }: { settings: Record<string, string> })
   return (
     <Card title={t("settings.emailAsk.title")}>
       <p className="mb-3 text-sm text-muted">{t("settings.emailAsk.intro")}</p>
-      <div className="flex items-center gap-3">
-        <Switch
-          checked={on}
-          disabled={readOnly}
-          onChange={(v) => void toggle.run(CHAT_EMAIL_ASK_KEY, v).catch(() => {})}
-          label={t("settings.emailAsk.label")}
-        />
-        <span className="text-sm">{t("settings.emailAsk.label")}</span>
-        <HelpTip article="settings-payment" anchor="email-ask" />
+      <div className={fieldGrid}>
+        <div className="flex items-center gap-3">
+          <Switch
+            checked={on}
+            disabled={readOnly}
+            onChange={(v) => void toggle.run(CHAT_EMAIL_ASK_KEY, v).catch(() => {})}
+            label={t("settings.emailAsk.label")}
+          />
+          <span className="text-sm">{t("settings.emailAsk.label")}</span>
+          <HelpTip article="settings-payment" anchor="email-ask" />
+        </div>
+        <div>
+          <div className="flex items-center gap-3">
+            <Switch
+              checked={optional}
+              disabled={readOnly}
+              onChange={(v) => void toggle.run(CHAT_EMAIL_OPTIONAL_KEY, v).catch(() => {})}
+              label={t("settings.emailOptional.label")}
+            />
+            <span className="text-sm">{t("settings.emailOptional.label")}</span>
+            <HelpTip article="settings-payment" anchor="email-optional" />
+          </div>
+          <p className="mt-1 text-xs text-muted">{t("settings.emailOptional.hint")}</p>
+        </div>
       </div>
-      <div className="mt-3 flex items-center gap-3">
-        <Switch
-          checked={optional}
-          disabled={readOnly}
-          onChange={(v) => void toggle.run(CHAT_EMAIL_OPTIONAL_KEY, v).catch(() => {})}
-          label={t("settings.emailOptional.label")}
-        />
-        <span className="text-sm">{t("settings.emailOptional.label")}</span>
-        <HelpTip article="settings-payment" anchor="email-optional" />
-      </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.emailOptional.hint")}</p>
       <ErrorBox error={toggle.error} />
     </Card>
   );
@@ -591,74 +596,85 @@ export function DirectTriageCard({ settings }: { settings: Record<string, string
   return (
     <Card title={t("settings.triage.title")}>
       <p className="mb-3 text-sm text-muted">{t("settings.triage.intro")}</p>
-      <div className="flex items-center gap-3">
-        <Switch
-          checked={quiet}
-          disabled={readOnly}
-          onChange={(v) => void toggle.run(CHAT_KEEP_UNREAD_KEY, v).catch(() => {})}
-          label={t("settings.triage.keepUnreadLabel")}
-        />
-        <span className="text-sm">{t("settings.triage.keepUnreadLabel")}</span>
-        <HelpTip article="settings-channels" anchor="direct-keep-unread" />
+      <div className={fieldGrid}>
+        {(
+          [
+            {
+              key: CHAT_KEEP_UNREAD_KEY,
+              on: quiet,
+              disabled: readOnly,
+              label: t("settings.triage.keepUnreadLabel"),
+              hint: t("settings.triage.keepUnreadHint"),
+              tip: <HelpTip article="settings-channels" anchor="direct-keep-unread" />,
+              extra: [] as string[],
+            },
+            {
+              key: CHAT_SKIP_CHATTER_KEY,
+              on: chatter,
+              disabled: readOnly,
+              label: t("settings.triage.chatterLabel"),
+              hint: t("settings.triage.chatterHint"),
+              tip: <HelpTip article="settings-channels" anchor="direct-chatter" />,
+              extra: [],
+            },
+            {
+              key: CHAT_FOREIGN_PAY_KEY,
+              on: foreign && !quiet,
+              disabled: readOnly || quiet,
+              label: t("settings.triage.foreignLabel"),
+              hint: t("settings.triage.foreignHint"),
+              tip: <HelpTip article="settings-channels" anchor="direct-foreign-pay" />,
+              extra: [t("settings.triage.kaspiForeign"), t("settings.triage.foreignOrder")],
+            },
+            {
+              key: CHAT_HOW_TO_BUY_KEY,
+              on: howToBuy && !quiet,
+              disabled: readOnly || quiet,
+              label: t("settings.triage.howToBuyLabel"),
+              hint: t("settings.triage.howToBuyHint"),
+              tip: <HelpTip article="settings-channels" anchor="direct-how-to-buy" />,
+              extra: [],
+            },
+            {
+              key: CHAT_SEVERAL_ITEMS_KEY,
+              on: several && !quiet,
+              disabled: readOnly || quiet,
+              label: t("settings.triage.severalLabel"),
+              hint: t("settings.triage.severalHint"),
+              tip: <HelpTip article="settings-channels" anchor="direct-several-items" />,
+              extra: [],
+            },
+            {
+              key: CHAT_PRODUCT_REQUEST_KEY,
+              on: request && !quiet,
+              disabled: readOnly || quiet,
+              label: t("settings.triage.requestLabel"),
+              hint: t("settings.triage.requestHint"),
+              tip: <HelpTip article="settings-channels" anchor="direct-product-request" />,
+              extra: [],
+            },
+          ] as const
+        ).map((r) => (
+          <div key={r.key}>
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={r.on}
+                disabled={r.disabled}
+                onChange={(v) => void toggle.run(r.key, v).catch(() => {})}
+                label={r.label}
+              />
+              <span className="text-sm">{r.label}</span>
+              {r.tip}
+            </div>
+            <p className="mt-1 text-xs text-muted">{r.hint}</p>
+            {r.extra.map((line) => (
+              <p key={line} className="mt-1 text-xs text-muted">
+                {line}
+              </p>
+            ))}
+          </div>
+        ))}
       </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.keepUnreadHint")}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <Switch
-          checked={chatter}
-          disabled={readOnly}
-          onChange={(v) => void toggle.run(CHAT_SKIP_CHATTER_KEY, v).catch(() => {})}
-          label={t("settings.triage.chatterLabel")}
-        />
-        <span className="text-sm">{t("settings.triage.chatterLabel")}</span>
-        <HelpTip article="settings-channels" anchor="direct-chatter" />
-      </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.chatterHint")}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <Switch
-          checked={foreign && !quiet}
-          disabled={readOnly || quiet}
-          onChange={(v) => void toggle.run(CHAT_FOREIGN_PAY_KEY, v).catch(() => {})}
-          label={t("settings.triage.foreignLabel")}
-        />
-        <span className="text-sm">{t("settings.triage.foreignLabel")}</span>
-        <HelpTip article="settings-channels" anchor="direct-foreign-pay" />
-      </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.foreignHint")}</p>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.kaspiForeign")}</p>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.foreignOrder")}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <Switch
-          checked={howToBuy && !quiet}
-          disabled={readOnly || quiet}
-          onChange={(v) => void toggle.run(CHAT_HOW_TO_BUY_KEY, v).catch(() => {})}
-          label={t("settings.triage.howToBuyLabel")}
-        />
-        <span className="text-sm">{t("settings.triage.howToBuyLabel")}</span>
-        <HelpTip article="settings-channels" anchor="direct-how-to-buy" />
-      </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.howToBuyHint")}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <Switch
-          checked={several && !quiet}
-          disabled={readOnly || quiet}
-          onChange={(v) => void toggle.run(CHAT_SEVERAL_ITEMS_KEY, v).catch(() => {})}
-          label={t("settings.triage.severalLabel")}
-        />
-        <span className="text-sm">{t("settings.triage.severalLabel")}</span>
-        <HelpTip article="settings-channels" anchor="direct-several-items" />
-      </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.severalHint")}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <Switch
-          checked={request && !quiet}
-          disabled={readOnly || quiet}
-          onChange={(v) => void toggle.run(CHAT_PRODUCT_REQUEST_KEY, v).catch(() => {})}
-          label={t("settings.triage.requestLabel")}
-        />
-        <span className="text-sm">{t("settings.triage.requestLabel")}</span>
-        <HelpTip article="settings-channels" anchor="direct-product-request" />
-      </div>
-      <p className="mt-1 text-xs text-muted">{t("settings.triage.requestHint")}</p>
       <ErrorBox error={toggle.error} />
     </Card>
   );
@@ -710,21 +726,23 @@ export function PayChatCard({ settings }: { settings: Record<string, string> }) 
   return (
     <Card title={t("settings.payChat.title")}>
       <p className="mb-3 text-sm text-muted">{t("settings.payChat.intro")}</p>
-      {rows.map((r, i) => (
-        <div key={r.key} className={i ? "mt-3" : undefined}>
-          <div className="flex items-center gap-3">
-            <Switch
-              checked={r.on}
-              disabled={readOnly}
-              onChange={(v) => void toggle.run(r.key, v).catch(() => {})}
-              label={r.label}
-            />
-            <span className="text-sm">{r.label}</span>
-            {r.tip}
+      <div className={fieldGrid}>
+        {rows.map((r) => (
+          <div key={r.key}>
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={r.on}
+                disabled={readOnly}
+                onChange={(v) => void toggle.run(r.key, v).catch(() => {})}
+                label={r.label}
+              />
+              <span className="text-sm">{r.label}</span>
+              {r.tip}
+            </div>
+            <p className="mt-1 text-xs text-muted">{r.hint}</p>
           </div>
-          <p className="mt-1 text-xs text-muted">{r.hint}</p>
-        </div>
-      ))}
+        ))}
+      </div>
       <ErrorBox error={toggle.error} />
     </Card>
   );

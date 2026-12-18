@@ -9,6 +9,7 @@ import {
 } from "@/app/admin/notify.functions";
 import { NOTIFY_KINDS, URGENT_KINDS, type NotifyPrefs } from "@/core/notify/prefs";
 import { adminT } from "@/app/i18n/admin";
+import { fieldGrid } from "./section";
 import { settingsRoute } from "./route";
 import { roleAllows } from "@/core/auth/roles";
 import { HelpTip } from "@/app/admin/help-panel";
@@ -61,7 +62,7 @@ export function NotifyCard() {
   if (!p || !data) return <Card title={t("settings.notify.title")}>…</Card>;
   const quiet = p.quiet ?? { from: "22:00", to: "08:00" };
   return (
-    <Card title={t("settings.notify.title")} className="lg:col-span-2">
+    <Card title={t("settings.notify.title")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -71,57 +72,61 @@ export function NotifyCard() {
         }}
       >
         <p className="text-sm text-muted">{t("settings.notify.intro")}</p>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>
-                {t("settings.notify.col.event")}{" "}
-                <HelpTip article="settings-bots" anchor="notify-kinds" />
-              </th>
-              <th className="text-center">Telegram</th>
-              <th className="text-center">
-                {t("settings.notify.col.email")}
-                {!data.mail && (
-                  <span className="block text-xs font-normal text-muted">
-                    {t("settings.notify.col.emailOff")}
-                  </span>
-                )}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {NOTIFY_KINDS.map((k) => {
-              const urgent = URGENT_KINDS.includes(k);
-              return (
-                <tr key={k}>
-                  <td>
-                    {t(`settings.notify.kind.${k}`)}
-                    {urgent && (
-                      <span className="ml-2 text-xs text-muted">{t("settings.notify.urgent")}</span>
-                    )}
-                  </td>
-                  <td className="text-center">
-                    <input
-                      type="checkbox"
-                      checked={p.kinds[k].telegram || urgent}
-                      disabled={!owner || urgent}
-                      onChange={(e) => setKind(k, "telegram", e.target.checked)}
-                    />
-                  </td>
-                  <td className="text-center">
-                    <input
-                      type="checkbox"
-                      checked={p.kinds[k].email}
-                      disabled={!owner || !data.mail}
-                      onChange={(e) => setKind(k, "email", e.target.checked)}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>
+                  {t("settings.notify.col.event")}{" "}
+                  <HelpTip article="settings-bots" anchor="notify-kinds" />
+                </th>
+                <th className="text-center">Telegram</th>
+                <th className="text-center">
+                  {t("settings.notify.col.email")}
+                  {!data.mail && (
+                    <span className="block text-xs font-normal text-muted">
+                      {t("settings.notify.col.emailOff")}
+                    </span>
+                  )}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {NOTIFY_KINDS.map((k) => {
+                const urgent = URGENT_KINDS.includes(k);
+                return (
+                  <tr key={k}>
+                    <td>
+                      {t(`settings.notify.kind.${k}`)}
+                      {urgent && (
+                        <span className="ml-2 text-xs text-muted">
+                          {t("settings.notify.urgent")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-center">
+                      <input
+                        type="checkbox"
+                        checked={p.kinds[k].telegram || urgent}
+                        disabled={!owner || urgent}
+                        onChange={(e) => setKind(k, "telegram", e.target.checked)}
+                      />
+                    </td>
+                    <td className="text-center">
+                      <input
+                        type="checkbox"
+                        checked={p.kinds[k].email}
+                        disabled={!owner || !data.mail}
+                        onChange={(e) => setKind(k, "email", e.target.checked)}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className={fieldGrid}>
           <Field
             label={t("settings.notify.email")}
             help={<HelpTip article="settings-bots" anchor="notify-email" />}
@@ -272,35 +277,39 @@ export function LowStockCard() {
         }}
       >
         <p className="text-sm text-muted">{t("settings.lowStock.intro")}</p>
-        <Field
-          label={t("settings.lowStock.label")}
-          help={<HelpTip article="settings-bots" anchor="low-stock" />}
-          hint={t("settings.lowStock.hint")}
-        >
-          <input
-            className="input w-32"
-            type="number"
-            min={0}
-            max={100000}
-            value={value ?? ""}
-            disabled={!owner || value === null}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </Field>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={showBuyer}
-            disabled={!owner || value === null}
-            onChange={(e) => setShowBuyer(e.target.checked)}
-          />
-          <span>
-            {t("settings.lowStock.showBuyer")}{" "}
-            <HelpTip article="settings-bots" anchor="low-stock" />
-            <span className="block text-xs text-muted">{t("settings.lowStock.showBuyerHint")}</span>
-          </span>
-        </label>
+        <div className={fieldGrid}>
+          <Field
+            label={t("settings.lowStock.label")}
+            help={<HelpTip article="settings-bots" anchor="low-stock" />}
+            hint={t("settings.lowStock.hint")}
+          >
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={100000}
+              value={value ?? ""}
+              disabled={!owner || value === null}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </Field>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={showBuyer}
+              disabled={!owner || value === null}
+              onChange={(e) => setShowBuyer(e.target.checked)}
+            />
+            <span>
+              {t("settings.lowStock.showBuyer")}{" "}
+              <HelpTip article="settings-bots" anchor="low-stock" />
+              <span className="block text-xs text-muted">
+                {t("settings.lowStock.showBuyerHint")}
+              </span>
+            </span>
+          </label>
+        </div>
         {owner && (
           <div className="flex items-center gap-3">
             <button className="btn-primary" disabled={save.busy || value === null}>

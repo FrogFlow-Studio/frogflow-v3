@@ -12,11 +12,20 @@ const Ctx = createContext<SettingsFilter | null>(null);
 export const SettingsFilterProvider = Ctx.Provider;
 
 /**
- * Обёртка карточки настроек: якорь `#id`, колонки из реестра, скрытие по теме
- * и поиску (карточка остаётся в странице — введённое в форму не пропадает),
- * недавно изменённые — вперёд. Разделу без записи в реестре здесь не место:
- * `registry.test.ts` ловит его раньше. В углу — «?»: статья «Помощи» про
- * тему раздела, открытая на нём (`settingsHelp`).
+ * Короткие поля одной природы: две равные колонки. Полная ширина, «только
+ * слева» и пара в одном потоке не смешиваются — длинный текст и кнопки
+ * сохранения стоят отдельным блоком под сеткой.
+ */
+export const fieldGrid = "grid gap-3 sm:grid-cols-2";
+
+/**
+ * Обёртка карточки настроек: якорь `#id`, одна клетка сетки темы (карточка
+ * не растягивается на весь ряд — иначе следующий раздел остаётся только
+ * слева), скрытие по теме и поиску (карточка остаётся в странице —
+ * введённое в форму не пропадает), недавно изменённые — вперёд. Разделу без
+ * записи в реестре здесь не место: `registry.test.ts` ловит его раньше.
+ * В углу — «?»: статья «Помощи» про тему раздела, открытая на нём
+ * (`settingsHelp`).
  */
 export function SettingsSection({ id, children }: { id: string; children: ReactNode }) {
   const f = useContext(Ctx);
@@ -29,7 +38,7 @@ export function SettingsSection({ id, children }: { id: string; children: ReactN
       id={id}
       data-settings-section={id}
       hidden={!shown}
-      className={`relative min-w-0 scroll-mt-4 ${entry?.wide ? "lg:col-span-2" : ""}`}
+      className="relative min-w-0 scroll-mt-4"
       style={recent ? { order: -1 } : undefined}
     >
       {children}

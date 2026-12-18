@@ -17,7 +17,7 @@ export function DeleteShopCard({ locale, shopName }: { locale: Locale; shopName:
     await router.invalidate();
   });
   return (
-    <Card title={t("deletion.title")} className="lg:col-span-2 border-danger/40">
+    <Card title={t("deletion.title")} className="border-danger/40">
       <p className="mb-3 text-sm text-muted">{t("deletion.hint")}</p>
       {!open ? (
         <button className="btn-ghost text-danger" onClick={() => setOpen(true)}>

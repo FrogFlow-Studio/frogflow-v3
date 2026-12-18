@@ -58,7 +58,7 @@ export function CrmCard() {
   });
   if (!d) return null;
   return (
-    <Card title={t("settings.crm.title")} className="lg:col-span-2">
+    <Card title={t("settings.crm.title")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {

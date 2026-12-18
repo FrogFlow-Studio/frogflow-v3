@@ -8,6 +8,7 @@ import {
 import { saveSettingsFn } from "@/app/admin/settings.functions";
 import { Badge, Card, ErrorBox, Field, useAction } from "@/app/ui";
 import { adminT } from "@/app/i18n/admin";
+import { fieldGrid } from "./section";
 import { settingsRoute } from "./route";
 import { parseSlots } from "@/core/fulfillment/slots";
 import {
@@ -57,8 +58,8 @@ export function FulfillmentCard({ settings }: { settings: Record<string, string>
           void save.run(new FormData(e.currentTarget)).catch(() => {});
         }}
       >
-        <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-2">
+        <div className={fieldGrid}>
+          <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               name="pickup"
@@ -74,47 +75,63 @@ export function FulfillmentCard({ settings }: { settings: Record<string, string>
             />{" "}
             {t("settings.ful.delivery")} <HelpTip article="settings-payment" anchor="ful-pickup" />
           </label>
-        </div>
-        <Field
-          label={t("settings.ful.paymentMode")}
-          help={<HelpTip article="settings-payment" anchor="ful-payment" />}
-        >
-          <select
-            className="input"
-            name="payment_mode"
-            value={mode}
-            onChange={(e) => setMode(e.target.value)}
+          <Field
+            label={t("settings.ful.paymentMode")}
+            help={<HelpTip article="settings-payment" anchor="ful-payment" />}
           >
-            <option value="full">{t("settings.ful.full")}</option>
-            <option value="deposit">{t("settings.ful.deposit")}</option>
-            <option value="on_receipt">{t("settings.ful.onReceipt")}</option>
-          </select>
-        </Field>
-        {mode === "deposit" && (
-          <Field label={t("settings.ful.depositPercent")}>
+            <select
+              className="input"
+              name="payment_mode"
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+            >
+              <option value="full">{t("settings.ful.full")}</option>
+              <option value="deposit">{t("settings.ful.deposit")}</option>
+              <option value="on_receipt">{t("settings.ful.onReceipt")}</option>
+            </select>
+          </Field>
+          {mode === "deposit" && (
+            <Field label={t("settings.ful.depositPercent")}>
+              <input
+                className="input"
+                name="deposit_percent"
+                type="number"
+                min={1}
+                max={100}
+                defaultValue={settings.deposit_percent ?? "30"}
+              />
+            </Field>
+          )}
+          <Field
+            label={t("settings.ful.dayLimit")}
+            help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
+            hint={t("settings.ful.limitHint")}
+          >
             <input
-              className="input w-32"
-              name="deposit_percent"
+              className="input"
+              name="day_limit"
               type="number"
               min={1}
-              max={100}
-              defaultValue={settings.deposit_percent ?? "30"}
+              max={1000}
+              step={1}
+              defaultValue={settings.fulfillment_day_limit ?? ""}
             />
           </Field>
-        )}
-        <Field
-          label={t("settings.ful.slots")}
-          help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
-          hint={t("settings.ful.slotsHint")}
-        >
-          <textarea
-            className="input"
-            name="slots"
-            rows={3}
-            placeholder={"10:00–12:00\n12:00–14:00"}
-            defaultValue={settings.fulfillment_slots ?? ""}
-          />
-        </Field>
+          <Field
+            label={t("settings.ful.slotLimit")}
+            help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
+          >
+            <input
+              className="input"
+              name="slot_limit"
+              type="number"
+              min={1}
+              max={1000}
+              step={1}
+              defaultValue={settings.fulfillment_slot_limit ?? ""}
+            />
+          </Field>
+        </div>
         <Field
           label={t("settings.ful.closedWeekdays")}
           help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
@@ -134,47 +151,31 @@ export function FulfillmentCard({ settings }: { settings: Record<string, string>
             ))}
           </div>
         </Field>
-        <Field
-          label={t("settings.ful.closedDates")}
-          help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
-          hint={t("settings.ful.closedDatesHint")}
-        >
-          <textarea
-            className="input"
-            name="closed_dates"
-            rows={3}
-            placeholder={"31.12.2026\n30.12.2026–03.01.2027"}
-            defaultValue={settings.fulfillment_closed_dates ?? ""}
-          />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={fieldGrid}>
           <Field
-            label={t("settings.ful.dayLimit")}
+            label={t("settings.ful.slots")}
             help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
-            hint={t("settings.ful.limitHint")}
+            hint={t("settings.ful.slotsHint")}
           >
-            <input
-              className="input w-32"
-              name="day_limit"
-              type="number"
-              min={1}
-              max={1000}
-              step={1}
-              defaultValue={settings.fulfillment_day_limit ?? ""}
+            <textarea
+              className="input"
+              name="slots"
+              rows={3}
+              placeholder={"10:00–12:00\n12:00–14:00"}
+              defaultValue={settings.fulfillment_slots ?? ""}
             />
           </Field>
           <Field
-            label={t("settings.ful.slotLimit")}
+            label={t("settings.ful.closedDates")}
             help={<HelpTip article="settings-payment" anchor="ful-calendar" />}
+            hint={t("settings.ful.closedDatesHint")}
           >
-            <input
-              className="input w-32"
-              name="slot_limit"
-              type="number"
-              min={1}
-              max={1000}
-              step={1}
-              defaultValue={settings.fulfillment_slot_limit ?? ""}
+            <textarea
+              className="input"
+              name="closed_dates"
+              rows={3}
+              placeholder={"31.12.2026\n30.12.2026–03.01.2027"}
+              defaultValue={settings.fulfillment_closed_dates ?? ""}
             />
           </Field>
         </div>

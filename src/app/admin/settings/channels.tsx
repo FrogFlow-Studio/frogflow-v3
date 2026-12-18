@@ -130,7 +130,6 @@ export function TelegramCard({ telegram }: { telegram: TelegramState }) {
           <Badge>{t("settings.tg.notConnected")}</Badge>
         )
       }
-      className="lg:col-span-2"
     >
       <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-muted">
         <li>
@@ -248,7 +247,6 @@ export function ChannelsCard({
           <Badge>{t("settings.ch.notConnected")}</Badge>
         )
       }
-      className="lg:col-span-2"
     >
       <p className="mb-3 text-sm text-muted">{t("settings.ch.intro")}</p>
       {!zernio.configured && (

@@ -264,7 +264,7 @@ export function StarsCard({ settings }: { settings: Record<string, string> }) {
           hint={t("settings.stars.rateHint")}
         >
           <input
-            className="input w-40"
+            className="input"
             name="rate"
             inputMode="decimal"
             defaultValue={settings.stars_rate ?? ""}
@@ -317,7 +317,7 @@ export function RobokassaCard({ settings }: { settings: Record<string, string> }
     settings.robokassa_region === "ru" ? "ru" : "kz",
   );
   return (
-    <Card title={t("settings.rk.title")} className="lg:col-span-2">
+    <Card title={t("settings.rk.title")}>
       <p className="mb-3 text-xs text-muted">
         {t("settings.rk.introResult")}{" "}
         <code className="break-all rounded bg-surface-2 px-1">{resultUrl}</code>
@@ -338,7 +338,7 @@ export function RobokassaCard({ settings }: { settings: Record<string, string> }
           void save.run(new FormData(e.currentTarget)).catch(() => {});
         }}
       >
-        <div className="flex gap-4 text-sm sm:col-span-2">
+        <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -370,7 +370,7 @@ export function RobokassaCard({ settings }: { settings: Record<string, string> }
         <p className="self-end text-xs text-muted">{t("settings.rk.regionHint")}</p>
         {region === "ru" && (
           <>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 name="receipt"
@@ -397,7 +397,7 @@ export function RobokassaCard({ settings }: { settings: Record<string, string> }
                 ))}
               </select>
             </Field>
-            <p className="text-xs text-muted sm:col-span-2">{t("settings.rk.receiptHint")}</p>
+            <p className="text-xs text-muted">{t("settings.rk.receiptHint")}</p>
           </>
         )}
         <Field label="MerchantLogin">
@@ -408,7 +408,6 @@ export function RobokassaCard({ settings }: { settings: Record<string, string> }
             autoComplete="off"
           />
         </Field>
-        <div />
         <Field label={t("settings.rk.pass1")}>
           <input
             className="input"
@@ -445,7 +444,7 @@ export function RobokassaCard({ settings }: { settings: Record<string, string> }
             autoComplete="off"
           />
         </Field>
-        <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex items-center gap-3">
           <button className="btn-secondary" disabled={save.busy}>
             {t("common.save")}
           </button>
@@ -546,7 +545,7 @@ export function CryptoCard({ settings }: { settings: Record<string, string> }) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Card title={t("settings.crypto.title")} className="lg:col-span-2">
+    <Card title={t("settings.crypto.title")}>
       <p className="mb-3 text-xs text-muted">
         {t("settings.crypto.intro")}{" "}
         <code className="break-all rounded bg-surface-2 px-1">{`${origin}/api/nowpayments/${shop.botId}`}</code>
@@ -558,7 +557,7 @@ export function CryptoCard({ settings }: { settings: Record<string, string> }) {
           void save.run(new FormData(e.currentTarget)).catch(() => {});
         }}
       >
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="enabled"
@@ -582,7 +581,7 @@ export function CryptoCard({ settings }: { settings: Record<string, string> }) {
             defaultValue={settings.nowpayments_ipn_secret ?? ""}
           />
         </Field>
-        <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex items-center gap-3">
           <button className="btn-primary" disabled={save.busy}>
             {t("common.save")}
           </button>
@@ -617,7 +616,7 @@ export function KaspiCard({ settings }: { settings: Record<string, string> }) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Card title={t("settings.kaspi.title")} className="lg:col-span-2">
+    <Card title={t("settings.kaspi.title")}>
       <p className="mb-3 text-xs text-muted">
         {t("settings.kaspi.intro")}{" "}
         <code className="break-all rounded bg-surface-2 px-1">{`${origin}/api/kaspi/${shop.botId}`}</code>
@@ -629,7 +628,7 @@ export function KaspiCard({ settings }: { settings: Record<string, string> }) {
           void save.run(new FormData(e.currentTarget)).catch(() => {});
         }}
       >
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="enabled"
@@ -653,7 +652,7 @@ export function KaspiCard({ settings }: { settings: Record<string, string> }) {
             defaultValue={settings.kaspi_apipay_webhook_secret ?? ""}
           />
         </Field>
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="testMode"
@@ -661,7 +660,7 @@ export function KaspiCard({ settings }: { settings: Record<string, string> }) {
           />
           {t("settings.kaspi.testMode")} <HelpTip article="settings-payment" anchor="kaspi" />
         </label>
-        <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex items-center gap-3">
           <button className="btn-primary" disabled={save.busy}>
             {t("common.save")}
           </button>
@@ -694,7 +693,7 @@ export function StripeCard({ settings }: { settings: Record<string, string> }) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Card title={t("settings.stripe.title")} className="lg:col-span-2">
+    <Card title={t("settings.stripe.title")}>
       <p className="mb-3 text-xs text-muted">
         {t("settings.stripe.intro")}{" "}
         <code className="break-all rounded bg-surface-2 px-1">{`${origin}/api/stripe/${shop.botId}`}</code>
@@ -706,7 +705,7 @@ export function StripeCard({ settings }: { settings: Record<string, string> }) {
           void save.run(new FormData(e.currentTarget)).catch(() => {});
         }}
       >
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="enabled"
@@ -730,7 +729,7 @@ export function StripeCard({ settings }: { settings: Record<string, string> }) {
             defaultValue={settings.stripe_webhook_secret ?? ""}
           />
         </Field>
-        <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex items-center gap-3">
           <button className="btn-primary" disabled={save.busy}>
             {t("common.save")}
           </button>
@@ -769,7 +768,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Card title={t("settings.prodamus.title")} className="lg:col-span-2">
+    <Card title={t("settings.prodamus.title")}>
       <p className="mb-3 text-xs text-muted">
         {t("settings.prodamus.intro")}{" "}
         <code className="break-all rounded bg-surface-2 px-1">{`${origin}/api/prodamus/${shop.botId}`}</code>
@@ -781,7 +780,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
           void save.run(new FormData(e.currentTarget)).catch(() => {});
         }}
       >
-        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="enabled"
@@ -825,6 +824,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
         <Field
           label={t("settings.prodamus.rate")}
           help={<HelpTip article="settings-payment" anchor="prodamus" />}
+          hint={t("settings.prodamus.currencyHint")}
         >
           <input
             className="input"
@@ -835,20 +835,16 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
             defaultValue={settings.prodamus_rate ?? ""}
           />
         </Field>
-        <p className="text-xs text-muted sm:col-span-2">{t("settings.prodamus.currencyHint")}</p>
-        <div className="sm:col-span-2">
-          <Field label={t("settings.prodamus.payHint")}>
-            <textarea
-              className="input min-h-28"
-              name="payHint"
-              maxLength={2000}
-              placeholder={t("settings.prodamus.payHintPlaceholder")}
-              defaultValue={settings.prodamus_pay_hint ?? ""}
-            />
-          </Field>
-          <p className="mt-1 text-xs text-muted">{t("settings.prodamus.payHintHelp")}</p>
-        </div>
-        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <Field label={t("settings.prodamus.payHint")} hint={t("settings.prodamus.payHintHelp")}>
+          <textarea
+            className="input min-h-28"
+            name="payHint"
+            maxLength={2000}
+            placeholder={t("settings.prodamus.payHintPlaceholder")}
+            defaultValue={settings.prodamus_pay_hint ?? ""}
+          />
+        </Field>
+        <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
             name="ruOnly"
@@ -860,7 +856,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
             <span className="block text-xs text-muted">{t("settings.prodamus.ruOnlyHelp")}</span>
           </span>
         </label>
-        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
             name="ruNoManual"
@@ -874,7 +870,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
             </span>
           </span>
         </label>
-        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
             name="itemName"
@@ -886,7 +882,7 @@ export function ProdamusCard({ settings }: { settings: Record<string, string> })
             <span className="block text-xs text-muted">{t("settings.prodamus.itemNameHelp")}</span>
           </span>
         </label>
-        <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex items-center gap-3">
           <button className="btn-primary" disabled={save.busy}>
             {t("common.save")}
           </button>
