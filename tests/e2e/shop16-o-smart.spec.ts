@@ -3,9 +3,9 @@ import * as F from "./fixtures.ts";
 import { watch } from "./helpers.ts";
 
 /**
- * Умный поиск на витрине: когда обычный поиск пуст, подставная модель подбирает товар
- * по смыслу; повтор в той же сессии — «занято» (кулдаун); найденное обычным поиском не
- * тратит вызов; у магазина с выключенным переключателем ничего не меняется.
+ * Умный поиск на витрине: текстовый запрос сначала зовёт подставную модель, даже если
+ * поиск по словам уже что-то нашёл; повтор в той же сессии — «занято» (кулдаун), и тогда
+ * остаётся поиск по словам; у магазина с выключенным переключателем ничего не меняется.
  */
 const shop = `/s/${F.SMART16_SHOP_SLUG}`;
 
@@ -29,15 +29,17 @@ test("пустой поиск → подбор по смыслу; повтор �
   expect(errors).toEqual([]);
 });
 
-test("обычный поиск нашёл — умного блока нет", async ({ page }) => {
+test("обычный поиск нашёл пирог — покупатель видит товар модели", async ({ page }) => {
   const errors = await watch(page);
   await page.goto(`${shop}?q=Пирог`);
   await expect(
-    page.getByRole("link", { name: F.SMART16_PIE_NAME, exact: true }).first(),
+    page.getByRole("link", { name: F.SMART16_CAKE_NAME, exact: true }).first(),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: F.SMART16_PIE_NAME, exact: true })).toHaveCount(0);
   await expect(
     page.getByText("Точного совпадения нет. Подобрали по смыслу:", { exact: true }),
   ).toHaveCount(0);
+  await expect(page.getByText("Подобрали по смыслу:", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -17,7 +17,11 @@ import { RecommendedShops } from "@/app/storefront/recommended-shops";
 import { PartnerPromos } from "@/app/storefront/partner-promo";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { OfferNote, OfferPrice } from "@/app/storefront/offer";
-import { SmartSearchResults } from "@/app/storefront/smart-search";
+import {
+  SmartMeaningResults,
+  useSmartCatalogSearch,
+  catalogSearchView,
+} from "@/app/storefront/smart-search";
 import { useCatalogReturn } from "@/app/storefront/list-nav";
 import type { ListQuery } from "@/core/storefront/list-context";
 import { formatRatingSummary } from "@/core/reviews/pure";
@@ -305,9 +309,18 @@ export function CatalogView({
   } = categoryChips(shop.categories, s.category, shop.catalogLayout);
   const langs = shop.langFilter ? first.languages : [];
   const lang = s.lang && langs.includes(s.lang as never) ? s.lang : null;
-  const products = catalog;
   const filtered =
     s.stock === 1 || s.sale === 1 || s.sets === 1 || s.min !== undefined || s.max !== undefined;
+  // Чистый текстовый запрос: тот же шаг, что раньше звал умный поиск только на пустой выдаче.
+  const pureText =
+    Boolean(s.q && s.q.trim().length >= 2) &&
+    !filtered &&
+    !s.category &&
+    !s.lang &&
+    firstPage === 1;
+  const smart = useSmartCatalogSearch(slug, pureText && s.q ? s.q.trim() : "");
+  const view = catalogSearchView(catalog, smart);
+  const products = catalog;
   const sort = parseCatalogSort(s.sort);
   const digitalOnly = products.length > 0 && products.every((p) => p.kind === "digital");
 
@@ -618,7 +631,9 @@ export function CatalogView({
         </div>
       )}
 
-      {products.length === 0 ? (
+      {view.fromModel && catalog.length > 0 && s.q ? (
+        <SmartMeaningResults slug={slug} q={s.q} items={view.items} heading="picked" />
+      ) : products.length === 0 ? (
         <>
           <div className="rounded-lg border border-dashed border-line px-4 py-16 text-center">
             <div className="text-3xl">🛍</div>
@@ -634,9 +649,13 @@ export function CatalogView({
               </CatalogLink>
             )}
           </div>
-          {s.q && !filtered && !s.category && !s.lang && firstPage === 1 && (
-            <SmartSearchResults slug={slug} q={s.q} />
-          )}
+          {view.fromModel && s.q ? (
+            <SmartMeaningResults slug={slug} q={s.q} items={view.items} heading="found" />
+          ) : pureText && (smart.state === "loading" || smart.state === "busy") ? (
+            <p className="mt-4 text-center text-sm text-muted">
+              {smart.state === "loading" ? t("catalog.smartSearching") : t("catalog.smartBusy")}
+            </p>
+          ) : null}
         </>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -771,7 +790,7 @@ export function CatalogView({
           ))}
         </div>
       )}
-      {(hasMore || firstPage > 1) && (
+      {!view.fromModel && (hasMore || firstPage > 1) && (
         <div className="mt-6 flex flex-col items-center gap-3">
           {hasMore && (
             <CatalogLink

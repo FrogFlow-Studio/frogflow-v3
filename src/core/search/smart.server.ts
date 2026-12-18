@@ -25,10 +25,12 @@ import {
 import { platformAiKey, aiClient } from "@/core/ai/client.server";
 
 /**
- * Умный поиск — фолбэк, когда обычный поиск ничего не нашёл. У каждого вызова
- * реальная стоимость (Anthropic API), поэтому: отдельный переключатель
- * продавца (smart_search_enabled), личный кулдаун покупателя, дневной
- * потолок запросов и дневной предел расходов в долларах на бота. Модель — Haiku 4.5, как в v1: счёт выставляется клиенту.
+ * Умный поиск — первый шаг текстового поиска покупателя, когда продавец его
+ * включил. У каждого вызова реальная стоимость (Anthropic API), поэтому:
+ * отдельный переключатель (smart_search_enabled), личный кулдаун покупателя,
+ * дневной потолок запросов и дневной предел расходов в долларах на бота.
+ * Выключено, пустой баланс, отказ квоты или сбой — вызывающий код оставляет
+ * поиск по словам. Модель — Haiku 4.5, как в v1: счёт выставляется клиенту.
  */
 export const KEYS = {
   enabled: "smart_search_enabled",
@@ -47,7 +49,8 @@ export function platformHasKey(): boolean {
 }
 
 export async function smartSearchEnabled(ctx: TenantContext): Promise<boolean> {
-  if (!platformHasKey() || !ctx.tenant.modules.smart_search) return false;
+  // Сначала модуль: у магазина без него не читаем ключ платформы и настройки.
+  if (!ctx.tenant.modules.smart_search || !platformHasKey()) return false;
   return (await getSetting(ctx, KEYS.enabled)) === "true";
 }
 
@@ -87,15 +90,20 @@ export async function consumeQuota(ctx: TenantContext, customer: Customer): Prom
   const last = customer.state.last_smart_search_at;
   if (typeof last === "string" && now - new Date(last).getTime() < COOLDOWN_SECONDS * 1000)
     return false;
+  const stamp = new Date(now).toISOString();
+  const next = { ...customer.state, last_smart_search_at: stamp };
   const mark = await ctx.db
     .from("bot_users")
-    .update({ state: { ...customer.state, last_smart_search_at: new Date(now).toISOString() } })
+    .update({ state: next })
     .eq("user_key", customer.userKey);
   // Метку кулдауна не записали — вызова модели нет (предохранитель расхода не обходится).
   if (mark.error) {
     console.error(`[smart-search] кулдаун ${customer.userKey}: ${mark.error.message}`);
     return false;
   }
+  // Дальше этот же объект пишут через setState (запрос поиска). Без метки в нём
+  // запись затёрла бы кулдаун, и платный вызов повторился бы сразу.
+  customer.state = next;
   return consumeShopQuota(ctx);
 }
 
