@@ -6,6 +6,7 @@ import { inChunks } from "@/lib/in-chunks";
 import { recordStockChange, STOCK_EVENT_PREFIX } from "@/core/catalog/stock-history";
 import { loadCost, unitCost } from "@/core/profit/cost";
 import { shopCurrency } from "@/core/discounts/discounts";
+import { changesCatalog } from "@/core/catalog/active-cache";
 
 /**
  * Списание товара с причиной. Остаток уменьшается условной записью «остаток
@@ -40,7 +41,7 @@ export type WriteoffResult = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function writeOff(
+async function writeOffImpl(
   ctx: TenantContext,
   input: WriteoffInput,
   actor: string,
@@ -225,3 +226,6 @@ export async function writeoffTotals(
   t.loss = Math.round(t.loss * 100) / 100;
   return t;
 }
+
+/** writeOff со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const writeOff = changesCatalog(writeOffImpl);

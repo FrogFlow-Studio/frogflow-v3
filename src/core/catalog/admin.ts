@@ -20,6 +20,7 @@ import { pickerTerm } from "./picker";
 import { toJson } from "@/core/json";
 import { isCourseProduct } from "@/core/courses/marker";
 import { TOPIC_MARK } from "./topics";
+import { changesCatalog } from "./active-cache";
 
 type ProductInsert = Database["public"]["Tables"]["products"]["Insert"];
 type CategoryRow = Database["public"]["Tables"]["categories"]["Row"];
@@ -422,7 +423,7 @@ function toRow(ctx: TenantContext, i: ProductInput): ProductInsert {
   };
 }
 
-export async function createProduct(ctx: TenantContext, input: ProductInput): Promise<string> {
+async function createProductImpl(ctx: TenantContext, input: ProductInput): Promise<string> {
   const { data, error } = await ctx.db
     .from("products")
     .insert(toRow(ctx, input))
@@ -432,7 +433,7 @@ export async function createProduct(ctx: TenantContext, input: ProductInput): Pr
   return data.id;
 }
 
-export async function updateProduct(
+async function updateProductImpl(
   ctx: TenantContext,
   id: string,
   input: ProductInput,
@@ -442,7 +443,7 @@ export async function updateProduct(
   if (error) throw serverFailure(`Каталог: ${error.message}`);
 }
 
-export async function deleteProduct(ctx: TenantContext, id: string): Promise<void> {
+async function deleteProductImpl(ctx: TenantContext, id: string): Promise<void> {
   const { data: p, error: pError } = await ctx.db
     .from("products")
     .select("product_images(image_path), product_material_files(file_path)")
@@ -478,7 +479,7 @@ export async function deleteProduct(ctx: TenantContext, id: string): Promise<voi
   if (files.length) await serviceDb().storage.from("product-files").remove(files);
 }
 
-export async function setProductActive(
+async function setProductActiveImpl(
   ctx: TenantContext,
   id: string,
   active: boolean,
@@ -488,7 +489,7 @@ export async function setProductActive(
 }
 
 /** Картинки товара заменяются списком целиком — порядок = порядок в списке. */
-export async function setProductImages(
+async function setProductImagesImpl(
   ctx: TenantContext,
   productId: string,
   paths: string[],
@@ -523,7 +524,7 @@ export type MaterialInput = {
   fileName: string | null;
 };
 
-export async function setProductMaterials(
+async function setProductMaterialsImpl(
   ctx: TenantContext,
   productId: string,
   files: MaterialInput[],
@@ -567,7 +568,7 @@ export type VariantInput = {
   fileName?: string | null;
 };
 
-export async function setProductVariants(
+async function setProductVariantsImpl(
   ctx: TenantContext,
   productId: string,
   variants: VariantInput[],
@@ -643,3 +644,24 @@ export async function setProductVariants(
   const { saveVariantMaterials } = await import("./variant-materials");
   await saveVariantMaterials(ctx, productId, variantFileMap);
 }
+
+/** createProduct со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const createProduct = changesCatalog(createProductImpl);
+
+/** updateProduct со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const updateProduct = changesCatalog(updateProductImpl);
+
+/** deleteProduct со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const deleteProduct = changesCatalog(deleteProductImpl);
+
+/** setProductActive со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const setProductActive = changesCatalog(setProductActiveImpl);
+
+/** setProductImages со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const setProductImages = changesCatalog(setProductImagesImpl);
+
+/** setProductMaterials со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const setProductMaterials = changesCatalog(setProductMaterialsImpl);
+
+/** setProductVariants со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const setProductVariants = changesCatalog(setProductVariantsImpl);

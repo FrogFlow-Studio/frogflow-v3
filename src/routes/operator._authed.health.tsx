@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { platformHealthFn } from "@/app/operator/platform.functions";
 import type { HealthRow, Light } from "@/app/operator/platform-health";
 import { Badge, PageTitle } from "@/app/ui";
+import { useTimedRefresh } from "@/app/operator/live";
 
 export const Route = createFileRoute("/operator/_authed/health")({
   loader: () => platformHealthFn(),
@@ -44,6 +45,7 @@ function Rows({ title, rows }: { title: string; rows: HealthRow[] }) {
 /** Одна страница: кроны, очередь недоставленных, сбои вебхуков и каналов. */
 function HealthPage() {
   const h = Route.useLoaderData();
+  useTimedRefresh();
   return (
     <>
       <PageTitle

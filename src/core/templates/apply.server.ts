@@ -16,6 +16,7 @@ import {
   SCHOOL_EXAMPLE,
   templateLang,
 } from "./niches";
+import { changesCatalog } from "@/core/catalog/active-cache";
 
 const APPLIED_KEY = "niche_template_applied";
 /** id того, что создал набор: «Убрать примеры» удаляет только это. */
@@ -48,7 +49,7 @@ export async function templateAvailable(ctx: TenantContext): Promise<boolean> {
  * «Курсами» — ещё скрытый пример курса с уроками. Повторно не срабатывает:
  * магазин уже не пуст. Возвращает, сколько товаров создано.
  */
-export async function applyNicheTemplate(ctx: TenantContext): Promise<{ products: number }> {
+async function applyNicheTemplateImpl(ctx: TenantContext): Promise<{ products: number }> {
   const notEmpty = () =>
     new UserError(
       "err.template.notEmpty",
@@ -239,9 +240,7 @@ async function dropStarter(
 }
 
 /** «Убрать примеры»: удаляет только созданное набором и забывает его id. */
-export async function removeStarter(
-  ctx: TenantContext,
-): Promise<{ removed: number; kept: number }> {
+async function removeStarterImpl(ctx: TenantContext): Promise<{ removed: number; kept: number }> {
   const ids = parseStarter(await getSettingStrict(ctx, STARTER_KEY));
   if (!ids.products.length && !ids.categories.length) return { removed: 0, kept: 0 };
   const r = await dropStarter(ctx, ids);
@@ -251,3 +250,9 @@ export async function removeStarter(
   if (rest) throw serverFailure("Примеры: часть не удалена — повторите");
   return { removed: r.removed, kept: r.kept };
 }
+
+/** applyNicheTemplate со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const applyNicheTemplate = changesCatalog(applyNicheTemplateImpl);
+
+/** removeStarter со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const removeStarter = changesCatalog(removeStarterImpl);

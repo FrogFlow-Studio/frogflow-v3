@@ -18,6 +18,7 @@ import {
 } from "./course";
 import { readSetting } from "./db.server";
 import type { LessonQuiz } from "./lesson-quiz";
+import { changesCatalog } from "@/core/catalog/active-cache";
 
 /**
  * Уроки курса в админке продавца: прочитать и сохранить. Курс привязан к
@@ -244,7 +245,7 @@ async function ownVariantTariffs(
  * файлов, без уроков — снова только с файлами (выдать было бы нечего).
  * Чужую ссылку v1 в file_url не трогаем: условие записи — пусто или метка.
  */
-export async function syncCourseMarker(
+async function syncCourseMarkerImpl(
   ctx: TenantContext,
   productId: string,
   fileUrl: string | null,
@@ -276,3 +277,6 @@ export async function dropCourse(ctx: TenantContext, productId: string): Promise
   if (error) throw serverFailure(`Курс товара не удалён: ${error.message}`);
   return courseFilePaths(parseCourse(raw));
 }
+
+/** syncCourseMarker со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const syncCourseMarker = changesCatalog(syncCourseMarkerImpl);

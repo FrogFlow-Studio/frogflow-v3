@@ -5,6 +5,7 @@ import { UserError } from "@/core/i18n/user-error";
 import { serverFailure } from "@/lib/server-failure";
 import { inChunks } from "@/lib/in-chunks";
 import { recordStockChange } from "@/core/catalog/stock-history";
+import { changesCatalog } from "@/core/catalog/active-cache";
 
 /**
  * Инвентаризация. Продавец вводит фактический остаток; в момент ввода
@@ -330,7 +331,7 @@ async function saveProgress(
 }
 
 /** Подтвердить: разницы прибавляются к остаткам; повторное подтверждение ничего не делает. */
-export async function confirmStocktake(
+async function confirmStocktakeImpl(
   ctx: TenantContext,
   id: string,
   actor: string,
@@ -411,3 +412,6 @@ export async function confirmStocktake(
   });
   return finished ?? doc;
 }
+
+/** confirmStocktake со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const confirmStocktake = changesCatalog(confirmStocktakeImpl);

@@ -1,6 +1,6 @@
 import type { StoreProduct } from "@/core/storefront/catalog";
 import { formatMoneyUi } from "@/core/money/money";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import { useStorefrontLocale } from "./locale";
 
 type Offer = NonNullable<StoreProduct["offer"]>;

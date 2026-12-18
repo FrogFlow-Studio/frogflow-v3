@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { storeGiveawayFn } from "@/app/storefront/giveaway.functions";
 import { useStorefrontLocale } from "@/app/storefront/locale";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import { StorePageMissing } from "@/app/storefront/missing";
 
 /** Итоги розыгрыша: условия, число участников, победители со скрытыми именами, зерно и хеш для проверки. */

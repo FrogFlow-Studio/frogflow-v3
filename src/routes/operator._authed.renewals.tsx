@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { renewalsOverviewFn } from "@/app/operator/client-billing.functions";
 import { Badge, Card, Empty, PageTitle, Stat } from "@/app/ui";
+import { useTimedRefresh } from "@/app/live-stamp";
 
 const WINDOWS = [7, 14, 30] as const;
 
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/operator/_authed/renewals")({
 /** Продления: кто заканчивается в ближайшие дни и сколько ожидается. Оплату не списываем — только список и напоминания клиентам. */
 function RenewalsPage() {
   const o = Route.useLoaderData();
+  useTimedRefresh();
   return (
     <>
       <PageTitle

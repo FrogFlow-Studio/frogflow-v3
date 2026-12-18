@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ErrorBox } from "@/app/ui";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import type { MyTickets } from "@/core/helpdesk/mine";
 import { useStorefrontLocale } from "./locale";
 

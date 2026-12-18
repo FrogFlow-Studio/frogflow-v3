@@ -7,7 +7,7 @@
  * Данные продавца (названия, описания, документы) не переводятся.
  */
 import type { Locale } from "@/core/i18n/locale";
-import { intlLocale } from "./admin";
+import { intlLocale } from "@/core/i18n/locale";
 
 const ru = {
   "missing.page.title": "Такой страницы нет",

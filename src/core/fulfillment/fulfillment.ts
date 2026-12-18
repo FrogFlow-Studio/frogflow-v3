@@ -13,6 +13,7 @@ import {
   type ClosedRules,
 } from "./closed-days";
 import { recordStockChange, type StockChange, type StockMeta } from "@/core/catalog/stock-history";
+import { changesCatalog } from "@/core/catalog/active-cache";
 
 export type FulfillmentSettings = {
   pickup: boolean;
@@ -130,7 +131,7 @@ export async function zoneFee(
  * фактические изменения: событие истории остатка пишет вызывающий, когда
  * заказ уже создан (до тех пор откат не оставляет в истории пар «−1, +1»).
  */
-export async function decrementStock(
+async function decrementStockImpl(
   ctx: TenantContext,
   productId: string,
   qty: number,
@@ -162,7 +163,7 @@ export async function decrementStock(
 }
 
 /** `log` — причина для истории остатка; без неё (откат оформления) событие не пишется. */
-export async function restoreStock(
+async function restoreStockImpl(
   ctx: TenantContext,
   productId: string,
   qty: number,
@@ -207,7 +208,7 @@ export async function restoreStock(
  * «Склад»). Для отклонённых и просроченных заказов с сайта: оформить их может
  * кто угодно, и без возврата пачка брошенных заказов обнулила бы остатки.
  */
-export async function restoreOrderStock(
+async function restoreOrderStockImpl(
   ctx: TenantContext,
   orderId: number,
   reason: "cancel" | "refund" = "cancel",
@@ -282,3 +283,12 @@ export async function recordPayment(
   }
   return false;
 }
+
+/** decrementStock со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const decrementStock = changesCatalog(decrementStockImpl);
+
+/** restoreStock со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const restoreStock = changesCatalog(restoreStockImpl);
+
+/** restoreOrderStock со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const restoreOrderStock = changesCatalog(restoreOrderStockImpl);

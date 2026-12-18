@@ -36,6 +36,7 @@ import {
   type SheetState,
 } from "./sheet";
 import { serverFailure } from "@/lib/server-failure";
+import { changesCatalog } from "./active-cache";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -141,7 +142,7 @@ type Row = Record<string, unknown> & { id: string; name: string; is_active: bool
  * вернуть удалённый. Ночью (nightly) — только то, чем таблица уже владеет.
  * Ничего не удаляет.
  */
-export async function syncFromCsv(
+async function syncFromCsvImpl(
   ctx: TenantContext,
   csv: string,
   cfg: SheetConfig,
@@ -436,3 +437,6 @@ export const SHEET_FAILURE_TEXT: Record<SheetFailure, string> = {
 function failureText(reason: SheetFailure): string {
   return `⚠️ Каталог из Google Таблицы не обновлён: ${SHEET_FAILURE_TEXT[reason]}. Товары в магазине не тронуты.`;
 }
+
+/** syncFromCsv со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const syncFromCsv = changesCatalog(syncFromCsvImpl);

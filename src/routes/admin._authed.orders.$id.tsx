@@ -1,4 +1,5 @@
 import { HelpTip } from "@/app/admin/help-panel";
+import { useLiveOrder } from "@/app/admin/live-orders";
 import { canEdit } from "@/core/auth/roles";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -45,6 +46,7 @@ function OrderPage() {
     gift,
     itemPhotos,
   } = Route.useLoaderData();
+  useLiveOrder(o.id);
   const [copied, setCopied] = useState(false);
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);

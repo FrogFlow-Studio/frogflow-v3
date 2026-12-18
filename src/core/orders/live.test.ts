@@ -30,3 +30,27 @@ describe("живое обновление заказов", () => {
     expect(shouldRefresh("2:x", "3:y")).toBe(true);
   });
 });
+
+describe("отпечаток одного заказа", () => {
+  it("время правки своего заказа; чужого или удалённого — null", async () => {
+    const { orderStamp } = await import("./live");
+    const db = fakeDb();
+    db.tables.orders = [{ id: 7, updated_at: "2026-12-18T10:00:00.000Z" }];
+    expect(await orderStamp(ctx(db), 7)).toEqual({ updatedAt: "2026-12-18T10:00:00.000Z" });
+    expect(await orderStamp(ctx(db), 8)).toEqual({ updatedAt: null });
+  });
+
+  it("ошибка чтения — сбой, а не «заказ не менялся»", async () => {
+    const { orderStamp } = await import("./live");
+    const failing = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: { message: "timeout" } }),
+          }),
+        }),
+      }),
+    };
+    await expect(orderStamp({ db: failing } as unknown as TenantContext, 7)).rejects.toThrow();
+  });
+});

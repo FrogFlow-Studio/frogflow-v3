@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { partnerPromosFn } from "@/app/storefront/partner-promos.functions";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { jointT } from "@/app/i18n/storefront-joint";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 
 type Banner = Awaited<ReturnType<typeof partnerPromosFn>>["banners"][number];
 

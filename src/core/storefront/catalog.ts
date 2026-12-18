@@ -28,6 +28,7 @@ import {
 import { productSellable } from "@/core/catalog/materials";
 import { getSettings } from "@/core/settings/settings";
 import { eachPage, pageAll } from "@/core/db/page";
+import { cachedActiveCatalog, catalogTooBigToCache } from "@/core/catalog/active-cache";
 import { inChunks } from "@/lib/in-chunks";
 import type { Locale } from "@/core/i18n/locale";
 import { languageChips } from "./lang-filter";
@@ -304,6 +305,22 @@ function catalogQuery(ctx: TenantContext, sort: CatalogSort) {
 }
 
 /**
+ * Весь активный каталог в порядке сортировки (постранично, без потолка) —
+ * через кеш активного каталога (core/catalog/active-cache): один тяжёлый
+ * запрос на магазин и сортировку раз в полминуты, а не на каждую страницу.
+ */
+function activeCatalog(ctx: TenantContext, sort: CatalogSort, what: string): Promise<Product[]> {
+  return cachedActiveCatalog(ctx, sort, () =>
+    pageAll<Product>((from, to) => catalogQuery(ctx, sort).range(from, to) as never, what),
+  );
+}
+
+/** Строки по `size` штук: витрина обрабатывает каталог порциями и может остановиться раньше. */
+function* slices<T>(rows: readonly T[], size: number): Generator<T[]> {
+  for (let i = 0; i < rows.length; i += size) yield rows.slice(i, i + size);
+}
+
+/**
  * Цена для фильтра «от–до»: наименьшая цена варианта (витрина показывает
  * «от …»), без вариантов — базовая; в валюте товара, до акций и курса. В
  * запрос цена не уходит: у товара с вариантами колонка products.price не
@@ -383,51 +400,56 @@ export async function storeCatalogPage(
     for (const [setId, b] of await storeBundlesFor(ctx, all))
       if (!b.available || b.capacity === 0) brokenSets.add(setId);
   }
-  await eachPage<Product>(
-    (a, b) => catalogQuery(ctx, sort).range(a, b),
-    "store catalog",
-    async (rows) => {
-      const pidsWithVariants = rows.filter((p) => p.product_variants?.length).map((p) => p.id);
-      if (pidsWithVariants.length) {
-        const { loadVariantMaterialsForProducts } =
-          await import("@/core/catalog/variant-materials");
-        const vmMap = await loadVariantMaterialsForProducts(ctx, pidsWithVariants);
-        for (const p of rows) {
-          const vm = vmMap.get(p.id);
-          if (vm && p.product_variants) {
-            p.product_variants = p.product_variants.map((v) => {
-              const file = vm[v.id] || (v.name ? vm[v.name] : null);
-              return file?.filePath
-                ? { ...v, filePath: file.filePath, fileName: file.fileName }
-                : v;
-            });
-          }
-        }
-      }
+  // Одна порция строк каталога: false — страница набрана, дальше не читать.
+  const take = async (rows: Product[]): Promise<boolean> => {
+    const pidsWithVariants = rows.filter((p) => p.product_variants?.length).map((p) => p.id);
+    if (pidsWithVariants.length) {
+      const { loadVariantMaterialsForProducts } = await import("@/core/catalog/variant-materials");
+      const vmMap = await loadVariantMaterialsForProducts(ctx, pidsWithVariants);
       for (const p of rows) {
-        if (search && !search.has(p.id)) continue;
-        const ids = Array.isArray(p.category_ids) ? (p.category_ids as string[]) : [];
-        if (wanted && !ids.some((id) => wanted.has(id))) continue;
-        if (opts.inStock && (!isInStock(ctx, p) || brokenSets.has(p.id))) continue;
-        if (sets && !sets.has(p.id)) continue;
-        if (
-          opts.sale &&
-          !(sales && activeOfferFor(sales.offers, p.id, sales.sold, saleNow, productCategoryIds(p)))
-        )
-          continue;
-        if (price.min !== null || price.max !== null) {
-          const fp = filterPrice(p);
-          if ((price.min !== null && fp < price.min) || (price.max !== null && fp > price.max))
-            continue;
+        const vm = vmMap.get(p.id);
+        if (vm && p.product_variants) {
+          p.product_variants = p.product_variants.map((v) => {
+            const file = vm[v.id] || (v.name ? vm[v.name] : null);
+            return file?.filePath ? { ...v, filePath: file.filePath, fileName: file.fileName } : v;
+          });
         }
-        if (!listedOnStorefront(p, known, visible)) continue;
-        listed.push({ p, langs: productLanguages(ctx, p) });
-        if (!multiLang && listed.length >= need) return false;
       }
-      return true;
-    },
-    500,
-  );
+    }
+    for (const p of rows) {
+      if (search && !search.has(p.id)) continue;
+      const ids = Array.isArray(p.category_ids) ? (p.category_ids as string[]) : [];
+      if (wanted && !ids.some((id) => wanted.has(id))) continue;
+      if (opts.inStock && (!isInStock(ctx, p) || brokenSets.has(p.id))) continue;
+      if (sets && !sets.has(p.id)) continue;
+      if (
+        opts.sale &&
+        !(sales && activeOfferFor(sales.offers, p.id, sales.sold, saleNow, productCategoryIds(p)))
+      )
+        continue;
+      if (price.min !== null || price.max !== null) {
+        const fp = filterPrice(p);
+        if ((price.min !== null && fp < price.min) || (price.max !== null && fp > price.max))
+          continue;
+      }
+      if (!listedOnStorefront(p, known, visible)) continue;
+      listed.push({ p, langs: productLanguages(ctx, p) });
+      if (!multiLang && listed.length >= need) return false;
+    }
+    return true;
+  };
+  if (catalogTooBigToCache(ctx.tenant.id)) {
+    // Огромный каталог в памяти не держим: читаем базу порциями и останавливаемся рано.
+    await eachPage<Product>(
+      (a, b) => catalogQuery(ctx, sort).range(a, b),
+      "store catalog",
+      take,
+      500,
+    );
+  } else {
+    for (const rows of slices(await activeCatalog(ctx, sort, "store catalog"), 500))
+      if (!(await take(rows))) break;
+  }
   const languages = languageChips(listed.map((x) => ({ languages: x.langs })));
   const lang = opts.lang && languages.includes(opts.lang as Locale) ? opts.lang : null;
   const shown = lang ? listed.filter((x) => x.langs.includes(lang)) : listed;
@@ -457,10 +479,7 @@ export async function storeCatalog(
   const search = pattern ? await productSearchIds(ctx, pattern) : null;
   // Весь активный каталог постранично: порядок кончается id, страницы не пересекаются.
   const [data, cats] = await Promise.all([
-    pageAll<Product>(
-      (from, to) => catalogQuery(ctx, sort).range(from, to) as never,
-      "Витрина: каталог",
-    ),
+    activeCatalog(ctx, sort, "Витрина: каталог"),
     listAllCategories(ctx),
   ]);
   const known = new Set(cats.map((c) => c.id));
@@ -509,10 +528,7 @@ export async function storeRelated(
 ): Promise<StoreProduct[]> {
   const { rankRelated } = await import("./related");
   const [data, cats] = await Promise.all([
-    pageAll<Product>(
-      (from, to) => catalogQuery(ctx, "catalog").range(from, to) as never,
-      "Витрина: похожие",
-    ),
+    activeCatalog(ctx, "catalog", "Витрина: похожие"),
     listAllCategories(ctx),
   ]);
   const known = new Set(cats.map((c) => c.id));

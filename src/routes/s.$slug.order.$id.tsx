@@ -13,7 +13,7 @@ import { ReorderButton } from "@/app/storefront/reorder";
 import { TgLoginBox, useTgLogin } from "@/app/storefront/tg-login";
 import { linkWebOrderFn, webOrderLinkStateFn } from "@/app/storefront/tg-login.functions";
 import { formatMoneyUi } from "@/core/money/money";
-import { intlLocale } from "@/app/i18n/admin";
+import { intlLocale } from "@/core/i18n/locale";
 import { isoToDisplay } from "@/core/fulfillment/pure";
 import { orderSteps } from "@/core/storefront/order-steps";
 import { ErrorBox, useAction } from "@/app/ui";

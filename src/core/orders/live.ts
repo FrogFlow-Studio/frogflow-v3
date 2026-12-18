@@ -29,3 +29,21 @@ export function stampKey(s: OrdersStamp): string {
 export function shouldRefresh(prev: string | null, next: string): boolean {
   return prev !== null && prev !== next;
 }
+
+/**
+ * Отпечаток одного заказа: `updated_at` (триггер `trg_orders_touch`). Оплата,
+ * статус, доставка и правки пишут саму строку заказа. Чужой или удалённый
+ * заказ — `null`, страница сама покажет «не найден» при перечитывании.
+ */
+export async function orderStamp(
+  ctx: TenantContext,
+  id: number,
+): Promise<{ updatedAt: string | null }> {
+  const { data, error } = await ctx.db
+    .from("orders")
+    .select("updated_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw serverFailure(`order stamp: ${error.message}`);
+  return { updatedAt: (data as { updated_at: string } | null)?.updated_at ?? null };
+}

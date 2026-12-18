@@ -9,6 +9,7 @@ import {
 import { operatorCheck, operatorLogout } from "@/app/operator/operator-auth.functions";
 import { pendingRequestCountFn } from "@/app/operator/owner-messages.functions";
 import { OPERATOR_MENU } from "@/app/operator/menu";
+import { useLiveOperator } from "@/app/operator/live";
 import { ThemeToggle } from "@/app/ui";
 
 export const Route = createFileRoute("/operator/_authed")({
@@ -22,8 +23,12 @@ export const Route = createFileRoute("/operator/_authed")({
 
 function Layout() {
   const navigate = useNavigate();
-  const { pendingRequests } = Route.useRouteContext();
+  const context = Route.useRouteContext();
+  const fromContext = context.pendingRequests;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Живое число заявок свежее шапки, пока его не перечитали переходом.
+  const livePending = useLiveOperator(pathname, context);
+  const pendingRequests = livePending ?? fromContext;
   const group = OPERATOR_MENU.find((g) =>
     g.items.some(
       (item) =>

@@ -62,14 +62,13 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
     const locale = isLocale(st.admin_locale)
       ? st.admin_locale
       : (ctx.tenant.settings.default_locale ?? "ru");
-    // Чтения, что при сбое дают 0 в бейджах меню: блок «Ждёт вас» показывает их как сбой, а не «0».
-    const waitingFailed: string[] = [];
     const role = await (await import("@/app/auth/guards.server")).adminRole();
     const pricelist = (await import("@/core/consultant/pricelist/mode")).pricelistMode(ctx.tenant);
     const sells = await sellsOrAsBefore(ctx, "меню");
-    const { consultantWorkspace } = await import("./nav-model");
-    const { roleAllows } = await import("@/core/auth/roles");
+    const { navBadges } = await import("./nav-badges.server");
+    const badges = await navBadges(ctx, { accountant, role, sells, pricelist });
     return {
+      ...badges,
       botId: ctx.tenant.id,
       name: shopName,
       /** Язык админки продавца — app_settings.admin_locale, иначе язык магазина. */
@@ -81,49 +80,10 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
       vertical: ctx.tenant.vertical,
       verticalTitle: VERTICALS[ctx.tenant.vertical].title,
       modules: ctx.tenant.modules,
-      /** Работы учеников на проверке (модуль «Курсы») — бейдж «Домашние задания». */
-      homeworkWaiting:
-        ctx.tenant.modules.courses && !accountant
-          ? await import("@/core/courses/homework.server")
-              .then(async (m) => m.waitingCount(await m.listHomework(ctx)))
-              .catch(() => {
-                waitingFailed.push("homework");
-                return 0;
-              })
-          : 0,
       /** Консультант по прайсу (BOVI) — пункт «Прайс консультанта» в меню. */
       pricelist,
       /** Продаёт ли клиент (`sellsNow`): консультант без продаж — нижняя панель без заказов и товаров. */
       sells,
-      /**
-       * Открытые задачи консультанта — бейдж «Задачи» рабочего места (консультант
-       * без продаж, менеджер и выше). Сбой чтения — null: бейджа нет, а не «0». Шапка — на
-       * каждой странице: весь список задач читается, только когда он изменился.
-       */
-      consultantTasksOpen:
-        !accountant && roleAllows(role, "manager") && consultantWorkspace({ sells, pricelist })
-          ? await (await import("@/core/consultant/tasks-badge")).openTasksCount(ctx).catch((e) => {
-              console.error(
-                `[admin:${ctx.tenant.id}] бейдж задач`,
-                e instanceof Error ? e.message : e,
-              );
-              return null;
-            })
-          : null,
-      consultantMediaDemands:
-        !accountant && roleAllows(role, "manager") && consultantWorkspace({ sells, pricelist })
-          ? await (
-              await import("@/core/consultant/pricelist/media-catalog.server")
-            )
-              .openMediaDemandsCount(ctx)
-              .catch((e) => {
-                console.error(
-                  `[admin:${ctx.tenant.id}] бейдж спроса на медиа`,
-                  e instanceof Error ? e.message : e,
-                );
-                return null;
-              })
-          : null,
       status: ctx.tenant.status,
       /** Пробный период на виду: до какого дня, сколько осталось и что будет после (плашка в шапке). */
       trial,
@@ -137,58 +97,27 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
         : null,
       telegram: ctx.tenant.settings.telegram?.username ?? null,
       slug: ctx.tenant.settings.slug ?? null,
-      chatUnread:
-        ctx.tenant.modules.manager_chat && !accountant
-          ? await (await import("@/core/chat/chat")).totalUnread(ctx).catch((e) => {
-              // Не «0 непрочитанных», а «не известно»: бейдж не рисуется, сбой — в журнале.
-              console.error(
-                `[admin:${ctx.tenant.id}] бейдж чата`,
-                e instanceof Error ? e.message : e,
-              );
-              return null;
-            })
-          : 0,
-      /** Открытые обращения helpdesk — бейдж «Обращения» в навигации. */
-      ticketsOpen:
-        ctx.tenant.modules.helpdesk && !accountant
-          ? await (await import("@/core/helpdesk/tickets")).countOpenTickets(ctx).catch(() => {
-              waitingFailed.push("tickets");
-              return 0;
-            })
-          : 0,
-      /** Непрочитанные новости платформы — бейдж «Что нового» (сбой — без бейджа, не 0 «прочитано»). */
-      newsUnread: accountant
-        ? 0
-        : await (await import("@/core/news/news")).newsUnread(ctx).catch((e) => {
-            console.error(
-              `[admin:${ctx.tenant.id}] бейдж новостей`,
-              e instanceof Error ? e.message : e,
-            );
-            return 0;
-          }),
-      /** Непрочитанные ответы поддержки — бейдж «Поддержка» (сбой — без бейджа, в журнал). */
-      supportUnread: accountant
-        ? 0
-        : await (await import("@/core/support/support")).supportUnread(ctx).catch((e) => {
-            console.error(
-              `[admin:${ctx.tenant.id}] бейдж поддержки`,
-              e instanceof Error ? e.message : e,
-            );
-            return 0;
-          }),
-      /** Сколько исходящих не доставлено после всех повторов — бейдж в навигации. */
-      undelivered: accountant
-        ? 0
-        : await (await import("@/core/outbox/outbox")).countUndelivered(ctx).catch(() => {
-            waitingFailed.push("undelivered");
-            return 0;
-          }),
-      /** Какие числа «Ждёт вас» не прочитались (в бейджах меню они 0): плитка скажет «не удалось загрузить». */
-      waitingFailed,
     };
   } catch {
     return null;
   }
+});
+
+/**
+ * Только числа на пунктах меню — для живого обновления шапки раз в полминуты
+ * (вкладка видна). Тот же расчёт, что в `adminShopFn`, без плашек, языка и
+ * прочего: смена числа — повод перечитать страницу списка, где оно стоит.
+ */
+export const adminBadgesFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { ctx, accountant } = await finance();
+  const role = await (await import("@/app/auth/guards.server")).adminRole();
+  const pricelist = (await import("@/core/consultant/pricelist/mode")).pricelistMode(ctx.tenant);
+  const sells = await sellsOrAsBefore(ctx, "меню");
+  const { navBadges } = await import("./nav-badges.server");
+  return {
+    botId: ctx.tenant.id,
+    ...(await navBadges(ctx, { accountant, role, sells, pricelist })),
+  };
 });
 
 /** Удалить магазин: пауза и 30 дней на восстановление (app/admin/deletion.server). Только владелец. */

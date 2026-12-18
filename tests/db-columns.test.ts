@@ -284,3 +284,36 @@ describe("миграция 24-1 номеров заказов", () => {
     expect(sql).toMatch(/GREATEST\(public\.order_counters\.last_no, EXCLUDED\.last_no\)/);
   });
 });
+
+/**
+ * Миграция 26-1 (индексы журнала и запусков консультанта): только CREATE INDEX на
+ * колонках схемы, откат рядом снимает ровно их.
+ */
+describe("миграция 26-1 индексов журнала", () => {
+  const strip = (f: string) =>
+    readFileSync(f, "utf8")
+      .split("\n")
+      .filter((l) => !l.trim().startsWith("--"))
+      .join("\n");
+  const sql = strip("migrations/26-1-log-indexes.sql");
+  const down = strip("migrations/26-1-log-indexes.down.sql");
+
+  it("только добавляет индексы", () => {
+    expect(sql).not.toMatch(/\b(DROP|DELETE|ALTER|UPDATE|TRUNCATE|CREATE TABLE)\b/i);
+  });
+
+  it("таблицы и колонки индексов есть в схеме, откат снимает каждый", () => {
+    const schema = schemaColumns();
+    const found = [
+      ...sql.matchAll(/CREATE INDEX IF NOT EXISTS (\w+)\s+ON (\w+) \(([^;]*?)\)\s*(?:WHERE|;)/g),
+    ];
+    expect(found).toHaveLength(3);
+    for (const [, name, table, body] of found) {
+      const cols = schema.get(table!);
+      expect(cols, `таблицы ${table} нет в схеме`).toBeDefined();
+      for (const col of body!.matchAll(/\b(bot_id|payload|created_at|id|event_type)\b/g))
+        expect(cols!.has(col[1]!), `${table}.${col[1]}`).toBe(true);
+      expect(down).toContain(`DROP INDEX IF EXISTS ${name};`);
+    }
+  });
+});

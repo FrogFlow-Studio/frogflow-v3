@@ -199,6 +199,9 @@ async function patchProduct(
     .maybeSingle();
   if (error) throw serverFailure(`API: ${error.message}`);
   if (!data) return fail(404, "not_found");
+  // Витрина держит каталог в кеше: правка через API сбрасывает его сразу.
+  const { noteCatalogChanged } = await import("@/core/catalog/active-cache");
+  await noteCatalogChanged(ctx);
   if ("stock_quantity" in patch) {
     const { recordStockChange } = await import("@/core/catalog/stock-history");
     await recordStockChange(
