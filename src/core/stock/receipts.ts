@@ -12,6 +12,7 @@ import { recordStockChange } from "@/core/catalog/stock-history";
 import { COST_MAX, loadCost, saveCost, unitCost } from "@/core/profit/cost";
 import { shopCurrency } from "@/core/discounts/discounts";
 import { closeRequestByReceipt } from "./requests";
+import { changesCatalog } from "@/core/catalog/active-cache";
 
 /**
  * Приход товара. Документ — строка `app_settings` `stock:receipt:<id>` (схема
@@ -398,7 +399,7 @@ async function saveProgress(
  * Провести приход. Выиграл условное «draft → posting» — прибавляет остаток;
  * проигравший получает отказ и ничего не меняет.
  */
-export async function postReceipt(
+async function postReceiptImpl(
   ctx: TenantContext,
   id: string,
   actor: string,
@@ -457,3 +458,6 @@ export async function postReceipt(
     );
   return finished ?? doc;
 }
+
+/** postReceipt со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const postReceipt = changesCatalog(postReceiptImpl);

@@ -7,6 +7,7 @@ import { pageAll } from "@/core/db/page";
 import { recordStockChanges } from "./stock-history";
 import { toJson } from "@/core/json";
 import { TOPIC_LEN_MAX, cleanTopics, withTopic } from "./topics";
+import { changesCatalog } from "./active-cache";
 
 /**
  * Массовые действия над выбранными товарами списка админки. Запись — по
@@ -138,7 +139,7 @@ async function categoryExists(ctx: TenantContext, id: string): Promise<boolean> 
   return Boolean(data);
 }
 
-export async function bulkUpdateProducts(
+async function bulkUpdateProductsImpl(
   ctx: TenantContext,
   rawIds: readonly string[],
   action: BulkAction,
@@ -342,3 +343,6 @@ async function applyTopic(
   if (!data || data.length === 0) return "keywordsChanged";
   return null;
 }
+
+/** bulkUpdateProducts со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const bulkUpdateProducts = changesCatalog(bulkUpdateProductsImpl);

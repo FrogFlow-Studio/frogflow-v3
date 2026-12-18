@@ -7,6 +7,7 @@ import { isTenantStorageKey } from "@/core/storage/keys";
 import { newUploadKey } from "@/core/storage/upload";
 import { COURSE_MARKER_URL } from "@/core/courses/marker";
 import { getProductForAdmin } from "./admin";
+import { changesCatalog } from "./active-cache";
 
 type ProductInsert = Database["public"]["Tables"]["products"]["Insert"];
 type Bucket = "product-images" | "product-files";
@@ -33,7 +34,7 @@ export function copyName(name: string, suffix: string): string {
  * канала: даты старта и канал принадлежат набору, а не товару. Сбой на
  * любом шаге откатывает копию целиком.
  */
-export async function copyProduct(
+async function copyProductImpl(
   ctx: TenantContext,
   productId: string,
   suffix: string,
@@ -228,3 +229,6 @@ async function rollback(
     // Откат — на лучшее усилие: исходная ошибка важнее.
   }
 }
+
+/** copyProduct со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const copyProduct = changesCatalog(copyProductImpl);

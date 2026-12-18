@@ -20,6 +20,7 @@ import {
 } from "./import";
 import { patchTenantSettings } from "@/core/tenant/resolve.server";
 import { storeImportPhoto } from "./import-photo.server";
+import { changesCatalog } from "./active-cache";
 
 export type ImportPreview = {
   ok: boolean;
@@ -150,7 +151,7 @@ export type ImportResult = {
   warnings: string[];
 };
 
-export async function applyImport(
+async function applyImportImpl(
   ctx: TenantContext,
   csv: string,
   actor = "system",
@@ -376,3 +377,6 @@ async function addPhotos(
       `Фото не успели скачаться у ${skippedForTime} товаров: загрузите файл ещё раз — товары найдутся, недостающие фото докачаются`,
     );
 }
+
+/** applyImport со сбросом кеша активного каталога (core/catalog/active-cache). */
+export const applyImport = changesCatalog(applyImportImpl);
