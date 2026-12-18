@@ -5,6 +5,7 @@
   "framework": "tanstack-start",
   "trailingSlash": false,
   "regions": ["icn1"],
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != \"production\" ]",
   "git": {
     "deploymentEnabled": {
       "claude/**": false
