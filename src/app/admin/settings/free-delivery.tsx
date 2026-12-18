@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, ErrorBox, Field, useAction } from "@/app/ui";
 import { freeDeliveryFn, saveFreeDeliveryFn } from "@/app/admin/free-delivery.functions";
 import { adminT } from "@/app/i18n/admin";
+import { fieldGrid } from "./section";
 import { settingsRoute } from "./route";
 import { roleAllows } from "@/core/auth/roles";
 import { HelpTip } from "@/app/admin/help-panel";
@@ -50,38 +51,40 @@ export function FreeDeliveryCard() {
         }}
       >
         <p className="text-sm text-muted">{t("settings.freeDelivery.intro")}</p>
-        <Field
-          label={t("settings.freeDelivery.general", { cur: currency })}
-          help={<HelpTip article="settings-payment" anchor="free-delivery" />}
-          hint={t("settings.freeDelivery.hint")}
-        >
-          <input
-            className="input w-40"
-            inputMode="decimal"
-            value={general ?? ""}
-            disabled={!owner || general === null}
-            onChange={(e) => setGeneral(e.target.value)}
-          />
-        </Field>
-        {zones.map((z) => (
+        <div className={fieldGrid}>
           <Field
-            key={z.id}
-            label={t("settings.freeDelivery.zone", { name: z.name, cur: currency })}
+            label={t("settings.freeDelivery.general", { cur: currency })}
+            help={<HelpTip article="settings-payment" anchor="free-delivery" />}
+            hint={t("settings.freeDelivery.hint")}
           >
             <input
-              className="input w-40"
+              className="input"
               inputMode="decimal"
-              value={z.from}
-              placeholder={t("settings.freeDelivery.zonePlaceholder")}
-              disabled={!owner}
-              onChange={(e) =>
-                setZones((all) =>
-                  all.map((x) => (x.id === z.id ? { ...x, from: e.target.value } : x)),
-                )
-              }
+              value={general ?? ""}
+              disabled={!owner || general === null}
+              onChange={(e) => setGeneral(e.target.value)}
             />
           </Field>
-        ))}
+          {zones.map((z) => (
+            <Field
+              key={z.id}
+              label={t("settings.freeDelivery.zone", { name: z.name, cur: currency })}
+            >
+              <input
+                className="input"
+                inputMode="decimal"
+                value={z.from}
+                placeholder={t("settings.freeDelivery.zonePlaceholder")}
+                disabled={!owner}
+                onChange={(e) =>
+                  setZones((all) =>
+                    all.map((x) => (x.id === z.id ? { ...x, from: e.target.value } : x)),
+                  )
+                }
+              />
+            </Field>
+          ))}
+        </div>
         {owner && (
           <div className="flex items-center gap-3">
             <button className="btn-primary" disabled={save.busy || general === null}>

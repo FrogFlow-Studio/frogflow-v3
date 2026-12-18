@@ -37,7 +37,7 @@ export function ApiKeyCard() {
   });
   if (!status) return null;
   return (
-    <Card title={t("settings.api.title")} className="lg:col-span-2">
+    <Card title={t("settings.api.title")}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">{t("settings.api.intro")}</p>
         <p>

@@ -6,6 +6,7 @@ import { adminT } from "@/app/i18n/admin";
 import { roleAllows } from "@/core/auth/roles";
 import { sheetCsvUrl } from "@/core/catalog/sheet";
 import { PRINT3D_AUTO_KEY, PRINT3D_READY_KEY, PRINT3D_SHEET_KEY } from "@/core/print3d/sheet";
+import { fieldGrid } from "./section";
 import { settingsRoute } from "./route";
 
 /** Таблица заказов, рабочая группа и уведомления студии. */
@@ -45,30 +46,32 @@ export function Print3dCard({ settings }: { settings: Record<string, string> }) 
           void save.run().catch(() => {});
         }}
       >
-        <Field
-          label={t("settings.print3d.sheet")}
-          hint={bad ? t("settings.print3d.badLink") : t("settings.print3d.sheetHint")}
-        >
-          <input
-            className="input"
-            type="url"
-            name={PRINT3D_SHEET_KEY}
-            value={url}
-            disabled={readOnly}
-            placeholder="https://docs.google.com/spreadsheets/d/…"
-            onChange={(e) => setUrl(e.target.value)}
-          />
-        </Field>
-        <Field label={t("settings.print3d.group")} hint={t("settings.print3d.groupHint")}>
-          <input
-            className="input"
-            name="admin_chat_id"
-            value={group}
-            disabled={readOnly}
-            onChange={(e) => setGroup(e.target.value)}
-          />
-        </Field>
-        <div className="space-y-3 border-t border-line pt-3">
+        <div className={fieldGrid}>
+          <Field
+            label={t("settings.print3d.sheet")}
+            hint={bad ? t("settings.print3d.badLink") : t("settings.print3d.sheetHint")}
+          >
+            <input
+              className="input"
+              type="url"
+              name={PRINT3D_SHEET_KEY}
+              value={url}
+              disabled={readOnly}
+              placeholder="https://docs.google.com/spreadsheets/d/…"
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </Field>
+          <Field label={t("settings.print3d.group")} hint={t("settings.print3d.groupHint")}>
+            <input
+              className="input"
+              name="admin_chat_id"
+              value={group}
+              disabled={readOnly}
+              onChange={(e) => setGroup(e.target.value)}
+            />
+          </Field>
+        </div>
+        <div className={`${fieldGrid} border-t border-line pt-3`}>
           <div>
             <div className="flex items-center gap-3">
               <Switch

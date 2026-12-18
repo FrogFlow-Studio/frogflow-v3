@@ -45,7 +45,7 @@ export function MinOrderCard() {
           hint={t("settings.minOrder.hint")}
         >
           <input
-            className="input w-40"
+            className="input"
             inputMode="decimal"
             value={value ?? ""}
             disabled={!owner || value === null}

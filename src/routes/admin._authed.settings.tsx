@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { zernioStateFn, telegramStateFn } from "@/app/admin/connections.functions";
 import { deliveryZonesFn } from "@/app/admin/delivery-zones.functions";
 import { saveSettingsFn, settingsFn, setShopTimezoneFn } from "@/app/admin/settings.functions";
-import { Card, Empty, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
+import { Badge, Card, Empty, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import {
   entryMatches,
   entryVisible,
@@ -12,10 +12,13 @@ import {
   SETTINGS_REGISTRY,
 } from "@/app/admin/settings/registry";
 import {
+  fieldGrid,
   SettingsFilterProvider,
   SettingsSection,
   type SettingsFilter,
 } from "@/app/admin/settings/section";
+import { Fold, FoldProvider } from "@/app/admin/settings/fold";
+import { enabledSummary } from "@/app/admin/settings/summary";
 import {
   DEFAULT_THEME,
   settingsThemeTitle,
@@ -227,6 +230,16 @@ function SettingsPage() {
     setSaved(true);
     await router.invalidate();
   });
+  const summary = enabledSummary({
+    shop,
+    settings,
+    telegramConnected: telegram.connected,
+    channels: zernio?.accounts ?? [],
+    activePaymentCountries: methods.filter((m) => m.is_active).length,
+    deliveryZones: zones.length,
+    watermark: pdfWatermark,
+    courseInBot,
+  });
   const themeChips = (
     <div className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
       {(["all", ...visibleThemes(shop)] as const).map((x) => (
@@ -245,6 +258,20 @@ function SettingsPage() {
   return (
     <>
       <PageTitle title={pageTitle} />
+      <section aria-label={t("settings19.summary")} className="mb-4" data-settings-summary>
+        <h2 className="mb-2 text-sm font-semibold">{t("settings19.summary")}</h2>
+        {summary.length === 0 ? (
+          <p className="text-sm text-muted">{t("settings19.summary.none")}</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {summary.map((item) => (
+              <li key={`${item.id}:${item.label}`}>
+                <Badge tone="ok">{t(item.label)}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div className="mb-4 space-y-2">
         <input
           type="search"
@@ -277,435 +304,513 @@ function SettingsPage() {
             </div>
           )}
           <SettingsFilterProvider value={filter}>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <SettingsSection id="telegram">
-                <TelegramCard telegram={telegram} />
-              </SettingsSection>
-              {(shop.modules.instagram || shop.modules.whatsapp) && (
-                <SettingsSection id="channel-wizard">
-                  <ChannelWizardCards
-                    instagram={shop.modules.instagram}
-                    whatsapp={shop.modules.whatsapp}
-                  />
+            <FoldProvider query={query} hash={hash} offLabel={t("settings19.off")}>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <SettingsSection id="telegram">
+                  <TelegramCard telegram={telegram} />
                 </SettingsSection>
-              )}
-              {zernio && (shop.modules.instagram || shop.modules.whatsapp) && (
-                <SettingsSection id="instagram-whatsapp">
-                  <ChannelsCard
-                    zernio={zernio}
-                    instagram={shop.modules.instagram}
-                    whatsapp={shop.modules.whatsapp}
-                  />
-                </SettingsSection>
-              )}
-              {shop.modules.instagram && (
-                <SettingsSection id="dbot-instagram">
-                  <DirectBotCard platform="instagram" />
-                </SettingsSection>
-              )}
-              {shop.modules.instagram && shop.modules.dm_shop && (
-                <SettingsSection id="ice-breakers">
-                  <IceBreakersCard />
-                </SettingsSection>
-              )}
-              {(shop.modules.instagram || shop.modules.whatsapp) &&
-                (shop.modules.dm_shop || shop.modules.wa_shop) && (
-                  <SettingsSection id="direct-triage">
-                    <DirectTriageCard settings={settings} />
+                {(shop.modules.instagram || shop.modules.whatsapp) && (
+                  <SettingsSection id="channel-wizard">
+                    <ChannelWizardCards
+                      instagram={shop.modules.instagram}
+                      whatsapp={shop.modules.whatsapp}
+                    />
                   </SettingsSection>
                 )}
-              {shop.modules.whatsapp && (
-                <SettingsSection id="dbot-whatsapp">
-                  <DirectBotCard platform="whatsapp" />
-                </SettingsSection>
-              )}
-              <SettingsSection id="shop">
-                <Card title={t("settings.shop.title")}>
-                  <form
-                    className="space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void save.run(new FormData(e.currentTarget)).catch(() => {});
-                    }}
-                  >
-                    <Field label={t("settings.shop.name")}>
-                      <input
-                        className="input"
-                        name="shop_name"
-                        defaultValue={settings.shop_name ?? shop.name}
-                      />
-                    </Field>
-                    <Field
-                      label={t("settings.shop.adminChatId")}
-                      help={<HelpTip article="settings-shop" anchor="shop-name" />}
-                      hint={t("settings.shop.adminChatIdHint", {
-                        owner: ownerTelegramId ? ` (${ownerTelegramId})` : "",
-                      })}
+                {zernio && (shop.modules.instagram || shop.modules.whatsapp) && (
+                  <SettingsSection id="instagram-whatsapp">
+                    <ChannelsCard
+                      zernio={zernio}
+                      instagram={shop.modules.instagram}
+                      whatsapp={shop.modules.whatsapp}
+                    />
+                  </SettingsSection>
+                )}
+                {shop.modules.instagram && (
+                  <SettingsSection id="dbot-instagram">
+                    <DirectBotCard platform="instagram" />
+                  </SettingsSection>
+                )}
+                {shop.modules.instagram && shop.modules.dm_shop && (
+                  <SettingsSection id="ice-breakers">
+                    <IceBreakersCard />
+                  </SettingsSection>
+                )}
+                {(shop.modules.instagram || shop.modules.whatsapp) &&
+                  (shop.modules.dm_shop || shop.modules.wa_shop) && (
+                    <SettingsSection id="direct-triage">
+                      <DirectTriageCard settings={settings} />
+                    </SettingsSection>
+                  )}
+                {shop.modules.whatsapp && (
+                  <SettingsSection id="dbot-whatsapp">
+                    <DirectBotCard platform="whatsapp" />
+                  </SettingsSection>
+                )}
+                <SettingsSection id="shop">
+                  <Card title={t("settings.shop.title")}>
+                    <form
+                      className="space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void save.run(new FormData(e.currentTarget)).catch(() => {});
+                      }}
                     >
-                      <input
-                        className="input"
-                        name="admin_chat_id"
-                        defaultValue={settings.admin_chat_id ?? ""}
-                      />
-                    </Field>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field
-                        label={t("settings.shop.currency")}
-                        help={<HelpTip article="settings-shop" anchor="shop-currency" />}
-                        hint={t("settings.shop.currencyHint")}
-                      >
-                        <select
-                          className="input"
-                          name="shop_currency"
-                          defaultValue={(settings.shop_currency ?? "KZT").toUpperCase()}
-                        >
-                          {CURRENCIES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field
-                        label={t("settings.shop.timezone")}
-                        help={<HelpTip article="settings-shop" anchor="shop-currency" />}
-                        hint={t("settings.shop.timezoneHint")}
-                      >
-                        <select
-                          className="input"
-                          name="shop_timezone"
-                          defaultValue={timezone ?? ""}
-                        >
-                          <option value="">{t("settings.shop.timezoneDefault")}</option>
-                          {TIMEZONES.map((z) => (
-                            <option key={z} value={z}>
-                              {z}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    </div>
-                    {sells && (
-                      <Field
-                        label={t("settings.shop.tagline")}
-                        hint={t("settings.shop.taglineHint")}
-                      >
-                        <input
-                          className="input"
-                          name="shop_tagline"
-                          maxLength={160}
-                          defaultValue={settings.shop_tagline ?? ""}
-                        />
-                      </Field>
-                    )}
-                    {sells && (
-                      <Field
-                        label={t("settings.shop.accent")}
-                        help={<HelpTip article="settings-shop" anchor="shop-storefront" />}
-                        hint={t("settings.shop.accentHint")}
-                      >
-                        <div className="flex items-center gap-3">
+                      <div className={fieldGrid}>
+                        <Field label={t("settings.shop.name")}>
                           <input
-                            type="checkbox"
-                            name="storefront_accent_on"
-                            defaultChecked={Boolean(settings.storefront_accent)}
+                            className="input"
+                            name="shop_name"
+                            defaultValue={settings.shop_name ?? shop.name}
                           />
+                        </Field>
+                        <Field
+                          label={t("settings.shop.adminChatId")}
+                          help={<HelpTip article="settings-shop" anchor="shop-name" />}
+                          hint={t("settings.shop.adminChatIdHint", {
+                            owner: ownerTelegramId ? ` (${ownerTelegramId})` : "",
+                          })}
+                        >
                           <input
-                            type="color"
-                            name="storefront_accent"
-                            className="h-9 w-16 rounded border border-line"
-                            defaultValue={settings.storefront_accent || "#2f9e5f"}
+                            className="input"
+                            name="admin_chat_id"
+                            defaultValue={settings.admin_chat_id ?? ""}
                           />
+                        </Field>
+                        <Field
+                          label={t("settings.shop.currency")}
+                          help={<HelpTip article="settings-shop" anchor="shop-currency" />}
+                          hint={t("settings.shop.currencyHint")}
+                        >
+                          <select
+                            className="input"
+                            name="shop_currency"
+                            defaultValue={(settings.shop_currency ?? "KZT").toUpperCase()}
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        <Field
+                          label={t("settings.shop.timezone")}
+                          help={<HelpTip article="settings-shop" anchor="shop-currency" />}
+                          hint={t("settings.shop.timezoneHint")}
+                        >
+                          <select
+                            className="input"
+                            name="shop_timezone"
+                            defaultValue={timezone ?? ""}
+                          >
+                            <option value="">{t("settings.shop.timezoneDefault")}</option>
+                            {TIMEZONES.map((z) => (
+                              <option key={z} value={z}>
+                                {z}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        {sells && (
+                          <Field
+                            label={t("settings.shop.tagline")}
+                            hint={t("settings.shop.taglineHint")}
+                          >
+                            <input
+                              className="input"
+                              name="shop_tagline"
+                              maxLength={160}
+                              defaultValue={settings.shop_tagline ?? ""}
+                            />
+                          </Field>
+                        )}
+                        {sells && (
+                          <Field
+                            label={t("settings.shop.accent")}
+                            help={<HelpTip article="settings-shop" anchor="shop-storefront" />}
+                            hint={t("settings.shop.accentHint")}
+                          >
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                name="storefront_accent_on"
+                                defaultChecked={Boolean(settings.storefront_accent)}
+                              />
+                              <input
+                                type="color"
+                                name="storefront_accent"
+                                className="h-9 w-16 rounded border border-line"
+                                defaultValue={settings.storefront_accent || "#2f9e5f"}
+                              />
+                            </div>
+                          </Field>
+                        )}
+                        {sells && shop.modules.web_storefront && (
+                          <Field
+                            label={t("settings.shop.webCheckout")}
+                            help={<HelpTip article="settings-shop" anchor="shop-storefront" />}
+                            hint={t("settings.shop.webCheckoutHint")}
+                          >
+                            <input
+                              type="checkbox"
+                              name="storefront_checkout"
+                              defaultChecked={
+                                parseWebCheckout(settings.storefront_checkout ?? null).enabled
+                              }
+                            />
+                          </Field>
+                        )}
+                        {sells && shop.modules.web_storefront && (
+                          <Field
+                            label={t("settings.shop.tgLogin")}
+                            help={<HelpTip article="settings-shop" anchor="shop-storefront" />}
+                            hint={t("settings.shop.tgLoginHint")}
+                          >
+                            <input
+                              type="checkbox"
+                              name="storefront_tg_login"
+                              defaultChecked={
+                                parseWebCheckout(settings.storefront_checkout ?? null).tgLogin
+                              }
+                            />
+                          </Field>
+                        )}
+                        <Field
+                          label={t("settings.shop.contactLink")}
+                          help={<HelpTip article="settings-shop" anchor="shop-contact" />}
+                        >
+                          <input
+                            className="input"
+                            name="admin_contact_link"
+                            defaultValue={settings.admin_contact_link ?? ""}
+                            placeholder="https://t.me/username"
+                          />
+                        </Field>
+                        {sells && shop.modules.loyalty && (
+                          <Field
+                            label={t("settings.shop.loyaltyPercent")}
+                            help={<HelpTip article="settings-shop" anchor="shop-loyalty" />}
+                            hint={t("settings.shop.loyaltyHint")}
+                          >
+                            <input
+                              className="input"
+                              name="loyalty_earn_percent"
+                              type="number"
+                              min={1}
+                              max={100}
+                              defaultValue={settings.loyalty_earn_percent ?? "5"}
+                            />
+                          </Field>
+                        )}
+                        {sells && shop.modules.loyalty && (
+                          <Field
+                            label={t("settings.shop.loyaltyMaxRedeem")}
+                            help={<HelpTip article="settings-shop" anchor="shop-loyalty" />}
+                            hint={t("settings.shop.loyaltyMaxRedeemHint")}
+                          >
+                            <input
+                              className="input"
+                              name="loyalty_max_redeem_percent"
+                              type="number"
+                              min={0}
+                              max={100}
+                              defaultValue={settings.loyalty_max_redeem_percent ?? "100"}
+                            />
+                          </Field>
+                        )}
+                        {sells && shop.modules.multi_language && (
+                          <Field
+                            label={t("settings.shop.langTiming")}
+                            help={<HelpTip article="settings-shop" anchor="shop-lang" />}
+                            hint={t("settings.shop.langTimingHint")}
+                          >
+                            <select
+                              className="input"
+                              name="delivery_lang_timing"
+                              defaultValue={settings.delivery_lang_timing ?? "during"}
+                            >
+                              <option value="during">{t("settings.shop.langDuring")}</option>
+                              <option value="before">{t("settings.shop.langBefore")}</option>
+                            </select>
+                          </Field>
+                        )}
+                      </div>
+                      {sells && (
+                        <div
+                          className={
+                            shop.modules.instagram || shop.modules.whatsapp
+                              ? fieldGrid
+                              : "grid gap-3"
+                          }
+                        >
+                          <Field
+                            label={t("settings.shop.instruction")}
+                            help={<HelpTip article="settings-shop" anchor="shop-texts" />}
+                          >
+                            <textarea
+                              className="input"
+                              name="instruction_caption"
+                              rows={3}
+                              defaultValue={settings.instruction_caption ?? ""}
+                            />
+                          </Field>
+                          {(shop.modules.instagram || shop.modules.whatsapp) && (
+                            <Field
+                              label={t("settings.shop.deliveryNote")}
+                              help={<HelpTip article="settings-shop" anchor="shop-texts" />}
+                              hint={t("settings.shop.deliveryNoteHint")}
+                            >
+                              <textarea
+                                className="input"
+                                name="delivery_email_note"
+                                rows={3}
+                                maxLength={DELIVERY_NOTE_MAX}
+                                defaultValue={settings.delivery_email_note ?? ""}
+                              />
+                            </Field>
+                          )}
                         </div>
-                      </Field>
-                    )}
-                    {sells && shop.modules.web_storefront && (
-                      <Field
-                        label={t("settings.shop.webCheckout")}
-                        help={<HelpTip article="settings-shop" anchor="shop-storefront" />}
-                        hint={t("settings.shop.webCheckoutHint")}
-                      >
-                        <input
-                          type="checkbox"
-                          name="storefront_checkout"
-                          defaultChecked={
-                            parseWebCheckout(settings.storefront_checkout ?? null).enabled
-                          }
-                        />
-                      </Field>
-                    )}
-                    {sells && shop.modules.web_storefront && (
-                      <Field
-                        label={t("settings.shop.tgLogin")}
-                        help={<HelpTip article="settings-shop" anchor="shop-storefront" />}
-                        hint={t("settings.shop.tgLoginHint")}
-                      >
-                        <input
-                          type="checkbox"
-                          name="storefront_tg_login"
-                          defaultChecked={
-                            parseWebCheckout(settings.storefront_checkout ?? null).tgLogin
-                          }
-                        />
-                      </Field>
-                    )}
-                    <Field
-                      label={t("settings.shop.contactLink")}
-                      help={<HelpTip article="settings-shop" anchor="shop-contact" />}
+                      )}
+                      <div className="flex items-center gap-3">
+                        <button className="btn-primary" disabled={save.busy}>
+                          {t("common.save")}
+                        </button>
+                        {saved && <span className="text-xs text-ok">{t("settings.saved")}</span>}
+                      </div>
+                      <ErrorBox error={save.error} />
+                    </form>
+                  </Card>
+                </SettingsSection>
+                {shop.vertical === "print3d" && (
+                  <SettingsSection id="print3d">
+                    <Print3dCard settings={settings} />
+                  </SettingsSection>
+                )}
+                <SettingsSection id="payment-methods">
+                  <PaymentMethods methods={methods} settings={settings} />
+                </SettingsSection>
+                <SettingsSection id="fulfillment">
+                  <FulfillmentCard settings={settings} />
+                </SettingsSection>
+                <SettingsSection id="min-order">
+                  <MinOrderCard />
+                </SettingsSection>
+                {shop.modules.bundles && (
+                  <SettingsSection id="gift-wrap">
+                    <GiftWrapCard />
+                  </SettingsSection>
+                )}
+                <SettingsSection id="community">
+                  <CommunityCard />
+                </SettingsSection>
+                <SettingsSection id="about">
+                  <AboutCard />
+                </SettingsSection>
+                <SettingsSection id="design">
+                  <DesignCard />
+                </SettingsSection>
+                <SettingsSection id="marketplace">
+                  <MarketplaceCard />
+                </SettingsSection>
+                <SettingsSection id="zones">
+                  <ZonesCard zones={zones} />
+                </SettingsSection>
+                <SettingsSection id="free-delivery">
+                  <FreeDeliveryCard />
+                </SettingsSection>
+                <SettingsSection id="watermark">
+                  <Fold id="watermark" off={!pdfWatermark} title={t("settings.watermark.title")}>
+                    <WatermarkCard enabled={pdfWatermark} />
+                  </Fold>
+                </SettingsSection>
+                {shop.modules.courses && (
+                  <SettingsSection id="course-in-bot">
+                    <Fold
+                      id="course-in-bot"
+                      off={!courseInBot}
+                      title={t("settings.courseInBot.title")}
                     >
-                      <input
-                        className="input"
-                        name="admin_contact_link"
-                        defaultValue={settings.admin_contact_link ?? ""}
-                        placeholder="https://t.me/username"
+                      <CourseInBotCard
+                        enabled={courseInBot}
+                        lessonsByBot={lessonsByBot}
+                        proofEta={proofEta}
+                        proofChecker={proofChecker}
                       />
-                    </Field>
-                    {sells && shop.modules.loyalty && (
-                      <Field
-                        label={t("settings.shop.loyaltyPercent")}
-                        help={<HelpTip article="settings-shop" anchor="shop-loyalty" />}
-                        hint={t("settings.shop.loyaltyHint")}
-                      >
-                        <input
-                          className="input w-32"
-                          name="loyalty_earn_percent"
-                          type="number"
-                          min={1}
-                          max={100}
-                          defaultValue={settings.loyalty_earn_percent ?? "5"}
-                        />
-                      </Field>
-                    )}
-                    {sells && shop.modules.loyalty && (
-                      <Field
-                        label={t("settings.shop.loyaltyMaxRedeem")}
-                        help={<HelpTip article="settings-shop" anchor="shop-loyalty" />}
-                        hint={t("settings.shop.loyaltyMaxRedeemHint")}
-                      >
-                        <input
-                          className="input w-32"
-                          name="loyalty_max_redeem_percent"
-                          type="number"
-                          min={0}
-                          max={100}
-                          defaultValue={settings.loyalty_max_redeem_percent ?? "100"}
-                        />
-                      </Field>
-                    )}
-                    {sells && shop.modules.multi_language && (
-                      <Field
-                        label={t("settings.shop.langTiming")}
-                        help={<HelpTip article="settings-shop" anchor="shop-lang" />}
-                        hint={t("settings.shop.langTimingHint")}
-                      >
-                        <select
-                          className="input"
-                          name="delivery_lang_timing"
-                          defaultValue={settings.delivery_lang_timing ?? "during"}
-                        >
-                          <option value="during">{t("settings.shop.langDuring")}</option>
-                          <option value="before">{t("settings.shop.langBefore")}</option>
-                        </select>
-                      </Field>
-                    )}
-                    {sells && (
-                      <Field
-                        label={t("settings.shop.instruction")}
-                        help={<HelpTip article="settings-shop" anchor="shop-texts" />}
-                      >
-                        <textarea
-                          className="input"
-                          name="instruction_caption"
-                          rows={3}
-                          defaultValue={settings.instruction_caption ?? ""}
-                        />
-                      </Field>
-                    )}
-                    {sells && (shop.modules.instagram || shop.modules.whatsapp) && (
-                      <Field
-                        label={t("settings.shop.deliveryNote")}
-                        help={<HelpTip article="settings-shop" anchor="shop-texts" />}
-                        hint={t("settings.shop.deliveryNoteHint")}
-                      >
-                        <textarea
-                          className="input"
-                          name="delivery_email_note"
-                          rows={3}
-                          maxLength={DELIVERY_NOTE_MAX}
-                          defaultValue={settings.delivery_email_note ?? ""}
-                        />
-                      </Field>
-                    )}
-                    <div className="flex items-center gap-3">
-                      <button className="btn-primary" disabled={save.busy}>
-                        {t("common.save")}
-                      </button>
-                      {saved && <span className="text-xs text-ok">{t("settings.saved")}</span>}
-                    </div>
-                    <ErrorBox error={save.error} />
-                  </form>
-                </Card>
-              </SettingsSection>
-              {shop.vertical === "print3d" && (
-                <SettingsSection id="print3d">
-                  <Print3dCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.robokassa && (
+                  <SettingsSection id="robokassa">
+                    <Fold
+                      id="robokassa"
+                      off={settings.robokassa_enabled !== "true"}
+                      title={t("settings.rk.title")}
+                    >
+                      <RobokassaCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.crypto && shop.role === "owner" && (
+                  <SettingsSection id="crypto">
+                    <Fold
+                      id="crypto"
+                      off={settings.crypto_enabled !== "true"}
+                      title={t("settings.crypto.title")}
+                    >
+                      <CryptoCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.kaspi_pay && shop.role === "owner" && (
+                  <SettingsSection id="kaspi">
+                    <Fold
+                      id="kaspi"
+                      off={settings.kaspi_apipay_enabled !== "true"}
+                      title={t("settings.kaspi.title")}
+                    >
+                      <KaspiCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.stripe && shop.role === "owner" && (
+                  <SettingsSection id="stripe">
+                    <Fold
+                      id="stripe"
+                      off={settings.stripe_enabled !== "true"}
+                      title={t("settings.stripe.title")}
+                    >
+                      <StripeCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.prodamus && shop.role === "owner" && (
+                  <SettingsSection id="prodamus">
+                    <Fold
+                      id="prodamus"
+                      off={settings.prodamus_enabled !== "true"}
+                      title={t("settings.prodamus.title")}
+                    >
+                      <ProdamusCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.telegram_stars && (
+                  <SettingsSection id="stars">
+                    <Fold
+                      id="stars"
+                      off={!(Number(String(settings.stars_rate ?? "").replace(",", ".")) > 0)}
+                      title={t("settings.stars.title")}
+                    >
+                      <StarsCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.receipt_ocr && (
+                  <SettingsSection id="receipt-ocr">
+                    <Fold
+                      id="receipt-ocr"
+                      off={settings.receipt_ocr_auto === "false"}
+                      title={t("settings.ocr.title")}
+                    >
+                      <ReceiptOcrCard settings={settings} hasKey={ocrKey} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.modules.smart_search && (
+                  <SettingsSection id="smart-search">
+                    <Fold
+                      id="smart-search"
+                      off={settings.smart_search_enabled !== "true"}
+                      title={t("settings.ss.title")}
+                    >
+                      <SmartSearchCard settings={settings} hasKey={smartSearchKey} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                <SettingsSection id="weekly">
+                  <Fold
+                    id="weekly"
+                    off={settings.weekly_report_enabled === "false"}
+                    title={t("settings.weekly.title")}
+                  >
+                    <WeeklyReportCard settings={settings} />
+                  </Fold>
                 </SettingsSection>
-              )}
-              <SettingsSection id="payment-methods">
-                <PaymentMethods methods={methods} settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="fulfillment">
-                <FulfillmentCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="min-order">
-                <MinOrderCard />
-              </SettingsSection>
-              {shop.modules.bundles && (
-                <SettingsSection id="gift-wrap">
-                  <GiftWrapCard />
+                <SettingsSection id="auto-v3">
+                  <Fold
+                    id="auto-v3"
+                    off={settings.auto_messages_v3 !== "true"}
+                    title={t("settings.autoV3.title")}
+                  >
+                    <AutoMessagesCard settings={settings} />
+                  </Fold>
                 </SettingsSection>
-              )}
-              <SettingsSection id="community">
-                <CommunityCard />
-              </SettingsSection>
-              <SettingsSection id="about">
-                <AboutCard />
-              </SettingsSection>
-              <SettingsSection id="design">
-                <DesignCard />
-              </SettingsSection>
-              <SettingsSection id="marketplace">
-                <MarketplaceCard />
-              </SettingsSection>
-              <SettingsSection id="zones">
-                <ZonesCard zones={zones} />
-              </SettingsSection>
-              <SettingsSection id="free-delivery">
-                <FreeDeliveryCard />
-              </SettingsSection>
-              <SettingsSection id="watermark">
-                <WatermarkCard enabled={pdfWatermark} />
-              </SettingsSection>
-              {shop.modules.courses && (
-                <SettingsSection id="course-in-bot">
-                  <CourseInBotCard
-                    enabled={courseInBot}
-                    lessonsByBot={lessonsByBot}
-                    proofEta={proofEta}
-                    proofChecker={proofChecker}
-                  />
+                <SettingsSection id="service-notices">
+                  <ServiceNoticesCard settings={settings} />
                 </SettingsSection>
-              )}
-              {shop.modules.robokassa && (
-                <SettingsSection id="robokassa">
-                  <RobokassaCard settings={settings} />
+                <SettingsSection id="pay-remind">
+                  <PayReminderCard settings={settings} />
                 </SettingsSection>
-              )}
-              {shop.modules.crypto && shop.role === "owner" && (
-                <SettingsSection id="crypto">
-                  <CryptoCard settings={settings} />
+                <SettingsSection id="email-ask">
+                  <EmailAskCard settings={settings} />
                 </SettingsSection>
-              )}
-              {shop.modules.kaspi_pay && shop.role === "owner" && (
-                <SettingsSection id="kaspi">
-                  <KaspiCard settings={settings} />
+                <SettingsSection id="receipt-text">
+                  <ReceiptTextCard settings={settings} />
                 </SettingsSection>
-              )}
-              {shop.modules.stripe && shop.role === "owner" && (
-                <SettingsSection id="stripe">
-                  <StripeCard settings={settings} />
+                <SettingsSection id="pay-chat">
+                  <PayChatCard settings={settings} />
                 </SettingsSection>
-              )}
-              {shop.modules.prodamus && shop.role === "owner" && (
-                <SettingsSection id="prodamus">
-                  <ProdamusCard settings={settings} />
+                {shop.modules.legal_docs && (
+                  <SettingsSection id="legal">
+                    <LegalCard settings={settings} />
+                  </SettingsSection>
+                )}
+                {shop.modules.notify_in_bot && (
+                  <SettingsSection id="notify">
+                    <NotifyCard />
+                  </SettingsSection>
+                )}
+                {shop.modules.stock && (
+                  <SettingsSection id="low-stock">
+                    <LowStockCard />
+                  </SettingsSection>
+                )}
+                <SettingsSection id="push">
+                  <PushCard />
                 </SettingsSection>
-              )}
-              {shop.modules.telegram_stars && (
-                <SettingsSection id="stars">
-                  <StarsCard settings={settings} />
-                </SettingsSection>
-              )}
-              {shop.modules.receipt_ocr && (
-                <SettingsSection id="receipt-ocr">
-                  <ReceiptOcrCard settings={settings} hasKey={ocrKey} />
-                </SettingsSection>
-              )}
-              {shop.modules.smart_search && (
-                <SettingsSection id="smart-search">
-                  <SmartSearchCard settings={settings} hasKey={smartSearchKey} />
-                </SettingsSection>
-              )}
-              <SettingsSection id="weekly">
-                <WeeklyReportCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="auto-v3">
-                <AutoMessagesCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="service-notices">
-                <ServiceNoticesCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="pay-remind">
-                <PayReminderCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="email-ask">
-                <EmailAskCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="receipt-text">
-                <ReceiptTextCard settings={settings} />
-              </SettingsSection>
-              <SettingsSection id="pay-chat">
-                <PayChatCard settings={settings} />
-              </SettingsSection>
-              {shop.modules.legal_docs && (
-                <SettingsSection id="legal">
-                  <LegalCard settings={settings} />
-                </SettingsSection>
-              )}
-              {shop.modules.notify_in_bot && (
-                <SettingsSection id="notify">
-                  <NotifyCard />
-                </SettingsSection>
-              )}
-              {shop.modules.stock && (
-                <SettingsSection id="low-stock">
-                  <LowStockCard />
-                </SettingsSection>
-              )}
-              <SettingsSection id="push">
-                <PushCard />
-              </SettingsSection>
-              {shop.modules.crm_integration && (
-                <SettingsSection id="crm">
-                  <CrmCard />
-                </SettingsSection>
-              )}
-              {shop.modules.public_api && shop.role === "owner" && (
-                <SettingsSection id="api">
-                  <ApiKeyCard />
-                </SettingsSection>
-              )}
-              {shop.modules.admin_roles && shop.role === "owner" && (
-                <SettingsSection id="team">
-                  <TeamCard />
-                </SettingsSection>
-              )}
-              {shop.role === "owner" && (
-                <SettingsSection id="takeout">
-                  <TakeoutCard />
-                </SettingsSection>
-              )}
-              {roleAllows(shop.role, "admin") && (
-                <SettingsSection id="invite">
-                  <InviteCard />
-                </SettingsSection>
-              )}
-              {shop.role === "owner" && !shop.deletionAt && (
-                <SettingsSection id="delete">
-                  <DeleteShopCard locale={shop.locale} shopName={shop.name} />
-                </SettingsSection>
-              )}
-            </div>
+                {shop.modules.crm_integration && (
+                  <SettingsSection id="crm">
+                    <CrmCard />
+                  </SettingsSection>
+                )}
+                {shop.modules.public_api && shop.role === "owner" && (
+                  <SettingsSection id="api">
+                    <ApiKeyCard />
+                  </SettingsSection>
+                )}
+                {shop.modules.admin_roles && shop.role === "owner" && (
+                  <SettingsSection id="team">
+                    <TeamCard />
+                  </SettingsSection>
+                )}
+                {shop.role === "owner" && (
+                  <SettingsSection id="takeout">
+                    <TakeoutCard />
+                  </SettingsSection>
+                )}
+                {roleAllows(shop.role, "admin") && (
+                  <SettingsSection id="invite">
+                    <InviteCard />
+                  </SettingsSection>
+                )}
+                {shop.role === "owner" && !shop.deletionAt && (
+                  <SettingsSection id="delete">
+                    <DeleteShopCard locale={shop.locale} shopName={shop.name} />
+                  </SettingsSection>
+                )}
+              </div>
+            </FoldProvider>
           </SettingsFilterProvider>
         </div>
       </div>
