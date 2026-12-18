@@ -9,15 +9,10 @@ const admin = async () => (await import("@/app/auth/guards.server")).requireAdmi
  */
 export const shareFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
-  const { storefrontOpen } = await import("@/core/storefront/access");
-  const { storefrontBase } = await import("@/core/tenant/custom-domain");
+  const { shopLinks } = await import("@/core/storefront/share-links");
   const { getSetting } = await import("@/core/settings/settings");
   return {
     shopName: (await getSetting(ctx, "shop_name")) || ctx.tenant.name,
-    bot: ctx.tenant.telegramTokenEnc ? (ctx.tenant.settings.telegram?.username ?? null) : null,
-    store:
-      ctx.tenant.settings.slug && storefrontOpen(ctx.tenant, "catalog")
-        ? storefrontBase(ctx.tenant, ctx.appUrl)
-        : null,
+    ...shopLinks(ctx.tenant, ctx.appUrl),
   };
 });

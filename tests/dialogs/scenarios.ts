@@ -6,6 +6,7 @@
 import { expect } from "vitest";
 import { COPY, type Msg } from "@/channels/telegram/copy";
 import { EVENING_COPY } from "@/channels/zernio/shop/evening-copy";
+import { PROOF_LOCK_COPY } from "@/channels/zernio/shop/proof-lock-copy";
 import type { Locale } from "@/core/i18n/locale";
 import { ROOM_BOT, type Channel, type Input, type Product, type Room } from "./harness";
 import { BOTS_20 } from "./scenarios-bots";
@@ -270,6 +271,23 @@ const paidOrder =
         payload: { order_id: 82, actor: "bot", to: o.email, files: 1 },
       });
   };
+
+/** «После чека скрывать каталог и корзину» включено в Direct (по умолчанию выключено). */
+const proofLockOn = (r: Room): void => {
+  r.db.tables.app_settings!.push({
+    key: "instagram_direct_bot_features",
+    value: JSON.stringify({ proof_lock: true }),
+  });
+};
+
+/** Витрина магазина открыта: ссылка на сайт есть. */
+const STORE_OPEN = {
+  tenantSettings: { served_by: "v2", slug: "test-shop" },
+  modules: { shop: true, web_storefront: true },
+};
+/** Настройка канала читается только на полном пути входящего (handle-message). */
+const PROOF_ORIGIN =
+  "Клиент тг Бот №1, 16.12: после заказа и чека в Instagram покупатели жмут каталог и корзину, пока заказ не подтверждён; Яков 18.12: «такой пункт в настройки мы добавить можем»";
 
 /** Быстрая покупка выключена: «Купить» кладёт в корзину, дальше «Оформить заказ». */
 const noExpress = (r: Room): void => {
@@ -1364,6 +1382,167 @@ export const SCENARIOS: Scenario[] = [
           says: [(c) => c.proofReceived(82)],
           notSays: [(c) => c.proofReceivedNeedEmail(82)],
           state: { mode: "idle" },
+        },
+      },
+    ],
+  },
+  {
+    id: "proof-lock-ig-ru",
+    title:
+      "после чека скрывать каталог включено: «чек получен» говорит, что каталог закрыт до проверки, кнопки — «Мои заказы» и сайт; каталог и корзина не открываются",
+    origin: PROOF_ORIGIN,
+    channel: "instagram",
+    full: true,
+    locale: "ru",
+    products: PRODUCTS,
+    mail: true,
+    receipts: true,
+    ...STORE_OPEN,
+    state: { mode: "awaiting_proof", pending_order_id: 82 },
+    arrange: (r) => {
+      paidOrder({ status: "awaiting_payment" })(r);
+      r.db.tables.app_settings!.push({ key: "chat_email_ask", value: "false" });
+      proofLockOn(r);
+    },
+    steps: [
+      {
+        say: { photo: true },
+        expect: {
+          says: [(c) => c.proofReceived(82), PROOF_LOCK_COPY.ru.note],
+          buttons: ["📋 Мои заказы", PROOF_LOCK_COPY.ru.storeBtn],
+          noButtons: ["Каталог"],
+          state: { mode: "idle" },
+        },
+      },
+      {
+        say: { button: "CATALOG", title: "Каталог" },
+        expect: {
+          says: [PROOF_LOCK_COPY.ru.locked(82), PROOF_LOCK_COPY.ru.linksStore],
+          buttons: [PROOF_LOCK_COPY.ru.storeBtn],
+          notSays: [PRODUCTS[0]!.name],
+        },
+      },
+      {
+        // Тот же ответ полминуты назад: второй раз не повторяем (reply, 90 с).
+        say: { text: "корзина" },
+        expect: { silent: true },
+      },
+    ],
+  },
+  {
+    id: "proof-lock-cart-text-ig-ru",
+    title:
+      "после чека скрывать каталог: покупатель пишет «корзина» — бот отвечает, что чек на проверке",
+    origin: PROOF_ORIGIN,
+    channel: "instagram",
+    full: true,
+    locale: "ru",
+    products: PRODUCTS,
+    arrange: (r) => {
+      paidOrder({ status: "awaiting_confirmation" })(r);
+      proofLockOn(r);
+    },
+    steps: [
+      {
+        say: { text: "корзина" },
+        expect: { says: [PROOF_LOCK_COPY.ru.locked(82)], notSays: [PROOF_LOCK_COPY.ru.linksStore] },
+      },
+    ],
+  },
+  {
+    id: "proof-lock-off-ig-ru",
+    title: "настройка выключена (по умолчанию): после чека каталог открывается как раньше",
+    origin: PROOF_ORIGIN,
+    channel: "instagram",
+    full: true,
+    locale: "ru",
+    products: PRODUCTS,
+    mail: true,
+    receipts: true,
+    state: { mode: "awaiting_proof", pending_order_id: 82 },
+    arrange: (r) => {
+      paidOrder({ status: "awaiting_payment" })(r);
+      r.db.tables.app_settings!.push({ key: "chat_email_ask", value: "false" });
+    },
+    steps: [
+      {
+        say: { photo: true },
+        expect: {
+          says: [(c) => c.proofReceived(82)],
+          notSays: [PROOF_LOCK_COPY.ru.note],
+          buttons: ["📚 Каталог"],
+        },
+      },
+      {
+        say: { button: "CATALOG", title: "Каталог" },
+        expect: { notSays: [PROOF_LOCK_COPY.ru.locked(82)] },
+      },
+    ],
+  },
+  {
+    id: "proof-lock-confirmed-ig-ru",
+    title: "настройка включена, но продавец уже подтвердил заказ: каталог снова открывается",
+    origin: PROOF_ORIGIN,
+    channel: "instagram",
+    full: true,
+    locale: "ru",
+    products: PRODUCTS,
+    ...STORE_OPEN,
+    arrange: (r) => {
+      paidOrder({ status: "paid" })(r);
+      proofLockOn(r);
+    },
+    steps: [
+      {
+        say: { button: "CATALOG", title: "Каталог" },
+        expect: { notSays: [PROOF_LOCK_COPY.ru.locked(82)] },
+      },
+    ],
+  },
+  {
+    id: "proof-lock-wa-ru",
+    title: "после чека скрывать каталог в WhatsApp: ссылка на сайт — текстом, не кнопкой",
+    origin: PROOF_ORIGIN,
+    channel: "whatsapp",
+    full: true,
+    locale: "ru",
+    products: PRODUCTS,
+    ...STORE_OPEN,
+    arrange: (r) => {
+      paidOrder({ status: "awaiting_confirmation" })(r);
+      r.db.tables.app_settings!.push({
+        key: "whatsapp_bot_features",
+        value: JSON.stringify({ proof_lock: true }),
+      });
+    },
+    steps: [
+      {
+        say: { text: "каталог" },
+        expect: {
+          says: [PROOF_LOCK_COPY.ru.locked(82), "https://app.test/s/test-shop"],
+          noButtons: [PROOF_LOCK_COPY.ru.storeBtn],
+        },
+      },
+    ],
+  },
+  {
+    id: "proof-lock-kk",
+    title: "после чека скрывать каталог, казахский: покупатель жмёт каталог — ответ на казахском",
+    origin: PROOF_ORIGIN,
+    channel: "instagram",
+    full: true,
+    locale: "kk",
+    products: PRODUCTS,
+    arrange: (r) => {
+      paidOrder({ status: "awaiting_confirmation" })(r);
+      proofLockOn(r);
+    },
+    steps: [
+      {
+        say: { button: "CATALOG" },
+        expect: {
+          says: [PROOF_LOCK_COPY.kk.locked(82)],
+          notSays: [PROOF_LOCK_COPY.kk.linksStore],
         },
       },
     ],

@@ -26,6 +26,7 @@ import {
 } from "../shop-flow";
 import { matchFulfillmentType } from "@/core/fulfillment/pure";
 import { type DirectBotSettings } from "@/core/instagram/direct-bot-settings";
+import { lockButtons, type ProofLock } from "./proof-lock";
 
 /**
  * Магазин в Instagram Direct и WhatsApp (модули dm_shop / wa_shop). Тот же
@@ -112,6 +113,11 @@ export type Shop = {
   sendError?: string;
   /** Последний ответ упёрся в лимит и стоит в очереди отправки (queueOnLimit): уйдёт сам. */
   sendQueued?: boolean;
+  /**
+   * Чек на проверке при включённой настройке proof_lock (shop/proof-lock):
+   * каталог и корзина закрыты, их кнопки в ответах заменены ссылками.
+   */
+  lock?: ProofLock | null;
 };
 
 /**
@@ -282,7 +288,9 @@ export async function reply(
     Boolean(mem.last_reply_at) && Date.now() - Date.parse(mem.last_reply_at!) < REPEAT_WINDOW_MS;
   if (!opts.force && mem.last_reply === mark && fresh) return false;
   let idempotencyScope: string | undefined;
-  const send = (attachmentUrl?: string, buttons = opts.buttons) =>
+  // Чек на проверке (proof_lock): кнопок каталога и корзины нет, вместо них — ссылки.
+  const shown = s.lock ? lockButtons(opts.buttons, s.lock, s.locale, s.platform) : opts.buttons;
+  const send = (attachmentUrl?: string, buttons = shown) =>
     s.transport.send(s.conversationId, s.accountId, text, {
       platform: s.platform,
       buttons,
