@@ -36,7 +36,7 @@ function ctxOf(followUp: string | null = "on"): TenantContext {
   const consultant = {
     recent: [
       { role: "customer", text: "Сколько Zero Twist?" },
-      { role: "assistant", text: "55 000 ₸." },
+      { role: "assistant", text: "Zero Twist 70х140 - 55 000 ₸." },
     ],
     last_product_ids: ["zt"],
     last_reply_at: hoursAgo(4),
@@ -111,6 +111,26 @@ describe("напоминание замолчавшему покупателю",
     expect((c.recent as { text: string }[]).at(-1)!.text).toContain("Остались вопросы");
     expect(await sendPricelistFollowUps(ctx, now, t)).toMatchObject({ sent: 0 });
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("покупатель отказался («Нет, спасибо») — не пишем, диалог отмечен и больше не смотрится", async () => {
+    const ctx = ctxOf();
+    const rows = (ctx.db as unknown as { tables: Record<string, Array<Record<string, unknown>>> })
+      .tables.bot_users!;
+    const st = rows[0]!.state as { consultant: Record<string, unknown> };
+    rows[0]!.state = {
+      consultant: {
+        ...st.consultant,
+        recent: [
+          { role: "customer", text: "Нет, спасибо" },
+          { role: "assistant", text: "Хорошо! Zero Twist будет ждать вас." },
+        ],
+      },
+    };
+    const { t, send } = transport();
+    expect(await sendPricelistFollowUps(ctx, now, t)).toMatchObject({ sent: 0 });
+    expect(send).not.toHaveBeenCalled();
+    expect(consultantOf(ctx, "ig_1").followup_for).toBe(hoursAgo(4));
   });
 
   it("покупатель выбрал казахский — напоминание на казахском (а без выбора — язык магазина)", async () => {

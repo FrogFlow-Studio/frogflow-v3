@@ -77,7 +77,9 @@ describe("о каком товаре напоминать", () => {
     const state = {
       ...base,
       last_product_ids: ["tp", "pip"],
-      recent: [{ role: "assistant" as const, text: "Есть подешевле: Bedding House PIP, 30 000 ₸." }],
+      recent: [
+        { role: "assistant" as const, text: "Есть подешевле: Bedding House PIP, 30 000 ₸." },
+      ],
     };
     expect(followUpProduct(state, catalog)?.id).toBe("pip");
     expect(followUpText(state, catalog)).toContain("Bedding House PIP");
@@ -105,7 +107,15 @@ describe("о каком товаре напоминать", () => {
 /** BOVI 18.12: каждое пятое напоминание уходило после «нет, спасибо». */
 describe("покупатель закрыл разговор", () => {
   it("отказ, благодарность, «дорого», «подумаю» — напоминания нет", () => {
-    for (const text of ["Нет спасибо!", "пока обожду", "Дороговато", "Ок, спасибо", "Подумаю", "Рахмет", "No thanks"]) {
+    for (const text of [
+      "Нет спасибо!",
+      "пока обожду",
+      "Дороговато",
+      "Ок, спасибо",
+      "Подумаю",
+      "Рахмет",
+      "No thanks",
+    ]) {
       expect(customerClosed(text), text).toBe(true);
       const state = { ...base, recent: [{ role: "customer" as const, text }, base.recent[1]] };
       expect(followUpText(state, [zeroTwist]), text).toBeNull();

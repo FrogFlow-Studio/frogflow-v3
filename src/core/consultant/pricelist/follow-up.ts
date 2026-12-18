@@ -77,7 +77,8 @@ const CLOSING =
   /(^|[^\p{L}])(спасибо|спс|благодарю|не надо|не нужно|не хочу|нет|подумаю|обожду|подожду|позже|потом|дорог\p{L}*|понятно|ясно|хорошо|ок|окей|ладно|рахмет|рақмет|жоқ|kerak emas|rahmat|thanks?|thank you|no|later|ok|okay)([^\p{L}]|$)/iu;
 const CLOSING_MAX_LEN = 80;
 /** «Хорошо, беру», «ок, давайте закажу» — это покупка, а не отказ. */
-const BUYING = /(бер[уё]|возьм|закаж|заказ|купл|куп[иь]|оплат|хочу|давайте|алам|сатып|buy|order|olaman)/iu;
+const BUYING =
+  /(бер[уё]|возьм|закаж|заказ|купл|куп[иь]|оплат|хочу|давайте|алам|сатып|buy|order|olaman)/iu;
 
 export function customerClosed(text: string | undefined): boolean {
   const t = (text ?? "").trim();
