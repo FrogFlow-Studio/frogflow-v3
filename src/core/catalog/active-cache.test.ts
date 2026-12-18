@@ -84,7 +84,7 @@ describe("кеш активного каталога витрины", () => {
     const { ctx, db, reads } = shop(3);
     await names(ctx);
     const after = reads.products;
-    (db.tables.products[0] as Record<string, unknown>).name = "Переименован";
+    (db.tables.products![0] as Record<string, unknown>).name = "Переименован";
     clock += 30_000;
     expect(await names(ctx)).toContain("Переименован");
     expect(reads.products).toBeGreaterThan(after);
@@ -95,15 +95,15 @@ describe("кеш активного каталога витрины", () => {
     expect(await names(ctx)).toHaveLength(3);
     await setProductActive(ctx, id(2), false);
     expect(await names(ctx)).toEqual(["Товар 0001", "Товар 0003"]);
-    const rev = db.tables.app_settings.find((r) => r.key === CATALOG_REV_KEY);
+    const rev = db.tables.app_settings!.find((r) => r.key === CATALOG_REV_KEY);
     expect(rev?.value).toBeTruthy();
   });
 
   it("версия, записанная другим экземпляром, заставляет перечитать каталог", async () => {
     const { ctx, db } = shop(2);
     await names(ctx);
-    (db.tables.products[1] as Record<string, unknown>).is_active = false;
-    db.tables.app_settings.push({ bot_id: BOT, key: CATALOG_REV_KEY, value: "другой" });
+    (db.tables.products![1] as Record<string, unknown>).is_active = false;
+    db.tables.app_settings!.push({ bot_id: BOT, key: CATALOG_REV_KEY, value: "другой" });
     expect(await names(ctx)).toEqual(["Товар 0001"]);
   });
 
@@ -183,4 +183,3 @@ describe("кеш активного каталога витрины", () => {
     expect(reads.products).toBeGreaterThan(after);
   });
 });
-
