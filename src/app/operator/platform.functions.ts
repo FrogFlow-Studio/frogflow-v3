@@ -81,6 +81,13 @@ export const platformHealthFn = createServerFn({ method: "GET" }).handler(async 
   return platformHealth();
 });
 
+/** Отпечаток входящих — живое обновление обзора, заявок и лидов раз в полминуты. */
+export const operatorStampFn = createServerFn({ method: "GET" }).handler(async () => {
+  await guard();
+  const { operatorStamp } = await import("./live.server");
+  return operatorStamp();
+});
+
 /* ── уведомления оператору о сбоях ботов (health-alerts.server.ts) ── */
 
 const alerts = () => import("./health-alerts.server");

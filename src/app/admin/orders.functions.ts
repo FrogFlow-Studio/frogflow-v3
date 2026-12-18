@@ -60,6 +60,15 @@ export const ordersStampFn = createServerFn({ method: "GET" }).handler(async () 
   return ordersStamp(ctx);
 });
 
+/** Время последней правки одного заказа — для живой карточки. */
+export const orderStampFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ id: z.number().int() }).parse(d))
+  .handler(async ({ data }) => {
+    const { ctx } = await finance();
+    const { orderStamp } = await import("@/core/orders/live");
+    return orderStamp(ctx, data.id);
+  });
+
 export const orderFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: z.number().int() }).parse(d))
   .handler(async ({ data }) => {

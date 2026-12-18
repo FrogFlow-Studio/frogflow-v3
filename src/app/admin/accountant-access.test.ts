@@ -12,10 +12,12 @@ import { describe, expect, it } from "vitest";
  */
 const OPEN_TO_ACCOUNTANT = new Set([
   "shop.functions.ts:adminShopFn",
+  "shop.functions.ts:adminBadgesFn",
   "shop.functions.ts:adminShopsFn",
   "shop.functions.ts:dashboardFn",
   "orders.functions.ts:ordersFn",
   "orders.functions.ts:ordersStampFn",
+  "orders.functions.ts:orderStampFn",
   "customers.functions.ts:adminSearchFn",
   "orders.functions.ts:orderFn",
   "sales-analytics.functions.ts:analyticsFn",

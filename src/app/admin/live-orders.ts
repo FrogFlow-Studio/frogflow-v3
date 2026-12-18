@@ -1,40 +1,36 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
-import { ordersStampFn } from "@/app/admin/orders.functions";
-import { shouldRefresh, stampKey } from "@/core/orders/live";
+import { orderStampFn, ordersStampFn } from "@/app/admin/orders.functions";
+import { useLiveStamp } from "@/app/live-stamp";
+import { stampKey } from "@/core/orders/live";
 
 /**
  * Заказы без перезагрузки: пока вкладка видна, раз в `intervalMs` спросить
  * отпечаток заказов и перечитать загрузчики страницы, только если он
- * изменился. Скрытая вкладка не спрашивает; вернулись на неё — сразу сверка.
+ * изменился.
  */
 export function useLiveOrders(intervalMs = 10_000): void {
   const router = useRouter();
-  const last = useRef<string | null>(null);
-  useEffect(() => {
-    let busy = false;
-    const tick = async () => {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        const key = stampKey(await ordersStampFn());
-        if (shouldRefresh(last.current, key)) await router.invalidate();
-        last.current = key;
-      } catch {
-        // Сеть или сессия: следующая попытка через интервал, страница не падает.
-      } finally {
-        busy = false;
-      }
-    };
-    void tick();
-    const timer = setInterval(() => void tick(), intervalMs);
-    const onVisible = () => {
-      if (!document.hidden) void tick();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [router, intervalMs]);
+  useLiveStamp(
+    () => ordersStampFn(),
+    stampKey,
+    () => router.invalidate(),
+    intervalMs,
+  );
+}
+
+/**
+ * Карточка заказа без перезагрузки: оплату, смену статуса или правку с другой
+ * вкладки, из бота или от покупателя видно сразу. Спрашивает только время
+ * правки этого заказа, а не всю ленту. Поля ввода карточки неуправляемые или
+ * держат своё состояние — перечитывание не стирает то, что продавец набирает.
+ */
+export function useLiveOrder(id: number, intervalMs = 15_000): void {
+  const router = useRouter();
+  useLiveStamp(
+    () => orderStampFn({ data: { id } }),
+    (s) => s.updatedAt ?? "",
+    () => router.invalidate(),
+    intervalMs,
+    String(id),
+  );
 }

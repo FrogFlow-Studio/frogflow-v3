@@ -12,6 +12,7 @@ import { Badge, PageTitleAddon, Shell, ThemeToggle } from "@/app/ui";
 import { HelpPanelProvider, PageHelp } from "@/app/admin/help-panel";
 import { AdminBottomBar, AdminNavLinks } from "@/app/admin/admin-nav";
 import { adminPageAvailable, buildAdminNav } from "@/app/admin/nav-model";
+import { useLiveBadges } from "@/app/admin/live-badges";
 import { DeletionBanner } from "@/app/admin/deletion-ui";
 import { SubscriptionBanner } from "@/app/admin/subscription-banner";
 import { TrialBanner } from "@/app/admin/trial-banner";
@@ -46,7 +47,8 @@ function Layout() {
     };
   }, [shop.locale]);
   const owner = shop.role === "owner";
-  const nav = buildAdminNav(shop);
+  const live = useLiveBadges(shop);
+  const nav = buildAdminNav(live ? { ...shop, ...live } : shop);
   const create = createActions(nav, shop);
   const switchLocale = async (locale: Locale) => {
     await setAdminLocaleFn({ data: { locale } });
