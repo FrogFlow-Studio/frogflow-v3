@@ -502,6 +502,11 @@ export const ru = {
   "settings.payRemindHold.hint":
     "Если у покупателя открыто обращение (спрашивал о другом товаре, прислал чек вам напрямую) или после этого заказа он оформил другой, бот не напоминает об оплате. Вам приходит сообщение: отмените заказ или подтвердите оплату.",
   "settings.payRemind.after": "Через {n} ч после оформления",
+  "settings.chatExpire.label": "Отменять неоплаченные заказы из чата",
+  "settings.chatExpire.off": "Не отменять",
+  "settings.chatExpire.after": "Через {n} ч после оформления",
+  "settings.chatExpire.hint":
+    "Заказ из бота, Instagram или WhatsApp без чека и без оплаты отменяется через выбранное время, товар возвращается на склад, баллы и промокод — покупателю. Покупателю сообщение не приходит. Заказы, оформленные до включения, не отменяются. По умолчанию выключено.",
   "settings.emailAsk.title": "Почта после оплаты (Instagram)",
   "settings.emailAsk.intro":
     "Материалы всегда приходят в переписку. Включено — после чека бот спрашивает почту и шлёт туда копию. Выключено — не спрашивает; если покупатель сам попросит «на почту», бот спросит адрес и отправит письмо.",
@@ -1138,6 +1143,11 @@ export const kk: SectionDict<typeof ru> = {
   "settings.payRemindHold.hint":
     "Сатып алушыда ашық өтініш болса (басқа тауар туралы сұраған, чекті сізге тікелей жіберген) немесе осы тапсырыстан кейін басқасын рәсімдесе, бот төлем туралы еске салмайды. Сізге хабар келеді: тапсырысты болдырмаңыз немесе төлемді растаңыз.",
   "settings.payRemind.after": "Рәсімдегеннен кейін {n} сағ",
+  "settings.chatExpire.label": "Чаттағы төленбеген тапсырыстарды болдырмау",
+  "settings.chatExpire.off": "Болдырмау",
+  "settings.chatExpire.after": "Рәсімдегеннен кейін {n} сағ",
+  "settings.chatExpire.hint":
+    "Боттан, Instagram немесе WhatsApp-тан түскен чексіз әрі төленбеген тапсырыс таңдалған уақыттан кейін болдырылмайды, тауар қоймаға қайтады, ұпайлар мен промокод сатып алушыға қайтарылады. Сатып алушыға хабар жіберілмейді. Қосқанға дейін рәсімделген тапсырыстар болдырылмайды. Әдепкіде өшірулі.",
   "settings.emailAsk.title": "Төлемнен кейін пошта (Instagram)",
   "settings.emailAsk.intro":
     "Материалдар әрдайым хат алмасуға келеді. Қосулы — чектен кейін бот поштаны сұрап, көшірмесін соған жібереді. Өшірулі — сұрамайды; сатып алушы өзі «поштаға» десе, бот мекенжайды сұрап, хат жібереді.",
@@ -1770,6 +1780,11 @@ export const en: SectionDict<typeof ru> = {
   "settings.payRemindHold.hint":
     "If the customer has an open request (asked about another product, sent the receipt to you directly) or placed another order after this one, the bot does not send the payment reminder. You get a message: cancel the order or confirm the payment.",
   "settings.payRemind.after": "{n} h after checkout",
+  "settings.chatExpire.label": "Cancel unpaid chat orders",
+  "settings.chatExpire.off": "Don’t cancel",
+  "settings.chatExpire.after": "{n} h after checkout",
+  "settings.chatExpire.hint":
+    "An order from the bot, Instagram or WhatsApp with no receipt and no payment is cancelled after the chosen time; the items go back to stock and points and promo code back to the buyer. The buyer gets no message. Orders placed before you turn this on are not cancelled. Off by default.",
   "settings.emailAsk.title": "Email after payment (Instagram)",
   "settings.emailAsk.intro":
     "Materials always arrive in the chat. On — after the receipt the bot asks for an email and sends a copy there. Off — it does not ask; if the buyer asks for email, the bot asks for the address and sends it.",
@@ -2408,6 +2423,11 @@ export const uz: SectionDict<typeof ru> = {
   "settings.payRemindHold.hint":
     "Agar xaridorda ochiq murojaat bo‘lsa (boshqa mahsulot haqida so‘ragan, chekni sizga to‘g‘ridan-to‘g‘ri yuborgan) yoki bu buyurtmadan keyin boshqasini rasmiylashtirgan bo‘lsa, bot to‘lov haqida eslatmaydi. Sizga xabar keladi: buyurtmani bekor qiling yoki to‘lovni tasdiqlang.",
   "settings.payRemind.after": "Rasmiylashtirilgandan {n} soat keyin",
+  "settings.chatExpire.label": "Chatdagi to‘lanmagan buyurtmalarni bekor qilish",
+  "settings.chatExpire.off": "Bekor qilmaslik",
+  "settings.chatExpire.after": "Rasmiylashtirilgandan {n} soat keyin",
+  "settings.chatExpire.hint":
+    "Bot, Instagram yoki WhatsApp’dan kelgan chek va to‘lovsiz buyurtma tanlangan vaqtdan keyin bekor qilinadi, mahsulot omborga qaytadi, ballar va promokod xaridorga qaytariladi. Xaridorga xabar yuborilmaydi. Yoqishdan oldin rasmiylashtirilgan buyurtmalar bekor qilinmaydi. Odatda o‘chirilgan.",
   "settings.emailAsk.title": "To‘lovdan keyin pochta (Instagram)",
   "settings.emailAsk.intro":
     "Materiallar har doim yozishmaga keladi. Yoqilgan — chekdan keyin bot pochtani so‘raydi va nusxasini yuboradi. O‘chirilgan — so‘ramaydi; xaridor o‘zi «pochtaga» desa, bot manzilni so‘rab, xat yuboradi.",

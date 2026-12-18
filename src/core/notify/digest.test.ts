@@ -3,7 +3,13 @@ import { adminT } from "@/app/i18n/admin";
 import { defaultNotifyPrefs } from "./prefs";
 import { fakeDb } from "../../../tests/fake-db";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { digestDue, markDigested, queuedDigestItems, renderDigest } from "./digest";
+import {
+  AWAITING_STALE_DAYS,
+  digestDue,
+  markDigested,
+  queuedDigestItems,
+  renderDigest,
+} from "./digest";
 
 describe("дайджест продавцу", () => {
   it("шлётся в свой час по поясу и не дважды в день", () => {
@@ -147,5 +153,30 @@ describe("отложенные пункты дайджеста", () => {
       },
     );
     expect(await markDigested(ctxWith({ from: () => q }), ["a"])).toBe(1);
+  });
+});
+
+describe("старые чеки в сводке (18.12.2026: 178 из 189 ждали проверки дольше недели)", () => {
+  const base = {
+    ordersYesterday: 0,
+    revenueYesterday: { total: 0, currency: "KZT" },
+    awaitingConfirmation: 189,
+    undelivered: 0,
+  };
+  it("есть ждущие дольше срока — сколько их и что сделать, на всех языках", () => {
+    expect(renderDigest("17.12", { ...base, awaitingStale: 178 }, [])).toContain(
+      `Ждут подтверждения: 189 (дольше ${AWAITING_STALE_DAYS} дн.: 178 — подтвердите или отклоните)`,
+    );
+    for (const l of ["kk", "en", "uz"] as const) {
+      const text = renderDigest("17.12", { ...base, awaitingStale: 178 }, [], l);
+      expect(text, l).toContain("178");
+      expect(text, l).not.toMatch(/дольше|подтвердите/);
+    }
+  });
+  it("нет старых или не посчитано — строка как раньше", () => {
+    for (const awaitingStale of [0, undefined])
+      expect(renderDigest("17.12", { ...base, awaitingStale }, [])).toMatch(
+        /^Ждут подтверждения: 189$/m,
+      );
   });
 });

@@ -179,6 +179,13 @@ export const Route = createFileRoute("/api/cron/$job")({
                   ).expireWebOrders(
                     (await import("@/core/tenant/resolve.server")).tenantContext(t),
                   ),
+                  // Заказ из бота, Instagram, WhatsApp без оплаты дольше срока продавца —
+                  // отмена и возврат остатка (выкл. по умолчанию, старые заказы не трогает).
+                  chatOrders: await (
+                    await import("@/core/orders/chat-expire")
+                  ).expireChatOrders(
+                    (await import("@/core/tenant/resolve.server")).tenantContext(t),
+                  ),
                   // Через 3 часа без оплаты — письмо покупателю со ссылкой на заказ.
                   webReminders: await (
                     await import("@/core/storefront/web-remind")

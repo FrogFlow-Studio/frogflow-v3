@@ -50,6 +50,10 @@ Botdan, Instagram yoki WhatsApp’dan kelgan buyurtma to‘lanmasa, bot tanlanga
 
 Yoqilgan (standart) — xaridorda ochiq murojaat bo‘lsa (boshqa mahsulot haqida so‘ragan yoki chekni sizga to‘g‘ridan-to‘g‘ri, masalan WhatsApp’da yuborgan) yoki bu buyurtmadan keyin boshqasini rasmiylashtirgan bo‘lsa, eslatma yuborilmaydi. Uning o‘rniga sizga buyurtma havolasi bilan «№… buyurtma: to‘lov eslatmasi yuborilmadi» xabari keladi, buyurtma tarixida ham shu belgi chiqadi: buyurtmani bekor qiling yoki to‘lovni tasdiqlang. Buyurtmadan 3 kundan ko‘proq oldin ochilgan va yangi xabarsiz murojaat hisobga olinmaydi. O‘chirilgan — bot avvalgidek eslatadi.
 
+## Chatdagi to‘lanmagan buyurtmalarni bekor qilish {#chat-expire}
+
+O‘chirilgan (odatda). Muddat tanlansa — 24, 48, 72 soat yoki 7 kun, — bot, Instagram yoki WhatsApp’dan kelgan va shu vaqt davomida cheksiz va to‘lovsiz to‘lovni kutayotgan buyurtma bekor qilinadi: mahsulot omborga qaytadi, sarflangan ballar, promokod va sertifikat xaridorga qaytariladi, buyurtma tarixida belgi paydo bo‘ladi. Xaridorga xabar yuborilmaydi. Bekor qilishni yoqishdan oldin rasmiylashtirilgan buyurtmalar hech qachon bekor qilinmaydi — ularni o‘zingiz ko‘rib chiqing. Cheki tekshiruvdagi yoki qisman to‘langan buyurtma bekor qilinmaydi. Saytdagi buyurtmalar har doim bir sutkadan keyin bekor qilinadi, bu sozlama ularga taalluqli emas.
+
 ## To‘lovdan keyin pochta (Instagram) {#email-ask}
 
 Materiallar har doim yozishmaga keladi. «Chekdan keyin pochtani so‘rash» yoqilgan — chekdan keyin bot pochtani so‘raydi va u yerga nusxasini yuboradi. O‘chirilgan — so‘ramaydi; xaridor pochtaga yuborishni o‘zi so‘rasa, bot manzilni so‘rab, xat yuboradi.

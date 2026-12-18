@@ -831,3 +831,38 @@ describe("журнал Zernio на живом объёме (29.11: чистка 
     expect(db.tables.zernio_logs!.map((r) => [r.id, r.status])).toEqual([["week-old", "ignored"]]);
   });
 });
+
+describe("потолок ответа Supabase 1000 строк (18.12.2026: ночь чистила ровно 1000 и считала хвост пустым)", () => {
+  it("хвост больше порции вычищается за один проход, а не по 1000 за ночь", async () => {
+    db = fakeDb({ maxRows: 1000 });
+    directory = [{ id: "bot-1", settings: { served_by: "v2" } }];
+    const old = RETENTION.zernioLogsDays + 5;
+    db.tables.zernio_logs = Array.from({ length: 2500 }, (_, i) => ({
+      id: `z-${i}`,
+      bot_id: "bot-1",
+      status: "processed",
+      created_at: daysAgo(old),
+    }));
+    db.tables.zernio_logs.push({
+      id: "fresh",
+      bot_id: "bot-1",
+      status: "processed",
+      created_at: daysAgo(1),
+    });
+    const out = await runRetention(NOW, 5_000);
+    expect(out.zernio_logs).toEqual({ deleted: 2500, done: true });
+    expect(db.tables.zernio_logs.map((r) => r.id)).toEqual(["fresh"]);
+  });
+
+  it("порция не больше потолка: полная порция значит «есть ещё»", async () => {
+    expect(BATCH).toBeLessThanOrEqual(1000);
+    db = fakeDb({ maxRows: 1000 });
+    db.tables.zernio_logs = Array.from({ length: BATCH + 1 }, (_, i) => ({
+      id: `z-${i}`,
+      bot_id: "bot-1",
+      status: "processed",
+      created_at: daysAgo(RETENTION.zernioLogsDays + 1),
+    }));
+    expect(await pruneZernioLogs(NOW, ["bot-1"])).toEqual({ deleted: BATCH, done: false });
+  });
+});

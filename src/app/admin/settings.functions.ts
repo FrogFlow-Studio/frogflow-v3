@@ -169,6 +169,20 @@ export const saveSettingsFn = createServerFn({ method: "POST" })
     }
     for (const key of ["fulfillment_day_limit", "fulfillment_slot_limit"] as const)
       if (data[key] !== undefined) out[key] = String(parseLimit(data[key]) ?? "");
+    if (data.chat_order_expire_hours !== undefined) {
+      // Включение автоотмены запоминает момент: заказы до него она не трогает.
+      const { getSettingStrict } = await import("@/core/settings/settings");
+      const { CHAT_EXPIRE_KEY, chatExpireWrites } =
+        await import("@/core/orders/chat-expire-settings");
+      Object.assign(
+        out,
+        chatExpireWrites(
+          data.chat_order_expire_hours,
+          await getSettingStrict(ctx, CHAT_EXPIRE_KEY),
+          new Date(),
+        ),
+      );
+    }
     for (const [k, v] of Object.entries(out)) await setSetting(ctx, k, v);
     return { ok: true };
   });

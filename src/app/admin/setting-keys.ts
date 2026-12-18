@@ -16,6 +16,8 @@ export const SETTING_KEYS = [
   "marketing_daily_cap",
   "chat_pay_reminder_hours",
   "chat_pay_reminder_hold",
+  "chat_order_expire_hours",
+  "chat_order_expire_since",
   "chat_email_ask",
   "chat_email_optional",
   "chat_receipt_text",
@@ -124,6 +126,8 @@ const PLATFORM_ONLY = new Set<string>([
   "receipt_ocr_usage",
   "consultant_usage",
   "consultant_last_error",
+  // Момент включения автоотмены: пишет saveSettingsFn, чтобы старые заказы не отменились.
+  "chat_order_expire_since",
 ]);
 
 type SettingKey = (typeof SETTING_KEYS)[number];

@@ -185,6 +185,7 @@ export function alertSummaryText(
 export type PlatformSubject =
   | { kind: "cron"; job: string }
   | { kind: "zernio_webhook" }
+  | { kind: "zernio_billing" }
   | { kind: "account"; botId: string; accountId: string }
   | { kind: "inbound"; botId: string }
   | { kind: "rate"; botId: string }
@@ -193,6 +194,7 @@ export type PlatformSubject =
 export function platformKey(s: PlatformSubject): string {
   if (s.kind === "cron") return `cron:${s.job}`;
   if (s.kind === "zernio_webhook") return "zernio:webhook";
+  if (s.kind === "zernio_billing") return "zernio:billing";
   if (s.kind === "inbound") return `inbound:${s.botId}`;
   if (s.kind === "rate") return `rate:${s.botId}`;
   if (s.kind === "twin") return `twin:${s.botId}:${s.platform}:${s.username.toLowerCase()}`;
@@ -201,6 +203,7 @@ export function platformKey(s: PlatformSubject): string {
 
 export function parsePlatformKey(key: string): PlatformSubject | null {
   if (key === "zernio:webhook") return { kind: "zernio_webhook" };
+  if (key === "zernio:billing") return { kind: "zernio_billing" };
   const inbound = /^inbound:(.+)$/.exec(key);
   if (inbound) return { kind: "inbound", botId: inbound[1]! };
   const rate = /^rate:(.+)$/.exec(key);
@@ -294,6 +297,28 @@ export function rateProbe(s: {
   return { bot_id, ok: false, error: `курс не обновлялся ${formatDowntime(age)}${why}` };
 }
 
+/** Окно, в котором отказ Zernio 402 считается текущим: два прогона крона health. */
+export const ZERNIO_BILLING_WINDOW_MS = 30 * 60 * 1000;
+
+/**
+ * Zernio приостановил аккаунт платформы за неуплату: отправки отвечают 402
+ * PAYMENT_REQUIRED, и Instagram с WhatsApp молчат у всех клиентов сразу.
+ * Так было 1–5.12 и 16–17.12.2026 (сотни сбойных событий в zernio_logs), а
+ * оператор узнавал от продавцов. Сбой — свежий отказ 402 в журнале за
+ * ZERNIO_BILLING_WINDOW_MS; отказов нет — в порядке.
+ */
+export function zernioBillingProbe(s: {
+  /** Самый свежий отказ 402 PAYMENT_REQUIRED в журнале (ISO) или null. */
+  lastPaymentRequired: string | null;
+  now: number;
+}): HealthProbe {
+  const bot_id = platformKey({ kind: "zernio_billing" });
+  const at = s.lastPaymentRequired ? Date.parse(s.lastPaymentRequired) : NaN;
+  if (!Number.isFinite(at) || s.now - at > ZERNIO_BILLING_WINDOW_MS)
+    return { bot_id, ok: true, error: null };
+  return { bot_id, ok: false, error: "Zernio отвечает 402: аккаунт приостановлен, нужна оплата" };
+}
+
 /** Вебхук Zernio v2: сбой чтения или запись, которую нужно обновить кнопкой «Привязать». */
 export function zernioWebhookProbe(s: {
   ok: boolean;
@@ -322,7 +347,7 @@ function platformLink(key: string, base: string): string {
   const [href, title] =
     s?.kind === "cron"
       ? [`${base}/operator/crons`, "Открыть кроны"]
-      : s?.kind === "zernio_webhook"
+      : s?.kind === "zernio_webhook" || s?.kind === "zernio_billing"
         ? [`${base}/operator/settings`, "Открыть настройки платформы"]
         : s?.kind === "account" || s?.kind === "inbound" || s?.kind === "rate" || s?.kind === "twin"
           ? [`${base}/operator/clients/${s.botId}`, "Открыть клиента в панели"]
@@ -336,6 +361,8 @@ function platformTitle(e: AlertEvent, label: string): string {
   if (s?.kind === "cron") return `Крон «${label}» ${down ? "не работает" : "снова работает"}`;
   if (s?.kind === "zernio_webhook")
     return down ? "Вебхук Zernio v2 не в порядке" : "Вебхук Zernio v2 снова в порядке";
+  if (s?.kind === "zernio_billing")
+    return down ? "Zernio приостановил аккаунт: нужна оплата" : "Zernio снова принимает отправки";
   if (s?.kind === "inbound")
     return `${label}: ${down ? "сутки нет входящих сообщений" : "входящие снова идут"}`;
   if (s?.kind === "rate")
@@ -353,15 +380,17 @@ export function platformAlertText(e: AlertEvent, o: PlatformTextOptions): string
     e.kind === "down"
       ? s?.kind === "zernio_webhook"
         ? "События Instagram и WhatsApp клиентов v2 не доходят. Нажмите «Привязать» в карточке «Вебхук Zernio»."
-        : s?.kind === "account"
-          ? "Бот в этом канале не видит сообщений. Продавцу ушло уведомление, аккаунт нужно подключить заново."
-          : s?.kind === "inbound"
-            ? "Обычно клиенту пишут каждый день. Проверьте подключение Instagram/WhatsApp в Zernio и напишите в директ клиента с другого аккаунта: так 07.10 у BOVI трое суток терялись сообщения."
-            : s?.kind === "rate"
-              ? "Консультант называет рубли по последнему курсу, а когда тот старше суток, — с пометкой «ориентировочно»; без курса — только тенге. Проверьте источник в карточке клиента: «Оплата» → «Курс рубля», или введите курс вручную."
-              : s?.kind === "twin"
-                ? "Страницу переподключили, а старое подключение в Zernio не отвязалось. Сообщения могут приходить только на одно из них. Оставьте в Zernio одно подключение и напишите клиенту в директ с другого аккаунта."
-                : null
+        : s?.kind === "zernio_billing"
+          ? "Бот не отвечает в Instagram и WhatsApp ни у одного клиента. Оплатите счёт в кабинете Zernio (раздел Billing)."
+          : s?.kind === "account"
+            ? "Бот в этом канале не видит сообщений. Продавцу ушло уведомление, аккаунт нужно подключить заново."
+            : s?.kind === "inbound"
+              ? "Обычно клиенту пишут каждый день. Проверьте подключение Instagram/WhatsApp в Zernio и напишите в директ клиента с другого аккаунта: так 07.10 у BOVI трое суток терялись сообщения."
+              : s?.kind === "rate"
+                ? "Консультант называет рубли по последнему курсу, а когда тот старше суток, — с пометкой «ориентировочно»; без курса — только тенге. Проверьте источник в карточке клиента: «Оплата» → «Курс рубля», или введите курс вручную."
+                : s?.kind === "twin"
+                  ? "Страницу переподключили, а старое подключение в Zernio не отвязалось. Сообщения могут приходить только на одно из них. Оставьте в Zernio одно подключение и напишите клиенту в директ с другого аккаунта."
+                  : null
       : null;
   if (e.kind === "down")
     return [

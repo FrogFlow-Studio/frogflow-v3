@@ -83,10 +83,19 @@ export type DigestStats = {
   ordersYesterday: number;
   revenueYesterday: { total: number; currency: string };
   awaitingConfirmation: number;
+  /**
+   * Из них ждут дольше AWAITING_STALE_DAYS: без этого 189 чеков, 178 из
+   * которых старше недели (18.12.2026), выглядели строкой «Ждут: 189» изо
+   * дня в день. Нет поля — не прочиталось, строку не показываем.
+   */
+  awaitingStale?: number;
   undelivered: number;
   /** Товары, которых хватит меньше недели (core/stock/forecast); нет модуля «Склад» — пусто. */
   runningOut?: ReadonlyArray<{ name: string; days: number }>;
 };
+
+/** С какого возраста заказ с чеком на проверке выделяется в сводке. */
+export const AWAITING_STALE_DAYS = 3;
 
 const DIGEST_TEXT = {
   ru: {
@@ -94,6 +103,7 @@ const DIGEST_TEXT = {
     orders: (n: number) => `Заказов: ${n}`,
     revenue: (sum: string) => ` на ${sum}`,
     awaiting: (n: number) => `Ждут подтверждения: ${n}`,
+    stale: (n: number, d: number) => ` (дольше ${d} дн.: ${n} — подтвердите или отклоните)`,
     undelivered: (n: number, section: string) =>
       `Не доставлено сообщений: ${n} — см. «${section}» в панели`,
     soon: "Хватит меньше чем на неделю:",
@@ -106,6 +116,7 @@ const DIGEST_TEXT = {
     orders: (n: number) => `Тапсырыс: ${n}`,
     revenue: (sum: string) => `, сомасы ${sum}`,
     awaiting: (n: number) => `Растауды күтуде: ${n}`,
+    stale: (n: number, d: number) => ` (${d} күннен ұзақ: ${n} — растаңыз не қабылдамаңыз)`,
     undelivered: (n: number, section: string) =>
       `Жеткізілмеген хабарлама: ${n} — панельдегі «${section}» бөлімін қараңыз`,
     soon: "Бір аптадан аз уақытқа жетеді:",
@@ -118,6 +129,7 @@ const DIGEST_TEXT = {
     orders: (n: number) => `Orders: ${n}`,
     revenue: (sum: string) => ` totalling ${sum}`,
     awaiting: (n: number) => `Awaiting confirmation: ${n}`,
+    stale: (n: number, d: number) => ` (over ${d} days: ${n} — confirm or reject them)`,
     undelivered: (n: number, section: string) =>
       `Undelivered messages: ${n} — see "${section}" in the panel`,
     soon: "Less than a week of stock left:",
@@ -130,6 +142,7 @@ const DIGEST_TEXT = {
     orders: (n: number) => `Buyurtmalar: ${n}`,
     revenue: (sum: string) => `, jami ${sum}`,
     awaiting: (n: number) => `Tasdiqlashni kutmoqda: ${n}`,
+    stale: (n: number, d: number) => ` (${d} kundan ortiq: ${n} — tasdiqlang yoki rad eting)`,
     undelivered: (n: number, section: string) =>
       `Yetkazilmagan xabarlar: ${n} — paneldagi «${section}» boʻlimiga qarang`,
     soon: "Bir haftadan kam yetadi:",
@@ -154,7 +167,8 @@ export function renderDigest(
       (stats.ordersYesterday
         ? t.revenue(`${stats.revenueYesterday.total} ${stats.revenueYesterday.currency}`)
         : ""),
-    t.awaiting(stats.awaitingConfirmation),
+    t.awaiting(stats.awaitingConfirmation) +
+      (stats.awaitingStale ? t.stale(stats.awaitingStale, AWAITING_STALE_DAYS) : ""),
   ];
   if (stats.undelivered)
     lines.push(t.undelivered(stats.undelivered, adminT(locale)("outbox.title")));

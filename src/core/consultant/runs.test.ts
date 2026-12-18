@@ -65,7 +65,25 @@ describe("журнал ответов консультанта", () => {
       status: "terminal_failed",
       sent_at: null,
       error_code: "send_failed",
+      error_message: null,
     });
+  });
+
+  it("ответ не ушёл — причина отказа канала сохраняется (до 500 знаков)", async () => {
+    const ctx = ctxOf();
+    await recordConsultantRun(ctx, {
+      messageId: "mid-3",
+      conversationId: "conv",
+      userKey: "ig_1",
+      source: "webhook",
+      status: "terminal_failed",
+      errorCode: "send_failed",
+      errorMessage: "Прошло больше 24 часов " + "x".repeat(600),
+    });
+    const row = (ctx.db as unknown as { tables: Record<string, Record<string, unknown>[]> }).tables
+      .consultant_message_runs![0]!;
+    expect(String(row.error_message)).toMatch(/^Прошло больше 24 часов/);
+    expect(String(row.error_message)).toHaveLength(500);
   });
 
   it("без id сообщения — не пишет", async () => {

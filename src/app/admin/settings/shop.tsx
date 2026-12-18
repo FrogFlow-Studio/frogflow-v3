@@ -56,6 +56,11 @@ import {
   payRemindHoldOn,
 } from "@/core/orders/pay-remind-settings";
 import { fieldGrid } from "./section";
+import {
+  CHAT_EXPIRE_HOURS,
+  CHAT_EXPIRE_KEY,
+  parseChatExpireHours,
+} from "@/core/orders/chat-expire-settings";
 import { settingsRoute } from "./route";
 import { roleAllows } from "@/core/auth/roles";
 import { HelpTip } from "@/app/admin/help-panel";
@@ -536,6 +541,7 @@ export function PayReminderCard({ settings }: { settings: Record<string, string>
   const t = adminT(shop.locale);
   const current = String(parsePayRemindHours(settings[PAY_REMIND_KEY]) ?? "");
   const hold = payRemindHoldOn(settings[PAY_REMIND_HOLD_KEY]);
+  const expire = String(parseChatExpireHours(settings[CHAT_EXPIRE_KEY]) ?? "");
   const save = useAction(async (key: string, v: string) => {
     await saveSettingsFn({ data: { [key]: v } });
     await router.invalidate();
@@ -569,6 +575,24 @@ export function PayReminderCard({ settings }: { settings: Record<string, string>
         <HelpTip article="settings-payment" anchor="pay-remind-hold" />
       </div>
       <p className="mt-1 text-xs text-muted">{t("settings.payRemindHold.hint")}</p>
+      <label className="mt-4 block text-sm" htmlFor="chat-expire">
+        {t("settings.chatExpire.label")} <HelpTip article="settings-payment" anchor="chat-expire" />
+      </label>
+      <select
+        id="chat-expire"
+        className="input mt-1"
+        value={expire}
+        disabled={readOnly}
+        onChange={(e) => void save.run(CHAT_EXPIRE_KEY, e.target.value).catch(() => {})}
+      >
+        <option value="">{t("settings.chatExpire.off")}</option>
+        {CHAT_EXPIRE_HOURS.map((n) => (
+          <option key={n} value={String(n)}>
+            {t("settings.chatExpire.after", { n })}
+          </option>
+        ))}
+      </select>
+      <p className="mt-1 text-xs text-muted">{t("settings.chatExpire.hint")}</p>
       <ErrorBox error={save.error} />
     </Card>
   );
