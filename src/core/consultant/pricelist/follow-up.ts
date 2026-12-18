@@ -1,6 +1,9 @@
 import type { ConsultantProduct } from "./catalog";
 import type { Locale } from "@/core/i18n/locale";
 import { followUpLine } from "../messages";
+import { customerClosed } from "./customer-signals";
+
+export { customerClosed };
 
 /**
  * Напоминание покупателю, который пропал после ответа с товаром (перенос
@@ -65,25 +68,6 @@ export function modelName(name: string): string {
     .replace(/,?\s*размер\s+[a-zа-я0-9/-]+.*$/i, "")
     .replace(/,?\s*цвет.*$/i, "")
     .trim();
-}
-
-/**
- * Покупатель сам закрыл разговор: «Нет, спасибо», «дороговато», «пока обожду»,
- * «ок, спасибо». Напоминание после такого читается как навязчивость (BOVI
- * 18.12: 31 из 146 напоминаний ушло после отказа). Вопрос — не закрытие:
- * «спасибо, а 160 есть?» ждёт ответа, а не напоминания.
- */
-const CLOSING =
-  /(^|[^\p{L}])(спасибо|спс|благодарю|не надо|не нужно|не хочу|нет|подумаю|обожду|подожду|позже|потом|дорог\p{L}*|понятно|ясно|хорошо|ок|окей|ладно|рахмет|рақмет|жоқ|kerak emas|rahmat|thanks?|thank you|no|later|ok|okay)([^\p{L}]|$)/iu;
-const CLOSING_MAX_LEN = 80;
-/** «Хорошо, беру», «ок, давайте закажу» — это покупка, а не отказ. */
-const BUYING =
-  /(бер[уё]|возьм|закаж|заказ|купл|куп[иь]|оплат|хочу|давайте|алам|сатып|buy|order|olaman)/iu;
-
-export function customerClosed(text: string | undefined): boolean {
-  const t = (text ?? "").trim();
-  if (!t || t.length > CLOSING_MAX_LEN || t.includes("?")) return false;
-  return CLOSING.test(t) && !BUYING.test(t.replace(/не\s+хочу/giu, ""));
 }
 
 /** Слова названия, по которым товар узнаётся в ответе бота: «Les Fleurs», «PIP», «Kleen-tex». */

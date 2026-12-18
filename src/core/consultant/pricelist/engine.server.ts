@@ -21,6 +21,7 @@ import {
   catalogBrands,
   draftFixNote,
   draftProblems,
+  INVISIBLE_ATTACHMENT_TEXT,
 } from "./draft-check";
 import { finalizePricelistText, withModelCategories, writesRubles } from "./finalize";
 import { russianPlaceIn } from "./geo";
@@ -168,6 +169,8 @@ export type PricelistState = {
   last_product_ids?: string[];
   /** Когда бот ответил последний раз (общее состояние консультанта). */
   last_reply_at?: string;
+  /** Когда покупателю последний раз предлагали хиты к сторис без отметок. */
+  story_hits_at?: string;
 };
 
 /**
@@ -189,11 +192,12 @@ export const ALREADY_GREETED_NOTE =
  * BOVI 10.10, tolkin8: на такое вложение бот назвал одеяла Traumina из
  * последних хитов как факт — покупатель мог переслать что угодно.
  */
-/** Так вложение без ссылки приходит текстом (channels/zernio/message messageAsText). */
-const INVISIBLE_ATTACHMENT_TEXT = "[вложение без ссылки]";
 
+// BOVI 18.12, разбор переписки: 53 просьбы «пришлите название» на 61 диалог с
+// вложениями — «я же вам фото отправила». Покупатель своё уже прислал; не
+// видно его нам, а не ему. Догадки нет — смотрит менеджер.
 export const INVISIBLE_ATTACHMENT_NOTE =
-  "[Покупатель прислал вложение (фото или публикацию), но его не видно. Не угадывайте товар и не называйте его как факт: если по разговору есть догадка, спросите, о нём ли речь («Это … ? Если нет — пришлите скрин или название»), иначе попросите скрин или название.]";
+  "[Покупатель прислал вложение (фото или публикацию), но его не видно. Не угадывайте товар и не называйте его как факт. Если по разговору есть догадка, спросите, о нём ли речь («Это …?»). Догадки нет — не просите прислать заново: вызовите handoff_to_manager (photo), в summary — что покупатель прислал вложение, которое не открылось, и напишите, что менеджер посмотрит его и ответит здесь.]";
 
 /** Что консультанту нужно знать о магазине на один ход. */
 export type PricelistData = {
@@ -302,6 +306,7 @@ export type PricelistDecision = {
     contact_asked?: boolean;
     media_sent?: string[];
     last_product_ids?: string[];
+    story_hits_at?: string;
   };
   /** Вызов модели не состоялся: лимит частоты или потолок времени. */
   stopped: "limited" | "late" | "photo_quota" | null;
@@ -335,12 +340,34 @@ export function unknownStoryAdvice(hits: ConsultantProduct[]): string {
   return `${ask} и в том же сообщении предложите хиты магазина с ценами:\n${lines.join("\n")}`;
 }
 
+/** Только эмодзи, без слов и цифр: «🔥», «😍😍», «❤️». */
+export function emojiOnly(text: string): boolean {
+  const t = text.trim();
+  return Boolean(t) && !/[\p{L}\p{N}]/u.test(t);
+}
+
+export const EMOJI_STORY_NOTE =
+  "[Покупатель отреагировал на публикацию (сторис или рилс) эмодзи; товары к ней не привязаны. Ответьте одной короткой фразой, например «Здравствуйте. Что понравилось?» (если уже здоровались — без приветствия). Товаров, цен и списка популярного не называйте.]";
+
+/** Хиты магазина этому покупателю уже предлагали — неделю их не повторяем. */
+export const STORY_HITS_REPEAT_MS = 7 * 24 * 60 * 60 * 1000;
+
+function recentlyOffered(at: string | undefined, now: Date | undefined): boolean {
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isFinite(t) && (now ?? new Date()).getTime() - t < STORY_HITS_REPEAT_MS;
+}
+
 /** Товары публикации — пометкой для модели. Покупатель её не видит. Цены — в тенге. */
 async function storyNote(
   data: PricelistData,
   input: PricelistInput,
   loadImage: (url: string) => Promise<V2Image | null>,
-): Promise<{ note: string; products: ConsultantProduct[]; image?: V2Image }> {
+): Promise<{
+  note: string;
+  products: ConsultantProduct[];
+  image?: V2Image;
+  hitsOffered?: boolean;
+}> {
   const story = input.story;
   if (!story?.storyId && !story?.mediaUrl && !input.storyProductIds) {
     return { note: "", products: [] };
@@ -362,26 +389,36 @@ async function storyNote(
     // устаревшая ссылка не скачаются — тогда подпись, если Zernio её прислал.
     // Не понять, о чём речь, — не «что из публикации?» (покупатель не знает,
     // что ответить, и уходит), а фото или название и хиты магазина.
+    // Реакция эмодзи (🔥, 😍) — не вопрос о цене: одна короткая фраза без
+    // списка хитов. Хиты одному покупателю — не чаще раза в неделю: BOVI
+    // 18.12, 32 шаблона «популярного» на 41 эмодзи, одному человеку около 15.
+    if (emojiOnly(input.text)) return { note: EMOJI_STORY_NOTE, products };
+    const hitsRecently = recentlyOffered(input.state.story_hits_at, input.now);
+    const hits = hitsRecently ? [] : storyHits(data.storyTags, data.catalog);
     const image = story?.mediaUrl ? await loadImage(story.mediaUrl) : null;
     const caption = storyCaptionText(story?.caption);
     const captionLine = caption ? ` Подпись публикации: «${caption}».` : "";
-    const fallback = unknownStoryAdvice(storyHits(data.storyTags, data.catalog));
+    const fallback = unknownStoryAdvice(hits);
+    const hitsOffered = hits.length > 0;
     if (image) {
       return {
         note: `[Покупатель пишет из публикации (сторис или рилс); товары к ней не привязаны.${captionLine} Картинка публикации — ниже: поймите, что на ней, и найдите похожее поиском. ${fallback}]`,
         products,
         image,
+        hitsOffered,
       };
     }
     if (caption) {
       return {
         note: `[Покупатель пишет из публикации (сторис или рилс); товары к ней не привязаны.${captionLine} Поймите по подписи, о каких товарах речь, найдите их поиском и назовите цены. ${fallback}]`,
         products,
+        hitsOffered,
       };
     }
     return {
       note: `[Покупатель пишет из публикации (сторис или рилс), но товары к ней не привязаны, и что на ней — не видно. ${fallback}]`,
       products,
+      hitsOffered,
     };
   }
   const lines = products.map(
@@ -593,6 +630,8 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     ...draftCtx,
     searched: toolsUsed.some((t) => t.startsWith("search_products")),
     photo: customerPhotos > 0,
+    customerNow: text,
+    mediaTried: toolsUsed.some((t) => t.startsWith("send_product_photo")),
   });
   let contactAsked = false;
   const attachments: PricelistDecision["attachments"] = [];
@@ -834,6 +873,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
       contact_asked: finalHandoff ? undefined : contactAsked || undefined,
       ...(mediaSent.length ? { media_sent: [...mediaSentBefore, ...mediaSent].slice(-30) } : {}),
       ...(lastIds ? { last_product_ids: lastIds } : {}),
+      ...(story.hitsOffered ? { story_hits_at: (input.now ?? new Date()).toISOString() } : {}),
     },
     stopped,
     rateMissing,

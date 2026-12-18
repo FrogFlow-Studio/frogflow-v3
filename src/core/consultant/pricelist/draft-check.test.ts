@@ -247,3 +247,87 @@ describe("BOVI 28.10: ориентир доставки из базы знани
     ).toContain("price");
   });
 });
+
+describe("BOVI 18.12, разбор переписки: где бот теряет покупателя", () => {
+  const kinds = (text: string, customerNow: string, extra = {}) =>
+    draftProblems(text, catalog, { customerNow, ...extra }).map((p) => p.kind);
+
+  it("после «спасибо» и «ок» — без вопроса; на «дорого» вопрос можно", () => {
+    expect(kinds("Пожалуйста. Подобрать что-то ещё?", "Спасибо")).toContain("signed_off");
+    expect(kinds("Хорошо. Какой цвет смотрите?", "Ок, подумаю")).toContain("signed_off");
+    expect(kinds("Пожалуйста. Будут вопросы — пишите.", "Спасибо")).not.toContain("signed_off");
+    expect(kinds("Есть подешевле, показать?", "Дорого")).not.toContain("signed_off");
+    expect(kinds("Какой размер?", "Спасибо, а 160 есть?")).not.toContain("signed_off");
+  });
+
+  it("спросили цену — вопрос без единой суммы не уходит", () => {
+    expect(kinds("Какой размер вам нужен?", "Цена коврика?")).toContain("price_first");
+    expect(kinds("Подскажите, какой бренд?", "Сколько стоит полотенце")).toContain("price_first");
+    expect(kinds("Бағасы қанша екенін айтыңызшы, қай өлшем?", "Бағасы қанша?")).toContain(
+      "price_first",
+    );
+    expect(kinds("50x100 — 9 000 ₸. Какой цвет?", "Цена?")).not.toContain("price_first");
+    expect(kinds("Полотенца от 9 000 ₸. Какой размер?", "Сколько?")).not.toContain("price_first");
+    expect(kinds("Какой размер?", "Есть полотенца?")).not.toContain("price_first");
+  });
+
+  it("сигнал покупки и опт без передачи менеджеру — переписать с передачей", () => {
+    for (const said of [
+      "Можно заказать?",
+      "Хочу именно его",
+      "Беру",
+      "Как оплатить?",
+      "Посчитайте, пожалуйста, два комплекта",
+      "Аламын",
+      "I'll take it",
+    ])
+      expect(kinds("Какой размер берём?", said), said).toContain("purchase");
+    for (const said of ["Нет, заказывать не буду", "Хочу белое полотенце", "Есть 50х100?"])
+      expect(kinds("Пожалуйста.", said), said).not.toContain("purchase");
+    expect(kinds("Что и сколько нужно?", "У вас опт есть?")).toEqual(["wholesale"]);
+    expect(kinds("Что именно?", "Нужно для гостиницы, 20 номеров")).toContain("wholesale");
+  });
+
+  it("«нет в наличии» — уточнить у менеджера, а не подменять похожим", () => {
+    expect(kinds("Такого у нас нет, есть Uchino 50x100 — 9 000 ₸.", "Есть Feiler?")).toContain(
+      "not_found",
+    );
+    expect(kinds("Не нашла такую модель.", "Есть Maks 70х120?")).toContain("not_found");
+    expect(kinds("Серый есть в 50x100 — 9 000 ₸.", "Серый есть?")).not.toContain("not_found");
+  });
+
+  it("просят фото — без send_product_photo ответ не уходит; своё фото покупателя — не просьба", () => {
+    expect(kinds("Комплект в молочном цвете.", "А фото есть?")).toContain("media");
+    expect(kinds("Вот фото.", "А фото есть?", { mediaTried: true })).not.toContain("media");
+    expect(kinds("Посмотрю.", "Я вам фото отправила")).not.toContain("media");
+  });
+
+  it("вложение не открылось — не просить прислать его заново", () => {
+    expect(
+      kinds("Пришлите, пожалуйста, скрин или название товара.", "[вложение без ссылки]"),
+    ).toContain("attachment");
+    expect(kinds("Это Uchino полотенце банное?", "[вложение без ссылки]")).not.toContain(
+      "attachment",
+    );
+  });
+
+  it("каждая новая причина объясняет модели, что делать", () => {
+    const note = draftFixNote(
+      (
+        [
+          "signed_off",
+          "price_first",
+          "purchase",
+          "wholesale",
+          "not_found",
+          "media",
+          "attachment",
+        ] as const
+      ).map((kind) => ({ kind, detail: "" })),
+    );
+    expect(note).toContain("handoff_to_manager (purchase)");
+    expect(note).toContain("handoff_to_manager (wholesale)");
+    expect(note).toContain("Уточню наличие у менеджера");
+    expect(note).not.toContain("undefined");
+  });
+});

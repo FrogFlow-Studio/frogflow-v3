@@ -117,7 +117,7 @@ describe("покупатель закрыл разговор", () => {
       "No thanks",
     ]) {
       expect(customerClosed(text), text).toBe(true);
-      const state = { ...base, recent: [{ role: "customer" as const, text }, base.recent[1]] };
+      const state = { ...base, recent: [{ role: "customer" as const, text }, base.recent[1]!] };
       expect(followUpText(state, [zeroTwist]), text).toBeNull();
     }
   });

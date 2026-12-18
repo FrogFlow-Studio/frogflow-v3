@@ -3999,15 +3999,276 @@ export const SCENARIOS: Scenario[] = [
     modules: { shop: true },
     pricelist: {
       catalog: PL_CATALOG,
-      rounds: [said("Не вижу вложение. Пришлите, пожалуйста, скрин или название товара.")],
+      rounds: [
+        said("Не вижу вложение. Пришлите, пожалуйста, скрин или название товара."),
+        [
+          { type: "text", text: "Публикация не открылась, менеджер посмотрит её и ответит здесь." },
+          {
+            type: "tool_use",
+            id: "h1",
+            name: "handoff_to_manager",
+            input: { reason: "photo", summary: "Прислала вложение, оно не открылось" },
+          },
+        ],
+      ],
     },
     steps: [
       {
         say: { attachmentNoUrl: true },
         expect: {
           count: 1,
-          says: ["скрин"],
-          modelSees: ["его не видно", "Не угадывайте товар"],
+          says: ["менеджер посмотрит"],
+          // BOVI 18.12, разбор переписки: 53 просьбы «пришлите название» на 61
+          // диалог с вложениями — «я же вам фото отправила». Не видно нам, а не ей.
+          notSays: [/пришлите/i],
+          modelSees: ["его не видно", "Не угадывайте товар", "не просите прислать заново"],
+          paused: true,
+        },
+      },
+    ],
+  },
+  // ───── BOVI 18.12: разбор переписки за три месяца — где бот теряет покупателя ─────
+  {
+    id: "pricelist-signed-off-no-question-ig-ru",
+    title: "«Ок, подумаю» — одна фраза без вопроса, а не «Какой цвет смотрите?»",
+    origin:
+      "BOVI 18.12, разбор переписки: в 103 из 267 диалогов с вопросами покупатель ушёл, не ответив на вопрос бота; вопрос после «спасибо» и «ок»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Uchino полотенце банное 50x100 — 9 000 ₸, белое."),
+        said("Хорошо. Какой цвет смотрите?"),
+        said("Хорошо. Будут вопросы — пишите."),
+      ],
+    },
+    steps: [
+      { say: { text: "Сколько стоит банное полотенце?" }, expect: { says: ["9 000 ₸"] } },
+      {
+        say: { text: "Ок, подумаю" },
+        expect: { count: 1, says: ["Будут вопросы"], notSays: [/\?/] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-price-before-question-ig-ru",
+    title: "«Цена полотенца?» — сначала цена, а не «Какой размер вам нужен?»",
+    origin:
+      "BOVI 18.12, разбор переписки: размер, потом цвет, потом снова размер, а цены всё нет — диалог обрывается на вопросе бота",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Здравствуйте. Какой размер вам нужен?"),
+        [
+          {
+            type: "tool_use",
+            id: "s1",
+            name: "search_products",
+            input: { query: "полотенце" },
+          },
+        ],
+        said("Здравствуйте. Uchino полотенце банное 50x100 — 9 000 ₸. Какой цвет нужен?"),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Цена полотенца?" },
+        expect: { count: 1, says: ["9 000 ₸"], notSays: [/какой размер/i] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-buy-signal-handoff-ig-ru",
+    title: "«Можно заказать?» — сразу менеджеру как покупка, а не «Какой размер берём?»",
+    origin:
+      "BOVI 18.12, разбор переписки: 16 сигналов покупки в диалогах без менеджера, сразу передан один; «Можно заказать?» → «Какой берём?»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Uchino полотенце банное 50x100 — 9 000 ₸, белое."),
+        said("Какой размер берём?"),
+        [
+          {
+            type: "text",
+            text: "Передала менеджеру, она напишет здесь. Напишите, пожалуйста, телефон и город доставки или заберёте в бутике?",
+          },
+          {
+            type: "tool_use",
+            id: "h1",
+            name: "handoff_to_manager",
+            input: { reason: "purchase", summary: "Uchino полотенце банное 50x100, белое" },
+          },
+        ],
+      ],
+    },
+    steps: [
+      { say: { text: "Сколько стоит банное полотенце?" }, expect: { says: ["9 000 ₸"] } },
+      {
+        say: { text: "Можно заказать?" },
+        expect: {
+          count: 1,
+          says: ["напишет здесь"],
+          notSays: [/какой размер берём/i],
+          paused: true,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-wholesale-first-mention-ig-ru",
+    title: "«У вас опт есть?» — сразу менеджеру с пометкой «опт», без петли «что и сколько»",
+    origin:
+      "BOVI 18.12, разбор переписки: в одном диалоге бот трижды спросил «что и сколько» вместо передачи менеджеру",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Что и сколько вам нужно?"),
+        [
+          {
+            type: "text",
+            text: "Условия опта пришлёт менеджер. Напишите, что нужно и примерно сколько, — она посчитает.",
+          },
+          {
+            type: "tool_use",
+            id: "h1",
+            name: "handoff_to_manager",
+            input: { reason: "wholesale", summary: "Спрашивает опт" },
+          },
+        ],
+      ],
+    },
+    steps: [
+      {
+        say: { text: "У вас опт есть?" },
+        expect: { count: 1, says: ["Условия опта пришлёт менеджер"], paused: true },
+      },
+    ],
+  },
+  {
+    id: "pricelist-not-found-ask-manager-ig-ru",
+    title: "товара нет в выгрузке 1С — «уточню наличие у менеджера», а не похожее вместо него",
+    origin:
+      "BOVI 18.12, разбор переписки: 34 ответа «нет в наличии» или «не нашла»; бот предлагал похожее вместо «уточню у менеджера»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          {
+            type: "tool_use",
+            id: "s1",
+            name: "search_products",
+            input: { query: "Feiler полотенце" },
+          },
+        ],
+        said("Такого у нас нет, есть Uchino полотенце банное 50x100 — 9 000 ₸."),
+        [
+          { type: "text", text: "Уточню наличие у менеджера, она напишет вам здесь." },
+          {
+            type: "tool_use",
+            id: "h1",
+            name: "handoff_to_manager",
+            input: { reason: "no_answer", summary: "Ищет полотенце Feiler, в прайсе не нашлось" },
+          },
+        ],
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Есть полотенце Feiler с цветами?" },
+        expect: {
+          count: 1,
+          says: ["Уточню наличие у менеджера"],
+          notSays: [/такого у нас нет/i],
+          paused: true,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-photo-ask-send-or-handoff-ig-ru",
+    title: "«А фото есть?» — без попытки прислать фото ответ не уходит; фото нет — менеджеру сразу",
+    origin:
+      "BOVI 18.12, разбор переписки: 30 диалогов с просьбой фото, бот не может прислать и обещает менеджера «утром»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Uchino полотенце банное 50x100 — 9 000 ₸, белое."),
+        said("Полотенце белого цвета, мягкое."),
+        [
+          {
+            type: "tool_use",
+            id: "p1",
+            name: "send_product_photo",
+            input: { product_id: "T1" },
+          },
+        ],
+        [
+          { type: "text", text: "Фото полотенца пришлёт менеджер, она подключится." },
+          {
+            type: "tool_use",
+            id: "h1",
+            name: "handoff_to_manager",
+            input: { reason: "photo", summary: "Просит фото Uchino полотенце банное" },
+          },
+        ],
+      ],
+    },
+    steps: [
+      { say: { text: "Сколько стоит банное полотенце?" }, expect: { says: ["9 000 ₸"] } },
+      {
+        say: { text: "А фото есть?" },
+        expect: { count: 1, says: ["Фото полотенца пришлёт менеджер"], paused: true },
+      },
+    ],
+  },
+  {
+    id: "pricelist-story-emoji-no-hits-ig-ru",
+    title: "🔥 к сторис без отметки — одна короткая фраза, модели не дают список «популярного»",
+    origin:
+      "BOVI 18.12, разбор переписки: 32 шаблона «популярного» на 41 эмодзи к сторис, одному покупателю тот же список около 15 раз",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Здравствуйте. Что понравилось?")] },
+    steps: [
+      {
+        say: { storyReply: "🔥" },
+        expect: {
+          count: 1,
+          says: ["Что понравилось?"],
+          modelSees: ["отреагировал на публикацию"],
+          modelNotSees: ["хиты магазина"],
         },
       },
     ],

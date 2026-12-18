@@ -1264,3 +1264,101 @@ describe("надёжность ответа по прайсу (BOVI 07.10)", () 
     );
   });
 });
+
+describe("BOVI 18.12: реакция на сторис без шаблона «популярного»", () => {
+  const hitTag = {
+    id: "s1",
+    story_id: "old",
+    story_url: null,
+    product_id: "T1",
+    product_name: "Uchino полотенце банное",
+    price: 9000,
+    notes: null,
+    created_at: "2026-10-01T00:00:00Z",
+  };
+
+  it("эмодзи к сторис без отметки — короткая фраза, без хитов и цен", async () => {
+    responses.push(reply([{ type: "text", text: "Здравствуйте. Что понравилось?" }]));
+    const { d } = await decide(
+      "🔥😍",
+      {},
+      { storyProductIds: [], storyMediaUrl: "https://cdn.test/story.jpg", storyTags: [hitTag] },
+    );
+    const text = lastMessage(0);
+    expect(text).toContain("отреагировал на публикацию");
+    expect(text).not.toMatch(/Uchino полотенце банное, 50x100/);
+    expect(d.statePatch.story_hits_at).toBeUndefined();
+  });
+
+  it("хиты одному покупателю — раз в неделю: второй раз только просьба о скрине", async () => {
+    responses.push(reply([{ type: "text", text: "Пришлите скрин или название." }]));
+    const first = await decide(
+      "Цена?",
+      {},
+      { storyProductIds: [], storyMediaUrl: "https://cdn.test/story.jpg", storyTags: [hitTag] },
+    );
+    expect(lastMessage(0)).toMatch(/Uchino полотенце банное, 50x100 — 9\s000 ₸/);
+    expect(first.d.statePatch.story_hits_at).toBe(DAY.toISOString());
+
+    requests.length = 0;
+    responses.push(reply([{ type: "text", text: "Пришлите скрин или название." }]));
+    const twoDaysLater = new Date(DAY.getTime() + 2 * 24 * 60 * 60 * 1000);
+    const second = await decide(
+      "А это сколько?",
+      { story_hits_at: DAY.toISOString() },
+      {
+        now: twoDaysLater,
+        storyProductIds: [],
+        storyMediaUrl: "https://cdn.test/story2.jpg",
+        storyTags: [hitTag],
+      },
+    );
+    expect(lastMessage(0)).not.toMatch(/Uchino полотенце банное, 50x100/);
+    expect(lastMessage(0)).toContain("попросите прислать фото (скрин) или название товара.");
+    expect(second.d.statePatch.story_hits_at).toBeUndefined();
+  });
+});
+
+describe("BOVI 18.12: черновик переписывается под покупателя", () => {
+  it("«Можно заказать?» — вопрос вместо передачи не уходит, менеджер получает заказ", async () => {
+    responses.push(
+      reply([{ type: "text", text: "Какой размер берём?" }]),
+      reply([
+        { type: "text", text: "Передала менеджеру, она напишет здесь. Ваш телефон и город?" },
+        {
+          type: "tool_use",
+          id: "h1",
+          name: "handoff_to_manager",
+          input: { reason: "purchase", summary: "Uchino полотенце банное 50x100" },
+        },
+      ]),
+    );
+    const { d } = await decide(
+      "Можно заказать?",
+      { recent: [{ role: "assistant", text: "Uchino полотенце банное 50x100 — 9 000 ₸." }] },
+      { channel: "instagram" },
+    );
+    expect(JSON.stringify(requests[1]!.messages.at(-1))).toContain("handoff_to_manager (purchase)");
+    expect(d.handoff?.reason).toBe("purchase");
+    expect(d.tools).toContain("fix:draft:purchase");
+  });
+
+  it("вложение не открылось и догадки нет — передача менеджеру, а не «пришлите скрин»", async () => {
+    responses.push(
+      reply([{ type: "text", text: "Пришлите, пожалуйста, скрин или название товара." }]),
+      reply([
+        { type: "text", text: "Публикация не открылась, менеджер посмотрит и ответит здесь." },
+        {
+          type: "tool_use",
+          id: "h1",
+          name: "handoff_to_manager",
+          input: { reason: "photo", summary: "Прислала вложение, оно не открылось" },
+        },
+      ]),
+    );
+    const { d } = await decide("[вложение без ссылки]");
+    expect(lastMessage(0)).toContain("не просите прислать заново");
+    expect(d.handoff?.reason).toBe("photo");
+    expect(d.reply).not.toMatch(/пришлите/i);
+  });
+});

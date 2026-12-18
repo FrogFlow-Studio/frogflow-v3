@@ -58,6 +58,8 @@ export type Input =
   | { clicks: number; button: string; title?: string }
   /** Вложение, к которому Zernio не прислал ссылку (пересланная публикация, фото без адреса). */
   | { attachmentNoUrl: true }
+  /** Ответ на сторис (реакция эмодзи или текст): в метаданных Zernio — id сторис без отметки товара. */
+  | { storyReply: string }
   /** Сообщение, написанное `minutes` минут назад: канал доставил его с опозданием. */
   | { late: string; minutes: number }
   /**
@@ -456,6 +458,8 @@ function directRoom(o: RoomOptions): Room {
         attachments: [{ type: "image", url: "https://cdn.test/image", index: 0 }] as never,
       };
     if ("attachmentNoUrl" in i) return { attachments: [{ type: "share" }] as never };
+    if ("storyReply" in i)
+      return { text: i.storyReply, metadata: { storyReply: { storyId: "story-untagged" } } };
     if ("stuck" in i) return { text: i.stuck };
     if ("button" in i) return { text: i.title ?? i.button, postbackPayload: i.button };
     if ("sellerTrack" in i) return {};
@@ -475,7 +479,14 @@ function directRoom(o: RoomOptions): Room {
       attachments: (m.attachments ?? []).map((a) => ({ type: a.type, url: a.url })),
       sender: { id: "1", name: "Анна", ...(o.username ? { username: o.username } : {}) },
       ...(m.sentAt ? { sentAt: m.sentAt } : {}),
-      ...(m.postbackPayload ? { metadata: { postbackPayload: m.postbackPayload } } : {}),
+      ...(m.postbackPayload || Object.keys(m.metadata ?? {}).length
+        ? {
+            metadata: {
+              ...(m.metadata ?? {}),
+              ...(m.postbackPayload ? { postbackPayload: m.postbackPayload } : {}),
+            },
+          }
+        : {}),
     },
   });
   return {
