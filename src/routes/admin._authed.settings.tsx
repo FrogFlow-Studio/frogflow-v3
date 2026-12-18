@@ -28,6 +28,7 @@ import {
   type ThemeChoice,
 } from "@/app/admin/settings/nav";
 import { lazyCard } from "@/app/admin/settings/lazy-card";
+import { rowItems, rowLayout } from "@/app/admin/settings/rows";
 import { HelpTip } from "@/app/admin/help-panel";
 import { roleAllows } from "@/core/auth/roles";
 import type { Locale } from "@/core/i18n/locale";
@@ -163,10 +164,15 @@ function SettingsPage() {
   const visibleEntries = availableEntries.filter(
     (e) => themeShows(theme, e.theme, Boolean(query.trim())) && entryMatches(e, query, text),
   );
+  const shown = new Set(visibleEntries.map((e) => e.id));
+  const recent = recentEntries(recentKeys);
+  const layout = rowLayout(rowItems(shown, recent));
   const filter: SettingsFilter = {
-    shown: new Set(visibleEntries.map((e) => e.id)),
-    recent: recentEntries(recentKeys),
+    shown,
+    recent,
     available: studio ? new Set(availableEntries.map((e) => e.id)) : undefined,
+    span: layout.span,
+    order: layout.order,
   };
   // Якорь `#id` открывает тему своей карточки и прокручивает к ней — и при заходе,
   // и когда адрес меняется на этой же странице (Ctrl K, ссылка из текста).
