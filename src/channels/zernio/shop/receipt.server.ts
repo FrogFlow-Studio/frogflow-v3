@@ -28,6 +28,7 @@ import { plain } from "../shop-flow";
 import { BTN, type Shop, reply, setMode } from "./context.server";
 import { askOrderEmailIfMissing } from "./checkout.server";
 import { EVENING_COPY } from "./evening-copy";
+import { lockAfterProof, proofLockNote } from "./proof-lock.server";
 
 // ── чек и выдача ──────────────────────────────────────────────────────
 
@@ -137,7 +138,8 @@ export async function receiveProof(
           .from("orders")
           .update({ admin_note: `OCR: ${v.detail}`.slice(0, 500) })
           .eq("id", orderId);
-        await reply(s, s.m.receiptManualReview(String(no)), { force: true });
+        lockAfterProof(s, res.order);
+        await reply(s, s.m.receiptManualReview(String(no)) + proofLockNote(s), { force: true });
         if (await askOrderEmailIfMissing(s, res.order))
           await reply(s, s.m.emailAsk, { force: true });
         await notifyAdmin(res.order, { reviewReason: v.detail });
@@ -148,17 +150,23 @@ export async function receiveProof(
   }
 
   await setMode(s, { mode: "idle" });
+  // Настройка proof_lock: с этого ответа каталог и корзина закрыты до проверки чека.
+  lockAfterProof(s, res.order);
   if (await askOrderEmailIfMissing(s, res.order)) {
-    await reply(s, s.m.proofReceivedNeedEmail(no), { force: true });
+    await reply(s, s.m.proofReceivedNeedEmail(no) + proofLockNote(s), { force: true });
     await notifyAdmin(res.order, reviewReason ? { reviewReason } : {});
     return;
   }
   const email =
     orderChannel(res.order.platform) !== "telegram" ? res.order.customer_email?.trim() : null;
-  await reply(s, email ? s.m.proofReceivedEmail(no, email) : s.m.proofReceived(no), {
-    force: true,
-    buttons: [BTN.orders(s.m), BTN.catalog(s.m)],
-  });
+  await reply(
+    s,
+    (email ? s.m.proofReceivedEmail(no, email) : s.m.proofReceived(no)) + proofLockNote(s),
+    {
+      force: true,
+      buttons: [BTN.orders(s.m), BTN.catalog(s.m)],
+    },
+  );
   await notifyAdmin(res.order, reviewReason ? { reviewReason } : {});
 }
 
@@ -230,7 +238,8 @@ export async function receiveTextProof(
   }
   const no = displayNo(res.order);
   await setMode(s, { mode: "idle" });
-  await reply(s, EVENING_COPY[s.locale].textReceiptTaken(no), { force: true });
+  lockAfterProof(s, res.order);
+  await reply(s, EVENING_COPY[s.locale].textReceiptTaken(no) + proofLockNote(s), { force: true });
   if (await askOrderEmailIfMissing(s, res.order)) await reply(s, s.m.emailAsk, { force: true });
   const api = adminTelegramApi(s.ctx);
   if (api) {

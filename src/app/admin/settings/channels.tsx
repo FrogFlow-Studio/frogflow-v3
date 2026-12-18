@@ -559,6 +559,13 @@ export function DirectBotCard({ platform }: { platform: "instagram" | "whatsapp"
                   <HelpTip article="settings-channels" anchor="dbot-buy-reminder" />
                 </p>
               </div>
+              <div className="mt-1">
+                {feature("proof_lock", t("settings.dbot.feature.proofLock"))}
+                <p className="text-xs text-muted">
+                  {t("settings.dbot.feature.proofLockHint")}{" "}
+                  <HelpTip article="settings-channels" anchor="dbot-proof-lock" />
+                </p>
+              </div>
             </Field>
           )}
           {platform === "whatsapp" && (

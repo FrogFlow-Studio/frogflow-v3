@@ -62,7 +62,18 @@ export type DirectBotFeatures = {
    * Выключено по умолчанию.
    */
   buy_button_photo: boolean;
+  /**
+   * После чека — до подтверждения или отклонения заказа продавцом (не дольше
+   * PROOF_LOCK_DAYS после заказа) бот в переписке не открывает каталог и
+   * корзину, а даёт ссылки на Telegram-бот и сайт магазина
+   * (channels/zernio/shop/proof-lock). Выключено по умолчанию: попросила
+   * клиентка 16.12 — покупатели жмут кнопки, не дождавшись проверки чека.
+   */
+  proof_lock: boolean;
 };
+
+/** Сколько дней после оформления заказа с чеком на проверке действует proof_lock. */
+export const PROOF_LOCK_DAYS = 7;
 
 /** Сколько бот молчит после реплики продавца руками: минуты или «до конца дня» (Б3). */
 export const SELLER_PAUSES = ["15", "30", "60", "day"] as const;
@@ -95,6 +106,7 @@ export const DEFAULT_DIRECT_BOT: DirectBotSettings = {
     buy_button: true,
     buy_reminder: false,
     buy_button_photo: false,
+    proof_lock: false,
   },
   sellerPause: "30",
   ignoreExcluded: false,

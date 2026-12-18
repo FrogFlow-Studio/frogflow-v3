@@ -57,16 +57,9 @@ export const analyticsFn = createServerFn({ method: "GET" })
                 return "failed";
               }),
       ]);
-    const { storefrontOpen } = await import("@/core/storefront/access");
-    const { storefrontBase } = await import("@/core/tenant/custom-domain");
+    const { shopLinks } = await import("@/core/storefront/share-links");
     /** Куда ведут ссылки с меткой (core/analytics/source-links). */
-    const links = {
-      bot: ctx.tenant.telegramTokenEnc ? (ctx.tenant.settings.telegram?.username ?? null) : null,
-      store:
-        ctx.tenant.settings.slug && storefrontOpen(ctx.tenant, "catalog")
-          ? storefrontBase(ctx.tenant, ctx.appUrl)
-          : null,
-    };
+    const links = shopLinks(ctx.tenant, ctx.appUrl);
     const sourceRows: import("@/core/analytics/visits").SourceRowWithVisits[] =
       visits && visits !== "failed"
         ? (await import("@/core/analytics/visits")).attachVisits(sources, visits)

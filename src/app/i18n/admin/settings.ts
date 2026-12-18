@@ -169,6 +169,9 @@ export const ru = {
   "settings.dbot.feature.buyReminder": "напоминание с кнопкой «Купить»",
   "settings.dbot.feature.buyReminderHint":
     "Получил кнопку «Купить» и молчит 3 часа — бот один раз, днём и в пределах суток после его сообщения, присылает кнопку ещё раз. По умолчанию выключено.",
+  "settings.dbot.feature.proofLock": "после чека скрывать каталог и корзину",
+  "settings.dbot.feature.proofLockHint":
+    "Покупатель прислал чек — пока вы не подтвердите или не отклоните заказ (не дольше 7 дней после заказа), бот здесь не открывает каталог, корзину и оформление, а даёт ссылки на Telegram-бот и сайт магазина, если они есть. По умолчанию выключено.",
   "settings.dbot.ignoreExcluded": "Не отвечать номерам из списка исключений (раздел «Рассылки»)",
   "settings.dbot.notifyTemplate": "Шаблон для сообщений вне 24-часового окна",
   "settings.dbot.sellerPause": "Пауза бота после вашего ответа руками",
@@ -806,6 +809,9 @@ export const kk: SectionDict<typeof ru> = {
   "settings.dbot.feature.buyReminder": "«Сатып алу» батырмасымен еске салу",
   "settings.dbot.feature.buyReminderHint":
     "«Сатып алу» батырмасын алып, 3 сағат үндемесе — бот бір рет, күндіз және оның хабарынан кейінгі бір тәулік ішінде батырманы қайта жібереді. Әдепкіде өшірулі.",
+  "settings.dbot.feature.proofLock": "чектен кейін каталог пен себетті жасыру",
+  "settings.dbot.feature.proofLockHint":
+    "Сатып алушы чек жіберді — тапсырысты растағанша не қабылдамағанша (тапсырыстан кейін 7 күннен аспай), бот мұнда каталогты, себетті және рәсімдеуді ашпайды, оның орнына дүкеннің Telegram-боты мен сайтына сілтеме береді (бар болса). Әдепкіде өшірулі.",
   "settings.dbot.ignoreExcluded":
     "Ерекшелік тізіміндегі нөмірлерге жауап бермеу («Хабарламалар» бөлімі)",
   "settings.dbot.notifyTemplate": "24 сағаттық терезеден тыс хабарламалар шаблоны",
@@ -1436,6 +1442,9 @@ export const en: SectionDict<typeof ru> = {
   "settings.dbot.feature.buyReminder": "reminder with the «Buy» button",
   "settings.dbot.feature.buyReminderHint":
     "Got the «Buy» button and silent for 3 hours — the bot sends the button once more, in the daytime and within a day of the buyer’s last message. Off by default.",
+  "settings.dbot.feature.proofLock": "hide the catalog and cart after a receipt",
+  "settings.dbot.feature.proofLockHint":
+    "The buyer sent a receipt — until you confirm or reject the order (no longer than 7 days after the order), the bot here doesn’t open the catalog, cart or checkout and gives links to the shop’s Telegram bot and website instead, if there are any. Off by default.",
   "settings.dbot.ignoreExcluded":
     "Do not reply to numbers on the exclusion list (Broadcasts section)",
   "settings.dbot.notifyTemplate": "Template for messages outside the 24-hour window",
@@ -2068,6 +2077,9 @@ export const uz: SectionDict<typeof ru> = {
   "settings.dbot.feature.buyReminder": "«Sotib olish» tugmasi bilan eslatma",
   "settings.dbot.feature.buyReminderHint":
     "«Sotib olish» tugmasini olib, 3 soat jim tursa — bot bir marta, kunduzi va xaridorning oxirgi xabaridan keyin bir sutka ichida tugmani yana yuboradi. Odatda o‘chirilgan.",
+  "settings.dbot.feature.proofLock": "chekdan keyin katalog va savatni yashirish",
+  "settings.dbot.feature.proofLockHint":
+    "Xaridor chek yubordi — buyurtmani tasdiqlamaguningizcha yoki rad etmaguningizcha (buyurtmadan keyin 7 kundan oshmay), bot bu yerda katalog, savat va rasmiylashtirishni ochmaydi, o‘rniga do‘konning Telegram-boti va saytiga havola beradi (bor bo‘lsa). Odatda o‘chirilgan.",
   "settings.dbot.ignoreExcluded":
     "Istisno ro‘yxatidagi raqamlarga javob bermaslik («Xabarlar» bo‘limi)",
   "settings.dbot.notifyTemplate": "24 soatlik oynadan tashqari xabarlar uchun shablon",

@@ -147,6 +147,7 @@ import {
   startQuiz,
 } from "./checkout.server";
 import { receiveProof, showOrders, showPoints } from "./receipt.server";
+import { blockedByProofLock, loadProofLock, replyLocked } from "./proof-lock.server";
 import { cancelFreshOrder, emailOptional, filesHereOnce, textReceipt } from "./evening.server";
 import { looksLikeEmailAttempt, wantsFilesHere } from "@/core/orders/email-ask";
 import { countryAnswer, countryFromChat } from "./country.server";
@@ -182,6 +183,8 @@ export async function handleShopMessage(
     inboundAt:
       msg.sentAt && Number.isFinite(Date.parse(msg.sentAt)) ? Date.parse(msg.sentAt) : null,
   };
+  // Чек на проверке при включённой настройке: каталог и корзина закрыты (shop/proof-lock).
+  s.lock = await loadProofLock(s);
   const outcome = await route(s, msg);
   return { outcome, customer: s.customer };
 }
@@ -270,7 +273,10 @@ async function route(s: Shop, msg: ParsedZernioMessage): Promise<ShopOutcome> {
   });
 
   // Корзина из каталога Meta — штатная корзина WhatsApp мимо бота.
-  if (msg.nativeOrder) return handleNativeCart(s, msg.nativeOrder);
+  if (msg.nativeOrder) {
+    if (await blockedByProofLock(s, "cart")) return "handled";
+    return handleNativeCart(s, msg.nativeOrder);
+  }
 
   // Строка списка WhatsApp «STEP:<n>» — ответ на текущий шаг, как набранная цифра.
   const step = stepAnswer(msg.postbackPayload);
@@ -476,6 +482,7 @@ async function route(s: Shop, msg: ParsedZernioMessage): Promise<ShopOutcome> {
       !inDialog(s)
     )
       return "question";
+    if (await blockedByProofLock(s, command)) return "handled";
     if (mode && mode !== "idle" && mode !== "awaiting_proof") await setMode(s, { mode: "idle" });
     switch (command) {
       case "catalog":
@@ -964,12 +971,14 @@ async function route(s: Shop, msg: ParsedZernioMessage): Promise<ShopOutcome> {
 
   const remove = parseRemoveCommand(text);
   if (remove && inDialog(s)) {
+    if (await blockedByProofLock(s, "cart")) return "handled";
     await removeFromCart(s, remove);
     return "handled";
   }
 
   // Ответ на список разделов названием раздела, а не номером (Копилка, 11.10).
-  if (s.bot.features.catalog && (await pickSectionByName(s, text))) return "handled";
+  // Чек на проверке (proof_lock): список разделов из прошлого не открываем.
+  if (s.bot.features.catalog && !s.lock && (await pickSectionByName(s, text))) return "handled";
 
   const kind = classifyIncoming(text);
   switch (kind.kind) {
@@ -992,19 +1001,23 @@ async function route(s: Shop, msg: ParsedZernioMessage): Promise<ShopOutcome> {
     }
     case "product_number": {
       if (!s.bot.features.search) return "question";
+      if (await blockedByProofLock(s, "PROD")) return "handled";
       return (await pickByNumber(s, kind.number)) ? "handled" : "question";
     }
     case "product_numbers": {
       if (!s.bot.features.search) return "question";
+      if (await blockedByProofLock(s, "PROD")) return "handled";
       return (await pickSeveral(s, kind.numbers)) ? "handled" : "question";
     }
     case "product_tag": {
       if (!s.bot.features.search) return "question";
+      if (await blockedByProofLock(s, "PROD")) return "handled";
       return (await pickByTag(s, kind.tag)) ? "handled" : "question";
     }
     case "affirmative": {
       // «Только по заказам»: «да» в переписке с продавцом бота не будит.
       if (!s.bot.features.catalog || s.bot.scope === "purchases") return "question";
+      if (await blockedByProofLock(s, "catalog")) return "handled";
       await showCatalog(s, null, 0, true);
       return "handled";
     }
@@ -1334,6 +1347,13 @@ export async function expressFromAutomation(
     inboundAt: null,
     why: "быстрая покупка по автоматизации",
   };
+  // Чек по прошлому заказу на проверке (proof_lock): новый заказ не оформляем.
+  const lock = await loadProofLock(s);
+  if (lock) {
+    s.lock = lock;
+    await replyLocked(s, lock);
+    return true;
+  }
   return expressBuy(s, product, false);
 }
 
@@ -1411,6 +1431,7 @@ async function handleIceBreaker(s: Shop, kind: IceBreakerKind): Promise<ShopOutc
   if (kind === "catalog") return openShop(s);
   const command: DirectCommand = kind === "pay" ? "checkout" : "orders";
   if (!featureAllows(s, command)) return "question";
+  if (await blockedByProofLock(s, command)) return "handled";
   const mode = s.customer.state.mode;
   if (mode && mode !== "idle" && mode !== "awaiting_proof") await setMode(s, { mode: "idle" });
   if (command === "orders") {
@@ -1434,6 +1455,7 @@ async function handleIceBreaker(s: Shop, kind: IceBreakerKind): Promise<ShopOutc
 /** Магазин с начала: язык новому покупателю, иначе каталог со сбросом шага. */
 async function openShop(s: Shop): Promise<ShopOutcome> {
   if (!featureAllows(s, "catalog")) return "question";
+  if (await blockedByProofLock(s, "catalog")) return "handled";
   const mode = s.customer.state.mode;
   if (mode && mode !== "idle" && mode !== "awaiting_proof") await setMode(s, { mode: "idle" });
   if (await askCountryFirst(s, "catalog")) return "handled";
@@ -1477,6 +1499,7 @@ async function continueAfterCountry(s: Shop) {
 async function handlePostback(s: Shop, payload: string): Promise<ShopOutcome> {
   const [head, a, b, c] = payload.split(":");
   if (head && !featureAllows(s, head)) return "question";
+  if (await blockedByProofLock(s, head ?? null)) return "handled";
   switch (head) {
     case "CATALOG":
       await showCatalog(s, null, 0, true);

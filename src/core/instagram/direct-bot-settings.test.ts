@@ -29,6 +29,7 @@ describe("настройки автоответчика Direct/WhatsApp", () => 
         buy_button: true,
         buy_reminder: false,
         buy_button_photo: false,
+        proof_lock: false,
       },
       sellerPause: "30",
       ignoreExcluded: false,
@@ -66,10 +67,16 @@ describe("настройки автоответчика Direct/WhatsApp", () => 
       buy_button: true,
       buy_reminder: false,
       buy_button_photo: false,
+      proof_lock: false,
     });
     expect(s.script).toBe("Напишите «каталог».");
     expect(s.ignoreExcluded).toBe(true);
     expect(s.notifyTemplate).toBe("order_update:ru");
+  });
+  it("после чека скрывать каталог: по умолчанию выключено, включается флагом в features", () => {
+    expect(parseFeatures(null).proof_lock).toBe(false);
+    expect(parseFeatures('{"proof_lock":true}').proof_lock).toBe(true);
+    expect(parseFeatures('{"proof_lock":"да"}').proof_lock).toBe(false);
   });
   it("слово-вызов совпадает целиком без учёта регистра и знаков", () => {
     const triggers = parseTriggerWords("прайс, хочу заказать");
