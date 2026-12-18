@@ -50,6 +50,10 @@ If an order from the bot, Instagram or WhatsApp is not paid, the bot reminds the
 
 On (the default) — the reminder is not sent if the customer has an open request (they asked about another product or sent the receipt to you directly, e.g. in WhatsApp) or placed another order after this one. Instead you get a message "Order #…: payment reminder not sent" with a link to the order, and the order history shows the same note: cancel the order or confirm the payment. A request opened more than 3 days before the order with no new messages does not count. Off — the bot reminds as before.
 
+## Cancel unpaid chat orders {#chat-expire}
+
+Off (by default). If you pick a time — 24, 48, 72 hours or 7 days — an order from the bot, Instagram or WhatsApp that has waited for payment all that time, with no receipt and no payment made, is cancelled: the items go back to stock, the points, promo code and gift card used go back to the buyer, and the order history shows the cancellation. The buyer gets no message. Orders placed before you turned this on are never cancelled — sort them out yourself. An order with a receipt under review or a partial payment is not cancelled. Website orders are always cancelled after a day; this setting doesn't affect them.
+
 ## Email after payment (Instagram) {#email-ask}
 
 Materials always come into the chat. "Ask for email after the receipt" on: after the receipt the bot asks for an email and sends a copy there. Off: it does not ask; if the buyer asks to get it by email, the bot asks for the address and sends the email.

@@ -904,6 +904,10 @@ export async function handleZernioMessage(
           ]
             .filter(Boolean)
             .join("+"),
+          errorMessage:
+            [!sent.ok ? sent.error : "", ...mediaFailures.map((failure) => failure.error ?? "")]
+              .filter(Boolean)
+              .join(" | ") || null,
         }),
   });
   if (!sent.ok && queued && !handoff) return { status: "failed", note: `в очереди: ${sent.error}` };

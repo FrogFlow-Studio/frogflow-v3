@@ -213,8 +213,13 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
     sellsOnly: true,
     theme: "payment",
     title: "settings.payRemind.title",
-    keys: ["chat_pay_reminder_hours", "chat_pay_reminder_hold"],
-    fields: ["settings.payRemindHold.label"],
+    keys: [
+      "chat_pay_reminder_hours",
+      "chat_pay_reminder_hold",
+      "chat_order_expire_hours",
+      "chat_order_expire_since",
+    ],
+    fields: ["settings.payRemindHold.label", "settings.chatExpire.label"],
   }),
   E({
     id: "print3d",

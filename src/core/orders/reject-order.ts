@@ -51,6 +51,11 @@ export async function rejectOrder(
     to?: "rejected" | "cancelled";
     /** Вернуть остаток на склад в любом случае (счёт ссылкой, чей признак не записался). */
     restoreStock?: boolean;
+    /**
+     * Только неоплаченный: внесена хоть часть оплаты — не отменять вовсе
+     * (автоотмена заказа из чата, core/orders/chat-expire).
+     */
+    unpaidOnly?: boolean;
   } = {},
 ): Promise<boolean> {
   // Переход статуса — CAS. Сначала из «ждёт оплаты»: так известно, что
@@ -78,7 +83,7 @@ export async function rejectOrder(
   const unpaidData = from.includes("awaiting_payment")
     ? await cas(["awaiting_payment"], true)
     : null;
-  const data = unpaidData ?? (await cas(from, false));
+  const data = unpaidData ?? (opts.unpaidOnly ? null : await cas(from, false));
   // Брошенный неоплаченный заказ не сжигает сертификат покупателя и не
   // расходует лимит промокода; возвращает только выигравший CAS выше.
   const codesReturned = unpaidData

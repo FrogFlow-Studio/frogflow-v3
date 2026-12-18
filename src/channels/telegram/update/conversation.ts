@@ -125,7 +125,13 @@ export async function consultantReply(
     usage: r.usage,
     rate: r.rate ?? null,
     tools: r.tools,
-    ...(sent.ok ? {} : { status: "terminal_failed" as const, errorCode: "send_failed" }),
+    ...(sent.ok
+      ? {}
+      : {
+          status: "terminal_failed" as const,
+          errorCode: "send_failed",
+          errorMessage: sent.description ?? null,
+        }),
   });
   // Фото и видео товара (консультант по прайсу) — следом, по ссылке /api/img.
   for (const a of r.attachments ?? [])

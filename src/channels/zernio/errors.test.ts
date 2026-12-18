@@ -11,6 +11,7 @@ import {
   parseRetryAfter,
   parseZernioFailure,
 } from "./errors";
+import { IG_WINDOW_CLOSED_403 } from "./fixtures/real-failures";
 import { zernioOutboxSender } from "./outbox.server";
 
 afterEach(() => {
@@ -264,5 +265,20 @@ describe("нет ответа Zernio", () => {
     expect(f.platformSubcode).toBe(2018278);
     expect(classifyZernioFailure(f)).toBe("window_closed");
     expect(classifyZernioFailure({ status: 400, platformCode: 10 })).not.toBe("window_closed");
+  });
+
+  it("настоящий ответ Zernio 403 «окно закрыто» (подкод в `subcode`, 2534022) — окно закрыто, не «постоянный отказ»", () => {
+    const f = parseZernioFailure(IG_WINDOW_CLOSED_403.status, IG_WINDOW_CLOSED_403.body);
+    expect(f.platformCode).toBe(10);
+    expect(f.platformSubcode).toBe(2534022);
+    expect(classifyZernioFailure(f)).toBe("window_closed");
+  });
+
+  it("код 10 с чужим подкодом окном не считается", () => {
+    const f = parseZernioFailure(
+      403,
+      JSON.stringify({ platformError: { code: 10, subcode: 2534023 } }),
+    );
+    expect(classifyZernioFailure(f)).toBe("permanent");
   });
 });

@@ -15,12 +15,27 @@ import {
 import { loadNotifyPrefs } from "@/core/notify/prefs";
 import { sellerLocaleSafe } from "@/core/ai/seller-text";
 import { notifyAdminsHtml } from "./notify";
+import { AWAITING_STALE_DAYS } from "@/core/notify/digest";
 
-async function digestStats(ctx: TenantContext): Promise<DigestStats> {
+/** Сколько заказов ждут проверки чека дольше AWAITING_STALE_DAYS; не прочиталось — undefined. */
+async function staleAwaiting(ctx: TenantContext, now: Date): Promise<number | undefined> {
+  const { count, error } = await ctx.db
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "awaiting_confirmation")
+    .lt("created_at", new Date(now.getTime() - AWAITING_STALE_DAYS * 86_400_000).toISOString());
+  if (error) {
+    console.error(`[digest:${ctx.tenant.id}] старые чеки не посчитаны: ${error.message}`);
+    return undefined;
+  }
+  return count ?? undefined;
+}
+
+async function digestStats(ctx: TenantContext, now = new Date()): Promise<DigestStats> {
   const { orderCounts, revenue } = await import("@/core/orders/admin");
   const { countUndelivered } = await import("@/core/outbox/outbox");
   const { runningOutNow } = await import("@/core/stock/forecast");
-  const [counts, rev, undelivered, soon] = await Promise.all([
+  const [counts, rev, undelivered, soon, stale] = await Promise.all([
     orderCounts(ctx),
     revenue(ctx, 1),
     countUndelivered(ctx).catch(() => 0),
@@ -29,11 +44,13 @@ async function digestStats(ctx: TenantContext): Promise<DigestStats> {
       console.error(`[digest:${ctx.tenant.id}] прогноз склада не прочитан: ${String(e)}`);
       return [];
     }),
+    staleAwaiting(ctx, now),
   ]);
   return {
     ordersYesterday: rev.orders,
     revenueYesterday: { total: rev.total, currency: rev.currency },
     awaitingConfirmation: counts.awaiting_confirmation ?? 0,
+    awaitingStale: stale,
     undelivered,
     runningOut: soon.map((r) => ({ name: r.name, days: r.days })),
   };
@@ -59,7 +76,7 @@ export async function sendDueDigests(
       let sent: number;
       try {
         const items = await queuedDigestItems(ctx);
-        const stats = await digestStats(ctx);
+        const stats = await digestStats(ctx, now);
         const yesterday = new Date(now.getTime() - 86_400_000).toLocaleDateString("ru-RU", {
           timeZone: ctx.timezone,
           day: "2-digit",
