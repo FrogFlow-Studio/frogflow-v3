@@ -35,7 +35,19 @@ test("ИИ-помощник: страница входа, читает, отме
   // Чтение: промокод магазина пришёл из настоящей функции админки.
   await box.fill(F.AIWIN_ASK_LIST);
   await win.getByRole("button", { name: "Отправить", exact: true }).click();
+  // Ход идёт потоком (шаг 1 развития): пока модель думает, видно, что помощник уже сделал.
+  await expect(win.getByRole("status")).toContainText("Смотрю данные");
   await expect(win.getByText(/^Промокоды: .+\.$/)).toContainText(mine.code);
+  // Запрос к модели — потоком и с запасной моделью на случай отказа.
+  const asked = (
+    (await (await request.get(`${F.STUB}/__e2e/anthropic`)).json()) as {
+      stream?: boolean;
+      fallbacks?: unknown;
+      tools?: { name: string }[];
+    }[]
+  ).filter((r) => r.tools?.some((x) => x.name === "call_function"));
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((r) => r.stream === true && r.fallbacks === "default")).toBe(true);
   // Ответ блоками (этап 3): таблица с кодом и ссылка на раздел «Скидки».
   const table = win.getByRole("table");
   await expect(table.getByRole("columnheader", { name: "Код", exact: true })).toBeVisible();

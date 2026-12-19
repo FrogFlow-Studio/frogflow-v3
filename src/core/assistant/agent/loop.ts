@@ -65,6 +65,8 @@ export async function toolLoop(o: {
   budgetMs?: number;
   sleep?: (ms: number) => Promise<void>;
   onTurn: (turn: AgentTurn) => Promise<void>;
+  /** Текст ответа по мере печати (поток). */
+  onText?: (delta: string) => void;
   exec: (tc: ToolCall) => Promise<unknown>;
 }): Promise<string[]> {
   const deadline = Date.now() + Math.min(o.budgetMs ?? DEFAULT_BUDGET_MS, 110_000);
@@ -77,6 +79,7 @@ export async function toolLoop(o: {
       tools: o.tools,
       toolChoice,
       signal: controller.signal,
+      ...(o.onText ? { onText: o.onText } : {}),
     };
     let turn: AgentTurn;
     try {

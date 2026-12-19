@@ -62,6 +62,8 @@ export type AssistantInput = {
   /** Кто и где: название магазина, роль, валюта, дата — для промпта. */
   about: string;
   budgetMs?: number;
+  /** Поток для окна: шаги и печатающийся текст. Сбой получателя ход не ломает. */
+  onEvent?: (e: AssistantEvent) => void;
 };
 
 export type AssistantResult =
@@ -79,6 +81,15 @@ export type AssistantResult =
   | { kind: "failed" };
 
 export type CallNote = { name: string; ok: boolean };
+
+/** Что помощник делает сейчас — для строки «смотрю… меняю…» под вопросом. */
+export type StepKind = "read" | "write" | "yes" | "show" | "search" | "undo";
+
+/**
+ * Ход помощника по мере работы: шаги и текст ответа, пока он печатается.
+ * Текст до шага — вступление модели перед вызовом; шаг его сбрасывает.
+ */
+export type AssistantEvent = { type: "step"; kind: StepKind } | { type: "text"; delta: string };
 
 export class WalletShort extends Error {
   override name = "WalletShort";
@@ -262,7 +273,16 @@ export async function runAssistant(i: AssistantInput, d: AssistantDeps): Promise
     },
   };
 
+  const emit = (e: AssistantEvent) => {
+    try {
+      i.onEvent?.(e);
+    } catch {
+      // окно закрыли — ход всё равно доводится до конца
+    }
+  };
+
   const exec = async (tc: { name: string; input: Record<string, unknown> }) => {
+    emit({ type: "step", kind: stepKind(tc, byName) });
     if (tc.name === "show") {
       const raw = Array.isArray(tc.input.blocks) ? tc.input.blocks : [];
       const room = BLOCK_LIMITS.blocks - blocks.length;
@@ -322,6 +342,7 @@ export async function runAssistant(i: AssistantInput, d: AssistantDeps): Promise
       tools: [...TOOLS, SHOW_TOOL, ...(d.undo ? UNDO_TOOLS : [])],
       budgetMs: i.budgetMs ?? 110_000,
       onTurn: async () => {},
+      ...(i.onEvent ? { onText: (delta: string) => emit({ type: "text", delta }) } : {}),
       exec,
     });
     return { kind: "reply", text: said.join("\n\n"), pending, calls, undo: undone, blocks };
@@ -334,6 +355,20 @@ export async function runAssistant(i: AssistantInput, d: AssistantDeps): Promise
     console.error("[assistant]", e);
     return { kind: "failed" };
   }
+}
+
+/** Вид шага по вызову: чтение, запись, «Да» (по классу функции), показ, поиск, откат. */
+export function stepKind(
+  tc: { name: string; input: Record<string, unknown> },
+  byName: Map<string, CatalogEntry>,
+): StepKind {
+  if (tc.name === "show") return "show";
+  if (tc.name === "find_functions") return "search";
+  if (tc.name === "list_undo" || tc.name === "undo") return "undo";
+  const entry = byName.get(String(tc.input.name ?? ""));
+  if (!entry) return "search";
+  if (confirmKind(entry)) return "yes";
+  return entry.method === "GET" ? "read" : "write";
 }
 
 /** Текст отказа функции для модели: сообщение человеку, без стека. */

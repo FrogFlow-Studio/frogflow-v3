@@ -4,6 +4,7 @@ import type { CatalogEntry } from "@/core/assistant/agent/catalog-types";
 import { anthropicAgentModel, type AgentModel } from "@/core/assistant/agent/model";
 import { claim, propose } from "@/core/assistant/agent/proposals.server";
 import {
+  type AssistantEvent,
   errorText,
   runAssistant,
   type AssistantLang,
@@ -164,6 +165,7 @@ async function catalog(): Promise<CatalogEntry[]> {
 export async function askOperatorAssistant(
   req: { text: string; history: HistoryItem[]; lang: AssistantLang },
   model?: AgentModel,
+  onEvent?: (e: AssistantEvent) => void,
 ): Promise<AssistantResult | { kind: "off" }> {
   if (!platformAiKey() || previewReadonly()) return { kind: "off" };
   const { invokeEntry } = await import("@/app/assistant/invoke.server");
@@ -178,6 +180,7 @@ export async function askOperatorAssistant(
       history: req.history,
       lang: req.lang,
       about,
+      ...(onEvent ? { onEvent } : {}),
     },
     {
       catalog: await catalog(),

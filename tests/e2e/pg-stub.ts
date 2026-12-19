@@ -435,6 +435,45 @@ function tenantOf(req: IncomingMessage): string | null {
 
 /* ── HTTP ───────────────────────────────────────────────────────── */
 
+/**
+ * Ответ модели потоком (SSE), как его отдаёт Anthropic при stream: true:
+ * текст — дельтами по словам, вызов — одним input_json_delta.
+ */
+function sendSse(res: ServerResponse, message: Row) {
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+  const ev = (type: string, data: Row) =>
+    res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+  const content = (message.content ?? []) as Row[];
+  ev("message_start", {
+    message: {
+      ...message,
+      content: [],
+      stop_reason: null,
+      usage: { ...(message.usage as Row), output_tokens: 1 },
+    },
+  });
+  content.forEach((b, index) => {
+    if (b.type === "text") {
+      ev("content_block_start", { index, content_block: { type: "text", text: "" } });
+      for (const part of String(b.text ?? "").split(/(?<= )/))
+        ev("content_block_delta", { index, delta: { type: "text_delta", text: part } });
+    } else {
+      ev("content_block_start", { index, content_block: { ...b, input: {} } });
+      ev("content_block_delta", {
+        index,
+        delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input ?? {}) },
+      });
+    }
+    ev("content_block_stop", { index });
+  });
+  ev("message_delta", {
+    delta: { stop_reason: message.stop_reason, stop_sequence: null },
+    usage: { output_tokens: (message.usage as Row).output_tokens },
+  });
+  ev("message_stop", {});
+  res.end();
+}
+
 function send(
   res: ServerResponse,
   status: number,
@@ -946,8 +985,8 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
     .map((m) => textOf(m.content))
     .filter(Boolean)
     .join("\n");
-  const reply = (content: Row[], stop: string) =>
-    send(res, 200, {
+  const reply = (content: Row[], stop: string) => {
+    const message = {
       id: `msg_e2e_${db.anthropic.length}`,
       type: "message",
       role: "assistant",
@@ -956,7 +995,9 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
       stop_reason: stop,
       stop_sequence: null,
       usage: { input_tokens: 3000, output_tokens: 60 },
-    });
+    };
+    return req.stream ? sendSse(res, message) : send(res, 200, message);
+  };
   // Какой инструмент звали прошлым ходом: после списка промокодов — показать таблицу (show).
   const prev = messages.at(-2);
   const prevTool = Array.isArray(prev?.content)
@@ -971,26 +1012,31 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
     .join("\n");
   if (result !== undefined && prevTool === "call_function" && asked.endsWith(AIWIN_ASK_LIST)) {
     const found = [...result.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]!);
-    return reply(
-      [
-        {
-          type: "tool_use",
-          id: `toolu_e2e_${db.anthropic.length}`,
-          name: "show",
-          input: {
-            blocks: [
-              {
-                type: "table",
-                title: "Промокоды",
-                columns: ["Код", "Действует"],
-                rows: found.map((c) => [c, "да"]),
+    // Пауза перед таблицей: тест успевает увидеть шаг «Смотрю данные» — значит, ход идёт потоком.
+    return void setTimeout(
+      () =>
+        reply(
+          [
+            {
+              type: "tool_use",
+              id: `toolu_e2e_${db.anthropic.length}`,
+              name: "show",
+              input: {
+                blocks: [
+                  {
+                    type: "table",
+                    title: "Промокоды",
+                    columns: ["Код", "Действует"],
+                    rows: found.map((c) => [c, "да"]),
+                  },
+                  { type: "link", label: "Скидки", href: "/admin/discounts" },
+                ],
               },
-              { type: "link", label: "Скидки", href: "/admin/discounts" },
-            ],
-          },
-        },
-      ],
-      "tool_use",
+            },
+          ],
+          "tool_use",
+        ),
+      2_000,
     );
   }
   if (result !== undefined) {

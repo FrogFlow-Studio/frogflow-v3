@@ -4,6 +4,8 @@ import type { ru as WindowDict } from "@/app/i18n/admin/assistant-window";
 import type { Locale } from "@/core/i18n/locale";
 import type { ConfirmKind } from "@/core/assistant/agent/policy";
 import { blocksNote, type AnswerBlock } from "@/core/assistant/agent/blocks";
+import type { StepKind } from "@/core/assistant/agent/run";
+import { readAssistantStream, type StreamItem } from "./stream";
 
 /**
  * ИИ-помощник (Яков 19.12): своя страница и первый пункт меню; при входе
@@ -34,13 +36,26 @@ export type WindowApi = {
     text: string;
     history: { role: "user" | "assistant"; text: string }[];
     lang: Locale;
-  }) => Promise<AskResult>;
+  }) => Promise<ReadableStream<StreamItem<AskResult>>>;
   yes: (data: {
     id: string;
     yes: boolean;
   }) => Promise<{ ok: true } | { ok: false; reason: string }>;
   undo: (data: { id: string }) => Promise<{ ok: true } | { ok: false; reason: string }>;
 };
+
+/** Ход в работе: шаги подряд (одинаковые сливаются со счётчиком) и печатающийся текст. */
+type Live = { steps: { kind: StepKind; n: number }[]; text: string };
+
+export function addStep(live: Live, kind: StepKind): Live {
+  const last = live.steps.at(-1);
+  const steps =
+    last?.kind === kind
+      ? [...live.steps.slice(0, -1), { kind, n: last.n + 1 }]
+      : [...live.steps, { kind, n: 1 }];
+  // Текст до вызова — вступление модели: после шага он уже не ответ.
+  return { steps, text: "" };
+}
 
 type Msg = {
   role: "user" | "assistant";
@@ -220,6 +235,7 @@ export function AssistantWindow({
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<Live | null>(null);
   const [off, setOff] = useState(false);
   // Пока не знаем, включён ли помощник, отправку не даём: без мигания.
   const [ready, setReady] = useState(false);
@@ -275,8 +291,14 @@ export function AssistantWindow({
     setMsgs((m) => [...m, { role: "user", text: said }]);
     if (said0 === undefined) setText("");
     setBusy(true);
+    setLive({ steps: [], text: "" });
     try {
-      const r = await api.ask({ text: said, history, lang: locale });
+      const stream = await api.ask({ text: said, history, lang: locale });
+      const r = (await readAssistantStream(stream, (e) =>
+        setLive((l) =>
+          !l ? l : e.type === "step" ? addStep(l, e.kind) : { ...l, text: l.text + e.delta },
+        ),
+      )) ?? { kind: "failed" as const };
       const add: Msg =
         r.kind === "reply"
           ? {
@@ -302,6 +324,7 @@ export function AssistantWindow({
     } catch {
       setMsgs((m) => [...m, { role: "assistant", text: t("aiWindow.failed"), note: "error" }]);
     } finally {
+      setLive(null);
       setBusy(false);
     }
   };
@@ -601,9 +624,29 @@ export function AssistantWindow({
             ))}
           </ol>
           {busy && (
-            <p role="status" className="text-muted">
-              {t("aiWindow.thinking")}
-            </p>
+            <div role="status" aria-live="polite" className="space-y-2">
+              {live?.steps.length ? (
+                <ul className="space-y-1 text-sm text-muted">
+                  {live.steps.map((s, k) => (
+                    <li key={k} className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className={k === live.steps.length - 1 && !live.text ? "animate-pulse" : ""}
+                      >
+                        {k === live.steps.length - 1 && !live.text ? "•" : "✓"}
+                      </span>
+                      {t(`aiWindow.step.${s.kind}`)}
+                      {s.n > 1 ? ` ×${s.n}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {live?.text ? (
+                <p className="whitespace-pre-wrap">{live.text}</p>
+              ) : !live?.steps.length ? (
+                <p className="text-muted">{t("aiWindow.thinking")}</p>
+              ) : null}
+            </div>
           )}
           <div ref={end} />
           {composer}
