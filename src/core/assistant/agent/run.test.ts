@@ -9,6 +9,7 @@ const CATALOG: CatalogEntry[] = [
     file: "admin/orders.functions",
     method: "GET",
     doc: "Заказы магазина: список с фильтром.",
+    hint: "",
     input: "z.object({ status: z.string().optional() })",
   },
   {
@@ -16,6 +17,7 @@ const CATALOG: CatalogEntry[] = [
     file: "admin/products.functions",
     method: "POST",
     doc: "Сохранить товар: название, цена.",
+    hint: "",
     input: "z.object({ id: z.string(), price: z.number() })",
   },
   {
@@ -23,6 +25,7 @@ const CATALOG: CatalogEntry[] = [
     file: "admin/products.functions",
     method: "POST",
     doc: "Удалить товар.",
+    hint: "",
     input: "z.object({ id: z.string() })",
   },
   {
@@ -30,6 +33,7 @@ const CATALOG: CatalogEntry[] = [
     file: "admin/shop.functions",
     method: "POST",
     doc: "Перейти в другой магазин.",
+    hint: "",
     input: "z.object({ botId: z.string() })",
   },
 ];

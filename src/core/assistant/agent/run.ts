@@ -79,7 +79,7 @@ export function searchCatalog(catalog: CatalogEntry[], query: string) {
   }
   const scored = open
     .map((e) => {
-      const hay = `${e.name} ${sectionOf(e)} ${e.doc}`.toLowerCase();
+      const hay = `${e.name} ${sectionOf(e)} ${e.doc} ${e.hint}`.toLowerCase();
       // Корень слова: «товары» находит «товар», «orders» — «order».
       const score = words.reduce(
         (n, w) => n + (hay.includes(w.slice(0, Math.max(4, w.length - 2))) ? 1 : 0),
@@ -96,6 +96,7 @@ export function searchCatalog(catalog: CatalogEntry[], query: string) {
       section: sectionOf(e),
       kind: e.method === "GET" ? "read" : "write",
       about: e.doc,
+      ...(e.hint ? { hint: e.hint } : {}),
       input: e.input || "нет входа",
       ...(confirmKind(e) ? { needs_yes: confirmKind(e) } : {}),
     })),
