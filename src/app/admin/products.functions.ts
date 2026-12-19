@@ -28,6 +28,7 @@ const productLang = z
   .nullable()
   .optional();
 
+/** Список товаров магазина: поиск q по названию и ключевым словам, категория, скрытые, сортировка; страницы по offset. */
 export const productsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -114,6 +115,7 @@ export const productPickerFn = createServerFn({ method: "GET" })
     return searchProducts(ctx, { q: data.q, exclude: data.exclude });
   });
 
+/** Карточка товара целиком по id (цены, остаток, картинки, файлы, варианты). */
 export const productFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: uuid.nullable() }).parse(d))
   .handler(async ({ data }) => {
@@ -419,6 +421,54 @@ export const setProductActiveFn = createServerFn({ method: "POST" })
   });
 
 /** «Выбрать все по фильтру»: id всех товаров списка под текущим фильтром (постранично, без обрезки). */
+/**
+ * Правка товара по частям: цена, валюта, цены по странам, название, описание,
+ * показ на витрине, остаток, срок изготовления. Меняются только переданные
+ * поля, остальное не трогается (в отличие от saveProductFn, где карточка
+ * целиком). Цена — в обычных единицах валюты товара (700 = 700 ₸). Для
+ * помощника: «поставь цену 700 на товар 001» = productsFn {q} → editProductFn.
+ */
+export const editProductFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: uuid,
+        changes: z
+          .object({
+            name: z.string().trim().min(1).max(200),
+            description: z.string().max(4000),
+            price: z.number().min(0),
+            currency: z.string().length(3),
+            countryPrices: z.record(z.string(), z.number().positive()),
+            isActive: z.boolean(),
+            stockQuantity: z.number().int().min(0).nullable(),
+            leadTimeDays: z.number().int().min(0).nullable(),
+          })
+          .partial()
+          .strict(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminWrite();
+    const before = await stockState(ctx, data.id);
+    if (!before)
+      throw new UserError("err.admin.productGone", "Товар не найден — возможно, его уже удалили.");
+    const { editProduct } = await import("@/core/catalog/admin");
+    if (!(await editProduct(ctx, data.id, data.changes)))
+      throw new UserError("err.admin.productGone", "Товар не найден — возможно, его уже удалили.");
+    if (data.changes.stockQuantity !== undefined) {
+      const { recordStockChange } = await import("@/core/catalog/stock-history");
+      await recordStockChange(
+        ctx,
+        { productId: data.id, from: before.stock_quantity, to: data.changes.stockQuantity },
+        { reason: "edit", actor: await actor() },
+      );
+    }
+    const waitlist = await maybeNotifyWaitlist(ctx, data.id, before);
+    return { ok: true, id: data.id, changed: Object.keys(data.changes), waitlist };
+  });
+
 export const productIdsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z

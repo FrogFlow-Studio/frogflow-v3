@@ -12,6 +12,14 @@ export type ToolCall = { id: string; name: string; input: Record<string, unknown
 export type AgentTurn = {
   text: string;
   toolCalls: ToolCall[];
+  /**
+   * Ответ модели блоками как есть (с размышлениями). Opus 5.5 проверяет, что
+   * блоки thinking вернулись внутри круга без изменений; без них — собираем
+   * из text и toolCalls (записанные сценарии тестов).
+   */
+  content?: Anthropic.ContentBlockParam[];
+  /** refusal — модель отказалась (классификатор): ответ человеку без текста модели. */
+  stopReason?: string;
   model: string;
   inputTokens: number;
   outputTokens: number;
@@ -19,7 +27,8 @@ export type AgentTurn = {
   costMicroUsd: number;
 };
 
-export type SystemBlock = { text: string; cache: boolean };
+/** cache: "1h" — общий для всех магазинов блок (правила и каталог функций), кэш на час. */
+export type SystemBlock = { text: string; cache: boolean | "1h" };
 
 export type AgentRequest = {
   system: SystemBlock[];
@@ -65,14 +74,34 @@ export function scriptedAgentModel(turns: ScriptedTurn[]): AgentModel & {
         inputTokens: t.inputTokens ?? 1000,
         outputTokens: t.outputTokens ?? 100,
         costMicroUsd: t.costMicroUsd ?? 4000,
+        ...(t.content ? { content: t.content } : {}),
+        ...(t.stopReason ? { stopReason: t.stopReason } : {}),
       };
     },
   };
 }
 
-/** Модель помощника: Sonnet — ему выбирать из сотен функций панели. */
-export const ASSISTANT_MODEL = "claude-sonnet-5";
-const CALL_TIMEOUT_MS = 60_000;
+/**
+ * Модель помощника: Opus 5.5 (решение Якова 19.12) — ему держать в памяти сотни
+ * функций панели и доводить просьбу до конца. Размышления у неё всегда
+ * включены; глубину задаёт effort (modelParams), принудительный инструмент — 400.
+ */
+export const ASSISTANT_MODEL = "claude-opus-5-5";
+const CALL_TIMEOUT_MS = 90_000;
+/** С запасом на размышления: без потока SDK допускает до ~21 тыс. */
+const MAX_TOKENS = 16_000;
+
+/** Последний блок последней реплики — точка кэша на 5 минут: круги одного запроса читают историю из кэша. */
+export function withHistoryCache(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+  const last = messages.at(-1);
+  if (!last) return messages;
+  const blocks: Anthropic.ContentBlockParam[] =
+    typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...last.content];
+  const tail = blocks.at(-1);
+  if (!tail || tail.type === "thinking" || tail.type === "redacted_thinking") return messages;
+  blocks[blocks.length - 1] = { ...tail, cache_control: { type: "ephemeral" } };
+  return [...messages.slice(0, -1), { role: last.role, content: blocks }];
+}
 
 /** Модель на Anthropic (общий aiClient: шлюз и обходы действуют и здесь). */
 export async function anthropicAgentModel(
@@ -90,14 +119,18 @@ export async function anthropicAgentModel(
       const res = await client.messages.create(
         {
           model,
-          max_tokens: 2048,
+          max_tokens: MAX_TOKENS,
           ...modelParams(model),
           system: req.system.map((b) => ({
             type: "text" as const,
             text: b.text,
-            ...(b.cache ? { cache_control: { type: "ephemeral" as const } } : {}),
+            ...(b.cache === "1h"
+              ? { cache_control: { type: "ephemeral" as const, ttl: "1h" as const } }
+              : b.cache
+                ? { cache_control: { type: "ephemeral" as const } }
+                : {}),
           })),
-          messages: req.messages,
+          messages: withHistoryCache(req.messages),
           tools: req.tools,
           tool_choice: { type: req.toolChoice },
         },
@@ -116,6 +149,9 @@ export async function anthropicAgentModel(
             name: b.name,
             input: (b.input ?? {}) as Record<string, unknown>,
           })),
+        // Блоки как пришли (с размышлениями) — для следующего круга того же запроса.
+        content: res.content as unknown as Anthropic.ContentBlockParam[],
+        stopReason: res.stop_reason ?? undefined,
         model,
         inputTokens: res.usage.input_tokens,
         outputTokens: res.usage.output_tokens,

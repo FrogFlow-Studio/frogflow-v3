@@ -1839,7 +1839,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "ordersFn",
   "file": "admin/orders.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Список заказов: фильтр по статусу, поиск q (номер заказа, имя, телефон, трек), самовывоз, неоплаченные, сборка на сегодня.",
   "hint": "Страница: /admin/orders «Заказы». Зовёт core/orders/redact (accountantSearch, redactOrders); core/fulfillment/capacity (loadSummary); core/fulfillment/pure (todayInTz)",
   "input": "z .object({ status: z.string().optional(), q: z.string().optional(), pickup: z.enum([\"today\", \"tomorrow\", \"overdue\", \"nodate\"]).optional(), unpaid: z.boolean().optional(), assembly: z.literal(\"today\").optional(), }) .parse(d ?? {}),"
  },
@@ -1863,7 +1863,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "orderFn",
   "file": "admin/orders.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Карточка заказа по id (не по номеру у покупателя: номер → id через ordersFn {q}).",
   "hint": "Страница: /admin/orders/$id; /admin/print/$id. Зовёт core/orders/orders (getOrder); core/orders/admin (proofSignedUrl); core/orders/events (listOrderEvents)",
   "input": "z.object({ id: z.number().int() })"
  },
@@ -1887,7 +1887,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "orderActionFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Действие с заказом: confirm — принять/подтвердить, reject — отклонить, next/prev — следующий/прежний шаг выдачи, remind — напомнить покупателю об оплате. Покупатель получает сообщение.",
   "hint": "Страница: /admin/orders/$id. Зовёт app/admin/admin.server (runOrderAction)",
   "input": "z .object({ id: z.number().int(), action: z.enum([\"confirm\", \"reject\", \"next\", \"prev\", \"remind\"]), })"
  },
@@ -1895,7 +1895,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "orderTrackingFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Трек-номер или ссылка отслеживания заказа: покупатель получает сообщение.",
   "hint": "Страница: /admin/orders/$id. Зовёт app/admin/admin.server (runOrderTracking)",
   "input": "z.object({ id: z.number().int(), text: z.string().trim().min(1).max(300) })"
  },
@@ -1903,7 +1903,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "orderNoteFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Заметка продавца к заказу (покупатель её не видит); null — убрать.",
   "hint": "Страница: /admin/orders/$id. Зовёт core/orders/admin (setOrderNote)",
   "input": "z.object({ id: z.number().int(), note: z.string().max(2000).nullable() })"
  },
@@ -2247,7 +2247,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "productsFn",
   "file": "admin/products.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Список товаров магазина: поиск q по названию и ключевым словам, категория, скрытые, сортировка; страницы по offset.",
   "hint": "Страница: /admin/products. Зовёт core/settings/payment-methods (listPaymentMethods); core/stock/forecast (forecastFor); core/catalog/topics.server (listShopTopics)",
   "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },
@@ -2263,7 +2263,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "productFn",
   "file": "admin/products.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Карточка товара целиком по id (цены, остаток, картинки, файлы, варианты).",
   "hint": "Страница: /admin/products_/$id. Зовёт core/settings/payment-methods (listPaymentMethods); core/catalog/topics.server (listShopTopics); core/catalog/low-stock (loadThresholds)",
   "input": "z.object({ id: uuid.nullable() }); где uuid = z.string().uuid()"
  },
@@ -2332,10 +2332,18 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: uuid, active: z.boolean() }); где uuid = z.string().uuid()"
  },
  {
+  "name": "editProductFn",
+  "file": "admin/products.functions",
+  "method": "POST",
+  "doc": "Правка товара по частям: цена, валюта, цены по странам, название, описание, показ на витрине, остаток, срок изготовления. Меняются только переданные поля, остальное не трогается (в отличие от saveProductFn, где карточка целиком). Цена — в обычных единицах валюты товара (700 = 700 ₸). Для помощника: «поставь цену 700 на товар 001» = productsFn {q} → editProductFn.",
+  "hint": "Зовёт core/catalog/admin (editProduct); core/catalog/stock-history (recordStockChange)",
+  "input": "z .object({ id: uuid, changes: z .object({ name: z.string().trim().min(1).max(200), description: z.string().max(4000), price: z.number().min(0), currency: z.string().length(3), countryPrices: z.record(z.string(), z.number().positive()), isActive: z.boolean(), stockQuantity: z.number().int().min(0).nullable(), leadTimeDays: z.number().int().min(0).nullable(), }) .partial() .strict(), }); где uuid = z.string().uuid()"
+ },
+ {
   "name": "productIdsFn",
   "file": "admin/products.functions",
   "method": "GET",
-  "doc": "«Выбрать все по фильтру»: id всех товаров списка под текущим фильтром (постранично, без обрезки).",
+  "doc": "",
   "hint": "Страница: /admin/products. Зовёт core/catalog/admin (listProductIdsForAdmin)",
   "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },

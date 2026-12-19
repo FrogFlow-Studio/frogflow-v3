@@ -136,6 +136,8 @@ export const HAIKU_PRICE: TokenPrice = { in: 1, out: 5, cacheWrite: 2, cacheRead
 
 /** Sonnet 5.5: `thinking: disabled` и принудительный инструмент — ошибка 400. */
 const SONNET_55 = /^claude-sonnet-5-5/;
+/** Opus 5.5: размышления всегда включены, по умолчанию effort medium; принудительный инструмент — 400. */
+const OPUS_55 = /^claude-opus-5-5/;
 
 /**
  * Sonnet 5 и Haiku 5.5 по умолчанию рассуждают — для чата это задержка, а не
@@ -146,11 +148,12 @@ const SONNET_55 = /^claude-sonnet-5-5/;
 export function modelParams(model: string): Record<string, unknown> {
   if (SONNET_55.test(model))
     return { thinking: { type: "between_tools" }, output_config: { effort: "high" } };
+  if (OPUS_55.test(model)) return { output_config: { effort: "medium" } };
   if (/^claude-(sonnet-5|haiku-5)/.test(model)) return { thinking: { type: "disabled" } };
   return {};
 }
 
 /** Принимает ли модель `tool_choice` `tool`/`any`; нет — только `auto` и подсказка. */
 export function forcedToolChoice(model: string): boolean {
-  return !SONNET_55.test(model);
+  return !SONNET_55.test(model) && !OPUS_55.test(model);
 }

@@ -29,13 +29,13 @@ describe("дневной предел помощника оператора (Я�
   });
 
   it("две вкладки одновременно не проскакивают мимо предела", async () => {
-    // Предел $0.2, бронь хода $0.15: из двух одновременных ходов проходит один.
-    const a = m.operatorWallet(async () => 0.2);
-    const b = m.operatorWallet(async () => 0.2);
+    // Предел $0.4, бронь хода $0.3: из двух одновременных ходов проходит один.
+    const a = m.operatorWallet(async () => 0.4);
+    const b = m.operatorWallet(async () => 0.4);
     const r = await Promise.all([a.hold(), b.hold()]);
     expect(r.filter((x) => x === "ok")).toHaveLength(1);
     expect(r.filter((x) => x === "short")).toHaveLength(1);
-    expect(spent()).toBeCloseTo(0.15);
+    expect(spent()).toBeCloseTo(0.3);
   });
 
   it("расчёт меняет бронь на цену хода, сбой модели — бронь назад", async () => {

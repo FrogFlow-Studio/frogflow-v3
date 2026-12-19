@@ -21,8 +21,11 @@ import { previewReadonly } from "@/lib/preview";
  * наценкой платформы), функции — те же, что у продавца, под его ролью.
  */
 
-/** Бронь на один ход модели, $ API: Sonnet, каталог в контексте и ответ с запасом. */
-export const TURN_RESERVE_USD = 0.15;
+/**
+ * Бронь на один ход модели, $ API: Opus 5.5. Обычный ход ~$0,02–0,04; первый
+ * за час пишет кэш памятки функций (~$0,2) — бронь его покрывает.
+ */
+export const TURN_RESERVE_USD = 0.3;
 
 export type ShopAssistantState = {
   /** Ключ ИИ на платформе есть и это не предпросмотр. */
@@ -112,7 +115,7 @@ export async function askShopAssistant(
   );
 }
 
-/** Модель помощника: ASSISTANT_MODEL из окружения или Sonnet. */
+/** Модель помощника: ASSISTANT_MODEL из окружения или Opus 5.5 (agent/model). */
 function assistantModel(): string | undefined {
   return env().ASSISTANT_MODEL?.trim() || undefined;
 }

@@ -24,6 +24,7 @@ const uuid = z.string().uuid();
 
 /* ── заказы ──────────────────────────────────────────────────────── */
 
+/** Список заказов: фильтр по статусу, поиск q (номер заказа, имя, телефон, трек), самовывоз, неоплаченные, сборка на сегодня. */
 export const ordersFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -69,6 +70,7 @@ export const orderStampFn = createServerFn({ method: "GET" })
     return orderStamp(ctx, data.id);
   });
 
+/** Карточка заказа по id (не по номеру у покупателя: номер → id через ordersFn {q}). */
 export const orderFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: z.number().int() }).parse(d))
   .handler(async ({ data }) => {
@@ -247,6 +249,7 @@ export const outboxActionFn = createServerFn({ method: "POST" })
     return { ok };
   });
 
+/** Действие с заказом: confirm — принять/подтвердить, reject — отклонить, next/prev — следующий/прежний шаг выдачи, remind — напомнить покупателю об оплате. Покупатель получает сообщение. */
 export const orderActionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -266,6 +269,7 @@ export const orderActionFn = createServerFn({ method: "POST" })
     );
   });
 
+/** Трек-номер или ссылка отслеживания заказа: покупатель получает сообщение. */
 export const orderTrackingFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: z.number().int(), text: z.string().trim().min(1).max(300) }).parse(d),
@@ -280,6 +284,7 @@ export const orderTrackingFn = createServerFn({ method: "POST" })
     );
   });
 
+/** Заметка продавца к заказу (покупатель её не видит); null — убрать. */
 export const orderNoteFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: z.number().int(), note: z.string().max(2000).nullable() }).parse(d),
