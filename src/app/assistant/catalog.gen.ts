@@ -3717,6 +3717,41 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "input": "z .object({ botId: z.string().uuid(), enabled: z.boolean().optional(), cap: z.number().min(0).max(50).optional(), })"
  },
  {
+  "name": "operatorAssistantStateFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "GET",
+  "doc": "Доступен ли помощник, расход за сегодня и предел в день.",
+  "input": ""
+ },
+ {
+  "name": "operatorAssistantAskFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "POST",
+  "doc": "Реплика оператора помощнику.",
+  "input": "z .object({ text: z.string().trim().min(1).max(4000), history: z .array(z.object({ role: z.enum([\"user\", \"assistant\"]), text: z.string().max(8000) })) .max(40) .default([]), lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).default(\"ru\"), })"
+ },
+ {
+  "name": "operatorAssistantYesFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "POST",
+  "doc": "«Да»/«Нет» под предложением помощника оператора.",
+  "input": "z.object({ id: z.string().min(1).max(120), yes: z.boolean() })"
+ },
+ {
+  "name": "setOperatorAssistantLimitFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "POST",
+  "doc": "Предел расхода помощника оператора в день, $ (только руками оператора, не помощником).",
+  "input": "z.object({ usd: z.number().positive().max(200) })"
+ },
+ {
+  "name": "setOperatorAssistantAutoOpenFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "POST",
+  "doc": "Открывать ли окно помощника само при входе в пульт.",
+  "input": "z.object({ on: z.boolean() })"
+ },
+ {
   "name": "operatorLogin",
   "file": "operator/operator-auth.functions",
   "method": "POST",
@@ -4140,6 +4175,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "operator/moderation.functions": () => import("@/app/operator/moderation.functions"),
   "operator/news.functions": () => import("@/app/operator/news.functions"),
   "operator/observer.functions": () => import("@/app/operator/observer.functions"),
+  "operator/operator-assistant.functions": () => import("@/app/operator/operator-assistant.functions"),
   "operator/operator-auth.functions": () => import("@/app/operator/operator-auth.functions"),
   "operator/owner-messages.functions": () => import("@/app/operator/owner-messages.functions"),
   "operator/partners.functions": () => import("@/app/operator/partners.functions"),

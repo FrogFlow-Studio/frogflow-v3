@@ -34,6 +34,8 @@ const CLOSED_NAMES = new Set([
   "apipayIssueKeyFn",
   "setApipayPartnerKeyFn",
   "takeoutLinkFn",
+  // Помощник не поднимает себе дневной предел: это решает оператор руками.
+  "setOperatorAssistantLimitFn",
 ]);
 
 export function isClosed(e: Pick<CatalogEntry, "name" | "file">): boolean {

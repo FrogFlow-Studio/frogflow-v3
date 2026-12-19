@@ -48,3 +48,25 @@ test("ИИ-окно: открывается при входе, читает и �
   await expect(page.getByRole("button", { name: "ИИ-помощник", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/** ИИ-окно пульта: открывается кнопкой, помощник читает карточку клиента функцией пульта. */
+test("ИИ-окно пульта: помощник читает карточку клиента", async ({ page }) => {
+  const errors = await watch(page);
+  await page.goto("/operator/login");
+  await page.locator('input[name="username"]').fill(F.OPERATOR_LOGIN);
+  await page.locator('input[name="password"]').fill(F.OPERATOR_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/operator$/);
+  // В сиде «открывать при входе» выключено (seed/operator.ts) — открываем кнопкой.
+  await page.getByRole("button", { name: "ИИ-помощник", exact: true }).click();
+  const win = page.getByRole("dialog", { name: "ИИ-помощник оператора", exact: true });
+  await expect(win.getByText(/^Сегодня \$\d+\.\d\d из \$5\./)).toBeVisible();
+  await win
+    .getByPlaceholder("Например: у кого кончается подписка на этой неделе", { exact: true })
+    .fill(F.AIWIN_ASK_CLIENTS);
+  await win.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect(
+    win.getByText(`В пульте есть магазин «${F.AIWIN_SHOP_NAME}».`, { exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});

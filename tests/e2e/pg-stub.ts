@@ -12,7 +12,13 @@ import { crc32 } from "node:zlib";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { baseColumn, schemaColumns, selectColumns } from "../db-schema.ts";
 import { CONS_ANSWER, CONS_HANDOFF_SUMMARY, CONS_HANDOFF_WORD } from "./fixtures/consultant.ts";
-import { AIWIN_ASK_DELETE, AIWIN_ASK_LIST, AIWIN_SHOP_ID } from "./fixtures/ai-window.ts";
+import {
+  AIWIN_ASK_CLIENTS,
+  AIWIN_ASK_DELETE,
+  AIWIN_ASK_LIST,
+  AIWIN_SHOP_ID,
+  AIWIN_SHOP_NAME,
+} from "./fixtures/ai-window.ts";
 
 export type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
@@ -942,7 +948,11 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
     const codes = [...result.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]).join(", ");
     const said = result.includes("needs_yes")
       ? "Удалю промокод — нажмите «Да»."
-      : `Промокоды: ${codes || "нет"}.`;
+      : asked.endsWith(AIWIN_ASK_CLIENTS)
+        ? result.includes(AIWIN_SHOP_NAME)
+          ? `В пульте есть магазин «${AIWIN_SHOP_NAME}».`
+          : "Магазина нет."
+        : `Промокоды: ${codes || "нет"}.`;
     return reply([{ type: "text", text: said }], "end_turn");
   }
   const lastAsk = asked.split("\n").at(-1) ?? "";
@@ -955,7 +965,9 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
     ? { name: "deletePromoCodeFn", data: { id: promo.id } }
     : lastAsk === AIWIN_ASK_LIST
       ? { name: "promoCodesFn" }
-      : null;
+      : lastAsk === AIWIN_ASK_CLIENTS
+        ? { name: "getClientFn", data: { botId: AIWIN_SHOP_ID } }
+        : null;
   if (!call) return reply([{ type: "text", text: "Не понял." }], "end_turn");
   return reply(
     [

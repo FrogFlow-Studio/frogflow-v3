@@ -11,6 +11,7 @@ import { pendingRequestCountFn } from "@/app/operator/owner-messages.functions";
 import { OPERATOR_MENU } from "@/app/operator/menu";
 import { useLiveOperator } from "@/app/operator/live";
 import { ThemeToggle } from "@/app/ui";
+import { OperatorAssistantWindow } from "@/app/operator/assistant-window";
 
 export const Route = createFileRoute("/operator/_authed")({
   beforeLoad: async () => {
@@ -116,6 +117,7 @@ function Layout() {
           <Outlet />
         </main>
       </div>
+      <OperatorAssistantWindow />
     </div>
   );
 }

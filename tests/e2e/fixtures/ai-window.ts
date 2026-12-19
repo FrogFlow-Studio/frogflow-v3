@@ -16,3 +16,5 @@ export const AIWIN_PROMOS = {
 /** Слова продавца, на которые подставная модель зовёт функции. */
 export const AIWIN_ASK_LIST = "покажи промокоды";
 export const AIWIN_ASK_DELETE = "удали промокод ";
+/** Пульт: на эти слова подставная модель зовёт getClientFn магазина «ИИ-окно». */
+export const AIWIN_ASK_CLIENTS = "покажи клиента ИИ-окно";

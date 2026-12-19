@@ -44,6 +44,8 @@ describe("«Да» только в 4 случаях (Яков 29.11)", () => {
       "operatorLogin",
       "disableTwoFactorFn",
       "setAdminCredentialsFn",
+      "operatorAssistantAskFn",
+      "setOperatorAssistantLimitFn",
     ])
       expect(isClosed(byName(name)), name).toBe(true);
     expect(isClosed(byName("saveProductFn"))).toBe(false);
@@ -56,9 +58,6 @@ describe("списки политики не устарели", () => {
     const names = new Set(all.map((e) => e.name));
     expect(POLICY_NAMES.filter((n) => !names.has(n))).toEqual([]);
     const files = new Set(all.map((e) => e.file));
-    // Модуль помощника оператора появится шагом 3.
-    expect(
-      POLICY_FILES.filter((f) => !files.has(f) && f !== "operator/operator-assistant.functions"),
-    ).toEqual([]);
+    expect(POLICY_FILES.filter((f) => !files.has(f))).toEqual([]);
   });
 });
