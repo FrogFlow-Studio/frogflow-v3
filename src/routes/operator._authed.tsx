@@ -11,7 +11,6 @@ import { pendingRequestCountFn } from "@/app/operator/owner-messages.functions";
 import { OPERATOR_MENU } from "@/app/operator/menu";
 import { useLiveOperator } from "@/app/operator/live";
 import { ThemeToggle } from "@/app/ui";
-import { OperatorAssistantWindow } from "@/app/operator/assistant-window";
 
 export const Route = createFileRoute("/operator/_authed")({
   beforeLoad: async () => {
@@ -57,6 +56,7 @@ function Layout() {
         </div>
       </header>
       <nav className="operator-primary-nav" aria-label="Рабочие области">
+        <Link to="/operator/assistant">✨ ИИ-помощник</Link>
         <Link to="/operator" activeOptions={{ exact: true }}>
           Обзор
         </Link>
@@ -117,7 +117,6 @@ function Layout() {
           <Outlet />
         </main>
       </div>
-      <OperatorAssistantWindow />
     </div>
   );
 }

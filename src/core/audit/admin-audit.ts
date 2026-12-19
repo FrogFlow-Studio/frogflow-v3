@@ -84,6 +84,7 @@ const NOT_AUDITED = new Set([
   // вызвал (и «Да»), пишется в журнал сама — под тем же продавцом.
   "shopAssistantAskFn",
   "shopAssistantYesFn",
+  "shopAssistantUndoFn",
   "explainSalesFn",
   "quickReplyFillFn",
 ]);

@@ -42,6 +42,7 @@ import { Route as SSlugRouteImport } from './routes/s.$slug'
 import { Route as AdminAuthedIndexRouteImport } from './routes/admin._authed.index'
 import { Route as AdminAuthedAiBalanceRouteImport } from './routes/admin._authed.ai-balance'
 import { Route as AdminAuthedAnalyticsRouteImport } from './routes/admin._authed.analytics'
+import { Route as AdminAuthedAssistantRouteImport } from './routes/admin._authed.assistant'
 import { Route as AdminAuthedBillingRouteImport } from './routes/admin._authed.billing'
 import { Route as AdminAuthedBotPreviewRouteImport } from './routes/admin._authed.bot-preview'
 import { Route as AdminAuthedBotTextsRouteImport } from './routes/admin._authed.bot-texts'
@@ -99,6 +100,7 @@ import { Route as ApiTelegramBotIdRouteImport } from './routes/api/telegram.$bot
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
+import { Route as OperatorAuthedAssistantRouteImport } from './routes/operator._authed.assistant'
 import { Route as OperatorAuthedBroadcastRouteImport } from './routes/operator._authed.broadcast'
 import { Route as OperatorAuthedBulkRouteImport } from './routes/operator._authed.bulk'
 import { Route as OperatorAuthedCommunityRouteImport } from './routes/operator._authed.community'
@@ -327,6 +329,11 @@ const AdminAuthedAiBalanceRoute = AdminAuthedAiBalanceRouteImport.update({
 const AdminAuthedAnalyticsRoute = AdminAuthedAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedAssistantRoute = AdminAuthedAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedBillingRoute = AdminAuthedBillingRouteImport.update({
@@ -613,6 +620,11 @@ const ApiZernioWebhookRoute = ApiZernioWebhookRouteImport.update({
 const OperatorAuthedIndexRoute = OperatorAuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => OperatorAuthedRoute,
+} as any)
+const OperatorAuthedAssistantRoute = OperatorAuthedAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => OperatorAuthedRoute,
 } as any)
 const OperatorAuthedBroadcastRoute = OperatorAuthedBroadcastRouteImport.update({
@@ -994,6 +1006,7 @@ export interface FileRoutesByFullPath {
   '/market/': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
+  '/admin/assistant': typeof AdminAuthedAssistantRoute
   '/admin/billing': typeof AdminAuthedBillingRoute
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
@@ -1050,6 +1063,7 @@ export interface FileRoutesByFullPath {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/bulk': typeof OperatorAuthedBulkRoute
   '/operator/community': typeof OperatorAuthedCommunityRoute
@@ -1148,6 +1162,7 @@ export interface FileRoutesByTo {
   '/market': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
+  '/admin/assistant': typeof AdminAuthedAssistantRoute
   '/admin/billing': typeof AdminAuthedBillingRoute
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
@@ -1204,6 +1219,7 @@ export interface FileRoutesByTo {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/bulk': typeof OperatorAuthedBulkRoute
   '/operator/community': typeof OperatorAuthedCommunityRoute
@@ -1305,6 +1321,7 @@ export interface FileRoutesById {
   '/market/': typeof MarketIndexRoute
   '/admin/_authed/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/_authed/analytics': typeof AdminAuthedAnalyticsRoute
+  '/admin/_authed/assistant': typeof AdminAuthedAssistantRoute
   '/admin/_authed/billing': typeof AdminAuthedBillingRoute
   '/admin/_authed/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/_authed/bot-texts': typeof AdminAuthedBotTextsRoute
@@ -1361,6 +1378,7 @@ export interface FileRoutesById {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/_authed/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/_authed/bulk': typeof OperatorAuthedBulkRoute
   '/operator/_authed/community': typeof OperatorAuthedCommunityRoute
@@ -1463,6 +1481,7 @@ export interface FileRouteTypes {
     | '/market/'
     | '/admin/ai-balance'
     | '/admin/analytics'
+    | '/admin/assistant'
     | '/admin/billing'
     | '/admin/bot-preview'
     | '/admin/bot-texts'
@@ -1519,6 +1538,7 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/operator/assistant'
     | '/operator/broadcast'
     | '/operator/bulk'
     | '/operator/community'
@@ -1617,6 +1637,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/admin/ai-balance'
     | '/admin/analytics'
+    | '/admin/assistant'
     | '/admin/billing'
     | '/admin/bot-preview'
     | '/admin/bot-texts'
@@ -1673,6 +1694,7 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/operator/assistant'
     | '/operator/broadcast'
     | '/operator/bulk'
     | '/operator/community'
@@ -1773,6 +1795,7 @@ export interface FileRouteTypes {
     | '/market/'
     | '/admin/_authed/ai-balance'
     | '/admin/_authed/analytics'
+    | '/admin/_authed/assistant'
     | '/admin/_authed/billing'
     | '/admin/_authed/bot-preview'
     | '/admin/_authed/bot-texts'
@@ -1829,6 +1852,7 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/operator/_authed/assistant'
     | '/operator/_authed/broadcast'
     | '/operator/_authed/bulk'
     | '/operator/_authed/community'
@@ -2177,6 +2201,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/admin/analytics'
       preLoaderRoute: typeof AdminAuthedAnalyticsRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/assistant': {
+      id: '/admin/_authed/assistant'
+      path: '/assistant'
+      fullPath: '/admin/assistant'
+      preLoaderRoute: typeof AdminAuthedAssistantRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/billing': {
@@ -2576,6 +2607,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/operator/'
       preLoaderRoute: typeof OperatorAuthedIndexRouteImport
+      parentRoute: typeof OperatorAuthedRoute
+    }
+    '/operator/_authed/assistant': {
+      id: '/operator/_authed/assistant'
+      path: '/assistant'
+      fullPath: '/operator/assistant'
+      preLoaderRoute: typeof OperatorAuthedAssistantRouteImport
       parentRoute: typeof OperatorAuthedRoute
     }
     '/operator/_authed/broadcast': {
@@ -3059,6 +3097,7 @@ const AdminAuthedOrdersRouteWithChildren =
 interface AdminAuthedRouteChildren {
   AdminAuthedAiBalanceRoute: typeof AdminAuthedAiBalanceRoute
   AdminAuthedAnalyticsRoute: typeof AdminAuthedAnalyticsRoute
+  AdminAuthedAssistantRoute: typeof AdminAuthedAssistantRoute
   AdminAuthedBillingRoute: typeof AdminAuthedBillingRoute
   AdminAuthedBotPreviewRoute: typeof AdminAuthedBotPreviewRoute
   AdminAuthedBotTextsRoute: typeof AdminAuthedBotTextsRoute
@@ -3117,6 +3156,7 @@ interface AdminAuthedRouteChildren {
 const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedAiBalanceRoute: AdminAuthedAiBalanceRoute,
   AdminAuthedAnalyticsRoute: AdminAuthedAnalyticsRoute,
+  AdminAuthedAssistantRoute: AdminAuthedAssistantRoute,
   AdminAuthedBillingRoute: AdminAuthedBillingRoute,
   AdminAuthedBotPreviewRoute: AdminAuthedBotPreviewRoute,
   AdminAuthedBotTextsRoute: AdminAuthedBotTextsRoute,
@@ -3220,6 +3260,7 @@ const MarketRouteWithChildren =
   MarketRoute._addFileChildren(MarketRouteChildren)
 
 interface OperatorAuthedRouteChildren {
+  OperatorAuthedAssistantRoute: typeof OperatorAuthedAssistantRoute
   OperatorAuthedBroadcastRoute: typeof OperatorAuthedBroadcastRoute
   OperatorAuthedBulkRoute: typeof OperatorAuthedBulkRoute
   OperatorAuthedCommunityRoute: typeof OperatorAuthedCommunityRoute
@@ -3246,6 +3287,7 @@ interface OperatorAuthedRouteChildren {
 }
 
 const OperatorAuthedRouteChildren: OperatorAuthedRouteChildren = {
+  OperatorAuthedAssistantRoute: OperatorAuthedAssistantRoute,
   OperatorAuthedBroadcastRoute: OperatorAuthedBroadcastRoute,
   OperatorAuthedBulkRoute: OperatorAuthedBulkRoute,
   OperatorAuthedCommunityRoute: OperatorAuthedCommunityRoute,

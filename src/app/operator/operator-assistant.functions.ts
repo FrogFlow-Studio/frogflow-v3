@@ -62,3 +62,11 @@ export const setOperatorAssistantAutoOpenFn = createServerFn({ method: "POST" })
     await (await impl()).setOperatorAutoOpen(data.on);
     return { ok: true };
   });
+
+/** «Отменить» под ответом помощника оператора (7 дней, один раз). */
+export const operatorAssistantUndoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string().min(1).max(120) }).parse(d))
+  .handler(async ({ data }) => {
+    await guard();
+    return (await impl()).undoOperatorAction(data.id);
+  });

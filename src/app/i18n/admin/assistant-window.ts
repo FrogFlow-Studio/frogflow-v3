@@ -26,6 +26,8 @@ export const ru = {
   "aiWindow.expired": "Предложение устарело — попросите ещё раз.",
   "aiWindow.refused": "Не получилось: {reason}",
   "aiWindow.clear": "Новый разговор",
+  "aiWindow.undo": "Отменить",
+  "aiWindow.undone": "Отменено — вернул как было.",
 };
 
 export const kk: SectionDict<typeof ru> = {
@@ -53,6 +55,8 @@ export const kk: SectionDict<typeof ru> = {
   "aiWindow.expired": "Ұсыныстың мерзімі өтті — қайта сұраңыз.",
   "aiWindow.refused": "Болмады: {reason}",
   "aiWindow.clear": "Жаңа әңгіме",
+  "aiWindow.undo": "Болдырмау",
+  "aiWindow.undone": "Күшін жойдым — бұрынғыдай қайтардым.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -80,6 +84,8 @@ export const en: SectionDict<typeof ru> = {
   "aiWindow.expired": "This proposal has expired — please ask again.",
   "aiWindow.refused": "Didn't work: {reason}",
   "aiWindow.clear": "New conversation",
+  "aiWindow.undo": "Undo",
+  "aiWindow.undone": "Undone — restored as it was.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -107,4 +113,6 @@ export const uz: SectionDict<typeof ru> = {
   "aiWindow.expired": "Taklif eskirdi — qaytadan so‘rang.",
   "aiWindow.refused": "Bo‘lmadi: {reason}",
   "aiWindow.clear": "Yangi suhbat",
+  "aiWindow.undo": "Bekor qilish",
+  "aiWindow.undone": "Bekor qilindi — avvalgidek qaytardim.",
 };

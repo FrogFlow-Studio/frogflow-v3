@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ru } from "@/app/i18n/admin/assistant-window";
 import {
   AssistantWindow,
+  useAssistantLanding,
   type WindowApi,
   type WindowKey,
   type WindowT,
@@ -9,6 +10,7 @@ import {
 import {
   operatorAssistantAskFn,
   operatorAssistantStateFn,
+  operatorAssistantUndoFn,
   operatorAssistantYesFn,
   setOperatorAssistantAutoOpenFn,
   setOperatorAssistantLimitFn,
@@ -31,9 +33,15 @@ const api: WindowApi = {
   state: () => operatorAssistantStateFn(),
   ask: (data) => operatorAssistantAskFn({ data }),
   yes: (data) => operatorAssistantYesFn({ data }),
+  undo: (data) => operatorAssistantUndoFn({ data }),
 };
 
-/** ИИ-окно пульта: открывается само при входе оператора. */
+/** Страница помощника пульта: на неё попадает оператор при входе (галочка ниже). */
+/** Первый заход на обзор пульта в этой вкладке ведёт на помощника (если галочка «при входе»). */
+export function useOperatorAssistantLanding() {
+  useAssistantLanding("operator", true, api.state, "/operator/assistant");
+}
+
 export function OperatorAssistantWindow() {
   return (
     <AssistantWindow t={t} botId="operator" locale="ru" enabled api={api} footer={<Limit />} />
@@ -88,7 +96,7 @@ function Limit() {
             void setOperatorAssistantAutoOpenFn({ data: { on: e.target.checked } }).then(load)
           }
         />
-        Открывать при входе в пульт
+        При входе в пульт сразу открывать помощника
       </label>
     </>
   );

@@ -57,6 +57,8 @@ export type NavShop = {
 };
 
 export type AdminNav = {
+  /** ИИ-помощник (Яков 19.12): первый пункт меню, страница входа. Бухгалтеру нет. */
+  assistant?: NavItem;
   overview: NavItem;
   groups: NavGroup[];
   /** Четыре главных пункта нижней панели телефона (остальное — за «Ещё»). */
@@ -94,7 +96,16 @@ function compact<T>(xs: (T | false | null | undefined)[]): T[] {
   return xs.filter((x): x is T => Boolean(x));
 }
 
+export const ASSISTANT_PAGE = "/admin/assistant";
+
 export function buildAdminNav(shop: NavShop): AdminNav {
+  const nav = buildNav(shop);
+  return shop.role === "accountant"
+    ? nav
+    : { ...nav, assistant: { to: ASSISTANT_PAGE, label: "nav.assistant", exact: true } };
+}
+
+function buildNav(shop: NavShop): AdminNav {
   const m = shop.modules;
   const owner = shop.role === "owner";
   // Настройки, тексты бота и журнал — владельцу и администратору; тариф и платежи — только владельцу.
@@ -375,5 +386,9 @@ export function adminPageAvailable(shop: NavShop, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "");
   if (path === "/admin/help" || path.startsWith("/admin/help/")) return true;
   const nav = buildAdminNav(shop);
-  return path === nav.overview.to || nav.groups.some((g) => g.items.some((i) => i.to === path));
+  return (
+    path === nav.overview.to ||
+    path === nav.assistant?.to ||
+    nav.groups.some((g) => g.items.some((i) => i.to === path))
+  );
 }

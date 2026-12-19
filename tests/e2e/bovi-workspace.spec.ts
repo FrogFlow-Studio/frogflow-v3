@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import * as F from "./fixtures.ts";
-import { closeAiWindow, watch } from "./helpers.ts";
+import { watch } from "./helpers.ts";
 
 /**
  * Рабочее место консультанта без продаж (BOVI, макет 08.10): шесть страниц
@@ -8,13 +8,18 @@ import { closeAiWindow, watch } from "./helpers.ts";
  * бота». Продающий магазин с прайсом видит прежние страницы.
  */
 async function login(page: Page, user = F.BOVI_WS_LOGIN, pass = F.BOVI_WS_PASSWORD) {
+  // Консультант в других тестах тратит ИИ-баланс — тогда вход повёл бы на
+  // ИИ-помощника (app/assistant/window). Здесь проверяется «Обзор»: отметка
+  // «на помощника уже водили в этой вкладке» стоит заранее.
+  await page.addInitScript(
+    (keys) => keys.forEach((k) => sessionStorage.setItem(k, "1")),
+    [F.BOVI_WS_ID, F.BOVI_E2E_ID].map((id) => `ai-window-seen:${id}`),
+  );
   await page.goto("/admin/login");
   await page.locator('input[name="username"]').fill(user);
   await page.locator('input[name="password"]').fill(pass);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  // У магазина есть ИИ-баланс (консультант уже тратил): окно ИИ открылось само.
-  await closeAiWindow(page);
 }
 
 const WS_PAGES = ["Задачи", "Диалоги", "Прайс", "База знаний", "Настройки бота"];

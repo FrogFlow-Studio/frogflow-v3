@@ -12,7 +12,7 @@ export function seedAiWindow(db: StubDb, now: string) {
       bot_name: F.AIWIN_SHOP_NAME,
       status: "active",
       vertical: "digital",
-      modules: { shop: true, dashboard: true },
+      modules: { shop: true, dashboard: true, coupons: true },
       settings: {
         served_by: "v2",
         default_locale: "ru",

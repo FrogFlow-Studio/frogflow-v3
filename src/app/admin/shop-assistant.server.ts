@@ -103,6 +103,11 @@ export async function askShopAssistant(
           kind,
         }),
       pay: shopWallet(who.ctx),
+      undo: (await import("@/app/assistant/undo-deps.server")).undoDeps(
+        shopWho(who.ctx.tenant.id, who.username),
+        "admin",
+        await catalog(),
+      ),
     },
   );
 }
@@ -132,4 +137,13 @@ export async function answerShopProposal(
   } catch (e) {
     return { ok: false, reason: errorText(e) };
   }
+}
+
+/** Кнопка «Отменить» под ответом помощника: вернуть как было (7 дней, один раз). */
+export async function undoShopAction(
+  who: { ctx: TenantContext; username: string },
+  id: string,
+): Promise<YesResult> {
+  const { undoDeps } = await import("@/app/assistant/undo-deps.server");
+  return undoDeps(shopWho(who.ctx.tenant.id, who.username), "admin", await catalog()).run(id);
 }
