@@ -20,6 +20,7 @@ import { CommandPalette } from "@/app/admin/command-palette";
 import { CreateMenu } from "@/app/admin/create-menu";
 import { createActions } from "@/app/admin/create-actions";
 import { SupportFab } from "@/app/admin/support-fab";
+import { ShopAssistantWindow } from "@/app/admin/assistant-window";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 
 export const Route = createFileRoute("/admin/_authed")({
@@ -156,6 +157,12 @@ function Layout() {
         }))}
       />
       <SupportFab t={t} enabled={shop.role !== "accountant"} />
+      <ShopAssistantWindow
+        t={t}
+        botId={shop.botId}
+        locale={shop.locale}
+        enabled={shop.role !== "accountant"}
+      />
       <AdminBottomBar nav={nav} t={t} />
     </Shell>
   );

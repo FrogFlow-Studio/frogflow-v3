@@ -4,7 +4,7 @@ import type { SectionDict } from "../section";
 export const ru = {
   "aiBalance.title": "ИИ-баланс",
   "aiBalance.subtitle":
-    "ИИ-консультант, помощник по текстам, умный поиск и распознавание чеков тратят этот баланс за каждый вызов модели. Когда он кончится, ИИ остановится: диалоги уйдут менеджеру, чеки будете проверять вы.",
+    "ИИ-консультант, ИИ-помощник, умный поиск и распознавание чеков тратят этот баланс за каждый вызов модели. Когда он кончится, ИИ остановится: диалоги уйдут менеджеру, чеки будете проверять вы.",
   "aiBalance.left": "Осталось",
   "aiBalance.notStarted": "Стартовые {amount} начислятся при первом обращении к ИИ.",
   "aiBalance.low": "почти закончился",
@@ -29,7 +29,7 @@ export const ru = {
   "aiBalance.kind.adjust": "Поправка оператора",
   "aiBalance.spent": "{label}: {calls} выз.",
   "aiBalance.use.consultant": "ИИ-консультант",
-  "aiBalance.use.assistant": "ИИ-помощник (тексты товаров)",
+  "aiBalance.use.assistant": "ИИ-помощник",
   "aiBalance.use.smart_search": "Умный поиск",
   "aiBalance.use.receipt_ocr": "Распознавание чеков",
   "aiBalance.use.tutor": "ИИ-наставник уроков",
@@ -42,7 +42,7 @@ export const ru = {
 export const kk: SectionDict<typeof ru> = {
   "aiBalance.title": "ЖИ-баланс",
   "aiBalance.subtitle":
-    "ЖИ-кеңесші, мәтін көмекшісі, ақылды іздеу және чектерді тану осы балансты модельге әр сұрау үшін жұмсайды. Баланс біткенде ЖИ тоқтайды: диалогтар менеджерге өтеді, чектерді өзіңіз тексересіз.",
+    "ЖИ-кеңесші, ЖИ-көмекші, ақылды іздеу және чектерді тану осы балансты модельге әр сұрау үшін жұмсайды. Баланс біткенде ЖИ тоқтайды: диалогтар менеджерге өтеді, чектерді өзіңіз тексересіз.",
   "aiBalance.left": "Қалды",
   "aiBalance.notStarted": "Бастапқы {amount} ЖИ-ге алғаш жүгінгенде есептеледі.",
   "aiBalance.low": "таусылуға жақын",
@@ -67,7 +67,7 @@ export const kk: SectionDict<typeof ru> = {
   "aiBalance.kind.adjust": "Оператор түзетуі",
   "aiBalance.spent": "{label}: {calls} шақыру",
   "aiBalance.use.consultant": "ЖИ-кеңесші",
-  "aiBalance.use.assistant": "ЖИ-көмекші (тауар мәтіндері)",
+  "aiBalance.use.assistant": "ЖИ-көмекші",
   "aiBalance.use.smart_search": "Ақылды іздеу",
   "aiBalance.use.receipt_ocr": "Чектерді тану",
   "aiBalance.use.tutor": "Сабақтардың ЖИ-тәлімгері",
@@ -80,7 +80,7 @@ export const kk: SectionDict<typeof ru> = {
 export const en: SectionDict<typeof ru> = {
   "aiBalance.title": "AI balance",
   "aiBalance.subtitle":
-    "The AI consultant, the text assistant, smart search and receipt recognition spend this balance on every model call. When it runs out, AI stops: dialogs go to a manager and you check receipts yourself.",
+    "The AI consultant, the AI assistant, smart search and receipt recognition spend this balance on every model call. When it runs out, AI stops: dialogs go to a manager and you check receipts yourself.",
   "aiBalance.left": "Remaining",
   "aiBalance.notStarted": "The starting {amount} is credited on the first AI request.",
   "aiBalance.low": "almost empty",
@@ -105,7 +105,7 @@ export const en: SectionDict<typeof ru> = {
   "aiBalance.kind.adjust": "Operator adjustment",
   "aiBalance.spent": "{label}: {calls} calls",
   "aiBalance.use.consultant": "AI consultant",
-  "aiBalance.use.assistant": "AI assistant (product texts)",
+  "aiBalance.use.assistant": "AI assistant",
   "aiBalance.use.smart_search": "Smart search",
   "aiBalance.use.receipt_ocr": "Receipt recognition",
   "aiBalance.use.tutor": "AI lesson tutor",
@@ -118,7 +118,7 @@ export const en: SectionDict<typeof ru> = {
 export const uz: SectionDict<typeof ru> = {
   "aiBalance.title": "SI balansi",
   "aiBalance.subtitle":
-    "SI-maslahatchi, matn yordamchisi, aqlli qidiruv va cheklarni tanish bu balansni har bir model chaqiruvi uchun sarflaydi. Balans tugasa, SI to‘xtaydi: dialoglar menejerga o‘tadi, cheklarni o‘zingiz tekshirasiz.",
+    "SI-maslahatchi, SI-yordamchi, aqlli qidiruv va cheklarni tanish bu balansni har bir model chaqiruvi uchun sarflaydi. Balans tugasa, SI to‘xtaydi: dialoglar menejerga o‘tadi, cheklarni o‘zingiz tekshirasiz.",
   "aiBalance.left": "Qoldi",
   "aiBalance.notStarted": "Boshlang‘ich {amount} SI’ga birinchi murojaatda beriladi.",
   "aiBalance.low": "tugab qolmoqda",
@@ -143,7 +143,7 @@ export const uz: SectionDict<typeof ru> = {
   "aiBalance.kind.adjust": "Operator tuzatishi",
   "aiBalance.spent": "{label}: {calls} ta chaqiruv",
   "aiBalance.use.consultant": "SI-maslahatchi",
-  "aiBalance.use.assistant": "SI-yordamchi (mahsulot matnlari)",
+  "aiBalance.use.assistant": "SI-yordamchi",
   "aiBalance.use.smart_search": "Aqlli qidiruv",
   "aiBalance.use.receipt_ocr": "Cheklarni tanish",
   "aiBalance.use.tutor": "Darslar SI-murabbiysi",

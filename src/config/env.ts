@@ -108,6 +108,8 @@ const schema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   /** Модель ИИ-консультанта и помощника продавца; по умолчанию Sonnet 5 — счёт идёт клиенту. */
   CONSULTANT_MODEL: z.string().optional(),
+  /** Модель ИИ-окна магазина и пульта (core/assistant/agent); по умолчанию Sonnet 5. */
+  ASSISTANT_MODEL: z.string().optional(),
 
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().optional(),

@@ -64,3 +64,18 @@ export async function hydrated(page: Page, selector: string): Promise<void> {
     return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber"));
   }, selector);
 }
+
+/**
+ * ИИ-окно магазина открывается само при входе, если у магазина есть ИИ-баланс
+ * (app/admin/assistant-window). На телефоне оно закрывает страницу: тест,
+ * которому нужна страница, закрывает окно. Ждёт, пока окно решит, открываться
+ * ли (появится кнопка или само окно).
+ */
+export async function closeAiWindow(page: Page) {
+  const win = page.getByRole("dialog", { name: "ИИ-помощник магазина", exact: true });
+  const fab = page.getByRole("button", { name: "ИИ-помощник", exact: true });
+  await expect(win.or(fab)).toBeVisible();
+  if (await win.isVisible())
+    await win.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await expect(win).toHaveCount(0);
+}

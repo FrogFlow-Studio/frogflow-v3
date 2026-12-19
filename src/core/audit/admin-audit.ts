@@ -80,6 +80,10 @@ const NOT_AUDITED = new Set([
   "assistDescriptionFn",
   "assistPostFn",
   "assistReviewReplyFn",
+  // ИИ-окно: сама реплика ничего не меняет, а каждая функция, которую помощник
+  // вызвал (и «Да»), пишется в журнал сама — под тем же продавцом.
+  "shopAssistantAskFn",
+  "shopAssistantYesFn",
   "explainSalesFn",
   "quickReplyFillFn",
 ]);

@@ -5,6 +5,7 @@ dist
 .tanstack
 package-lock.json
 src/routeTree.gen.ts
+src/app/assistant/catalog.gen.ts
 docs/inherited-knowledge.md
 docs/db-schema.md
 docs/v1-admin-inventory.md
