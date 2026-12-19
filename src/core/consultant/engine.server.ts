@@ -1382,6 +1382,12 @@ async function answerConsultant(
     try {
       response = await attempt();
     } catch (error) {
+      // Свой срок вышел (малая модель спорного хода): запрос отменили мы, ответа
+      // не будет — в брони расхода он не числится.
+      if (opts.timeoutMs) {
+        callInFlight = false;
+        throw error;
+      }
       if (!directGemini || !(error instanceof Anthropic.APIError) || error.status !== 429)
         throw error;
       callInFlight = false;

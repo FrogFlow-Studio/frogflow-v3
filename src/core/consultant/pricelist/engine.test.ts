@@ -1466,9 +1466,44 @@ describe("найдено строгой проверкой 19.12", () => {
 
   it("ночью без виртуального консультанта — не обещаем «скоро свяжется»", async () => {
     const night = new Date("2026-09-25T18:30:00Z"); // 23:30 по Алматы, магазин 10–21
-    const t = toTurn(await ask("позовите менеджера", {}, { now: night }), "", { locale: "ru" });
+    const t = toTurn(
+      await decidePricelistReply(
+        { ...dataOf({ now: night }), hoursSet: true },
+        {
+          text: "позовите менеджера",
+          state: {},
+          now: night,
+          fetchImage: async () => null,
+          call: noModel,
+        },
+      ),
+      "",
+      { locale: "ru" },
+    );
     expect(t.reply).not.toContain("скоро");
     expect(t.reply).toContain("с 10:00 до 21:00");
+  });
+
+  it("часы не заданы продавцом — ночью без часов, нейтральная фраза", async () => {
+    const night = new Date("2026-09-25T18:30:00Z");
+    const t = toTurn(await ask("позовите менеджера", {}, { now: night }), "", { locale: "ru" });
+    expect(t.reply).not.toContain("10:00");
+  });
+
+  it("«я из России» без города убирает город Казахстана из профиля", async () => {
+    const d = await decidePricelistReply(dataOf({}), {
+      text: "я из России",
+      state: { profile: { city: "Алматы" } },
+      now: DAY,
+      fetchImage: async () => null,
+      call: async () =>
+        ({
+          content: [{ type: "text", text: "Хорошо." }],
+          stop_reason: "end_turn",
+        }) as unknown as Anthropic.Message,
+    });
+    expect(d.statePatch.profile).toMatchObject({ country: "Россия" });
+    expect(d.statePatch.profile?.city).toBeUndefined();
   });
 
   it("город Казахстана в вопросе не запирает страну: потом российский город включает рубли", async () => {

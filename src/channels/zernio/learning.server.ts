@@ -157,10 +157,17 @@ async function collect(
       return { ran: false, reason: "write_failed", dialogs: n, added: 0 };
     }
   }
-  const notified =
-    added > 0
-      ? (await notify(ctx, escapeHtml(learningNotice(await sellerLocaleSafe(ctx), added)))) > 0
-      : false;
+  // Пары уже в банке: сбой уведомления не снимает отметку недели (повтор не нашёл бы
+  // новых пар и не уведомил бы вовсе) — он только виден в результате.
+  let notified = false;
+  if (added > 0) {
+    try {
+      notified =
+        (await notify(ctx, escapeHtml(learningNotice(await sellerLocaleSafe(ctx), added)))) > 0;
+    } catch {
+      notified = false;
+    }
+  }
   return {
     ran: true,
     dialogs: n,

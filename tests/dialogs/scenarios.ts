@@ -41,6 +41,21 @@ const PL_CATALOG: PricelistItem[] = [
 ];
 const said = (text: string) => [{ type: "text", text }];
 /**
+ * Часы магазина, которые сейчас точно закрыты (через 2–3 часа от текущего часа по
+ * Алматы): сценарии «ночью» не зависят от того, когда их гоняют.
+ */
+const CLOSED_NOW = (() => {
+  const h =
+    Number(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Almaty",
+        hour: "numeric",
+        hour12: false,
+      }).format(new Date()),
+    ) % 24;
+  return { open: (h + 2) % 24, close: (h + 3) % 24 };
+})();
+/**
  * Статья базы знаний BOVI о доставке в Россию: ориентир СДЭК за 3 кг до Москвы
  * (скриншот калькулятора от Нурдина, 28.10). Полный текст для панели — в отчёте
  * reports/bovi/kb-delivery-russia-cdek-2026-10-28.md, здесь — его суть.
@@ -4633,6 +4648,89 @@ export const SCENARIOS: Scenario[] = [
         // передачи и без второго уведомления продавцу.
         say: { text: "Консультант" },
         expect: { modelImages: [], sellerNotices: 0, tasks: [{ reason: "human_requested" }] },
+      },
+    ],
+  },
+  // ───── Переделка консультанта: строгая проверка готовности (19.12) ─────
+  {
+    id: "pricelist-consultant-again-after-hour-ig-ru",
+    title: "«Консультант» через час после передачи — снова передача, а не «уже передан»",
+    origin:
+      "Строгая проверка переделки 19.12: повтор в течение суток не доходил до человека — менеджер не ответил, а покупатель не мог позвать его снова",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    state: {
+      consultant: {
+        stage: "with_manager",
+        handoff_at: new Date(Date.now() - 3600_000).toISOString(),
+        last_reply_at: new Date(Date.now() - 3600_000).toISOString(),
+        recent: [
+          { role: "customer", text: "Консультант" },
+          { role: "assistant", text: "Передала." },
+        ],
+      },
+    },
+    pricelist: { catalog: PL_CATALOG, rounds: [] },
+    steps: [
+      {
+        say: { text: "Консультант" },
+        expect: {
+          count: 1,
+          says: [pricelistHandoffReply("ru")],
+          notSays: ["уже передан"],
+          modelImages: [],
+          tasks: [{ reason: "human_requested", channel: "instagram" }],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-manager-at-night-no-soon-ig-ru",
+    title:
+      "Ночью «консультант» без виртуального консультанта — «ответят в рабочее время», не «скоро»",
+    origin:
+      "Строгая проверка переделки 19.12: код обходил модель, и ночью покупатель слышал «он скоро с вами свяжется»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    tenantSettings: { consultant_pricelist: { hours: CLOSED_NOW } },
+    pricelist: { catalog: PL_CATALOG, rounds: [] },
+    steps: [
+      {
+        say: { text: "Консультант" },
+        expect: {
+          count: 1,
+          says: ["в рабочее время"],
+          notSays: ["скоро"],
+          modelImages: [],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-kz-city-question-then-russia-rubles-ig-ru",
+    title: "«Вы в Алматы?», потом «я из Новосибирска» — модель видит Россию, рубли не заперты",
+    origin:
+      "Строгая проверка переделки 19.12: город Казахстана из вопроса записывал страну «Казахстан», и покупатель из России оставался с ценами в тенге",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Да, бутик в Алматы."), said("Uchino полотенце банное 50x100 — 9 000 ₸.")],
+    },
+    steps: [
+      { say: { text: "Вы в Алматы находитесь?" }, expect: { says: ["бутик в Алматы"] } },
+      {
+        say: { text: "Я из Новосибирска, сколько стоит полотенце?" },
+        expect: { modelSees: ["Россия"] },
       },
     ],
   },

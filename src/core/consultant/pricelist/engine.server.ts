@@ -244,6 +244,8 @@ export type PricelistData = {
   virtualIntro?: ShopHours;
   /** Свои карточки сценариев продаж магазина (playbooks.ts); пустая строка — выключена. */
   playbooks?: Partial<Record<string, string>>;
+  /** Продавец задал часы работы сам: только тогда их можно называть покупателю. */
+  hoursSet?: boolean;
   /** Банк ответов живых менеджеров (examples.ts): в работе только одобренные. */
   examples?: ManagerExample[];
   /** Банк примеров не прочитался: отвечаем без него, сбой виден в журнале. */
@@ -293,6 +295,7 @@ export async function loadPricelistData(
     ...(ctx.tenant.settings.consultant_pricelist?.virtual_intro
       ? { virtualIntro: pricelistHours(ctx.tenant) }
       : {}),
+    ...(ctx.tenant.settings.consultant_pricelist?.hours ? { hoursSet: true } : {}),
     ...(ctx.tenant.settings.consultant_pricelist?.playbooks
       ? { playbooks: ctx.tenant.settings.consultant_pricelist.playbooks }
       : {}),
@@ -397,6 +400,9 @@ function humanAskedDecision(data: PricelistData, input: PricelistInput): Priceli
   const profile = input.state.profile ?? input.state.v2_profile;
   const now = input.now ?? new Date();
   // Уже передан в этом же разговоре — новой передачи и второго уведомления нет.
+  // Часы называем, только если их задал продавец (или включён виртуальный консультант):
+  // часы по умолчанию — не обещание магазина.
+  const shopHours = data.virtualIntro ?? (data.hoursSet ? data.hours : undefined);
   const handedAt = Date.parse(input.state.handoff_at ?? "");
   if (
     input.state.stage === "with_manager" &&
@@ -435,11 +441,13 @@ function humanAskedDecision(data: PricelistData, input: PricelistInput): Priceli
     rateMissing: false,
     priceBlocked: false,
     // Часы — у каждого магазина: ночью покупатель не ждёт «скоро свяжется».
-    humanAsked: {
-      hours: data.virtualIntro ?? data.hours,
-      offHours: isOffHours(now, data.virtualIntro ?? data.hours, data.timezone),
-      virtual: Boolean(data.virtualIntro),
-    },
+    humanAsked: shopHours
+      ? {
+          hours: shopHours,
+          offHours: isOffHours(now, shopHours, data.timezone),
+          virtual: Boolean(data.virtualIntro),
+        }
+      : {},
   };
 }
 
@@ -686,10 +694,13 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   // Размер, цвет и город из слов покупателя — в пустые поля профиля
   // (conversation.ts): модель не всегда вызывала remember_customer и потом
   // переспрашивала.
-  const knownProfile = withFacts(
-    place ? mergeProfile(savedProfile, place) : savedProfile,
-    factsFrom(text),
-  );
+  // «Я из России» без города — сохранённый город другой страны («вы в Алматы?») убираем.
+  const placed = place
+    ? place.city
+      ? mergeProfile(savedProfile, place)
+      : { ...mergeProfile(savedProfile, place), city: undefined }
+    : savedProfile;
+  const knownProfile = withFacts(placed, factsFrom(text));
   const prevStage = isSaleStage(state.stage) ? state.stage : undefined;
 
   // Всё, что известно к этому сообщению, — пометками перед словами покупателя.
@@ -1056,6 +1067,8 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
       ...(lastIds ? { last_product_ids: lastIds } : {}),
       ...(story.hitsOffered ? { story_hits_at: (input.now ?? new Date()).toISOString() } : {}),
       stage: nextStage(prevStage, plan, { handoff: Boolean(finalHandoff), reply: tengeText }),
+      // Передача от модели — та же отметка, что у прямой: повтор «консультант» не задвоит.
+      ...(finalHandoff ? { handoff_at: (input.now ?? new Date()).toISOString() } : {}),
     },
     stopped,
     rateMissing,
