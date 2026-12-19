@@ -1,15 +1,15 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ru as WindowDict } from "@/app/i18n/admin/assistant-window";
 import type { Locale } from "@/core/i18n/locale";
 import type { ConfirmKind } from "@/core/assistant/agent/policy";
 
 /**
- * ИИ-окно (Яков 19.12): при входе продавец в админку, оператор в пульт
- * попадают в окно помощника. Само открывается один раз за вход, если сервер
- * говорит autoOpen (магазину — только при ИИ-балансе; без него — кнопка в
- * углу, ИИ не навязываем). Разговор хранится в этой вкладке (sessionStorage)
- * и уходит помощнику последними репликами.
+ * ИИ-помощник (Яков 19.12): своя страница и первый пункт меню; при входе
+ * продавец в админку, оператор в пульт попадают на неё (useAssistantLanding),
+ * если сервер говорит autoOpen (магазину — только при ИИ-балансе; без него —
+ * обычный «Обзор», ИИ не навязываем). Разговор хранится в этой вкладке
+ * (sessionStorage) и уходит помощнику последними репликами.
  */
 
 export type WindowKey = keyof typeof WindowDict;
@@ -81,12 +81,11 @@ export function AssistantWindow({
   topupHref?: "/admin/ai-balance";
   footer?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [off, setOff] = useState(false);
-  // Пока не знаем, открывать ли окно само, не рисуем ничего: без мигания кнопки.
+  // Пока не знаем, включён ли помощник, поле ввода не показываем: без мигания.
   const [ready, setReady] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
@@ -99,10 +98,6 @@ export function AssistantWindow({
       .then((s) => {
         if (!alive) return;
         setOff(!s.available);
-        if (s.autoOpen && !sessionStorage.getItem(SEEN(botId))) {
-          sessionStorage.setItem(SEEN(botId), "1");
-          setOpen(true);
-        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -123,7 +118,7 @@ export function AssistantWindow({
     end.current?.scrollIntoView({ block: "end" });
   }, [msgs, botId, enabled]);
 
-  if (!enabled || !ready) return null;
+  if (!enabled) return null;
 
   const send = async () => {
     const said = text.trim();
@@ -209,24 +204,10 @@ export function AssistantWindow({
     }
   };
 
-  if (!open)
-    return (
-      <button
-        type="button"
-        aria-label={t("aiWindow.open")}
-        title={t("aiWindow.open")}
-        className="fixed bottom-36 right-4 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-lg text-accent-fg shadow-lg md:bottom-20"
-        onClick={() => setOpen(true)}
-      >
-        ✨
-      </button>
-    );
-
   return (
     <section
-      role="dialog"
       aria-label={t("aiWindow.title")}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[85vh] flex-col border-t border-line bg-surface shadow-2xl md:inset-x-auto md:bottom-4 md:right-4 md:h-[70vh] md:w-[420px] md:rounded-xl md:border"
+      className="mx-auto flex h-[calc(100dvh-9rem)] max-w-3xl flex-col rounded-xl border border-line bg-surface md:h-[calc(100dvh-5rem)]"
     >
       <header className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="font-semibold">✨ {t("aiWindow.title")}</h2>
@@ -239,13 +220,10 @@ export function AssistantWindow({
           >
             {t("aiWindow.clear")}
           </button>
-          <button type="button" className="btn-ghost text-xs" onClick={() => setOpen(false)}>
-            {t("aiWindow.close")}
-          </button>
         </div>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm">
-        <p className="text-muted">{off ? t("aiWindow.off") : t("aiWindow.hello")}</p>
+        {ready && <p className="text-muted">{off ? t("aiWindow.off") : t("aiWindow.hello")}</p>}
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "text-right" : ""}>
             {m.text && (
@@ -328,7 +306,7 @@ export function AssistantWindow({
             }
           }}
         />
-        <button type="submit" className="btn" disabled={busy || !text.trim() || off}>
+        <button type="submit" className="btn" disabled={busy || !text.trim() || off || !ready}>
           {t("aiWindow.send")}
         </button>
       </form>
@@ -338,4 +316,31 @@ export function AssistantWindow({
       </div>
     </section>
   );
+}
+
+/**
+ * Вход на помощника: первый заход на главную панели в этой вкладке ведёт на
+ * страницу помощника, если сервер говорит autoOpen. Дальше «Обзор» открывается
+ * как обычно — один раз за вход, не на каждый клик по «Обзору».
+ */
+export function useAssistantLanding(
+  key: string,
+  enabled: boolean,
+  state: () => Promise<{ autoOpen: boolean }>,
+  to: "/admin/assistant" | "/operator/assistant",
+) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!enabled || sessionStorage.getItem(SEEN(key))) return;
+    sessionStorage.setItem(SEEN(key), "1");
+    let alive = true;
+    state()
+      .then((s) => {
+        if (alive && s.autoOpen) void navigate({ to, replace: true });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [key, enabled]);
 }

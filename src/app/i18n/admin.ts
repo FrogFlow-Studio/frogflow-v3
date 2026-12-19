@@ -106,6 +106,7 @@ import * as commission from "./admin/commission";
 
 const baseRu = {
   // навигация и оболочка
+  "nav.assistant": "✨ ИИ-помощник",
   "nav.overview": "Обзор",
   "nav.orders": "Заказы",
   "nav.analytics": "Аналитика",
@@ -595,6 +596,7 @@ export type AdminKey = keyof typeof ru;
 type Dict = Partial<Record<AdminKey, string>>;
 
 const baseKk: Dict = {
+  "nav.assistant": "✨ ЖИ-көмекші",
   "nav.overview": "Шолу",
   "nav.orders": "Тапсырыстар",
   "nav.analytics": "Аналитика",
@@ -973,6 +975,7 @@ const baseKk: Dict = {
 };
 
 const baseEn: Dict = {
+  "nav.assistant": "✨ AI assistant",
   "nav.overview": "Overview",
   "nav.orders": "Orders",
   "nav.analytics": "Analytics",
@@ -1351,6 +1354,7 @@ const baseEn: Dict = {
 };
 
 const baseUz: Dict = {
+  "nav.assistant": "✨ SI-yordamchi",
   "nav.overview": "Umumiy",
   "nav.orders": "Buyurtmalar",
   "nav.analytics": "Tahlil",

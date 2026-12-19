@@ -1,4 +1,5 @@
 import { FirstWeekCard } from "@/app/admin/first-week-card";
+import { useShopAssistantLanding } from "@/app/admin/assistant-window";
 import { TrialOrder } from "@/app/admin/trial-order";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -79,6 +80,8 @@ export const Route = createFileRoute("/admin/_authed/")({
 
 function Dashboard() {
   const d = Route.useLoaderData();
+  const { shop } = Route.useRouteContext();
+  useShopAssistantLanding(shop.botId, shop.role !== "accountant");
   return d.kind === "print3d" ? <Print3dOverview studio={d.studio} /> : <ShopDashboard d={d} />;
 }
 

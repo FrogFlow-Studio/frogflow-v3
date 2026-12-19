@@ -3,11 +3,11 @@ import * as F from "./fixtures.ts";
 import { watch } from "./helpers.ts";
 
 /**
- * ИИ-окно магазина (Яков 19.12): у магазина с ИИ-балансом окно открывается само
- * при входе; помощник вызывает функции админки под сессией продавца, а удаление
+ * ИИ-помощник магазина (Яков 19.12): у магазина с ИИ-балансом вход ведёт на
+ * страницу помощника, он же первый пункт меню; помощник вызывает функции админки под сессией продавца, а удаление
  * выполняется только после «Да»; запись можно отменить кнопкой «↩ Отменить».
  */
-test("ИИ-окно: открывается при входе, читает и удаляет после «Да»", async ({
+test("ИИ-помощник: страница входа, читает, отменяет и удаляет после «Да»", async ({
   page,
   request,
 }, info) => {
@@ -17,9 +17,9 @@ test("ИИ-окно: открывается при входе, читает и �
   await page.locator('input[name="username"]').fill(F.AIWIN_SELLER_LOGIN);
   await page.locator('input[name="password"]').fill(F.AIWIN_SELLER_PASSWORD);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-
-  const win = page.getByRole("dialog", { name: "ИИ-помощник магазина", exact: true });
+  // Магазин с ИИ-балансом попадает при входе на страницу помощника.
+  await expect(page).toHaveURL(/\/admin\/assistant$/);
+  const win = page.getByRole("region", { name: "ИИ-помощник магазина", exact: true });
   await expect(win).toBeVisible();
   const box = win.getByPlaceholder("Например: покажи вчерашние заказы", { exact: true });
 
@@ -57,25 +57,30 @@ test("ИИ-окно: открывается при входе, читает и �
   await expect(win.getByText("Готово.", { exact: true })).toBeVisible();
   expect(await promos()).toHaveLength(0);
 
-  // Закрытое окно второй раз за вход само не открывается.
-  await win.getByRole("button", { name: "Закрыть", exact: true }).click();
-  await page.reload();
-  await expect(win).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "ИИ-помощник", exact: true })).toBeVisible();
+  // «Обзор» второй раз за вход на помощника не уводит; помощник — первый пункт меню.
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin$/);
+  // На телефоне боковое меню за «Ещё» — там пункт тот же (AdminNavLinks).
+  if (info.project.name === "desktop")
+    await page.getByRole("link", { name: "✨ ИИ-помощник", exact: true }).click();
+  else await page.goto("/admin/assistant");
+  await expect(page).toHaveURL(/\/admin\/assistant$/);
+  await expect(win.getByText("Выключил промокод.", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-/** ИИ-окно пульта: открывается кнопкой, помощник читает карточку клиента функцией пульта. */
-test("ИИ-окно пульта: помощник читает карточку клиента", async ({ page }) => {
+/** ИИ-помощник пульта: открывается пунктом меню, помощник читает карточку клиента функцией пульта. */
+test("ИИ-помощник пульта: помощник читает карточку клиента", async ({ page }) => {
   const errors = await watch(page);
   await page.goto("/operator/login");
   await page.locator('input[name="username"]').fill(F.OPERATOR_LOGIN);
   await page.locator('input[name="password"]').fill(F.OPERATOR_PASSWORD);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/operator$/);
-  // В сиде «открывать при входе» выключено (seed/operator.ts) — открываем кнопкой.
-  await page.getByRole("button", { name: "ИИ-помощник", exact: true }).click();
-  const win = page.getByRole("dialog", { name: "ИИ-помощник оператора", exact: true });
+  // В сиде «открывать при входе» выключено (seed/operator.ts) — открываем пунктом меню.
+  await page.getByRole("link", { name: "✨ ИИ-помощник", exact: true }).click();
+  await expect(page).toHaveURL(/\/operator\/assistant$/);
+  const win = page.getByRole("region", { name: "ИИ-помощник оператора", exact: true });
   await expect(win.getByText(/^Сегодня \$\d+\.\d\d из \$5\./)).toBeVisible();
   await win
     .getByPlaceholder("Например: у кого кончается подписка на этой неделе", { exact: true })

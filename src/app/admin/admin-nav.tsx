@@ -53,7 +53,7 @@ function ItemLink({
 const PINNED = ["/admin/orders", "/admin/chat"];
 
 /**
- * Меню: «Обзор» и закреплённые пункты сверху (`nav.pinned`, у магазина — «Заказы»/«Входящие»), ниже группы-аккордеон.
+ * Меню: «ИИ-помощник», «Обзор» и закреплённые пункты сверху (`nav.pinned`, у магазина — «Заказы»/«Входящие»), ниже группы-аккордеон.
  * Раскрыта одна группа — с текущей страницей, остальные свёрнуты до заголовка.
  */
 export function AdminNavLinks({
@@ -83,6 +83,14 @@ export function AdminNavLinks({
   }, [activeGroup]);
   return (
     <div className="space-y-1">
+      {nav.assistant && (
+        <ItemLink
+          item={nav.assistant}
+          t={t}
+          active={isActive(nav.assistant)}
+          onNavigate={onNavigate}
+        />
+      )}
       <ItemLink item={nav.overview} t={t} active={isActive(nav.overview)} onNavigate={onNavigate} />
       {pinned.map((item) => (
         <ItemLink key={item.to} item={item} t={t} active={isActive(item)} onNavigate={onNavigate} />

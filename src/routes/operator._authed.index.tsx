@@ -1,3 +1,4 @@
+import { useOperatorAssistantLanding } from "@/app/operator/assistant-window";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { listClientsFn } from "@/app/operator/clients.functions";
 import { isPaymentSoon, isProblem, lastError } from "@/app/operator/client-health";
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/operator/_authed/")({
 });
 
 function OperatorOverview() {
+  useOperatorAssistantLanding();
   const { clients, inbox } = Route.useLoaderData();
   const { pendingRequests } = Route.useRouteContext();
   const problems = clients.filter(isProblem);

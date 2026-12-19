@@ -2680,7 +2680,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "GET",
   "doc": "Доступен ли помощник и открывать ли окно само (только при ИИ-балансе).",
-  "hint": "Страница: /admin. Зовёт app/admin/shop-assistant.server (shopAssistantState)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (shopAssistantState)",
   "input": ""
  },
  {
@@ -2688,7 +2688,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "Реплика продавца помощнику: ответ, сделанные вызовы и, если нужно, предложение под «Да».",
-  "hint": "Страница: /admin. Зовёт app/admin/shop-assistant.server (askShopAssistant)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (askShopAssistant)",
   "input": "z .object({ text: z.string().trim().min(1).max(4000), history: history.default([]), lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).default(\"ru\"), }); где history = z .array(z.object({ role: z.enum([\"user\", \"assistant\"]), text: z.string().max(8000) })) .max(40)"
  },
  {
@@ -2696,7 +2696,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "Ответ на предложение помощника: «Да» выполняет его один раз, «Нет» снимает.",
-  "hint": "Страница: /admin. Зовёт app/admin/shop-assistant.server (answerShopProposal)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (answerShopProposal)",
   "input": "z.object({ id: z.string().min(1).max(120), yes: z.boolean() })"
  },
  {
@@ -2704,7 +2704,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "«Отменить» под ответом помощника: вернуть как было то, что он сделал (7 дней).",
-  "hint": "Страница: /admin. Зовёт app/admin/shop-assistant.server (undoShopAction)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (undoShopAction)",
   "input": "z.object({ id: z.string().min(1).max(120) })"
  },
  {
@@ -4259,7 +4259,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "file": "operator/operator-assistant.functions",
   "method": "GET",
   "doc": "Доступен ли помощник, расход за сегодня и предел в день.",
-  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (operatorAssistantState)",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (operatorAssistantState)",
   "input": ""
  },
  {
@@ -4267,7 +4267,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "file": "operator/operator-assistant.functions",
   "method": "POST",
   "doc": "Реплика оператора помощнику.",
-  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (askOperatorAssistant)",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (askOperatorAssistant)",
   "input": "z .object({ text: z.string().trim().min(1).max(4000), history: z .array(z.object({ role: z.enum([\"user\", \"assistant\"]), text: z.string().max(8000) })) .max(40) .default([]), lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).default(\"ru\"), })"
  },
  {
@@ -4275,7 +4275,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "file": "operator/operator-assistant.functions",
   "method": "POST",
   "doc": "«Да»/«Нет» под предложением помощника оператора.",
-  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (answerOperatorProposal)",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (answerOperatorProposal)",
   "input": "z.object({ id: z.string().min(1).max(120), yes: z.boolean() })"
  },
  {
@@ -4283,7 +4283,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "file": "operator/operator-assistant.functions",
   "method": "POST",
   "doc": "Предел расхода помощника оператора в день, $ (только руками оператора, не помощником).",
-  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (setOperatorLimitUsd)",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (setOperatorLimitUsd)",
   "input": "z.object({ usd: z.number().positive().max(200) })"
  },
  {
@@ -4291,7 +4291,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "file": "operator/operator-assistant.functions",
   "method": "POST",
   "doc": "Открывать ли окно помощника само при входе в пульт.",
-  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (setOperatorAutoOpen)",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (setOperatorAutoOpen)",
   "input": "z.object({ on: z.boolean() })"
  },
  {
@@ -4299,7 +4299,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "file": "operator/operator-assistant.functions",
   "method": "POST",
   "doc": "«Отменить» под ответом помощника оператора (7 дней, один раз).",
-  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (undoOperatorAction)",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (undoOperatorAction)",
   "input": "z.object({ id: z.string().min(1).max(120) })"
  },
  {
