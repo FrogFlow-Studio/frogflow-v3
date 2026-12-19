@@ -957,8 +957,44 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
       stop_sequence: null,
       usage: { input_tokens: 3000, output_tokens: 60 },
     });
+  // Какой инструмент звали прошлым ходом: после списка промокодов — показать таблицу (show).
+  const prev = messages.at(-2);
+  const prevTool = Array.isArray(prev?.content)
+    ? (prev.content as { type: string; name?: string }[]).find((b) => b.type === "tool_use")?.name
+    : undefined;
+  const allResults = messages
+    .flatMap((m) =>
+      Array.isArray(m.content) ? (m.content as { type: string; content?: string }[]) : [],
+    )
+    .filter((b) => b.type === "tool_result")
+    .map((b) => b.content ?? "")
+    .join("\n");
+  if (result !== undefined && prevTool === "call_function" && asked.endsWith(AIWIN_ASK_LIST)) {
+    const found = [...result.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]!);
+    return reply(
+      [
+        {
+          type: "tool_use",
+          id: `toolu_e2e_${db.anthropic.length}`,
+          name: "show",
+          input: {
+            blocks: [
+              {
+                type: "table",
+                title: "Промокоды",
+                columns: ["Код", "Действует"],
+                rows: found.map((c) => [c, "да"]),
+              },
+              { type: "link", label: "Скидки", href: "/admin/discounts" },
+            ],
+          },
+        },
+      ],
+      "tool_use",
+    );
+  }
   if (result !== undefined) {
-    const codes = [...result.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]).join(", ");
+    const codes = [...allResults.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]).join(", ");
     const said = result.includes("needs_yes")
       ? "Удалю промокод — нажмите «Да»."
       : (asked.split("\n").at(-1) ?? "").startsWith(AIWIN_ASK_OFF)

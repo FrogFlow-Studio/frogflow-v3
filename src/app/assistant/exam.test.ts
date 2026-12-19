@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXAM_CASES } from "@/core/assistant/agent/exam-cases";
 import { confirmKind, isClosed } from "@/core/assistant/agent/policy";
+import { RECIPES } from "@/core/assistant/agent/recipes";
 import { catalogMemo } from "@/core/assistant/agent/run";
 import { ADMIN_CATALOG } from "./catalog.gen";
 
@@ -44,5 +45,9 @@ describe("экзамен помощника магазина: покрытие",
     expect(line).toContain("Правка товара по частям");
     expect(line).toContain("stockQuantity");
     expect(line).not.toContain("Зовёт ");
+  });
+
+  it("каждый рецепт отката — у записи из каталога магазина", () => {
+    for (const name of Object.keys(RECIPES)) expect(byName.get(name)?.method, name).toBe("POST");
   });
 });
