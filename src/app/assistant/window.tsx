@@ -8,8 +8,8 @@ import type { ConfirmKind } from "@/core/assistant/agent/policy";
  * ИИ-помощник (Яков 19.12): своя страница и первый пункт меню; при входе
  * продавец в админку, оператор в пульт попадают на неё (useAssistantLanding),
  * если сервер говорит autoOpen (магазину — только при ИИ-балансе; без него —
- * обычный «Обзор», ИИ не навязываем). Разговор хранится в этой вкладке
- * (sessionStorage) и уходит помощнику последними репликами.
+ * обычный «Обзор», ИИ не навязываем). Разговор хранится в браузере
+ * (localStorage) и уходит помощнику последними репликами.
  */
 
 export type WindowKey = keyof typeof WindowDict;
@@ -50,17 +50,57 @@ type Msg = {
   note?: "error";
 };
 
+/** Карточка «Сейчас в магазине»: число, подпись и просьба, которую она отправит. */
+export type NowCard = { key: string; n: number; label: string; cta: string; ask: string };
+export type RecentItem = { id: string; label: string; at: string };
+
+/** Стартовый экран до первой просьбы (макет 19.12): приветствие, сводка, подсказки, недавнее. */
+export type WindowHome = {
+  /** Вторая строка заголовка: «Что сделать в магазине «…»?». */
+  question: string;
+  /** null — сводки у этого помощника нет (пульт); [] — всё спокойно. */
+  now: NowCard[] | null;
+  ideas: string[];
+  recent: RecentItem[];
+};
+
+// Разговор живёт в браузере (не только во вкладке): после обновления страницы
+// и в новой вкладке продолжается с того же места. Последние 40 реплик.
 const KEY = (botId: string) => `ai-window:${botId}`;
 const SEEN = (botId: string) => `ai-window-seen:${botId}`;
+const KEEP = 40;
 
 function load(botId: string): Msg[] {
   try {
-    const raw = sessionStorage.getItem(KEY(botId));
+    const raw = localStorage.getItem(KEY(botId)) ?? sessionStorage.getItem(KEY(botId));
     return raw ? (JSON.parse(raw) as Msg[]) : [];
   } catch {
     return [];
   }
 }
+
+function greetingKey(hour: number): WindowKey {
+  if (hour >= 5 && hour < 12) return "aiWindow.morning";
+  if (hour >= 12 && hour < 18) return "aiWindow.day";
+  if (hour >= 18 && hour < 23) return "aiWindow.evening";
+  return "aiWindow.night";
+}
+
+const ArrowIcon = () => (
+  <svg
+    aria-hidden="true"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
 
 export function AssistantWindow({
   t,
@@ -68,6 +108,8 @@ export function AssistantWindow({
   locale,
   enabled,
   api,
+  home,
+  onChanged,
   topupHref,
   footer,
 }: {
@@ -77,6 +119,10 @@ export function AssistantWindow({
   locale: Locale;
   enabled: boolean;
   api: WindowApi;
+  /** Стартовый экран; пока не загружен — только приветствие и строка ввода. */
+  home: WindowHome | null;
+  /** После действия помощника или отмены: обновить сводку и «Недавно». */
+  onChanged?: () => void;
   /** Куда вести при пустом балансе (магазин — «ИИ-баланс»). */
   topupHref?: "/admin/ai-balance";
   footer?: ReactNode;
@@ -85,13 +131,16 @@ export function AssistantWindow({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [off, setOff] = useState(false);
-  // Пока не знаем, включён ли помощник, поле ввода не показываем: без мигания.
+  // Пока не знаем, включён ли помощник, отправку не даём: без мигания.
   const [ready, setReady] = useState(false);
+  const [hour, setHour] = useState<number | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!enabled) return;
     setMsgs(load(botId));
+    setHour(new Date().getHours());
     let alive = true;
     api
       .state()
@@ -111,25 +160,27 @@ export function AssistantWindow({
   useEffect(() => {
     if (!enabled) return;
     try {
-      sessionStorage.setItem(KEY(botId), JSON.stringify(msgs.slice(-40)));
+      if (msgs.length) localStorage.setItem(KEY(botId), JSON.stringify(msgs.slice(-KEEP)));
+      else localStorage.removeItem(KEY(botId));
+      sessionStorage.removeItem(KEY(botId));
     } catch {
-      /* полная память вкладки — разговор просто не сохранится */
+      /* память браузера полна или закрыта — разговор просто не сохранится */
     }
-    end.current?.scrollIntoView({ block: "end" });
+    if (msgs.length) end.current?.scrollIntoView({ block: "end" });
   }, [msgs, botId, enabled]);
 
   if (!enabled) return null;
 
-  const send = async () => {
-    const said = text.trim();
-    if (!said || busy) return;
+  const send = async (said0?: string) => {
+    const said = (said0 ?? text).trim();
+    if (!said || busy || off || !ready) return;
     const history = msgs
       .filter((m) => !m.note)
       .map((m) => ({ role: m.role, text: m.text }))
       .filter((m) => m.text)
       .slice(-20);
     setMsgs((m) => [...m, { role: "user", text: said }]);
-    setText("");
+    if (said0 === undefined) setText("");
     setBusy(true);
     try {
       const r = await api.ask({ text: said, history, lang: locale });
@@ -153,6 +204,7 @@ export function AssistantWindow({
               note: "error",
             };
       setMsgs((m) => [...m, add]);
+      if (r.kind === "reply") onChanged?.();
     } catch {
       setMsgs((m) => [...m, { role: "assistant", text: t("aiWindow.failed"), note: "error" }]);
     } finally {
@@ -176,6 +228,7 @@ export function AssistantWindow({
             ? t("aiWindow.expired")
             : t("aiWindow.refused", { reason: r.reason });
       setMsgs((m) => [...m, { role: "assistant", text: said }]);
+      if (r.ok) onChanged?.();
     } catch {
       setMsgs((m) => [...m, { role: "assistant", text: t("aiWindow.failed"), note: "error" }]);
     } finally {
@@ -183,12 +236,14 @@ export function AssistantWindow({
     }
   };
 
-  const undo = async (i: number, id: string) => {
+  /** Отмена из ответа (i — номер реплики) или из «Недавно» (i = null). */
+  const undo = async (i: number | null, id: string) => {
     if (busy) return;
     setBusy(true);
-    setMsgs((m) =>
-      m.map((x, k) => (k === i ? { ...x, undo: x.undo?.filter((u) => u.id !== id) } : x)),
-    );
+    if (i !== null)
+      setMsgs((m) =>
+        m.map((x, k) => (k === i ? { ...x, undo: x.undo?.filter((u) => u.id !== id) } : x)),
+      );
     try {
       const r = await api.undo({ id });
       const said = r.ok
@@ -196,7 +251,8 @@ export function AssistantWindow({
         : r.reason === "expired" || r.reason === "gone" || r.reason === "foreign"
           ? t("aiWindow.expired")
           : t("aiWindow.refused", { reason: r.reason });
-      setMsgs((m) => [...m, { role: "assistant", text: said }]);
+      setMsgs((m) => [...m, { role: "assistant", text: said, ...(r.ok ? {} : { note: "error" }) }]);
+      onChanged?.();
     } catch {
       setMsgs((m) => [...m, { role: "assistant", text: t("aiWindow.failed"), note: "error" }]);
     } finally {
@@ -204,116 +260,262 @@ export function AssistantWindow({
     }
   };
 
-  return (
-    <section
-      aria-label={t("aiWindow.title")}
-      className="mx-auto flex h-[calc(100dvh-9rem)] max-w-3xl flex-col rounded-xl border border-line bg-surface md:h-[calc(100dvh-5rem)]"
+  const fill = (idea: string) => {
+    setText(idea);
+    requestAnimationFrame(() => {
+      const el = input.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(idea.length, idea.length);
+    });
+  };
+
+  const until = (at: string) =>
+    new Date(Date.parse(at) + 7 * 24 * 3600_000).toLocaleDateString(locale, {
+      day: "numeric",
+      month: "long",
+    });
+
+  const talking = msgs.length > 0;
+  const canSend = ready && !off && !busy && Boolean(text.trim());
+
+  const composer = (
+    <form
+      className="flex items-end gap-4 border-b-2 border-line pb-3 focus-within:border-accent"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
     >
-      <header className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="font-semibold">✨ {t("aiWindow.title")}</h2>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            className="btn-ghost text-xs"
-            onClick={() => setMsgs([])}
-            disabled={busy || !msgs.length}
-          >
-            {t("aiWindow.clear")}
-          </button>
-        </div>
-      </header>
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm">
-        {ready && <p className="text-muted">{off ? t("aiWindow.off") : t("aiWindow.hello")}</p>}
-        {msgs.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "text-right" : ""}>
-            {m.text && (
-              <div
-                className={`inline-block max-w-[90%] whitespace-pre-wrap rounded-lg px-3 py-2 text-left ${
-                  m.role === "user"
-                    ? "bg-accent text-accent-fg"
-                    : m.note
-                      ? "border border-danger"
-                      : "border border-line"
-                }`}
-              >
-                {m.text}
-              </div>
-            )}
-            {m.yes && (
-              <div className="mt-2 rounded-lg border border-line p-3 text-left">
-                <p className="text-xs font-semibold">{t(`aiWindow.kind.${m.yes.kind}`)}</p>
-                <p className="mt-1 break-words text-xs text-muted">{m.yes.summary}</p>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={busy}
-                    onClick={() => void answer(i, true)}
-                  >
-                    {t("aiWindow.yes")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    disabled={busy}
-                    onClick={() => void answer(i, false)}
-                  >
-                    {t("aiWindow.no")}
-                  </button>
-                </div>
-              </div>
-            )}
-            {m.undo?.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                className="btn-ghost mt-1 block text-xs"
-                title={u.label}
-                disabled={busy}
-                onClick={() => void undo(i, u.id)}
-              >
-                ↩ {t("aiWindow.undo")}
-              </button>
-            ))}
-            {m.note && m.text === t("aiWindow.short") && topupHref && (
-              <Link to={topupHref} className="mt-1 block text-xs underline">
-                {t("aiWindow.topup")}
-              </Link>
-            )}
-          </div>
-        ))}
-        {busy && <p className="text-muted">{t("aiWindow.thinking")}</p>}
-        <div ref={end} />
-      </div>
-      <form
-        className="flex gap-2 border-t border-line p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
+      <label htmlFor={`ai-ask-${botId}`} className="sr-only">
+        {t("aiWindow.title")}
+      </label>
+      <textarea
+        id={`ai-ask-${botId}`}
+        ref={input}
+        className={`min-h-[44px] flex-1 resize-none bg-transparent font-medium text-fg outline-none placeholder:text-muted ${
+          talking ? "text-lg" : "text-xl md:text-2xl"
+        }`}
+        rows={talking ? 1 : 2}
+        value={text}
+        maxLength={4000}
+        placeholder={t(talking ? "aiWindow.next" : "aiWindow.placeholder")}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            void send();
+          }
         }}
+      />
+      <button
+        type="submit"
+        aria-label={t("aiWindow.send")}
+        className="grid size-12 flex-none place-items-center rounded-full bg-accent text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-40"
+        disabled={!canSend}
       >
-        <textarea
-          className="input min-h-[44px] flex-1 resize-none"
-          rows={2}
-          value={text}
-          maxLength={4000}
-          placeholder={t("aiWindow.placeholder")}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <button type="submit" className="btn" disabled={busy || !text.trim() || off || !ready}>
-          {t("aiWindow.send")}
-        </button>
-      </form>
-      <div className="px-3 pb-2 text-[11px] text-muted">
-        {t("aiWindow.cost")}
-        {footer}
-      </div>
+        <ArrowIcon />
+      </button>
+    </form>
+  );
+
+  return (
+    <section aria-label={t("aiWindow.title")} className="mx-auto w-full max-w-4xl px-1 pb-10">
+      {!talking ? (
+        <div className="flex flex-col gap-12 pt-6 md:pt-14">
+          <div className="flex flex-col gap-6">
+            <h1 className="font-display text-3xl leading-tight font-semibold md:text-5xl">
+              {hour === null ? "" : t(greetingKey(hour))}
+              {home && (
+                <>
+                  <br />
+                  <span className="text-muted">{home.question}</span>
+                </>
+              )}
+            </h1>
+            {composer}
+            <p className="-mt-3 text-xs text-muted">
+              {ready && off ? t("aiWindow.off") : t("aiWindow.hint")}
+            </p>
+          </div>
+
+          {home?.now && (
+            <section aria-labelledby={`ai-now-${botId}`} className="flex flex-col gap-3">
+              <h2 id={`ai-now-${botId}`} className="text-lg font-semibold">
+                {t("aiWindow.nowTitle")}
+              </h2>
+              {home.now.length ? (
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+                  {home.now.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      disabled={busy || off || !ready}
+                      onClick={() => void send(c.ask)}
+                      className="flex flex-col items-start gap-1 rounded-lg bg-surface-2 p-4 text-left text-fg transition-colors hover:bg-surface disabled:opacity-60"
+                    >
+                      <span className="font-display text-4xl leading-none font-semibold">
+                        {c.n}
+                      </span>
+                      <span className="text-sm">{c.label}</span>
+                      <span className="text-sm font-medium text-accent">{c.cta} →</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">{t("aiWindow.calm")}</p>
+              )}
+            </section>
+          )}
+
+          {home && home.ideas.length > 0 && (
+            <section aria-labelledby={`ai-ideas-${botId}`} className="flex flex-col gap-3">
+              <h2 id={`ai-ideas-${botId}`} className="text-lg font-semibold">
+                {t("aiWindow.ideasTitle")}
+              </h2>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-2">
+                {home.ideas.map((idea) => (
+                  <button
+                    key={idea}
+                    type="button"
+                    onClick={() => fill(idea)}
+                    className="min-h-14 rounded-lg border border-line px-4 py-3 text-left text-sm text-fg transition-colors hover:bg-surface-2"
+                  >
+                    {idea.trim()}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {home && home.recent.length > 0 && (
+            <section aria-labelledby={`ai-recent-${botId}`} className="flex flex-col">
+              <h2 id={`ai-recent-${botId}`} className="mb-2 text-lg font-semibold">
+                {t("aiWindow.recentTitle")}
+              </h2>
+              <ul>
+                {home.recent.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-3"
+                  >
+                    <span className="min-w-0 break-words">{r.label}</span>
+                    <span className="flex items-center gap-3 text-sm text-muted">
+                      {t("aiWindow.recentUntil", { date: until(r.at) })}
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        disabled={busy}
+                        onClick={() => void undo(null, r.id)}
+                      >
+                        ↩ {t("aiWindow.undo")}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <p className="text-xs text-muted">
+            {t("aiWindow.rights")} {t("aiWindow.cost")}
+          </p>
+          {footer}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-10 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="font-display text-2xl font-semibold">{t("aiWindow.title")}</h1>
+            <button
+              type="button"
+              className="btn-secondary rounded-full"
+              onClick={() => setMsgs([])}
+              disabled={busy}
+            >
+              {t("aiWindow.clear")}
+            </button>
+          </div>
+          <ol className="flex flex-col gap-6">
+            {msgs.map((m, i) => (
+              <li key={i} className="flex flex-col gap-3">
+                {m.role === "user" ? (
+                  <p className="text-xl leading-snug font-medium break-words whitespace-pre-wrap md:text-2xl">
+                    {m.text}
+                  </p>
+                ) : (
+                  m.text && (
+                    <div
+                      className={`rounded-lg px-5 py-4 break-words whitespace-pre-wrap ${
+                        m.note ? "border border-danger" : "bg-surface-2"
+                      }`}
+                    >
+                      {m.text}
+                    </div>
+                  )
+                )}
+                {m.yes && (
+                  <div
+                    role="group"
+                    aria-label={t(`aiWindow.kind.${m.yes.kind}`)}
+                    className="flex flex-col gap-3 rounded-lg border border-accent p-5"
+                  >
+                    <p className="font-semibold">{t(`aiWindow.kind.${m.yes.kind}`)}</p>
+                    <p className="text-sm break-words text-muted">{m.yes.summary}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn min-h-11 px-5"
+                        disabled={busy}
+                        onClick={() => void answer(i, true)}
+                      >
+                        {t("aiWindow.yes")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary min-h-11 px-5"
+                        disabled={busy}
+                        onClick={() => void answer(i, false)}
+                      >
+                        {t("aiWindow.no")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {m.undo && m.undo.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {m.undo.map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className="btn-secondary"
+                        title={u.label}
+                        disabled={busy}
+                        onClick={() => void undo(i, u.id)}
+                      >
+                        ↩ {t("aiWindow.undo")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {m.note && m.text === t("aiWindow.short") && topupHref && (
+                  <Link to={topupHref} className="text-sm text-accent underline">
+                    {t("aiWindow.topup")}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+          {busy && (
+            <p role="status" className="text-muted">
+              {t("aiWindow.thinking")}
+            </p>
+          )}
+          <div ref={end} />
+          {composer}
+          <p className="-mt-7 text-xs text-muted">{t("aiWindow.cost")}</p>
+          {footer}
+        </div>
+      )}
     </section>
   );
 }

@@ -147,3 +147,91 @@ export async function undoShopAction(
   const { undoDeps } = await import("@/app/assistant/undo-deps.server");
   return undoDeps(shopWho(who.ctx.tenant.id, who.username), "admin", await catalog()).run(id);
 }
+
+/**
+ * Что показать на странице помощника до первой просьбы (Яков 19.12, макет):
+ * «Сейчас в магазине» — сколько ждёт продавца, и «Недавно» — что помощник
+ * сделал и ещё можно отменить. Каждое число читается отдельно: сбой одного —
+ * null (карточки нет), а не «0», и страница всё равно открывается.
+ */
+export type ShopAssistantHome = {
+  shop: string;
+  sells: boolean;
+  now: {
+    toShip: number | null;
+    checks: number | null;
+    unread: number | null;
+    lowStock: number | null;
+    homework: number | null;
+    tickets: number | null;
+  };
+  recent: { id: string; label: string; at: string }[];
+};
+
+export async function shopAssistantHome(who: {
+  ctx: TenantContext;
+  username: string;
+}): Promise<ShopAssistantHome> {
+  const { ctx } = who;
+  const m = ctx.tenant.modules;
+  const soft =
+    <T>(what: string, f: () => Promise<T>) =>
+    async (): Promise<T | null> => {
+      try {
+        return await f();
+      } catch (e) {
+        console.error(
+          `[admin:${ctx.tenant.id}] помощник, ${what}`,
+          e instanceof Error ? e.message : e,
+        );
+        return null;
+      }
+    };
+  const sells = await soft("продаёт ли", async () =>
+    (await import("@/core/tenant/sells.server")).sellsNow(ctx),
+  )();
+  const sellsKnown = sells ?? true;
+  const counts = sellsKnown
+    ? await soft("заказы", async () => (await import("@/core/orders/admin")).orderCounts(ctx))()
+    : null;
+  const sum = (...k: string[]) => (counts ? k.reduce((s, x) => s + (counts[x] ?? 0), 0) : null);
+  const [unread, lowStock, homework, tickets, recent] = await Promise.all([
+    m.manager_chat
+      ? soft("чат", async () => (await import("@/core/chat/chat")).totalUnread(ctx))()
+      : null,
+    sellsKnown
+      ? soft(
+          "остатки",
+          async () => (await (await import("@/core/catalog/low-stock")).listLowStock(ctx)).length,
+        )()
+      : null,
+    m.courses
+      ? soft("домашние", async () =>
+          (await import("@/core/courses/homework-badge")).waitingHomeworkCount(ctx),
+        )()
+      : null,
+    m.helpdesk
+      ? soft("обращения", async () =>
+          (await import("@/core/helpdesk/tickets")).countOpenTickets(ctx),
+        )()
+      : null,
+    soft("недавно", async () =>
+      (await import("@/core/assistant/agent/undo.server")).listUndo(
+        shopWho(ctx.tenant.id, who.username),
+      ),
+    )(),
+  ]);
+  return {
+    shop: ctx.tenant.name,
+    sells: sellsKnown,
+    now: {
+      toShip: sum("accepted", "in_production", "ready"),
+      checks: sum("awaiting_confirmation"),
+      unread,
+      lowStock,
+      homework,
+      tickets,
+    },
+    recent: (recent ?? []).slice(0, 5),
+  };
+}

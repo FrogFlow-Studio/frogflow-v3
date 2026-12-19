@@ -2684,6 +2684,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": ""
  },
  {
+  "name": "shopAssistantHomeFn",
+  "file": "admin/shop-assistant.functions",
+  "method": "GET",
+  "doc": "Стартовая страница помощника: сколько ждёт продавца и что недавно сделано (можно отменить).",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (shopAssistantHome)",
+  "input": ""
+ },
+ {
   "name": "shopAssistantAskFn",
   "file": "admin/shop-assistant.functions",
   "method": "POST",
