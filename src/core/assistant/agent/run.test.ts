@@ -81,6 +81,7 @@ describe("ИИ-помощник панели", () => {
       text: "Вчера один заказ, №17.",
       pending: null,
       calls: [{ name: "ordersFn", ok: true }],
+      undo: [],
     });
     expect(d.invoke).toHaveBeenCalledWith(CATALOG[0], {});
     const found = JSON.stringify(model.requests[1]!.messages.at(-1));
@@ -178,5 +179,61 @@ describe("ИИ-помощник панели", () => {
     expect(names).not.toContain("switchShopFn");
     const sections = searchCatalog(CATALOG, "") as { sections: { section: string }[] };
     expect(sections.sections.map((s) => s.section)).toEqual(["orders", "products"]);
+  });
+
+  it("запись с рецептом отката: «как было» снято до записи, кнопка отката в ответе", async () => {
+    const order: string[] = [];
+    const model = scriptedAgentModel([
+      {
+        toolCalls: [
+          {
+            id: "1",
+            name: "call_function",
+            input: { name: "saveProductFn", data: { id: "p1", price: 5000 } },
+          },
+        ],
+      },
+      { text: "Цена 5000." },
+    ]);
+    const d = deps({
+      invoke: vi.fn(async () => {
+        order.push("invoke");
+        return { ok: true };
+      }),
+      undo: {
+        prepare: vi.fn(async () => {
+          order.push("snapshot");
+          return async () => {
+            order.push("record");
+            return { id: "u1", label: "products · saveProductFn" };
+          };
+        }),
+        list: vi.fn(async () => []),
+        run: vi.fn(async () => ({ ok: true as const })),
+      },
+    });
+    const r = await runAssistant(input(model, "цена 5000"), d);
+    expect(order).toEqual(["snapshot", "invoke", "record"]);
+    expect(r.kind === "reply" && r.undo).toEqual([{ id: "u1", label: "products · saveProductFn" }]);
+    expect(JSON.stringify(model.requests[1]!.messages.at(-1))).toContain("undo_id");
+  });
+
+  it("откат по просьбе: list_undo и undo", async () => {
+    const model = scriptedAgentModel([
+      { toolCalls: [{ id: "1", name: "list_undo", input: {} }] },
+      { toolCalls: [{ id: "2", name: "undo", input: { id: "u1" } }] },
+      { text: "Вернул как было." },
+    ]);
+    const run = vi.fn(async () => ({ ok: true as const }));
+    const d = deps({
+      undo: {
+        prepare: vi.fn(async () => null),
+        list: vi.fn(async () => [{ id: "u1", label: "x", at: "2026-12-19T10:00:00Z" }]),
+        run,
+      },
+    });
+    await runAssistant(input(model, "отмени последнее"), d);
+    expect(run).toHaveBeenCalledWith("u1");
+    expect(model.requests[0]!.tools.map((t) => t.name)).toContain("undo");
   });
 });

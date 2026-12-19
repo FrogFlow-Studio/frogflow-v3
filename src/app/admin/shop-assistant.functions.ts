@@ -51,3 +51,11 @@ export const shopAssistantYesFn = createServerFn({ method: "POST" })
     const who = await guard();
     return (await import("./shop-assistant.server")).answerShopProposal(who, data.id, data.yes);
   });
+
+/** «Отменить» под ответом помощника: вернуть как было то, что он сделал (7 дней). */
+export const shopAssistantUndoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string().min(1).max(120) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await guard();
+    return (await import("./shop-assistant.server")).undoShopAction(who, data.id);
+  });

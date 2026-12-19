@@ -9,6 +9,7 @@ import {
 import {
   operatorAssistantAskFn,
   operatorAssistantStateFn,
+  operatorAssistantUndoFn,
   operatorAssistantYesFn,
   setOperatorAssistantAutoOpenFn,
   setOperatorAssistantLimitFn,
@@ -31,6 +32,7 @@ const api: WindowApi = {
   state: () => operatorAssistantStateFn(),
   ask: (data) => operatorAssistantAskFn({ data }),
   yes: (data) => operatorAssistantYesFn({ data }),
+  undo: (data) => operatorAssistantUndoFn({ data }),
 };
 
 /** ИИ-окно пульта: открывается само при входе оператора. */

@@ -184,6 +184,11 @@ export async function askOperatorAssistant(
       propose: (entry, data, kind) =>
         propose({ who: OPERATOR_WHO, scope: "operator", name: entry.name, data, kind }),
       pay: operatorWallet(operatorLimitUsd),
+      undo: (await import("@/app/assistant/undo-deps.server")).undoDeps(
+        OPERATOR_WHO,
+        "operator",
+        await catalog(),
+      ),
     },
   );
 }
@@ -204,4 +209,12 @@ export async function answerOperatorProposal(
   } catch (e) {
     return { ok: false, reason: errorText(e) };
   }
+}
+
+/** «Отменить» под ответом помощника оператора. */
+export async function undoOperatorAction(
+  id: string,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const { undoDeps } = await import("@/app/assistant/undo-deps.server");
+  return undoDeps(OPERATOR_WHO, "operator", await catalog()).run(id);
 }

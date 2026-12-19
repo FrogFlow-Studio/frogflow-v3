@@ -20,6 +20,7 @@ type AskResult =
       kind: "reply";
       text: string;
       pending: { id: string; kind: ConfirmKind; summary: string } | null;
+      undo: { id: string; label: string }[];
     }
   | { kind: "short" }
   | { kind: "failed" }
@@ -36,6 +37,7 @@ export type WindowApi = {
     id: string;
     yes: boolean;
   }) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  undo: (data: { id: string }) => Promise<{ ok: true } | { ok: false; reason: string }>;
 };
 
 type Msg = {
@@ -43,6 +45,8 @@ type Msg = {
   text: string;
   /** Предложение под «Да» (4 случая); после ответа — снято. */
   yes?: { id: string; kind: ConfirmKind; summary: string };
+  /** Что из сделанного в этом ответе можно отменить кнопкой. */
+  undo?: { id: string; label: string }[];
   note?: "error";
 };
 
@@ -140,6 +144,7 @@ export function AssistantWindow({
               role: "assistant",
               text: r.text || (r.pending ? "" : t("aiWindow.done")),
               ...(r.pending ? { yes: r.pending } : {}),
+              ...(r.undo.length ? { undo: r.undo } : {}),
             }
           : {
               role: "assistant",
@@ -175,6 +180,27 @@ export function AssistantWindow({
           : r.reason === "expired" || r.reason === "gone" || r.reason === "foreign"
             ? t("aiWindow.expired")
             : t("aiWindow.refused", { reason: r.reason });
+      setMsgs((m) => [...m, { role: "assistant", text: said }]);
+    } catch {
+      setMsgs((m) => [...m, { role: "assistant", text: t("aiWindow.failed"), note: "error" }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undo = async (i: number, id: string) => {
+    if (busy) return;
+    setBusy(true);
+    setMsgs((m) =>
+      m.map((x, k) => (k === i ? { ...x, undo: x.undo?.filter((u) => u.id !== id) } : x)),
+    );
+    try {
+      const r = await api.undo({ id });
+      const said = r.ok
+        ? t("aiWindow.undone")
+        : r.reason === "expired" || r.reason === "gone" || r.reason === "foreign"
+          ? t("aiWindow.expired")
+          : t("aiWindow.refused", { reason: r.reason });
       setMsgs((m) => [...m, { role: "assistant", text: said }]);
     } catch {
       setMsgs((m) => [...m, { role: "assistant", text: t("aiWindow.failed"), note: "error" }]);
@@ -259,6 +285,18 @@ export function AssistantWindow({
                 </div>
               </div>
             )}
+            {m.undo?.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                className="btn-ghost mt-1 block text-xs"
+                title={u.label}
+                disabled={busy}
+                onClick={() => void undo(i, u.id)}
+              >
+                ↩ {t("aiWindow.undo")}
+              </button>
+            ))}
             {m.note && m.text === t("aiWindow.short") && topupHref && (
               <Link to={topupHref} className="mt-1 block text-xs underline">
                 {t("aiWindow.topup")}

@@ -4,6 +4,7 @@ import { AssistantWindow, type WindowApi } from "@/app/assistant/window";
 import {
   shopAssistantAskFn,
   shopAssistantStateFn,
+  shopAssistantUndoFn,
   shopAssistantYesFn,
 } from "@/app/admin/shop-assistant.functions";
 
@@ -11,6 +12,7 @@ const api: WindowApi = {
   state: () => shopAssistantStateFn(),
   ask: (data) => shopAssistantAskFn({ data }),
   yes: (data) => shopAssistantYesFn({ data }),
+  undo: (data) => shopAssistantUndoFn({ data }),
 };
 
 /** ИИ-окно магазина: свой помощник у каждого магазина, расход — с его ИИ-баланса. */

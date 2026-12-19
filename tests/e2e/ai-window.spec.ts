@@ -5,7 +5,7 @@ import { watch } from "./helpers.ts";
 /**
  * ИИ-окно магазина (Яков 19.12): у магазина с ИИ-балансом окно открывается само
  * при входе; помощник вызывает функции админки под сессией продавца, а удаление
- * выполняется только после «Да».
+ * выполняется только после «Да»; запись можно отменить кнопкой «↩ Отменить».
  */
 test("ИИ-окно: открывается при входе, читает и удаляет после «Да»", async ({
   page,
@@ -27,6 +27,22 @@ test("ИИ-окно: открывается при входе, читает и �
   await box.fill(F.AIWIN_ASK_LIST);
   await win.getByRole("button", { name: "Отправить", exact: true }).click();
   await expect(win.getByText(/^Промокоды: .+\.$/)).toContainText(mine.code);
+
+  // Запись с откатом: выключил — кнопка «↩ Отменить» возвращает как было.
+  const active = async () =>
+    (
+      (await (await request.get(`${F.STUB}/__e2e/tables/promo_codes`)).json()) as {
+        id: string;
+        is_active: boolean;
+      }[]
+    ).find((r) => r.id === mine.id)?.is_active;
+  await box.fill(F.AIWIN_ASK_OFF + mine.code);
+  await win.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect(win.getByText("Выключил промокод.", { exact: true })).toBeVisible();
+  expect(await active()).toBe(false);
+  await win.getByRole("button", { name: "↩ Отменить", exact: true }).click();
+  await expect(win.getByText("Отменено — вернул как было.", { exact: true })).toBeVisible();
+  expect(await active()).toBe(true);
 
   // Удаление — предложение под «Да»; до нажатия промокод на месте.
   await box.fill(F.AIWIN_ASK_DELETE + mine.code);

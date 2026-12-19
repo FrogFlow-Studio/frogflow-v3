@@ -2700,6 +2700,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: z.string().min(1).max(120), yes: z.boolean() })"
  },
  {
+  "name": "shopAssistantUndoFn",
+  "file": "admin/shop-assistant.functions",
+  "method": "POST",
+  "doc": "«Отменить» под ответом помощника: вернуть как было то, что он сделал (7 дней).",
+  "hint": "Страница: /admin. Зовёт app/admin/shop-assistant.server (undoShopAction)",
+  "input": "z.object({ id: z.string().min(1).max(120) })"
+ },
+ {
   "name": "adminShopFn",
   "file": "admin/shop.functions",
   "method": "GET",
@@ -4285,6 +4293,14 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "doc": "Открывать ли окно помощника само при входе в пульт.",
   "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (setOperatorAutoOpen)",
   "input": "z.object({ on: z.boolean() })"
+ },
+ {
+  "name": "operatorAssistantUndoFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "POST",
+  "doc": "«Отменить» под ответом помощника оператора (7 дней, один раз).",
+  "hint": "Страница: /operator. Зовёт app/operator/operator-assistant.server (undoOperatorAction)",
+  "input": "z.object({ id: z.string().min(1).max(120) })"
  },
  {
   "name": "operatorLogin",

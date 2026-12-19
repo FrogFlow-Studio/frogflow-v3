@@ -15,6 +15,7 @@ import { CONS_ANSWER, CONS_HANDOFF_SUMMARY, CONS_HANDOFF_WORD } from "./fixtures
 import {
   AIWIN_ASK_CLIENTS,
   AIWIN_ASK_DELETE,
+  AIWIN_ASK_OFF,
   AIWIN_ASK_LIST,
   AIWIN_SHOP_ID,
   AIWIN_SHOP_NAME,
@@ -919,7 +920,8 @@ function anthropic(db: StubDb, body: Buffer, res: ServerResponse) {
 /**
  * Подставная модель ИИ-окна (app/admin/shop-assistant): на «покажи промокоды»
  * зовёт promoCodesFn и пересказывает, что вернула функция панели; на «удали
- * промокод» зовёт deletePromoCodeFn (уйдёт в «Да»). Ответ функции модель видит
+ * промокод» зовёт deletePromoCodeFn (уйдёт в «Да»), на «выключи промокод» —
+ * savePromoCodeFn (запись с откатом). Ответ функции модель видит
  * в <data> — по нему и проверяется настоящий путь вызова под сессией продавца.
  */
 function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
@@ -948,11 +950,15 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
     const codes = [...result.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]).join(", ");
     const said = result.includes("needs_yes")
       ? "Удалю промокод — нажмите «Да»."
-      : asked.endsWith(AIWIN_ASK_CLIENTS)
-        ? result.includes(AIWIN_SHOP_NAME)
-          ? `В пульте есть магазин «${AIWIN_SHOP_NAME}».`
-          : "Магазина нет."
-        : `Промокоды: ${codes || "нет"}.`;
+      : (asked.split("\n").at(-1) ?? "").startsWith(AIWIN_ASK_OFF)
+        ? result.includes('"ok":true')
+          ? "Выключил промокод."
+          : "Не вышло."
+        : asked.endsWith(AIWIN_ASK_CLIENTS)
+          ? result.includes(AIWIN_SHOP_NAME)
+            ? `В пульте есть магазин «${AIWIN_SHOP_NAME}».`
+            : "Магазина нет."
+          : `Промокоды: ${codes || "нет"}.`;
     return reply([{ type: "text", text: said }], "end_turn");
   }
   const lastAsk = asked.split("\n").at(-1) ?? "";
@@ -961,13 +967,31 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
         (r) => r.bot_id === AIWIN_SHOP_ID && r.code === lastAsk.slice(AIWIN_ASK_DELETE.length),
       )
     : undefined;
-  const call = promo
-    ? { name: "deletePromoCodeFn", data: { id: promo.id } }
-    : lastAsk === AIWIN_ASK_LIST
-      ? { name: "promoCodesFn" }
-      : lastAsk === AIWIN_ASK_CLIENTS
-        ? { name: "getClientFn", data: { botId: AIWIN_SHOP_ID } }
-        : null;
+  const off = lastAsk.startsWith(AIWIN_ASK_OFF)
+    ? rows(db, "promo_codes").find(
+        (r) => r.bot_id === AIWIN_SHOP_ID && r.code === lastAsk.slice(AIWIN_ASK_OFF.length),
+      )
+    : undefined;
+  const call = off
+    ? {
+        name: "savePromoCodeFn",
+        data: {
+          id: off.id,
+          code: off.code,
+          discountType: off.discount_type,
+          discountValue: off.discount_value,
+          maxUses: off.max_uses,
+          validUntil: off.valid_until,
+          isActive: false,
+        },
+      }
+    : promo
+      ? { name: "deletePromoCodeFn", data: { id: promo.id } }
+      : lastAsk === AIWIN_ASK_LIST
+        ? { name: "promoCodesFn" }
+        : lastAsk === AIWIN_ASK_CLIENTS
+          ? { name: "getClientFn", data: { botId: AIWIN_SHOP_ID } }
+          : null;
   if (!call) return reply([{ type: "text", text: "Не понял." }], "end_turn");
   return reply(
     [
