@@ -23,6 +23,7 @@ import { TOPIC_MARK } from "./topics";
 import { changesCatalog } from "./active-cache";
 
 type ProductInsert = Database["public"]["Tables"]["products"]["Insert"];
+type ProductUpdate = Database["public"]["Tables"]["products"]["Update"];
 type CategoryRow = Database["public"]["Tables"]["categories"]["Row"];
 
 /* ── категории ────────────────────────────────────────────────────── */
@@ -443,6 +444,38 @@ async function updateProductImpl(
   if (error) throw serverFailure(`Каталог: ${error.message}`);
 }
 
+/** Правка товара по частям (помощник): меняются только переданные поля. */
+export type ProductChanges = Partial<{
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  countryPrices: Record<string, number>;
+  isActive: boolean;
+  stockQuantity: number | null;
+  leadTimeDays: number | null;
+}>;
+
+async function editProductImpl(
+  ctx: TenantContext,
+  id: string,
+  c: ProductChanges,
+): Promise<boolean> {
+  const patch: ProductUpdate = {};
+  if (c.name !== undefined) patch.name = c.name.trim();
+  if (c.description !== undefined) patch.description = c.description;
+  if (c.price !== undefined) patch.price = c.price;
+  if (c.currency !== undefined) patch.currency = c.currency.toUpperCase();
+  if (c.countryPrices !== undefined) patch.country_prices = c.countryPrices as Json;
+  if (c.isActive !== undefined) patch.is_active = c.isActive;
+  if (c.stockQuantity !== undefined) patch.stock_quantity = c.stockQuantity;
+  if (c.leadTimeDays !== undefined) patch.lead_time_days = c.leadTimeDays;
+  if (!Object.keys(patch).length) return true;
+  const { data, error } = await ctx.db.from("products").update(patch).eq("id", id).select("id");
+  if (error) throw serverFailure(`Каталог: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
 async function deleteProductImpl(ctx: TenantContext, id: string): Promise<void> {
   const { data: p, error: pError } = await ctx.db
     .from("products")
@@ -650,6 +683,9 @@ export const createProduct = changesCatalog(createProductImpl);
 
 /** updateProduct со сбросом кеша активного каталога (core/catalog/active-cache). */
 export const updateProduct = changesCatalog(updateProductImpl);
+
+/** editProduct со сбросом кеша активного каталога; false — товара нет (или чужой). */
+export const editProduct = changesCatalog(editProductImpl);
 
 /** deleteProduct со сбросом кеша активного каталога (core/catalog/active-cache). */
 export const deleteProduct = changesCatalog(deleteProductImpl);

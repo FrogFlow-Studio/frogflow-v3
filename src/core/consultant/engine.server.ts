@@ -134,6 +134,9 @@ const PRICE = { in: 1, out: 5, cacheWrite: 2, cacheWrite5m: 1.25, cacheRead: 0.1
  * списывались в 1,5 раза больше реального.
  */
 const PRICE_SONNET_5 = { in: 2, out: 10, cacheWrite: 4, cacheWrite5m: 2.5, cacheRead: 0.2 };
+/** Opus 5.5 ($4/$20) и прежние Opus 4.6–5 ($5/$25): помощник магазина и пульта. */
+const PRICE_OPUS_55 = { in: 4, out: 20, cacheWrite: 8, cacheWrite5m: 5, cacheRead: 0.2 };
+const PRICE_OPUS = { in: 5, out: 25, cacheWrite: 10, cacheWrite5m: 6.25, cacheRead: 0.5 };
 const PRICE_SONNET_4 = { in: 3, out: 15, cacheWrite: 6, cacheWrite5m: 3.75, cacheRead: 0.3 };
 
 /**
@@ -171,6 +174,8 @@ const HAIKU_55_LONG_PROMPT = 100_000;
  * `promptTokens` — вход запроса вместе с кешем (у Haiku 5.5 от него зависит ставка).
  */
 export function modelPrice(model: string, promptTokens = 0): typeof PRICE {
+  if (/opus-5-5/.test(model)) return PRICE_OPUS_55;
+  if (/opus/.test(model)) return PRICE_OPUS;
   if (/sonnet-5/.test(model)) return PRICE_SONNET_5;
   if (/sonnet/.test(model)) return PRICE_SONNET_4;
   if (/haiku-5/.test(model))

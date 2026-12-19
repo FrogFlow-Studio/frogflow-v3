@@ -28,6 +28,36 @@ export const RECIPES: Record<string, Recipe> = {
     return async () => ({ name: "setProductActiveFn", data: { id: data.id, active: was } });
   },
 
+  // Правка товара по частям: прежние значения ровно тех полей, что менялись.
+  editProductFn: async (data, read) => {
+    const product = obj(obj(await read("productFn", { id: data.id })).product);
+    if (typeof product.id !== "string") return null;
+    const FIELD: Record<string, string> = {
+      name: "name",
+      description: "description",
+      price: "price",
+      currency: "currency",
+      countryPrices: "country_prices",
+      isActive: "is_active",
+      stockQuantity: "stock_quantity",
+      leadTimeDays: "lead_time_days",
+    };
+    const changes = obj(data.changes);
+    const was: Record<string, unknown> = {};
+    for (const k of Object.keys(changes)) {
+      const col = FIELD[k];
+      if (!col || !(col in product)) return null;
+      const v = product[col];
+      // Цена в базе numeric — PostgREST отдаёт строкой.
+      was[k] =
+        k === "price" && typeof v === "string"
+          ? Number(v)
+          : (v ?? (k === "description" ? "" : null));
+    }
+    if (!Object.keys(was).length) return null;
+    return async () => ({ name: "editProductFn", data: { id: data.id, changes: was } });
+  },
+
   // «О магазине»: вся страница — одним объектом.
   saveStoreAboutFn: async (_data, read) => {
     const before = obj(await read("storeAboutFn"));

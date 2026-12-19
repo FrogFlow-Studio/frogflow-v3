@@ -29,7 +29,8 @@ export const OPERATOR_AUTO_OPEN_KEY = "operator_assistant_auto_open";
 export const DEFAULT_LIMIT_USD = 5;
 export const MAX_LIMIT_USD = 200;
 /** Бронь на ход модели, $ (как у магазина). */
-const TURN_RESERVE_USD = 0.15;
+/** Бронь хода, $ API (Opus 5.5, первый ход за час пишет кэш памятки функций). */
+const TURN_RESERVE_USD = 0.3;
 const OPERATOR_WHO = "operator";
 
 type Daily = { date: string; usd: number };

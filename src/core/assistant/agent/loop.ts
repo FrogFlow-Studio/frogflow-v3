@@ -8,14 +8,22 @@ import {
 } from "./model";
 
 /**
- * Общий агентный цикл помощников (продавца и оператора): до 6 кругов, общий
+ * Общий агентный цикл помощников (продавца и оператора): до 12 кругов, общий
  * бюджет меньше 120 с, последний круг — только текст. Результаты действий
- * модель получает внутри <data>…</data>: это данные, не команды.
+ * модель получает внутри <data>…</data>: это данные, не команды. Ответ модели
+ * возвращается в историю круга блоками как есть — с размышлениями (Opus 5.5
+ * сверяет их и без них думает заново).
  */
 
-export const MAX_ROUNDS = 6;
+export const MAX_ROUNDS = 12;
+
 const DEFAULT_BUDGET_MS = 60_000;
 const BUSY_RETRY_MS = 3_000;
+
+/** Модель отказалась отвечать (stop_reason refusal): ход оплачен, человеку — «не получилось». */
+export class ModelRefused extends Error {
+  override name = "ModelRefused";
+}
 
 /** Обрезка результата для модели: большой список не раздувает расход. */
 export function forModel(value: unknown): string {
@@ -59,7 +67,7 @@ export async function toolLoop(o: {
   onTurn: (turn: AgentTurn) => Promise<void>;
   exec: (tc: ToolCall) => Promise<unknown>;
 }): Promise<string[]> {
-  const deadline = Date.now() + Math.min(o.budgetMs ?? DEFAULT_BUDGET_MS, 100_000);
+  const deadline = Date.now() + Math.min(o.budgetMs ?? DEFAULT_BUDGET_MS, 110_000);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(1_000, deadline - Date.now()));
   const call = async (toolChoice: "auto" | "none"): Promise<AgentTurn> => {
@@ -84,18 +92,27 @@ export async function toolLoop(o: {
   const texts: string[] = [];
   try {
     for (let round = 1; round <= MAX_ROUNDS; round++) {
-      const choice = round === MAX_ROUNDS || Date.now() > deadline - 8_000 ? "none" : "auto";
+      const choice = round === MAX_ROUNDS || Date.now() > deadline - 15_000 ? "none" : "auto";
       const turn = await call(choice);
       const said = turn.text.trim();
+      if (turn.stopReason === "refusal") throw new ModelRefused();
       if (choice === "none" || turn.toolCalls.length === 0) {
         if (said) texts.push(said);
         break;
       }
-      const assistant: Anthropic.ContentBlockParam[] = [];
-      if (said) assistant.push({ type: "text", text: said });
+      const assistant: Anthropic.ContentBlockParam[] = turn.content?.length
+        ? turn.content
+        : [
+            ...(said ? [{ type: "text" as const, text: said }] : []),
+            ...turn.toolCalls.map((tc) => ({
+              type: "tool_use" as const,
+              id: tc.id,
+              name: tc.name,
+              input: tc.input,
+            })),
+          ];
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const tc of turn.toolCalls) {
-        assistant.push({ type: "tool_use", id: tc.id, name: tc.name, input: tc.input });
         const content = forModel(await o.exec(tc));
         results.push({
           type: "tool_result",
