@@ -19,6 +19,7 @@ const input = z.object({
     .max(200),
 });
 
+/** Заявки поставщикам. */
 export const requestsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await viewer();
   const { suggestRequests, listRequests } = await import("@/core/stock/requests");
@@ -35,6 +36,7 @@ export const requestsFn = createServerFn({ method: "GET" }).handler(async () => 
   };
 });
 
+/** Новая заявка поставщику: товары и количество. */
 export const createRequestFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => input.parse(d))
   .handler(async ({ data }) => {
@@ -43,6 +45,7 @@ export const createRequestFn = createServerFn({ method: "POST" })
     return createRequest(ctx, data, await (await guards()).adminActor());
   });
 
+/** Изменить заявку поставщику. */
 export const updateRequestFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => input.extend({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -51,6 +54,7 @@ export const updateRequestFn = createServerFn({ method: "POST" })
     return updateRequest(ctx, data.id, data);
   });
 
+/** Удалить заявку поставщику. */
 export const deleteRequestFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -60,6 +64,7 @@ export const deleteRequestFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Отправить заявку поставщику (отметить заказанной). */
 export const orderRequestFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {

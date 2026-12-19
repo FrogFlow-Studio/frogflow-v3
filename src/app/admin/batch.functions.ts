@@ -45,6 +45,7 @@ export const orderBatchCountFn = createServerFn({ method: "GET" })
     return { count: (await orderIdsForFilter(ctx, data)).length };
   });
 
+/** Листы сборки для печати по выбранным заказам (номера заказов или фильтр). */
 export const packingBatchFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => printable.parse(d))
   .handler(async ({ data }) => {
@@ -53,6 +54,7 @@ export const packingBatchFn = createServerFn({ method: "GET" })
     return { shop: ctx.tenant.name, ...(await packingSlips(ctx, data)) };
   });
 
+/** Наклейки доставки для печати по выбранным заказам. */
 export const deliveryLabelsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => printable.parse(d))
   .handler(async ({ data }) => {
@@ -61,6 +63,7 @@ export const deliveryLabelsFn = createServerFn({ method: "GET" })
     return { shop: ctx.tenant.name, ...(await deliveryLabels(ctx, data)) };
   });
 
+/** Перевести выбранные заказы (номера или фильтр) в «Собран» разом. */
 export const assembleOrdersFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => selection.parse(d))
   .handler(async ({ data }) => {

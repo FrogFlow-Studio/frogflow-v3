@@ -7,6 +7,7 @@ import { z } from "zod";
  */
 const guards = () => import("@/app/auth/guards.server");
 
+/** Залежавшийся товар: что не продавалось N дней. */
 export const staleFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z.object({ days: z.number().int().min(7).max(365).optional() }).parse(d ?? {}),

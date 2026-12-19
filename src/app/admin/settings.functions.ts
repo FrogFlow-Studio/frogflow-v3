@@ -30,6 +30,7 @@ const uuid = z.string().uuid();
 
 /* ── настройки ───────────────────────────────────────────────────── */
 
+/** Настройки магазина (тексты оферты, оплаты, доставки и прочее по ключам). */
 export const settingsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const role = await (await import("@/app/auth/guards.server")).adminRole();
@@ -117,6 +118,7 @@ export const setCourseInBotFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Изменить настройки магазина по ключам (тексты, условия). */
 export const saveSettingsFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.record(z.enum(WRITABLE_SETTING_KEYS), z.string().max(LEGAL_TEXT_MAX)).parse(d),
@@ -187,6 +189,7 @@ export const saveSettingsFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Создать или изменить способ оплаты для страны (реквизиты, инструкция). */
 export const savePaymentMethodFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -210,6 +213,7 @@ export const savePaymentMethodFn = createServerFn({ method: "POST" })
     };
   });
 
+/** Удалить способ оплаты. */
 export const deletePaymentMethodFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -218,6 +222,7 @@ export const deletePaymentMethodFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Заявка на подключение модуля. */
 export const requestModuleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ key: z.enum(MODULE_KEYS as [string, ...string[]]) }).parse(d),

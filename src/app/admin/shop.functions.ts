@@ -47,6 +47,7 @@ async function sellsOrAsBefore(
   }
 }
 
+/** Магазин: название, валюта, язык, подключённые модули. */
 export const adminShopFn = createServerFn({ method: "GET" }).handler(async () => {
   const { appSession } = await import("@/app/auth/session.server");
   const s = await appSession();
@@ -130,6 +131,7 @@ export const deleteShopFn = createServerFn({ method: "POST" })
     return requestShopDeletion(ctx, data.confirm, await actor());
   });
 
+/** Восстановить удалённый магазин (только владелец). */
 export const restoreShopFn = createServerFn({ method: "POST" }).handler(async () => {
   const { requireAdminRole } = await import("@/app/auth/guards.server");
   const ctx = await requireAdminRole("owner");
@@ -145,6 +147,7 @@ export const adminShopsFn = createServerFn({ method: "GET" }).handler(async () =
   return { current, shops: shops.map((t) => ({ id: t.id, name: t.name })) };
 });
 
+/** Служебная: переключиться на другой магазин. Помощнику не нужна. */
 export const switchShopFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ botId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
@@ -152,6 +155,7 @@ export const switchShopFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Язык админки продавца. */
 export const setAdminLocaleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ locale: z.enum(["ru", "kk", "en", "uz"]) }).parse(d))
   .handler(async ({ data }) => {
@@ -184,6 +188,7 @@ export const dashboardLiveFn = createServerFn({ method: "GET" }).handler(async (
   };
 });
 
+/** Обзор магазина: заказы, выручка, что ждёт продавца. */
 export const dashboardFn = createServerFn({ method: "GET" }).handler(async () => {
   const { ctx, accountant } = await finance();
   const { orderCounts, revenue, listOrdersForAdmin } = await import("@/core/orders/admin");

@@ -14,6 +14,7 @@ const guard = async (kind: "cart" | "winback" | "similar") =>
     "manager",
   );
 
+/** Как будет выглядеть автосообщение (брошенная корзина, возврат, похожие товары) с текущими правками. */
 export const previewAutoMessageFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => input.parse(d))
   .handler(async ({ data }) => {
@@ -22,6 +23,7 @@ export const previewAutoMessageFn = createServerFn({ method: "POST" })
     return buildPreview(ctx, data.kind, data.draft);
   });
 
+/** Прислать пробное автосообщение (корзина, возврат, похожие) продавцу в Telegram. */
 export const sendAutoPreviewFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => input.parse(d))
   .handler(async ({ data }) => {

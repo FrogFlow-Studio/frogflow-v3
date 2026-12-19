@@ -15,6 +15,7 @@ const supplierInput = z.object({
   note: z.string().trim().max(1000).default(""),
 });
 
+/** Поставщики магазина. */
 export const suppliersFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await guards()).requireAdminModule("warehouse");
   const { loadSuppliers, productSuppliers } = await import("@/core/stock/suppliers");
@@ -25,6 +26,7 @@ export const suppliersFn = createServerFn({ method: "GET" }).handler(async () =>
   return { rev: list.rev, items: list.items, products: counts };
 });
 
+/** Добавить поставщика. */
 export const addSupplierFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ rev: z.number().int().min(0), supplier: supplierInput }).parse(d),
@@ -35,6 +37,7 @@ export const addSupplierFn = createServerFn({ method: "POST" })
     return addSupplier(ctx, data.rev, data.supplier);
   });
 
+/** Изменить поставщика. */
 export const updateSupplierFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ rev: z.number().int().min(0), id: uuid, supplier: supplierInput }).parse(d),
@@ -45,6 +48,7 @@ export const updateSupplierFn = createServerFn({ method: "POST" })
     return updateSupplier(ctx, data.rev, data.id, data.supplier);
   });
 
+/** Убрать поставщика. */
 export const removeSupplierFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ rev: z.number().int().min(0), id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -69,6 +73,7 @@ export const productSupplierFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Поставщик товара. */
 export const setProductSupplierFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid, supplierId: uuid.nullable() }).parse(d))
   .handler(async ({ data }) => {
@@ -95,6 +100,7 @@ const receiptInput = z.object({
   updateCost: z.boolean().default(false),
 });
 
+/** Приходы товара на склад. */
 export const receiptsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await guards()).requireAdminModule("warehouse");
   const { listReceipts } = await import("@/core/stock/receipts");
@@ -168,6 +174,7 @@ export const receiptProductFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Создать или изменить приход товара (черновик). */
 export const saveReceiptFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid.nullable() }).and(receiptInput).parse(d))
   .handler(async ({ data }) => {
@@ -181,6 +188,7 @@ export const saveReceiptFn = createServerFn({ method: "POST" })
     return { id: doc.id, no: doc.no };
   });
 
+/** Удалить черновик прихода. */
 export const deleteReceiptFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -190,6 +198,7 @@ export const deleteReceiptFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Провести приход: остатки товаров увеличатся. */
 export const postReceiptFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -202,6 +211,7 @@ export const postReceiptFn = createServerFn({ method: "POST" })
 
 // ── Списание (core/stock/writeoff) ──
 
+/** Списания товара постранично. */
 export const writeoffsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ page: z.number().int().min(0).max(10_000) }).parse(d))
   .handler(async ({ data }) => {
@@ -210,6 +220,7 @@ export const writeoffsFn = createServerFn({ method: "GET" })
     return listWriteoffs(ctx, { page: data.page });
   });
 
+/** Списать товар: количество и причина (брак, потеря…). Остаток уменьшится. */
 export const writeOffFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -230,6 +241,7 @@ export const writeOffFn = createServerFn({ method: "POST" })
 
 // ── Инвентаризация (core/stock/stocktake) ──
 
+/** Инвентаризация: текущий пересчёт постранично. */
 export const stocktakeFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -260,6 +272,7 @@ export const stocktakeFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Начать инвентаризацию. */
 export const stocktakeStartFn = createServerFn({ method: "POST" }).handler(async () => {
   const g = await guards();
   const ctx = await g.requireAdminModule("warehouse", "manager");
@@ -268,6 +281,7 @@ export const stocktakeStartFn = createServerFn({ method: "POST" }).handler(async
   return { id: doc.id };
 });
 
+/** Записать посчитанное количество товара в инвентаризации. */
 export const stocktakeCountFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -285,6 +299,7 @@ export const stocktakeCountFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Закончить инвентаризацию: остатки станут как посчитано. */
 export const stocktakeConfirmFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -295,6 +310,7 @@ export const stocktakeConfirmFn = createServerFn({ method: "POST" })
     return { changed: Object.values(doc.lines).filter((l) => l.state === "done").length };
   });
 
+/** Отменить инвентаризацию. */
 export const stocktakeCancelFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -325,6 +341,7 @@ const journalFilter = z.object({
   to: z.string().max(10).nullable().default(null),
 });
 
+/** Журнал склада: все движения товара. */
 export const journalFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z.object({ page: z.number().int().min(0).max(100_000), filter: journalFilter }).parse(d),

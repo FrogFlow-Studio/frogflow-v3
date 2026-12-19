@@ -15,6 +15,7 @@ const contacts = async () =>
     (await import("@/core/auth/roles")).CONTACTS_MIN_ROLE,
   );
 
+/** Прайс ИИ-консультанта (1С) и его настройки. */
 export const pricelistFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   return (await server()).pricelistOverview(ctx);
@@ -50,6 +51,7 @@ export const importPricelistDriveFn = createServerFn({ method: "POST" })
     return (await server()).importPricelistDrive(ctx, data.url, { confirm: data.confirm });
   });
 
+/** Настройки прайса консультанта: синонимы, адрес магазина. */
 export const savePricelistSettingsFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -76,6 +78,7 @@ export const savePricelistSettingsFn = createServerFn({ method: "POST" })
     return (await server()).savePricelistSettings(ctx, data);
   });
 
+/** Курс пересчёта цен прайса вручную. */
 export const setPricelistRateFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ rate: z.number() }).parse(d))
   .handler(async ({ data }) => {
@@ -83,11 +86,13 @@ export const setPricelistRateFn = createServerFn({ method: "POST" })
     return (await server()).setManualRate(ctx, data.rate);
   });
 
+/** Обновить курс пересчёта цен прайса. */
 export const refreshPricelistRateFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await adminWrite();
   return (await server()).refreshPricelistRate(ctx);
 });
 
+/** Фото или видео к позиции прайса. */
 export const addProductMediaFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -104,6 +109,7 @@ export const addProductMediaFn = createServerFn({ method: "POST" })
     return (await server()).addProductMedia(ctx, data);
   });
 
+/** Убрать фото или видео позиции прайса. */
 export const deleteProductMediaFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {
@@ -111,6 +117,7 @@ export const deleteProductMediaFn = createServerFn({ method: "POST" })
     return (await server()).deleteProductMedia(ctx, data.id);
   });
 
+/** Сохранить статьи базы знаний консультанта списком. */
 export const savePricelistArticlesFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -133,6 +140,7 @@ export const savePricelistArticlesFn = createServerFn({ method: "POST" })
     return (await server()).savePricelistArticles(ctx, data.articles);
   });
 
+/** Создать или изменить статью базы знаний консультанта. */
 export const savePricelistArticleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -149,6 +157,7 @@ export const savePricelistArticleFn = createServerFn({ method: "POST" })
     return (await server()).savePricelistArticle(ctx, data);
   });
 
+/** Удалить статью базы знаний. */
 export const deletePricelistArticleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {
@@ -218,6 +227,7 @@ export const disconnectPricelistSheetFn = createServerFn({ method: "POST" }).han
   return (await server()).disconnectPricelistSheetFor(ctx);
 });
 
+/** Образ консультанта: бренд, о магазине, тон. */
 export const savePricelistPersonaFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -238,11 +248,13 @@ export const savePricelistPersonaFn = createServerFn({ method: "POST" })
     return (await server()).savePricelistPersona(ctx, data.persona);
   });
 
+/** Задачи от ИИ-консультанта продавцу (перезвонить, уточнить). */
 export const consultantTasksFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await contacts();
   return (await server()).consultantTasks(ctx);
 });
 
+/** Отметить задачу консультанта сделанной или вернуть. */
 export const markConsultantTaskFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: z.string().min(1).max(100), done: z.boolean() }).parse(d),
@@ -252,6 +264,7 @@ export const markConsultantTaskFn = createServerFn({ method: "POST" })
     return (await server()).markConsultantTask(ctx, data.id, data.done);
   });
 
+/** Убрать сделанные или все задачи консультанта. */
 export const clearConsultantTasksFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ which: z.enum(["done", "all"]) }).parse(d))
   .handler(async ({ data }) => {

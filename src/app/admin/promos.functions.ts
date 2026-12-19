@@ -19,6 +19,7 @@ const uuid = z.string().uuid();
 
 /* ── промокоды и сертификаты ─────────────────────────────────────── */
 
+/** Промокоды магазина. */
 export const promoCodesFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { listPromoCodes } = await import("@/core/discounts/lists");
@@ -27,6 +28,7 @@ export const promoCodesFn = createServerFn({ method: "GET" }).handler(async () =
   return list.map((p) => ({ ...p, once_per_buyer: once.has(p.id) }));
 });
 
+/** Создать (id: null) или изменить промокод: код, скидка в процентах или суммой, лимит, срок, активен ли. */
 export const savePromoCodeFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -77,6 +79,7 @@ export const savePromoCodeFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Удалить промокод. */
 export const deletePromoCodeFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -88,12 +91,14 @@ export const deletePromoCodeFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Подарочные сертификаты: выпущенные и их остаток. */
 export const giftCertificatesFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { listGiftCertificates } = await import("@/core/discounts/lists");
   return listGiftCertificates(ctx);
 });
 
+/** Выпустить подарочный сертификат на сумму. */
 export const createGiftCertificateFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -139,6 +144,7 @@ export const giftSaleFn = createServerFn({ method: "GET" }).handler(async () => 
   return giftSaleSettings(ctx);
 });
 
+/** Продажа сертификатов в боте: номиналы, валюта, включена ли. */
 export const saveGiftSaleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -163,6 +169,7 @@ export const saveGiftSaleFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Аннулировать сертификат. */
 export const cancelGiftCertificateFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {

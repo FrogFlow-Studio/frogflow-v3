@@ -9,6 +9,7 @@ const admin = async () => (await import("@/app/auth/guards.server")).requireAdmi
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
 const platform = z.enum(["instagram", "whatsapp"]);
 
+/** Настройки бота в Direct Instagram или WhatsApp: включён ли, на что отвечает. */
 export const directBotSettingsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ platform }).parse(d))
   .handler(async ({ data }) => {
@@ -17,6 +18,7 @@ export const directBotSettingsFn = createServerFn({ method: "GET" })
     return loadDirectBotSettings(ctx, data.platform);
   });
 
+/** Включить или настроить бота в Direct Instagram или WhatsApp. */
 export const saveDirectBotSettingsFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -83,6 +85,7 @@ export const iceBreakersFn = createServerFn({ method: "GET" }).handler(async () 
   return loadIceBreakers(ctx);
 });
 
+/** Быстрые кнопки в начале чата Instagram (каталог, заказы, оплата…). */
 export const saveIceBreakersFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -120,6 +123,7 @@ export const checkBotFn = createServerFn({ method: "GET" }).handler(async () => 
   return checkBot(ctx.tenant);
 });
 
+/** Починить бота Telegram: заново поставить вебхук и меню. */
 export const repairBotFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await adminLevel();
   const { repairBot } = await import("@/channels/telegram/bot-check.server");

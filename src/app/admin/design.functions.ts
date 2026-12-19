@@ -8,6 +8,7 @@ export const storeDesignFn = createServerFn({ method: "GET" }).handler(async () 
   return (await import("@/core/storefront/design.server")).designView(ctx);
 });
 
+/** Оформление витрины: тема, обложка, блоки. */
 export const saveStoreDesignFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

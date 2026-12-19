@@ -5,6 +5,7 @@ import { UserError } from "@/core/i18n/user-error";
 /** Уведомления продавцу: матрица «событие → канал», тихие часы, дайджест (core/notify/prefs). */
 const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
 
+/** Какие уведомления продавец получает в Telegram и на почту. */
 export const notifyPrefsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { loadNotifyPrefs } = await import("@/core/notify/prefs");
@@ -14,6 +15,7 @@ export const notifyPrefsFn = createServerFn({ method: "GET" }).handler(async () 
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
+/** Настроить уведомления продавцу (по видам: Telegram, почта). */
 export const saveNotifyPrefsFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -56,6 +58,7 @@ export const lowStockFn = createServerFn({ method: "GET" }).handler(async () => 
   };
 });
 
+/** Порог «мало на складе» и показывать ли покупателю остаток. */
 export const saveLowStockFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

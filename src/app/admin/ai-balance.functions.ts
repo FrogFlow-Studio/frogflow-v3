@@ -11,6 +11,7 @@ const admin = async () => (await import("@/app/auth/guards.server")).requireAdmi
 const adminOwner = async () => (await import("@/app/auth/guards.server")).requireAdminRole("owner");
 const actor = async () => (await import("@/app/auth/guards.server")).adminActor();
 
+/** ИИ-баланс магазина: остаток в долларах и история списаний. */
 export const aiBalanceFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { aiBalancePeek, aiJournal } = await import("@/core/ai/balance");
@@ -41,6 +42,7 @@ export const aiBalanceCardFn = createServerFn({ method: "GET" }).handler(async (
   return { usd: balance?.usd ?? AI_START_USD, started: Boolean(balance) };
 });
 
+/** Пополнить ИИ-баланс на сумму в долларах (выставляет оплату). */
 export const aiTopupFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ usd: z.number().min(AI_TOPUP_MIN_USD).max(AI_TOPUP_MAX_USD) }).parse(d),

@@ -8,6 +8,7 @@ import { z } from "zod";
  */
 const lang = z.enum(["ru", "kk", "en", "uz"]).optional();
 
+/** Черновик описания товара от ИИ по названию и ключевым словам (не сохраняет). */
 export const assistDescriptionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -33,6 +34,7 @@ export const assistDescriptionFn = createServerFn({ method: "POST" })
     return { text };
   });
 
+/** Черновик поста в Instagram о товаре от ИИ (не публикует). */
 export const assistPostFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ productId: z.string().uuid(), lang }).parse(d))
   .handler(async ({ data }) => {

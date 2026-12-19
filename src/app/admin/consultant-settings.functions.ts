@@ -15,6 +15,7 @@ const adminLevel = async () => (await import("@/app/auth/guards.server")).requir
 
 /* ── ИИ-консультант ──────────────────────────────────────────────── */
 
+/** Настройки ИИ-консультанта: включён ли, анкета магазина, правила. */
 export const consultantFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { loadConsultant, consultantConfigured, KEYS } =
@@ -69,6 +70,7 @@ function countArticles(raw: string | null | undefined): number {
   }
 }
 
+/** Включить или настроить ИИ-консультанта (анкета магазина, цель, тон). */
 export const saveConsultantFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

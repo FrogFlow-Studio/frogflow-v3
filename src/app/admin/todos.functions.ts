@@ -16,11 +16,13 @@ const TODO_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TODO_TEXT_MAX = 300;
 
+/** Список дел продавца на «Обзоре». */
 export const sellerTodosFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   return (await server()).sellerTodos(ctx, await me());
 });
 
+/** Добавить дело в список продавца на день. */
 export const addSellerTodoFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -36,6 +38,7 @@ export const addSellerTodoFn = createServerFn({ method: "POST" })
     return (await server()).addSellerTodo(ctx, { ...data, by: await me() });
   });
 
+/** Отметить дело сделанным или вернуть. */
 export const markSellerTodoFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: z.string().regex(TODO_ID), done: z.boolean() }).parse(d),
@@ -45,6 +48,7 @@ export const markSellerTodoFn = createServerFn({ method: "POST" })
     return (await server()).markSellerTodo(ctx, data.id, data.done, await me());
   });
 
+/** Убрать дело из списка. */
 export const removeSellerTodoFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().regex(TODO_ID) }).parse(d))
   .handler(async ({ data }) => {

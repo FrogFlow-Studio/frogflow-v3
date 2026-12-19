@@ -5,12 +5,14 @@ import { z } from "zod";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("funnel", min);
 
+/** Цепочка приветственных сообщений новым покупателям. */
 export const funnelFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { loadFunnel } = await import("@/core/funnel/funnel");
   return loadFunnel(ctx);
 });
 
+/** Настроить цепочку приветственных сообщений (шаги через N часов). */
 export const saveFunnelFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -51,6 +53,7 @@ export const birthdayFn = createServerFn({ method: "GET" }).handler(async () => 
   };
 });
 
+/** Поздравление с днём рождения: текст и промокод. */
 export const saveBirthdayFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

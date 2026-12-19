@@ -31,6 +31,7 @@ export const segmentMembersFn = createServerFn({ method: "GET" })
     return segmentMembers(ctx, data.rule);
   });
 
+/** Сохранить сегмент покупателей по правилу. */
 export const saveCustomerSegmentFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ name: z.string().trim().min(1).max(40), rule: ruleSchema }).parse(d),
@@ -41,6 +42,7 @@ export const saveCustomerSegmentFn = createServerFn({ method: "POST" })
     return { id: await saveSegment(ctx, data) };
   });
 
+/** Удалить сегмент покупателей. */
 export const deleteCustomerSegmentFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {

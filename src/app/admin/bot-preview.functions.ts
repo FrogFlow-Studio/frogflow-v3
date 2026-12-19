@@ -9,6 +9,7 @@ import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
  */
 const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
 
+/** Как бот покажет приветствие или товар покупателю (предпросмотр, язык на выбор). */
 export const botPreviewFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -24,6 +25,7 @@ export const botPreviewFn = createServerFn({ method: "GET" })
     return botPreview(ctx, data);
   });
 
+/** Поиск товаров для предпросмотра бота по словам. */
 export const botPreviewProductsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ q: z.string().trim().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {

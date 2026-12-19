@@ -5,6 +5,7 @@ import { z } from "zod";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("limited_offers", min);
 
+/** Акции со сроком (скидка на товар или категорию). */
 export const offersFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { listOffers } = await import("@/core/offers/offers");
@@ -19,6 +20,7 @@ export const offersFn = createServerFn({ method: "GET" }).handler(async () => {
 
 const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 
+/** Создать или изменить акцию со сроком. */
 export const saveOfferFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -45,6 +47,7 @@ export const saveOfferFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Завершить акцию досрочно. */
 export const endOfferFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(40) }).parse(d))
   .handler(async ({ data }) => {
@@ -54,6 +57,7 @@ export const endOfferFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Позвать покупателей на акцию рассылкой. */
 export const announceOfferFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(40) }).parse(d))
   .handler(async ({ data }) => {
@@ -62,6 +66,7 @@ export const announceOfferFn = createServerFn({ method: "POST" })
     return announceOffer(ctx, data.id);
   });
 
+/** Удалить акцию. */
 export const deleteOfferFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(40) }).parse(d))
   .handler(async ({ data }) => {

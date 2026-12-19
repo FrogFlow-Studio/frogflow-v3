@@ -10,6 +10,7 @@ import { serverFailure } from "@/lib/server-failure";
  */
 const lang = z.enum(["ru", "kk", "en", "uz"]).optional();
 
+/** Отзывы покупателей с фильтром (оценка, с комментарием, без ответа). */
 export const reviewsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -64,6 +65,7 @@ async function reviewOrFail(id: string) {
   return { ctx, review };
 }
 
+/** Черновик ответа на отзыв от ИИ (не отправляет). */
 export const assistReviewReplyFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid(), lang }).parse(d))
   .handler(async ({ data }) => {
@@ -78,6 +80,7 @@ export const assistReviewReplyFn = createServerFn({ method: "POST" })
     return { text };
   });
 
+/** Ответить на отзыв покупателю. */
 export const replyToReviewFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

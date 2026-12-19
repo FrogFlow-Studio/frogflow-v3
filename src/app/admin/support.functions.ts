@@ -9,6 +9,7 @@ import { logFailure } from "@/lib/log-failure";
  */
 const guards = () => import("@/app/auth/guards.server");
 
+/** Переписка с поддержкой платформы. */
 export const supportFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await guards()).requireAdmin();
   const { loadSupport } = await import("@/core/support/support");
@@ -22,6 +23,7 @@ export const supportTypicalFn = createServerFn({ method: "GET" }).handler(async 
   return typicalResponseHours();
 });
 
+/** Написать в поддержку платформы. */
 export const sendSupportMessageFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

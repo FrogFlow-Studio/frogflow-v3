@@ -8,6 +8,7 @@ import { z } from "zod";
  */
 const server = () => import("./workspace.server");
 
+/** ИИ-консультант за сегодня: разговоры, передачи продавцу, задачи. */
 export const consultantOverviewFn = createServerFn({ method: "GET" }).handler(async () => {
   const guards = await import("@/app/auth/guards.server");
   const ctx = await guards.requireAdmin();
@@ -16,6 +17,7 @@ export const consultantOverviewFn = createServerFn({ method: "GET" }).handler(as
   return (await server()).consultantOverview(ctx, { contacts });
 });
 
+/** Журнал разговора ИИ-консультанта с одним покупателем. */
 export const consultantJournalFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z

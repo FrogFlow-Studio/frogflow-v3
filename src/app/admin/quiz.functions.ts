@@ -5,6 +5,7 @@ import { z } from "zod";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("quiz", min);
 
+/** Квиз-подбор товара в боте. */
 export const quizFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { loadQuiz } = await import("@/core/quiz/quiz");
@@ -31,6 +32,7 @@ const quizInput = z.object({
     .max(5),
 });
 
+/** Настроить квиз-подбор: вопросы и ответы. */
 export const saveQuizFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => quizInput.parse(d))
   .handler(async ({ data }) => {

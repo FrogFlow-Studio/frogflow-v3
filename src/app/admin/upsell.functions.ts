@@ -5,6 +5,7 @@ import { z } from "zod";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("upsell", min);
 
+/** «С этим берут»: какие товары предлагаются к этому. */
 export const upsellForProductFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
@@ -28,6 +29,7 @@ export const pruneUpsellFn = createServerFn({ method: "POST" }).handler(async ()
   return { removed: await pruneUpsellRules(ctx) };
 });
 
+/** «С этим берут»: товары к этому (до 10). */
 export const saveUpsellFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ productId: z.string().uuid(), ids: z.array(z.string().uuid()).max(10) }).parse(d),

@@ -28,6 +28,7 @@ export const adminSearchFn = createServerFn({ method: "GET" })
 
 /* ── покупатели ──────────────────────────────────────────────────── */
 
+/** Покупатели магазина с поиском (имя, телефон, username). */
 export const customersFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ q: z.string().optional() }).parse(d ?? {}))
   .handler(async ({ data }) => {
@@ -96,6 +97,7 @@ export const linkCustomerFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Разъединить двух покупателей, ошибочно склеенных в одну карточку. */
 export const unlinkCustomerFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ key: z.string().min(1).max(200), other: z.string().min(1).max(200) }).parse(d),
@@ -125,6 +127,7 @@ export const saveCustomerBirthdayFn = createServerFn({ method: "POST" })
     return { birthday: day };
   });
 
+/** Заблокировать или разблокировать покупателя в боте. */
 export const setBlockedFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

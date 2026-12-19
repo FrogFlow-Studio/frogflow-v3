@@ -12,11 +12,13 @@ const adminOwner = async () => (await import("@/app/auth/guards.server")).requir
 
 /* ── команда ─────────────────────────────────────────────────────── */
 
+/** Сотрудники магазина и их роли. */
 export const teamFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await adminOwner();
   return (await import("./admin.server")).listTeam(ctx);
 });
 
+/** Добавить сотрудника или изменить его роль (только владелец). */
 export const saveTeamMemberFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -36,6 +38,7 @@ export const saveTeamMemberFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Убрать сотрудника из магазина. */
 export const deleteTeamMemberFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ username: z.string().min(1).max(40) }).parse(d))
   .handler(async ({ data }) => {

@@ -204,6 +204,7 @@ export const chatUnansweredSaveFn = createServerFn({ method: "POST" })
     return { minutes, escalate: data.escalate };
   });
 
+/** Статус диалога в «Чатах»: открыт или закрыт, кто ведёт. */
 export const inboxSetFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -229,6 +230,7 @@ export const inboxSetFn = createServerFn({ method: "POST" })
     return { status: meta.status, assignee: meta.assignee };
   });
 
+/** Сохранить быстрые ответы продавца для чатов. */
 export const quickRepliesSaveFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -248,6 +250,7 @@ export const quickRepliesSaveFn = createServerFn({ method: "POST" })
     return { replies, count: replies.length };
   });
 
+/** Переписка с покупателем по его Telegram id. */
 export const chatMessagesFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ telegramId: tgId }).parse(d))
   .handler(async ({ data }) => {
@@ -395,6 +398,7 @@ export const chatResumeBotFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Подключиться к диалогу (бот молчит, отвечает продавец) или вернуть бота. */
 export const chatConnectFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ telegramId: tgId, active: z.boolean() }).parse(d))
   .handler(async ({ data }) => {
@@ -411,6 +415,7 @@ export const chatConnectFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Написать покупателю в чат от имени магазина. */
 export const chatReplyFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

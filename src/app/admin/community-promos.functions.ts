@@ -18,6 +18,7 @@ const terms = z.object({
   conditions: z.string().max(JOINT.conditions * 3),
 });
 
+/** Можно ли магазину делать совместные акции. */
 export const jointReadyFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   const orSoon = await soonable();
@@ -25,6 +26,7 @@ export const jointReadyFn = createServerFn({ method: "GET" }).handler(async () =
   return { ready: !r.soon && r.ready };
 });
 
+/** Совместные акции с другими магазинами. */
 export const jointPromosFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   const orSoon = await soonable();
@@ -34,6 +36,7 @@ export const jointPromosFn = createServerFn({ method: "GET" }).handler(async () 
   });
 });
 
+/** Предложить совместную акцию другим магазинам. */
 export const createJointPromoFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -53,6 +56,7 @@ export const createJointPromoFn = createServerFn({ method: "POST" })
     );
   });
 
+/** Принять приглашение в совместную акцию. */
 export const acceptJointPromoFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ promoId: id, terms }).parse(d))
   .handler(async ({ data }) => {
@@ -61,6 +65,7 @@ export const acceptJointPromoFn = createServerFn({ method: "POST" })
     return orSoon(async () => (await joint()).acceptJointPromo(ctx, data.promoId, data.terms));
   });
 
+/** Отказаться от совместной акции. */
 export const declineJointPromoFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ promoId: id }).parse(d))
   .handler(async ({ data }) => {

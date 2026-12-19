@@ -9,6 +9,7 @@ import { UserError } from "@/core/i18n/user-error";
  */
 const status = z.enum(["open", "waiting", "closed"]);
 
+/** Обращения покупателей (открытые, ждут, закрытые). */
 export const ticketsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ status: status.nullish() }).parse(d ?? {}))
   .handler(async ({ data }) => {
@@ -38,6 +39,7 @@ export const ticketsFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Одно обращение покупателя с перепиской. */
 export const ticketFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
@@ -49,6 +51,7 @@ export const ticketFn = createServerFn({ method: "GET" })
     return { ticket, team: helpdeskTeam(ctx.tenant) };
   });
 
+/** Изменить обращение: статус, ответственный. */
 export const updateTicketFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

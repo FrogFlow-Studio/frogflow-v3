@@ -4,6 +4,7 @@ import { z } from "zod";
 /** Push-уведомления в админку как приложение (core/push): подписка этого браузера. */
 const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
 
+/** Служебная: настройка push-уведомлений браузера. Помощнику не нужна. */
 export const pushConfigFn = createServerFn({ method: "GET" }).handler(async () => {
   await admin();
   const { vapidFromEnv } = await import("@/core/push/admin-push");
@@ -16,6 +17,7 @@ const sub = z.object({
   auth: z.string().min(10).max(100),
 });
 
+/** Служебная: подписать браузер на push. Помощнику не нужна. */
 export const savePushFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => sub.parse(d))
   .handler(async ({ data }) => {
@@ -25,6 +27,7 @@ export const savePushFn = createServerFn({ method: "POST" })
     return { ok: await saveAdminPush(ctx, data, await adminActor()) };
   });
 
+/** Служебная: отписать браузер от push. Помощнику не нужна. */
 export const removePushFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ endpoint: z.string().max(1000) }).parse(d))
   .handler(async ({ data }) => {

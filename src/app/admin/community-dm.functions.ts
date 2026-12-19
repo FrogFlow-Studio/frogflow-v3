@@ -14,17 +14,20 @@ const guardWrite = async () =>
 const soonable = async () => (await import("@/core/community/not-ready")).orSoon;
 const dm = () => import("@/core/community/dm.server");
 
+/** Сообщество продавцов: участники. */
 export const communityAuthorsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   return { authors: await (await dm()).listAuthors(ctx) };
 });
 
+/** Сообщество: личные переписки с другими продавцами. */
 export const communityInboxFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   const orSoon = await soonable();
   return orSoon(async () => ({ conversations: await (await dm()).inbox(ctx) }));
 });
 
+/** Сообщество: переписка с одним продавцом. */
 export const communityDmThreadFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z.object({ withId: id, offset: z.number().int().min(0).max(100_000).optional() }).parse(d),
@@ -35,17 +38,20 @@ export const communityDmThreadFn = createServerFn({ method: "GET" })
     return orSoon(async () => (await dm()).dmThread(ctx, data.withId, data.offset));
   });
 
+/** Сообщество: настройки личных сообщений. */
 export const communityDmPrefsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   return (await dm()).dmPrefs(ctx);
 });
 
+/** Сообщество: сколько непрочитанных. */
 export const communityUnreadFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   const orSoon = await soonable();
   return orSoon(async () => ({ unread: await (await dm()).unreadCount(ctx) }));
 });
 
+/** Сообщество: написать другому продавцу. */
 export const sendCommunityDmFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ toId: id, body: z.string().max(DM_LIMITS.body * 3) }).parse(d),
@@ -58,6 +64,7 @@ export const sendCommunityDmFn = createServerFn({ method: "POST" })
     );
   });
 
+/** Сообщество: выключить или включить личные сообщения. */
 export const setCommunityDmOffFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ off: z.boolean() }).parse(d))
   .handler(async ({ data }) => {
@@ -66,6 +73,7 @@ export const setCommunityDmOffFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Сообщество: заблокировать или разблокировать продавца. */
 export const setCommunityDmBlockedFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ botId: id, blocked: z.boolean() }).parse(d))
   .handler(async ({ data }) => {

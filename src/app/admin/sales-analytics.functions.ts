@@ -12,6 +12,7 @@ const finance = async () => (await import("@/app/auth/guards.server")).requireAd
 
 /* ── аналитика ───────────────────────────────────────────────────── */
 
+/** Аналитика продаж за 7, 30 или 90 дней: выручка, заказы, товары, источники. */
 export const analyticsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) }).parse(d),

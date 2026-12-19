@@ -15,6 +15,7 @@ const adminLevel = async () => (await import("@/app/auth/guards.server")).requir
 
 /* ── Telegram из админки ─────────────────────────────────────────── */
 
+/** Подключён ли бот Telegram и как он называется. */
 export const telegramStateFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { webhookState } = await import("@/app/operator/operator.server");
@@ -39,6 +40,7 @@ export const zernioStateFn = createServerFn({ method: "GET" }).handler(async () 
   };
 });
 
+/** Ссылка для подключения Instagram или WhatsApp к магазину. */
 export const zernioConnectLinkFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ platform: z.enum(["instagram", "whatsapp"]) }).parse(d))
   .handler(async ({ data }) => {
@@ -52,6 +54,7 @@ export const zernioConnectLinkFn = createServerFn({ method: "POST" })
     return { url: await connectLink(ctx.tenant, data.platform) };
   });
 
+/** Обновить подключённые аккаунты Instagram и WhatsApp. */
 export const syncZernioAccountsFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await adminLevel();
   const { syncAccounts } = await import("@/channels/zernio/connect.server");

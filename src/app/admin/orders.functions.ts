@@ -223,6 +223,7 @@ export const orderFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Сообщения покупателям, которые не дошли. */
 export const undeliveredFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { listUndelivered } = await import("@/core/outbox/outbox");
@@ -239,6 +240,7 @@ export const undeliveredFn = createServerFn({ method: "GET" }).handler(async () 
   return rows.map((r) => ({ ...r, orderNo: r.orderId ? (no.get(r.orderId) ?? null) : null }));
 });
 
+/** Повторить отправку недошедшего сообщения или убрать его. */
 export const outboxActionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid, action: z.enum(["retry", "dismiss"]) }).parse(d))
   .handler(async ({ data }) => {
@@ -328,6 +330,7 @@ export const manualOrderFormFn = createServerFn({ method: "GET" }).handler(async
   };
 });
 
+/** Создать заказ вручную (например, заказ по телефону): имя, контакт, товары. */
 export const createManualOrderFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -359,6 +362,7 @@ export const createManualOrderFn = createServerFn({ method: "POST" })
     return createManualOrder(ctx, data, await actor());
   });
 
+/** Отметить оплату заказа, принятую вручную: id заказа и сумма в обычных единицах валюты. */
 export const recordPaymentFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: z.number().int(), amount: z.number().positive() }).parse(d),
@@ -433,6 +437,7 @@ export const rejectBalanceProofFn = createServerFn({ method: "POST" })
     return rejectBalanceProofAndNotify(ctx, data.id, await actor());
   });
 
+/** Дата, адрес и заметка выдачи заказа. */
 export const updateFulfillmentFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

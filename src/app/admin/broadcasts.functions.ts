@@ -64,6 +64,7 @@ export const moreBroadcastsFn = createServerFn({ method: "GET" })
     return { broadcasts: await withBroadcastStats(ctx, page.rows), total: page.total };
   });
 
+/** Рассылки магазина: прошедшие и запланированные, со статистикой. */
 export const broadcastsFn = createServerFn({ method: "GET" }).handler(async () => {
   const { requireAdminAnyModule } = await import("@/app/auth/guards.server");
   const ctx = await requireAdminAnyModule("broadcasts", "wa_broadcasts");
@@ -138,6 +139,7 @@ export const broadcastsFn = createServerFn({ method: "GET" }).handler(async () =
   };
 });
 
+/** Сколько покупателей получит рассылку при такой аудитории и канале. */
 export const audienceCountFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -164,6 +166,7 @@ export const audienceCountFn = createServerFn({ method: "GET" })
     return { count: (await resolveAudience(ctx, data.audience, filter)).length };
   });
 
+/** Создать рассылку покупателям: текст, канал, аудитория, время. */
 export const createBroadcastFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -332,6 +335,7 @@ export const createBroadcastFn = createServerFn({ method: "POST" })
     return { id: r.broadcast.id, total: r.broadcast.total_count };
   });
 
+/** Обновить список шаблонов WhatsApp из аккаунта. */
 export const syncWhatsAppTemplatesFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ accountId: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {
@@ -346,6 +350,7 @@ export const syncWhatsAppTemplatesFn = createServerFn({ method: "POST" })
     return { count: r.count };
   });
 
+/** Отправить новый шаблон WhatsApp на проверку Meta. */
 export const createWhatsAppTemplateFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -388,6 +393,7 @@ export const createWhatsAppTemplateFn = createServerFn({ method: "POST" })
     return { name: r.name };
   });
 
+/** Номера, которым WhatsApp-рассылки не отправляются (через запятую или с новой строки). */
 export const setExcludedPhonesFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ phones: z.string().max(20000) }).parse(d))
   .handler(async ({ data }) => {
@@ -400,6 +406,7 @@ export const setExcludedPhonesFn = createServerFn({ method: "POST" })
     return { phones };
   });
 
+/** Отменить запланированную рассылку. */
 export const cancelBroadcastFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {

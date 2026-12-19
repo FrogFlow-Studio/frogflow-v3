@@ -59,6 +59,7 @@ async function buyProductNames(
   }
 }
 
+/** Автоответы в Direct на комментарии к постам Instagram. */
 export const instagramFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await ig();
   const a = await import("@/channels/zernio/automations.server");
@@ -118,6 +119,7 @@ export const instagramFn = createServerFn({ method: "GET" }).handler(async () =>
   };
 });
 
+/** Посты аккаунта Instagram. */
 export const instagramPostsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ accountId }).parse(d))
   .handler(async ({ data }) => {
@@ -150,6 +152,7 @@ export const storyPostsFn = createServerFn({ method: "GET" }).handler(async () =
   }
 });
 
+/** Подтянуть пост Instagram по ссылке. */
 export const syncInstagramPostFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ accountId, url: z.string().url().max(500) }).parse(d))
   .handler(async ({ data }) => {
@@ -164,6 +167,7 @@ export const syncInstagramPostFn = createServerFn({ method: "POST" })
     return r.post;
   });
 
+/** Создать или изменить автоответ на комментарии к посту. */
 export const saveAutomationFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -222,6 +226,7 @@ export const saveRuleTemplateFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Удалить автоответ на комментарии. */
 export const deleteAutomationFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {
@@ -230,6 +235,7 @@ export const deleteAutomationFn = createServerFn({ method: "POST" })
     return { ok: await deleteAutomation(ctx, data.id) };
   });
 
+/** Включить или выключить автоответ на комментарии. */
 export const toggleAutomationFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: z.string().min(1).max(100), isActive: z.boolean() }).parse(d),
@@ -240,6 +246,7 @@ export const toggleAutomationFn = createServerFn({ method: "POST" })
     return { ok: await toggleAutomation(ctx, data.id, data.isActive) };
   });
 
+/** Журнал автоответа: кому и что ушло, ошибки. */
 export const automationLogsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z.object({ id: z.string().min(1).max(100), onlyFailed: z.boolean().optional() }).parse(d),
@@ -261,6 +268,7 @@ export const automationLogsFn = createServerFn({ method: "GET" })
     };
   });
 
+/** Комментарии к посту Instagram. */
 export const postCommentsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ accountId, postId: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {
@@ -297,6 +305,7 @@ const catchupBase = {
   message: z.string().min(1).max(1000),
 };
 
+/** Ответить в Direct тем, кто прокомментировал пост раньше (догнать). */
 export const catchupPrivateFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -314,6 +323,7 @@ export const catchupPrivateFn = createServerFn({ method: "POST" })
     return { results: await sendCatchupPrivateReplies(ctx, data) };
   });
 
+/** Ответить публично на старые комментарии к посту. */
 export const catchupPublicFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object(catchupBase).parse(d))
   .handler(async ({ data }) => {
@@ -322,6 +332,7 @@ export const catchupPublicFn = createServerFn({ method: "POST" })
     return { results: await sendCatchupCommentReplies(ctx, data) };
   });
 
+/** Запустить резервную проверку комментариев сейчас. */
 export const triggerCommentFallbackFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await igWrite();
   const { runCommentDmFallback } = await import("@/channels/zernio/automations.server");

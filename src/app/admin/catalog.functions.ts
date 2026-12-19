@@ -112,11 +112,13 @@ export const disconnectCatalogSheetFn = createServerFn({ method: "POST" }).handl
   return { ok: true };
 });
 
+/** Категории каталога с вложенностью и порядком. */
 export const categoriesFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   return (await import("@/core/catalog/admin")).listAllCategories(ctx);
 });
 
+/** Создать (id: null) или изменить категорию: название, родитель, порядок. */
 export const saveCategoryFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -148,6 +150,7 @@ export const catalogLayoutFn = createServerFn({ method: "GET" }).handler(async (
   return parseCatalogLayout(await getSetting(ctx, "mini_app_catalog"));
 });
 
+/** Вид каталога в боте и порядок категорий. */
 export const saveCatalogLayoutFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -183,6 +186,7 @@ export const reorderFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Удалить категорию; если в ней есть товары — откажет. */
 export const deleteCategoryFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
