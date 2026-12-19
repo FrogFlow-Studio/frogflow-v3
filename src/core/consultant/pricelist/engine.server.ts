@@ -15,6 +15,7 @@ import { findProducts, type ConsultantProduct } from "./catalog";
 import { loadPricelist } from "./catalog.server";
 import { storyHits } from "./story-hits";
 import { currencyAsked, findKztAmounts, tengeToRubles, wantsRubles } from "./currency";
+import { mediaAsked } from "./customer-signals";
 import {
   askedBefore as replyAskedBefore,
   brandCountries,
@@ -22,6 +23,7 @@ import {
   draftFixNote,
   draftProblems,
   INVISIBLE_ATTACHMENT_TEXT,
+  promisesManager,
 } from "./draft-check";
 import { finalizePricelistText, withModelCategories, writesRubles } from "./finalize";
 import { russianPlaceIn } from "./geo";
@@ -710,13 +712,24 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   if (turnNote) notes.push(turnNote);
   // Стадия продажи — после плана хода: на прощание и смайлик она не нужна.
   const stageLine =
-    plan.intent === "signoff" || plan.intent === "reaction" ? null : stageNote(prevStage);
+    plan.intent === "signoff" || plan.intent === "reaction" || plan.intent === "info"
+      ? null
+      : stageNote(prevStage);
   if (stageLine) notes.push(stageLine);
   const profileNote = formatProfile(knownProfile);
   if (profileNote) notes.push(profileNote);
   const greeted = alreadyGreeted(state, (input.now ?? new Date()).getTime());
   if (greeted) notes.push(ALREADY_GREETED_NOTE);
-  if (text.includes(INVISIBLE_ATTACHMENT_TEXT)) notes.push(INVISIBLE_ATTACHMENT_NOTE);
+  // Вложение не открылось в этом сообщении или в одном из двух прошлых:
+  // «Я же вам фото отправила» идёт следом (живой прогон 19.12, 02f62cd2).
+  const invisibleAttachment = [
+    text,
+    ...(state.recent ?? [])
+      .filter((t) => t.role === "customer")
+      .slice(-2)
+      .map((t) => t.text),
+  ].some((t) => t.includes(INVISIBLE_ATTACHMENT_TEXT));
+  if (invisibleAttachment) notes.push(INVISIBLE_ATTACHMENT_NOTE);
   const story = await storyNote(data, input, loadImage);
   if (story.note) notes.push(story.note);
   const article = text.trim()
@@ -811,6 +824,10 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     ...(aboutModels ? ["kb_models"] : []),
   ];
   let lastText = "";
+  /** Текст пришёл после последней пометки «черновик не отправлен», а не до неё. */
+  let freshText = true;
+  /** Текст модели к передаче — новый, а не отклонённый черновик. */
+  const handoffWithText = () => Boolean(handoff && lastText && freshText);
   let stopped: PricelistDecision["stopped"] = null;
   let maxRounds = PRICELIST_MAX_ROUNDS;
   let rublesRetried = false;
@@ -819,6 +836,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   // Что модель сделала в этот ход — для проверки «уточнение без поиска».
   const turnDraftCtx = () => ({
     ...draftCtx,
+    invisibleAttachment,
     searched: toolsUsed.some((t) => t.startsWith("search_products")),
     photo: customerPhotos > 0,
     customerNow: text,
@@ -885,7 +903,10 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     const content = res.content ?? [];
     messages.push({ role: "assistant", content });
     const said = textOf(content);
-    if (said) lastText = said;
+    if (said) {
+      lastText = said;
+      freshText = true;
+    }
     const calls = content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     toolsPending = false;
     if (calls.length === 0) {
@@ -912,6 +933,10 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
           maxRounds += 2;
           toolsUsed.push(`fix:draft:${[...new Set(problems.map((p) => p.kind))].join("+")}`);
           messages.push({ role: "user", content: draftFixNote(problems) });
+          // Отклонённый черновик не годится как фраза к передаче: если в ответ
+          // на пометку модель только вызовет handoff_to_manager, текст
+          // спросится ещё раз (иначе покупателю ушёл бы черновик без передачи).
+          freshText = false;
           continue;
         }
       }
@@ -981,7 +1006,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     messages.push({ role: "user", content: results });
     toolsPending = true;
     // Модель уже написала фразу покупателю вместе с передачей — дальше незачем.
-    if (handoff && lastText) break;
+    if (handoffWithText()) break;
   }
 
   // Ходы кончились, а модель всё ещё ищет: ещё один запрос без инструментов —
@@ -989,7 +1014,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   if (refused) {
     handoff = handoff ?? { reason: "no_answer", summary: "" };
     lastText = "";
-  } else if (toolsPending && !stopped && !(handoff && lastText)) {
+  } else if (toolsPending && !stopped && !handoffWithText()) {
     toolsUsed.push("fix:final_without_tools");
     // Без просьбы модель на этом запросе может вернуть пустой текст: она уже
     // «ответила» фото (BOVI 09.10 22:34: нашла и отправила полотенце для
@@ -1036,6 +1061,16 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     }
   }
   const tengeText = finalizePricelistText(lastText, catalog, { greeted });
+  // Ответ обещает менеджера, а передачи нет — передаём: обещание покупателю
+  // должно быть правдой (живой прогон 19.12, 73ccfc5f: «Фото пришлёт
+  // менеджер, подключу его» — и никого).
+  if (!handoff && tengeText && promisesManager(tengeText)) {
+    toolsUsed.push("fix:promise_handoff");
+    handoff = {
+      reason: mediaAsked(text) || /фото|видео/iu.test(tengeText) ? "photo" : "no_answer",
+      summary: `Бот пообещал покупателю менеджера: «${tengeText.slice(0, 200)}»`,
+    };
+  }
   const reply = rubles ? tengeToRubles(tengeText, rate) : tengeText;
 
   // В состояние — только выбор покупателя (рубли, тенге), не вывод из профиля.

@@ -1,4 +1,8 @@
+import { factsFrom, withFacts } from "../conversation";
+import { currencyAsked } from "../currency";
 import { customerSignedOff } from "../customer-signals";
+import { INVISIBLE_ATTACHMENT_TEXT } from "../draft-check";
+import type { V2Profile } from "../v2-tools";
 
 /**
  * Проверочные ходы из настоящих переписок магазина (задача «Переделать
@@ -242,10 +246,47 @@ export function parseReplayCases(json: unknown): ReplayCase[] {
   });
 }
 
+/**
+ * Вложение в выгрузке — «[вложение: image]», «[вложение: share]» — без
+ * ссылки на картинку: в наборе её нет. Движку оно приходит так же, как
+ * вложение без ссылки из Zernio (messageAsText). Для фото с ссылкой это
+ * строже, чем в проде, где бот видит картинку, — такие ходы проверяют
+ * поведение «вложение не открылось».
+ */
+const EXPORT_ATTACHMENT_RE = /\[вложение(?::[^\]]*)?\]/gu;
+
+export function replayText(text: string): string {
+  return text.replace(EXPORT_ATTACHMENT_RE, INVISIBLE_ATTACHMENT_TEXT);
+}
+
 /** История хода в виде state.recent движка: пустые ответы бота пропускаются. */
 export function replayRecent(c: ReplayCase): { role: "customer" | "assistant"; text: string }[] {
   return (c.h ?? []).flatMap(([customer, bot]) => [
-    { role: "customer" as const, text: customer },
+    { role: "customer" as const, text: replayText(customer) },
     ...(bot.trim() ? [{ role: "assistant" as const, text: bot }] : []),
   ]);
+}
+
+/** Сумма в рублях в записанном ответе бота: покупатель видел цены в ₽. */
+const RECORDED_RUBLES_RE = /\d[\d \u00a0\u202f]*\s?(?:₽|руб)/iu;
+
+/**
+ * Что движок помнил бы к этому ходу в проде: выбор валюты (state.rub) и факты
+ * о покупателе (размер, цвет, город). В наборе их нет — только тексты; без
+ * них тест отвечал в тенге тому, кто уже просил рубли (живой прогон 19.12,
+ * 4a6bb95a, c476f898, 2abcef6d). Выбор — по словам покупателя, как в проде;
+ * если слов нет, а записанный бот называл рубли, покупатель видел рубли.
+ */
+export function replayMemory(c: ReplayCase): { rub?: boolean; profile?: V2Profile } {
+  let rub: boolean | undefined;
+  let profile: V2Profile | undefined;
+  for (const [customer, bot] of c.h ?? []) {
+    rub = currencyAsked(customer) ?? rub;
+    if (rub === undefined && RECORDED_RUBLES_RE.test(bot)) rub = true;
+    profile = withFacts(profile, factsFrom(customer));
+  }
+  return {
+    ...(rub !== undefined ? { rub } : {}),
+    ...(profile && Object.keys(profile).length ? { profile } : {}),
+  };
 }

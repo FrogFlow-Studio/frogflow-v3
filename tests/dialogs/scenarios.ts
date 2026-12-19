@@ -7537,4 +7537,233 @@ export const SCENARIOS: Scenario[] = [
     arrange: paidOrder({ status: "awaiting_payment" }),
     steps: [{ say: { photo: true }, expect: { says: [(c) => c.proofReceived(82)] } }],
   },
+  // ───── Живой прогон 19.12 (118 ходов BOVI): что не так у нового консультанта ─────
+  {
+    id: "pricelist-meta-commentary-not-sent-ig-ru",
+    title: "рассуждение модели о покупателе не уходит покупателю — только сам ответ",
+    origin:
+      "живой прогон 19.12, ход ba56f1e0: покупательнице ушло «Покупатель написала, что пока не готова заказывать… повторю корректный ответ:»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said(
+          "Покупатель написала, что посмотрит позже. Оформлять заказ сейчас не по ситуации, повторю корректный ответ:\n\nХорошо, будут вопросы - пишите.",
+        ),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Хорошо, посмотрю позже" },
+        expect: {
+          count: 1,
+          says: ["Будут вопросы - пишите."],
+          notSays: [/Покупател/, /корректный ответ/, /по ситуации/],
+          paused: false,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-not-ready-not-purchase-ig-ru",
+    title: "«пока не готова заказать» — не сигнал покупки: ни нажима, ни передачи заказа",
+    origin:
+      "живой прогон 19.12, ход ba56f1e0: проверка покупки сработала на «я пока не готова заказать», бот подталкивал к заказу",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Хорошо, когда определитесь с цветом - напишите, подскажу.")],
+    },
+    steps: [
+      {
+        say: {
+          text: "Да пока с цветом не знаю (белый, серый), я пока не готова заказать. На будущее смотрю)",
+        },
+        expect: {
+          count: 1,
+          says: ["Когда определитесь с цветом - напишите"],
+          modelNotSees: ["Покупатель готов купить"],
+          paused: false,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-assortment-question-not-purchase-ig-ru",
+    title:
+      "«какие расцветки можно у вас заказать?» — вопрос об ассортименте, а не покупка: цена, а не телефон",
+    origin:
+      "живой прогон 19.12, ход 838d7e03: на вопрос о расцветках бот просил телефон и город для оформления",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Uchino полотенце банное 50x100, белое - 9 000 ₸. Какой размер нужен?")],
+    },
+    steps: [
+      {
+        say: { text: "Здравствуйте, какие расцветки полотенец можно у вас заказать?" },
+        expect: {
+          count: 1,
+          says: ["9 000 ₸"],
+          modelNotSees: ["Покупатель готов купить"],
+          paused: false,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-expensive-maybe-later-not-purchase-ig-ru",
+    title: "«дороговато, может куплю, если накоплю» — не покупка: без «готовы оформить заказ?»",
+    origin:
+      "живой прогон 19.12, ход ad35b76b: на «дороговато… могу купить если накоплю деньги» бот спросил «Готовы оформить заказ?»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        // Спорный ход («дорого» и слово покупки) — сначала малая модель.
+        said("objection"),
+        said("Понимаю. Если захотите, подскажу варианты подешевле."),
+      ],
+    },
+    steps: [
+      {
+        say: {
+          text: "Простите, но дороговато. Возможно другой могу купить, если накоплю деньги",
+        },
+        expect: {
+          count: 1,
+          says: ["Если захотите, подскажу варианты подешевле."],
+          modelNotSees: ["Покупатель готов купить"],
+          paused: false,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-fix-round-handoff-fresh-text-ig-ru",
+    title:
+      "после пометки «покупатель готов купить» модель только зовёт менеджера — покупателю не уходит отклонённый черновик",
+    origin:
+      "живой прогон 19.12, ходы 6799516d, db733125: на «куда оплатить» сверка просила передать заказ; без новой фразы покупателю ушёл бы черновик с одной ценой",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Отлично, Uchino 50x100 - 9 000 ₸."),
+        [
+          {
+            type: "tool_use",
+            id: "h1",
+            name: "handoff_to_manager",
+            input: { reason: "purchase", summary: "Uchino 50x100, белое, 2 штуки" },
+          },
+        ],
+        said("Передала заказ менеджеру, она напишет вам здесь."),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Беру два белых, напишите куда оплатить" },
+        expect: {
+          count: 1,
+          says: ["менеджеру, она напишет вам здесь"],
+          modelSees: ["handoff_to_manager (purchase)"],
+          notSays: [/^Uchino 50x100 - 9 000 ₸\.$/],
+          paused: true,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-promise-means-handoff-ig-ru",
+    title: "ответ обещает менеджера и после переписывания — разговор действительно передаётся",
+    origin:
+      "живой прогон 19.12, ход 73ccfc5f: «Фото конкретной модели пришлёт менеджер, подключу его» — а передачи не было",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Фото этой модели пришлёт менеджер, подключу его."),
+        said("Фото этой модели пришлёт менеджер, подключу его."),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Цвета как на фото" },
+        expect: {
+          count: 1,
+          says: ["пришлёт менеджер"],
+          sellerNotices: 1,
+          paused: true,
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-price-first-no-question-mark-ig-ru",
+    title:
+      "«Цена и размер?» — уточнение без знака вопроса и без цены тоже переписывается: сначала цена",
+    origin:
+      "живой прогон 19.12, ходы be53a537, 3d7bde3d: «Подскажите, пожалуйста, что именно вас интересует - тогда назову точную цену.» без единой цены",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Подскажите, пожалуйста, что именно вас интересует - тогда назову точную цену."),
+        said("Например, полотенце Uchino 50x100 - 9 000 ₸. Что смотрите?"),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Здравствуйте! Цена и размер?" },
+        expect: { count: 1, says: ["9 000 ₸"], notSays: ["назову точную цену"] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-tomorrow-with-manager-ig-ru",
+    title: "«Завтра с менеджером, пожалуй» — просьба о человеке: передача без модели",
+    origin:
+      "живой прогон 19.12, ход fb51925f: на «Завтра с менеджером, пожалуй» бот ответил «Буду ждать» и не передал",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: { catalog: PL_CATALOG, rounds: [] },
+    steps: [
+      {
+        say: { text: "Завтра с менеджером, пожалуй" },
+        expect: { sellerNotices: 1, tasks: [{ reason: "human_requested" }] },
+      },
+    ],
+  },
 ];

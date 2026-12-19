@@ -112,3 +112,18 @@ describe("«не нужно мне красное» — уточнение, а �
   it("«не надо мне, спасибо» — прощание", () =>
     expect(customerClosed("не надо мне, спасибо")).toBe(true));
 });
+
+describe("живой прогон 19.12: «для инфы» и «завтра с менеджером»", () => {
+  it("просто сообщение — коротко и без вопроса, без адреса и часов", () => {
+    const plan = planTurn("Для инфы ) как приедем в Алматы");
+    expect(plan).toEqual({ intent: "info", noQuestion: true, short: true });
+    expect(planNote(plan)).toContain("адрес, часы работы");
+    expect(planTurn("Для инфы, сколько стоит 50х100?").intent).not.toBe("info");
+    expect(planTurn("Для инфы: беру белый").intent).toBe("buy");
+  });
+
+  it.each(["Завтра с менеджером, пожалуй", "Тогда лучше менеджер", "давайте консультанта"])(
+    "«%s» — просьба о человеке",
+    (t) => expect(asksForHuman(t)).toBe(true),
+  );
+});

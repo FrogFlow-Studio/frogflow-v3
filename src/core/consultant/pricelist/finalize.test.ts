@@ -4,8 +4,10 @@ import { findProducts, isDiscontinuedProduct, isMattress, sellableProducts } fro
 import {
   cleanCatalogExcuses,
   cleanDiscontinuedMattressOffers,
+  cleanMetaCommentary,
   DISCONTINUED_MEDIUM_MATTRESS_REPLY,
   finalizePricelistText,
+  hasMetaCommentary,
   isCatalogExcuse,
   offersDiscontinuedMattress,
   stripRepeatGreeting,
@@ -219,5 +221,31 @@ describe("повторное приветствие (BOVI 10.10, tolkin8)", () =
     );
     expect(stripRepeatGreeting("Здравствуйте.")).toBe("Здравствуйте.");
     expect(stripRepeatGreeting("Здравствуйтеее")).toBe("Здравствуйтеее");
+  });
+});
+
+describe("рассуждение модели вслух (живой прогон 19.12, ba56f1e0)", () => {
+  it("о покупателе в третьем лице и «повторю корректный ответ» — вырезается, ответ остаётся", () => {
+    const raw =
+      "Покупатель написала, что пока не готова заказывать - смотрит на будущее. Оформлять заказ сейчас не по ситуации, повторю корректный ответ:\n\nХорошо, буду на связи. Когда определитесь с цветом - напишите.";
+    const out = finalizePricelistText(raw, []);
+    // «Хорошо,» в начале срезает stripLeadingAcknowledgement — как и раньше.
+    expect(out).toBe("Буду на связи. Когда определитесь с цветом - напишите.");
+    expect(hasMetaCommentary(raw)).toBe(true);
+  });
+
+  it("имя инструмента — служебное; ничего не осталось — пусто", () => {
+    expect(cleanMetaCommentary("Вызываю handoff_to_manager.")).toBe("");
+    expect(cleanMetaCommentary("Исправленный ответ: Пожалуйста.")).toBe("");
+  });
+
+  it("обычные ответы не трогаются", () => {
+    for (const ok of [
+      "Есть новый вариант - Rivolta 200x220, 94 000 ₸.",
+      "Клиенты часто берут его в белом.",
+      "Пожалуйста. Будут вопросы - пишите.",
+      "Менеджер напишет вам здесь.",
+    ])
+      expect(cleanMetaCommentary(ok), ok).toBe(ok);
   });
 });

@@ -68,6 +68,15 @@ const HUMAN_FILLER = new Set(
     "вечер",
     "привет",
     "алло",
+    // «Завтра с менеджером, пожалуй» (живой прогон 19.12, fb51925f).
+    "завтра",
+    "сегодня",
+    "потом",
+    "позже",
+    "пожалуй",
+    "лучше",
+    "тогда",
+    "давайте",
     // kk
     "шақырыңыз",
     "шақырыңызшы",
@@ -162,12 +171,25 @@ export function onlyReaction(text: string | undefined): boolean {
 
 export type PlanTurn = {
   /** Что за ход: от этого зависит, как отвечать. */
-  intent: "human" | "signoff" | "reaction" | "price" | "buy" | "wholesale" | "other";
+  intent: "human" | "signoff" | "reaction" | "info" | "price" | "buy" | "wholesale" | "other";
   /** Ответ без вопроса: покупатель попрощался или бот уже дважды спросил подряд. */
   noQuestion: boolean;
   /** Одна короткая фраза: реакция смайликом, прощание. */
   short: boolean;
 };
+
+/**
+ * Покупатель просто сообщает, ни о чём не спрашивая: «Для инфы, как приедем в
+ * Алматы». Живой прогон 19.12, 7219c76e: в ответ ушли адрес, часы работы и
+ * реклама живого консультанта — 284 знака на одну реплику.
+ */
+const INFO_ONLY =
+  /для\s+(?:инфы|инфо|информации|сведения)|просто\s+(?:узнать|спросить|интересуюсь|смотрю|присматриваюсь)|на\s+будущее|ақпарат\s+үшін|for\s+(?:your\s+)?info|just\s+(?:looking|asking)|ma['ʼ’]?lumot\s+uchun/iu;
+
+export function justInforms(text: string | undefined): boolean {
+  const t = (text ?? "").trim();
+  return Boolean(t) && !t.includes("?") && INFO_ONLY.test(t) && !priceAsked(t) && !buySignal(t);
+}
 
 /** Чем закончились последние ответы бота: два вопроса подряд — третий не задаём. */
 function botAskedTwice(recent: { role: string; text: string }[]): boolean {
@@ -181,6 +203,7 @@ export function planTurn(text: string, recent: { role: string; text: string }[] 
   if (asksForHuman(text)) return { intent: "human", noQuestion: true, short: true };
   if (customerSignedOff(text)) return { intent: "signoff", noQuestion: true, short: true };
   if (onlyReaction(text)) return { intent: "reaction", noQuestion: askedTwice, short: true };
+  if (justInforms(text)) return { intent: "info", noQuestion: true, short: true };
   const intent = wholesaleSignal(text)
     ? "wholesale"
     : buySignal(text)
@@ -201,6 +224,11 @@ export function planNote(plan: PlanTurn): string | null {
     case "signoff":
       lines.push(
         "Покупатель закончил разговор. Ответьте одной короткой фразой, без вопроса и без новых товаров.",
+      );
+      break;
+    case "info":
+      lines.push(
+        "Покупатель просто сообщил, ни о чём не спросив. Одна-две короткие фразы без вопроса: адрес, часы работы, товары и цены — только если он о них спросил.",
       );
       break;
     case "reaction":

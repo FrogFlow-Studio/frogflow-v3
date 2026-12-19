@@ -15,7 +15,8 @@ import { liveReady } from "./live";
  * без базы и модели. С REPLAY_LIVE=1, REPLAY_BOT=<bot_id>, ANTHROPIC_API_KEY и
  * ключами базы — те же ходы через движок по прайсу («как стало»), стоит денег:
  * REPLAY_MODEL (по умолчанию Sonnet 5, как у BOVI), REPLAY_MAX_USD (1 $),
- * REPLAY_ONLY — id ходов через запятую. Отчёты — в REPLAY_OUT.
+ * REPLAY_ONLY — id ходов через запятую, REPLAY_CHANNEL — канал диалогов
+ * (instagram по умолчанию: BOVI в Direct). Отчёты — в REPLAY_OUT.
  */
 const casesPath = process.env.REPLAY_CASES;
 const live =
@@ -67,7 +68,12 @@ describe.skipIf(!casesPath)("ходы из настоящих переписок
       const results = [];
       for (const c of await loadCases()) {
         if (spent() >= maxUsd) break;
-        results.push(await replayLive(data, c, call, { spent }));
+        results.push(
+          await replayLive(data, c, call, {
+            spent,
+            channel: process.env.REPLAY_CHANNEL || "instagram",
+          }),
+        );
       }
       const dir = outDir();
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");

@@ -111,6 +111,38 @@ export function cleanInstructionEcho(text: string): string {
 }
 
 /**
+ * Рассуждение модели вслух. BOVI 19.12, живой прогон, ход ba56f1e0: после
+ * пометки «черновик не отправлен» покупательнице ушло «Покупатель написала,
+ * что пока не готова заказывать… повторю корректный ответ:» — модель спорила
+ * с пометкой и написала это в ответ. Такие предложения вырезаются; если кроме
+ * них ничего нет, ответа нет (вопрос уходит менеджеру).
+ */
+const META_COMMENTARY_RE = new RegExp(
+  [
+    // О покупателе в третьем лице: «Покупатель написала…», «Клиент уже сказал…».
+    "(?:^|[^\\p{L}])(?:покупател\\p{L}*|клиент(?:ка|ки)?|пользовател\\p{L}*)\\s+(?:уже\\s+|только\\s+что\\s+|пока\\s+)?(?:написал\\p{L}*|пишет|сказал\\p{L}*|спросил\\p{L}*|спрашивает|просит|хочет|ответил\\p{L}*|сообщил\\p{L}*|не\\s+готов\\p{L}*|интересуется|уточнил\\p{L}*|прислал\\p{L}*)",
+    // О своём ответе: «повторю корректный ответ», «исправленный ответ:».
+    "повтор\\p{L}*\\s+(?:корректн|исправленн|правильн|итогов)\\p{L}*\\s+(?:ответ|вариант)",
+    "(?:исправленн|корректн|итогов|финальн)\\p{L}*\\s+(?:ответ|вариант|текст)\\s*[:—–-]",
+    "не\\s+по\\s+ситуации",
+    "(?:пометк|черновик)\\p{L}*\\s+(?:не\\s+отправл|просит|требует|говорит)",
+    // Имена инструментов — служебное.
+    "handoff_to_manager|send_product_photo|search_products|search_knowledge|get_product|remember_customer",
+  ].join("|"),
+  "iu",
+);
+
+export function hasMetaCommentary(text: string): boolean {
+  return META_COMMENTARY_RE.test(text);
+}
+
+/** Вырезает рассуждения вслух; ничего не осталось — пусто (ответа нет). */
+export function cleanMetaCommentary(text: string): string {
+  if (!text || !META_COMMENTARY_RE.test(text)) return text;
+  return dropSentences(text, (sentence) => META_COMMENTARY_RE.test(sentence));
+}
+
+/**
  * Отговорка про каталог: «в каталоге не указан состав». Продавец: «сколько
  * есть инфо, пусть даст» — покупателю не объясняют устройство нашей базы.
  */
@@ -164,6 +196,7 @@ export function finalizePricelistText(
 ): string {
   let text = cleanScriptHallucinations(raw ?? "");
   text = cleanInstructionEcho(text);
+  text = cleanMetaCommentary(text);
   // Снятый матрас — вырезать; ничего не осталось — честный отказ.
   if (text.trim())
     text = cleanDiscontinuedMattressOffers(text) || DISCONTINUED_MEDIUM_MATTRESS_REPLY;

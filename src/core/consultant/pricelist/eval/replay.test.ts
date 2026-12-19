@@ -3,8 +3,10 @@ import {
   checkReplay,
   parseReplayCases,
   recordedReply,
+  replayMemory,
   replayRecent,
   replayReport,
+  replayText,
   summarizeReplay,
   type ReplayCase,
 } from "./replay";
@@ -117,5 +119,40 @@ describe("набор и отчёт", () => {
     const report = replayReport("Записанные ответы", results);
     expect(report).toContain("Ходов прошло: 2 из 3 (67%)");
     expect(report).toContain("- 2 (price): цена — нет ни одной цены");
+  });
+});
+
+describe("ход как в проде (живой прогон 19.12)", () => {
+  it("вложение из выгрузки — как вложение без ссылки из Zernio", () => {
+    expect(replayText("[вложение: share]")).toBe("[вложение без ссылки]");
+    expect(replayText("[вложение: image, image] Такие есть?")).toBe(
+      "[вложение без ссылки] Такие есть?",
+    );
+    expect(replayRecent({ ...base, h: [["[вложение: image]", ""]] }).map((t) => t.text)).toEqual([
+      "[вложение без ссылки]",
+    ]);
+  });
+
+  it("выбор рублей — из слов покупателя, иначе из рублей в записанных ответах", () => {
+    expect(replayMemory({ ...base, h: [["Можно цену в рублях?", "1 800 ₽"]] }).rub).toBe(true);
+    expect(replayMemory({ ...base, h: [["Полотенца", "Uchino 50х100 - 1 800 ₽"]] }).rub).toBe(true);
+    expect(replayMemory({ ...base, h: [["Полотенца", "Uchino 50х100 - 9 000 ₸"]] }).rub).toBe(
+      undefined,
+    );
+    expect(
+      replayMemory({
+        ...base,
+        h: [
+          ["Цены в рублях", "1 800 ₽"],
+          ["А в тенге?", "9 000 ₸"],
+        ],
+      }).rub,
+    ).toBe(false);
+  });
+
+  it("факты о покупателе из прошлых сообщений", () => {
+    expect(replayMemory({ ...base, h: [["Нужен комплект 200х220, белый", ""]] }).profile).toEqual(
+      expect.objectContaining({ size: expect.stringContaining("200") }),
+    );
   });
 });

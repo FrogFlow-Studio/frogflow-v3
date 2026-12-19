@@ -9,7 +9,7 @@
  * задержки и расхода нет. Модель не ответила или ответила не из списка — ход
  * идёт по словарям, как раньше.
  */
-import { buySignal, customerSignedOff, priceAsked, wholesaleSignal } from "./customer-signals";
+import { buyWord, customerSignedOff, priceAsked, wholesaleSignal } from "./customer-signals";
 import { complaintSignal, expensiveSignal } from "./playbooks";
 import type { PlanTurn } from "./policy";
 
@@ -40,11 +40,11 @@ const HUMAN_MENTION =
  * или упоминание менеджера в вопросе с подробностями.
  */
 export function disputedSignals(text: string, plan: Pick<PlanTurn, "intent">): TurnLabel[] {
-  if (plan.intent === "human" || plan.intent === "reaction") return [];
+  if (plan.intent === "human" || plan.intent === "reaction" || plan.intent === "info") return [];
   const t = text.trim();
   if (!t) return [];
   const found = new Set<TurnLabel>();
-  if (buySignal(t)) found.add("buy");
+  if (buyWord(t)) found.add("buy");
   if (wholesaleSignal(t)) found.add("wholesale");
   if (priceAsked(t)) found.add("price");
   if (customerSignedOff(t)) found.add("signoff");
