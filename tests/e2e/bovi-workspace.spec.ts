@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import * as F from "./fixtures.ts";
-import { watch } from "./helpers.ts";
+import { closeAiWindow, watch } from "./helpers.ts";
 
 /**
  * Рабочее место консультанта без продаж (BOVI, макет 08.10): шесть страниц
@@ -13,6 +13,8 @@ async function login(page: Page, user = F.BOVI_WS_LOGIN, pass = F.BOVI_WS_PASSWO
   await page.locator('input[name="password"]').fill(pass);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
+  // У магазина есть ИИ-баланс (консультант уже тратил): окно ИИ открылось само.
+  await closeAiWindow(page);
 }
 
 const WS_PAGES = ["Задачи", "Диалоги", "Прайс", "База знаний", "Настройки бота"];

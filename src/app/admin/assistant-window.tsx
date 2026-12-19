@@ -51,6 +51,8 @@ export function AssistantWindow({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [off, setOff] = useState(false);
+  // Пока не знаем, открывать ли окно само, не рисуем ничего: без мигания кнопки.
+  const [ready, setReady] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,7 +68,10 @@ export function AssistantWindow({
           setOpen(true);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setReady(true);
+      });
     return () => {
       alive = false;
     };
@@ -82,7 +87,7 @@ export function AssistantWindow({
     end.current?.scrollIntoView({ block: "end" });
   }, [msgs, botId, enabled]);
 
-  if (!enabled) return null;
+  if (!enabled || !ready) return null;
 
   const send = async () => {
     const said = text.trim();
