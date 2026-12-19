@@ -32,7 +32,10 @@ const history = z
   .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(8000) }))
   .max(40);
 
-/** Реплика продавца помощнику: ответ, сделанные вызовы и, если нужно, предложение под «Да». */
+/**
+ * Реплика продавца помощнику — потоком: шаги и текст по мере печати, в конце
+ * итог (ответ, сделанные вызовы и, если нужно, предложение под «Да»).
+ */
 export const shopAssistantAskFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -45,7 +48,11 @@ export const shopAssistantAskFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const who = await guard();
-    return (await import("./shop-assistant.server")).askShopAssistant(who, data);
+    const { askShopAssistant } = await import("./shop-assistant.server");
+    const { assistantStream } = await import("@/app/assistant/stream");
+    return assistantStream((onEvent) => askShopAssistant(who, data, undefined, onEvent), {
+      kind: "failed",
+    } as Awaited<ReturnType<typeof askShopAssistant>>);
   });
 
 /** Ответ на предложение помощника: «Да» выполняет его один раз, «Нет» снимает. */

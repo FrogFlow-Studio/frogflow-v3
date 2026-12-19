@@ -37,6 +37,8 @@ export type AgentRequest = {
   /** none — последний круг и повтор после проверки: только текст. */
   toolChoice: "auto" | "none";
   signal: AbortSignal;
+  /** Текст ответа по мере печати (поток): человек видит его до конца хода. */
+  onText?: (delta: string) => void;
 };
 
 export type AgentModel = { turn(req: AgentRequest): Promise<AgentTurn> };
@@ -67,6 +69,8 @@ export function scriptedAgentModel(turns: ScriptedTurn[]): AgentModel & {
       const t = turns[i++];
       if (!t) throw new Error(`scriptedAgentModel: ход ${i} не записан`);
       if ("throws" in t) throw t.throws;
+      // Как поток настоящей модели: текст хода уходит в onText до конца хода.
+      if (t.text) req.onText?.(t.text);
       return {
         text: t.text ?? "",
         toolCalls: t.toolCalls ?? [],
@@ -103,24 +107,67 @@ export function withHistoryCache(messages: Anthropic.MessageParam[]): Anthropic.
   return [...messages.slice(0, -1), { role: last.role, content: blocks }];
 }
 
-/** Модель на Anthropic (общий aiClient: шлюз и обходы действуют и здесь). */
+/** Запасная модель при отказе Opus 5.5 (классификатор): сервер сам повторяет запрос другой моделью. */
+export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+
+type Block = { type: string; [k: string]: unknown };
+
+/**
+ * Ответ после смены модели на лету: до последнего блока fallback остаются
+ * только текст и сам блок (размышления и вызовы отказавшей модели назад не
+ * отдаются, их вызовы не выполняются), после него — всё как есть.
+ */
+export function echoAfterFallback(content: Block[]): { echo: Block[]; live: Block[] } {
+  const cut = content.map((b) => b.type).lastIndexOf("fallback");
+  if (cut < 0) return { echo: content, live: content };
+  const before = content.slice(0, cut).filter((b) => b.type === "text" || b.type === "fallback");
+  return { echo: [...before, ...content.slice(cut)], live: content.slice(cut + 1) };
+}
+
+type Usage = Parameters<typeof import("@/core/consultant/engine.server").callUsd>[1];
+type Iteration = Usage & { type?: string; model?: string | null };
+
+/**
+ * Цена хода по всем попыткам (usage.iterations): отказавшая модель и запасная —
+ * каждая по своей цене. Без iterations — по общему usage и модели ответа.
+ */
+export function turnUsd(
+  callUsd: (model: string, u: Usage) => number,
+  model: string,
+  usage: Usage & { iterations?: Iteration[] | null },
+): number {
+  const its = (usage.iterations ?? []).filter(
+    (i) => i.type === "message" || i.type === "fallback_message",
+  );
+  if (!its.length) return callUsd(model, usage);
+  return its.reduce((sum, i) => sum + callUsd(i.model || model, i), 0);
+}
+
+/**
+ * Модель на Anthropic (общий aiClient: шлюз и обходы действуют и здесь).
+ * Поток (stream): текст ответа уходит человеку по мере печати, длинный ход не
+ * упирается в тайм-аут. Отказ модели (refusal) — запасная модель на сервере
+ * Anthropic (fallbacks: "default"); через шлюз беты нет — без запасной.
+ */
 export async function anthropicAgentModel(
   apiKey: string,
   model = ASSISTANT_MODEL,
 ): Promise<AgentModel> {
-  const { aiClient } = await import("@/core/ai/client.server");
+  const { aiClient, viaGateway } = await import("@/core/ai/client.server");
   const { modelParams } = await import("@/core/ai/pure");
   const { callUsd } = await import("@/core/consultant/engine.server");
   const client = aiClient({ apiKey, maxRetries: 0, timeout: CALL_TIMEOUT_MS });
+  const fallbacks = !viaGateway(apiKey) && /^claude-/.test(model);
   return {
     async turn(req) {
       const { previewReadonly } = await import("@/lib/preview");
       if (previewReadonly()) throw new Error("assistant: предпросмотр, модель выключена");
-      const res = await client.messages.create(
+      const stream = client.beta.messages.stream(
         {
           model,
           max_tokens: MAX_TOKENS,
           ...modelParams(model),
+          ...(fallbacks ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
           system: req.system.map((b) => ({
             type: "text" as const,
             text: b.text,
@@ -130,32 +177,41 @@ export async function anthropicAgentModel(
                 ? { cache_control: { type: "ephemeral" as const } }
                 : {}),
           })),
-          messages: withHistoryCache(req.messages),
+          messages: withHistoryCache(
+            req.messages,
+          ) as unknown as import("@anthropic-ai/sdk/resources/beta/messages/messages").BetaMessageParam[],
           tools: req.tools,
           tool_choice: { type: req.toolChoice },
         },
         { signal: req.signal },
       );
+      if (req.onText) stream.on("text", (delta) => req.onText?.(delta));
+      const res = await stream.finalMessage();
+      const { echo, live } = echoAfterFallback(res.content as unknown as Block[]);
+      const served = res.model || model;
       return {
-        text: res.content
-          .filter((b): b is Anthropic.TextBlock => b.type === "text")
-          .map((b) => b.text)
+        text: live
+          .filter((b) => b.type === "text")
+          .map((b) => String(b.text ?? ""))
           .join("\n")
           .trim(),
-        toolCalls: res.content
-          .filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
+        toolCalls: live
+          .filter((b) => b.type === "tool_use")
           .map((b) => ({
-            id: b.id,
-            name: b.name,
+            id: String(b.id),
+            name: String(b.name),
             input: (b.input ?? {}) as Record<string, unknown>,
           })),
         // Блоки как пришли (с размышлениями) — для следующего круга того же запроса.
-        content: res.content as unknown as Anthropic.ContentBlockParam[],
+        content: echo as unknown as Anthropic.ContentBlockParam[],
         stopReason: res.stop_reason ?? undefined,
-        model,
+        model: served,
         inputTokens: res.usage.input_tokens,
         outputTokens: res.usage.output_tokens,
-        costMicroUsd: Math.ceil(callUsd(model, res.usage) * 1_000_000),
+        costMicroUsd: Math.ceil(
+          turnUsd(callUsd, served, res.usage as unknown as Parameters<typeof turnUsd>[2]) *
+            1_000_000,
+        ),
       };
     },
   };

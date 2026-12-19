@@ -5,6 +5,7 @@ import type { CatalogEntry } from "@/core/assistant/agent/catalog-types";
 import { anthropicAgentModel, type AgentModel } from "@/core/assistant/agent/model";
 import { claim, propose } from "@/core/assistant/agent/proposals.server";
 import {
+  type AssistantEvent,
   errorText,
   runAssistant,
   type AssistantLang,
@@ -76,6 +77,7 @@ export async function askShopAssistant(
   who: { ctx: TenantContext; username: string; role: AdminRole },
   req: { text: string; history: HistoryItem[]; lang: AssistantLang },
   model?: AgentModel,
+  onEvent?: (e: AssistantEvent) => void,
 ): Promise<AssistantResult | { kind: "off" }> {
   const state = await shopAssistantState(who.ctx);
   if (!state.available) return { kind: "off" };
@@ -93,6 +95,7 @@ export async function askShopAssistant(
       history: req.history,
       lang: req.lang,
       about,
+      ...(onEvent ? { onEvent } : {}),
     },
     {
       catalog: await catalog(),

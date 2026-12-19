@@ -2703,8 +2703,8 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "shopAssistantAskFn",
   "file": "admin/shop-assistant.functions",
   "method": "POST",
-  "doc": "Реплика продавца помощнику: ответ, сделанные вызовы и, если нужно, предложение под «Да».",
-  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (askShopAssistant)",
+  "doc": "Реплика продавца помощнику — потоком: шаги и текст по мере печати, в конце итог (ответ, сделанные вызовы и, если нужно, предложение под «Да»).",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (askShopAssistant); app/assistant/stream (assistantStream)",
   "input": "z .object({ text: z.string().trim().min(1).max(4000), history: history.default([]), lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).default(\"ru\"), }); где history = z .array(z.object({ role: z.enum([\"user\", \"assistant\"]), text: z.string().max(8000) })) .max(40)"
  },
  {
@@ -4282,8 +4282,8 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "name": "operatorAssistantAskFn",
   "file": "operator/operator-assistant.functions",
   "method": "POST",
-  "doc": "Реплика оператора помощнику.",
-  "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (askOperatorAssistant)",
+  "doc": "Реплика оператора помощнику — потоком (шаги, текст, итог), как у магазина.",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/assistant/stream (assistantStream)",
   "input": "z .object({ text: z.string().trim().min(1).max(4000), history: z .array(z.object({ role: z.enum([\"user\", \"assistant\"]), text: z.string().max(8000) })) .max(40) .default([]), lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).default(\"ru\"), })"
  },
  {

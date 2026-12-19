@@ -16,7 +16,7 @@ export const operatorAssistantStateFn = createServerFn({ method: "GET" }).handle
   return (await impl()).operatorAssistantState();
 });
 
-/** Реплика оператора помощнику. */
+/** Реплика оператора помощнику — потоком (шаги, текст, итог), как у магазина. */
 export const operatorAssistantAskFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -32,7 +32,11 @@ export const operatorAssistantAskFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await guard();
-    return (await impl()).askOperatorAssistant(data);
+    const { askOperatorAssistant } = await impl();
+    const { assistantStream } = await import("@/app/assistant/stream");
+    return assistantStream((onEvent) => askOperatorAssistant(data, undefined, onEvent), {
+      kind: "failed",
+    } as Awaited<ReturnType<typeof askOperatorAssistant>>);
   });
 
 /** «Да»/«Нет» под предложением помощника оператора. */
