@@ -3,9 +3,10 @@ import { serviceDb } from "@/core/db/client.server";
 import { serverFailure } from "@/lib/server-failure";
 
 /**
- * Откат действий помощника за 7 дней (решение Якова 29.11: журнал и откат).
- * Перед записью помощник снимает «как было» (recipes.ts), после успеха
- * кладёт сюда вызов, который вернёт прежнее. Строка `operator_settings`:
+ * Журнал и откат действий помощника за 7 дней (решение Якова 29.11).
+ * Каждая успешная запись помощника — строка журнала; если перед записью
+ * удалось снять «как было» (recipes.ts, generic-undo.ts), в строке лежит
+ * вызов, который вернёт прежнее. Строка `operator_settings`:
  * `assistant_undo:<чей>:<срок ISO>:<nonce>` — список своего человека читается
  * по префиксу, просроченное чистится по сроку в ключе. Откат забирает строку
  * удалением с возвратом: двойное нажатие откатывает один раз.
@@ -16,13 +17,38 @@ export const UNDO_TTL_MS = 7 * 24 * 3600_000;
 const PAGE = 500;
 
 export type UndoCall = { name: string; data: unknown };
+/** Проверка перед откатом: состояние всё ещё то, что записал помощник (никто не менял после). */
+export type UndoCheck = {
+  read: string;
+  data?: unknown;
+  where: Where;
+  want: Record<string, unknown>;
+};
+/** Где в ответе функции чтения лежит изменённое: свойство (пусто — весь ответ) и id в списке. */
+export type Where = { path: string; id?: unknown };
 export type UndoPoint = {
   who: string;
   scope: "admin" | "operator";
-  /** Что сделал помощник — для списка «что можно отменить». */
+  /** Функция, которую вызвал помощник, — подпись в журнале строится по ней на языке панели. */
+  name?: string;
+  /** Что сделал помощник — для модели (list_undo) и запасная подпись. */
   label: string;
-  call: UndoCall;
+  /** Чем вернуть как было; null — действие только в журнале, отката нет. */
+  call: UndoCall | null;
+  /** Просьба, по которой сделано (начало текста). */
+  ask?: string;
+  check?: UndoCheck;
   at: string;
+};
+
+/** Строка журнала помощника: что, когда, по какой просьбе и можно ли отменить. */
+export type JournalItem = {
+  id: string;
+  name: string;
+  label: string;
+  at: string;
+  undoable: boolean;
+  ask?: string;
 };
 
 const whoKey = (who: string) => createHash("sha256").update(who).digest("hex").slice(0, 16);
@@ -47,13 +73,10 @@ export async function recordUndo(p: Omit<UndoPoint, "at">, now = Date.now()): Pr
   return key.slice(prefix.length);
 }
 
-/** Что этот человек может отменить: свежие сверху. */
-export async function listUndo(
-  who: string,
-  now = Date.now(),
-): Promise<{ id: string; label: string; at: string }[]> {
+/** Журнал помощника этого человека за 7 дней: свежие сверху. */
+export async function listUndo(who: string, now = Date.now()): Promise<JournalItem[]> {
   const prefix = prefixOf(who);
-  const out: { id: string; label: string; at: string }[] = [];
+  const out: JournalItem[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await serviceDb()
       .from("operator_settings")
@@ -65,7 +88,15 @@ export async function listUndo(
     if (error) throw serverFailure(`assistant undo: ${error.message}`);
     for (const r of data ?? []) {
       const p = JSON.parse(r.value ?? "{}") as UndoPoint;
-      if (p.who === who) out.push({ id: r.key.slice(prefix.length), label: p.label, at: p.at });
+      if (p.who !== who) continue;
+      out.push({
+        id: r.key.slice(prefix.length),
+        name: p.name ?? p.call?.name ?? "",
+        label: p.label,
+        at: p.at,
+        undoable: !!p.call,
+        ...(p.ask ? { ask: p.ask } : {}),
+      });
     }
     if ((data ?? []).length < PAGE) break;
   }
@@ -73,7 +104,8 @@ export async function listUndo(
 }
 
 export type UndoClaim =
-  { ok: true; point: UndoPoint } | { ok: false; reason: "gone" | "expired" | "foreign" };
+  | { ok: true; point: UndoPoint & { call: UndoCall } }
+  | { ok: false; reason: "gone" | "expired" | "foreign" | "no_undo" };
 
 export async function claimUndo(id: string, who: string, now = Date.now()): Promise<UndoClaim> {
   if (!/^\d{4}-\d\d-\d\dT[\d:.]+Z:[0-9a-f-]{36}$/.test(id)) return { ok: false, reason: "gone" };
@@ -84,9 +116,11 @@ export async function claimUndo(id: string, who: string, now = Date.now()): Prom
   if (!read.data?.value) return { ok: false, reason: "gone" };
   const p = JSON.parse(read.data.value) as UndoPoint;
   if (p.who !== who) return { ok: false, reason: "foreign" };
+  // Строка журнала без отката остаётся в журнале.
+  if (!p.call) return { ok: false, reason: "no_undo" };
   const del = await db.from("operator_settings").delete().eq("key", key).select("key");
   if (del.error) throw serverFailure(`assistant undo: ${del.error.message}`);
   if (!del.data?.length) return { ok: false, reason: "gone" };
   if (Date.parse(id.slice(0, id.lastIndexOf(":"))) < now) return { ok: false, reason: "expired" };
-  return { ok: true, point: p };
+  return { ok: true, point: { ...p, call: p.call } };
 }

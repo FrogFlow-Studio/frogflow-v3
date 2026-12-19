@@ -192,6 +192,7 @@ export async function askOperatorAssistant(
         OPERATOR_WHO,
         "operator",
         await catalog(),
+        req.text,
       ),
     },
   );
@@ -209,6 +210,11 @@ export async function answerOperatorProposal(
   const { invokeEntry } = await import("@/app/assistant/invoke.server");
   try {
     await invokeEntry(entry, c.proposal.data);
+    const { undoDeps } = await import("@/app/assistant/undo-deps.server");
+    // Журнал помощника: сделано после «Да», отката нет (откат не обходит «Да»).
+    await undoDeps(OPERATOR_WHO, "operator", await catalog())
+      .journal(entry)
+      .catch((e: unknown) => console.warn("[assistant] journal:", errorText(e)));
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: errorText(e) };

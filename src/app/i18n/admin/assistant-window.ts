@@ -2,6 +2,14 @@ import type { SectionDict } from "../section";
 
 /** ИИ-окно магазина (app/admin/assistant-window) — ключи с префиксом `aiWindow.`. */
 export const ru = {
+  "aiWindow.act.orderActionFn": "Изменил статус заказа",
+  "aiWindow.act.orderTrackingFn": "Добавил трек-номер к заказу",
+  "aiWindow.act.orderNoteFn": "Изменил заметку к заказу",
+  "aiWindow.act.recordPaymentFn": "Отметил оплату заказа",
+  "aiWindow.act.refundOrderFn": "Оформил возврат по заказу",
+  "aiWindow.act.createManualOrderFn": "Создал заказ вручную",
+  "aiWindow.act.chatReplyFn": "Ответил покупателю",
+  "aiWindow.act.other": "Изменил настройки магазина",
   "aiWindow.open": "ИИ-помощник",
   "aiWindow.title": "ИИ-помощник магазина",
   "aiWindow.close": "Закрыть",
@@ -71,14 +79,29 @@ export const ru = {
   "aiWindow.idea.talk.1": "Покажи разговоры без ответа",
   "aiWindow.idea.talk.2": "О чём чаще всего спрашивали покупатели на этой неделе?",
   "aiWindow.idea.talk.3": "Измени приветствие бота на: ",
-  "aiWindow.recentTitle": "Недавно",
+  "aiWindow.recentTitle": "Журнал помощника",
   "aiWindow.next": "Что ещё сделать?",
   "aiWindow.recentUntil": "отменить до {date}",
+  "aiWindow.journalNote": "Всё, что помощник сделал по вашим просьбам за 7 дней.",
+  "aiWindow.journalAsk": "по просьбе «{ask}»",
+  "aiWindow.journalNoUndo": "без отмены",
+  "aiWindow.journalAll": "Показать все ({n})",
+  "aiWindow.journalLess": "Свернуть",
+  "aiWindow.changed":
+    "Не отменил: после помощника это уже кто-то поменял. Проверьте и поправьте вручную или попросите помощника.",
   "aiWindow.rights":
     "Помощник делает только то, что разрешено вашей роли. Удаление, рассылку многим, деньги и реквизиты он сначала покажет и спросит «Да». Что можно вернуть, он отмечает кнопкой «Отменить» — она работает 7 дней.",
 };
 
 export const kk: SectionDict<typeof ru> = {
+  "aiWindow.act.orderActionFn": "Тапсырыс күйін өзгертті",
+  "aiWindow.act.orderTrackingFn": "Тапсырысқа трек-нөмір қосты",
+  "aiWindow.act.orderNoteFn": "Тапсырыс жазбасын өзгертті",
+  "aiWindow.act.recordPaymentFn": "Тапсырыс төлемін белгіледі",
+  "aiWindow.act.refundOrderFn": "Тапсырыс бойынша қайтаруды ресімдеді",
+  "aiWindow.act.createManualOrderFn": "Тапсырысты қолмен жасады",
+  "aiWindow.act.chatReplyFn": "Сатып алушыға жауап берді",
+  "aiWindow.act.other": "Дүкен баптауларын өзгертті",
   "aiWindow.open": "ЖИ-көмекші",
   "aiWindow.title": "Дүкеннің ЖИ-көмекшісі",
   "aiWindow.close": "Жабу",
@@ -148,14 +171,29 @@ export const kk: SectionDict<typeof ru> = {
   "aiWindow.idea.talk.1": "Жауапсыз сөйлесулерді көрсет",
   "aiWindow.idea.talk.2": "Осы аптада сатып алушылар не туралы жиі сұрады?",
   "aiWindow.idea.talk.3": "Боттың сәлемдесуін өзгерт: ",
-  "aiWindow.recentTitle": "Жақында",
+  "aiWindow.recentTitle": "Көмекші журналы",
   "aiWindow.next": "Тағы не істеу керек?",
   "aiWindow.recentUntil": "{date} дейін болдырмауға болады",
+  "aiWindow.journalNote": "Көмекші 7 күнде сіздің өтінішіңізбен жасағанның бәрі.",
+  "aiWindow.journalAsk": "«{ask}» өтініші бойынша",
+  "aiWindow.journalNoUndo": "болдырмау жоқ",
+  "aiWindow.journalAll": "Барлығын көрсету ({n})",
+  "aiWindow.journalLess": "Жию",
+  "aiWindow.changed":
+    "Болдырмадым: көмекшіден кейін мұны біреу өзгертіп қойған. Тексеріп, қолмен түзетіңіз немесе көмекшіден сұраңыз.",
   "aiWindow.rights":
     "Көмекші тек сіздің рөліңізге рұқсат етілгенді ғана істейді. Жою, көпке тарату, ақша және деректемелер бойынша алдымен көрсетіп, «Иә» деп сұрайды. Қайтаруға болатынын «Болдырмау» батырмасымен белгілейді — ол 7 күн жұмыс істейді.",
 };
 
 export const en: SectionDict<typeof ru> = {
+  "aiWindow.act.orderActionFn": "Changed an order status",
+  "aiWindow.act.orderTrackingFn": "Added a tracking number to an order",
+  "aiWindow.act.orderNoteFn": "Changed an order note",
+  "aiWindow.act.recordPaymentFn": "Marked an order as paid",
+  "aiWindow.act.refundOrderFn": "Refunded an order",
+  "aiWindow.act.createManualOrderFn": "Created an order by hand",
+  "aiWindow.act.chatReplyFn": "Replied to a customer",
+  "aiWindow.act.other": "Changed shop settings",
   "aiWindow.open": "AI assistant",
   "aiWindow.title": "Shop AI assistant",
   "aiWindow.close": "Close",
@@ -226,14 +264,29 @@ export const en: SectionDict<typeof ru> = {
   "aiWindow.idea.talk.1": "Show unanswered conversations",
   "aiWindow.idea.talk.2": "What did customers ask about most this week?",
   "aiWindow.idea.talk.3": "Change the bot's greeting to: ",
-  "aiWindow.recentTitle": "Recent",
+  "aiWindow.recentTitle": "Assistant log",
   "aiWindow.next": "What else should I do?",
   "aiWindow.recentUntil": "undo until {date}",
+  "aiWindow.journalNote": "Everything the assistant did at your request in the last 7 days.",
+  "aiWindow.journalAsk": "asked: “{ask}”",
+  "aiWindow.journalNoUndo": "can't be undone",
+  "aiWindow.journalAll": "Show all ({n})",
+  "aiWindow.journalLess": "Show less",
+  "aiWindow.changed":
+    "Not undone: someone changed this after the assistant. Check it and fix it by hand or ask the assistant.",
   "aiWindow.rights":
     "The assistant only does what your role allows. Before deleting, messaging many people, moving money or changing requisites it shows the step and asks for Yes. Whatever can be reverted gets an Undo button that works for 7 days.",
 };
 
 export const uz: SectionDict<typeof ru> = {
+  "aiWindow.act.orderActionFn": "Buyurtma holatini o‘zgartirdi",
+  "aiWindow.act.orderTrackingFn": "Buyurtmaga trek raqam qo‘shdi",
+  "aiWindow.act.orderNoteFn": "Buyurtma izohini o‘zgartirdi",
+  "aiWindow.act.recordPaymentFn": "Buyurtma to‘lovini belgiladi",
+  "aiWindow.act.refundOrderFn": "Buyurtma bo‘yicha qaytarishni rasmiylashtirdi",
+  "aiWindow.act.createManualOrderFn": "Buyurtmani qo‘lda yaratdi",
+  "aiWindow.act.chatReplyFn": "Xaridorga javob berdi",
+  "aiWindow.act.other": "Do‘kon sozlamalarini o‘zgartirdi",
   "aiWindow.open": "SI-yordamchi",
   "aiWindow.title": "Do‘konning SI-yordamchisi",
   "aiWindow.close": "Yopish",
@@ -303,9 +356,16 @@ export const uz: SectionDict<typeof ru> = {
   "aiWindow.idea.talk.1": "Javobsiz suhbatlarni ko'rsat",
   "aiWindow.idea.talk.2": "Bu hafta xaridorlar ko'proq nima haqida so'radi?",
   "aiWindow.idea.talk.3": "Bot salomlashuvini o'zgartir: ",
-  "aiWindow.recentTitle": "Yaqinda",
+  "aiWindow.recentTitle": "Yordamchi jurnali",
   "aiWindow.next": "Yana nima qilay?",
   "aiWindow.recentUntil": "{date} gacha bekor qilish mumkin",
+  "aiWindow.journalNote": "Yordamchi 7 kun ichida so‘rovlaringiz bo‘yicha qilgan hamma narsa.",
+  "aiWindow.journalAsk": "«{ask}» so‘rovi bo‘yicha",
+  "aiWindow.journalNoUndo": "bekor qilib bo‘lmaydi",
+  "aiWindow.journalAll": "Hammasini ko‘rsatish ({n})",
+  "aiWindow.journalLess": "Yig‘ish",
+  "aiWindow.changed":
+    "Bekor qilmadim: yordamchidan keyin buni kimdir o‘zgartirgan. Tekshirib, qo‘lda tuzating yoki yordamchidan so‘rang.",
   "aiWindow.rights":
     "Yordamchi faqat rolingizga ruxsat etilganini bajaradi. O'chirish, ko'pchilikka xabar, pul va rekvizitlar bo'yicha avval ko'rsatib, «Ha» deb so'raydi. Qaytarish mumkin bo'lganini «Bekor qilish» tugmasi bilan belgilaydi — u 7 kun ishlaydi.",
 };
