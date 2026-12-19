@@ -931,9 +931,20 @@ function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
     ? (last.content as { type: string; content?: string; text?: string }[])
     : [];
   const result = blocks.find((b) => b.type === "tool_result")?.content;
+  // Реплика человека — строкой или текстовыми блоками (последняя несёт точку кэша истории).
+  const textOf = (c: unknown) =>
+    typeof c === "string"
+      ? c
+      : Array.isArray(c)
+        ? (c as { type: string; text?: string }[])
+            .filter((b) => b.type === "text")
+            .map((b) => b.text ?? "")
+            .join("\n")
+        : "";
   const asked = messages
-    .filter((m) => m.role === "user" && typeof m.content === "string")
-    .map((m) => m.content as string)
+    .filter((m) => m.role === "user")
+    .map((m) => textOf(m.content))
+    .filter(Boolean)
     .join("\n");
   const reply = (content: Row[], stop: string) =>
     send(res, 200, {
