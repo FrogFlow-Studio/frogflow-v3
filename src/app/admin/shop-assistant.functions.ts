@@ -72,3 +72,20 @@ export const shopAssistantUndoFn = createServerFn({ method: "POST" })
     const who = await guard();
     return (await import("./shop-assistant.server")).undoShopAction(who, data.id);
   });
+
+/** Разговор с помощником с сервера: тот же на любом устройстве (свой у каждого сотрудника). */
+export const shopAssistantChatFn = createServerFn({ method: "GET" }).handler(async () => {
+  const who = await guard();
+  return (await import("@/app/assistant/chat.server")).loadShopChat(who.ctx, who.username);
+});
+
+/** Сохранить разговор после реплики; «Новый разговор» — пустой список. */
+export const shopAssistantChatSaveFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ msgs: z.array(z.unknown()).max(40) }).parse(d))
+  .handler(async ({ data }) => {
+    const who = await guard();
+    await (
+      await import("@/app/assistant/chat.server")
+    ).saveShopChat(who.ctx, who.username, data.msgs);
+    return { ok: true as const };
+  });

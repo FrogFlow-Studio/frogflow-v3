@@ -85,6 +85,8 @@ const NOT_AUDITED = new Set([
   "shopAssistantAskFn",
   "shopAssistantYesFn",
   "shopAssistantUndoFn",
+  // разговор с помощником: память окна, а не изменение магазина
+  "shopAssistantChatSaveFn",
   "explainSalesFn",
   "quickReplyFillFn",
 ]);
