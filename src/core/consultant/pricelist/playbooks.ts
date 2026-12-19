@@ -69,7 +69,7 @@ export const DEFAULT_PLAYBOOKS: Record<PlaybookId, string> = {
 };
 
 const COMPLAINT_RE =
-  /брак|бракован|порван|дырк|не\s+тот\s+(?:товар|размер|цвет)|не\s+пришл|не\s+доставил|хочу\s+вернуть|верните\s+деньги|оформить\s+возврат|жалоб|испорч|сломал|облез|линя\p{L}*|полинял|ақау|қайтар|refund|broken|damaged|wrong\s+item|qaytar/iu;
+  /брак|бракован|порван|дырк|не\s+тот\s+(?:товар|размер|цвет)|не\s+пришл(?:о|а|и|ёл|ел)(?!\p{L})|не\s+доставил|хочу\s+вернуть|верните\s+деньги|оформить\s+возврат|жалоб|испорч|сломал|облез|линя\p{L}*|полинял|ақау|қайтар|refund|broken|damaged|wrong\s+item|qaytar/iu;
 const EXPENSIVE_RE = /дорог|дороговат|қымбат|qimmat|expensive|too\s+much/iu;
 const THINK_RE = /подума|обдума|ойланам|ойлан|o[‘'ʻ]?ylab|think\s+(?:about|it\s+over)/iu;
 const SIZE_RE =

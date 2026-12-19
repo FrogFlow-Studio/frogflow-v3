@@ -1362,3 +1362,80 @@ describe("BOVI 18.12: черновик переписывается под по�
     expect(d.reply).not.toMatch(/пришлите/i);
   });
 });
+
+describe("просьба позвать консультанта — без модели (этап 1 переделки)", () => {
+  const ask = (state: PricelistState, o: Opts = {}) =>
+    decidePricelistReply(dataOf(o), {
+      text: "Консультант",
+      state,
+      now: o.now ?? DAY,
+      fetchImage: async () => null,
+      call: async () => {
+        throw new Error("модель не должна вызываться");
+      },
+    });
+
+  it("первый раз — передача human; с галочкой виртуального консультанта — фраза по часам", async () => {
+    const d = await ask({}, { virtualIntro: { open: 10, close: 21 } });
+    expect(d.handoff).toMatchObject({ reason: "human" });
+    expect(d.statePatch.stage).toBe("with_manager");
+    const t = toTurn(d, "Консультант", { locale: "kk" });
+    expect(t.handoff).toMatchObject({ reason: "human_requested" });
+    expect(t.reply).toBeTruthy();
+  });
+
+  it("вне рабочего времени — с часами, в рабочее — «скоро ответит»", async () => {
+    const night = new Date("2026-09-25T18:00:00Z"); // 23:00 по Алматы
+    const off = toTurn(await ask({}, { virtualIntro: { open: 10, close: 21 }, now: night }), "", {
+      locale: "ru",
+    });
+    expect(off.reply).toContain("в рабочее время, с 10:00 до 21:00");
+    const on = toTurn(await ask({}, { virtualIntro: { open: 10, close: 21 } }), "", {
+      locale: "ru",
+    });
+    expect(on.reply).toContain("скоро ответит");
+  });
+
+  it("второй раз в том же разговоре — без новой передачи, фраза «уже передан»", async () => {
+    const d = await ask({
+      stage: "with_manager",
+      recent: [{ role: "assistant", text: "Передала." }],
+      last_reply_at: new Date(DAY.getTime() - 600_000).toISOString(),
+    });
+    expect(d.handoff).toBeNull();
+    const t = toTurn(d, "Консультант", { locale: "ru" });
+    expect(t.handoff).toBeNull();
+    expect(t.reply).toContain("уже передан");
+  });
+
+  it("через сутки — снова передача: это новый разговор", async () => {
+    const d = await ask({
+      stage: "with_manager",
+      last_reply_at: new Date(DAY.getTime() - 3 * 86_400_000).toISOString(),
+    });
+    expect(d.handoff).toMatchObject({ reason: "human" });
+  });
+});
+
+describe("малая модель зависла — основной ответ не ждёт её (найдено проверкой 19.12)", () => {
+  it("спорный ход: через 3 с идём по словарям и отвечаем основной моделью", async () => {
+    const seen: string[] = [];
+    const d = await decidePricelistReply(dataOf({}), {
+      text: "Дорого конечно, но наверное возьму",
+      state: {},
+      now: DAY,
+      fetchImage: async () => null,
+      call: async (req) => {
+        seen.push(req.model ?? "main");
+        if (req.model) return new Promise(() => {}); // малая модель не отвечает
+        return {
+          content: [{ type: "text", text: "Понимаю." }],
+          stop_reason: "end_turn",
+        } as unknown as Anthropic.Message;
+      },
+    });
+    expect(seen[0]).toBe("claude-haiku-5-5");
+    expect(seen).toContain("main");
+    expect(d.tools).toContain("classify:none");
+  }, 10_000);
+});

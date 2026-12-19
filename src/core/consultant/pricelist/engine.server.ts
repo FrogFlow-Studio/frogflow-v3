@@ -39,7 +39,13 @@ import { loadProductMedia, productMediaAttachmentUrl } from "./media.server";
 import { isOffHours, offHoursNote, pricelistHours, type ShopHours } from "./mode";
 import { planNote, planTurn } from "./policy";
 import { pickPlaybook, playbookNote } from "./playbooks";
-import { applyLabel, classifyRequest, disputedSignals, parseLabel } from "./classify";
+import {
+  applyLabel,
+  CLASSIFY_TIMEOUT_MS,
+  classifyRequest,
+  disputedSignals,
+  parseLabel,
+} from "./classify";
 import {
   EXAMPLES_KEY,
   examplesNote,
@@ -51,6 +57,7 @@ import {
   factsFrom,
   isSaleStage,
   nextStage,
+  recentFacts,
   type SaleStage,
   stageNote,
   withFacts,
@@ -369,12 +376,30 @@ export type PricelistDecision = {
    * Покупатель попросил живого человека — передано кодом, без модели. С часами
    * (галочка «Виртуальный консультант») toTurn отвечает фразой про рабочее время.
    */
-  humanAsked?: { hours?: ShopHours };
+  humanAsked?: { hours?: ShopHours; offHours?: boolean; again?: boolean };
 };
 
 /** «Консультант», «позовите менеджера»: передача без модели (policy.ts). */
 function humanAskedDecision(data: PricelistData, input: PricelistInput): PricelistDecision {
   const profile = input.state.profile ?? input.state.v2_profile;
+  const now = input.now ?? new Date();
+  // Уже передан в этом же разговоре — новой передачи и второго уведомления нет.
+  if (
+    input.state.stage === "with_manager" &&
+    !startsNewDialog(input.state.last_reply_at, now.getTime())
+  )
+    return {
+      reply: "",
+      historyText: "",
+      handoff: null,
+      tools: ["policy:human_asked_again"],
+      attachments: [],
+      statePatch: { stage: "with_manager" },
+      stopped: null,
+      rateMissing: false,
+      priceBlocked: false,
+      humanAsked: { again: true },
+    };
   return {
     reply: "",
     historyText: "",
@@ -394,7 +419,12 @@ function humanAskedDecision(data: PricelistData, input: PricelistInput): Priceli
     stopped: null,
     rateMissing: false,
     priceBlocked: false,
-    humanAsked: data.virtualIntro ? { hours: data.virtualIntro } : {},
+    humanAsked: data.virtualIntro
+      ? {
+          hours: data.virtualIntro,
+          offHours: isOffHours(now, data.virtualIntro, data.timezone),
+        }
+      : {},
   };
 }
 
@@ -589,7 +619,11 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   let forcedPlaybook: "complaint" | "expensive" | undefined;
   if (disputedSignals(text, plan).length) {
     const lastBot = [...(state.recent ?? [])].reverse().find((t) => t.role === "assistant")?.text;
-    const got = await input.call(classifyRequest(text, lastBot)).catch(() => null);
+    // Свой короткий срок: зависшая малая модель не должна съесть время основного ответа.
+    const got = await Promise.race([
+      input.call(classifyRequest(text, lastBot)).catch(() => null),
+      new Promise<null>((r) => setTimeout(() => r(null), CLASSIFY_TIMEOUT_MS)),
+    ]);
     const label =
       got && typeof got !== "string"
         ? parseLabel(
@@ -759,7 +793,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     photo: customerPhotos > 0,
     customerNow: text,
     mediaTried: toolsUsed.some((t) => t.startsWith("send_product_photo")),
-    known: profile,
+    known: recentFacts(state.recent ?? [], text),
   });
   let contactAsked = false;
   const attachments: PricelistDecision["attachments"] = [];

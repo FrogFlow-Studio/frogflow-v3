@@ -15,6 +15,8 @@ import type { PlanTurn } from "./policy";
 
 /** Малая модель для разбора спорного хода. */
 export const CLASSIFY_MODEL = "claude-haiku-5-5";
+/** Сколько ждём малую модель: дольше — ход идёт по словарям, время остаётся основному ответу. */
+export const CLASSIFY_TIMEOUT_MS = 3_000;
 
 /** Что модель может ответить: намерение хода одним словом. */
 export const TURN_LABELS = [

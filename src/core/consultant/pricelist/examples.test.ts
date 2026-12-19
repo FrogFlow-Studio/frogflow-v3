@@ -125,3 +125,19 @@ describe("mergeExamples и decideExample", () => {
     expect(decideExample([e("a")], "z", "delete")).toBeNull();
   });
 });
+
+describe("найдено проверкой кода 19.12: обезличивание пар", () => {
+  it("телефоны, почта, ссылки, ники и адреса — метками", async () => {
+    const { scrubContacts } = await import("./examples");
+    expect(
+      scrubContacts("Переведите на Kaspi +7 701 123 45 67, адрес: ул. Абая 10, кв 5, @shop_kz"),
+    ).toBe("Переведите на Kaspi [телефон], адрес: [адрес], [ник]");
+    expect(scrubContacts("пишите a@b.kz или https://x.kz/p")).toBe("пишите [почта] или [ссылка]");
+    expect(scrubContacts("9 000 ₸, 160x200")).toBe("9 000 ₸, 160x200");
+  });
+  it("первое слово ответа остаётся, если это не обращение", () => {
+    expect(scrubNames("Отлично, оформляю")).toBe("Отлично, оформляю");
+    expect(scrubNames("Пожалуйста, будем рады!")).toBe("Пожалуйста, будем рады!");
+    expect(scrubNames("Айгерим, здравствуйте")).toBe("здравствуйте");
+  });
+});

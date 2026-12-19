@@ -24,8 +24,12 @@ import { inChunks } from "@/lib/in-chunks";
 import { liveTransport, type ZernioTransport } from "./api.server";
 import { isPersonMessage, sentByZernioScenario } from "./manager-guard";
 
+/** Сколько разбор одного магазина может читать переписку Zernio. */
+export const LEARNING_BUDGET_MS = 30_000;
+
 export type LearningRun = {
   ran: boolean;
+  cut?: boolean;
   reason?: string;
   dialogs?: number;
   unread?: number;
@@ -78,7 +82,15 @@ export async function learnFromManagers(
   const lines: ExportLine[] = [];
   let unread = 0;
   let n = 0;
+  // Общий срок разбора магазина: функция крона одна на всех, и остальным магазинам
+  // нужно время. Не успели — сохраняем то, что прочитали.
+  const deadline = Date.now() + LEARNING_BUDGET_MS;
+  let cut = false;
   for (const row of rows) {
+    if (Date.now() > deadline) {
+      cut = true;
+      break;
+    }
     const customer = customerFromRow(row);
     if (!customer.zernioConversationId || !customer.zernioAccountId) continue;
     const memory = (customer.state.consultant ?? {}) as {
@@ -125,5 +137,12 @@ export async function learnFromManagers(
     added > 0
       ? (await notify(ctx, escapeHtml(learningNotice(await sellerLocaleSafe(ctx), added)))) > 0
       : false;
-  return { ran: true, dialogs: n, ...(unread ? { unread } : {}), added, notified };
+  return {
+    ran: true,
+    dialogs: n,
+    ...(unread ? { unread } : {}),
+    ...(cut ? { cut: true } : {}),
+    added,
+    notified,
+  };
 }

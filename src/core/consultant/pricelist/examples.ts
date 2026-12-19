@@ -50,14 +50,102 @@ const LEAD_NAME = /^(\p{Lu}\p{Ll}{2,15}),\s*/u;
 const GREETING_THEN_NAME =
   /((?:[Зз]дравствуйте|[Дд]обрый\s+(?:день|вечер)|[Дд]оброе\s+утро|[Пп]ривет|[Сс]әлеметсіз\s+бе|[Сс]алем|[Hh]ello|[Hh]i|[Ss]alom))(?:,[ \t]*|[ \t]+)(\p{Lu}\p{Ll}{2,15})(?=[!.,]|[ \t]*$)/gmu;
 
+/** Обычные первые слова ответа менеджера — не имена. */
+const COMMON_LEAD = new Set([
+  "отлично",
+  "сейчас",
+  "понятно",
+  "пожалуйста",
+  "хорошо",
+  "конечно",
+  "спасибо",
+  "извините",
+  "простите",
+  "вот",
+  "так",
+  "итак",
+  "уважаемый",
+  "уважаемая",
+  "супер",
+  "верно",
+  "точно",
+  "увы",
+  "здорово",
+  "замечательно",
+  "прекрасно",
+  "ладно",
+  "отличный",
+  "есть",
+  "нету",
+  "минутку",
+  "секунду",
+  "смотрите",
+  "подскажите",
+  "скажите",
+  "напишите",
+  "можно",
+  "нужно",
+  "надо",
+  "если",
+  "тогда",
+  "кстати",
+  "также",
+  "ещё",
+  "еще",
+  "сегодня",
+  "завтра",
+  "кешіріңіз",
+  "жақсы",
+  "иә",
+  "great",
+  "sure",
+  "okay",
+  "sorry",
+  "please",
+  "yes",
+  "well",
+  "yaxshi",
+  "albatta",
+  "kechirasiz",
+]);
+
+/** Приветствие сразу после обращения: «Айгерим, здравствуйте» — первое слово точно имя. */
+const GREETING_AHEAD =
+  /^(?:здравствуйте|добрый|доброе|привет|сәлеметсіз|салем|hello|hi|salom)(?![\p{L}])/iu;
+
 export function scrubNames(text: string): string {
   const lead = LEAD_NAME.exec(text);
-  const rest = lead && !GREETING_RE.test(lead[1]!) ? text.slice(lead[0].length) : text;
+  // Слово впереди — имя, если за ним приветствие или если это не обычное начало
+  // ответа: «Отлично, оформляю» и «Пожалуйста, будем рады» остаются как есть.
+  const word = lead?.[1] ?? "";
+  const isName =
+    Boolean(lead) &&
+    !GREETING_RE.test(word) &&
+    (GREETING_AHEAD.test(text.slice(lead![0].length)) || !COMMON_LEAD.has(word.toLowerCase()));
+  const rest = isName ? text.slice(lead![0].length) : text;
   return rest
     .replace(GREETING_THEN_NAME, (all, greet: string, name: string) =>
       GREETING_RE.test(name) ? all : greet,
     )
     .trim();
+}
+
+/**
+ * Контакты в тексте — метками, как в выгрузке Zernio (scripts/zernio-export-
+ * dialogs.mjs): телефоны и номера карт, почта, ссылки, @ники, адреса с номером
+ * дома или квартиры. Пары из недельного разбора читаются из Zernio напрямую и
+ * без этого несли бы чужие телефоны в подсказку другим покупателям.
+ */
+export function scrubContacts(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+|www\.\S+/giu, "[ссылка]")
+    .replace(/[\p{L}\d._%+-]+@[\p{L}\d.-]+\.\p{L}{2,}/gu, "[почта]")
+    .replace(/(?<![\p{L}\d])@[\p{L}\d._]{2,}/gu, "[ник]")
+    .replace(/\+?\d[\d\s()-]{8,}\d/gu, "[телефон]")
+    .replace(
+      /(?:ул\.?|улица|пр\.?|проспект|мкр\.?|микрорайон|д\.|дом|кв\.?|квартира)\s*[\p{L}\d.\- ]{0,30}?\d+[\p{L}]?(?:\s*,?\s*(?:кв\.?|квартира)\s*\d+)?/giu,
+      "[адрес]",
+    );
 }
 
 function idOf(q: string, a: string): string {
@@ -93,8 +181,8 @@ export function examplesFromExport(lines: readonly ExportLine[]): ManagerExample
         continue;
       }
       if (l.who === "manager" && asked.length) {
-        const q = scrubNames(asked.join("\n")).slice(-Q_MAX);
-        const a = scrubNames(text);
+        const q = scrubContacts(scrubNames(asked.join("\n"))).slice(-Q_MAX);
+        const a = scrubContacts(scrubNames(text));
         const key = `${norm(q)}|${norm(a)}`;
         if (q && a.length >= A_MIN && a.length <= A_MAX && !seen.has(key)) {
           seen.add(key);

@@ -26,15 +26,15 @@ describe("factsFrom: размер, цвет и город из слов поку
 });
 
 describe("withFacts: только в пустые поля", () => {
-  it("сказанное раньше не перезаписывается", () => {
-    expect(withFacts({ size: "160x200" }, { size: "200x220", color: "белый" })).toEqual({
-      size: "160x200",
+  it("город, сказанный раньше, не перезаписывается", () => {
+    expect(withFacts({ city: "Астана" }, { city: "Алматы", color: "белый" })).toEqual({
+      city: "Астана",
       color: "белый",
     });
   });
   it("нечего добавить — тот же профиль", () => {
     const p = { size: "160x200" };
-    expect(withFacts(p, { size: "50x100" })).toBe(p);
+    expect(withFacts(p, { size: "160x200" })).toBe(p);
     expect(withFacts(undefined, {})).toBeUndefined();
   });
 });
@@ -64,9 +64,8 @@ describe("стадия продажи", () => {
       "exploring",
     );
   });
-  it("пометка — только для показанных вариантов, готовности и менеджера", () => {
+  it("пометка — только для показанных вариантов и менеджера", () => {
     expect(stageNote("offered")).toContain("уже показали варианты");
-    expect(stageNote("ready")).toContain("хочет купить");
     expect(stageNote("exploring")).toBeNull();
     expect(stageNote(undefined)).toBeNull();
   });
@@ -88,5 +87,34 @@ describe("asksKnown и проверка черновика", () => {
     expect(asksKnown("Какой размер нужен?", {})).toEqual([]);
     expect(asksKnown("Какой цвет нужен?", { size: "160x200" })).toEqual([]);
     expect(asksKnown("Какой цвет нужен?", undefined)).toEqual([]);
+  });
+});
+
+describe("найдено проверкой кода 19.12", () => {
+  it("дата и чужое слово — не факт", () => {
+    expect(factsFrom("Доставите к 20/12?").size).toBeUndefined();
+    expect(factsFrom("Курьер застанет дома?").city).toBeUndefined();
+    expect(factsFrom("В Астану доставите?").city).toBe("Астана");
+  });
+  it("новый размер под другую вещь заменяет старый, город — нет", () => {
+    expect(
+      withFacts({ size: "160x200", city: "Астана" }, { size: "50x100", city: "Алматы" }),
+    ).toEqual({ size: "50x100", city: "Астана" });
+  });
+  it("переспросом считается только свежий факт", async () => {
+    const { recentFacts } = await import("./conversation");
+    const old = [
+      { role: "customer", text: "Комплект 160х200" },
+      { role: "assistant", text: "Есть" },
+      { role: "customer", text: "а" },
+      { role: "customer", text: "б" },
+      { role: "customer", text: "в" },
+      { role: "customer", text: "г" },
+    ];
+    expect(recentFacts(old, "А полотенца?")?.size).toBeUndefined();
+    expect(recentFacts(old.slice(0, 2), "А полотенца?")?.size).toBe("160x200");
+  });
+  it("готов купить — без пометки стадии: сигнал покупки широкий", () => {
+    expect(stageNote("ready")).toBeNull();
   });
 });

@@ -100,8 +100,30 @@ const hh = (n: number) => `${String(n % 24).padStart(2, "0")}:00`;
  * Покупатель позвал живого консультанта при галочке «Виртуальный консультант»:
  * фраза из сценария, который утвердил владелец BOVI 16.10, с часами магазина.
  */
-export const humanAskedReply = (locale: Locale, hours: { open: number; close: number }): string =>
-  HUMAN_ASKED[locale](hh(hours.open), hh(hours.close));
+export const humanAskedReply = (
+  locale: Locale,
+  hours: { open: number; close: number },
+  offHours = true,
+): string =>
+  offHours ? HUMAN_ASKED[locale](hh(hours.open), hh(hours.close)) : HUMAN_ASKED_NOW[locale];
+
+/** Позвал консультанта в рабочее время: ответят скоро, часы не нужны. */
+const HUMAN_ASKED_NOW: Record<Locale, string> = {
+  ru: "Конечно, передала ваш вопрос консультанту, он скоро ответит вам здесь.",
+  kk: "Әрине, сұрағыңызды кеңесшіге жібердім, ол жақын арада осында жауап береді.",
+  en: "Sure, I've passed your question to a consultant, who will reply here soon.",
+  uz: "Albatta, savolingizni maslahatchiga yubordim, u tez orada shu yerda javob beradi.",
+};
+
+const HUMAN_ASKED_AGAIN: Record<Locale, string> = {
+  ru: "Ваш вопрос уже передан консультанту, он ответит вам здесь.",
+  kk: "Сұрағыңыз кеңесшіге жіберілді, ол осында жауап береді.",
+  en: "Your question has already been passed to a consultant, who will reply here.",
+  uz: "Savolingiz maslahatchiga allaqachon yuborilgan, u shu yerda javob beradi.",
+};
+
+/** Покупатель снова зовёт консультанта, а вопрос уже передан в этом разговоре. */
+export const humanAskedAgainReply = (locale: Locale): string => HUMAN_ASKED_AGAIN[locale];
 
 const RUB_APPROX: Record<Locale, string> = {
   ru: "Цены в рублях ориентировочные.",

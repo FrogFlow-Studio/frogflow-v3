@@ -4294,7 +4294,8 @@ export const SCENARIOS: Scenario[] = [
         say: { text: "Консультант" },
         expect: {
           count: 1,
-          says: ["передала ваш вопрос консультанту", "с 10:00 до 21:00"],
+          // Часы в ответе — только вне рабочего времени (engine.test, по часам магазина).
+          says: ["передала ваш вопрос консультанту"],
           notSays: ["Какой размер"],
           modelImages: [],
           tasks: [{ reason: "human_requested", channel: "instagram" }],
@@ -4577,6 +4578,61 @@ export const SCENARIOS: Scenario[] = [
           notSays: ["objection"],
           modelSees: ["Сообщение покупателя: «Дорого конечно", "Сценарий «Дорого»"],
         },
+      },
+    ],
+  },
+  // ───── Переделка консультанта: найдено проверкой кода перед вливанием (19.12) ─────
+  {
+    id: "pricelist-not-send-photo-not-complaint-ig-ru",
+    title: "«Не пришлёте фото?» — просьба о фото, а не жалоба «не пришло»",
+    origin:
+      "Проверка кода переделки 19.12: «не пришл» в словаре жалоб ловило вежливое «не пришлёте» — бот извинялся и передавал как жалобу",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Сейчас пришлю фото полотенца.")] },
+    steps: [
+      {
+        say: { text: "Здравствуйте, не пришлёте фото полотенца?" },
+        expect: {
+          modelSees: ["Сценарий «Фото и видео»"],
+          modelNotSees: ["Сценарий «Жалоба»"],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-consultant-word-twice-in-hours-ig-ru",
+    title: "«Консультант» в рабочее время — «скоро ответит», а второй раз — без новой передачи",
+    origin:
+      "Проверка кода переделки 19.12: днём бот обещал ответ «в рабочее время», а каждое повторное «консультант» заново передавало разговор",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    tenantSettings: {
+      consultant_pricelist: { virtual_intro: true, hours: { open: 0, close: 24 } },
+    },
+    pricelist: { catalog: PL_CATALOG, rounds: [] },
+    steps: [
+      {
+        say: { text: "Консультант" },
+        expect: {
+          count: 1,
+          says: ["скоро ответит"],
+          notSays: ["в рабочее время"],
+          modelImages: [],
+          tasks: [{ reason: "human_requested", channel: "instagram" }],
+        },
+      },
+      {
+        // В директе после передачи бот на паузе: второе «консультант» — без новой
+        // передачи и без второго уведомления продавцу.
+        say: { text: "Консультант" },
+        expect: { modelImages: [], sellerNotices: 0, tasks: [{ reason: "human_requested" }] },
       },
     ],
   },

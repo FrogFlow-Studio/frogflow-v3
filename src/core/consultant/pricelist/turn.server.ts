@@ -13,7 +13,12 @@ import {
 import type { V2Image } from "./images";
 import type { Locale } from "@/core/i18n/locale";
 import { handoffSummary, sellerLocaleSafe } from "@/core/ai/seller-text";
-import { humanAskedReply, pricelistHandoffReply, rubApproxNote } from "../messages";
+import {
+  humanAskedAgainReply,
+  humanAskedReply,
+  pricelistHandoffReply,
+  rubApproxNote,
+} from "../messages";
 
 /** Фраза передачи, когда модель ничего не написала сама (v1 HANDOFF_TO_MANAGER_REPLY), по-русски. */
 export const HANDOFF_REPLY = pricelistHandoffReply("ru");
@@ -152,8 +157,16 @@ export function toTurn(
       handoff: null,
     };
   }
+  // Позвал человека повторно — вопрос уже у консультанта, новой передачи нет.
+  if (d.humanAsked?.again)
+    return {
+      ...base,
+      reply: humanAskedAgainReply(opts.locale ?? "ru"),
+      clearError: true,
+      handoff: null,
+    };
   const handoffText = d.humanAsked?.hours
-    ? humanAskedReply(opts.locale ?? "ru", d.humanAsked.hours)
+    ? humanAskedReply(opts.locale ?? "ru", d.humanAsked.hours, d.humanAsked.offHours !== false)
     : pricelistHandoffReply(opts.locale ?? "ru");
   // Модель не ответила (лимит частоты, потолок времени, пустой ответ) — в
   // последнюю ошибку: по ней оператор видит, что консультант сбоит.
