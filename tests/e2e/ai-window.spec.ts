@@ -21,7 +21,16 @@ test("ИИ-помощник: страница входа, читает, отме
   await expect(page).toHaveURL(/\/admin\/assistant$/);
   const win = page.getByRole("region", { name: "ИИ-помощник магазина", exact: true });
   await expect(win).toBeVisible();
-  const box = win.getByPlaceholder("Например: покажи вчерашние заказы", { exact: true });
+  const box = win.getByRole("textbox", { name: "ИИ-помощник магазина", exact: true });
+  // Стартовый экран (макет 19.12): вопрос с именем магазина, сводка и подсказки;
+  // подсказка не отправляется сама, а встаёт в строку ввода для правки.
+  await expect(win.getByRole("heading", { level: 1 })).toContainText(
+    `Что сделать в магазине «${F.AIWIN_SHOP_NAME}»?`,
+  );
+  await expect(win.getByRole("heading", { name: "Сейчас в магазине", exact: true })).toBeVisible();
+  await win.getByRole("button", { name: "Измени цену товара", exact: true }).click();
+  await expect(box).toHaveValue("Измени цену товара ");
+  await expect(box).toBeFocused();
 
   // Чтение: промокод магазина пришёл из настоящей функции админки.
   await box.fill(F.AIWIN_ASK_LIST);
@@ -65,7 +74,12 @@ test("ИИ-помощник: страница входа, читает, отме
     await page.getByRole("link", { name: "✨ ИИ-помощник", exact: true }).click();
   else await page.goto("/admin/assistant");
   await expect(page).toHaveURL(/\/admin\/assistant$/);
+  // Разговор пережил переход по страницам (хранится в браузере), «Новый разговор» — снова стартовый экран.
   await expect(win.getByText("Выключил промокод.", { exact: true })).toBeVisible();
+  await win.getByRole("button", { name: "Новый разговор", exact: true }).click();
+  await expect(win.getByRole("heading", { name: "Можно попросить", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(win.getByRole("heading", { name: "Можно попросить", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -81,7 +95,9 @@ test("ИИ-помощник пульта: помощник читает карт
   await page.getByRole("link", { name: "✨ ИИ-помощник", exact: true }).click();
   await expect(page).toHaveURL(/\/operator\/assistant$/);
   const win = page.getByRole("region", { name: "ИИ-помощник оператора", exact: true });
-  await expect(win.getByText(/^Сегодня \$\d+\.\d\d из \$5\./)).toBeVisible();
+  await expect(
+    win.getByRole("heading", { name: /^Помощник сегодня: \$\d+\.\d\d из \$5$/ }),
+  ).toBeVisible();
   await win
     .getByPlaceholder("Например: у кого кончается подписка на этой неделе", { exact: true })
     .fill(F.AIWIN_ASK_CLIENTS);

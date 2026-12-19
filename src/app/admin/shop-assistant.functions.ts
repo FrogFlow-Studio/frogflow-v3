@@ -22,6 +22,12 @@ export const shopAssistantStateFn = createServerFn({ method: "GET" }).handler(as
   return (await import("./shop-assistant.server")).shopAssistantState(ctx);
 });
 
+/** Стартовая страница помощника: сколько ждёт продавца и что недавно сделано (можно отменить). */
+export const shopAssistantHomeFn = createServerFn({ method: "GET" }).handler(async () => {
+  const who = await guard();
+  return (await import("./shop-assistant.server")).shopAssistantHome(who);
+});
+
 const history = z
   .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(8000) }))
   .max(40);
