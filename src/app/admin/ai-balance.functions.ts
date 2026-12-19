@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AI_TOPUP_MAX_USD, AI_TOPUP_MIN_USD } from "@/core/ai/pure";
+import { AI_TOPUP_FEE_PERCENT, AI_TOPUP_MAX_USD, AI_TOPUP_MIN_USD } from "@/core/ai/pure";
 
 /**
  * «ИИ-баланс» продавца: сколько осталось, журнал пополнений и расхода,
@@ -29,6 +29,7 @@ export const aiBalanceFn = createServerFn({ method: "GET" }).handler(async () =>
     kztPerUsd: kztPer100 ? kztPer100 / 100 : null,
     min: AI_TOPUP_MIN_USD,
     max: AI_TOPUP_MAX_USD,
+    feePercent: AI_TOPUP_FEE_PERCENT,
   };
 });
 
