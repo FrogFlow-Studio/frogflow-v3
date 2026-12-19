@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ru as WindowDict } from "@/app/i18n/admin/assistant-window";
 import type { Locale } from "@/core/i18n/locale";
 import type { ConfirmKind } from "@/core/assistant/agent/policy";
+import { blocksNote, type AnswerBlock } from "@/core/assistant/agent/blocks";
 
 /**
  * ИИ-помощник (Яков 19.12): своя страница и первый пункт меню; при входе
@@ -21,6 +22,7 @@ type AskResult =
       text: string;
       pending: { id: string; kind: ConfirmKind; summary: string } | null;
       undo: { id: string; label: string }[];
+      blocks?: AnswerBlock[];
     }
   | { kind: "short" }
   | { kind: "failed" }
@@ -47,8 +49,96 @@ type Msg = {
   yes?: { id: string; kind: ConfirmKind; summary: string };
   /** Что из сделанного в этом ответе можно отменить кнопкой. */
   undo?: { id: string; label: string }[];
+  /** Таблицы, карточки, ссылки под ответом. */
+  blocks?: AnswerBlock[];
   note?: "error";
 };
+
+const isNum = (v: unknown) => typeof v === "number";
+
+/** Блоки ответа на токенах панели: таблица прокручивается вбок на телефоне, ссылки — внутри панели. */
+function AnswerBlocks({ blocks, t }: { blocks: AnswerBlock[]; t: WindowT }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {blocks.map((b, k) =>
+        b.type === "table" ? (
+          <figure key={k} className="flex flex-col gap-2">
+            {b.title && <figcaption className="text-sm font-semibold">{b.title}</figcaption>}
+            <div className="overflow-x-auto rounded-lg border border-line">
+              <table className="w-full border-collapse text-sm">
+                <thead className="bg-surface-2 text-left text-muted">
+                  <tr>
+                    {b.columns.map((c, i) => (
+                      <th
+                        key={i}
+                        scope="col"
+                        className={`px-3 py-2 font-medium whitespace-nowrap ${
+                          b.rows.every((r) => r[i] == null || isNum(r[i])) ? "text-right" : ""
+                        }`}
+                      >
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((r, j) => (
+                    <tr key={j} className="border-t border-line">
+                      {r.map((v, i) => (
+                        <td
+                          key={i}
+                          className={`px-3 py-2 align-top ${
+                            isNum(v) ? "text-right tabular-nums whitespace-nowrap" : "break-words"
+                          }`}
+                        >
+                          {v ?? "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </figure>
+        ) : b.type === "card" ? (
+          <section
+            key={k}
+            aria-label={b.title}
+            className="flex flex-col gap-3 rounded-lg border border-line p-5"
+          >
+            <h3 className="font-semibold break-words">{b.title}</h3>
+            {b.lines.length > 0 && (
+              <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+                {b.lines.map((l, i) => (
+                  <div key={i} className="contents">
+                    <dt className="text-muted">{l.label}</dt>
+                    <dd className="break-words">{l.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {b.href && (
+              <Link
+                to={b.href as never}
+                className="text-sm font-medium text-accent hover:underline"
+              >
+                {t("aiWindow.openBlock")} →
+              </Link>
+            )}
+          </section>
+        ) : (
+          <Link
+            key={k}
+            to={b.href as never}
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-accent transition-colors hover:bg-surface-2"
+          >
+            {b.label} →
+          </Link>
+        ),
+      )}
+    </div>
+  );
+}
 
 /** Карточка «Сейчас в магазине»: число, подпись и просьба, которую она отправит. */
 export type NowCard = { key: string; n: number; label: string; cta: string; ask: string };
@@ -176,7 +266,10 @@ export function AssistantWindow({
     if (!said || busy || off || !ready) return;
     const history = msgs
       .filter((m) => !m.note)
-      .map((m) => ({ role: m.role, text: m.text }))
+      .map((m) => ({
+        role: m.role,
+        text: [m.text, m.blocks?.length ? blocksNote(m.blocks) : ""].filter(Boolean).join("\n"),
+      }))
       .filter((m) => m.text)
       .slice(-20);
     setMsgs((m) => [...m, { role: "user", text: said }]);
@@ -188,9 +281,10 @@ export function AssistantWindow({
         r.kind === "reply"
           ? {
               role: "assistant",
-              text: r.text || (r.pending ? "" : t("aiWindow.done")),
+              text: r.text || (r.pending || r.blocks?.length ? "" : t("aiWindow.done")),
               ...(r.pending ? { yes: r.pending } : {}),
               ...(r.undo.length ? { undo: r.undo } : {}),
+              ...(r.blocks?.length ? { blocks: r.blocks } : {}),
             }
           : {
               role: "assistant",
@@ -453,6 +547,7 @@ export function AssistantWindow({
                     </div>
                   )
                 )}
+                {m.blocks && m.blocks.length > 0 && <AnswerBlocks blocks={m.blocks} t={t} />}
                 {m.yes && (
                   <div
                     role="group"

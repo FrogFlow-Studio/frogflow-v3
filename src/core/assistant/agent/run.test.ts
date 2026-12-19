@@ -82,6 +82,7 @@ describe("ИИ-помощник панели", () => {
       pending: null,
       calls: [{ name: "ordersFn", ok: true }],
       undo: [],
+      blocks: [],
     });
     expect(d.invoke).toHaveBeenCalledWith(CATALOG[0], {});
     const found = JSON.stringify(model.requests[1]!.messages.at(-1));

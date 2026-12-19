@@ -36,6 +36,14 @@ test("ИИ-помощник: страница входа, читает, отме
   await box.fill(F.AIWIN_ASK_LIST);
   await win.getByRole("button", { name: "Отправить", exact: true }).click();
   await expect(win.getByText(/^Промокоды: .+\.$/)).toContainText(mine.code);
+  // Ответ блоками (этап 3): таблица с кодом и ссылка на раздел «Скидки».
+  const table = win.getByRole("table");
+  await expect(table.getByRole("columnheader", { name: "Код", exact: true })).toBeVisible();
+  await expect(table.getByRole("cell", { name: mine.code, exact: true })).toBeVisible();
+  await expect(win.getByRole("link", { name: "Скидки →", exact: true })).toHaveAttribute(
+    "href",
+    "/admin/discounts",
+  );
 
   // Запись с откатом: выключил — кнопка «↩ Отменить» возвращает как было.
   const active = async () =>

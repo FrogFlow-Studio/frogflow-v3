@@ -117,4 +117,65 @@ export const RECIPES: Record<string, Recipe> = {
       },
     });
   },
+
+  // Заметка к заказу: прежний текст (или пусто).
+  orderNoteFn: async (data, read) => {
+    const order = obj(obj(await read("orderFn", { id: data.id })).order);
+    if (order.id === undefined || !("admin_note" in order)) return null;
+    const was = typeof order.admin_note === "string" ? order.admin_note : null;
+    return async () => ({ name: "orderNoteFn", data: { id: data.id, note: was } });
+  },
+
+  // Новое дело в списке: id задаёт вызывающий — его и убрать.
+  addSellerTodoFn: async (data) => {
+    if (typeof data.id !== "string") return null;
+    return async () => ({ name: "removeSellerTodoFn", data: { id: data.id } });
+  },
+
+  // Минимальная сумма заказа.
+  saveMinOrderFn: async (_data, read) => {
+    const amount = obj(await read("minOrderFn")).amount;
+    if (typeof amount !== "number") return null;
+    return async () => ({ name: "saveMinOrderFn", data: { amount } });
+  },
+
+  // Бесплатная доставка от суммы: общий порог и пороги зон.
+  saveFreeDeliveryFn: async (_data, read) => {
+    const r = obj(await read("freeDeliveryFn"));
+    if (typeof r.general !== "number" || !Array.isArray(r.zones)) return null;
+    const zones: Record<string, number> = {};
+    for (const z of r.zones as { id: string; from: number }[]) if (z.from > 0) zones[z.id] = z.from;
+    return async () => ({ name: "saveFreeDeliveryFn", data: { general: r.general, zones } });
+  },
+
+  // Серии сообщений (возврат ушедших, похожие материалы, воронка): настройка целиком.
+  // Прежняя не прошла бы проверку (пустой текст у ни разу не настроенной) — отката нет.
+  saveWinbackFn: async (_data, read) => {
+    const was = obj(await read("winbackFn"));
+    if (typeof was.text1 !== "string" || !was.text1.trim()) return null;
+    const { enabled, days1, text1, days2, text2, promo } = was;
+    return async () => ({
+      name: "saveWinbackFn",
+      data: { enabled, days1, text1, days2, text2, promo },
+    });
+  },
+  saveSimilarFn: async (_data, read) => {
+    const was = obj(await read("similarFn"));
+    if (typeof was.text !== "string" || !was.text.trim()) return null;
+    const { enabled, days, text } = was;
+    return async () => ({ name: "saveSimilarFn", data: { enabled, days, text } });
+  },
+  saveFunnelFn: async (_data, read) => {
+    const was = obj(await read("funnelFn"));
+    if (typeof was.enabled !== "boolean" || !Array.isArray(was.steps)) return null;
+    const steps = (was.steps as Record<string, unknown>[]).map((st) => ({
+      afterHours: st.afterHours,
+      text: st.text,
+      catalogButton: st.catalogButton,
+    }));
+    return async () => ({
+      name: "saveFunnelFn",
+      data: { enabled: was.enabled, stopOnOrder: was.stopOnOrder, steps },
+    });
+  },
 };
