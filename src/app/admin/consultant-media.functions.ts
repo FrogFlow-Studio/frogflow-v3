@@ -8,11 +8,13 @@ const adminWrite = async () =>
 const mediaServer = () => import("@/core/consultant/pricelist/media-catalog.server");
 const pricelistServer = () => import("./pricelist.server");
 
+/** Фото и видео каталога, которые ИИ-консультант присылает покупателям. */
 export const consultantMediaOverviewFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   return (await mediaServer()).loadCatalogMediaOverview(ctx);
 });
 
+/** Привязать фото или видео к модели товара для консультанта. */
 export const attachModelMediaFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -29,6 +31,7 @@ export const attachModelMediaFn = createServerFn({ method: "POST" })
     return (await mediaServer()).attachModelMedia(ctx, data);
   });
 
+/** Убрать фото или видео модели у консультанта. */
 export const deleteModelMediaFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {

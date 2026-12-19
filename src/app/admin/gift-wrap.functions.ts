@@ -14,6 +14,7 @@ export const giftWrapFn = createServerFn({ method: "GET" }).handler(async () => 
   };
 });
 
+/** Подарочная упаковка: включена ли и цена. */
 export const saveGiftWrapFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

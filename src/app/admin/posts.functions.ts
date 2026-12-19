@@ -10,6 +10,7 @@ const ig = async () => (await import("@/app/auth/guards.server")).requireAdminMo
 const igWrite = async () =>
   (await import("@/app/auth/guards.server")).requireAdminModule("instagram", "manager");
 
+/** Посты, Reels и сторис магазина в Instagram: опубликованные и запланированные. */
 export const postsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await ig();
   const { zernioConfigured } = await import("@/channels/zernio/api.server");
@@ -24,6 +25,7 @@ export const postsFn = createServerFn({ method: "GET" }).handler(async () => {
   };
 });
 
+/** Опубликовать пост, Reels или сторис в Instagram сразу или по расписанию. */
 export const publishPostFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -42,6 +44,7 @@ export const publishPostFn = createServerFn({ method: "POST" })
     return publishPost(ctx, { ...data, timezone: ctx.timezone });
   });
 
+/** Отменить запланированный пост Instagram. */
 export const cancelPostFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ postId: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }) => {
@@ -68,6 +71,7 @@ export const igImportCandidatesFn = createServerFn({ method: "GET" }).handler(as
   };
 });
 
+/** Создать товары из постов Instagram. */
 export const igImportFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

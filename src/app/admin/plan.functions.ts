@@ -22,6 +22,7 @@ const actor = async () => (await import("@/app/auth/guards.server")).adminActor(
 
 /* ── тариф магазина (core/plans) ─────────────────────────────────── */
 
+/** Тариф магазина и подключённые модули. */
 export const myPlanFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { parsePlan, nicheForVertical, MONTHLY_PRICE, CONNECTION_PRICE, PLAN_TIERS, tierLimits } =
@@ -106,6 +107,7 @@ export const commissionPageFn = createServerFn({ method: "GET" }).handler(async 
   return commissionPage(ctx);
 });
 
+/** Заявка на смену тарифа или дополнение. */
 export const requestPlanFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

@@ -36,6 +36,7 @@ import { ACCENT_RE, LANDING_BLOCKS, LANDING_LIMITS, LANDING_THEMES } from "@/cor
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("courses", min);
 
+/** Курс: уроки, модули и доступ для товара-курса. */
 export const courseFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
@@ -116,6 +117,7 @@ const course = z.object({
     .optional(),
 });
 
+/** Сохранить уроки и настройки курса. */
 export const saveCourseFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

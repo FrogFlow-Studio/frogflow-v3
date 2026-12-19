@@ -6,12 +6,14 @@ import { UserError } from "@/core/i18n/user-error";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("winback", min);
 
+/** Возврат ушедших покупателей: настройки писем. */
 export const winbackFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { loadWinback } = await import("@/core/winback/winback");
   return loadWinback(ctx);
 });
 
+/** Настроить письма ушедшим покупателям (через сколько дней, тексты). */
 export const saveWinbackFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -52,6 +54,7 @@ export const similarFn = createServerFn({ method: "GET" }).handler(async () => {
   return loadSimilar(ctx);
 });
 
+/** Сообщение «похожие товары» после покупки: через сколько дней, текст. */
 export const saveSimilarFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

@@ -4,6 +4,7 @@ import { z } from "zod";
 /** «Что нового»: новости платформы для продавца. Читает вся команда, кроме бухгалтера. */
 const guards = () => import("@/app/auth/guards.server");
 
+/** Что нового на платформе. */
 export const newsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await guards()).requireAdmin();
   const { sellerLocale } = await import("@/core/catalog/low-stock");

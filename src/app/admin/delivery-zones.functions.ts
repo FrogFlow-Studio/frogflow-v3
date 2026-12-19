@@ -17,6 +17,7 @@ const uuid = z.string().uuid();
 
 /* ── зоны доставки ───────────────────────────────────────────────── */
 
+/** Зоны доставки с ценами. */
 export const deliveryZonesFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { data, error } = await ctx.db
@@ -28,6 +29,7 @@ export const deliveryZonesFn = createServerFn({ method: "GET" }).handler(async (
   return data ?? [];
 });
 
+/** Создать (id: null) или изменить зону доставки: название, цена, включена ли. */
 export const saveDeliveryZoneFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -55,6 +57,7 @@ export const saveDeliveryZoneFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Удалить зону доставки. */
 export const deleteDeliveryZoneFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {

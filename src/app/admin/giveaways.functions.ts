@@ -7,6 +7,7 @@ import { GIVEAWAY_CHANNELS } from "@/core/giveaways/giveaway";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("giveaways", min);
 
+/** Розыгрыши магазина. */
 export const giveawaysFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { listGiveaways } = await import("@/core/giveaways/giveaway");
@@ -64,6 +65,7 @@ export const saveGiveawayFn = createServerFn({ method: "POST" })
     return updateGiveaway(ctx, id, rev ?? 0, input);
   });
 
+/** Закрыть приём участников в розыгрыш досрочно (победителей выбирает отдельная функция). */
 export const closeGiveawayFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().max(16) }).parse(d))
   .handler(async ({ data }) => {

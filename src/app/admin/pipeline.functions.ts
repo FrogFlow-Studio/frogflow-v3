@@ -10,6 +10,7 @@ import { PIPELINE_STAGES } from "@/core/pipeline/stages";
  */
 const guards = () => import("@/app/auth/guards.server");
 
+/** Воронка продаж: сделки по стадиям. */
 export const pipelineFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await guards()).requireAdminModule("crm_pipeline");
   const { pipelineBoard } = await import("@/core/pipeline/board");
@@ -24,6 +25,7 @@ export const leadsStampFn = createServerFn({ method: "GET" }).handler(async () =
   return leadsStamp(ctx);
 });
 
+/** Новая сделка в воронке продаж. */
 export const createLeadFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -44,6 +46,7 @@ export const createLeadFn = createServerFn({ method: "POST" })
     return createLead(ctx, { ...data, currency });
   });
 
+/** Изменить сделку: стадия, заметка. */
 export const updateLeadFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

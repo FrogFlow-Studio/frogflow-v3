@@ -8,6 +8,7 @@ export const storeAboutFn = createServerFn({ method: "GET" }).handler(async () =
   return (await import("@/core/storefront/about.server")).aboutView(ctx);
 });
 
+/** Сохранить «О магазине»: описание, телефон и прочие контакты витрины. */
 export const saveStoreAboutFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

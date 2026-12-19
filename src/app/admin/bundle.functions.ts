@@ -26,6 +26,7 @@ export const bundleComponentFn = createServerFn({ method: "GET" })
     return { component: await bundleComponentInfo(ctx, data.id) };
   });
 
+/** Состав набора: какие товары и сколько входят в этот товар-набор. */
 export const saveProductBundleFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

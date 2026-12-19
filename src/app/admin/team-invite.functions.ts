@@ -22,6 +22,7 @@ export const createStaffInviteFn = createServerFn({ method: "POST" })
     return (await import("./team-invite.server")).createInvite(ctx, who?.username ?? "", data);
   });
 
+/** Отозвать приглашение сотрудника. */
 export const revokeStaffInviteFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {

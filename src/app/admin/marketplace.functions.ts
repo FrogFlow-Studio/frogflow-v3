@@ -7,6 +7,7 @@ export const marketplaceFn = createServerFn({ method: "GET" }).handler(async () 
   return (await import("@/core/marketplace/settings.server")).marketplaceView(ctx);
 });
 
+/** Показывать ли магазин в общем каталоге магазинов: категория, город. */
 export const saveMarketplaceListingFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

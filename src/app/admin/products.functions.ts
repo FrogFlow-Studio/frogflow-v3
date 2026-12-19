@@ -257,6 +257,7 @@ export const productPreviewFn = createServerFn({ method: "GET" })
     return loadPreview(ctx, data.id);
   });
 
+/** Образцы товара для покупателя до покупки (до 5 загруженных файлов). */
 export const saveProductPreviewFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: uuid, keys: z.array(z.string().min(1).max(300)).max(5) }).parse(d),
@@ -276,6 +277,7 @@ export const productSubscriptionFn = createServerFn({ method: "GET" })
     return { days: await loadSubscriptionDays(ctx, data.id) };
   });
 
+/** Подписка на товар: напоминать о продлении через N дней (null — выключить). */
 export const saveProductSubscriptionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ id: uuid, days: z.number().int().min(7).max(365).nullable() }).parse(d),
@@ -287,6 +289,7 @@ export const saveProductSubscriptionFn = createServerFn({ method: "POST" })
     return { days: await saveSubscriptionDays(ctx, data.id, data.days) };
   });
 
+/** Карточка товара целиком (создать с id: null или переписать всю). Для правки цены, остатка, названия — editProductFn. */
 export const saveProductFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid.nullable(), product: productInput }).parse(d))
   .handler(async ({ data }) => {
@@ -402,6 +405,7 @@ async function maybeNotifyWaitlist(
   return notifyBackInStock(ctx, { id, name: after.name }, { budgetMs });
 }
 
+/** Удалить товар. */
 export const deleteProductFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data }) => {
@@ -410,6 +414,7 @@ export const deleteProductFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Показать или скрыть товар у покупателей. */
 export const setProductActiveFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: uuid, active: z.boolean() }).parse(d))
   .handler(async ({ data }) => {
@@ -469,6 +474,7 @@ export const editProductFn = createServerFn({ method: "POST" })
     return { ok: true, id: data.id, changed: Object.keys(data.changes), waitlist };
   });
 
+/** id товаров по фильтру (поиск, категория, скрытые) — для массовых действий. */
 export const productIdsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z

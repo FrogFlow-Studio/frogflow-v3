@@ -6,6 +6,7 @@ import { UserError } from "@/core/i18n/user-error";
 const moduleAdmin = async (min?: "admin") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("crm_integration", min);
 
+/** Вебхук CRM: адрес и включён ли. */
 export const crmFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { loadCrm, CRM_EVENTS } = await import("@/core/crm/webhook");
@@ -18,6 +19,7 @@ export const crmFn = createServerFn({ method: "GET" }).handler(async () => {
   };
 });
 
+/** Настроить вебхук CRM (адрес, секрет). */
 export const saveCrmFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -53,6 +55,7 @@ export const saveCrmFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Отправить пробный заказ в CRM. */
 export const testCrmFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await moduleAdmin("admin");
   const { sendCrmPing } = await import("./crm.server");

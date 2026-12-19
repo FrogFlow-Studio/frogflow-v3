@@ -145,6 +145,7 @@ export const adminTgLoginRequest = createServerFn({ method: "POST" })
     return done;
   });
 
+/** Служебная: вход в админку по ссылке из Telegram. Помощнику не нужна. */
 export const adminTgLoginConsume = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z.object({ b: z.string().uuid(), t: z.string().min(1).max(100) }).parse(d),
@@ -179,6 +180,7 @@ export const adminTgLoginConsume = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+/** Служебная: выйти из админки. Помощнику не нужна. */
 export const adminLogout = createServerFn({ method: "POST" }).handler(async () => {
   const { appSession } = await import("@/app/auth/session.server");
   const s = await appSession();

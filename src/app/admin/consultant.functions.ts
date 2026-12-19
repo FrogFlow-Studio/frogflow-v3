@@ -9,6 +9,7 @@ const admin = async () => (await import("@/app/auth/guards.server")).requireAdmi
 const adminWrite = async () =>
   (await import("@/app/auth/guards.server")).requireAdminRole("manager");
 
+/** Метки сторис для консультанта: какой товар в какой сторис. */
 export const storyTagsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { listStoryTags, storyProductsOf } = await import("@/core/consultant/story-tags");
@@ -39,6 +40,7 @@ export const storyProductsFn = createServerFn({ method: "GET" })
     return searchStoryProducts(ctx, data.q, data.offset);
   });
 
+/** Добавить или изменить метку сторис для консультанта. */
 export const upsertStoryTagFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -69,6 +71,7 @@ export const upsertStoryTagFn = createServerFn({ method: "POST" })
     });
   });
 
+/** Удалить метку сторис. */
 export const deleteStoryTagFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {

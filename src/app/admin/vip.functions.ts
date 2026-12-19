@@ -36,6 +36,7 @@ async function groupMemberCount(ctx: TenantContext, groupId: string): Promise<nu
   }
 }
 
+/** VIP-подписки: бот канала, тарифы, подписчики. */
 export const vipStateFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await vip();
   const core = await import("@/core/vip/vip");
@@ -97,6 +98,7 @@ export const vipPendingStampFn = createServerFn({ method: "GET" }).handler(async
   return vipPendingStamp(ctx);
 });
 
+/** Подключить бота VIP-канала по токену BotFather. */
 export const connectVipBotFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -109,6 +111,7 @@ export const connectVipBotFn = createServerFn({ method: "POST" })
     return connectVipBot(ctx.tenant.id, data.token, "admin");
   });
 
+/** Отключить бота VIP-канала. */
 export const disconnectVipBotFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await vipWrite();
   const { disconnectVipBot } = await import("@/app/operator/operator.server");
@@ -129,6 +132,7 @@ const tariffInput = z.object({
   sort_order: z.number().int(),
 });
 
+/** Создать или изменить тариф VIP-подписки. */
 export const saveVipTariffFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => tariffInput.parse(d))
   .handler(async ({ data }) => {
@@ -137,6 +141,7 @@ export const saveVipTariffFn = createServerFn({ method: "POST" })
     return { id: await saveTariff(ctx, data) };
   });
 
+/** Удалить тариф VIP-подписки. */
 export const deleteVipTariffFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
@@ -146,6 +151,7 @@ export const deleteVipTariffFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Действие с VIP-подпиской: подтвердить, отклонить, отправить ссылку, исключить, удалить. */
 export const vipSubscriptionActionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -210,6 +216,7 @@ export const vipSubscriptionActionFn = createServerFn({ method: "POST" })
     }
   });
 
+/** Выдать VIP-подписку вручную на N дней. */
 export const addVipManualFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -235,12 +242,14 @@ export const addVipManualFn = createServerFn({ method: "POST" })
     return { ok: r.ok, warning: r.warningKeys.map((k) => t(text[k])).join(" ") };
   });
 
+/** Запустить проверку сроков VIP-подписок сейчас. */
 export const runVipCronFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await vipWrite();
   const { runVipCron } = await import("@/core/vip/cron");
   return runVipCron(ctx, await groupOf(ctx), ctx.tenant.settings.vip?.username ?? null);
 });
 
+/** Ссылка на чек об оплате VIP-подписки. */
 export const vipProofUrlFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {

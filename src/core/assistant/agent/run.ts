@@ -4,6 +4,14 @@ import type { CatalogEntry } from "./catalog-types";
 import { historyMessages, ModelRefused, toolLoop } from "./loop";
 import type { AgentModel, AgentTurn } from "./model";
 import { confirmKind, isClosed, type ConfirmKind } from "./policy";
+import {
+  ORDER_ACTIONS,
+  pickProduct,
+  productBrief,
+  productChanges,
+  READY_NEEDS,
+  READY_TOOLS,
+} from "./ready";
 
 /**
  * ИИ-помощник панели (решение Якова 19.12: окно ИИ при входе в магазин и в
@@ -221,8 +229,8 @@ const COMMON_RULES = [
 
 /** Частые просьбы магазина: правильная функция сразу, без перебора. */
 const SHOP_RULES = [
-  "Товар называют по названию или номеру («товар 001», «полотенце синее»): найди его productsFn {q: часть названия} и возьми id. Цена, остаток, показ, название, описание одного товара — editProductFn {id, changes: {…только то, что меняешь}}; цена — в обычных единицах валюты товара (700 тг = 700). Карточку целиком (saveProductFn) для таких правок не трогай. Наценка на много товаров в процентах — bulkProductsFn.",
-  'Заказ называют номером («заказ 152»): номер у покупателя может не совпадать с id — найди ordersFn {q: "152"} и возьми id. Карточка — orderFn {id}; подтвердить, отклонить, следующий или прежний шаг, напомнить об оплате — orderActionFn; трек — orderTrackingFn; заметка — orderNoteFn; оплата, принятая вручную, — recordPaymentFn.',
+  "Товар («товар 001», «полотенце синее») — инструмент product: {find: название или номер, changes: {…только то, что меняешь}}. Он сам найдёт товар и изменит; цена — в обычных единицах валюты товара (700 тг = 700). Вернул choose_one — спроси, какой из товаров. Карточку целиком (saveProductFn) для таких правок не трогай. Наценка на много товаров в процентах — bulkProductsFn.",
+  "Заказ («заказ 152») — инструмент order: {number: 152} покажет карточку; в том же вызове можно action (confirm, reject, next, prev, remind), tracking (трек покупателю), note (заметка), paid (оплата, принятая вручную, в обычных единицах). Номер заказа и есть его id.",
 ];
 
 const SAFETY_RULES = [
@@ -281,32 +289,12 @@ export async function runAssistant(i: AssistantInput, d: AssistantDeps): Promise
     }
   };
 
-  const exec = async (tc: { name: string; input: Record<string, unknown> }) => {
-    emit({ type: "step", kind: stepKind(tc, byName) });
-    if (tc.name === "show") {
-      const raw = Array.isArray(tc.input.blocks) ? tc.input.blocks : [];
-      const room = BLOCK_LIMITS.blocks - blocks.length;
-      if (!raw.length || room <= 0)
-        return { ok: false, reason: `за ответ не больше ${BLOCK_LIMITS.blocks} блоков` };
-      const errors: string[] = [];
-      for (const b of raw.slice(0, room)) {
-        const c = cleanBlock(b, i.scope);
-        if ("error" in c) errors.push(c.error);
-        else blocks.push(c);
-      }
-      return errors.length
-        ? { ok: false, errors, shown: raw.length - errors.length }
-        : { ok: true };
-    }
-    if (tc.name === "find_functions") return searchCatalog(d.catalog, String(tc.input.query ?? ""));
-    if (tc.name === "list_undo") return d.undo ? { actions: await d.undo.list() } : { actions: [] };
-    if (tc.name === "undo")
-      return d.undo ? d.undo.run(String(tc.input.id ?? "")) : { ok: false, reason: "no_undo" };
-    if (tc.name !== "call_function") return { ok: false, reason: "unknown_tool" };
-    const entry = byName.get(String(tc.input.name ?? ""));
+  /** Вызов функции панели от имени человека: «Да» в 4 случаях, «как было» до записи, журнал вызовов. */
+  const callEntry = async (name: string, data: unknown): Promise<Record<string, unknown>> => {
+    const entry = byName.get(name);
     if (!entry || isClosed(entry)) return { ok: false, reason: "not_available" };
-    const data = tc.input.data;
     const kind = confirmKind(entry);
+    emit({ type: "step", kind: kind ? "yes" : entry.method === "GET" ? "read" : "write" });
     if (kind) {
       if (pending) return { ok: false, reason: "one_yes_at_a_time" };
       const id = await d.propose(entry, data, kind);
@@ -331,6 +319,76 @@ export async function runAssistant(i: AssistantInput, d: AssistantDeps): Promise
     }
   };
 
+  /** Готовое действие «товар»: найти по названию или номеру, при changes — изменить. */
+  const product = async (input: Record<string, unknown>) => {
+    const find = String(input.find ?? "").trim();
+    if (!find) return { ok: false, reason: "find_required" };
+    const found = await callEntry("productsFn", { q: find });
+    if (!found.ok) return found;
+    const rows = (
+      (found.result as { products?: Record<string, unknown>[] } | null)?.products ?? []
+    ).map(productBrief);
+    if (!rows.length) return { ok: false, reason: "not_found", find };
+    const pick = pickProduct(rows, find);
+    if ("many" in pick) return { ok: false, reason: "choose_one", products: pick.many };
+    const changes = productChanges(input.changes);
+    if (!changes) return { ok: true, product: pick.one };
+    const done = await callEntry("editProductFn", { id: pick.one.id, changes });
+    return { ...done, product: pick.one, changes };
+  };
+
+  /** Готовое действие «заказ»: по номеру сделать нужное и вернуть карточку как стала. */
+  const order = async (input: Record<string, unknown>) => {
+    const id = Number(input.number);
+    if (!Number.isInteger(id) || id <= 0) return { ok: false, reason: "number_required" };
+    const done: Record<string, unknown> = {};
+    const action = String(input.action ?? "");
+    if (action) {
+      if (!(ORDER_ACTIONS as readonly string[]).includes(action))
+        return { ok: false, reason: "unknown_action" };
+      done.action = await callEntry("orderActionFn", { id, action });
+    }
+    if (typeof input.tracking === "string" && input.tracking.trim())
+      done.tracking = await callEntry("orderTrackingFn", { id, text: input.tracking.trim() });
+    if ("note" in input && (typeof input.note === "string" || input.note === null))
+      done.note = await callEntry("orderNoteFn", { id, note: input.note });
+    if (typeof input.paid === "number" && input.paid > 0)
+      done.paid = await callEntry("recordPaymentFn", { id, amount: input.paid });
+    const card = await callEntry("orderFn", { id });
+    const failed = Object.values(done).some((r) => !(r as { ok?: boolean }).ok);
+    return { ok: !failed && card.ok === true, done, order: card.ok ? card.result : card };
+  };
+
+  const exec = async (tc: { name: string; input: Record<string, unknown> }) => {
+    if (tc.name === "call_function") return callEntry(String(tc.input.name ?? ""), tc.input.data);
+    if (tc.name === "product") return product(tc.input);
+    if (tc.name === "order") return order(tc.input);
+    emit({ type: "step", kind: stepKind(tc, byName) });
+    if (tc.name === "show") {
+      const raw = Array.isArray(tc.input.blocks) ? tc.input.blocks : [];
+      const room = BLOCK_LIMITS.blocks - blocks.length;
+      if (!raw.length || room <= 0)
+        return { ok: false, reason: `за ответ не больше ${BLOCK_LIMITS.blocks} блоков` };
+      const errors: string[] = [];
+      for (const b of raw.slice(0, room)) {
+        const c = cleanBlock(b, i.scope);
+        if ("error" in c) errors.push(c.error);
+        else blocks.push(c);
+      }
+      return errors.length
+        ? { ok: false, errors, shown: raw.length - errors.length }
+        : { ok: true };
+    }
+    if (tc.name === "find_functions") return searchCatalog(d.catalog, String(tc.input.query ?? ""));
+    if (tc.name === "list_undo") return d.undo ? { actions: await d.undo.list() } : { actions: [] };
+    if (tc.name === "undo")
+      return d.undo ? d.undo.run(String(tc.input.id ?? "")) : { ok: false, reason: "no_undo" };
+    return { ok: false, reason: "unknown_tool" };
+  };
+
+  const ready =
+    i.scope === "admin" && READY_NEEDS.every((n) => byName.has(n) && !isClosed(byName.get(n)!));
+
   try {
     const said = await toolLoop({
       model: billed,
@@ -339,7 +397,7 @@ export async function runAssistant(i: AssistantInput, d: AssistantDeps): Promise
         { text: `${i.about}\n${langLine(i.lang)}`, cache: false },
       ],
       messages: historyMessages(i.history.slice(-20), text),
-      tools: [...TOOLS, SHOW_TOOL, ...(d.undo ? UNDO_TOOLS : [])],
+      tools: [...TOOLS, ...(ready ? READY_TOOLS : []), SHOW_TOOL, ...(d.undo ? UNDO_TOOLS : [])],
       budgetMs: i.budgetMs ?? 110_000,
       onTurn: async () => {},
       ...(i.onEvent ? { onText: (delta: string) => emit({ type: "text", delta }) } : {}),

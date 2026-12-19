@@ -9,6 +9,7 @@ export const minOrderFn = createServerFn({ method: "GET" }).handler(async () => 
   return { amount: await loadMinOrder(ctx), currency: await shopCurrency(ctx) };
 });
 
+/** Минимальная сумма заказа (0 — без минимума). */
 export const saveMinOrderFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ amount: z.number().min(0).max(100_000_000) }).parse(d))
   .handler(async ({ data }) => {

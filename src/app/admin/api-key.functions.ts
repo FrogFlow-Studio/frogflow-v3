@@ -5,6 +5,7 @@ import { z } from "zod";
 const owner = async () =>
   (await import("@/app/auth/guards.server")).requireAdminModule("public_api", "owner");
 
+/** Есть ли у магазина ключ API и когда создан. */
 export const apiKeyStatusFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await owner();
   const { loadApiKeyMeta, loadApiKeyUse } = await import("@/core/api/public-api");
@@ -29,6 +30,7 @@ export const createApiKeyFn = createServerFn({ method: "POST" })
     return { token, last4: meta.last4, createdAt: meta.createdAt, scope: meta.scope };
   });
 
+/** Отозвать ключ API магазина: внешние интеграции перестанут работать. */
 export const revokeApiKeyFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await owner();
   const { revokeApiKey } = await import("@/core/api/public-api");

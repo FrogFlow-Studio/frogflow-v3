@@ -8,6 +8,7 @@ export const communityProfileFn = createServerFn({ method: "GET" }).handler(asyn
   return (await import("@/core/community/settings.server")).communityView(ctx);
 });
 
+/** Профиль магазина в сообществе продавцов. */
 export const saveCommunityProfileFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -36,6 +37,7 @@ const guardWrite = async () =>
   (await import("@/app/auth/guards.server")).requireAdminRole("manager");
 const soonable = async () => (await import("@/core/community/not-ready")).orSoon;
 
+/** Сообщество: темы раздела. */
 export const communityThreadsFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z
@@ -55,6 +57,7 @@ export const communityThreadsFn = createServerFn({ method: "GET" })
     );
   });
 
+/** Сообщество: одна тема с сообщениями. */
 export const communityThreadFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
     z.object({ id, offset: z.number().int().min(0).max(100_000).optional() }).parse(d),
@@ -67,6 +70,7 @@ export const communityThreadFn = createServerFn({ method: "GET" })
     );
   });
 
+/** Сообщество: новая тема. */
 export const createCommunityThreadFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -86,6 +90,7 @@ export const createCommunityThreadFn = createServerFn({ method: "POST" })
     );
   });
 
+/** Сообщество: ответ в теме. */
 export const createCommunityPostFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ threadId: id, body: z.string().max(10_000) }).parse(d))
   .handler(async ({ data }) => {
@@ -96,6 +101,7 @@ export const createCommunityPostFn = createServerFn({ method: "POST" })
     );
   });
 
+/** Сообщество: пожаловаться на тему или сообщение. */
 export const reportCommunityFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -115,11 +121,13 @@ export const reportCommunityFn = createServerFn({ method: "POST" })
   });
 
 /* ── «Спросить совет» со страницы админки (С4) ─────────────────────── */
+/** Можно ли спросить совета у сообщества со страниц «Склад» и «Скидки». */
 export const communityAdviceReadyFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await guardRead();
   return { ready: await (await import("@/core/community/threads.server")).communityReady(ctx) };
 });
 
+/** Спросить совета у сообщества продавцов (склад или скидки). */
 export const askCommunityAdviceFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -143,11 +151,13 @@ export const askCommunityAdviceFn = createServerFn({ method: "POST" })
   });
 
 /* ── страница автора и взаимные рекомендации (С6) ─────────────────────── */
+/** Какие магазины этот магазин рекомендует своим покупателям. */
 export const recommendViewFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await (await import("@/app/auth/guards.server")).requireAdmin();
   return (await import("@/core/community/recommend.server")).recommendView(ctx);
 });
 
+/** Список рекомендуемых магазинов (до 20). */
 export const saveRecommendFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ ids: z.array(z.string().uuid()).max(20) }).parse(d))
   .handler(async ({ data }) => {

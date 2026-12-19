@@ -19,6 +19,7 @@ export const freeDeliveryFn = createServerFn({ method: "GET" }).handler(async ()
   };
 });
 
+/** Бесплатная доставка от суммы: общий порог и пороги по зонам (0 — выключено). */
 export const saveFreeDeliveryFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

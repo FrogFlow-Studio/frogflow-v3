@@ -15,7 +15,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveStoreAboutFn",
   "file": "admin/about.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сохранить «О магазине»: описание, телефон и прочие контакты витрины.",
   "hint": "Страница: /admin/settings. Роль admin. Зовёт core/storefront/about.server (saveAbout)",
   "input": "z .object({ description: z.string().max(ABOUT_LIMITS.description), phone: z.string().max(ABOUT_LIMITS.phone), address: z.string().max(ABOUT_LIMITS.address), hours: z.string().max(ABOUT_LIMITS.hours), delivery: z.string().max(ABOUT_LIMITS.delivery), payment: z.string().max(ABOUT_LIMITS.payment), })"
  },
@@ -39,7 +39,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "adminTgLoginConsume",
   "file": "admin/admin-auth.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Служебная: вход в админку по ссылке из Telegram. Помощнику не нужна.",
   "hint": "Страница: /admin/tg-login. Зовёт core/tenant/resolve.server (resolveTenant, tenantContext); core/tenant/directory (servedByV2); app/auth/tg-login.server (consumeLoginToken)",
   "input": "z.object({ b: z.string().uuid(), t: z.string().min(1).max(100) })"
  },
@@ -47,7 +47,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "adminLogout",
   "file": "admin/admin-auth.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Служебная: выйти из админки. Помощнику не нужна.",
   "hint": "Страница: /admin. Зовёт app/auth/session.server (appSession); app/auth/revocation.server (revokeSession)",
   "input": ""
  },
@@ -55,7 +55,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "aiBalanceFn",
   "file": "admin/ai-balance.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "ИИ-баланс магазина: остаток в долларах и история списаний.",
   "hint": "Страница: /admin/ai-balance «ИИ-баланс». Зовёт core/ai/balance (aiBalancePeek, aiJournal); core/ai/pure (AI_START_USD); core/pricing/pricing (convertForTenant)",
   "input": ""
  },
@@ -71,7 +71,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "aiTopupFn",
   "file": "admin/ai-balance.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Пополнить ИИ-баланс на сумму в долларах (выставляет оплату).",
   "hint": "Страница: /admin/ai-balance «ИИ-баланс». Зовёт app/operator/ai-topup.server (createAiTopup); core/billing/pay/kaspi-link (qrSvg)",
   "input": "z.object({ usd: z.number().min(AI_TOPUP_MIN_USD).max(AI_TOPUP_MAX_USD) })"
  },
@@ -87,7 +87,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "apiKeyStatusFn",
   "file": "admin/api-key.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Есть ли у магазина ключ API и когда создан.",
   "hint": "Страница: /admin/settings. Зовёт core/api/public-api (loadApiKeyMeta, loadApiKeyUse)",
   "input": ""
  },
@@ -103,7 +103,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "revokeApiKeyFn",
   "file": "admin/api-key.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отозвать ключ API магазина: внешние интеграции перестанут работать.",
   "hint": "Страница: /admin/settings. Зовёт core/api/public-api (revokeApiKey)",
   "input": ""
  },
@@ -111,7 +111,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "assistDescriptionFn",
   "file": "admin/assistant.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Черновик описания товара от ИИ по названию и ключевым словам (не сохраняет).",
   "hint": "Страница: /admin/products_/$id. Роль manager. Зовёт core/assistant/assistant.server (assistText)",
   "input": "z .object({ name: z.string().max(200), description: z.string().max(4000).default(\"\"), keywords: z.string().max(500).default(\"\"), price: z.number().nonnegative().max(1e9).nullable().optional(), currency: z.string().max(8).nullable().optional(), kind: z.enum([\"digital\", \"physical\"]).nullable().optional(), lang, }); где lang = z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).optional()"
  },
@@ -119,7 +119,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "assistPostFn",
   "file": "admin/assistant.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Черновик поста в Instagram о товаре от ИИ (не публикует).",
   "hint": "Страница: /admin/posts «Пост, Reels или сторис в Instagram магазина — сразу или по расписанию. Публикует Zernio, тот же, что отвечает в Direct.». Модуль instagram, роль manager. Зовёт core/assistant/assistant.server (assistText); core/assistant/product-input.server (productForPost)",
   "input": "z.object({ productId: z.string().uuid(), lang }); где lang = z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).optional()"
  },
@@ -135,7 +135,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "previewAutoMessageFn",
   "file": "admin/automsg-preview.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Как будет выглядеть автосообщение (брошенная корзина, возврат, похожие товары) с текущими правками.",
   "hint": "Зовёт app/admin/automsg-preview.server (buildPreview)",
   "input": "input; где input = z.object({ kind: z.enum([\"cart\", \"winback\", \"similar\"]), /** Несохранённые правки формы: разбираются теми же parse*, что и сохранение. */ draft: z.record(z.string(), z.unknown()).optional(), })"
  },
@@ -143,7 +143,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "sendAutoPreviewFn",
   "file": "admin/automsg-preview.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Прислать пробное автосообщение (корзина, возврат, похожие) продавцу в Telegram.",
   "hint": "Зовёт app/admin/automsg-preview.server (buildPreview, sendPreviewToSeller); app/admin/locale.server (adminTFor)",
   "input": "input; где input = z.object({ kind: z.enum([\"cart\", \"winback\", \"similar\"]), /** Несохранённые правки формы: разбираются теми же parse*, что и сохранение. */ draft: z.record(z.string(), z.unknown()).optional(), })"
  },
@@ -159,7 +159,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "packingBatchFn",
   "file": "admin/batch.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Листы сборки для печати по выбранным заказам (номера заказов или фильтр).",
   "hint": "Страница: /admin/print-batch. Зовёт core/orders/batch (packingSlips)",
   "input": "printable; где printable = z .object({ ids: z.array(z.number().int().positive()).max(BATCH_MAX).optional(), filter: filterSchema.optional(), }) .refine((s) => Boolean(s.ids) !== Boolean(s.filter), \"ids или filter\")"
  },
@@ -167,7 +167,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deliveryLabelsFn",
   "file": "admin/batch.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Наклейки доставки для печати по выбранным заказам.",
   "hint": "Страница: /admin/print-batch. Зовёт core/orders/batch (deliveryLabels)",
   "input": "printable; где printable = z .object({ ids: z.array(z.number().int().positive()).max(BATCH_MAX).optional(), filter: filterSchema.optional(), }) .refine((s) => Boolean(s.ids) !== Boolean(s.filter), \"ids или filter\")"
  },
@@ -175,7 +175,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "assembleOrdersFn",
   "file": "admin/batch.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Перевести выбранные заказы (номера или фильтр) в «Собран» разом.",
   "hint": "Страница: /admin/orders «Заказы». Зовёт app/admin/admin.server (assembleOrdersAndNotify)",
   "input": "selection; где selection = z .object({ ids: z.array(z.number().int().positive()).max(5000).optional(), filter: filterSchema.optional(), }) .refine((s) => Boolean(s.ids) !== Boolean(s.filter), \"ids или filter\")"
  },
@@ -183,7 +183,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "botPreviewFn",
   "file": "admin/bot-preview.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Как бот покажет приветствие или товар покупателю (предпросмотр, язык на выбор).",
   "hint": "Страница: /admin/bot-preview «Предпросмотр бота». Зовёт app/admin/bot-preview.server (botPreview)",
   "input": "z .object({ locale: z.enum(SUPPORTED_LOCALES).optional(), productId: z.string().uuid().optional(), }) .parse(d ?? {}),"
  },
@@ -191,7 +191,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "botPreviewProductsFn",
   "file": "admin/bot-preview.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Поиск товаров для предпросмотра бота по словам.",
   "hint": "Страница: /admin/bot-preview «Предпросмотр бота». Зовёт app/admin/bot-preview.server (botPreviewProducts)",
   "input": "z.object({ q: z.string().trim().min(1).max(100) })"
  },
@@ -199,7 +199,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "botTextsFn",
   "file": "admin/bot-texts.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Тексты бота (приветствие, ответы, часы работы) по каналам и языкам.",
   "hint": "Страница: /admin/bot-texts «Тексты бота». Зовёт app/admin/bot-texts.server (botTexts)",
   "input": ""
  },
@@ -207,7 +207,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveBotTextFn",
   "file": "admin/bot-texts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Изменить текст бота по ключу и каналу, на всех языках сразу.",
   "hint": "Страница: /admin/bot-texts «Тексты бота». Зовёт app/admin/bot-texts.server (saveBotText)",
   "input": "z .object({ key: z.enum(BOT_TEXT_KEYS), channel: z.enum(BOT_TEXT_CHANNELS), texts: z.object( Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l, text.optional()])) as Record< (typeof SUPPORTED_LOCALES)[number], z.ZodOptional<typeof text> >, ), }); где text = z .string() .max(BOT_TEXT_MAX * 2) .nullable()"
  },
@@ -215,7 +215,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveWorkHoursFn",
   "file": "admin/bot-texts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Часы работы магазина (с какого по какой час, по дням).",
   "hint": "Страница: /admin/bot-texts «Тексты бота». Зовёт app/admin/bot-texts.server (saveWorkHours)",
   "input": "z .object({ hours: z .object({ open: z.number().int().min(0).max(24), close: z.number().int().min(0).max(24) }) .nullable(), })"
  },
@@ -231,7 +231,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "broadcastsFn",
   "file": "admin/broadcasts.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Рассылки магазина: прошедшие и запланированные, со статистикой.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/broadcasts/broadcasts (listBroadcasts, audienceCountries); core/settings/settings (getSettings); core/db/page (pageAll)",
   "input": ""
  },
@@ -239,7 +239,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "audienceCountFn",
   "file": "admin/broadcasts.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сколько покупателей получит рассылку при такой аудитории и канале.",
   "hint": "Модуль wa_broadcasts. Зовёт core/broadcasts/segments (parseSegment); core/broadcasts/broadcasts (resolveWhatsAppAudience, resolveAudience)",
   "input": "z .object({ audience: audienceSchema, countryCode: z.string().max(3).optional(), channel: channelSchema, segment: segmentSchema, }); где audienceSchema = z.enum([\"all\", \"buyers\", \"non_buyers\", \"country\", \"test\"]); channelSchema = z.enum([\"telegram\", \"whatsapp\"]).default(\"telegram\"); segmentSchema = z.record(z.string(), z.unknown()).optional()"
  },
@@ -247,7 +247,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createBroadcastFn",
   "file": "admin/broadcasts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать рассылку покупателям: текст, канал, аудитория, время.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/broadcasts/broadcasts (createBroadcast, cancelBroadcast); channels/zernio/templates.server (ownsWhatsAppAccount); core/whatsapp/templates (templateParamCount)",
   "input": "z .object({ channel: channelSchema, text: z.string().max(4000).default(\"\"), /** A/B-тест: второй текст — половине аудитории (core/broadcasts/ab). */ textB: z.string().max(4000).optional(), photoKeys: z.array(z.string().min(1).max(300)).max(10).default([]), productIds: z.array(uuid).max(8).default([]), showCatalog: z.boolean().default(false), /** Кнопка «Участвовать» под сообщением (модуль giveaways). */ giveawayId: z .string() .regex(/^[a-z0-9]{8}$/) .optional(), audience: audienceSchema, countryCode: z.string().max(3).optional(), segment: segmentSchema, sendAt: z.string().datetime().optional(), whatsapp: z .object({ accountId: z.string().min(1).max(100), templateName: z.string().min(1).max(512), templateLanguage: z.string().min(2).max(16), templateParams: z.array(z.string().max(1024)).max(20).default([]), }) .optional(), }); где uuid = z.string().uuid(); audienceSchema = z.enum([\"all\", \"buyers\", \"non_buyers\", \"country\", \"test\"]); channelSchema = z.enum([\"telegram\", \"whatsapp\"]).default(\"telegram\"); segmentSchema = z.record(z.string(), z.unknown()).optional()"
  },
@@ -255,7 +255,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "syncWhatsAppTemplatesFn",
   "file": "admin/broadcasts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Обновить список шаблонов WhatsApp из аккаунта.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Модуль wa_broadcasts, роль manager. Зовёт channels/zernio/templates.server (syncWhatsAppTemplates)",
   "input": "z.object({ accountId: z.string().min(1).max(100) })"
  },
@@ -263,7 +263,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createWhatsAppTemplateFn",
   "file": "admin/broadcasts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отправить новый шаблон WhatsApp на проверку Meta.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Модуль wa_broadcasts, роль manager. Зовёт channels/zernio/templates.server (submitWhatsAppTemplate)",
   "input": "z .object({ accountId: z.string().min(1).max(100), name: z.string().min(1).max(512), language: z.string().min(2).max(16), category: z.enum([\"UTILITY\", \"MARKETING\"]), body: z.string().min(1).max(1024), buttons: z .array( z.discriminatedUnion(\"type\", [ z.object({ type: z.literal(\"QUICK_REPLY\"), text: z.string().min(1).max(25) }), z.object({ type: z.literal(\"URL\"), text: z.string().min(1).max(25), url: z.string().url().max(2000), }), z.object({ type: z.literal(\"PHONE_NUMBER\"), text: z.string().min(1).max(25), phone: z.string().min(5).max(20), }), ]), ) .max(3) .optional(), })"
  },
@@ -271,7 +271,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setExcludedPhonesFn",
   "file": "admin/broadcasts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Номера, которым WhatsApp-рассылки не отправляются (через запятую или с новой строки).",
   "hint": "Страница: /admin/broadcasts «Рассылки». Модуль wa_broadcasts, роль manager. Зовёт core/broadcasts/broadcasts (parseExcludedPhones); core/settings/settings (setSetting)",
   "input": "z.object({ phones: z.string().max(20000) })"
  },
@@ -279,7 +279,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "cancelBroadcastFn",
   "file": "admin/broadcasts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отменить запланированную рассылку.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Модуль broadcasts, роль manager. Зовёт core/broadcasts/broadcasts (cancelBroadcast)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -303,7 +303,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveProductBundleFn",
   "file": "admin/bundle.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Состав набора: какие товары и сколько входят в этот товар-набор.",
   "hint": "Страница: /admin/products_/$id. Зовёт core/bundles/bundle (saveBundle, bundleView)",
   "input": "z .object({ id: uuid, items: z .array( z.object({ productId: uuid, variantId: uuid.nullable(), qty: z.number().int().min(1).max(99), }), ) .max(20) .nullable(), }); где uuid = z.string().uuid()"
  },
@@ -367,7 +367,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "categoriesFn",
   "file": "admin/catalog.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Категории каталога с вложенностью и порядком.",
   "hint": "Страница: /admin/categories «Категории». Зовёт core/catalog/admin (listAllCategories)",
   "input": ""
  },
@@ -375,7 +375,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCategoryFn",
   "file": "admin/catalog.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать (id: null) или изменить категорию: название, родитель, порядок.",
   "hint": "Страница: /admin/categories «Категории»",
   "input": "z .object({ id: uuid.nullable(), name: z.string().min(1).max(120), parentId: uuid.nullable(), sortOrder: z.number().int().default(0), isVisible: z.boolean().default(true), }); где uuid = z.string().uuid()"
  },
@@ -391,7 +391,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCatalogLayoutFn",
   "file": "admin/catalog.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Вид каталога в боте и порядок категорий.",
   "hint": "Страница: /admin/categories «Категории». Зовёт core/settings/settings (setSetting)",
   "input": "z .object({ layout: z.enum(CATALOG_LAYOUTS), order: z.array(uuid).max(CATALOG_ORDER_MAX), }); где uuid = z.string().uuid()"
  },
@@ -407,7 +407,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteCategoryFn",
   "file": "admin/catalog.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить категорию; если в ней есть товары — откажет.",
   "hint": "Страница: /admin/categories «Категории». Зовёт core/catalog/admin (deleteCategory)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -415,7 +415,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "directBotSettingsFn",
   "file": "admin/channels.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Настройки бота в Direct Instagram или WhatsApp: включён ли, на что отвечает.",
   "hint": "Страница: /admin/settings. Зовёт core/instagram/direct-bot-settings (loadDirectBotSettings)",
   "input": "z.object({ platform }); где platform = z.enum([\"instagram\", \"whatsapp\"])"
  },
@@ -423,7 +423,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveDirectBotSettingsFn",
   "file": "admin/channels.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Включить или настроить бота в Direct Instagram или WhatsApp.",
   "hint": "Страница: /admin/settings. Зовёт channels/zernio/ice-breakers.server (refreshIceBreakers)",
   "input": "z .object({ platform, enabled: z.boolean(), scope: z.enum([\"purchases\", \"all\"]), triggers: z.string().max(2000), script: z.string().max(2000), features: z.object({ catalog: z.boolean(), search: z.boolean(), cart: z.boolean(), checkout: z.boolean(), express: z.boolean().optional(), buy_button: z.boolean().optional(), buy_reminder: z.boolean().optional(), buy_button_photo: z.boolean().optional(), proof_lock: z.boolean().optional(), }), sellerPause: z.enum([\"15\", \"30\", \"60\", \"day\"]).optional(), ignoreExcluded: z.boolean().optional(), notifyTemplate: z.string().max(200).optional(), }); где platform = z.enum([\"instagram\", \"whatsapp\"])"
  },
@@ -439,7 +439,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveIceBreakersFn",
   "file": "admin/channels.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Быстрые кнопки в начале чата Instagram (каталог, заказы, оплата…).",
   "hint": "Страница: /admin/settings. Зовёт core/instagram/ice-breakers (saveIceBreakers); channels/zernio/ice-breakers.server (refreshIceBreakers)",
   "input": "z .object({ enabled: z.boolean(), items: z .array( z.object({ kind: z.enum([\"catalog\", \"orders\", \"pay\", \"contact\"]), question: z.string().max(200), on: z.boolean(), }), ) .max(4), })"
  },
@@ -455,7 +455,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "repairBotFn",
   "file": "admin/channels.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Починить бота Telegram: заново поставить вебхук и меню.",
   "hint": "Страница: /admin/settings. Зовёт channels/telegram/bot-check.server (repairBot)",
   "input": ""
  },
@@ -519,7 +519,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "inboxSetFn",
   "file": "admin/chat.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Статус диалога в «Чатах»: открыт или закрыт, кто ведёт.",
   "hint": "Страница: /admin/chat. Зовёт core/inbox/inbox (setInboxMeta, inboxAssignees)",
   "input": "z .object({ telegramId: tgId, status: z.enum([\"open\", \"closed\"]).optional(), assignee: z.string().max(40).nullable().optional(), }); где tgId = z .number() .int() .refine((n) => n !== 0, \"telegram_id не может быть нулём\")"
  },
@@ -527,7 +527,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "quickRepliesSaveFn",
   "file": "admin/chat.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сохранить быстрые ответы продавца для чатов.",
   "hint": "Страница: /admin/chat. Зовёт core/inbox/inbox (cleanQuickReplies, QUICK_REPLIES_KEY); core/settings/settings (setSetting)",
   "input": "z .object({ replies: z .array(z.object({ title: z.string().max(200), text: z.string().max(4000) })) .max(100), })"
  },
@@ -535,7 +535,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "chatMessagesFn",
   "file": "admin/chat.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Переписка с покупателем по его Telegram id.",
   "hint": "Страница: /admin/chat. Зовёт core/chat/chat (listMessages, markRead, lastInboundAt); core/settings/settings (getSetting); channels/zernio/outbox.server (parseNotifyTemplate)",
   "input": "z.object({ telegramId: tgId }); где tgId = z .number() .int() .refine((n) => n !== 0, \"telegram_id не может быть нулём\")"
  },
@@ -591,7 +591,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "chatConnectFn",
   "file": "admin/chat.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Подключиться к диалогу (бот молчит, отвечает продавец) или вернуть бота.",
   "hint": "Страница: /admin/chat. Зовёт core/customers/customers (getCustomerByTelegramId); core/consultant/engine.server (resumeConsultant)",
   "input": "z.object({ telegramId: tgId, active: z.boolean() }); где tgId = z .number() .int() .refine((n) => n !== 0, \"telegram_id не может быть нулём\")"
  },
@@ -599,7 +599,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "chatReplyFn",
   "file": "admin/chat.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Написать покупателю в чат от имени магазина.",
   "hint": "Страница: /admin/chat. Зовёт app/admin/admin.server (replyAsManager, pauseBotAfterManagerReply)",
   "input": "z .object({ telegramId: tgId, text: z.string().trim().max(4000), // Фото или документ, уже загруженные через /api/admin/upload. attachment: z .object({ kind: z.enum([\"photo\", \"file\"]), key: z.string().min(1).max(200), name: z.string().max(255).default(\"\"), }) .optional(), draftId: z.string().uuid().optional(), }) .refine((v) => v.text.length > 0 || v.attachment, { message: \"empty reply\" }); где uuid = z.string().uuid(); tgId = z .number() .int() .refine((n) => n !== 0, \"telegram_id не может быть нулём\")"
  },
@@ -607,7 +607,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "collectionsFn",
   "file": "admin/collections.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Подборки товаров (ссылки на набор товаров).",
   "hint": "Страница: /admin/collections «Подборки товаров». Зовёт app/admin/collections.server (adminCollections)",
   "input": ""
  },
@@ -615,7 +615,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCollectionFn",
   "file": "admin/collections.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить подборку товаров.",
   "hint": "Страница: /admin/collections «Подборки товаров». Зовёт app/admin/collections.server (saveCollection)",
   "input": "z .object({ id: z .string() .regex(/^[a-z0-9]{6,12}$/) .optional(), name: z.string().max(COLLECTION_NAME_MAX * 2), productIds: z.array(uuid).max(COLLECTION_PRODUCTS_MAX), }); где uuid = z.string().uuid()"
  },
@@ -623,7 +623,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteCollectionFn",
   "file": "admin/collections.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить подборку товаров.",
   "hint": "Страница: /admin/collections «Подборки товаров». Зовёт app/admin/collections.server (deleteCollection)",
   "input": "z.object({ id: z.string().regex(/^[a-z0-9]{6,12}$/) })"
  },
@@ -631,7 +631,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityAuthorsFn",
   "file": "admin/community-dm.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество продавцов: участники.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (listAuthors)",
   "input": ""
  },
@@ -639,7 +639,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityInboxFn",
   "file": "admin/community-dm.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество: личные переписки с другими продавцами.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (inbox)",
   "input": ""
  },
@@ -647,7 +647,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityDmThreadFn",
   "file": "admin/community-dm.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество: переписка с одним продавцом.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (dmThread)",
   "input": "z.object({ withId: id, offset: z.number().int().min(0).max(100_000).optional() }); где id = z.string().uuid()"
  },
@@ -655,7 +655,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityDmPrefsFn",
   "file": "admin/community-dm.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество: настройки личных сообщений.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (dmPrefs)",
   "input": ""
  },
@@ -663,7 +663,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityUnreadFn",
   "file": "admin/community-dm.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество: сколько непрочитанных.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (unreadCount)",
   "input": ""
  },
@@ -671,7 +671,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "sendCommunityDmFn",
   "file": "admin/community-dm.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщество: написать другому продавцу.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт app/admin/community-dm.server (sendCommunityDm)",
   "input": "z.object({ toId: id, body: z.string().max(DM_LIMITS.body * 3) }); где id = z.string().uuid()"
  },
@@ -679,7 +679,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setCommunityDmOffFn",
   "file": "admin/community-dm.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщество: выключить или включить личные сообщения.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (setDmOff)",
   "input": "z.object({ off: z.boolean() })"
  },
@@ -687,7 +687,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setCommunityDmBlockedFn",
   "file": "admin/community-dm.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщество: заблокировать или разблокировать продавца.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/dm.server (setDmBlocked)",
   "input": "z.object({ botId: id, blocked: z.boolean() }); где id = z.string().uuid()"
  },
@@ -695,7 +695,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "jointReadyFn",
   "file": "admin/community-promos.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Можно ли магазину делать совместные акции.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/joint.server (jointReady)",
   "input": ""
  },
@@ -703,7 +703,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "jointPromosFn",
   "file": "admin/community-promos.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Совместные акции с другими магазинами.",
   "hint": "Страница: /admin/community «Сообщество»",
   "input": ""
  },
@@ -711,7 +711,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createJointPromoFn",
   "file": "admin/community-promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Предложить совместную акцию другим магазинам.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт app/admin/community-promos.server (proposeJointPromo)",
   "input": "z .object({ title: z.string().max(300), endsAt: z.string().max(40), partnerIds: z.array(id).min(1).max(2), terms, }); где id = z.string().uuid(); terms = z.object({ code: z.string().max(60), percent: z.number().int().min(JOINT.percentMin).max(JOINT.percentMax), conditions: z.string().max(JOINT.conditions * 3), })"
  },
@@ -719,7 +719,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "acceptJointPromoFn",
   "file": "admin/community-promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Принять приглашение в совместную акцию.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/joint.server (acceptJointPromo)",
   "input": "z.object({ promoId: id, terms }); где id = z.string().uuid(); terms = z.object({ code: z.string().max(60), percent: z.number().int().min(JOINT.percentMin).max(JOINT.percentMax), conditions: z.string().max(JOINT.conditions * 3), })"
  },
@@ -727,7 +727,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "declineJointPromoFn",
   "file": "admin/community-promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отказаться от совместной акции.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/joint.server (declineJointPromo)",
   "input": "z.object({ promoId: id }); где id = z.string().uuid()"
  },
@@ -743,7 +743,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCommunityProfileFn",
   "file": "admin/community.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Профиль магазина в сообществе продавцов.",
   "hint": "Страница: /admin/settings. Роль admin. Зовёт core/community/settings.server (saveCommunityProfile); core/community/not-ready (orSoon)",
   "input": "z .object({ enabled: z.boolean(), name: z.string().max(COMMUNITY_LIMITS.name), niche: z.string().max(COMMUNITY_LIMITS.niche), city: z.string().max(COMMUNITY_LIMITS.city), about: z.string().max(COMMUNITY_LIMITS.about), links: z.array(z.string().max(COMMUNITY_LIMITS.link)).max(COMMUNITY_LIMITS.links), })"
  },
@@ -751,7 +751,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityThreadsFn",
   "file": "admin/community.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество: темы раздела.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/threads.server (listThreads)",
   "input": "z .object({ section, topic: z.enum([\"packaging\", \"photo\", \"delivery\", \"contractors\"]).nullable().optional(), search: z.string().max(200).optional(), offset: z.number().int().min(0).max(100_000).optional(), }); где section = z.enum([\"questions\", \"experience\", \"offers\"])"
  },
@@ -759,7 +759,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityThreadFn",
   "file": "admin/community.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщество: одна тема с сообщениями.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/threads.server (getThread)",
   "input": "z.object({ id, offset: z.number().int().min(0).max(100_000).optional() }); где id = z.string().uuid()"
  },
@@ -767,7 +767,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createCommunityThreadFn",
   "file": "admin/community.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщество: новая тема.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/threads.server (createThread)",
   "input": "z .object({ section, topic: z.enum([\"packaging\", \"photo\", \"delivery\", \"contractors\"]).nullable().optional(), title: z.string().max(400), body: z.string().max(10_000), }); где section = z.enum([\"questions\", \"experience\", \"offers\"])"
  },
@@ -775,7 +775,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createCommunityPostFn",
   "file": "admin/community.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщество: ответ в теме.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/threads.server (createPost)",
   "input": "z.object({ threadId: id, body: z.string().max(10_000) }); где id = z.string().uuid()"
  },
@@ -783,7 +783,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "reportCommunityFn",
   "file": "admin/community.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщество: пожаловаться на тему или сообщение.",
   "hint": "Страница: /admin/community «Сообщество». Зовёт core/community/threads.server (reportContent)",
   "input": "z .object({ threadId: id, postId: id.nullable().optional(), reason: z.string().max(600).optional(), }); где id = z.string().uuid()"
  },
@@ -791,7 +791,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "communityAdviceReadyFn",
   "file": "admin/community.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Можно ли спросить совета у сообщества со страниц «Склад» и «Скидки».",
   "hint": "Страница: /admin/discounts «Скидки»; /admin/warehouse «Склад». Зовёт core/community/threads.server (communityReady)",
   "input": ""
  },
@@ -799,7 +799,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "askCommunityAdviceFn",
   "file": "admin/community.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Спросить совета у сообщества продавцов (склад или скидки).",
   "hint": "Страница: /admin/discounts «Скидки»; /admin/warehouse «Склад». Зовёт app/admin/locale.server (adminTFor); core/community/threads.server (askAdvice)",
   "input": "z .object({ page: z.enum([\"warehouse\", \"discounts\"]), question: z.string().min(1).max(4000), })"
  },
@@ -807,7 +807,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "recommendViewFn",
   "file": "admin/community.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Какие магазины этот магазин рекомендует своим покупателям.",
   "hint": "Зовёт core/community/recommend.server (recommendView)",
   "input": ""
  },
@@ -815,7 +815,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveRecommendFn",
   "file": "admin/community.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Список рекомендуемых магазинов (до 20).",
   "hint": "Роль admin. Зовёт core/community/recommend.server (saveRecommend)",
   "input": "z.object({ ids: z.array(z.string().uuid()).max(20) })"
  },
@@ -823,7 +823,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "telegramStateFn",
   "file": "admin/connections.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Подключён ли бот Telegram и как он называется.",
   "hint": "Страница: /admin/settings. Зовёт app/operator/operator.server (webhookState)",
   "input": ""
  },
@@ -839,7 +839,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "zernioConnectLinkFn",
   "file": "admin/connections.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Ссылка для подключения Instagram или WhatsApp к магазину.",
   "hint": "Страница: /admin/settings. Зовёт channels/zernio/connect.server (connectLink)",
   "input": "z.object({ platform: z.enum([\"instagram\", \"whatsapp\"]) })"
  },
@@ -847,7 +847,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "syncZernioAccountsFn",
   "file": "admin/connections.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Обновить подключённые аккаунты Instagram и WhatsApp.",
   "hint": "Страница: /admin/settings. Зовёт channels/zernio/connect.server (syncAccounts); channels/zernio/ice-breakers.server (refreshIceBreakers)",
   "input": ""
  },
@@ -895,7 +895,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "consultantMediaOverviewFn",
   "file": "admin/consultant-media.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Фото и видео каталога, которые ИИ-консультант присылает покупателям.",
   "hint": "Страница: /admin/media «Фото и видео каталога». Зовёт core/consultant/pricelist/media-catalog.server (loadCatalogMediaOverview)",
   "input": ""
  },
@@ -903,7 +903,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "attachModelMediaFn",
   "file": "admin/consultant-media.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Привязать фото или видео к модели товара для консультанта.",
   "hint": "Страница: /admin/media «Фото и видео каталога». Зовёт core/consultant/pricelist/media-catalog.server (attachModelMedia)",
   "input": "z .object({ key: z.string().min(1).max(200), modelName: z.string().min(1).max(200), color: z.string().max(60).optional(), name: z.string().max(200).optional(), })"
  },
@@ -911,7 +911,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteModelMediaFn",
   "file": "admin/consultant-media.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Убрать фото или видео модели у консультанта.",
   "hint": "Страница: /admin/media «Фото и видео каталога». Зовёт app/admin/pricelist.server (deleteProductMedia)",
   "input": "z.object({ id: z.string().min(1).max(100) })"
  },
@@ -919,7 +919,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "consultantFn",
   "file": "admin/consultant-settings.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Настройки ИИ-консультанта: включён ли, анкета магазина, правила.",
   "hint": "Страница: /admin/consultant. Зовёт core/settings/settings (getSettings); core/consultant/pricelist/mode (pricelistMode); core/consultant/pricelist/knowledge (KNOWLEDGE_KEY)",
   "input": ""
  },
@@ -927,7 +927,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveConsultantFn",
   "file": "admin/consultant-settings.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Включить или настроить ИИ-консультанта (анкета магазина, цель, тон).",
   "hint": "Страница: /admin/consultant. Зовёт core/settings/settings (setSetting); core/consultant/engine.server (KEYS); core/tenant/resolve.server (patchTenantSettings)",
   "input": "z .object({ enabled: z.boolean(), profile: z.object({ brand_name: z.string().min(1).max(120), goal: z.enum([\"direct_sales\", \"book_call\", \"booking\", \"expert_faq\"]), tone: z.enum([\"friendly_expert\", \"formal\", \"luxury_warm\", \"casual\"]), primary_language: z.enum([\"ru\", \"kk\", \"en\"]), countries: z.array(z.string().max(8)).max(10), currency: z.string().min(3).max(3), website_url: z.string().max(200).optional(), delivery_info: z.string().max(1000).optional(), payment_info: z.string().max(1000).optional(), about: z.string().max(1500).optional(), custom_instructions: z.string().max(3000).optional(), medical_disclaimer: z.boolean().optional(), }), docs: z .array( z.object({ id: z.string().max(40), title: z.string().min(1).max(160), category: z.string().max(80).optional(), content: z.string().min(1).max(6000), }), ) .max(60), pauseHours: z .union([ z.literal(1), z.literal(3), z.literal(6), z.literal(12), z.literal(24), z.literal(0), ]) .optional(), })"
  },
@@ -943,7 +943,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "storyTagsFn",
   "file": "admin/consultant.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Метки сторис для консультанта: какой товар в какой сторис.",
   "hint": "Зовёт core/consultant/story-tags (listStoryTags, storyProductsOf); core/consultant/pricelist/mode (pricelistMode)",
   "input": ""
  },
@@ -959,7 +959,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "upsertStoryTagFn",
   "file": "admin/consultant.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Добавить или изменить метку сторис для консультанта.",
   "hint": "Зовёт core/consultant/story-tags (upsertStoryTag)",
   "input": "z .object({ story: z.string().min(1).max(300), // id прайса 1С — артикул, не uuid: проверяется только длина. products: z .array( z.object({ id: z.string().trim().min(1).max(100).nullable(), name: z.string().trim().min(1).max(200), price: z.number().nonnegative().nullable(), }), ) .min(1) .max(10), notes: z.string().max(500).nullable().optional(), })"
  },
@@ -967,7 +967,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteStoryTagFn",
   "file": "admin/consultant.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить метку сторис.",
   "hint": "Зовёт core/consultant/story-tags (deleteStoryTag)",
   "input": "z.object({ id: z.string().min(1) })"
  },
@@ -991,7 +991,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCostFn",
   "file": "admin/cost.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Себестоимость товара и его вариантов (в обычных единицах валюты).",
   "hint": "Страница: /admin/cost «Себестоимость товаров». Зовёт core/profit/cost (saveCost)",
   "input": "z .object({ id: uuid, price: amount.optional(), variants: z.record(z.string().min(1).max(200), amount).optional(), }); где uuid = z.string().uuid(); amount = z.number().min(0).max(1_000_000_000).nullable()"
  },
@@ -1007,7 +1007,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "courseFn",
   "file": "admin/courses.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Курс: уроки, модули и доступ для товара-курса.",
   "hint": "Страница: /admin/products_/$id. Зовёт core/courses/course.server (getCourse)",
   "input": "z.object({ productId: z.string().uuid() })"
  },
@@ -1015,7 +1015,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCourseFn",
   "file": "admin/courses.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сохранить уроки и настройки курса.",
   "hint": "Страница: /admin/products_/$id; /admin/products_/new-course «Новый курс». Зовёт core/courses/course.server (getCourse, saveCourse); core/courses/lesson-by-bot (keepBotAdditions)",
   "input": "z .object({ productId: z.string().uuid(), course, // Что карточка видела при загрузке: присланное боту позже не затирается. seen: z .object({ lessons: z.array(z.string().max(64)).max(LESSONS_MAX * 2), tgVideos: z.array(z.string().max(200)).max(LESSONS_MAX * LESSON_VIDEOS_MAX), }) .optional(), }); где course = z.object({ schedule: z.discriminatedUnion(\"mode\", [ z.object({ mode: z.literal(\"all\") }), z.object({ mode: z.literal(\"tasks\"), unlock: z.enum([\"accepted\", \"submitted\"]) }), z.object({ mode: z.literal(\"drip\"), everyDays: z.number().int().min(DRIP_DAYS_MIN).max(DRIP_DAYS_MAX), }), ]), lessons: z.array(lesson).max(LESSONS_MAX), channel: z.string().max(40).nullable().optional(), homeworkDays: z.number().int().min(1).max(HOMEWORK_DAYS_MAX).nullable().optional(), tutor: z.boolean().optional(), cohorts: z .array( z.object({ id: z.string().uuid(), title: z.string().max(COHORT_TITLE_MAX), start: z.string().regex(LOCAL_START_RE), enrollUntil: z.string().regex(LOCAL_DAY_RE).nullable(), chat: z.string().max(40).nullable().optional(), }), ) .max(COHORTS_MAX) .optional(), tariffs: z .record( z.string().uuid(), z.object({ homework: z.boolean(), channel: z.boolean(), accessDays: z.number().int().min(1).max(ACCESS_DAYS_MAX).nullable(), }), ) .optional(), })"
  },
@@ -1191,7 +1191,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "crmFn",
   "file": "admin/crm.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Вебхук CRM: адрес и включён ли.",
   "hint": "Страница: /admin/settings. Зовёт core/crm/webhook (loadCrm, CRM_EVENTS)",
   "input": ""
  },
@@ -1199,7 +1199,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCrmFn",
   "file": "admin/crm.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Настроить вебхук CRM (адрес, секрет).",
   "hint": "Страница: /admin/settings. Зовёт core/crm/webhook (loadCrm, parseCrm, saveCrm, safeWebhookUrl)",
   "input": "z .object({ url: z.string().max(2000), /** null — оставить прежний секрет. */ secret: z.string().max(200).nullable(), events: z.array(z.string()).max(10), })"
  },
@@ -1207,7 +1207,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "testCrmFn",
   "file": "admin/crm.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отправить пробный заказ в CRM.",
   "hint": "Страница: /admin/settings. Зовёт app/admin/crm.server (sendCrmPing)",
   "input": ""
  },
@@ -1239,7 +1239,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "customersFn",
   "file": "admin/customers.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Покупатели магазина с поиском (имя, телефон, username).",
   "hint": "Страница: /admin/customers «Покупатели»; /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/admin (listCustomers)",
   "input": "z.object({ q: z.string().optional() }).parse(d ?? {})"
  },
@@ -1279,7 +1279,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "unlinkCustomerFn",
   "file": "admin/customers.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Разъединить двух покупателей, ошибочно склеенных в одну карточку.",
   "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/customers/identity (unlinkProfiles)",
   "input": "z.object({ key: z.string().min(1).max(200), other: z.string().min(1).max(200) })"
  },
@@ -1295,7 +1295,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setBlockedFn",
   "file": "admin/customers.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Заблокировать или разблокировать покупателя в боте.",
   "hint": "Страница: /admin/customers «Покупатели». Модуль blocked, роль manager. Зовёт core/orders/admin (setBlocked)",
   "input": "z .object({ telegramId: z.number().int(), blocked: z.boolean(), username: z.string().nullable().optional(), firstName: z.string().nullable().optional(), reason: z.string().max(200).optional(), })"
  },
@@ -1303,7 +1303,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deliveryZonesFn",
   "file": "admin/delivery-zones.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Зоны доставки с ценами.",
   "hint": "Страница: /admin/settings",
   "input": ""
  },
@@ -1311,7 +1311,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveDeliveryZoneFn",
   "file": "admin/delivery-zones.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать (id: null) или изменить зону доставки: название, цена, включена ли.",
   "hint": "Страница: /admin/settings",
   "input": "z .object({ id: uuid.nullable(), name: z.string().min(1).max(80), price: z.number().min(0), isActive: z.boolean(), sortOrder: z.number().int(), }); где uuid = z.string().uuid()"
  },
@@ -1319,7 +1319,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteDeliveryZoneFn",
   "file": "admin/delivery-zones.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить зону доставки.",
   "hint": "Страница: /admin/settings",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -1335,7 +1335,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveStoreDesignFn",
   "file": "admin/design.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Оформление витрины: тема, обложка, блоки.",
   "hint": "Страница: /admin/settings. Роль admin. Зовёт core/storefront/design.server (saveDesign)",
   "input": "z .object({ theme: z.enum(STORE_THEMES), cover: z.boolean(), blocks: z.array(z.enum(STORE_BLOCKS)).max(STORE_BLOCKS.length), photo: z.enum(PHOTO_SHAPES), })"
  },
@@ -1351,7 +1351,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveFreeDeliveryFn",
   "file": "admin/free-delivery.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Бесплатная доставка от суммы: общий порог и пороги по зонам (0 — выключено).",
   "hint": "Страница: /admin/settings. Роль admin. Зовёт core/fulfillment/free-delivery (saveFreeDeliveryRules); core/fulfillment/fulfillment (activeDeliveryZones)",
   "input": "z .object({ general: z.number().min(0).max(100_000_000), zones: z.record(z.string().uuid(), z.number().min(0).max(100_000_000)), })"
  },
@@ -1359,7 +1359,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "funnelFn",
   "file": "admin/funnel.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Цепочка приветственных сообщений новым покупателям.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/funnel/funnel (loadFunnel)",
   "input": ""
  },
@@ -1367,7 +1367,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveFunnelFn",
   "file": "admin/funnel.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Настроить цепочку приветственных сообщений (шаги через N часов).",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/funnel/funnel (parseFunnel, saveFunnel)",
   "input": "z .object({ enabled: z.boolean(), stopOnOrder: z.boolean(), steps: z .array( z.object({ afterHours: z .number() .int() .min(1) .max(45 * 24), text: z.string().min(1).max(2000), catalogButton: z.boolean(), }), ) .max(10), })"
  },
@@ -1383,7 +1383,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveBirthdayFn",
   "file": "admin/funnel.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Поздравление с днём рождения: текст и промокод.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/funnel/birthday (saveBirthday)",
   "input": "z .object({ enabled: z.boolean(), text: z.string().max(2000), promo: z.string().max(40), })"
  },
@@ -1399,7 +1399,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveGiftWrapFn",
   "file": "admin/gift-wrap.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Подарочная упаковка: включена ли и цена.",
   "hint": "Страница: /admin/settings. Модуль bundles, роль admin. Зовёт core/orders/gift-wrap (saveGiftWrap, loadGiftWrap); core/i18n/user-error (UserError); core/orders/gift (saveGiftAsk, giftAskOn)",
   "input": "z .object({ on: z.boolean(), price: z.number().min(0).max(100_000_000), ask: z.boolean().optional(), })"
  },
@@ -1407,7 +1407,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "giveawaysFn",
   "file": "admin/giveaways.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Розыгрыши магазина.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/giveaways/giveaway (listGiveaways)",
   "input": ""
  },
@@ -1423,7 +1423,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "closeGiveawayFn",
   "file": "admin/giveaways.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Закрыть приём участников в розыгрыш досрочно (победителей выбирает отдельная функция).",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/giveaways/giveaway (closeGiveaway)",
   "input": "z.object({ id: z.string().max(16) })"
  },
@@ -1455,7 +1455,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "ticketsFn",
   "file": "admin/helpdesk.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Обращения покупателей (открытые, ждут, закрытые).",
   "hint": "Страница: /admin/tickets «Обращения». Модуль helpdesk. Зовёт core/helpdesk/tickets (listTickets, countOpenTickets, ratingStats); core/settings/settings (getSetting); core/inbox/inbox (QUICK_REPLIES_KEY, parseQuickReplies)",
   "input": "z.object({ status: status.nullish() }).parse(d ?? {}); где status = z.enum([\"open\", \"waiting\", \"closed\"])"
  },
@@ -1463,7 +1463,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "ticketFn",
   "file": "admin/helpdesk.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Одно обращение покупателя с перепиской.",
   "hint": "Модуль helpdesk. Зовёт core/helpdesk/tickets (getTicket); app/admin/helpdesk.server (helpdeskTeam)",
   "input": "z.object({ id: z.string().uuid() })"
  },
@@ -1471,7 +1471,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "updateTicketFn",
   "file": "admin/helpdesk.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Изменить обращение: статус, ответственный.",
   "hint": "Страница: /admin/tickets «Обращения». Модуль helpdesk, роль manager. Зовёт app/admin/helpdesk.server (helpdeskTeam, notifyTicketClosed); core/helpdesk/tickets (getTicket, updateTicket)",
   "input": "z .object({ id: z.string().uuid(), status: status.optional(), assignee: z.string().max(64).nullable().optional(), note: z.string().max(1000).optional(), }); где status = z.enum([\"open\", \"waiting\", \"closed\"])"
  },
@@ -1495,7 +1495,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "homeworkQueueFn",
   "file": "admin/homework.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Домашние задания учеников на проверке.",
   "hint": "Страница: /admin/homework «Домашние задания». Зовёт app/admin/homework.server (homeworkQueue, cohortChoices); core/courses/curators (parseCurators); core/courses/hw-replies (parseHwReplies)",
   "input": ""
  },
@@ -1503,7 +1503,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "reviewHomeworkFn",
   "file": "admin/homework.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Принять или вернуть домашнее задание с комментарием.",
   "hint": "Страница: /admin/homework «Домашние задания». Зовёт app/admin/homework.server (reviewAndNotify)",
   "input": "z .object({ orderItemId: z.string().uuid(), lessonId: z.string().uuid(), rev: z.number().int().min(0), status: z.enum([\"accepted\", \"revise\"]), text: z.string().max(4000), })"
  },
@@ -1527,7 +1527,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "instagramFn",
   "file": "admin/instagram.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Автоответы в Direct на комментарии к постам Instagram.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/api.server (zernioConfigured); core/instagram/rule-template (loadRuleTemplate)",
   "input": ""
  },
@@ -1535,7 +1535,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "instagramPostsFn",
   "file": "admin/instagram.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Посты аккаунта Instagram.",
   "hint": "Страница: /admin/broadcasts «Рассылки»; /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (listPosts)",
   "input": "z.object({ accountId }); где accountId = z.string().min(1).max(100)"
  },
@@ -1551,7 +1551,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "syncInstagramPostFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Подтянуть пост Instagram по ссылке.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (syncPostByUrl)",
   "input": "z.object({ accountId, url: z.string().url().max(500) }); где accountId = z.string().min(1).max(100)"
  },
@@ -1559,7 +1559,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveAutomationFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить автоответ на комментарии к посту.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (saveAutomation)",
   "input": "z .object({ id: z.string().max(100).optional(), original: z .object({ platformPostId: z.string().nullable().optional(), postId: z.string().nullable().optional(), trigger: z.string().optional(), }) .optional(), accountId, name: z.string().min(1).max(120), trigger: z.enum([\"comment\", \"story_reply\"]).default(\"comment\"), platformPostId: z.string().max(100).nullable().optional(), postId: z.string().max(100).nullable().optional(), postTitle: postTitleSchema, keywords: z.array(z.string().max(100)).max(50).default([]), replyToAll: z.boolean().default(false), matchMode: z.enum([\"exact\", \"contains\"]).default(\"contains\"), dmMessage: z.string().max(1000), buttons: z.array(buttonSchema).max(3).default([]), commentReply: z.string().max(1000).default(\"\"), // Ещё варианты публичного ответа: Zernio чередует их с основным. commentReplyVariations: z.array(z.string().max(1000)).max(4).default([]), twoStepDm: z.boolean().default(false), secondDmMessage: z.string().max(1000).default(\"\"), unresolvedPrompt: z.string().max(500).default(\"\"), replyPrompt: z.string().max(200).optional(), }); где accountId = z.string().min(1).max(100)"
  },
@@ -1575,7 +1575,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteAutomationFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить автоответ на комментарии.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (deleteAutomation)",
   "input": "z.object({ id: z.string().min(1).max(100) })"
  },
@@ -1583,7 +1583,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "toggleAutomationFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Включить или выключить автоответ на комментарии.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (toggleAutomation)",
   "input": "z.object({ id: z.string().min(1).max(100), isActive: z.boolean() })"
  },
@@ -1591,7 +1591,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "automationLogsFn",
   "file": "admin/instagram.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Журнал автоответа: кому и что ушло, ошибки.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (automationLogs)",
   "input": "z.object({ id: z.string().min(1).max(100), onlyFailed: z.boolean().optional() })"
  },
@@ -1599,7 +1599,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "postCommentsFn",
   "file": "admin/instagram.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Комментарии к посту Instagram.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (listPostComments, automationId)",
   "input": "z.object({ accountId, postId: z.string().min(1).max(100) }); где accountId = z.string().min(1).max(100)"
  },
@@ -1607,7 +1607,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "catchupPrivateFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Ответить в Direct тем, кто прокомментировал пост раньше (догнать).",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (sendCatchupPrivateReplies)",
   "input": "z .object({ ...catchupBase, buttons: z.array(buttonSchema).max(3).optional(), twoStepDm: z.boolean().optional(), secondDmMessage: z.string().max(1000).optional(), })"
  },
@@ -1615,7 +1615,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "catchupPublicFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Ответить публично на старые комментарии к посту.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (sendCatchupCommentReplies)",
   "input": "z.object(catchupBase)"
  },
@@ -1623,7 +1623,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "triggerCommentFallbackFn",
   "file": "admin/instagram.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Запустить резервную проверку комментариев сейчас.",
   "hint": "Страница: /admin/instagram «Автоответы в Direct на комментарии к постам.». Зовёт channels/zernio/automations.server (runCommentDmFallback); channels/zernio/read-meter (zernioReadMeter)",
   "input": ""
  },
@@ -1671,7 +1671,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveMarketplaceListingFn",
   "file": "admin/marketplace.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Показывать ли магазин в общем каталоге магазинов: категория, город.",
   "hint": "Страница: /admin/settings. Роль admin. Зовёт core/marketplace/settings.server (saveMarketplaceListing)",
   "input": "z .object({ listed: z.boolean(), category: z.string().max(60), city: z.string().max(60) })"
  },
@@ -1695,7 +1695,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveMinOrderFn",
   "file": "admin/min-order.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Минимальная сумма заказа (0 — без минимума).",
   "hint": "Страница: /admin/settings. Роль admin. Зовёт core/cart/min-order (saveMinOrder)",
   "input": "z.object({ amount: z.number().min(0).max(100_000_000) })"
  },
@@ -1703,7 +1703,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "newsFn",
   "file": "admin/news.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Что нового на платформе.",
   "hint": "Страница: /admin/news «Что нового». Зовёт core/catalog/low-stock (sellerLocale); core/news/news (loadNews)",
   "input": ""
  },
@@ -1751,7 +1751,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "notifyPrefsFn",
   "file": "admin/notify.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Какие уведомления продавец получает в Telegram и на почту.",
   "hint": "Страница: /admin/settings. Зовёт core/notify/prefs (loadNotifyPrefs); core/mail/mail.server (isMailConfigured)",
   "input": ""
  },
@@ -1759,7 +1759,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveNotifyPrefsFn",
   "file": "admin/notify.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Настроить уведомления продавцу (по видам: Telegram, почта).",
   "hint": "Страница: /admin/settings. Модуль notify_in_bot, роль admin",
   "input": "z .object({ kinds: z.record(z.string(), z.object({ telegram: z.boolean(), email: z.boolean() })), email: z.string().max(200), quiet: z.object({ from: time, to: time }).nullable(), digest: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }), }); где time = z.string().regex(/^([01]\\d|2[0-3]):[0-5]\\d$/)"
  },
@@ -1775,7 +1775,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveLowStockFn",
   "file": "admin/notify.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Порог «мало на складе» и показывать ли покупателю остаток.",
   "hint": "Страница: /admin/settings. Модуль stock, роль admin. Зовёт core/catalog/low-stock (saveShopThreshold, saveShowToBuyer)",
   "input": "z .object({ threshold: z.number().int().min(0).max(100_000), showToBuyer: z.boolean() })"
  },
@@ -1791,7 +1791,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "offersFn",
   "file": "admin/offers.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Акции со сроком (скидка на товар или категорию).",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/offers/offers (listOffers); core/catalog/picker (productsByIds); core/catalog/admin (listAllCategories)",
   "input": ""
  },
@@ -1799,7 +1799,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveOfferFn",
   "file": "admin/offers.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить акцию со сроком.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/offers/admin (saveOfferForm)",
   "input": "z .object({ id: z.string().min(1).max(40).optional(), scope: z.enum([\"product\", \"category\"]), productId: z.string().uuid().optional(), categoryId: z.string().uuid().optional(), mode: z.enum([\"percent\", \"price\"]), percent: z.number().int().min(1).max(99).optional(), newPrice: z.number().positive().max(1e9).optional(), // Время магазина, как в поле datetime-local: пояс подставляет сервер. startsAt: localTime.nullable(), endsAt: localTime, limit: z.number().int().min(1).max(100000).nullable(), title: z.string().max(80).optional(), }); где localTime = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/)"
  },
@@ -1807,7 +1807,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "endOfferFn",
   "file": "admin/offers.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Завершить акцию досрочно.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/offers/admin (endOfferNow)",
   "input": "z.object({ id: z.string().min(1).max(40) })"
  },
@@ -1815,7 +1815,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "announceOfferFn",
   "file": "admin/offers.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Позвать покупателей на акцию рассылкой.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/offers/announce (announceOffer)",
   "input": "z.object({ id: z.string().min(1).max(40) })"
  },
@@ -1823,7 +1823,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteOfferFn",
   "file": "admin/offers.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить акцию.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/offers/offers (updateOffers)",
   "input": "z.object({ id: z.string().min(1).max(40) })"
  },
@@ -1871,7 +1871,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "undeliveredFn",
   "file": "admin/orders.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сообщения покупателям, которые не дошли.",
   "hint": "Страница: /admin/undelivered «Не доставлено». Зовёт core/outbox/outbox (listUndelivered)",
   "input": ""
  },
@@ -1879,7 +1879,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "outboxActionFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Повторить отправку недошедшего сообщения или убрать его.",
   "hint": "Страница: /admin/undelivered «Не доставлено». Зовёт core/outbox/outbox (retryOutbox, dismissOutbox)",
   "input": "z.object({ id: uuid, action: z.enum([\"retry\", \"dismiss\"]) }); где uuid = z.string().uuid()"
  },
@@ -1919,7 +1919,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createManualOrderFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать заказ вручную (например, заказ по телефону): имя, контакт, товары.",
   "hint": "Страница: /admin/orders/new. Зовёт core/orders/physical-admin (createManualOrder)",
   "input": "z .object({ displayName: z.string().trim().min(1).max(120), contact: z.string().trim().max(40).nullable(), items: z .array( z.object({ productId: uuid, variantId: uuid.nullable(), quantity: z.number().int().min(1).max(99), }), ) .min(1) .max(20), fulfillmentType: z.enum([\"pickup\", \"delivery\"]), fulfillmentAt: isoDate, address: z.string().trim().max(500).nullable(), note: z.string().trim().max(500).nullable(), deliveryZoneId: uuid.nullable(), paidAmount: z.number().min(0), }); где uuid = z.string().uuid(); isoDate = z .string() .regex(/^\\d{4}-\\d{2}-\\d{2}$/) .nullable()"
  },
@@ -1927,7 +1927,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "recordPaymentFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отметить оплату заказа, принятую вручную: id заказа и сумма в обычных единицах валюты.",
   "hint": "Страница: /admin/orders/$id. Зовёт core/orders/physical-admin (recordManualPayment)",
   "input": "z.object({ id: z.number().int(), amount: z.number().positive() })"
  },
@@ -1967,7 +1967,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "updateFulfillmentFn",
   "file": "admin/orders.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Дата, адрес и заметка выдачи заказа.",
   "hint": "Страница: /admin/orders/$id. Зовёт core/orders/physical-admin (updateOrderFulfillment)",
   "input": "z .object({ id: z.number().int(), fulfillmentAt: isoDate, address: z.string().trim().max(500).nullable(), note: z.string().trim().max(500).nullable(), fulfillmentType: z.enum([\"pickup\", \"delivery\"]).nullable().optional(), deliveryZoneId: uuid.nullable().optional(), slot: z.string().max(20).nullable().optional(), }); где uuid = z.string().uuid(); isoDate = z .string() .regex(/^\\d{4}-\\d{2}-\\d{2}$/) .nullable()"
  },
@@ -1975,7 +1975,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "pipelineFn",
   "file": "admin/pipeline.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Воронка продаж: сделки по стадиям.",
   "hint": "Страница: /admin/pipeline «Воронка». Модуль crm_pipeline. Зовёт core/pipeline/board (pipelineBoard); core/pipeline/team (teamLogins)",
   "input": ""
  },
@@ -1991,7 +1991,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createLeadFn",
   "file": "admin/pipeline.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Новая сделка в воронке продаж.",
   "hint": "Страница: /admin/pipeline «Воронка». Модуль crm_pipeline, роль manager. Зовёт core/pipeline/leads (createLead); core/pricing/pricing (currencyForCountry, defaultCountryCode)",
   "input": "z .object({ name: z.string().trim().max(120).default(\"\"), contact: z.string().trim().max(120).default(\"\"), amount: z.number().positive().max(1e9).nullable().default(null), note: z.string().trim().max(1000).default(\"\"), }) .refine((v) => v.name || v.contact)"
  },
@@ -1999,7 +1999,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "updateLeadFn",
   "file": "admin/pipeline.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Изменить сделку: стадия, заметка.",
   "hint": "Страница: /admin/pipeline «Воронка». Модуль crm_pipeline, роль manager. Зовёт core/pipeline/team (teamLogins); core/pipeline/leads (updateLead)",
   "input": "z .object({ id: z.string().min(1).max(80), stage: z.enum(PIPELINE_STAGES).optional(), note: z.string().trim().max(1000).nullable().optional(), owner: z.string().trim().max(64).nullable().optional(), })"
  },
@@ -2007,7 +2007,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "myPlanFn",
   "file": "admin/plan.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Тариф магазина и подключённые модули.",
   "hint": "Страница: /admin/modules «Модули». Зовёт core/plans/plans (availableAddons); core/plans/tenant (planUsage, USAGE_KEYS); core/settings/settings (getSettings)",
   "input": ""
  },
@@ -2031,7 +2031,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "requestPlanFn",
   "file": "admin/plan.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Заявка на смену тарифа или дополнение.",
   "hint": "Страница: /admin/modules «Модули»",
   "input": "z .object({ key: z.enum([ \"plan:basic\", \"plan:pro\", \"plan:business\", \"addon:whatsapp\", \"addon:instagram\", \"addon:vip\", \"addon:ai_pack\", ]), })"
  },
@@ -2047,7 +2047,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "postsFn",
   "file": "admin/posts.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Посты, Reels и сторис магазина в Instagram: опубликованные и запланированные.",
   "hint": "Страница: /admin/posts «Пост, Reels или сторис в Instagram магазина — сразу или по расписанию. Публикует Zernio, тот же, что отвечает в Direct.». Зовёт channels/zernio/api.server (zernioConfigured); channels/zernio/automations.server (instagramAccounts); channels/zernio/posts.server (listOwnPosts)",
   "input": ""
  },
@@ -2055,7 +2055,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "publishPostFn",
   "file": "admin/posts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Опубликовать пост, Reels или сторис в Instagram сразу или по расписанию.",
   "hint": "Страница: /admin/posts «Пост, Reels или сторис в Instagram магазина — сразу или по расписанию. Публикует Zernio, тот же, что отвечает в Direct.». Зовёт channels/zernio/posts.server (publishPost)",
   "input": "z .object({ kind: z.enum([\"feed\", \"reel\", \"story\"]), accountIds: z.array(z.string().min(1).max(100)).min(1).max(10), text: z.string().max(2200).default(\"\"), media: z.array(z.string().min(1).max(300)).min(1).max(10), scheduledFor: z.string().datetime().nullable().optional(), })"
  },
@@ -2063,7 +2063,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "cancelPostFn",
   "file": "admin/posts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отменить запланированный пост Instagram.",
   "hint": "Страница: /admin/posts «Пост, Reels или сторис в Instagram магазина — сразу или по расписанию. Публикует Zernio, тот же, что отвечает в Direct.». Зовёт channels/zernio/posts.server (cancelScheduledPost)",
   "input": "z.object({ postId: z.string().min(1).max(100) })"
  },
@@ -2079,7 +2079,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "igImportFn",
   "file": "admin/posts.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать товары из постов Instagram.",
   "hint": "Страница: /admin/ig-import «Товары из постов Instagram». Зовёт app/admin/ig-import.server (igImportPosts)",
   "input": "z .object({ kind: z.enum([\"digital\", \"physical\"]), categoryId: z.string().uuid().nullable(), items: z .array( z.object({ postId: z.string().min(1).max(100), name: z.string().max(200), price: z.number().min(0).max(1e9), description: z.string().max(5000), keywords: z.string().max(500), }), ) .min(1) .max(60), })"
  },
@@ -2087,7 +2087,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "pricelistFn",
   "file": "admin/pricelist.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Прайс ИИ-консультанта (1С) и его настройки.",
   "hint": "Страница: /admin/consultant; /admin/knowledge «База знаний»; /admin/pricelist «Прайс». Зовёт app/admin/pricelist.server (pricelistOverview)",
   "input": ""
  },
@@ -2111,7 +2111,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePricelistSettingsFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Настройки прайса консультанта: синонимы, адрес магазина.",
   "hint": "Страница: /admin/consultant. Зовёт app/admin/pricelist.server (savePricelistSettings)",
   "input": "z .object({ synonyms: z.string().max(20_000), shopUrl: z.string().max(300), store: z.object({ address: z.string().max(300), phone: z.string().max(100), hours: z.string().max(200), }), followUp: z.boolean().optional(), qualityDigest: z.boolean().optional(), taskReminders: z.boolean().optional(), virtualIntro: z.boolean().optional(), hours: z .object({ open: z.number().int().min(0).max(24), close: z.number().int().min(0).max(24) }) .optional(), })"
  },
@@ -2119,7 +2119,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setPricelistRateFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Курс пересчёта цен прайса вручную.",
   "hint": "Зовёт app/admin/pricelist.server (setManualRate)",
   "input": "z.object({ rate: z.number() })"
  },
@@ -2127,7 +2127,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "refreshPricelistRateFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Обновить курс пересчёта цен прайса.",
   "hint": "Зовёт app/admin/pricelist.server (refreshPricelistRate)",
   "input": ""
  },
@@ -2135,7 +2135,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "addProductMediaFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Фото или видео к позиции прайса.",
   "hint": "Зовёт app/admin/pricelist.server (addProductMedia)",
   "input": "z .object({ key: z.string().min(1).max(200), match: z.string().max(200), color: z.string().max(60).optional(), name: z.string().max(200).optional(), })"
  },
@@ -2143,7 +2143,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteProductMediaFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Убрать фото или видео позиции прайса.",
   "hint": "Зовёт app/admin/pricelist.server (deleteProductMedia)",
   "input": "z.object({ id: z.string().min(1).max(100) })"
  },
@@ -2151,7 +2151,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePricelistArticlesFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сохранить статьи базы знаний консультанта списком.",
   "hint": "Зовёт app/admin/pricelist.server (savePricelistArticles)",
   "input": "z .object({ articles: z .array( z.object({ id: z.string().max(100).optional(), title: z.string().max(300), tags: z.array(z.string().max(60)).max(30).optional(), content: z.string().max(40_000), }), ) .max(200), })"
  },
@@ -2159,7 +2159,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePricelistArticleFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить статью базы знаний консультанта.",
   "hint": "Страница: /admin/knowledge «База знаний». Зовёт app/admin/pricelist.server (savePricelistArticle)",
   "input": "z .object({ id: z.string().max(100).optional(), title: z.string().max(300), tags: z.array(z.string().max(60)).max(30).optional(), content: z.string().max(40_000), })"
  },
@@ -2167,7 +2167,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deletePricelistArticleFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить статью базы знаний.",
   "hint": "Страница: /admin/knowledge «База знаний». Зовёт app/admin/pricelist.server (deletePricelistArticle)",
   "input": "z.object({ id: z.string().min(1).max(100) })"
  },
@@ -2215,7 +2215,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePricelistPersonaFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Образ консультанта: бренд, о магазине, тон.",
   "hint": "Страница: /admin/consultant. Зовёт app/admin/pricelist.server (savePricelistPersona)",
   "input": "z .object({ persona: z .object({ brand: z.string().max(200), about: z.string().max(2000), tone: z.string().max(2000), specialities: z.string().max(10_000), }) .nullable(), })"
  },
@@ -2223,7 +2223,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "consultantTasksFn",
   "file": "admin/pricelist.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Задачи от ИИ-консультанта продавцу (перезвонить, уточнить).",
   "hint": "Страница: /admin «Обзор»; /admin/chat; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (consultantTasks)",
   "input": ""
  },
@@ -2231,7 +2231,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "markConsultantTaskFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отметить задачу консультанта сделанной или вернуть.",
   "hint": "Страница: /admin «Обзор»; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (markConsultantTask)",
   "input": "z.object({ id: z.string().min(1).max(100), done: z.boolean() })"
  },
@@ -2239,7 +2239,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "clearConsultantTasksFn",
   "file": "admin/pricelist.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Убрать сделанные или все задачи консультанта.",
   "hint": "Страница: /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (clearConsultantTasks)",
   "input": "z.object({ which: z.enum([\"done\", \"all\"]) })"
  },
@@ -2287,7 +2287,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveProductPreviewFn",
   "file": "admin/products.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Образцы товара для покупателя до покупки (до 5 загруженных файлов).",
   "hint": "Страница: /admin/products_/$id. Зовёт core/catalog/preview (savePreview)",
   "input": "z.object({ id: uuid, keys: z.array(z.string().min(1).max(300)).max(5) }); где uuid = z.string().uuid()"
  },
@@ -2303,7 +2303,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveProductSubscriptionFn",
   "file": "admin/products.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Подписка на товар: напоминать о продлении через N дней (null — выключить).",
   "hint": "Страница: /admin/products_/$id. Модуль subscriptions, роль manager. Зовёт core/catalog/subscription (saveSubscriptionDays)",
   "input": "z.object({ id: uuid, days: z.number().int().min(7).max(365).nullable() }); где uuid = z.string().uuid()"
  },
@@ -2311,7 +2311,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveProductFn",
   "file": "admin/products.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Карточка товара целиком (создать с id: null или переписать всю). Для правки цены, остатка, названия — editProductFn.",
   "hint": "Страница: /admin/products_/$id; /admin/products_/new-course «Новый курс». Зовёт core/notify/budget (requestBudget); core/catalog/topics (joinKeywords); core/catalog/low-stock (saveProductThreshold)",
   "input": "z.object({ id: uuid.nullable(), product: productInput }); где uuid = z.string().uuid(); productInput = z.object({ name: z.string().min(1).max(200), description: z.string().max(4000).default(\"\"), keywords: z.string().max(1000).default(\"\"), /** Темы для «Похожих» (core/catalog/topics); не передали — ключевые слова пишутся как есть. */ topics: z.array(z.string().max(200)).max(20).optional(), price: z.number().min(0), currency: z.string().length(3), countryPrices: z.record(z.string(), z.number().positive()).default({}), categoryIds: z.array(uuid).default([]), isActive: z.boolean().default(true), sortOrder: z.number().int().default(0), fulfillmentKind: z.enum([\"digital\", \"physical\"]), stockQuantity: z.number().int().min(0).nullable().default(null), leadTimeDays: z.number().int().min(0).nullable().default(null), images: z.array(z.string().min(1)).max(20).default([]), materials: z .array( z.object({ language: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), filePath: z.string().min(1), fileName: z.string().nullable(), }), ) .max(50) .default([]), variants: z .array( z.object({ name: z.string().min(1).max(80), price: z.number().min(0), filePath: z.string().nullable().optional(), fileName: z.string().nullable().optional(), }), ) .max(30) .default([]), /** Предупредить продавцу, когда остаток ≤ этого числа; null — порог магазина (core/catalog/low-stock). */ lowStockAt: z.number().int().min(0).max(100_000).nullable().default(null), /** Предзаказ при нехватке остатка (core/preorder): только физический …"
  },
@@ -2319,7 +2319,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteProductFn",
   "file": "admin/products.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить товар.",
   "hint": "Страница: /admin/products_/$id. Зовёт core/catalog/admin (deleteProduct)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -2327,7 +2327,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setProductActiveFn",
   "file": "admin/products.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Показать или скрыть товар у покупателей.",
   "hint": "Страница: /admin/products. Зовёт core/catalog/admin (setProductActive)",
   "input": "z.object({ id: uuid, active: z.boolean() }); где uuid = z.string().uuid()"
  },
@@ -2343,7 +2343,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "productIdsFn",
   "file": "admin/products.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "id товаров по фильтру (поиск, категория, скрытые) — для массовых действий.",
   "hint": "Страница: /admin/products. Зовёт core/catalog/admin (listProductIdsForAdmin)",
   "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },
@@ -2367,7 +2367,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "promoCodesFn",
   "file": "admin/promos.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Промокоды магазина.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/discounts/lists (listPromoCodes); core/discounts/promo-once (promoOnceIds)",
   "input": ""
  },
@@ -2375,7 +2375,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePromoCodeFn",
   "file": "admin/promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать (id: null) или изменить промокод: код, скидка в процентах или суммой, лимит, срок, активен ли.",
   "hint": "Страница: /admin/discounts «Скидки». Модуль coupons, роль manager. Зовёт core/discounts/pure (normalizeCode); core/discounts/promo-once (setPromoOnce)",
   "input": "z .object({ id: uuid.nullable(), code: z.string().min(2).max(40), discountType: z.enum([\"percent\", \"fixed\"]), discountValue: z.number().positive(), maxUses: z.number().int().positive().nullable(), validUntil: z.string().nullable(), isActive: z.boolean(), oncePerBuyer: z.boolean().optional(), }); где uuid = z.string().uuid()"
  },
@@ -2383,7 +2383,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deletePromoCodeFn",
   "file": "admin/promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить промокод.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/discounts/promo-once (setPromoOnce)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -2391,7 +2391,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "giftCertificatesFn",
   "file": "admin/promos.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Подарочные сертификаты: выпущенные и их остаток.",
   "hint": "Страница: /admin/discounts «Скидки». Зовёт core/discounts/lists (listGiftCertificates)",
   "input": ""
  },
@@ -2399,7 +2399,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createGiftCertificateFn",
   "file": "admin/promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Выпустить подарочный сертификат на сумму.",
   "hint": "Страница: /admin/discounts «Скидки». Модуль gift_certificates, роль manager. Зовёт core/discounts/pure (generateGiftCode, normalizeCode)",
   "input": "z .object({ amount: z.number().positive(), currency: z.string().length(3), note: z.string().max(200).optional(), code: z.string().max(40).optional(), })"
  },
@@ -2415,7 +2415,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveGiftSaleFn",
   "file": "admin/promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Продажа сертификатов в боте: номиналы, валюта, включена ли.",
   "hint": "Страница: /admin/discounts «Скидки». Модуль gift_certificates, роль manager. Зовёт core/discounts/gift-sale (normalizeGiftAmounts); core/tenant/resolve.server (patchTenantSettings)",
   "input": "z .object({ enabled: z.boolean(), amounts: z.array(z.number().int().positive().max(10_000_000)).max(6), currency: z.string().regex(/^[A-Za-z]{3}$/), })"
  },
@@ -2423,7 +2423,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "cancelGiftCertificateFn",
   "file": "admin/promos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Аннулировать сертификат.",
   "hint": "Страница: /admin/discounts «Скидки»",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -2431,7 +2431,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "pushConfigFn",
   "file": "admin/push.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Служебная: настройка push-уведомлений браузера. Помощнику не нужна.",
   "hint": "Страница: /admin/settings. Зовёт core/push/admin-push (vapidFromEnv)",
   "input": ""
  },
@@ -2439,7 +2439,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePushFn",
   "file": "admin/push.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Служебная: подписать браузер на push. Помощнику не нужна.",
   "hint": "Страница: /admin/settings. Зовёт core/push/admin-push (saveAdminPush)",
   "input": "sub; где sub = z.object({ endpoint: z.string().url().max(1000), p256dh: z.string().min(40).max(200), auth: z.string().min(10).max(100), })"
  },
@@ -2447,7 +2447,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "removePushFn",
   "file": "admin/push.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Служебная: отписать браузер от push. Помощнику не нужна.",
   "hint": "Страница: /admin/settings. Зовёт core/push/admin-push (removeAdminPush)",
   "input": "z.object({ endpoint: z.string().max(1000) })"
  },
@@ -2455,7 +2455,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "quizFn",
   "file": "admin/quiz.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Квиз-подбор товара в боте.",
   "hint": "Страница: /admin/quiz «Квиз-подбор». Зовёт core/quiz/quiz (loadQuiz)",
   "input": ""
  },
@@ -2463,7 +2463,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveQuizFn",
   "file": "admin/quiz.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Настроить квиз-подбор: вопросы и ответы.",
   "hint": "Страница: /admin/quiz «Квиз-подбор». Зовёт core/quiz/quiz (parseQuiz, saveQuiz)",
   "input": "quizInput; где quizInput = z.object({ intro: z.string().max(500), questions: z .array( z.object({ text: z.string().min(1).max(300), options: z .array( z.object({ label: z.string().min(1).max(40), tags: z.array(z.string().max(40)).max(10), }), ) .min(2) .max(6), }), ) .max(5), })"
  },
@@ -2495,7 +2495,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "reviewsFn",
   "file": "admin/reviews.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Отзывы покупателей с фильтром (оценка, с комментарием, без ответа).",
   "hint": "Страница: /admin/reviews «Отзывы». Модуль review_request. Зовёт core/reviews/admin (listReviewsForAdmin); core/reviews/ask (reviewAskDays)",
   "input": "z .object({ rating: z.number().int().min(1).max(5).optional(), withComment: z.boolean().optional(), noReply: z.boolean().optional(), pending: z.boolean().optional(), productId: z.string().min(1).max(64).optional(), page: z.number().int().min(1).max(10_000).optional(), }) .parse(d ?? {}),"
  },
@@ -2519,7 +2519,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "assistReviewReplyFn",
   "file": "admin/reviews.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Черновик ответа на отзыв от ИИ (не отправляет).",
   "hint": "Страница: /admin/reviews «Отзывы». Зовёт core/assistant/assistant.server (assistText)",
   "input": "z.object({ id: z.string().uuid(), lang }); где lang = z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).optional()"
  },
@@ -2527,7 +2527,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "replyToReviewFn",
   "file": "admin/reviews.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Ответить на отзыв покупателю.",
   "hint": "Страница: /admin/reviews «Отзывы». Зовёт app/admin/reviews.server (sendReviewReply); core/reviews/photos.server (markReviewReplied)",
   "input": "z .object({ id: z.string().uuid(), text: z.string().trim().min(1).max(1000), // Куда ответ: покупателю личным сообщением и/или публично на витрине. notify: z.boolean().default(true), publish: z.boolean().default(false), }) .refine((v) => v.notify || v.publish)"
  },
@@ -2559,7 +2559,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "analyticsFn",
   "file": "admin/sales-analytics.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Аналитика продаж за 7, 30 или 90 дней: выручка, заказы, товары, источники.",
   "hint": "Страница: /admin/analytics «Аналитика». Зовёт core/analytics/role-view (accountantView); core/storefront/share-links (shopLinks); core/analytics/analytics (analytics)",
   "input": "z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) })"
  },
@@ -2583,7 +2583,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveCustomerSegmentFn",
   "file": "admin/segments.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сохранить сегмент покупателей по правилу.",
   "hint": "Страница: /admin/customers «Покупатели». Зовёт core/customers/saved-segments (saveSegment)",
   "input": "z.object({ name: z.string().trim().min(1).max(40), rule: ruleSchema }); где ruleSchema = z.discriminatedUnion(\"kind\", [ z.object({ kind: z.literal(\"orders_min\"), min: z.number().int().min(1).max(1000) }), z.object({ kind: z.literal(\"inactive\"), days: z.number().int().min(1).max(3650) }), z.object({ kind: z.literal(\"tag\"), tag: z.string().trim().min(1).max(32) }), ])"
  },
@@ -2591,7 +2591,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteCustomerSegmentFn",
   "file": "admin/segments.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить сегмент покупателей.",
   "hint": "Страница: /admin/customers «Покупатели». Зовёт core/customers/saved-segments (deleteSegment)",
   "input": "z.object({ id: z.string().min(1).max(100) })"
  },
@@ -2599,7 +2599,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "settingsFn",
   "file": "admin/settings.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Настройки магазина (тексты оферты, оплаты, доставки и прочее по ключам).",
   "hint": "Страница: /admin «Обзор»; /admin/discounts «Скидки»; /admin/settings. Зовёт core/settings/settings (getSettings, recentSettingKeys); core/settings/payment-methods (listPaymentMethods); core/search/smart.server (platformHasKey)",
   "input": ""
  },
@@ -2631,7 +2631,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveSettingsFn",
   "file": "admin/settings.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Изменить настройки магазина по ключам (тексты, условия).",
   "hint": "Страница: /admin/broadcasts «Рассылки»; /admin/consultant; /admin/discounts «Скидки». Зовёт app/admin/setting-keys (PAYMENT_SETTING_KEYS); core/settings/settings (setSetting, getSettingStrict); core/fulfillment/capacity (parseLimit)",
   "input": "z.record(z.enum(WRITABLE_SETTING_KEYS), z.string().max(LEGAL_TEXT_MAX))"
  },
@@ -2639,7 +2639,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "savePaymentMethodFn",
   "file": "admin/settings.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить способ оплаты для страны (реквизиты, инструкция).",
   "hint": "Страница: /admin/settings. Зовёт core/settings/payment-methods (savePaymentMethod)",
   "input": "z .object({ id: uuid.nullable(), countryCode: z.string().min(2).max(8), countryName: z.string().min(1).max(80), currency: z.string().length(3), instructions: z.string().max(4000), qrCodePath: z.string().nullable(), isActive: z.boolean(), sortOrder: z.number().int(), }); где uuid = z.string().uuid()"
  },
@@ -2647,7 +2647,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deletePaymentMethodFn",
   "file": "admin/settings.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить способ оплаты.",
   "hint": "Страница: /admin/settings. Зовёт core/settings/payment-methods (deletePaymentMethod)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -2655,7 +2655,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "requestModuleFn",
   "file": "admin/settings.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Заявка на подключение модуля.",
   "hint": "Страница: /admin/modules «Модули»",
   "input": "z.object({ key: z.enum(MODULE_KEYS as [string, ...string[]]) })"
  },
@@ -2727,7 +2727,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "adminShopFn",
   "file": "admin/shop.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Магазин: название, валюта, язык, подключённые модули.",
   "hint": "Страница: /admin; /admin/packing/$id; /admin/print-batch. Зовёт app/auth/session.server (appSession); core/verticals/registry (VERTICALS); core/settings/settings (getSettings)",
   "input": ""
  },
@@ -2751,7 +2751,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "restoreShopFn",
   "file": "admin/shop.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Восстановить удалённый магазин (только владелец).",
   "hint": "Страница: /admin; /admin/settings. Роль owner. Зовёт app/admin/deletion.server (cancelShopDeletion)",
   "input": ""
  },
@@ -2767,7 +2767,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "switchShopFn",
   "file": "admin/shop.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Служебная: переключиться на другой магазин. Помощнику не нужна.",
   "hint": "Страница: /admin",
   "input": "z.object({ botId: z.string().uuid() })"
  },
@@ -2775,7 +2775,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setAdminLocaleFn",
   "file": "admin/shop.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Язык админки продавца.",
   "hint": "Страница: /admin. Зовёт core/settings/settings (setSetting)",
   "input": "z.object({ locale: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]) })"
  },
@@ -2791,7 +2791,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "dashboardFn",
   "file": "admin/shop.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Обзор магазина: заказы, выручка, что ждёт продавца.",
   "hint": "Страница: /admin «Обзор». Зовёт core/orders/admin (orderCounts, revenue, listOrdersForAdmin); core/settings/payment-methods (listPaymentMethods); core/settings/settings (getSettings)",
   "input": ""
  },
@@ -2847,7 +2847,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "staleFn",
   "file": "admin/stock-reports.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Залежавшийся товар: что не продавалось N дней.",
   "hint": "Страница: /admin/warehouse/stale «Залежавшийся товар». Модуль warehouse. Зовёт core/stock/stale (staleReport)",
   "input": "z.object({ days: z.number().int().min(7).max(365).optional() }).parse(d ?? {}),"
  },
@@ -2863,7 +2863,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "requestsFn",
   "file": "admin/stock-requests.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Заявки поставщикам.",
   "hint": "Страница: /admin/warehouse/requests «Заявки поставщикам». Зовёт core/stock/requests (suggestRequests, listRequests); core/stock/suppliers (loadSuppliers)",
   "input": ""
  },
@@ -2871,7 +2871,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "createRequestFn",
   "file": "admin/stock-requests.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Новая заявка поставщику: товары и количество.",
   "hint": "Страница: /admin/warehouse/requests «Заявки поставщикам». Зовёт core/stock/requests (createRequest)",
   "input": "input; где input = z.object({ supplierId: uuid.nullable(), lines: z .array(z.object({ productId: uuid, qty: z.number().int().min(1).max(1_000_000) })) .min(1) .max(200), })"
  },
@@ -2879,7 +2879,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "updateRequestFn",
   "file": "admin/stock-requests.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Изменить заявку поставщику.",
   "hint": "Страница: /admin/warehouse/requests «Заявки поставщикам». Зовёт core/stock/requests (updateRequest)",
   "input": "input.extend({ id: uuid }); где uuid = z.string().uuid(); input = z.object({ supplierId: uuid.nullable(), lines: z .array(z.object({ productId: uuid, qty: z.number().int().min(1).max(1_000_000) })) .min(1) .max(200), })"
  },
@@ -2887,7 +2887,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteRequestFn",
   "file": "admin/stock-requests.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить заявку поставщику.",
   "hint": "Страница: /admin/warehouse/requests «Заявки поставщикам». Зовёт core/stock/requests (deleteRequest)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -2895,7 +2895,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "orderRequestFn",
   "file": "admin/stock-requests.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отправить заявку поставщику (отметить заказанной).",
   "hint": "Страница: /admin/warehouse/requests «Заявки поставщикам». Зовёт core/stock/requests (markOrdered)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -2919,7 +2919,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "supportFn",
   "file": "admin/support.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Переписка с поддержкой платформы.",
   "hint": "Страница: /admin/support «Поддержка». Зовёт core/support/support (loadSupport)",
   "input": ""
  },
@@ -2935,7 +2935,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "sendSupportMessageFn",
   "file": "admin/support.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Написать в поддержку платформы.",
   "hint": "Страница: /admin/support «Поддержка». Роль manager. Зовёт core/support/support (sendSellerMessage); app/admin/chat-attachment.server (checkChatAttachment); app/admin/support-notify.server (notifyOperator)",
   "input": "z .object({ body: z.string().max(10_000), /** Скриншот, уже загруженный в Storage (/api/admin/upload, вид chatPhoto). */ attachmentKey: z.string().max(300).nullable().optional(), /** Страница админки, с которой нажали «Поддержка»; если это заказ, в контекст идёт его номер. */ page: z.string().max(300).optional(), })"
  },
@@ -2967,7 +2967,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "revokeStaffInviteFn",
   "file": "admin/team-invite.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отозвать приглашение сотрудника.",
   "hint": "Страница: /admin/settings. Модуль admin_roles, роль owner. Зовёт app/admin/team-invite.server (revokeInvite)",
   "input": "z.object({ id: z.string().uuid() })"
  },
@@ -2991,7 +2991,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "teamFn",
   "file": "admin/team.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Сотрудники магазина и их роли.",
   "hint": "Страница: /admin/settings. Зовёт app/admin/admin.server (listTeam)",
   "input": ""
  },
@@ -2999,7 +2999,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveTeamMemberFn",
   "file": "admin/team.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Добавить сотрудника или изменить его роль (только владелец).",
   "hint": "Страница: /admin/settings. Модуль admin_roles, роль owner. Зовёт app/admin/admin.server (saveTeamMember)",
   "input": "z .object({ username: z.string().min(3).max(40), name: z.string().max(80).optional(), role: z.enum(STAFF_ROLES), password: z.string().min(8).max(200).optional(), })"
  },
@@ -3007,7 +3007,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteTeamMemberFn",
   "file": "admin/team.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Убрать сотрудника из магазина.",
   "hint": "Страница: /admin/settings. Зовёт app/admin/admin.server (deleteTeamMember)",
   "input": "z.object({ username: z.string().min(1).max(40) })"
  },
@@ -3015,7 +3015,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "sellerTodosFn",
   "file": "admin/todos.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Список дел продавца на «Обзоре».",
   "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (sellerTodos)",
   "input": ""
  },
@@ -3023,7 +3023,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "addSellerTodoFn",
   "file": "admin/todos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Добавить дело в список продавца на день.",
   "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (addSellerTodo)",
   "input": "z .object({ id: z.string().regex(TODO_ID), text: z.string().max(TODO_TEXT_MAX * 2), day: z.string().regex(DAY), })"
  },
@@ -3031,7 +3031,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "markSellerTodoFn",
   "file": "admin/todos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отметить дело сделанным или вернуть.",
   "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (markSellerTodo)",
   "input": "z.object({ id: z.string().regex(TODO_ID), done: z.boolean() })"
  },
@@ -3039,7 +3039,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "removeSellerTodoFn",
   "file": "admin/todos.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Убрать дело из списка.",
   "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (removeSellerTodo)",
   "input": "z.object({ id: z.string().regex(TODO_ID) })"
  },
@@ -3047,7 +3047,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "upsellForProductFn",
   "file": "admin/upsell.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "«С этим берут»: какие товары предлагаются к этому.",
   "hint": "Страница: /admin/products_/$id. Зовёт core/upsell/upsell (upsellTargets)",
   "input": "z.object({ productId: z.string().uuid() })"
  },
@@ -3071,7 +3071,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveUpsellFn",
   "file": "admin/upsell.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "«С этим берут»: товары к этому (до 10).",
   "hint": "Страница: /admin/products_/$id. Зовёт core/upsell/upsell (setUpsellFor)",
   "input": "z.object({ productId: z.string().uuid(), ids: z.array(z.string().uuid()).max(10) })"
  },
@@ -3079,7 +3079,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "vipStateFn",
   "file": "admin/vip.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "VIP-подписки: бот канала, тарифы, подписчики.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт core/receipts/verify.server (receiptOcrAutoEnabled)",
   "input": ""
  },
@@ -3095,7 +3095,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "connectVipBotFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Подключить бота VIP-канала по токену BotFather.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт app/operator/operator.server (connectVipBot)",
   "input": "z .object({ token: z.string().regex(/^\\d+:[\\w-]{30,}$/, \"Не похоже на токен BotFather\") })"
  },
@@ -3103,7 +3103,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "disconnectVipBotFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отключить бота VIP-канала.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт app/operator/operator.server (disconnectVipBot)",
   "input": ""
  },
@@ -3111,7 +3111,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveVipTariffFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить тариф VIP-подписки.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт core/vip/vip (saveTariff)",
   "input": "tariffInput; где tariffInput = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120), description: z.string().max(1000).optional(), price: z.number().min(0), currency: z.string().trim().length(3), duration_days: z.number().int().min(1).max(3650), duration_minutes: z.number().int().min(1).max(100_000).nullable().optional(), is_active: z.boolean(), is_public: z.boolean(), is_entry: z.boolean(), sort_order: z.number().int(), })"
  },
@@ -3119,7 +3119,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteVipTariffFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить тариф VIP-подписки.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт core/vip/vip (deleteTariff)",
   "input": "z.object({ id: z.string().uuid() })"
  },
@@ -3127,7 +3127,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "vipSubscriptionActionFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Действие с VIP-подпиской: подтвердить, отклонить, отправить ссылку, исключить, удалить.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт app/admin/locale.server (adminLocale); app/i18n/admin (adminT, intlLocale)",
   "input": "z .object({ id: z.string().uuid(), action: z.enum([\"confirm\", \"reject\", \"resend\", \"exclude\", \"delete\", \"extend\"]), days: z.number().int().optional(), note: z.string().max(500).optional(), })"
  },
@@ -3135,7 +3135,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "addVipManualFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Выдать VIP-подписку вручную на N дней.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт core/vip/vip (addManualSubscription); app/admin/locale.server (adminTFor)",
   "input": "z .object({ telegramId: z.number().int().positive(), tariffId: z.string().uuid(), days: z.number().int().min(1).max(3650).optional(), status: z.enum([\"active\", \"expired\"]), })"
  },
@@ -3143,7 +3143,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "runVipCronFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Запустить проверку сроков VIP-подписок сейчас.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт core/vip/cron (runVipCron)",
   "input": ""
  },
@@ -3151,7 +3151,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "vipProofUrlFn",
   "file": "admin/vip.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Ссылка на чек об оплате VIP-подписки.",
   "hint": "Страница: /admin/vip «VIP-подписки». Зовёт core/vip/vip (getSubscription); core/orders/admin (proofSignedUrl)",
   "input": "z.object({ id: z.string().uuid() })"
  },
@@ -3159,7 +3159,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "suppliersFn",
   "file": "admin/warehouse.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Поставщики магазина.",
   "hint": "Страница: /admin/warehouse/suppliers «Поставщики». Модуль warehouse. Зовёт core/stock/suppliers (loadSuppliers, productSuppliers)",
   "input": ""
  },
@@ -3167,7 +3167,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "addSupplierFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Добавить поставщика.",
   "hint": "Страница: /admin/warehouse/suppliers «Поставщики». Модуль warehouse, роль manager. Зовёт core/stock/suppliers (addSupplier)",
   "input": "z.object({ rev: z.number().int().min(0), supplier: supplierInput }); где supplierInput = z.object({ name: z.string().trim().min(1).max(120), contact: z.string().trim().max(120).default(\"\"), phone: z.string().trim().max(40).default(\"\"), note: z.string().trim().max(1000).default(\"\"), })"
  },
@@ -3175,7 +3175,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "updateSupplierFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Изменить поставщика.",
   "hint": "Страница: /admin/warehouse/suppliers «Поставщики». Модуль warehouse, роль manager. Зовёт core/stock/suppliers (updateSupplier)",
   "input": "z.object({ rev: z.number().int().min(0), id: uuid, supplier: supplierInput }); где uuid = z.string().uuid(); supplierInput = z.object({ name: z.string().trim().min(1).max(120), contact: z.string().trim().max(120).default(\"\"), phone: z.string().trim().max(40).default(\"\"), note: z.string().trim().max(1000).default(\"\"), })"
  },
@@ -3183,7 +3183,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "removeSupplierFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Убрать поставщика.",
   "hint": "Страница: /admin/warehouse/suppliers «Поставщики». Модуль warehouse, роль manager. Зовёт core/stock/suppliers (removeSupplier)",
   "input": "z.object({ rev: z.number().int().min(0), id: uuid }); где uuid = z.string().uuid()"
  },
@@ -3199,7 +3199,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "setProductSupplierFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Поставщик товара.",
   "hint": "Страница: /admin/products_/$id. Модуль warehouse, роль manager. Зовёт core/stock/suppliers (setProductSupplier)",
   "input": "z.object({ id: uuid, supplierId: uuid.nullable() }); где uuid = z.string().uuid()"
  },
@@ -3207,7 +3207,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "receiptsFn",
   "file": "admin/warehouse.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Приходы товара на склад.",
   "hint": "Страница: /admin/warehouse/receipts «Приход товара». Модуль warehouse. Зовёт core/stock/receipts (listReceipts); core/stock/suppliers (loadSuppliers); lib/in-chunks (inChunks)",
   "input": ""
  },
@@ -3223,7 +3223,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveReceiptFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Создать или изменить приход товара (черновик).",
   "hint": "Страница: /admin/warehouse/receipts «Приход товара». Модуль warehouse, роль manager. Зовёт core/stock/receipts (createReceipt, updateReceipt)",
   "input": "z.object({ id: uuid.nullable() }).and(receiptInput); где uuid = z.string().uuid(); receiptInput = z.object({ supplierId: uuid.nullable(), lines: z .array( z.object({ productId: uuid, variant: z.string().trim().max(200).nullable().default(null), qty: z.number().int().min(1).max(1_000_000), price: z.number().min(0).max(1_000_000_000), }), ) .max(100), updateCost: z.boolean().default(false), })"
  },
@@ -3231,7 +3231,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "deleteReceiptFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Удалить черновик прихода.",
   "hint": "Страница: /admin/warehouse/receipts «Приход товара». Модуль warehouse, роль manager. Зовёт core/stock/receipts (deleteReceipt)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -3239,7 +3239,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "postReceiptFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Провести приход: остатки товаров увеличатся.",
   "hint": "Страница: /admin/warehouse/receipts «Приход товара». Модуль warehouse, роль manager. Зовёт core/stock/receipts (postReceipt)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -3247,7 +3247,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "writeoffsFn",
   "file": "admin/warehouse.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Списания товара постранично.",
   "hint": "Страница: /admin/warehouse/writeoffs «Списание товара». Модуль warehouse. Зовёт core/stock/writeoff (listWriteoffs)",
   "input": "z.object({ page: z.number().int().min(0).max(10_000) })"
  },
@@ -3255,7 +3255,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "writeOffFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Списать товар: количество и причина (брак, потеря…). Остаток уменьшится.",
   "hint": "Страница: /admin/warehouse/writeoffs «Списание товара». Модуль warehouse, роль manager. Зовёт core/stock/writeoff (writeOff)",
   "input": "z .object({ productId: uuid, qty: z.number().int().min(1).max(1_000_000), reason: z.enum([\"defect\", \"loss\", \"own\", \"other\"]), comment: z.string().trim().max(300).default(\"\"), }); где uuid = z.string().uuid()"
  },
@@ -3263,7 +3263,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "stocktakeFn",
   "file": "admin/warehouse.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Инвентаризация: текущий пересчёт постранично.",
   "hint": "Страница: /admin/warehouse/stocktake «Инвентаризация». Модуль warehouse. Зовёт core/stock/stocktake (loadStocktake, listCountItems, discrepancies)",
   "input": "z .object({ page: z.number().int().min(0).max(10_000), q: z.string().max(100).default(\"\") })"
  },
@@ -3271,7 +3271,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "stocktakeStartFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Начать инвентаризацию.",
   "hint": "Страница: /admin/warehouse/stocktake «Инвентаризация». Модуль warehouse, роль manager. Зовёт core/stock/stocktake (startStocktake)",
   "input": ""
  },
@@ -3279,7 +3279,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "stocktakeCountFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Записать посчитанное количество товара в инвентаризации.",
   "hint": "Страница: /admin/warehouse/stocktake «Инвентаризация». Модуль warehouse, роль manager. Зовёт core/stock/stocktake (setCount)",
   "input": "z .object({ id: uuid, productId: uuid, counted: z.number().int().min(0).max(1_000_000).nullable(), }); где uuid = z.string().uuid()"
  },
@@ -3287,7 +3287,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "stocktakeConfirmFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Закончить инвентаризацию: остатки станут как посчитано.",
   "hint": "Страница: /admin/warehouse/stocktake «Инвентаризация». Модуль warehouse, роль manager. Зовёт core/stock/stocktake (confirmStocktake)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -3295,7 +3295,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "stocktakeCancelFn",
   "file": "admin/warehouse.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Отменить инвентаризацию.",
   "hint": "Страница: /admin/warehouse/stocktake «Инвентаризация». Модуль warehouse, роль manager. Зовёт core/stock/stocktake (cancelStocktake); core/i18n/user-error (UserError)",
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
@@ -3303,7 +3303,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "journalFn",
   "file": "admin/warehouse.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Журнал склада: все движения товара.",
   "hint": "Страница: /admin/warehouse/journal «Журнал склада». Зовёт core/stock/journal (listJournal, parseJournalFilter); core/stock/suppliers (loadSuppliers); lib/server-failure (serverFailure)",
   "input": "z.object({ page: z.number().int().min(0).max(100_000), filter: journalFilter }); где journalFilter = z.object({ productId: uuid.nullable().default(null), supplierId: uuid.nullable().default(null), reason: z.string().max(40).nullable().default(null), from: z.string().max(10).nullable().default(null), to: z.string().max(10).nullable().default(null), })"
  },
@@ -3319,7 +3319,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "winbackFn",
   "file": "admin/winback.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Возврат ушедших покупателей: настройки писем.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/winback/winback (loadWinback)",
   "input": ""
  },
@@ -3327,7 +3327,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveWinbackFn",
   "file": "admin/winback.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Настроить письма ушедшим покупателям (через сколько дней, тексты).",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/winback/winback (parseWinback, saveWinback); core/discounts/discounts (findValidPromoCode)",
   "input": "z .object({ enabled: z.boolean(), days1: z.number().int().min(3).max(365), text1: z.string().min(1).max(1000), days2: z.number().int().min(4).max(365).nullable(), text2: z.string().max(1000), promo: z.string().max(40), })"
  },
@@ -3343,7 +3343,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "saveSimilarFn",
   "file": "admin/winback.functions",
   "method": "POST",
-  "doc": "",
+  "doc": "Сообщение «похожие товары» после покупки: через сколько дней, текст.",
   "hint": "Страница: /admin/broadcasts «Рассылки». Зовёт core/similar/similar (saveSimilar)",
   "input": "z .object({ enabled: z.boolean(), days: z.number().int().min(1).max(60), text: z.string().trim().min(1).max(1000), })"
  },
@@ -3351,7 +3351,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "consultantOverviewFn",
   "file": "admin/workspace.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "ИИ-консультант за сегодня: разговоры, передачи продавцу, задачи.",
   "hint": "Страница: /admin «Обзор»; /admin/tasks «Задачи». Зовёт core/auth/roles (CONTACTS_MIN_ROLE, roleAllows); app/admin/workspace.server (consultantOverview)",
   "input": ""
  },
@@ -3359,7 +3359,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "name": "consultantJournalFn",
   "file": "admin/workspace.functions",
   "method": "GET",
-  "doc": "",
+  "doc": "Журнал разговора ИИ-консультанта с одним покупателем.",
   "hint": "Страница: /admin/chat. Зовёт core/auth/roles (CONTACTS_MIN_ROLE); app/admin/workspace.server (consultantJournal)",
   "input": "z .object({ userKey: z.string().min(1).max(200), offset: z.number().int().min(0).max(100_000).optional(), })"
  }

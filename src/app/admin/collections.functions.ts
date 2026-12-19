@@ -8,12 +8,14 @@ const moduleAdmin = async (min?: "manager") =>
 
 const uuid = z.string().uuid();
 
+/** Подборки товаров (ссылки на набор товаров). */
 export const collectionsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { adminCollections } = await import("./collections.server");
   return adminCollections(ctx);
 });
 
+/** Создать или изменить подборку товаров. */
 export const saveCollectionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -33,6 +35,7 @@ export const saveCollectionFn = createServerFn({ method: "POST" })
     return { id: await saveCollection(ctx, data) };
   });
 
+/** Удалить подборку товаров. */
 export const deleteCollectionFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().regex(/^[a-z0-9]{6,12}$/) }).parse(d))
   .handler(async ({ data }) => {

@@ -10,6 +10,7 @@ import { BOT_TEXT_CHANNELS, BOT_TEXT_KEYS, BOT_TEXT_MAX } from "@/core/bot-texts
 const admin = async () => (await import("@/app/auth/guards.server")).requireAdmin();
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
 
+/** Тексты бота (приветствие, ответы, часы работы) по каналам и языкам. */
 export const botTextsFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
   const { botTexts } = await import("./bot-texts.server");
@@ -21,6 +22,7 @@ const text = z
   .max(BOT_TEXT_MAX * 2)
   .nullable();
 
+/** Изменить текст бота по ключу и каналу, на всех языках сразу. */
 export const saveBotTextFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -43,6 +45,7 @@ export const saveBotTextFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Часы работы магазина (с какого по какой час, по дням). */
 export const saveWorkHoursFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

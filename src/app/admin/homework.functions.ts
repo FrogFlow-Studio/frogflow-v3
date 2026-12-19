@@ -8,6 +8,7 @@ import { z } from "zod";
 const moduleAdmin = async (min?: "manager") =>
   (await import("@/app/auth/guards.server")).requireAdminModule("courses", min);
 
+/** Домашние задания учеников на проверке. */
 export const homeworkQueueFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await moduleAdmin();
   const { homeworkQueue, cohortChoices } = await import("./homework.server");
@@ -23,6 +24,7 @@ export const homeworkQueueFn = createServerFn({ method: "GET" }).handler(async (
   };
 });
 
+/** Принять или вернуть домашнее задание с комментарием. */
 export const reviewHomeworkFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

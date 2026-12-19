@@ -41,6 +41,7 @@ export const productCostFn = createServerFn({ method: "GET" })
 
 const amount = z.number().min(0).max(1_000_000_000).nullable();
 
+/** Себестоимость товара и его вариантов (в обычных единицах валюты). */
 export const saveCostFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
