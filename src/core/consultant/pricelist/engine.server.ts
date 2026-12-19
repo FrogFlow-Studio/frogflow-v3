@@ -38,6 +38,7 @@ import { mediaForProduct, type ProductMedia } from "./media";
 import { loadProductMedia, productMediaAttachmentUrl } from "./media.server";
 import { isOffHours, offHoursNote, pricelistHours, type ShopHours } from "./mode";
 import { planNote, planTurn } from "./policy";
+import { pickPlaybook, playbookNote } from "./playbooks";
 import {
   factsFrom,
   isSaleStage,
@@ -224,6 +225,8 @@ export type PricelistData = {
   persona?: PricelistPersona;
   /** Галочка «Виртуальный консультант»: часы живого консультанта; нет — галочка снята. */
   virtualIntro?: ShopHours;
+  /** Свои карточки сценариев продаж магазина (playbooks.ts); пустая строка — выключена. */
+  playbooks?: Partial<Record<string, string>>;
   storyTags: StoryTag[];
   loadMedia: () => Promise<ProductMedia[]>;
   mediaUrl: (path: string) => string | Promise<string>;
@@ -259,6 +262,9 @@ export async function loadPricelistData(
     persona: ctx.tenant.settings.consultant_pricelist?.persona,
     ...(ctx.tenant.settings.consultant_pricelist?.virtual_intro
       ? { virtualIntro: pricelistHours(ctx.tenant) }
+      : {}),
+    ...(ctx.tenant.settings.consultant_pricelist?.playbooks
+      ? { playbooks: ctx.tenant.settings.consultant_pricelist.playbooks }
       : {}),
     storyTags,
     loadMedia: () => loadProductMedia(ctx),
@@ -629,6 +635,12 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   const rateApprox =
     rubles && !rateMissing && !isRateFresh(rateRow, (input.now ?? new Date()).getTime());
   if (rubles) notes.push(rateMissing ? RUBLES_NO_RATE_NOTE : RUBLES_NOTE);
+  // Карточка сценария продаж под этот ход (playbooks.ts) — одна, вне кэша.
+  const playbook = playbookNote(
+    pickPlaybook({ text, plan, profile: knownProfile, rubles, story: Boolean(input.story) }),
+    data.playbooks,
+  );
+  if (playbook) notes.push(playbook);
   if (isOffHours(input.now ?? new Date(), data.hours, data.timezone))
     notes.push(offHoursNote(data.hours));
   // Марка русскими буквами («акванова Маск») — подсказка, что в прайсе латиницей.

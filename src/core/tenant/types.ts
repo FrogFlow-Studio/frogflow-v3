@@ -173,6 +173,12 @@ export type TenantSettings = {
      * часы (`hours`), если написать «консультант» (pricelist/prompt).
      */
     virtual_intro?: boolean;
+    /**
+     * Свои карточки сценариев продаж (core/consultant/pricelist/playbooks):
+     * ключ карточки (expensive, think, russia…) → текст продавца; пустая
+     * строка выключает карточку. Нет ключа — карточка по умолчанию.
+     */
+    playbooks?: Partial<Record<string, string>>;
   };
   /**
    * Свои тексты бота (core/bot-texts): ключ текста → канал → язык → текст

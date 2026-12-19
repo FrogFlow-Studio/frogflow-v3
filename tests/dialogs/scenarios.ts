@@ -4432,6 +4432,78 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // ───── Большая переделка консультанта, этап 3: сценарии продаж (19.12) ─────
+  {
+    id: "pricelist-playbook-expensive-ig-ru",
+    title: "«Дорого» после цены — модель получает карточку «Дорого», а не общие слова промпта",
+    origin:
+      "Разбор переписки BOVI 18.12: на «дорого» бот оправдывал цену или замолкал; возражения решались общими словами промпта",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Uchino полотенце банное 50x100 — 9 000 ₸."),
+        said("Понимаю. Это самое доступное банное полотенце в прайсе."),
+      ],
+    },
+    steps: [
+      { say: { text: "Сколько стоит банное полотенце?" }, expect: { says: ["9 000 ₸"] } },
+      {
+        say: { text: "Дороговато" },
+        expect: { count: 1, modelSees: ["Сценарий «Дорого»"] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-playbook-complaint-ig-ru",
+    title: "«Пришёл бракованный» — карточка «Жалоба»; вопрос о возврате до покупки — не жалоба",
+    origin:
+      "Разбор переписки BOVI 18.12: жалобу на заказ бот разбирал сам, а вопрос о возврате принимал за жалобу",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Вернуть можно в течение 14 дней, если товар не был в использовании."),
+        said("Очень жаль, что так вышло. Менеджер разберётся и напишет вам здесь."),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "А можно вернуть, если не подойдёт" },
+        expect: { count: 1, modelNotSees: ["Сценарий «Жалоба»"] },
+      },
+      {
+        say: { text: "Пришёл бракованный комплект, шов порван" },
+        expect: { count: 1, modelSees: ["Сценарий «Жалоба»"] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-playbook-shop-off-ig-ru",
+    title: "Магазин выключил карточку «Дорого» пустой строкой — модель её не видит",
+    origin: "Этап 3 переделки консультанта: магазин может заменить или выключить свою карточку",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    tenantSettings: { consultant_pricelist: { playbooks: { expensive: "" } } },
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Понимаю.")] },
+    steps: [
+      {
+        say: { text: "Дорого" },
+        expect: { count: 1, modelNotSees: ["Сценарий «Дорого»"] },
+      },
+    ],
+  },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
   {
     id: "prodamus-rub-by-seller-rate-ig-ru",
