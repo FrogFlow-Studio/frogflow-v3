@@ -135,10 +135,9 @@ export function factsFrom(text: string | undefined): V2Profile {
     if (ru.city) out.city = ru.city;
   } else {
     const kz = KZ_CITIES.find(([re]) => re.test(t));
-    if (kz) {
-      out.city = kz[1];
-      out.country = "Казахстан";
-    }
+    // Только город: «вы в Алматы?» — вопрос о магазине, а не о покупателе, и
+    // страна «Казахстан» заперла бы рубли для покупателя из России.
+    if (kz) out.city = kz[1];
   }
   return out;
 }

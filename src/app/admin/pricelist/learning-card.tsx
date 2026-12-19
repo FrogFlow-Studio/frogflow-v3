@@ -19,13 +19,15 @@ export function LearningCard({ t, canEdit }: Omit<CardProps, "onDone" | "data">)
   const [data, setData] = useState<Learning | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
-  const load = useAction(async () => {
+  // resetTexts: тексты карточек с сервера — только при открытии и после сохранения,
+  // чтобы одобрение пары не стёрло несохранённую правку.
+  const load = useAction(async (resetTexts = false) => {
     const d = await consultantLearningFn();
     setData(d);
-    setTexts(Object.fromEntries(d.playbooks.map((p) => [p.id, p.text])));
+    if (resetTexts) setTexts(Object.fromEntries(d.playbooks.map((p) => [p.id, p.text])));
   });
   useEffect(() => {
-    if (canEdit) void load.run().catch(() => {});
+    if (canEdit) void load.run(true).catch(() => {});
     // Один раз при открытии страницы.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canEdit]);
@@ -41,7 +43,7 @@ export function LearningCard({ t, canEdit }: Omit<CardProps, "onDone" | "data">)
     setSaved(false);
     await savePlaybooksFn({ data: { playbooks: texts } });
     setSaved(true);
-    await load.run();
+    await load.run(true);
   });
   if (!canEdit) return null;
   const approved = data?.examples.filter((e) => e.approved).length ?? 0;

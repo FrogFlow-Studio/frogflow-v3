@@ -332,6 +332,8 @@ export type ConsultantState = {
   story_hits_at?: string;
   /** Консультант по прайсу: стадия продажи (pricelist/conversation.ts). */
   stage?: string;
+  /** Консультант по прайсу: когда код передал разговор человеку по просьбе покупателя. */
+  handoff_at?: string;
   /** Напоминание замолчавшему покупателю уже ушло после ответа с этим временем. */
   followup_for?: string;
   /**
@@ -1357,6 +1359,7 @@ async function answerConsultant(
    */
   const callModel = async (
     params: Anthropic.MessageCreateParamsNonStreaming,
+    opts: { timeoutMs?: number } = {},
   ): Promise<Anthropic.Message | "limited" | "late"> => {
     const bounded = Boolean(loaded) || pricelist || directGemini;
     const attempt = async () => {
@@ -1367,9 +1370,11 @@ async function answerConsultant(
       callInFlight = true;
       return bounded
         ? client.messages.create(params, {
-            timeout: Math.min(timeout, left),
+            // Свой срок вызова (малая модель спорного хода — 3 с): по нему запрос
+            // отменяется, а не висит рядом с основным.
+            timeout: Math.min(timeout, left, opts.timeoutMs ?? Infinity),
             maxRetries: 0,
-            signal: AbortSignal.timeout(left),
+            signal: AbortSignal.timeout(Math.min(left, opts.timeoutMs ?? Infinity)),
           })
         : client.messages.create(params);
     };

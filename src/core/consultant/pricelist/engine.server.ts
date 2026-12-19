@@ -198,6 +198,8 @@ export type PricelistState = {
   story_hits_at?: string;
   /** Стадия продажи (conversation.ts): код ведёт её сам, модель видит пометкой. */
   stage?: string;
+  /** Когда код последний раз передал разговор человеку по просьбе покупателя. */
+  handoff_at?: string;
 };
 
 /**
@@ -316,7 +318,11 @@ export type ModelRequest = {
   tool_choice?: { type: "none" };
 };
 /** Вызов модели от runConsultant: бюджет, лимит частоты и потолок времени — там. */
-export type ModelCall = (req: ModelRequest) => Promise<Anthropic.Message | "limited" | "late">;
+export type ModelCall = (
+  req: ModelRequest,
+  /** Свой срок этого вызова: по нему запрос отменяется (малая модель спорного хода). */
+  opts?: { timeoutMs?: number },
+) => Promise<Anthropic.Message | "limited" | "late">;
 
 export type PricelistInput = {
   text: string;
@@ -355,6 +361,7 @@ export type PricelistDecision = {
     last_product_ids?: string[];
     story_hits_at?: string;
     stage?: SaleStage;
+    handoff_at?: string;
   };
   /** Вызов модели не состоялся: лимит частоты или потолок времени. */
   stopped: "limited" | "late" | "photo_quota" | null;
@@ -376,17 +383,25 @@ export type PricelistDecision = {
    * Покупатель попросил живого человека — передано кодом, без модели. С часами
    * (галочка «Виртуальный консультант») toTurn отвечает фразой про рабочее время.
    */
-  humanAsked?: { hours?: ShopHours; offHours?: boolean; again?: boolean };
+  humanAsked?: { hours?: ShopHours; offHours?: boolean; again?: boolean; virtual?: boolean };
 };
+
+/**
+ * Повтор «консультант» в эти минуты после передачи — без новой передачи и
+ * второго уведомления; позже — снова передача: менеджер мог не ответить.
+ */
+const HUMAN_AGAIN_WINDOW_MS = 30 * 60_000;
 
 /** «Консультант», «позовите менеджера»: передача без модели (policy.ts). */
 function humanAskedDecision(data: PricelistData, input: PricelistInput): PricelistDecision {
   const profile = input.state.profile ?? input.state.v2_profile;
   const now = input.now ?? new Date();
   // Уже передан в этом же разговоре — новой передачи и второго уведомления нет.
+  const handedAt = Date.parse(input.state.handoff_at ?? "");
   if (
     input.state.stage === "with_manager" &&
-    !startsNewDialog(input.state.last_reply_at, now.getTime())
+    Number.isFinite(handedAt) &&
+    now.getTime() - handedAt < HUMAN_AGAIN_WINDOW_MS
   )
     return {
       reply: "",
@@ -415,16 +430,16 @@ function humanAskedDecision(data: PricelistData, input: PricelistInput): Priceli
     },
     tools: ["policy:human_asked"],
     attachments: [],
-    statePatch: { stage: "with_manager" },
+    statePatch: { stage: "with_manager", handoff_at: now.toISOString() },
     stopped: null,
     rateMissing: false,
     priceBlocked: false,
-    humanAsked: data.virtualIntro
-      ? {
-          hours: data.virtualIntro,
-          offHours: isOffHours(now, data.virtualIntro, data.timezone),
-        }
-      : {},
+    // Часы — у каждого магазина: ночью покупатель не ждёт «скоро свяжется».
+    humanAsked: {
+      hours: data.virtualIntro ?? data.hours,
+      offHours: isOffHours(now, data.virtualIntro ?? data.hours, data.timezone),
+      virtual: Boolean(data.virtualIntro),
+    },
   };
 }
 
@@ -621,8 +636,11 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     const lastBot = [...(state.recent ?? [])].reverse().find((t) => t.role === "assistant")?.text;
     // Свой короткий срок: зависшая малая модель не должна съесть время основного ответа.
     const got = await Promise.race([
-      input.call(classifyRequest(text, lastBot)).catch(() => null),
-      new Promise<null>((r) => setTimeout(() => r(null), CLASSIFY_TIMEOUT_MS)),
+      input
+        .call(classifyRequest(text, lastBot), { timeoutMs: CLASSIFY_TIMEOUT_MS })
+        .catch(() => null),
+      // Страховка, если вызов не умеет отменяться по сроку (подмена в тестах).
+      new Promise<null>((r) => setTimeout(() => r(null), CLASSIFY_TIMEOUT_MS + 1_000)),
     ]);
     const label =
       got && typeof got !== "string"
@@ -663,7 +681,8 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
 
   // Покупатель сам назвал Россию или российский город — страна и город в
   // профиль кодом: 27.09 модель их не запомнила, и цены ушли в тенге.
-  const place = savedProfile?.country || savedProfile?.city ? null : russianPlaceIn(text);
+  // Город из вопроса («вы в Алматы?») страну не задаёт, поэтому смотрим только на страну.
+  const place = savedProfile?.country ? null : russianPlaceIn(text);
   // Размер, цвет и город из слов покупателя — в пустые поля профиля
   // (conversation.ts): модель не всегда вызывала remember_customer и потом
   // переспрашивала.

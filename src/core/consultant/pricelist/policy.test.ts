@@ -98,3 +98,9 @@ describe("customerClosed: «не надо» с уточнением — не п�
     (t) => expect(customerClosed(t)).toBe(true),
   );
 });
+
+describe("«не надо мне» — по-прежнему прощание (строгая проверка 19.12)", () => {
+  it.each(["Не надо мне", "Не нужно нам", "не надо ещё", "Нет, не надо вообще"])("«%s»", (t) =>
+    expect(customerClosed(t)).toBe(true),
+  );
+});

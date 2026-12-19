@@ -1384,7 +1384,7 @@ describe("просьба позвать консультанта — без мо
     expect(t.reply).toBeTruthy();
   });
 
-  it("вне рабочего времени — с часами, в рабочее — «скоро ответит»", async () => {
+  it("вне рабочего времени — с часами, в рабочее — «скоро ответят»", async () => {
     const night = new Date("2026-09-25T18:00:00Z"); // 23:00 по Алматы
     const off = toTurn(await ask({}, { virtualIntro: { open: 10, close: 21 }, now: night }), "", {
       locale: "ru",
@@ -1393,12 +1393,13 @@ describe("просьба позвать консультанта — без мо
     const on = toTurn(await ask({}, { virtualIntro: { open: 10, close: 21 } }), "", {
       locale: "ru",
     });
-    expect(on.reply).toContain("скоро ответит");
+    expect(on.reply).toContain("скоро ответят");
   });
 
   it("второй раз в том же разговоре — без новой передачи, фраза «уже передан»", async () => {
     const d = await ask({
       stage: "with_manager",
+      handoff_at: new Date(DAY.getTime() - 600_000).toISOString(),
       recent: [{ role: "assistant", text: "Передала." }],
       last_reply_at: new Date(DAY.getTime() - 600_000).toISOString(),
     });
@@ -1438,4 +1439,65 @@ describe("малая модель зависла — основной ответ
     expect(seen).toContain("main");
     expect(d.tools).toContain("classify:none");
   }, 10_000);
+});
+
+describe("найдено строгой проверкой 19.12", () => {
+  const noModel = async () => {
+    throw new Error("модель не должна вызываться");
+  };
+  const ask = (text: string, state: PricelistState, o: Opts = {}) =>
+    decidePricelistReply(dataOf(o), {
+      text,
+      state,
+      now: o.now ?? DAY,
+      fetchImage: async () => null,
+      call: noModel,
+    });
+
+  it("снова зовёт человека через час после передачи — новая передача, а не «уже передан»", async () => {
+    const hourAgo = new Date(DAY.getTime() - 3600_000).toISOString();
+    const d = await ask("позовите менеджера", {
+      stage: "with_manager",
+      handoff_at: hourAgo,
+      last_reply_at: new Date(DAY.getTime() - 60_000).toISOString(),
+    });
+    expect(d.handoff).toMatchObject({ reason: "human" });
+  });
+
+  it("ночью без виртуального консультанта — не обещаем «скоро свяжется»", async () => {
+    const night = new Date("2026-09-25T18:30:00Z"); // 23:30 по Алматы, магазин 10–21
+    const t = toTurn(await ask("позовите менеджера", {}, { now: night }), "", { locale: "ru" });
+    expect(t.reply).not.toContain("скоро");
+    expect(t.reply).toContain("с 10:00 до 21:00");
+  });
+
+  it("город Казахстана в вопросе не запирает страну: потом российский город включает рубли", async () => {
+    const first = await decidePricelistReply(dataOf({}), {
+      text: "Вы в Алматы находитесь?",
+      state: {},
+      now: DAY,
+      fetchImage: async () => null,
+      call: async () =>
+        ({
+          content: [{ type: "text", text: "Да, бутик в Алматы." }],
+          stop_reason: "end_turn",
+        }) as unknown as Anthropic.Message,
+    });
+    expect(first.statePatch.profile?.country).toBeUndefined();
+    const sent: string[] = [];
+    await decidePricelistReply(dataOf({}), {
+      text: "Я из Новосибирска, сколько стоит полотенце?",
+      state: { profile: first.statePatch.profile },
+      now: DAY,
+      fetchImage: async () => null,
+      call: async (req) => {
+        sent.push(JSON.stringify(req.messages));
+        return {
+          content: [{ type: "text", text: "Есть." }],
+          stop_reason: "end_turn",
+        } as unknown as Anthropic.Message;
+      },
+    });
+    expect(sent[0]).toContain("Россия");
+  });
 });

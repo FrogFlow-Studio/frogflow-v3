@@ -4427,7 +4427,7 @@ export const SCENARIOS: Scenario[] = [
         expect: {
           says: ["9 000 ₸"],
           state: {
-            consultant: { profile: { city: "Костанай", country: "Казахстан", color: "белое" } },
+            consultant: { profile: { city: "Костанай", color: "белое" } },
           },
         },
       },
@@ -4605,7 +4605,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "pricelist-consultant-word-twice-in-hours-ig-ru",
-    title: "«Консультант» в рабочее время — «скоро ответит», а второй раз — без новой передачи",
+    title: "«Консультант» в рабочее время — «скоро ответят», а второй раз — без новой передачи",
     origin:
       "Проверка кода переделки 19.12: днём бот обещал ответ «в рабочее время», а каждое повторное «консультант» заново передавало разговор",
     channel: "instagram",
@@ -4622,7 +4622,7 @@ export const SCENARIOS: Scenario[] = [
         say: { text: "Консультант" },
         expect: {
           count: 1,
-          says: ["скоро ответит"],
+          says: ["скоро ответят"],
           notSays: ["в рабочее время"],
           modelImages: [],
           tasks: [{ reason: "human_requested", channel: "instagram" }],

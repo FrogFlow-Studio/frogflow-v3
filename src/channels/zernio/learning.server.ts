@@ -62,7 +62,28 @@ export async function learnFromManagers(
   );
   if (claim !== "written") return { ran: false, reason: claim === "skipped" ? "already" : claim };
 
-  // Задачи не прочитались — не знаем, кого смотреть: в этот раз без разбора.
+  // Сбой после отметки — отметку снимаем, чтобы следующий крон разобрал неделю заново:
+  // «не прочитали» не равно «ничего нового».
+  const release = () =>
+    updateSettingAtomic(ctx, LEARNING_WEEK_KEY, (raw) => (raw === week ? "" : null)).catch(
+      () => "failed" as const,
+    );
+  try {
+    return await collect(ctx, since, transport, notify, release);
+  } catch (e) {
+    await release();
+    throw e;
+  }
+}
+
+async function collect(
+  ctx: TenantContext,
+  since: string,
+  transport: ZernioTransport,
+  notify: (ctx: TenantContext, html: string) => Promise<number>,
+  release: () => Promise<unknown>,
+): Promise<LearningRun> {
+  // Задачи не прочитались — не знаем, кого смотреть: бросаем, отметка снимается.
   const tasks = await loadTasks(ctx);
   const keys = [
     ...new Set(
@@ -131,7 +152,10 @@ export async function learnFromManagers(
       added = merged.added;
       return merged.added ? serializeBank(merged.bank) : null;
     });
-    if (write === "failed") return { ran: true, dialogs: n, unread, added: 0, notified: false };
+    if (write === "failed") {
+      await release();
+      return { ran: false, reason: "write_failed", dialogs: n, added: 0 };
+    }
   }
   const notified =
     added > 0

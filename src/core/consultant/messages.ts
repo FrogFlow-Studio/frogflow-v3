@@ -109,17 +109,32 @@ export const humanAskedReply = (
 
 /** Позвал консультанта в рабочее время: ответят скоро, часы не нужны. */
 const HUMAN_ASKED_NOW: Record<Locale, string> = {
-  ru: "Конечно, передала ваш вопрос консультанту, он скоро ответит вам здесь.",
-  kk: "Әрине, сұрағыңызды кеңесшіге жібердім, ол жақын арада осында жауап береді.",
-  en: "Sure, I've passed your question to a consultant, who will reply here soon.",
-  uz: "Albatta, savolingizni maslahatchiga yubordim, u tez orada shu yerda javob beradi.",
+  ru: "Конечно, передала ваш вопрос консультанту, вам скоро ответят здесь.",
+  kk: "Әрине, сұрағыңызды кеңесшіге жібердім, сізге жақын арада осында жауап береді.",
+  en: "Sure, I've passed your question to a consultant, and you'll get a reply here soon.",
+  uz: "Albatta, savolingizni maslahatchiga yubordim, sizga tez orada shu yerda javob berishadi.",
 };
 
+const MANAGER_OFF_HOURS: Record<Locale, (from: string, to: string) => string> = {
+  ru: (a, b) =>
+    `Спасибо. Я передам ваш вопрос менеджеру, вам ответят здесь в рабочее время, с ${a} до ${b}.`,
+  kk: (a, b) =>
+    `Рахмет. Сұрағыңызды менеджерге жіберемін, сізге осында жұмыс уақытында, ${a}–${b} аралығында жауап береді.`,
+  en: (a, b) =>
+    `Thank you. I'll pass your question to a manager, and you'll get a reply here during working hours, ${a} to ${b}.`,
+  uz: (a, b) =>
+    `Rahmat. Savolingizni menejerga yuboraman, sizga shu yerda ish vaqtida, ${a} dan ${b} gacha javob berishadi.`,
+};
+
+/** Позвал менеджера ночью (галочка «Виртуальный консультант» снята): ответят в рабочее время. */
+export const managerOffHoursReply = (locale: Locale, hours: { open: number; close: number }) =>
+  MANAGER_OFF_HOURS[locale](hh(hours.open), hh(hours.close));
+
 const HUMAN_ASKED_AGAIN: Record<Locale, string> = {
-  ru: "Ваш вопрос уже передан консультанту, он ответит вам здесь.",
-  kk: "Сұрағыңыз кеңесшіге жіберілді, ол осында жауап береді.",
-  en: "Your question has already been passed to a consultant, who will reply here.",
-  uz: "Savolingiz maslahatchiga allaqachon yuborilgan, u shu yerda javob beradi.",
+  ru: "Ваш вопрос уже передан консультанту, вам ответят здесь.",
+  kk: "Сұрағыңыз кеңесшіге жіберілді, сізге осында жауап береді.",
+  en: "Your question has already been passed to a consultant, and you'll get a reply here.",
+  uz: "Savolingiz maslahatchiga allaqachon yuborilgan, sizga shu yerda javob berishadi.",
 };
 
 /** Покупатель снова зовёт консультанта, а вопрос уже передан в этом разговоре. */

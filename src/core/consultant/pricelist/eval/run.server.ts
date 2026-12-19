@@ -47,10 +47,15 @@ export function evalModelCall(
   if (previewReadonly()) throw new Error(PREVIEW_AI_OFF);
   const client = aiClient({ apiKey, maxRetries: 2, timeout: 60_000 });
   let usd = 0;
-  const call: ModelCall = async (req) => {
-    const res = await client.messages.create({ model, ...req, ...modelParams(model) } as never);
+  const call: ModelCall = async (req, opts) => {
+    // Вызов может идти на другую модель (малая модель спорного хода): её параметры и цена.
+    const m = req.model ?? model;
+    const res = await client.messages.create(
+      { ...req, model: m, ...modelParams(m) } as never,
+      opts?.timeoutMs ? { timeout: opts.timeoutMs, maxRetries: 0 } : undefined,
+    );
     // Те же ставки, что у ответа покупателю (engine.server callUsd).
-    usd += callUsd(model, (res as Anthropic.Message).usage);
+    usd += callUsd(m, (res as Anthropic.Message).usage);
     return res as Anthropic.Message;
   };
   return { call, spent: () => usd };

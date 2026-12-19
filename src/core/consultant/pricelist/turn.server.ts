@@ -16,6 +16,7 @@ import { handoffSummary, sellerLocaleSafe } from "@/core/ai/seller-text";
 import {
   humanAskedAgainReply,
   humanAskedReply,
+  managerOffHoursReply,
   pricelistHandoffReply,
   rubApproxNote,
 } from "../messages";
@@ -49,6 +50,7 @@ export async function runPricelistTurn(
     model: string;
     callModel: (
       params: Anthropic.MessageCreateParamsNonStreaming,
+      opts?: { timeoutMs?: number },
     ) => Promise<Anthropic.Message | "limited" | "late">;
     story?: import("../story-tags").StoryRef;
     imageUrls?: string[];
@@ -77,8 +79,8 @@ export async function runPricelistTurn(
     now: args.now,
     fetchImage: args.fetchImage,
     channel: args.channel,
-    call: (req) =>
-      args.callModel({ model: args.model, ...req, ...modelParams(req.model ?? args.model) }),
+    call: (req, opts) =>
+      args.callModel({ model: args.model, ...req, ...modelParams(req.model ?? args.model) }, opts),
   });
   if (decision.missingMedia?.length && !args.dryRun) {
     const { recordMediaDemand } = await import("./media-catalog.server");
@@ -165,9 +167,13 @@ export function toTurn(
       clearError: true,
       handoff: null,
     };
-  const handoffText = d.humanAsked?.hours
-    ? humanAskedReply(opts.locale ?? "ru", d.humanAsked.hours, d.humanAsked.offHours !== false)
-    : pricelistHandoffReply(opts.locale ?? "ru");
+  const h = d.humanAsked;
+  const handoffText =
+    h?.hours && h.virtual
+      ? humanAskedReply(opts.locale ?? "ru", h.hours, h.offHours !== false)
+      : h?.hours && h.offHours
+        ? managerOffHoursReply(opts.locale ?? "ru", h.hours)
+        : pricelistHandoffReply(opts.locale ?? "ru");
   // Модель не ответила (лимит частоты, потолок времени, пустой ответ) — в
   // последнюю ошибку: по ней оператор видит, что консультант сбоит.
   const why =
