@@ -23,10 +23,19 @@ const CLOSING_MAX_LEN = 80;
 const BUYING_WORD =
   /(бер[уё]|возьм|закаж|заказ|купл|куп[иь]|оплат|хочу|давайте|алам|сатып|buy|order|olaman)/iu;
 
+/**
+ * «Не надо отдельно», «не нужно большое» — уточнение, а не отказ (проверочный
+ * набор BOVI 18.12): «не надо» с последующим словом, кроме «спасибо», «больше»,
+ * «ничего», «пока», «уже», «сейчас», не закрывает разговор.
+ */
+const QUALIFIED_NO =
+  /не\s+(?:надо|нужно)\s+(?!(?:спасибо|спс|больше|ничего|пока|уже|сейчас|рахмет|рақмет)(?:[^\p{L}]|$))\p{L}+/giu;
+
 export function customerClosed(text: string | undefined): boolean {
   const t = (text ?? "").trim();
   if (!t || t.length > CLOSING_MAX_LEN || t.includes("?")) return false;
-  return CLOSING.test(t) && !BUYING_WORD.test(t.replace(/не\s+хочу/giu, ""));
+  const rest = t.replace(QUALIFIED_NO, " ");
+  return CLOSING.test(rest) && !BUYING_WORD.test(rest.replace(/не\s+хочу/giu, ""));
 }
 
 /**

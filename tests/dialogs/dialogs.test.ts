@@ -229,7 +229,13 @@ describe("золотые диалоги", () => {
           : s.pricelist
             ? {
                 ...s,
-                tenantSettings: { ...s.tenantSettings, consultant_pricelist: { enabled: true } },
+                tenantSettings: {
+                  ...s.tenantSettings,
+                  consultant_pricelist: {
+                    ...(s.tenantSettings?.consultant_pricelist as object | undefined),
+                    enabled: true,
+                  },
+                },
               }
             : s,
       );

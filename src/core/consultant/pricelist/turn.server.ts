@@ -13,7 +13,7 @@ import {
 import type { V2Image } from "./images";
 import type { Locale } from "@/core/i18n/locale";
 import { handoffSummary, sellerLocaleSafe } from "@/core/ai/seller-text";
-import { pricelistHandoffReply, rubApproxNote } from "../messages";
+import { humanAskedReply, pricelistHandoffReply, rubApproxNote } from "../messages";
 
 /** Фраза передачи, когда модель ничего не написала сама (v1 HANDOFF_TO_MANAGER_REPLY), по-русски. */
 export const HANDOFF_REPLY = pricelistHandoffReply("ru");
@@ -150,7 +150,9 @@ export function toTurn(
       handoff: null,
     };
   }
-  const handoffText = pricelistHandoffReply(opts.locale ?? "ru");
+  const handoffText = d.humanAsked?.hours
+    ? humanAskedReply(opts.locale ?? "ru", d.humanAsked.hours)
+    : pricelistHandoffReply(opts.locale ?? "ru");
   // Модель не ответила (лимит частоты, потолок времени, пустой ответ) — в
   // последнюю ошибку: по ней оператор видит, что консультант сбоит.
   const why =

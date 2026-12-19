@@ -4273,6 +4273,79 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // ───── Большая переделка консультанта, этап 1 (проверочный набор BOVI, 18.12) ─────
+  {
+    id: "pricelist-consultant-word-virtual-ig-ru",
+    title:
+      "«Консультант» при виртуальном консультанте — живому консультанту сразу, без модели, с часами работы",
+    origin:
+      "Проверочный набор BOVI 18.12: на «Консультант» бот задал вопрос о товаре, а не передал живому консультанту, хотя сам обещал «по слову «консультант»»",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    tenantSettings: {
+      consultant_pricelist: { virtual_intro: true, hours: { open: 10, close: 21 } },
+    },
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Здравствуйте. Какой размер вам нужен?")] },
+    steps: [
+      {
+        say: { text: "Консультант" },
+        expect: {
+          count: 1,
+          says: ["передала ваш вопрос консультанту", "с 10:00 до 21:00"],
+          notSays: ["Какой размер"],
+          modelImages: [],
+          tasks: [{ reason: "human_requested", channel: "instagram" }],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-consultant-word-kk",
+    title: "«Кеңесші керек» — менеджеру сразу, без модели, готовой фразой на казахском",
+    origin:
+      "Проверочный набор BOVI 18.12: просьба позвать консультанта уходила в модель, и та отвечала вопросом вместо передачи",
+    channel: "instagram",
+    locale: "kk",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Сәлеметсіз бе. Қандай өлшем керек?")] },
+    steps: [
+      {
+        say: { text: "Кеңесші керек" },
+        expect: {
+          count: 1,
+          says: [pricelistHandoffReply("kk")],
+          modelImages: [],
+          tasks: [{ reason: "human_requested", channel: "instagram" }],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-not-needed-separately-not-signoff-ig-ru",
+    title: "«Мне не надо отдельно» — не прощание: уточняющий вопрос бота остаётся",
+    origin:
+      "Проверочный набор BOVI 18.12: «не надо» с уточнением считалось концом разговора — бот вычёркивал свой вопрос, а напоминание не уходило",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Поняла, только комплектом. Какой размер нужен?")],
+    },
+    steps: [
+      {
+        say: { text: "Мне не надо отдельно" },
+        expect: { count: 1, says: ["Какой размер нужен?"], modelImages: [0] },
+      },
+    ],
+  },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
   {
     id: "prodamus-rub-by-seller-rate-ig-ru",

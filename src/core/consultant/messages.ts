@@ -83,6 +83,26 @@ const PRICELIST_HANDOFF: Record<Locale, string> = {
   uz: "Rahmat. Savolingizni menejerga yuboraman, u tez orada siz bilan bog‘lanadi.",
 };
 
+const HUMAN_ASKED: Record<Locale, (from: string, to: string) => string> = {
+  ru: (a, b) =>
+    `Конечно, передала ваш вопрос консультанту, вам ответят в рабочее время, с ${a} до ${b}.`,
+  kk: (a, b) =>
+    `Әрине, сұрағыңызды кеңесшіге жібердім, сізге жұмыс уақытында, ${a}–${b} аралығында жауап береді.`,
+  en: (a, b) =>
+    `Sure, I've passed your question to a consultant. You'll get a reply during working hours, ${a} to ${b}.`,
+  uz: (a, b) =>
+    `Albatta, savolingizni maslahatchiga yubordim, sizga ish vaqtida, ${a} dan ${b} gacha javob berishadi.`,
+};
+
+const hh = (n: number) => `${String(n % 24).padStart(2, "0")}:00`;
+
+/**
+ * Покупатель позвал живого консультанта при галочке «Виртуальный консультант»:
+ * фраза из сценария, который утвердил владелец BOVI 16.10, с часами магазина.
+ */
+export const humanAskedReply = (locale: Locale, hours: { open: number; close: number }): string =>
+  HUMAN_ASKED[locale](hh(hours.open), hh(hours.close));
+
 const RUB_APPROX: Record<Locale, string> = {
   ru: "Цены в рублях ориентировочные.",
   kk: "Рубльдегі бағалар шамамен берілген.",

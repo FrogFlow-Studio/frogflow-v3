@@ -37,6 +37,7 @@ import { loadKnowledge } from "./knowledge.server";
 import { mediaForProduct, type ProductMedia } from "./media";
 import { loadProductMedia, productMediaAttachmentUrl } from "./media.server";
 import { isOffHours, offHoursNote, pricelistHours, type ShopHours } from "./mode";
+import { planNote, planTurn } from "./policy";
 import { knowledgeAboutModels } from "./model-knowledge";
 import { buildV2SystemPrompt, formatAssortmentMapForV2 } from "./prompt";
 import type { PricelistPersona } from "./persona";
@@ -324,7 +325,38 @@ export type PricelistDecision = {
   priceBlocked: boolean;
   /** Товары, по которым покупатель просил фото или видео, но в базе их нет (спрос на медиа). */
   missingMedia?: { product: ConsultantProduct; kind: "image" | "video" }[];
+  /**
+   * Покупатель попросил живого человека — передано кодом, без модели. С часами
+   * (галочка «Виртуальный консультант») toTurn отвечает фразой про рабочее время.
+   */
+  humanAsked?: { hours?: ShopHours };
 };
+
+/** «Консультант», «позовите менеджера»: передача без модели (policy.ts). */
+function humanAskedDecision(data: PricelistData, input: PricelistInput): PricelistDecision {
+  const profile = input.state.profile ?? input.state.v2_profile;
+  return {
+    reply: "",
+    historyText: "",
+    handoff: {
+      reason: "human",
+      summary: [
+        `Покупатель попросил живого консультанта: «${input.text.trim().slice(0, 200)}»`,
+        profileForManager(profile),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      ...(profile?.phone ? { phone: profile.phone } : {}),
+    },
+    tools: ["policy:human_asked"],
+    attachments: [],
+    statePatch: {},
+    stopped: null,
+    rateMissing: false,
+    priceBlocked: false,
+    humanAsked: data.virtualIntro ? { hours: data.virtualIntro } : {},
+  };
+}
 
 /**
  * Что делать, если по публикации не понять товар: «что из публикации?»
@@ -508,6 +540,10 @@ export async function decidePricelistReply(
 async function decide(data: PricelistData, input: PricelistInput): Promise<PricelistDecision> {
   const { catalog, articles, rate: rateRow } = data;
   const { state, text } = input;
+  // Просьба позвать человека («Консультант», «позовите менеджера») — без
+  // модели: проверочный набор BOVI 18.12, модель отвечала на неё вопросом.
+  const plan = planTurn(text, state.recent ?? []);
+  if (plan.intent === "human") return humanAskedDecision(data, input);
   const rate = rateRow?.rate ?? null;
   const loadImage = input.fetchImage ?? fetchImage;
   const ttl = input.cacheTtl ?? "1h";
@@ -538,6 +574,9 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
 
   // Всё, что известно к этому сообщению, — пометками перед словами покупателя.
   const notes: string[] = [];
+  // Как ответить на этот ход (policy.ts) — первой пометкой, ближе всего к правилам.
+  const turnNote = planNote(plan);
+  if (turnNote) notes.push(turnNote);
   const profileNote = formatProfile(knownProfile);
   if (profileNote) notes.push(profileNote);
   const greeted = alreadyGreeted(state, (input.now ?? new Date()).getTime());
