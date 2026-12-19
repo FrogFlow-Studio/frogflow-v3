@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+import * as F from "./fixtures.ts";
+import { watch } from "./helpers.ts";
+
+/**
+ * ИИ-окно магазина (Яков 19.12): у магазина с ИИ-балансом окно открывается само
+ * при входе; помощник вызывает функции админки под сессией продавца, а удаление
+ * выполняется только после «Да».
+ */
+test("ИИ-окно: открывается при входе, читает и удаляет после «Да»", async ({
+  page,
+  request,
+}, info) => {
+  const mine = F.AIWIN_PROMOS[info.project.name as keyof typeof F.AIWIN_PROMOS];
+  const errors = await watch(page);
+  await page.goto("/admin/login");
+  await page.locator('input[name="username"]').fill(F.AIWIN_SELLER_LOGIN);
+  await page.locator('input[name="password"]').fill(F.AIWIN_SELLER_PASSWORD);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  const win = page.getByRole("dialog", { name: "ИИ-помощник магазина", exact: true });
+  await expect(win).toBeVisible();
+  const box = win.getByPlaceholder("Например: покажи вчерашние заказы", { exact: true });
+
+  // Чтение: промокод магазина пришёл из настоящей функции админки.
+  await box.fill(F.AIWIN_ASK_LIST);
+  await win.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect(win.getByText(/^Промокоды: .+\.$/)).toContainText(mine.code);
+
+  // Удаление — предложение под «Да»; до нажатия промокод на месте.
+  await box.fill(F.AIWIN_ASK_DELETE + mine.code);
+  await win.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect(win.getByText("Удалю промокод — нажмите «Да».", { exact: true })).toBeVisible();
+  const promos = async () =>
+    ((await (await request.get(`${F.STUB}/__e2e/tables/promo_codes`)).json()) as { id: string }[])
+      .map((r) => r.id)
+      .filter((id) => id === mine.id);
+  expect(await promos()).toHaveLength(1);
+  await win.getByRole("button", { name: "Да", exact: true }).click();
+  await expect(win.getByText("Готово.", { exact: true })).toBeVisible();
+  expect(await promos()).toHaveLength(0);
+
+  // Закрытое окно второй раз за вход само не открывается.
+  await win.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await page.reload();
+  await expect(win).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ИИ-помощник", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -14,6 +14,7 @@ import * as vip from "./admin/vip";
 import * as shop4Bulk from "./admin/shop4-bulk";
 import * as topics from "./admin/topics";
 import * as aiBalance from "./admin/ai-balance";
+import * as aiWindow from "./admin/assistant-window";
 import * as product from "./admin/product";
 import * as discounts from "./admin/discounts";
 import * as consultant from "./admin/consultant";
@@ -499,6 +500,7 @@ const ru = {
   ...shop4Bulk.ru,
   ...topics.ru,
   ...aiBalance.ru,
+  ...aiWindow.ru,
   ...product.ru,
   ...discounts.ru,
   ...consultant.ru,
@@ -1739,6 +1741,7 @@ const kk: Dict = {
   ...shop4Bulk.kk,
   ...topics.kk,
   ...aiBalance.kk,
+  ...aiWindow.kk,
   ...product.kk,
   ...discounts.kk,
   ...consultant.kk,
@@ -1838,6 +1841,7 @@ const en: Dict = {
   ...shop4Bulk.en,
   ...topics.en,
   ...aiBalance.en,
+  ...aiWindow.en,
   ...product.en,
   ...discounts.en,
   ...consultant.en,
@@ -1937,6 +1941,7 @@ const uz: Dict = {
   ...shop4Bulk.uz,
   ...topics.uz,
   ...aiBalance.uz,
+  ...aiWindow.uz,
   ...product.uz,
   ...discounts.uz,
   ...consultant.uz,

@@ -1,0 +1,135 @@
+import { env } from "@/config/env";
+import { platformAiKey } from "@/core/ai/client.server";
+import type { AdminRole } from "@/core/auth/roles";
+import type { CatalogEntry } from "@/core/assistant/agent/catalog-types";
+import { anthropicAgentModel, type AgentModel } from "@/core/assistant/agent/model";
+import { claim, propose } from "@/core/assistant/agent/proposals.server";
+import {
+  errorText,
+  runAssistant,
+  type AssistantLang,
+  type AssistantResult,
+  type HistoryItem,
+  type Wallet,
+} from "@/core/assistant/agent/run";
+import type { TenantContext } from "@/core/tenant/resolve.server";
+import { previewReadonly } from "@/lib/preview";
+
+/**
+ * ИИ-помощник магазина (окно на главной админки). Свой у каждого магазина:
+ * магазин и роль — из сессии, расход — с ИИ-баланса этого магазина (с
+ * наценкой платформы), функции — те же, что у продавца, под его ролью.
+ */
+
+/** Бронь на один ход модели, $ API: Sonnet, каталог в контексте и ответ с запасом. */
+export const TURN_RESERVE_USD = 0.15;
+
+export type ShopAssistantState = {
+  /** Ключ ИИ на платформе есть и это не предпросмотр. */
+  available: boolean;
+  balanceUsd: number;
+  /** Окно открывается само при входе: только если ИИ-баланс есть (Яков 19.12). */
+  autoOpen: boolean;
+};
+
+export async function shopAssistantState(ctx: TenantContext): Promise<ShopAssistantState> {
+  const { aiBalancePeek } = await import("@/core/ai/balance");
+  const b = await aiBalancePeek(ctx);
+  const balanceUsd = b?.usd ?? 0;
+  const available = Boolean(platformAiKey()) && !previewReadonly();
+  return { available, balanceUsd, autoOpen: available && balanceUsd > 0 };
+}
+
+export function shopWallet(ctx: TenantContext): Wallet {
+  let hold: import("@/core/ai/balance").AiHold | null = null;
+  return {
+    async hold() {
+      const { aiReserve } = await import("@/core/ai/balance");
+      const h = await aiReserve(ctx, "assistant", TURN_RESERVE_USD);
+      if (typeof h === "string") return h;
+      hold = h;
+      return "ok";
+    },
+    async settle(apiUsd) {
+      const { aiSettle } = await import("@/core/ai/balance");
+      if (hold) await aiSettle(ctx, hold, apiUsd);
+      hold = null;
+    },
+    async release() {
+      const { aiRelease } = await import("@/core/ai/balance");
+      if (hold) await aiRelease(ctx, hold);
+      hold = null;
+    },
+  };
+}
+
+export const shopWho = (botId: string, username: string) => `admin:${botId}:${username}`;
+
+async function catalog(): Promise<CatalogEntry[]> {
+  return (await import("@/app/assistant/catalog.gen")).ADMIN_CATALOG;
+}
+
+export async function askShopAssistant(
+  who: { ctx: TenantContext; username: string; role: AdminRole },
+  req: { text: string; history: HistoryItem[]; lang: AssistantLang },
+  model?: AgentModel,
+): Promise<AssistantResult | { kind: "off" }> {
+  const state = await shopAssistantState(who.ctx);
+  if (!state.available) return { kind: "off" };
+  const { invokeEntry } = await import("@/app/assistant/invoke.server");
+  const tz = who.ctx.tenant.settings.timezone ?? "Asia/Almaty";
+  const about = [
+    `Магазин: «${who.ctx.tenant.name}». Пишет: ${who.username}, роль ${who.role}.`,
+    `Сейчас ${new Date().toLocaleString("ru-RU", { timeZone: tz })} (${tz}).`,
+  ].join("\n");
+  return runAssistant(
+    {
+      scope: "admin",
+      model: model ?? (await anthropicAgentModel(platformAiKey()!, assistantModel())),
+      text: req.text,
+      history: req.history,
+      lang: req.lang,
+      about,
+    },
+    {
+      catalog: await catalog(),
+      invoke: invokeEntry,
+      propose: (entry, data, kind) =>
+        propose({
+          who: shopWho(who.ctx.tenant.id, who.username),
+          scope: "admin",
+          name: entry.name,
+          data,
+          kind,
+        }),
+      pay: shopWallet(who.ctx),
+    },
+  );
+}
+
+/** Модель помощника: ASSISTANT_MODEL из окружения или Sonnet. */
+function assistantModel(): string | undefined {
+  return env().ASSISTANT_MODEL?.trim() || undefined;
+}
+
+export type YesResult = { ok: true } | { ok: false; reason: string };
+
+/** «Да»/«Нет» под предложением: выполняет только владелец предложения, один раз, без модели. */
+export async function answerShopProposal(
+  who: { ctx: TenantContext; username: string },
+  id: string,
+  yes: boolean,
+): Promise<YesResult> {
+  const c = await claim(id, shopWho(who.ctx.tenant.id, who.username));
+  if (!c.ok) return { ok: false, reason: c.reason };
+  if (!yes) return { ok: false, reason: "declined" };
+  const entry = (await catalog()).find((e) => e.name === c.proposal.name);
+  if (!entry || c.proposal.scope !== "admin") return { ok: false, reason: "gone" };
+  const { invokeEntry } = await import("@/app/assistant/invoke.server");
+  try {
+    await invokeEntry(entry, c.proposal.data);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: errorText(e) };
+  }
+}

@@ -12,6 +12,7 @@ import { crc32 } from "node:zlib";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { baseColumn, schemaColumns, selectColumns } from "../db-schema.ts";
 import { CONS_ANSWER, CONS_HANDOFF_SUMMARY, CONS_HANDOFF_WORD } from "./fixtures/consultant.ts";
+import { AIWIN_ASK_DELETE, AIWIN_ASK_LIST, AIWIN_SHOP_ID } from "./fixtures/ai-window.ts";
 
 export type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
@@ -854,6 +855,8 @@ export function stubDb(init: Partial<StubDb> = {}): StubDb {
 function anthropic(db: StubDb, body: Buffer, res: ServerResponse) {
   const req = JSON.parse(body.toString()) as Row;
   db.anthropic.push(req);
+  const tools = (req.tools ?? []) as { name: string }[];
+  if (tools.some((t) => t.name === "call_function")) return assistantModel(db, req, res);
   const messages = (req.messages ?? []) as { role: string; content: unknown }[];
   const last = [...messages].reverse().find((m) => m.role === "user");
   const text =
@@ -905,6 +908,66 @@ function anthropic(db: StubDb, body: Buffer, res: ServerResponse) {
     stop_sequence: null,
     usage: { input_tokens: 1200, output_tokens: 40 },
   });
+}
+
+/**
+ * Подставная модель ИИ-окна (app/admin/shop-assistant): на «покажи промокоды»
+ * зовёт promoCodesFn и пересказывает, что вернула функция панели; на «удали
+ * промокод» зовёт deletePromoCodeFn (уйдёт в «Да»). Ответ функции модель видит
+ * в <data> — по нему и проверяется настоящий путь вызова под сессией продавца.
+ */
+function assistantModel(db: StubDb, req: Row, res: ServerResponse) {
+  const messages = (req.messages ?? []) as { role: string; content: unknown }[];
+  const last = messages.at(-1);
+  const blocks = Array.isArray(last?.content)
+    ? (last.content as { type: string; content?: string; text?: string }[])
+    : [];
+  const result = blocks.find((b) => b.type === "tool_result")?.content;
+  const asked = messages
+    .filter((m) => m.role === "user" && typeof m.content === "string")
+    .map((m) => m.content as string)
+    .join("\n");
+  const reply = (content: Row[], stop: string) =>
+    send(res, 200, {
+      id: `msg_e2e_${db.anthropic.length}`,
+      type: "message",
+      role: "assistant",
+      model: req.model,
+      content,
+      stop_reason: stop,
+      stop_sequence: null,
+      usage: { input_tokens: 3000, output_tokens: 60 },
+    });
+  if (result !== undefined) {
+    const codes = [...result.matchAll(/"code":"([^"]+)"/g)].map((m) => m[1]).join(", ");
+    const said = result.includes("needs_yes")
+      ? "Удалю промокод — нажмите «Да»."
+      : `Промокоды: ${codes || "нет"}.`;
+    return reply([{ type: "text", text: said }], "end_turn");
+  }
+  const lastAsk = asked.split("\n").at(-1) ?? "";
+  const promo = lastAsk.startsWith(AIWIN_ASK_DELETE)
+    ? rows(db, "promo_codes").find(
+        (r) => r.bot_id === AIWIN_SHOP_ID && r.code === lastAsk.slice(AIWIN_ASK_DELETE.length),
+      )
+    : undefined;
+  const call = promo
+    ? { name: "deletePromoCodeFn", data: { id: promo.id } }
+    : lastAsk === AIWIN_ASK_LIST
+      ? { name: "promoCodesFn" }
+      : null;
+  if (!call) return reply([{ type: "text", text: "Не понял." }], "end_turn");
+  return reply(
+    [
+      {
+        type: "tool_use",
+        id: `toolu_e2e_${db.anthropic.length}`,
+        name: "call_function",
+        input: call,
+      },
+    ],
+    "tool_use",
+  );
 }
 
 /**
