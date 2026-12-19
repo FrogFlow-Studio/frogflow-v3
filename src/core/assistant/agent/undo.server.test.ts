@@ -43,3 +43,17 @@ describe("откат помощника за 7 дней", () => {
     expect(db.tables.operator_settings).toHaveLength(1);
   });
 });
+
+describe("журнал помощника", () => {
+  it("строка без отката видна в журнале, но «Отменить» её не забирает", async () => {
+    const id = await recordUndo(
+      { ...point(), name: "orderActionFn", call: null, ask: "подтверди 152" },
+      NOW,
+    );
+    expect(await listUndo(A, NOW)).toEqual([
+      expect.objectContaining({ id, name: "orderActionFn", undoable: false, ask: "подтверди 152" }),
+    ]);
+    expect(await claimUndo(id, A, NOW)).toEqual({ ok: false, reason: "no_undo" });
+    expect(await listUndo(A, NOW)).toHaveLength(1);
+  });
+});

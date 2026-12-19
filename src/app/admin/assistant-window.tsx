@@ -16,6 +16,27 @@ import {
   shopAssistantYesFn,
 } from "@/app/admin/shop-assistant.functions";
 import type { ShopAssistantHome } from "@/app/admin/shop-assistant.server";
+import { auditActionLabel } from "@/app/admin/audit-labels";
+import { ru as aiWindowRu } from "@/app/i18n/admin/assistant-window";
+import type { JournalItem } from "@/core/assistant/agent/undo.server";
+
+/** Подпись строки журнала помощника на языке панели. */
+export function journalLabel(t: AdminT, locale: Locale, name: string): string {
+  // Заказы и переписка не пишутся в журнал команды — у них подпись в словаре помощника.
+  const own = `aiWindow.act.${name}`;
+  if (own in aiWindowRu) return t(own as Parameters<AdminT>[0]);
+  const audit = auditActionLabel(locale, name);
+  if (audit === name) return t("aiWindow.act.other");
+  return audit.charAt(0).toUpperCase() + audit.slice(1);
+}
+
+const toRecent = (t: AdminT, locale: Locale, r: JournalItem) => ({
+  id: r.id,
+  label: journalLabel(t, locale, r.name),
+  at: r.at,
+  undoable: r.undoable,
+  ...(r.ask ? { ask: r.ask } : {}),
+});
 
 const api: WindowApi = {
   state: () => shopAssistantStateFn(),
@@ -48,14 +69,14 @@ export function nowCards(t: AdminT, now: ShopAssistantHome["now"]): NowCard[] {
 const IDEAS_SELL = [1, 2, 3, 4, 5, 6] as const;
 const IDEAS_TALK = [1, 2, 3] as const;
 
-function toHome(t: AdminT, h: ShopAssistantHome): WindowHome {
+function toHome(t: AdminT, locale: Locale, h: ShopAssistantHome): WindowHome {
   return {
     question: t("aiWindow.question", { shop: h.shop }),
     now: nowCards(t, h.now),
     ideas: h.sells
       ? IDEAS_SELL.map((i) => t(`aiWindow.idea.sell.${i}`))
       : IDEAS_TALK.map((i) => t(`aiWindow.idea.talk.${i}`)),
-    recent: h.recent,
+    recent: h.recent.map((r) => toRecent(t, locale, r)),
   };
 }
 
@@ -69,9 +90,9 @@ export function ShopAssistantWindow(p: {
   const [home, setHome] = useState<WindowHome | null>(null);
   const reload = useCallback(() => {
     shopAssistantHomeFn()
-      .then((h) => setHome(toHome(p.t, h)))
+      .then((h) => setHome(toHome(p.t, p.locale, h)))
       .catch(() => undefined);
-  }, [p.t]);
+  }, [p.t, p.locale]);
   useEffect(() => {
     if (p.enabled) reload();
   }, [p.enabled, reload]);

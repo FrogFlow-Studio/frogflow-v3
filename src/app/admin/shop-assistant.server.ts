@@ -1,3 +1,4 @@
+import type { JournalItem } from "@/core/assistant/agent/undo.server";
 import { env } from "@/config/env";
 import { platformAiKey } from "@/core/ai/client.server";
 import type { AdminRole } from "@/core/auth/roles";
@@ -113,6 +114,7 @@ export async function askShopAssistant(
         shopWho(who.ctx.tenant.id, who.username),
         "admin",
         await catalog(),
+        req.text,
       ),
     },
   );
@@ -139,6 +141,11 @@ export async function answerShopProposal(
   const { invokeEntry } = await import("@/app/assistant/invoke.server");
   try {
     await invokeEntry(entry, c.proposal.data);
+    const { undoDeps } = await import("@/app/assistant/undo-deps.server");
+    // Журнал помощника: сделано после «Да», отката нет (откат не обходит «Да»).
+    await undoDeps(shopWho(who.ctx.tenant.id, who.username), "admin", await catalog())
+      .journal(entry)
+      .catch((e: unknown) => console.warn("[assistant] journal:", errorText(e)));
     return { ok: true };
   } catch (e) {
     return { ok: false, reason: errorText(e) };
@@ -156,8 +163,8 @@ export async function undoShopAction(
 
 /**
  * Что показать на странице помощника до первой просьбы (Яков 19.12, макет):
- * «Сейчас в магазине» — сколько ждёт продавца, и «Недавно» — что помощник
- * сделал и ещё можно отменить. Каждое число читается отдельно: сбой одного —
+ * «Сейчас в магазине» — сколько ждёт продавца, и «Журнал» — что помощник
+ * сделал за 7 дней и что из этого можно отменить. Каждое число читается отдельно: сбой одного —
  * null (карточки нет), а не «0», и страница всё равно открывается.
  */
 export type ShopAssistantHome = {
@@ -171,8 +178,11 @@ export type ShopAssistantHome = {
     homework: number | null;
     tickets: number | null;
   };
-  recent: { id: string; label: string; at: string }[];
+  /** Журнал помощника этого человека за 7 дней, свежие сверху (до 50). */
+  recent: JournalItem[];
 };
+
+const JOURNAL_SHOWN = 50;
 
 export async function shopAssistantHome(who: {
   ctx: TenantContext;
@@ -238,6 +248,6 @@ export async function shopAssistantHome(who: {
       homework,
       tickets,
     },
-    recent: (recent ?? []).slice(0, 5),
+    recent: (recent ?? []).slice(0, JOURNAL_SHOWN),
   };
 }

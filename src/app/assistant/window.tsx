@@ -157,7 +157,14 @@ function AnswerBlocks({ blocks, t }: { blocks: AnswerBlock[]; t: WindowT }) {
 
 /** Карточка «Сейчас в магазине»: число, подпись и просьба, которую она отправит. */
 export type NowCard = { key: string; n: number; label: string; cta: string; ask: string };
-export type RecentItem = { id: string; label: string; at: string };
+/** Строка журнала помощника: подпись уже на языке панели. */
+export type RecentItem = {
+  id: string;
+  label: string;
+  at: string;
+  undoable: boolean;
+  ask?: string;
+};
 
 /** Стартовый экран до первой просьбы (макет 19.12): приветствие, сводка, подсказки, недавнее. */
 export type WindowHome = {
@@ -174,6 +181,8 @@ export type WindowHome = {
 const KEY = (botId: string) => `ai-window:${botId}`;
 const SEEN = (botId: string) => `ai-window-seen:${botId}`;
 const KEEP = 40;
+/** Журнал помощника на стартовом экране: сначала столько строк, остальное — по кнопке. */
+const JOURNAL_FIRST = 5;
 
 function load(botId: string): Msg[] {
   try {
@@ -237,6 +246,7 @@ export function AssistantWindow({
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<Live | null>(null);
   const [off, setOff] = useState(false);
+  const [allJournal, setAllJournal] = useState(false);
   // Пока не знаем, включён ли помощник, отправку не даём: без мигания.
   const [ready, setReady] = useState(false);
   const [hour, setHour] = useState<number | null>(null);
@@ -367,7 +377,11 @@ export function AssistantWindow({
         ? t("aiWindow.undone")
         : r.reason === "expired" || r.reason === "gone" || r.reason === "foreign"
           ? t("aiWindow.expired")
-          : t("aiWindow.refused", { reason: r.reason });
+          : r.reason === "changed"
+            ? t("aiWindow.changed")
+            : r.reason === "no_undo"
+              ? t("aiWindow.journalNoUndo")
+              : t("aiWindow.refused", { reason: r.reason });
       setMsgs((m) => [...m, { role: "assistant", text: said, ...(r.ok ? {} : { note: "error" }) }]);
       onChanged?.();
     } catch {
@@ -387,6 +401,13 @@ export function AssistantWindow({
     });
   };
 
+  const when = (at: string) =>
+    new Date(at).toLocaleString(locale, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   const until = (at: string) =>
     new Date(Date.parse(at) + 7 * 24 * 3600_000).toLocaleDateString(locale, {
       day: "numeric",
@@ -507,30 +528,53 @@ export function AssistantWindow({
 
           {home && home.recent.length > 0 && (
             <section aria-labelledby={`ai-recent-${botId}`} className="flex flex-col">
-              <h2 id={`ai-recent-${botId}`} className="mb-2 text-lg font-semibold">
+              <h2 id={`ai-recent-${botId}`} className="mb-1 text-lg font-semibold">
                 {t("aiWindow.recentTitle")}
               </h2>
+              <p className="mb-2 text-sm text-muted">{t("aiWindow.journalNote")}</p>
               <ul>
-                {home.recent.map((r) => (
+                {(allJournal ? home.recent : home.recent.slice(0, JOURNAL_FIRST)).map((r) => (
                   <li
                     key={r.id}
                     className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-3"
                   >
-                    <span className="min-w-0 break-words">{r.label}</span>
-                    <span className="flex items-center gap-3 text-sm text-muted">
-                      {t("aiWindow.recentUntil", { date: until(r.at) })}
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        disabled={busy}
-                        onClick={() => void undo(null, r.id)}
-                      >
-                        ↩ {t("aiWindow.undo")}
-                      </button>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="break-words">{r.label}</span>
+                      <span className="text-xs text-muted">
+                        <time dateTime={r.at}>{when(r.at)}</time>
+                        {r.ask ? ` · ${t("aiWindow.journalAsk", { ask: r.ask })}` : ""}
+                      </span>
                     </span>
+                    {r.undoable ? (
+                      <span className="flex items-center gap-3 text-sm text-muted">
+                        {t("aiWindow.recentUntil", { date: until(r.at) })}
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          disabled={busy}
+                          onClick={() => void undo(null, r.id)}
+                        >
+                          ↩ {t("aiWindow.undo")}
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-sm text-muted">{t("aiWindow.journalNoUndo")}</span>
+                    )}
                   </li>
                 ))}
               </ul>
+              {home.recent.length > JOURNAL_FIRST && (
+                <button
+                  type="button"
+                  className="btn-ghost mt-2 self-start"
+                  aria-expanded={allJournal}
+                  onClick={() => setAllJournal((v) => !v)}
+                >
+                  {allJournal
+                    ? t("aiWindow.journalLess")
+                    : t("aiWindow.journalAll", { n: String(home.recent.length) })}
+                </button>
+              )}
             </section>
           )}
 

@@ -100,6 +100,14 @@ test("ИИ-помощник: страница входа, читает, отме
   await expect(win.getByRole("heading", { name: "Можно попросить", exact: true })).toBeVisible();
   await page.reload();
   await expect(win.getByRole("heading", { name: "Можно попросить", exact: true })).toBeVisible();
+  // Журнал помощника (шаг 3 развития): удаление после «Да» — в журнале, без кнопки отмены;
+  // отменённое выключение промокода из журнала ушло.
+  const journal = win.getByRole("region", { name: "Журнал помощника", exact: true });
+  // Телефон и компьютер идут под одним продавцом: строк с удалением может быть две.
+  const deleted = journal.getByRole("listitem").filter({ hasText: "Удалил промокод" }).first();
+  await expect(deleted).toBeVisible();
+  await expect(deleted).toContainText("без отмены");
+  await expect(journal.getByRole("button", { name: "↩ Отменить", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
