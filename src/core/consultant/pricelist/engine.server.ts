@@ -39,6 +39,7 @@ import { loadProductMedia, productMediaAttachmentUrl } from "./media.server";
 import { isOffHours, offHoursNote, pricelistHours, type ShopHours } from "./mode";
 import { planNote, planTurn } from "./policy";
 import { pickPlaybook, playbookNote } from "./playbooks";
+import { applyLabel, classifyRequest, disputedSignals, parseLabel } from "./classify";
 import {
   EXAMPLES_KEY,
   examplesNote,
@@ -299,8 +300,10 @@ export async function pricelistModel(ctx: TenantContext, fallback: string): Prom
 }
 
 export type ModelRequest = {
+  /** Другая модель на этот вызов (малая модель спорного хода); нет — модель магазина. */
+  model?: string;
   system: Anthropic.TextBlockParam[];
-  tools: Anthropic.Tool[];
+  tools?: Anthropic.Tool[];
   messages: Anthropic.MessageParam[];
   max_tokens: number;
   tool_choice?: { type: "none" };
@@ -579,8 +582,28 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   const { state, text } = input;
   // Просьба позвать человека («Консультант», «позовите менеджера») — без
   // модели: проверочный набор BOVI 18.12, модель отвечала на неё вопросом.
-  const plan = planTurn(text, state.recent ?? []);
+  let plan = planTurn(text, state.recent ?? []);
   if (plan.intent === "human") return humanAskedDecision(data, input);
+  // Сигналы спорят («дорого, но беру») — одно слово от малой модели (classify.ts).
+  const classifyTools: string[] = [];
+  let forcedPlaybook: "complaint" | "expensive" | undefined;
+  if (disputedSignals(text, plan).length) {
+    const lastBot = [...(state.recent ?? [])].reverse().find((t) => t.role === "assistant")?.text;
+    const got = await input.call(classifyRequest(text, lastBot)).catch(() => null);
+    const label =
+      got && typeof got !== "string"
+        ? parseLabel(
+            (got.content ?? [])
+              .filter((b): b is Anthropic.TextBlock => b.type === "text")
+              .map((b) => b.text)
+              .join(" "),
+          )
+        : null;
+    classifyTools.push(`classify:${label ?? "none"}`);
+    const applied = applyLabel(plan, label);
+    plan = applied.plan;
+    forcedPlaybook = applied.playbook;
+  }
   const rate = rateRow?.rate ?? null;
   const loadImage = input.fetchImage ?? fetchImage;
   const ttl = input.cacheTtl ?? "1h";
@@ -657,7 +680,14 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   if (rubles) notes.push(rateMissing ? RUBLES_NO_RATE_NOTE : RUBLES_NOTE);
   // Карточка сценария продаж под этот ход (playbooks.ts) — одна, вне кэша.
   const playbook = playbookNote(
-    pickPlaybook({ text, plan, profile: knownProfile, rubles, story: Boolean(input.story) }),
+    pickPlaybook({
+      text,
+      plan,
+      profile: knownProfile,
+      rubles,
+      story: Boolean(input.story),
+      force: forcedPlaybook,
+    }),
     data.playbooks,
   );
   if (playbook) notes.push(playbook);
@@ -711,6 +741,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   let handoff: PricelistHandoff | null = null;
   const products: ConsultantProduct[] = [...story.products];
   const toolsUsed: string[] = [
+    ...classifyTools,
     ...(sentPhoto ? [`photo:${customerPhotos}`] : []),
     ...(story.image ? ["story_image"] : []),
     ...(aboutModels ? ["kb_models"] : []),

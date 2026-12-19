@@ -72,7 +72,8 @@ export async function runPricelistTurn(
     now: args.now,
     fetchImage: args.fetchImage,
     channel: args.channel,
-    call: (req) => args.callModel({ model: args.model, ...req, ...modelParams(args.model) }),
+    call: (req) =>
+      args.callModel({ model: args.model, ...req, ...modelParams(req.model ?? args.model) }),
   });
   if (decision.missingMedia?.length && !args.dryRun) {
     const { recordMediaDemand } = await import("./media-catalog.server");

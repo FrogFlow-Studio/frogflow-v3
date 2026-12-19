@@ -78,6 +78,11 @@ const DELIVERY_RE =
   /доставк|доставля|доставит|отправ(?:ите|ляете|ка)|самовывоз|жеткіз|yetkaz|deliver|shipping|сдэк|казпочт/iu;
 const COMMENT_MARK = "[комментарий под публикацией]";
 
+/** Жалоба на сделанный заказ: брак, не пришло, возврат денег. */
+export const complaintSignal = (text: string): boolean => COMPLAINT_RE.test(text);
+/** «Дорого» — сомнение из-за цены. */
+export const expensiveSignal = (text: string): boolean => EXPENSIVE_RE.test(text);
+
 /**
  * Какая карточка нужна этому ходу. Одна: жалоба и опт важнее всего, потом
  * Россия, возражения, фото, размер, доставка, комментарий и сторис.
@@ -88,9 +93,12 @@ export function pickPlaybook(input: {
   profile?: V2Profile;
   rubles?: boolean;
   story?: boolean;
+  /** Карточку уже выбрала малая модель для спорного хода (classify.ts). */
+  force?: PlaybookId;
 }): PlaybookId | null {
   const t = input.text ?? "";
   if (input.plan.intent === "human") return null;
+  if (input.force) return input.force;
   if (COMPLAINT_RE.test(t)) return "complaint";
   if (input.plan.intent === "wholesale" || wholesaleSignal(t)) return "wholesale";
   if (

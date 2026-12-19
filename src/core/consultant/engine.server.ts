@@ -1394,7 +1394,8 @@ async function answerConsultant(
     u.output_tokens += response.usage.output_tokens;
     u.cacheWrite += response.usage.cache_creation_input_tokens ?? 0;
     u.cacheRead += response.usage.cache_read_input_tokens ?? 0;
-    spentUsd += callUsd(model, response.usage);
+    // Цена — по модели этого вызова: малая модель спорного хода дешевле основной.
+    spentUsd += callUsd(params.model || model, response.usage);
     callInFlight = false;
     return response;
   };
