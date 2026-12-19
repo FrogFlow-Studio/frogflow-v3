@@ -258,3 +258,39 @@ export const clearConsultantTasksFn = createServerFn({ method: "POST" })
     const ctx = await contacts();
     return (await server()).clearConsultantTasks(ctx, data.which);
   });
+
+/** Обучение консультанта: пары со словами покупателей — не ниже менеджера. */
+export const consultantLearningFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await contacts();
+  return (await server()).consultantLearning(ctx);
+});
+
+export const setConsultantLearningFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ on: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await adminWrite();
+    return (await server()).setConsultantLearning(ctx, data.on);
+  });
+
+export const decideConsultantExampleFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1).max(40),
+        action: z.enum(["approve", "unapprove", "delete"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await contacts();
+    return (await server()).decideConsultantExample(ctx, data.id, data.action);
+  });
+
+export const savePlaybooksFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ playbooks: z.record(z.string(), z.string().max(1500)) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminWrite();
+    return (await server()).savePlaybooks(ctx, data.playbooks);
+  });

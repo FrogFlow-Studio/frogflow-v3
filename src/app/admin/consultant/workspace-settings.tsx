@@ -6,7 +6,7 @@ import { COMMENT_REPLY_KEY } from "@/core/consultant/comment-reply";
 import { Card, ErrorBox, Field, PageTitle, Switch, useAction } from "@/app/ui";
 import { adminT, intlLocale, type AdminKey } from "@/app/i18n/admin";
 import { PAUSE_CHOICES, type PauseHours } from "@/core/consultant/pause";
-import { PersonaCard, SettingsCard } from "@/app/admin/pricelist-cards";
+import { LearningCard, PersonaCard, SettingsCard } from "@/app/admin/pricelist-cards";
 import { WorkspaceTestChat } from "@/app/admin/workspace-test-chat";
 import { canEdit, roleAllows } from "@/core/auth/roles";
 import { StoriesCard } from "./stories";
@@ -101,6 +101,7 @@ export function WorkspaceSettings() {
           </Card>
           <SettingsCard t={t} data={pl} canEdit={editable} onDone={router.invalidate} />
           <PersonaCard t={t} data={pl} canEdit={editable} onDone={router.invalidate} />
+          <LearningCard t={t} canEdit={editable} />
         </div>
         <div className="space-y-4">
           <WorkspaceTestChat configured={data.configured} t={t} />

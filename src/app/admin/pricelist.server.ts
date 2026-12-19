@@ -605,3 +605,80 @@ export async function deletePricelistArticle(ctx: TenantContext, id: string) {
   );
   return { ok: true };
 }
+
+/* ── Обучение консультанта: примеры менеджеров и карточки сценариев (этап 6) ── */
+
+/**
+ * Что консультант выучил: пары «покупатель → менеджер» на одобрение, карточки
+ * сценариев продаж (наш текст и свой текст магазина), галочка недельного
+ * разбора. Пары содержат слова покупателей — видят их не ниже менеджера.
+ */
+export async function consultantLearning(ctx: TenantContext) {
+  requirePricelist(ctx);
+  const { EXAMPLES_KEY, parseExampleBank } = await import("@/core/consultant/pricelist/examples");
+  const { DEFAULT_PLAYBOOKS, PLAYBOOK_IDS, PLAYBOOK_TITLES } =
+    await import("@/core/consultant/pricelist/playbooks");
+  const { LEARNING_SETTING_KEY } = await import("@/core/consultant/pricelist/learning");
+  const { getSettingsStrict } = await import("@/core/settings/settings");
+  const s = await getSettingsStrict(ctx, [EXAMPLES_KEY, LEARNING_SETTING_KEY]);
+  const custom = ctx.tenant.settings.consultant_pricelist?.playbooks ?? {};
+  return {
+    on: s[LEARNING_SETTING_KEY]?.trim() === "on",
+    examples: parseExampleBank(s[EXAMPLES_KEY]),
+    playbooks: PLAYBOOK_IDS.map((id) => ({
+      id,
+      title: PLAYBOOK_TITLES[id],
+      text: typeof custom[id] === "string" ? custom[id]! : DEFAULT_PLAYBOOKS[id],
+      custom: typeof custom[id] === "string",
+    })),
+  };
+}
+
+export async function setConsultantLearning(ctx: TenantContext, on: boolean) {
+  requirePricelist(ctx);
+  const { LEARNING_SETTING_KEY } = await import("@/core/consultant/pricelist/learning");
+  await setSetting(ctx, LEARNING_SETTING_KEY, on ? "on" : "off");
+  return { on };
+}
+
+/** Одобрить, снять одобрение или удалить пару; банк большой — запись по метке времени. */
+export async function decideConsultantExample(
+  ctx: TenantContext,
+  id: string,
+  action: "approve" | "unapprove" | "delete",
+) {
+  requirePricelist(ctx);
+  const { EXAMPLES_KEY, decideExample, parseExampleBank, serializeBank } =
+    await import("@/core/consultant/pricelist/examples");
+  const { updateSettingStamped } = await import("@/core/settings/settings");
+  let found = true;
+  const r = await updateSettingStamped(ctx, EXAMPLES_KEY, (raw) => {
+    const next = decideExample(parseExampleBank(raw), id, action);
+    found = next !== null;
+    return next ? serializeBank(next) : null;
+  });
+  if (r === "failed")
+    throw new UserError("err.pricelist.examplesWrite", "Не удалось сохранить, попробуйте ещё раз.");
+  if (!found) throw new UserError("err.pricelist.exampleGone", "Этой пары уже нет.");
+  return { ok: true };
+}
+
+/**
+ * Свои тексты карточек сценариев. Текст как у нас — ключ не хранится
+ * (карточка по умолчанию); пустой — карточка выключена.
+ */
+export async function savePlaybooks(ctx: TenantContext, playbooks: Record<string, string>) {
+  requirePricelist(ctx);
+  const { DEFAULT_PLAYBOOKS, PLAYBOOK_IDS } = await import("@/core/consultant/pricelist/playbooks");
+  const own: Record<string, string> = {};
+  for (const id of PLAYBOOK_IDS) {
+    const text = playbooks[id];
+    if (typeof text !== "string") continue;
+    const clean = text.trim().slice(0, 1500);
+    if (clean !== DEFAULT_PLAYBOOKS[id]) own[id] = clean;
+  }
+  await patchSettings(ctx.tenant.id, {
+    consultant_pricelist: { playbooks: Object.keys(own).length ? own : null },
+  });
+  return { custom: Object.keys(own).length };
+}

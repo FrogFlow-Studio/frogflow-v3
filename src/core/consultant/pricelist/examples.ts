@@ -191,3 +191,38 @@ export function parseExampleBank(raw: string | null | undefined): ManagerExample
     return [];
   }
 }
+
+/** Сколько пар держит банк: больше — уходят самые старые неодобренные. */
+export const EXAMPLES_CAP = 300;
+
+/**
+ * Новые пары — в банк неодобренными. Одобренные и уже лежащие (по id) не
+ * трогаются; сверх EXAMPLES_CAP уходят самые старые неодобренные.
+ */
+export function mergeExamples(
+  bank: readonly ManagerExample[],
+  fresh: readonly ManagerExample[],
+  cap = EXAMPLES_CAP,
+): { bank: ManagerExample[]; added: number } {
+  const have = new Set(bank.map((e) => e.id));
+  const add = fresh.filter((e) => !have.has(e.id)).map((e) => ({ ...e, approved: false }));
+  let next = [...bank, ...add];
+  let extra = next.length - cap;
+  if (extra > 0) next = next.filter((e) => (extra > 0 && !e.approved ? (extra--, false) : true));
+  const kept = new Set(next.map((e) => e.id));
+  return { bank: next, added: add.filter((e) => kept.has(e.id)).length };
+}
+
+/** Решение владельца по паре: одобрить, снять одобрение или удалить. */
+export function decideExample(
+  bank: readonly ManagerExample[],
+  id: string,
+  action: "approve" | "unapprove" | "delete",
+): ManagerExample[] | null {
+  if (!bank.some((e) => e.id === id)) return null;
+  if (action === "delete") return bank.filter((e) => e.id !== id);
+  return bank.map((e) => (e.id === id ? { ...e, approved: action === "approve" } : e));
+}
+
+export const serializeBank = (examples: ManagerExample[]): string =>
+  JSON.stringify({ version: 1, examples } satisfies ExampleBank);

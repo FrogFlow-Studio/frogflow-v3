@@ -29,7 +29,11 @@ const {
   addKnowledgeArticles,
   addProductMedia,
   clearConsultantTasks,
+  consultantLearning,
   consultantTasks,
+  decideConsultantExample,
+  savePlaybooks,
+  setConsultantLearning,
   markConsultantTask,
   savePricelistPersona,
   deleteProductMedia,
@@ -49,6 +53,7 @@ const {
 const { addTask } = await import("@/core/consultant/tasks");
 const { PRODUCT_MEDIA_KEY } = await import("@/core/consultant/pricelist/media");
 const { DEFAULT_PERSONA } = await import("@/core/consultant/pricelist/persona");
+const { DEFAULT_PLAYBOOKS } = await import("@/core/consultant/pricelist/playbooks");
 
 /**
  * «Прайс консультанта» в админке (перенос панели BOVI v1): выгрузка 1С,
@@ -624,3 +629,62 @@ describe("прайс консультанта в админке", () => {
 function ctx0() {
   return ctxOf();
 }
+
+describe("обучение консультанта в панели продавца (этап 6)", () => {
+  const bank = {
+    version: 1,
+    examples: [
+      { id: "e1", q: "Цена?", a: "9 000 ₸", approved: false },
+      { id: "e2", q: "Опт?", a: "Пришлю условия", approved: true },
+    ],
+  };
+  const withBank = () => {
+    const ctx = ctxOf();
+    (
+      ctx.db as unknown as { tables: Record<string, Array<Record<string, unknown>>> }
+    ).tables.app_settings!.push({
+      bot_id: ctx.tenant.id,
+      key: "consultant_examples_json",
+      value: JSON.stringify(bank),
+      updated_at: "2026-12-19T00:00:00Z",
+    });
+    return ctx;
+  };
+
+  it("пары, галочка и десять карточек; одобрение и удаление пишутся в банк", async () => {
+    const ctx = withBank();
+    const d = await consultantLearning(ctx);
+    expect(d.on).toBe(false);
+    expect(d.examples.map((e) => e.id)).toEqual(["e1", "e2"]);
+    expect(d.playbooks).toHaveLength(10);
+    expect(d.playbooks.every((p) => !p.custom)).toBe(true);
+    await decideConsultantExample(ctx, "e1", "approve");
+    await decideConsultantExample(ctx, "e2", "delete");
+    expect((await consultantLearning(ctx)).examples).toEqual([
+      { id: "e1", q: "Цена?", a: "9 000 ₸", approved: true },
+    ]);
+    await setConsultantLearning(ctx, true);
+    expect((await consultantLearning(ctx)).on).toBe(true);
+  });
+
+  it("пары уже нет — понятная ошибка, банк не тронут", async () => {
+    const ctx = withBank();
+    await expect(decideConsultantExample(ctx, "zzz", "approve")).rejects.toMatchObject({
+      key: "err.pricelist.exampleGone",
+    });
+  });
+
+  it("карточки: хранится только свой текст, наш — не хранится", async () => {
+    patches.length = 0;
+    const ctx = ctxOf();
+    expect(
+      await savePlaybooks(ctx, {
+        expensive: "Предложите рассрочку.",
+        think: DEFAULT_PLAYBOOKS.think,
+      }),
+    ).toEqual({ custom: 1 });
+    expect(patches.at(-1)!.patch).toEqual({
+      consultant_pricelist: { playbooks: { expensive: "Предложите рассрочку." } },
+    });
+  });
+});

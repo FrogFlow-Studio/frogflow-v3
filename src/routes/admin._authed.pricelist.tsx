@@ -5,6 +5,7 @@ import {
   KnowledgeCard,
   MediaCard,
   PersonaCard,
+  LearningCard,
   RateCard,
   SettingsCard,
   SheetCard,
@@ -93,6 +94,7 @@ function PricelistPage() {
           <TasksCard t={t} data={data} canEdit={canEdit} date={date} />
           <MediaCard t={t} data={data} canEdit={canEdit} onDone={router.invalidate} />
           <KnowledgeCard t={t} data={data} canEdit={canEdit} onDone={router.invalidate} />
+          <LearningCard t={t} canEdit={canEdit} />
         </div>
       </div>
     </>

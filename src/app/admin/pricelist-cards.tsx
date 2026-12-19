@@ -18,3 +18,4 @@ export {
 } from "./pricelist/knowledge";
 export { PersonaCard } from "./pricelist/persona-card";
 export { TasksCard, KNOWN_REASONS } from "./pricelist/tasks-card";
+export { LearningCard } from "./pricelist/learning-card";

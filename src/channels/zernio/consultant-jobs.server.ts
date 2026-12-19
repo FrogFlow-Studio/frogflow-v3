@@ -39,6 +39,7 @@ import {
 } from "@/core/consultant/task-reminders";
 import { loadTasks } from "@/core/consultant/tasks";
 import type { ZernioInboxMessage } from "./inbox-types";
+import { learnFromManagers } from "./learning.server";
 
 /**
  * Фоновые задачи консультанта по прайсу (крон health, раз в 15 минут, как
@@ -86,12 +87,18 @@ export async function runPricelistJobs(
         ok: false,
         error: e instanceof Error ? e.message : String(e),
       }));
+      // Раз в неделю: ответы менеджеров — в банк примеров на одобрение (этап 6).
+      const learning = await learnFromManagers(ctx, now, transport).catch((e: unknown) => ({
+        ran: false,
+        reason: e instanceof Error ? e.message : String(e),
+      }));
       out[t.id] = {
         rate: rate.fetched ? rate.stored?.rate : (rate.error ?? "kept"),
         sheet,
         followUps,
         digest,
         tasks,
+        learning,
       };
     } catch (e) {
       out[t.id] = { ok: false, error: e instanceof Error ? e.message : String(e) };

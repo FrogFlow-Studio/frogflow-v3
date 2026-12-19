@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type ExportLine,
   examplesFromExport,
+  decideExample,
   examplesNote,
+  mergeExamples,
   type ManagerExample,
   parseExampleBank,
   pickExamples,
@@ -95,5 +97,31 @@ describe("examplesNote и parseExampleBank", () => {
     expect(
       parseExampleBank(JSON.stringify({ version: 1, examples: [bank[0], { id: 1 }] })),
     ).toEqual([bank[0]]);
+  });
+});
+
+describe("mergeExamples и decideExample", () => {
+  const e = (id: string, approved = false): ManagerExample => ({ id, q: id, a: id, approved });
+  it("новые — неодобренными, повторы и одобренные не трогаются", () => {
+    const r = mergeExamples(
+      [e("a", true)],
+      [
+        { ...e("a"), a: "x" },
+        { ...e("b"), approved: true },
+      ],
+    );
+    expect(r.added).toBe(1);
+    expect(r.bank).toEqual([e("a", true), e("b")]);
+  });
+  it("сверх предела уходят самые старые неодобренные, одобренные остаются", () => {
+    const r = mergeExamples([e("old"), e("keep", true)], [e("n1"), e("n2")], 3);
+    expect(r.bank.map((x) => x.id)).toEqual(["keep", "n1", "n2"]);
+    expect(r.added).toBe(2);
+  });
+  it("одобрить, снять, удалить; чужой id — null", () => {
+    expect(decideExample([e("a")], "a", "approve")).toEqual([e("a", true)]);
+    expect(decideExample([e("a", true)], "a", "unapprove")).toEqual([e("a")]);
+    expect(decideExample([e("a")], "a", "delete")).toEqual([]);
+    expect(decideExample([e("a")], "z", "delete")).toBeNull();
   });
 });

@@ -185,6 +185,36 @@ export const ru = {
   "pricelist.kb.import.tooBig": "Файл больше {mb} МБ — разделите его на части или вставьте текст.",
   "pricelist.kb.import.saveFirst":
     "Сначала сохраните правки статей ниже — после загрузки список обновится.",
+  "pricelist.learn.title": "Обучение консультанта",
+  "pricelist.learn.hint":
+    "Ответы ваших менеджеров на вопросы покупателей. Одобренные бот берёт за образец тона и длины ответа; цены и наличие из них он не берёт.",
+  "pricelist.learn.weekly": "Раз в неделю собирать ответы менеджеров из переданных им разговоров",
+  "pricelist.learn.weeklyHint":
+    "По понедельникам с 10:00. Новые пары появляются здесь неодобренными, в Telegram приходит одно сообщение.",
+  "pricelist.learn.empty": "Пар пока нет. Они появятся после недельного разбора.",
+  "pricelist.learn.customer": "Покупатель",
+  "pricelist.learn.manager": "Менеджер",
+  "pricelist.learn.approve": "Одобрить",
+  "pricelist.learn.unapprove": "Снять одобрение",
+  "pricelist.learn.delete": "Удалить",
+  "pricelist.learn.approved": "Одобрено",
+  "pricelist.learn.count": "Одобрено {approved} из {total}",
+  "pricelist.learn.playbooks": "Сценарии продаж",
+  "pricelist.learn.playbooksHint":
+    "Короткие подсказки консультанту на типовые ситуации. Перепишите своими словами, если нужно; пустой текст выключает подсказку.",
+  "pricelist.learn.custom": "свой текст",
+  "pricelist.learn.save": "Сохранить сценарии",
+  "pricelist.learn.saved": "Сохранено",
+  "pricelist.learn.pb.complaint": "Жалоба",
+  "pricelist.learn.pb.wholesale": "Опт и покупка для дела",
+  "pricelist.learn.pb.russia": "Россия и рубли",
+  "pricelist.learn.pb.expensive": "«Дорого»",
+  "pricelist.learn.pb.think": "«Подумаю»",
+  "pricelist.learn.pb.photo": "Фото и видео",
+  "pricelist.learn.pb.size": "Размер",
+  "pricelist.learn.pb.delivery": "Доставка",
+  "pricelist.learn.pb.comment": "Комментарий под публикацией",
+  "pricelist.learn.pb.story": "Реакция на сторис",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -372,6 +402,37 @@ export const kk: SectionDict<typeof ru> = {
     "Файл {mb} МБ-тан үлкен — оны бөліктерге бөліңіз немесе мәтінді қойыңыз.",
   "pricelist.kb.import.saveFirst":
     "Алдымен төмендегі мақала түзетулерін сақтаңыз — жүктегеннен кейін тізім жаңарады.",
+  "pricelist.learn.title": "Кеңесшіні оқыту",
+  "pricelist.learn.hint":
+    "Менеджерлеріңіздің сатып алушылар сұрақтарына жауаптары. Мақұлданғандарын бот жауаптың үні мен ұзындығына үлгі етеді; бағалар мен қолда бар-жоғын олардан алмайды.",
+  "pricelist.learn.weekly":
+    "Аптасына бір рет менеджерге берілген әңгімелерден олардың жауаптарын жинау",
+  "pricelist.learn.weeklyHint":
+    "Дүйсенбі сайын 10:00-ден. Жаңа жұптар мұнда мақұлданбаған күйде шығады, Telegram-ға бір хабар келеді.",
+  "pricelist.learn.empty": "Әзірге жұптар жоқ. Олар апталық талдаудан кейін пайда болады.",
+  "pricelist.learn.customer": "Сатып алушы",
+  "pricelist.learn.manager": "Менеджер",
+  "pricelist.learn.approve": "Мақұлдау",
+  "pricelist.learn.unapprove": "Мақұлдауды алу",
+  "pricelist.learn.delete": "Жою",
+  "pricelist.learn.approved": "Мақұлданды",
+  "pricelist.learn.count": "{total} ішінен {approved} мақұлданды",
+  "pricelist.learn.playbooks": "Сату сценарийлері",
+  "pricelist.learn.playbooksHint":
+    "Кеңесшіге әдеттегі жағдайларға арналған қысқа кеңестер. Қажет болса, өз сөзіңізбен қайта жазыңыз; бос мәтін кеңесті өшіреді.",
+  "pricelist.learn.custom": "өз мәтініңіз",
+  "pricelist.learn.save": "Сценарийлерді сақтау",
+  "pricelist.learn.saved": "Сақталды",
+  "pricelist.learn.pb.complaint": "Шағым",
+  "pricelist.learn.pb.wholesale": "Көтерме және іске арналған сатып алу",
+  "pricelist.learn.pb.russia": "Ресей және рубль",
+  "pricelist.learn.pb.expensive": "«Қымбат»",
+  "pricelist.learn.pb.think": "«Ойланамын»",
+  "pricelist.learn.pb.photo": "Фото және бейне",
+  "pricelist.learn.pb.size": "Өлшем",
+  "pricelist.learn.pb.delivery": "Жеткізу",
+  "pricelist.learn.pb.comment": "Жарияланымдағы пікір",
+  "pricelist.learn.pb.story": "Сторисқа реакция",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -562,6 +623,37 @@ export const en: SectionDict<typeof ru> = {
     "The file is larger than {mb} MB — split it into parts or paste the text.",
   "pricelist.kb.import.saveFirst":
     "Save your article edits below first — the list refreshes after loading.",
+  "pricelist.learn.title": "Consultant learning",
+  "pricelist.learn.hint":
+    "Your managers' replies to customer questions. The bot uses the approved ones as a model for tone and length; it does not take prices or stock from them.",
+  "pricelist.learn.weekly":
+    "Once a week, collect manager replies from conversations handed over to them",
+  "pricelist.learn.weeklyHint":
+    "Every Monday from 10:00. New pairs appear here unapproved, and one message arrives in Telegram.",
+  "pricelist.learn.empty": "No pairs yet. They will appear after the weekly review.",
+  "pricelist.learn.customer": "Customer",
+  "pricelist.learn.manager": "Manager",
+  "pricelist.learn.approve": "Approve",
+  "pricelist.learn.unapprove": "Remove approval",
+  "pricelist.learn.delete": "Delete",
+  "pricelist.learn.approved": "Approved",
+  "pricelist.learn.count": "{approved} of {total} approved",
+  "pricelist.learn.playbooks": "Sales scenarios",
+  "pricelist.learn.playbooksHint":
+    "Short hints for the consultant in common situations. Rewrite them in your own words if needed; empty text turns a hint off.",
+  "pricelist.learn.custom": "your text",
+  "pricelist.learn.save": "Save scenarios",
+  "pricelist.learn.saved": "Saved",
+  "pricelist.learn.pb.complaint": "Complaint",
+  "pricelist.learn.pb.wholesale": "Wholesale and business purchases",
+  "pricelist.learn.pb.russia": "Russia and rubles",
+  "pricelist.learn.pb.expensive": "“Too expensive”",
+  "pricelist.learn.pb.think": "“I'll think about it”",
+  "pricelist.learn.pb.photo": "Photos and videos",
+  "pricelist.learn.pb.size": "Size",
+  "pricelist.learn.pb.delivery": "Delivery",
+  "pricelist.learn.pb.comment": "Comment under a post",
+  "pricelist.learn.pb.story": "Story reaction",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -751,4 +843,35 @@ export const uz: SectionDict<typeof ru> = {
     "Fayl {mb} MB dan katta — uni qismlarga bo‘ling yoki matnni joylashtiring.",
   "pricelist.kb.import.saveFirst":
     "Avval quyidagi maqola tuzatishlarini saqlang — yuklangandan keyin ro‘yxat yangilanadi.",
+  "pricelist.learn.title": "Maslahatchini o‘qitish",
+  "pricelist.learn.hint":
+    "Menejerlaringizning xaridorlar savollariga javoblari. Tasdiqlanganlarini bot javob ohangi va uzunligi uchun namuna qiladi; narx va mavjudlikni ulardan olmaydi.",
+  "pricelist.learn.weekly":
+    "Haftada bir marta menejerga topshirilgan suhbatlardan ularning javoblarini yig‘ish",
+  "pricelist.learn.weeklyHint":
+    "Har dushanba 10:00 dan. Yangi juftliklar bu yerda tasdiqlanmagan holda chiqadi, Telegramga bitta xabar keladi.",
+  "pricelist.learn.empty": "Hozircha juftliklar yo‘q. Ular haftalik tahlildan keyin paydo bo‘ladi.",
+  "pricelist.learn.customer": "Xaridor",
+  "pricelist.learn.manager": "Menejer",
+  "pricelist.learn.approve": "Tasdiqlash",
+  "pricelist.learn.unapprove": "Tasdiqni olib tashlash",
+  "pricelist.learn.delete": "O‘chirish",
+  "pricelist.learn.approved": "Tasdiqlandi",
+  "pricelist.learn.count": "{total} tadan {approved} tasi tasdiqlandi",
+  "pricelist.learn.playbooks": "Savdo ssenariylari",
+  "pricelist.learn.playbooksHint":
+    "Odatiy vaziyatlar uchun maslahatchiga qisqa maslahatlar. Kerak bo‘lsa, o‘z so‘zlaringiz bilan qayta yozing; bo‘sh matn maslahatni o‘chiradi.",
+  "pricelist.learn.custom": "o‘z matningiz",
+  "pricelist.learn.save": "Ssenariylarni saqlash",
+  "pricelist.learn.saved": "Saqlandi",
+  "pricelist.learn.pb.complaint": "Shikoyat",
+  "pricelist.learn.pb.wholesale": "Ulgurji va biznes uchun xarid",
+  "pricelist.learn.pb.russia": "Rossiya va rubl",
+  "pricelist.learn.pb.expensive": "«Qimmat»",
+  "pricelist.learn.pb.think": "«O‘ylab ko‘raman»",
+  "pricelist.learn.pb.photo": "Rasm va video",
+  "pricelist.learn.pb.size": "O‘lcham",
+  "pricelist.learn.pb.delivery": "Yetkazib berish",
+  "pricelist.learn.pb.comment": "Post ostidagi izoh",
+  "pricelist.learn.pb.story": "Storisga reaksiya",
 };

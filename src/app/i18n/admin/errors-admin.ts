@@ -27,6 +27,8 @@ export const ru = {
   "err.pricelist.badHours":
     "Часы работы: открытие с 0 до 23, закрытие с 1 до 24, и они не совпадают.",
   "err.pricelist.noBrand": "Укажите название магазина.",
+  "err.pricelist.examplesWrite": "Не удалось сохранить, попробуйте ещё раз.",
+  "err.pricelist.exampleGone": "Этой пары уже нет.",
   "err.pricelist.noTask": "Задачи уже нет в списке — обновите страницу.",
   "err.pricelist.badRate": "Курс рубля к тенге — число от 1 до 20, например 4,79.",
   "err.pricelist.badFile": "Файл не найден — загрузите его ещё раз.",
@@ -280,6 +282,8 @@ export const kk: SectionDict<typeof ru> = {
   "err.pricelist.badHours":
     "Жұмыс уақыты: ашылуы 0-ден 23-ке дейін, жабылуы 1-ден 24-ке дейін және олар сәйкес келмеуі керек.",
   "err.pricelist.noBrand": "Дүкен атауын көрсетіңіз.",
+  "err.pricelist.examplesWrite": "Сақтау мүмкін болмады, қайталап көріңіз.",
+  "err.pricelist.exampleGone": "Бұл жұп енді жоқ.",
   "err.pricelist.noTask": "Тапсырма тізімде жоқ — бетті жаңартыңыз.",
   "err.pricelist.badRate": "Рубльдің теңгеге бағамы — 1-ден 20-ға дейінгі сан, мысалы 4,79.",
   "err.pricelist.badFile": "Файл табылмады — қайта жүктеңіз.",
@@ -531,6 +535,8 @@ export const en: SectionDict<typeof ru> = {
   "err.pricelist.badHours":
     "Working hours: opening from 0 to 23, closing from 1 to 24, and they must differ.",
   "err.pricelist.noBrand": "Enter the shop name.",
+  "err.pricelist.examplesWrite": "Could not save, please try again.",
+  "err.pricelist.exampleGone": "This pair is no longer there.",
   "err.pricelist.noTask": "The task is no longer in the list — refresh the page.",
   "err.pricelist.badRate": "The RUB to KZT rate must be a number from 1 to 20, e.g. 4.79.",
   "err.pricelist.badFile": "File not found — please upload it again.",
@@ -783,6 +789,8 @@ export const uz: SectionDict<typeof ru> = {
   "err.pricelist.badHours":
     "Ish vaqti: ochilish 0 dan 23 gacha, yopilish 1 dan 24 gacha va ular bir xil bo‘lmasin.",
   "err.pricelist.noBrand": "Do‘kon nomini kiriting.",
+  "err.pricelist.examplesWrite": "Saqlab bo‘lmadi, qayta urinib ko‘ring.",
+  "err.pricelist.exampleGone": "Bu juftlik endi yo‘q.",
   "err.pricelist.noTask": "Vazifa endi ro‘yxatda yo‘q — sahifani yangilang.",
   "err.pricelist.badRate": "Rublning tengega kursi — 1 dan 20 gacha son, masalan 4,79.",
   "err.pricelist.badFile": "Fayl topilmadi — qaytadan yuklang.",
