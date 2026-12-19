@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import {
+  type ExportLine,
+  examplesFromExport,
+  examplesNote,
+  type ManagerExample,
+  parseExampleBank,
+  pickExamples,
+  scrubNames,
+} from "./examples";
+
+const line = (dialog: number, who: ExportLine["who"], text: string): ExportLine => ({
+  dialog,
+  at: null,
+  who,
+  text,
+});
+
+describe("examplesFromExport: пары «покупатель → менеджер»", () => {
+  it("ответ менеджера — на сообщения покупателя с прошлого исходящего; бот и сценарий — не образец", () => {
+    const pairs = examplesFromExport([
+      line(1, "customer", "Здравствуйте"),
+      line(1, "customer", "Цена полотенца?"),
+      line(1, "manager", "Айгерим, здравствуйте! 9 000 ₸"),
+      line(1, "customer", "А фото?"),
+      line(1, "bot", "Фото пришлёт менеджер"),
+      line(1, "manager", "Вот фото"),
+      line(2, "customer", "🔥"),
+      line(2, "scenario", "Спасибо за реакцию!"),
+    ]);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]).toMatchObject({
+      q: "Здравствуйте\nЦена полотенца?",
+      a: "здравствуйте! 9 000 ₸",
+      approved: false,
+    });
+  });
+
+  it("повторы, пустые и длинные ответы отбрасываются", () => {
+    const long = "а".repeat(500);
+    const pairs = examplesFromExport([
+      line(1, "customer", "Цена?"),
+      line(1, "manager", "9 000 ₸"),
+      line(2, "customer", "Цена?"),
+      line(2, "manager", "9 000 ₸"),
+      line(3, "customer", "Опт?"),
+      line(3, "manager", long),
+      line(4, "customer", "Да"),
+      line(4, "manager", "ок"),
+    ]);
+    expect(pairs.map((p) => p.a)).toEqual(["9 000 ₸"]);
+  });
+});
+
+describe("scrubNames", () => {
+  it("имя в обращении убирается", () => {
+    expect(scrubNames("Дана, добрый день")).toBe("добрый день");
+    expect(scrubNames("Здравствуйте, Айгерим! Есть")).toBe("Здравствуйте! Есть");
+    expect(scrubNames("Есть в наличии")).toBe("Есть в наличии");
+  });
+});
+
+const bank: ManagerExample[] = [
+  { id: "1", q: "Махровые полотенца есть?", a: "Есть, Uchino", approved: true },
+  { id: "2", q: "Доставка в Астану?", a: "Да, 2–3 дня", approved: true },
+  { id: "3", q: "Полотенца махровые?", a: "черновик", approved: false },
+  { id: "4", q: "🔥", a: "Спасибо! Что понравилось?", approved: true },
+];
+
+describe("pickExamples", () => {
+  it("похожие одобренные — по общим словам", () => {
+    expect(pickExamples("а махровое полотенце какое", bank).map((e) => e.id)).toEqual(["1"]);
+    expect(pickExamples("доставляете в Астану?", bank).map((e) => e.id)).toEqual(["2"]);
+  });
+  it("эмодзи — образец короткого ответа на короткую реплику", () => {
+    expect(pickExamples("😍", bank).map((e) => e.id)).toEqual(["4"]);
+  });
+  it("только приветствие или пустой банк — без примеров", () => {
+    expect(pickExamples("Здравствуйте, подскажите", bank)).toEqual([]);
+    expect(pickExamples("полотенце", [])).toEqual([]);
+    expect(pickExamples("полотенце", undefined)).toEqual([]);
+  });
+});
+
+describe("examplesNote и parseExampleBank", () => {
+  it("пометка — образец тона, не факты", () => {
+    const note = examplesNote([bank[0]!])!;
+    expect(note).toContain("образец тона и длины");
+    expect(note).toContain("Менеджер: «Есть, Uchino»");
+    expect(examplesNote([])).toBeNull();
+  });
+  it("битый банк — пустой, чужие строки отбрасываются", () => {
+    expect(parseExampleBank("{")).toEqual([]);
+    expect(parseExampleBank(null)).toEqual([]);
+    expect(
+      parseExampleBank(JSON.stringify({ version: 1, examples: [bank[0], { id: 1 }] })),
+    ).toEqual([bank[0]]);
+  });
+});

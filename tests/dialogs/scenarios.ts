@@ -4504,6 +4504,46 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // ───── Большая переделка консультанта, этап 4: примеры живых менеджеров (19.12) ─────
+  {
+    id: "pricelist-manager-examples-approved-only-ig-ru",
+    title: "Модель видит одобренный ответ менеджера на похожий вопрос, а неодобренный — нет",
+    origin:
+      "Проверочный набор BOVI 18.12: ответы правильные, но длинные и не в тоне магазина — модель не видела, как пишет менеджер",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Есть, Uchino банное 50x100 — 9 000 ₸.")] },
+    arrange: (r) => {
+      r.db.tables.app_settings!.push({
+        key: "consultant_examples_json",
+        value: JSON.stringify({
+          version: 1,
+          examples: [
+            {
+              id: "a1",
+              q: "Махровые полотенца есть?",
+              a: "Есть, махровые Uchino, пришлю фото",
+              approved: true,
+            },
+            { id: "a2", q: "Полотенца махровые какие?", a: "НЕОДОБРЕННЫЙ ОТВЕТ", approved: false },
+          ],
+        }),
+      });
+    },
+    steps: [
+      {
+        say: { text: "А махровое полотенце есть?" },
+        expect: {
+          count: 1,
+          modelSees: ["Есть, махровые Uchino, пришлю фото"],
+          modelNotSees: ["НЕОДОБРЕННЫЙ ОТВЕТ"],
+        },
+      },
+    ],
+  },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
   {
     id: "prodamus-rub-by-seller-rate-ig-ru",

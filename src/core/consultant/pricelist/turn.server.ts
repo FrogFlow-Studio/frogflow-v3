@@ -91,6 +91,7 @@ export async function runPricelistTurn(
     sellerLocale:
       args.sellerLocale ?? (decision.priceBlocked ? await sellerLocaleSafe(ctx) : undefined),
   });
+  if (data.examplesError) turn.tools = ["examples_load_failed", ...turn.tools];
   if (data.knowledgeError) {
     turn.tools = ["kb_load_failed", ...turn.tools];
     turn.clearError = false;

@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { TenantContext } from "@/core/tenant/resolve.server";
-import { getSettings } from "@/core/settings/settings";
+import { getSettings, getSettingsStrict } from "@/core/settings/settings";
 import { startsNewDialog } from "../budget";
 import { hasToolMarkup, stripToolMarkup } from "../prompt";
 import {
@@ -39,6 +39,13 @@ import { loadProductMedia, productMediaAttachmentUrl } from "./media.server";
 import { isOffHours, offHoursNote, pricelistHours, type ShopHours } from "./mode";
 import { planNote, planTurn } from "./policy";
 import { pickPlaybook, playbookNote } from "./playbooks";
+import {
+  EXAMPLES_KEY,
+  examplesNote,
+  type ManagerExample,
+  parseExampleBank,
+  pickExamples,
+} from "./examples";
 import {
   factsFrom,
   isSaleStage,
@@ -227,6 +234,10 @@ export type PricelistData = {
   virtualIntro?: ShopHours;
   /** Свои карточки сценариев продаж магазина (playbooks.ts); пустая строка — выключена. */
   playbooks?: Partial<Record<string, string>>;
+  /** Банк ответов живых менеджеров (examples.ts): в работе только одобренные. */
+  examples?: ManagerExample[];
+  /** Банк примеров не прочитался: отвечаем без него, сбой виден в журнале. */
+  examplesError?: string;
   storyTags: StoryTag[];
   loadMedia: () => Promise<ProductMedia[]>;
   mediaUrl: (path: string) => string | Promise<string>;
@@ -239,7 +250,8 @@ export async function loadPricelistData(
   now = Date.now(),
 ): Promise<PricelistData> {
   let knowledgeError: string | undefined;
-  const [snap, rate, store, articles, storyTags] = await Promise.all([
+  let examplesError: string | undefined;
+  const [snap, rate, store, articles, storyTags, examples] = await Promise.all([
     loadPricelist(ctx, now),
     getUsableRate(ctx, now).catch(() => null),
     getStoreInfo(ctx),
@@ -248,9 +260,17 @@ export async function loadPricelistData(
       return [];
     }),
     listStoryTags(ctx).catch(() => []),
+    getSettingsStrict(ctx, [EXAMPLES_KEY])
+      .then((rows) => parseExampleBank(rows[EXAMPLES_KEY]))
+      .catch((e: unknown): ManagerExample[] => {
+        examplesError = e instanceof Error ? e.message : String(e);
+        return [];
+      }),
   ]);
   return {
     ...(knowledgeError ? { knowledgeError } : {}),
+    ...(examplesError ? { examplesError } : {}),
+    ...(examples.length ? { examples } : {}),
     catalog: snap.products,
     synonyms: snap.synonyms,
     shopUrl: snap.shopUrl,
@@ -641,6 +661,9 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     data.playbooks,
   );
   if (playbook) notes.push(playbook);
+  // Как отвечал живой менеджер на похожее (examples.ts) — образец тона и длины.
+  const managerLike = examplesNote(pickExamples(text, data.examples));
+  if (managerLike) notes.push(managerLike);
   if (isOffHours(input.now ?? new Date(), data.hours, data.timezone))
     notes.push(offHoursNote(data.hours));
   // Марка русскими буквами («акванова Маск») — подсказка, что в прайсе латиницей.
