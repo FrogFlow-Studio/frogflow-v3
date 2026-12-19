@@ -4346,6 +4346,92 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // ───── Большая переделка консультанта, этап 2: состояние разговора (19.12) ─────
+  {
+    id: "pricelist-known-size-not-reasked-ig-ru",
+    title: "Размер уже назван — на «А какие цвета?» бот не переспрашивает размер",
+    origin:
+      "Проверочный набор BOVI 18.12: размер, потом цвет, потом снова размер — покупатель называл размер, а бот спрашивал его опять",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Да, Uchino полотенце банное 50x100 — 9 000 ₸. Какой цвет нужен?"),
+        said("Какой размер нужен?"),
+        said("Uchino полотенце банное 50x100 — белое, 9 000 ₸."),
+      ],
+    },
+    steps: [
+      { say: { text: "Полотенце 50х100 есть?" }, expect: { says: ["9 000 ₸"] } },
+      {
+        say: { text: "А какие цвета?" },
+        expect: {
+          count: 1,
+          says: ["белое, 9 000 ₸"],
+          notSays: ["Какой размер"],
+          modelSees: ["Покупатель это уже сказал: размер — 50x100"],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-stage-offered-note-ig-ru",
+    title: "Бот показал цену — дальше модель знает, что варианты уже показаны",
+    origin:
+      "Проверочный набор BOVI 18.12: после показанных вариантов бот начинал подбор заново вместо помощи с выбором",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        said("Uchino полотенце банное 50x100 — 9 000 ₸."),
+        said("Это полотенце мягкое и плотное, в наличии белое."),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Сколько стоит банное полотенце?" },
+        expect: { says: ["9 000 ₸"], state: { consultant: { stage: "offered" } } },
+      },
+      {
+        say: { text: "А оно мягкое" },
+        expect: { count: 1, modelSees: ["вы уже показали варианты с ценами"] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-facts-from-words-ig-ru",
+    title: "«Мы из Костаная, нужно белое» — город и цвет в профиле без remember_customer",
+    origin:
+      "Проверочный набор BOVI 18.12: модель не всегда записывала сказанное и потом переспрашивала город и цвет",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [said("Uchino полотенце банное 50x100 — 9 000 ₸, белое.")],
+    },
+    steps: [
+      {
+        say: { text: "Мы из Костаная, нужно белое полотенце" },
+        expect: {
+          says: ["9 000 ₸"],
+          state: {
+            consultant: { profile: { city: "Костанай", country: "Казахстан", color: "белое" } },
+          },
+        },
+      },
+    ],
+  },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
   {
     id: "prodamus-rub-by-seller-rate-ig-ru",

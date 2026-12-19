@@ -330,6 +330,8 @@ export type ConsultantState = {
   last_product_ids?: string[];
   /** Консультант по прайсу: когда к сторис без отметок предлагали хиты (не чаще раза в неделю). */
   story_hits_at?: string;
+  /** Консультант по прайсу: стадия продажи (pricelist/conversation.ts). */
+  stage?: string;
   /** Напоминание замолчавшему покупателю уже ушло после ответа с этим временем. */
   followup_for?: string;
   /**

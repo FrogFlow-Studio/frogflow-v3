@@ -38,6 +38,14 @@ import { mediaForProduct, type ProductMedia } from "./media";
 import { loadProductMedia, productMediaAttachmentUrl } from "./media.server";
 import { isOffHours, offHoursNote, pricelistHours, type ShopHours } from "./mode";
 import { planNote, planTurn } from "./policy";
+import {
+  factsFrom,
+  isSaleStage,
+  nextStage,
+  type SaleStage,
+  stageNote,
+  withFacts,
+} from "./conversation";
 import { knowledgeAboutModels } from "./model-knowledge";
 import { buildV2SystemPrompt, formatAssortmentMapForV2 } from "./prompt";
 import type { PricelistPersona } from "./persona";
@@ -172,6 +180,8 @@ export type PricelistState = {
   last_reply_at?: string;
   /** Когда покупателю последний раз предлагали хиты к сторис без отметок. */
   story_hits_at?: string;
+  /** Стадия продажи (conversation.ts): код ведёт её сам, модель видит пометкой. */
+  stage?: string;
 };
 
 /**
@@ -308,6 +318,7 @@ export type PricelistDecision = {
     media_sent?: string[];
     last_product_ids?: string[];
     story_hits_at?: string;
+    stage?: SaleStage;
   };
   /** Вызов модели не состоялся: лимит частоты или потолок времени. */
   stopped: "limited" | "late" | "photo_quota" | null;
@@ -350,7 +361,7 @@ function humanAskedDecision(data: PricelistData, input: PricelistInput): Priceli
     },
     tools: ["policy:human_asked"],
     attachments: [],
-    statePatch: {},
+    statePatch: { stage: "with_manager" },
     stopped: null,
     rateMissing: false,
     priceBlocked: false,
@@ -570,13 +581,24 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   // Покупатель сам назвал Россию или российский город — страна и город в
   // профиль кодом: 27.09 модель их не запомнила, и цены ушли в тенге.
   const place = savedProfile?.country || savedProfile?.city ? null : russianPlaceIn(text);
-  const knownProfile = place ? mergeProfile(savedProfile, place) : savedProfile;
+  // Размер, цвет и город из слов покупателя — в пустые поля профиля
+  // (conversation.ts): модель не всегда вызывала remember_customer и потом
+  // переспрашивала.
+  const knownProfile = withFacts(
+    place ? mergeProfile(savedProfile, place) : savedProfile,
+    factsFrom(text),
+  );
+  const prevStage = isSaleStage(state.stage) ? state.stage : undefined;
 
   // Всё, что известно к этому сообщению, — пометками перед словами покупателя.
   const notes: string[] = [];
   // Как ответить на этот ход (policy.ts) — первой пометкой, ближе всего к правилам.
   const turnNote = planNote(plan);
   if (turnNote) notes.push(turnNote);
+  // Стадия продажи — после плана хода: на прощание и смайлик она не нужна.
+  const stageLine =
+    plan.intent === "signoff" || plan.intent === "reaction" ? null : stageNote(prevStage);
+  if (stageLine) notes.push(stageLine);
   const profileNote = formatProfile(knownProfile);
   if (profileNote) notes.push(profileNote);
   const greeted = alreadyGreeted(state, (input.now ?? new Date()).getTime());
@@ -671,6 +693,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     photo: customerPhotos > 0,
     customerNow: text,
     mediaTried: toolsUsed.some((t) => t.startsWith("send_product_photo")),
+    known: profile,
   });
   let contactAsked = false;
   const attachments: PricelistDecision["attachments"] = [];
@@ -913,6 +936,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
       ...(mediaSent.length ? { media_sent: [...mediaSentBefore, ...mediaSent].slice(-30) } : {}),
       ...(lastIds ? { last_product_ids: lastIds } : {}),
       ...(story.hitsOffered ? { story_hits_at: (input.now ?? new Date()).toISOString() } : {}),
+      stage: nextStage(prevStage, plan, { handoff: Boolean(finalHandoff), reply: tengeText }),
     },
     stopped,
     rateMissing,

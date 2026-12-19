@@ -40,6 +40,8 @@
 import type { ConsultantProduct } from "./catalog";
 import { checkPrices, indexCatalog, type CatalogIndex } from "./price-match";
 import { editDistance, latinFold, translitFold } from "./typos";
+import { asksKnown } from "./conversation";
+import type { V2Profile } from "./v2-tools";
 import {
   buySignal,
   customerSignedOff,
@@ -66,6 +68,7 @@ export type DraftProblem = {
     | "clarify"
     | "photo_stall"
     | "signed_off"
+    | "asks_known"
     | "price_first"
     | "purchase"
     | "wholesale"
@@ -317,6 +320,8 @@ export type DraftContext = {
   customerNow?: string;
   /** В этот ход модель вызывала send_product_photo. */
   mediaTried?: boolean;
+  /** Что о покупателе уже известно: вопрос об этом — переспрос (conversation.ts). */
+  known?: V2Profile;
 };
 
 /** Вложение без ссылки так приходит текстом (channels/zernio/message messageAsText). */
@@ -400,6 +405,9 @@ export function draftProblems(
   // вопроса: в 103 из 267 диалогов BOVI с вопросами покупатель ушёл, не
   // ответив на вопрос бота.
   if (asks && customerSignedOff(customer)) problems.push({ kind: "signed_off", detail: "" });
+  // Переспрос: «Какой размер нужен?», когда покупатель уже написал «160х200».
+  const known = asks ? asksKnown(text, ctx.known) : [];
+  if (known.length) problems.push({ kind: "asks_known", detail: known.join("; ") });
   // Спросили цену, а в ответе вопрос и ни одной суммы: «Какой размер?» вместо
   // «50х100 — 15 000 ₸, 70х140 — 30 000 ₸».
   if (asks && priceAsked(customer) && !MONEY_RE.test(text) && !ctx.photo)
@@ -452,6 +460,8 @@ export function draftFixNote(problems: DraftProblem[]): string {
         return "• Вы обещаете покупателю менеджера, но не вызвали handoff_to_manager. Нужен менеджер — вызовите его с причиной; не нужен — не обещайте.";
       case "photo_stall":
         return `• ${p.detail}`;
+      case "asks_known":
+        return `• Покупатель это уже сказал: ${p.detail}. Не переспрашивайте — подберите по известному или задайте другой вопрос, если он нужен.`;
       case "signed_off":
         return "• Покупатель закрыл разговор («спасибо», «ок», «подумаю»). Ответьте одной короткой фразой без вопроса, например «Пожалуйста. Будут вопросы — пишите.»";
       case "price_first":
