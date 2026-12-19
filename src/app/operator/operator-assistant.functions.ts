@@ -74,3 +74,18 @@ export const operatorAssistantUndoFn = createServerFn({ method: "POST" })
     await guard();
     return (await impl()).undoOperatorAction(data.id);
   });
+
+/** Разговор оператора с помощником с сервера: тот же на любом устройстве. */
+export const operatorAssistantChatFn = createServerFn({ method: "GET" }).handler(async () => {
+  await guard();
+  return (await import("@/app/assistant/chat.server")).loadOperatorChat();
+});
+
+/** Сохранить разговор оператора после реплики; «Новый разговор» — пустой список. */
+export const operatorAssistantChatSaveFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ msgs: z.array(z.unknown()).max(40) }).parse(d))
+  .handler(async ({ data }) => {
+    await guard();
+    await (await import("@/app/assistant/chat.server")).saveOperatorChat(data.msgs);
+    return { ok: true as const };
+  });

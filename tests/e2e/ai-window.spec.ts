@@ -96,6 +96,13 @@ test("ИИ-помощник: страница входа, читает, отме
   await expect(page).toHaveURL(/\/admin\/assistant$/);
   // Разговор пережил переход по страницам (хранится в браузере), «Новый разговор» — снова стартовый экран.
   await expect(win.getByText("Выключил промокод.", { exact: true })).toBeVisible();
+  // Разговор хранится на сервере (шаг 4): браузер забыл всё — разговор на месте.
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.reload();
+  await expect(win.getByText("Выключил промокод.", { exact: true })).toBeVisible();
   await win.getByRole("button", { name: "Новый разговор", exact: true }).click();
   await expect(win.getByRole("heading", { name: "Можно попросить", exact: true })).toBeVisible();
   await page.reload();
@@ -126,12 +133,14 @@ test("ИИ-помощник пульта: помощник читает карт
   await expect(
     win.getByRole("heading", { name: /^Помощник сегодня: \$\d+\.\d\d из \$5$/ }),
   ).toBeVisible();
+  // Разговор оператора один на все устройства (шаг 4): телефон и компьютер в e2e
+  // идут под одним оператором, поэтому на экране может быть и прошлый ответ.
   await win
-    .getByPlaceholder("Например: у кого кончается подписка на этой неделе", { exact: true })
+    .getByRole("textbox", { name: "ИИ-помощник оператора", exact: true })
     .fill(F.AIWIN_ASK_CLIENTS);
   await win.getByRole("button", { name: "Отправить", exact: true }).click();
   await expect(
-    win.getByText(`В пульте есть магазин «${F.AIWIN_SHOP_NAME}».`, { exact: true }),
+    win.getByText(`В пульте есть магазин «${F.AIWIN_SHOP_NAME}».`, { exact: true }).last(),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });

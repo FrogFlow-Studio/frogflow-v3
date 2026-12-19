@@ -2724,6 +2724,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: z.string().min(1).max(120) })"
  },
  {
+  "name": "shopAssistantChatFn",
+  "file": "admin/shop-assistant.functions",
+  "method": "GET",
+  "doc": "Разговор с помощником с сервера: тот же на любом устройстве (свой у каждого сотрудника).",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/assistant/chat.server (loadShopChat)",
+  "input": ""
+ },
+ {
+  "name": "shopAssistantChatSaveFn",
+  "file": "admin/shop-assistant.functions",
+  "method": "POST",
+  "doc": "Сохранить разговор после реплики; «Новый разговор» — пустой список.",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/assistant/chat.server (saveShopChat)",
+  "input": "z.object({ msgs: z.array(z.unknown()).max(40) })"
+ },
+ {
   "name": "adminShopFn",
   "file": "admin/shop.functions",
   "method": "GET",
@@ -4317,6 +4333,22 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "doc": "«Отменить» под ответом помощника оператора (7 дней, один раз).",
   "hint": "Страница: /operator; /operator/assistant. Зовёт app/operator/operator-assistant.server (undoOperatorAction)",
   "input": "z.object({ id: z.string().min(1).max(120) })"
+ },
+ {
+  "name": "operatorAssistantChatFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "GET",
+  "doc": "Разговор оператора с помощником с сервера: тот же на любом устройстве.",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/assistant/chat.server (loadOperatorChat)",
+  "input": ""
+ },
+ {
+  "name": "operatorAssistantChatSaveFn",
+  "file": "operator/operator-assistant.functions",
+  "method": "POST",
+  "doc": "Сохранить разговор оператора после реплики; «Новый разговор» — пустой список.",
+  "hint": "Страница: /operator; /operator/assistant. Зовёт app/assistant/chat.server (saveOperatorChat)",
+  "input": "z.object({ msgs: z.array(z.unknown()).max(40) })"
  },
  {
   "name": "operatorLogin",

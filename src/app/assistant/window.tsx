@@ -42,6 +42,11 @@ export type WindowApi = {
     yes: boolean;
   }) => Promise<{ ok: true } | { ok: false; reason: string }>;
   undo: (data: { id: string }) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Разговор на сервере (шаг 4): тот же на любом устройстве. Нет — только память браузера. */
+  chat?: {
+    load: () => Promise<Msg[]>;
+    save: (data: { msgs: Msg[] }) => Promise<unknown>;
+  };
 };
 
 /** Ход в работе: шаги подряд (одинаковые сливаются со счётчиком) и печатающийся текст. */
@@ -57,7 +62,7 @@ export function addStep(live: Live, kind: StepKind): Live {
   return { steps, text: "" };
 }
 
-type Msg = {
+export type Msg = {
   role: "user" | "assistant";
   text: string;
   /** Предложение под «Да» (4 случая); после ответа — снято. */
@@ -176,8 +181,8 @@ export type WindowHome = {
   recent: RecentItem[];
 };
 
-// Разговор живёт в браузере (не только во вкладке): после обновления страницы
-// и в новой вкладке продолжается с того же места. Последние 40 реплик.
+// Разговор живёт на сервере (api.chat) и копией в браузере: копия видна сразу,
+// пока сервер отвечает, и выручает, если сервер недоступен. Последние 40 реплик.
 const KEY = (botId: string) => `ai-window:${botId}`;
 const SEEN = (botId: string) => `ai-window-seen:${botId}`;
 const KEEP = 40;
@@ -251,6 +256,10 @@ export function AssistantWindow({
   const [ready, setReady] = useState(false);
   const [hour, setHour] = useState<number | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  /** Разговор с сервера уже пришёл: до этого не пишем (не затереть разговор с другого устройства). */
+  const loaded = useRef(false);
+  /** Что последним пришло с сервера или ушло на него: одинаковое второй раз не пишем. */
+  const synced = useRef("");
   const input = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -258,6 +267,18 @@ export function AssistantWindow({
     setMsgs(load(botId));
     setHour(new Date().getHours());
     let alive = true;
+    loaded.current = false;
+    api.chat
+      ?.load()
+      .then((server) => {
+        if (!alive) return;
+        loaded.current = true;
+        synced.current = JSON.stringify(server);
+        // Пустой на сервере, а в браузере есть — разговор до шага 4: его и сохраним.
+        if (server.length) setMsgs(server);
+        else setMsgs((m) => [...m]);
+      })
+      .catch(() => undefined);
     api
       .state()
       .then((s) => {
@@ -283,7 +304,16 @@ export function AssistantWindow({
       /* память браузера полна или закрыта — разговор просто не сохранится */
     }
     if (msgs.length) end.current?.scrollIntoView({ block: "end" });
-  }, [msgs, botId, enabled]);
+    // На сервер — только после того, как он ответил (иначе затёрли бы разговор
+    // с другого устройства копией из этого браузера) и пока не идёт ход.
+    if (!api.chat || !loaded.current || busy) return;
+    const now = JSON.stringify(msgs.slice(-KEEP));
+    if (now === synced.current) return;
+    synced.current = now;
+    api.chat.save({ msgs: msgs.slice(-KEEP) }).catch(() => {
+      synced.current = ""; // не записалось — следующая реплика попробует снова
+    });
+  }, [msgs, botId, enabled, busy]);
 
   if (!enabled) return null;
 

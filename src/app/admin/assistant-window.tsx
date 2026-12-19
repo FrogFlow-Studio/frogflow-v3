@@ -5,11 +5,14 @@ import {
   AssistantWindow,
   useAssistantLanding,
   type NowCard,
+  type Msg,
   type WindowApi,
   type WindowHome,
 } from "@/app/assistant/window";
 import {
   shopAssistantAskFn,
+  shopAssistantChatFn,
+  shopAssistantChatSaveFn,
   shopAssistantHomeFn,
   shopAssistantStateFn,
   shopAssistantUndoFn,
@@ -43,6 +46,10 @@ const api: WindowApi = {
   ask: (data) => shopAssistantAskFn({ data }),
   yes: (data) => shopAssistantYesFn({ data }),
   undo: (data) => shopAssistantUndoFn({ data }),
+  chat: {
+    load: () => shopAssistantChatFn() as Promise<Msg[]>,
+    save: (data) => shopAssistantChatSaveFn({ data }),
+  },
 };
 
 type NowKey = keyof ShopAssistantHome["now"];

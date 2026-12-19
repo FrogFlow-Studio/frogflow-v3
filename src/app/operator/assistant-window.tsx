@@ -3,6 +3,7 @@ import { ru } from "@/app/i18n/admin/assistant-window";
 import {
   AssistantWindow,
   useAssistantLanding,
+  type Msg,
   type WindowApi,
   type WindowHome,
   type WindowKey,
@@ -10,6 +11,8 @@ import {
 } from "@/app/assistant/window";
 import {
   operatorAssistantAskFn,
+  operatorAssistantChatFn,
+  operatorAssistantChatSaveFn,
   operatorAssistantStateFn,
   operatorAssistantUndoFn,
   operatorAssistantYesFn,
@@ -52,6 +55,10 @@ const api: WindowApi = {
   ask: (data) => operatorAssistantAskFn({ data }),
   yes: (data) => operatorAssistantYesFn({ data }),
   undo: (data) => operatorAssistantUndoFn({ data }),
+  chat: {
+    load: () => operatorAssistantChatFn() as Promise<Msg[]>,
+    save: (data) => operatorAssistantChatSaveFn({ data }),
+  },
 };
 
 /** Страница помощника пульта: на неё попадает оператор при входе (галочка ниже). */
