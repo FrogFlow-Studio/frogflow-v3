@@ -1,10 +1,10 @@
 // Каталог: категории, карточка товара, поиск и подбор (квиз).
 import {
+  activeProductsInOrder,
   categoryParentId,
   listChildCategories,
   listProductsInCategory,
   type Product,
-  PRODUCT_SELECT,
   searchProductsTolerant,
 } from "@/core/catalog/catalog";
 import { sendPhotoOrText } from "../api";
@@ -13,7 +13,6 @@ import type { InlineButton } from "../types";
 import { categoryButtonLabel, escapeHtml } from "../copy";
 import { setState } from "@/core/customers/customers";
 import { searchPage } from "../legacy";
-import { serverFailure } from "@/lib/server-failure";
 import { type Bot, PAGE, send } from "./bot";
 
 // ── каталог ───────────────────────────────────────────────────────────
@@ -153,6 +152,16 @@ export async function sendProductCard(b: Bot, p: Product) {
  * (64 байта), формат общий с v1 — её кнопки в старых чатах тоже работают.
  */
 export async function showSearch(b: Bot, query: string, offset = 0) {
+  // Следующая страница — тот же поиск по словам, модель второй раз не зовём.
+  if (offset === 0) {
+    const smart = await smartProducts(b, query, PAGE);
+    if (smart.length > 0) {
+      await rememberSearch(b, query);
+      await send(b, b.m.smartSearchResults(escapeHtml(query), smart.length));
+      for (const p of smart) await sendProductCard(b, p);
+      return;
+    }
+  }
   const found = await searchProductsTolerant(b.ctx, query);
   if (b.customer.state.last_search !== query)
     b.customer = await setState(b.ctx, b.customer, { ...b.customer.state, last_search: query });
@@ -168,18 +177,7 @@ export async function showSearch(b: Bot, query: string, offset = 0) {
       });
     return;
   }
-  // Следующая страница без результатов (каталог изменился) — не звать LLM повторно.
-  if (offset > 0) {
-    await send(b, b.m.searchNothing(escapeHtml(query)));
-    return;
-  }
-  const smart = await smartSearchFallback(b, query);
-  if (smart.length === 0) {
-    await send(b, b.m.searchNothing(escapeHtml(query)));
-    return;
-  }
-  await send(b, b.m.smartSearchResults(escapeHtml(query), smart.length));
-  for (const p of smart.slice(0, PAGE)) await sendProductCard(b, p);
+  await send(b, b.m.searchNothing(escapeHtml(query)));
 }
 
 /** Сколько результатов свободного поиска показываем кнопками. */
@@ -198,6 +196,15 @@ export function isFreeTextQuery(text: string): boolean {
  */
 export async function freeTextSearch(b: Bot, text: string) {
   const query = text.trim();
+  const smart = await smartProducts(b, query, FREE_SEARCH_MAX);
+  if (smart.length > 0) {
+    await rememberSearch(b, query);
+    const rows = smart.map((p) => [{ text: p.name.slice(0, 60), callback_data: `prod:${p.id}` }]);
+    await send(b, b.m.smartSearchResults(escapeHtml(query), smart.length), {
+      reply_markup: { inline_keyboard: rows },
+    });
+    return;
+  }
   const found = await searchProductsTolerant(b.ctx, query, FREE_SEARCH_MAX + 1);
   if (found.length === 0) {
     await send(b, b.m.searchNothing(escapeHtml(query)), {
@@ -205,8 +212,7 @@ export async function freeTextSearch(b: Bot, text: string) {
     });
     return;
   }
-  if (b.customer.state.last_search !== query)
-    b.customer = await setState(b.ctx, b.customer, { ...b.customer.state, last_search: query });
+  await rememberSearch(b, query);
   const shown = found.slice(0, FREE_SEARCH_MAX);
   const rows = shown.map((p) => [{ text: p.name.slice(0, 60), callback_data: `prod:${p.id}` }]);
   if (found.length > FREE_SEARCH_MAX)
@@ -216,20 +222,19 @@ export async function freeTextSearch(b: Bot, text: string) {
   });
 }
 
-/** Умный поиск (LLM) — только когда обычный ничего не нашёл и продавец его включил. */
-async function smartSearchFallback(b: Bot, query: string): Promise<Product[]> {
-  const { smartSearchEnabled, consumeQuota, smartSearchProductIds } =
-    await import("@/core/search/smart.server");
-  if (!(await smartSearchEnabled(b.ctx))) return [];
-  if (!(await consumeQuota(b.ctx, b.customer))) return [];
-  const ids = await smartSearchProductIds(b.ctx, query);
-  if (!ids?.length) return [];
-  const { data, error: readErr } = await b.ctx.db
-    .from("products")
-    .select(PRODUCT_SELECT)
-    .in("id", ids.slice(0, PAGE))
-    .eq("is_active", true);
-  if (readErr) throw serverFailure(`[telegram] товары не прочитаны: ${readErr.message}`);
-  const byId = new Map(((data ?? []) as unknown as Product[]).map((p) => [p.id, p]));
-  return ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
+async function rememberSearch(b: Bot, query: string) {
+  if (b.customer.state.last_search === query) return;
+  b.customer = await setState(b.ctx, b.customer, { ...b.customer.state, last_search: query });
+}
+
+/**
+ * Товары модели, если умный поиск включён и вызов прошёл.
+ * Пустой список — поиск по словам (выключено, квота, баланс, сбой).
+ */
+async function smartProducts(b: Bot, query: string, limit: number): Promise<Product[]> {
+  const { smartSearchFirst } = await import("@/core/search/smart-first");
+  const { consumeQuota } = await import("@/core/search/smart.server");
+  const found = await smartSearchFirst(b.ctx, query, () => consumeQuota(b.ctx, b.customer));
+  if (!found.ok) return [];
+  return activeProductsInOrder(b.ctx, found.ids.slice(0, limit));
 }
