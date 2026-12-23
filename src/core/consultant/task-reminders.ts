@@ -3,6 +3,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { getSetting, updateSettingAtomic, updateSettingStamped } from "@/core/settings/settings";
 import { todayInTz } from "@/core/fulfillment/pure";
 import { hourIn, isOffHours, pricelistHours } from "@/core/consultant/pricelist/mode";
+import { splitQueue } from "./queue";
 import { loadTasks, parseTasks, TASKS_KEY, type ConsultantTask } from "./tasks";
 
 /**
@@ -191,16 +192,20 @@ export function renderReminder(
   ].join("\n");
 }
 
-/** Утренний список: все открытые (давние первыми), до MORNING_LINES строк и число остальных. */
+/**
+ * Утренний список: все открытые в порядке очереди (queue.ts), давние — в конце:
+ * иначе сотня старых задач BOVI закрывает вчерашние покупки. До MORNING_LINES
+ * строк и число остальных.
+ */
 export function renderMorningList(
   locale: Locale,
   open: readonly ConsultantTask[],
   now: Date,
   appUrl: string,
 ): string {
-  const oldest = [...open].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
-  const shown = oldest.slice(0, MORNING_LINES);
-  const rest = oldest.length - shown.length;
+  const queue = splitQueue(open, now);
+  const shown = [...queue.waiting, ...queue.stale].slice(0, MORNING_LINES);
+  const rest = open.length - shown.length;
   return [
     `<b>${WORDS[locale].morningTitle(open.length)}</b>`,
     "",

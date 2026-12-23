@@ -102,7 +102,9 @@ test("Задачи: открытые и сделанные, диалог отк�
   const ig = page.getByTestId("ws-task").filter({ hasText: F.BOVI_WS_IG_NAME });
   await expect(ig.getByText("Готов купить", { exact: true })).toBeVisible();
   // Давняя — отдельно, закрываются такие одной кнопкой с подтверждением.
-  await expect(page.getByRole("heading", { name: "Давние, старше трёх дней" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Давние, старше трёх дней", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Закрыть давние: 1", exact: true }).click();
   await expect(page.getByText(/^Закрыть все давние задачи \(1\)\?/)).toBeVisible();
   await page.getByRole("button", { name: "Отмена", exact: true }).click();
