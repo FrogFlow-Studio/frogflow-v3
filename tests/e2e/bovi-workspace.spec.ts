@@ -39,7 +39,9 @@ test("Обзор: кто ждёт ответа, день в цифрах, что
   await expect(
     page.getByRole("heading", { name: "Ждут вашего ответа: 2", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/^Дольше всех ждёт Ольга Москва E2E: \d+ мин\.$/)).toBeVisible();
+  await expect(
+    page.getByText(new RegExp(`^Дольше всех ждёт ${F.BOVI_WS_WA_NAME}: \\d+ мин\\.$`)),
+  ).toBeVisible();
   const row = ws.getByTestId("ws-task").filter({ hasText: F.BOVI_WS_IG_TASK });
   await expect(row.getByRole("link", { name: "+7 701 000 00 11", exact: true })).toHaveAttribute(
     "href",
