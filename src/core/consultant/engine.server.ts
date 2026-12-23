@@ -322,6 +322,8 @@ export type ConsultantState = {
   contact_asked?: boolean;
   /** Когда человек вернул диалог боту — проверка менеджера не смотрит раньше. */
   resumed_at?: string;
+  /** Когда покупатель начал разговор заново: всё, что раньше, в историю не возвращаем. */
+  reset_at?: string;
   /** Ответы менеджера, пересланные из Telegram (core/consultant/relay), — последние 10. */
   relayed?: string[];
   /** Консультант по прайсу: покупатель смотрит цены в рублях (переводит код). */
@@ -330,6 +332,8 @@ export type ConsultantState = {
   media_sent?: string[];
   /** Консультант по прайсу: товары последних ответов — для «а другой цвет?». */
   last_product_ids?: string[];
+  /** Консультант по прайсу: сколько вложений подряд он не увидел. */
+  unseen_media?: number;
   /** Напоминание замолчавшему покупателю уже ушло после ответа с этим временем. */
   followup_for?: string;
   /**
@@ -868,10 +872,37 @@ export async function recordRelayedReply(ctx: TenantContext, customer: Customer,
   });
 }
 
+/**
+ * Продавец вернул диалог боту: память о разговоре остаётся. BOVI 20.12:
+ * возврат стирал историю и профиль, и бот заново спрашивал адрес, который
+ * покупательница уже написала менеджеру. «Начать заново» словами самого
+ * покупателя — resumeConsultant ниже.
+ */
+export async function returnToConsultant(ctx: TenantContext, customer: Customer) {
+  return saveState(ctx, customer, {
+    paused_until: undefined,
+    resumed_at: new Date().toISOString(),
+  });
+}
+
+/** Реплики, прошедшие мимо консультанта (пауза, менеджер), — в его историю. */
+export async function rememberMissed(
+  ctx: TenantContext,
+  customer: Customer,
+  merge: (recent: ConsultantTurn[]) => ConsultantTurn[],
+) {
+  return updateStateSection(ctx, customer, "consultant", (cur) => ({
+    ...cur,
+    recent: merge(Array.isArray(cur.recent) ? (cur.recent as ConsultantTurn[]) : []),
+  }));
+}
+
 export async function resumeConsultant(ctx: TenantContext, customer: Customer) {
   return saveState(ctx, customer, {
     paused_until: undefined,
     resumed_at: new Date().toISOString(),
+    reset_at: new Date().toISOString(),
+    unseen_media: undefined,
     recent: [],
     profile: undefined,
     contact_asked: undefined,

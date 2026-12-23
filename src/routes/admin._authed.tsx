@@ -11,7 +11,7 @@ import { ADMIN_LOCALE_LABELS, adminT } from "@/app/i18n/admin";
 import { Badge, PageTitleAddon, Shell, ThemeToggle } from "@/app/ui";
 import { HelpPanelProvider, PageHelp } from "@/app/admin/help-panel";
 import { AdminBottomBar, AdminNavLinks } from "@/app/admin/admin-nav";
-import { adminPageAvailable, buildAdminNav } from "@/app/admin/nav-model";
+import { adminPageAvailable, buildAdminNav, consultantWorkspace } from "@/app/admin/nav-model";
 import { useLiveBadges } from "@/app/admin/live-badges";
 import { DeletionBanner } from "@/app/admin/deletion-ui";
 import { SubscriptionBanner } from "@/app/admin/subscription-banner";
@@ -70,7 +70,8 @@ function Layout() {
       }
       nav={
         <>
-          <CreateMenu actions={create} t={t} />
+          {/* Консультанту создавать нечего: рассылка и «Ответить» есть в меню и в поиске. */}
+          {!consultantWorkspace(shop) && <CreateMenu actions={create} t={t} />}
           <AdminNavLinks nav={nav} t={t} />
         </>
       }

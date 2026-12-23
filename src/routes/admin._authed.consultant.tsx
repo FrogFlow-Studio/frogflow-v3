@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { consultantFn } from "@/app/admin/consultant-settings.functions";
 import { consultantWorkspace } from "@/app/admin/nav-model";
 import { pricelistFn } from "@/app/admin/pricelist.functions";
-import { WorkspaceSettings } from "@/app/admin/consultant/workspace-settings";
+import { SETTINGS_TABS, WorkspaceSettings } from "@/app/admin/consultant/workspace-settings";
 import { ConsultantClassic } from "@/app/admin/consultant/classic";
 
 export const Route = createFileRoute("/admin/_authed/consultant")({
+  validateSearch: z.object({ tab: z.enum(SETTINGS_TABS).optional().catch(undefined) }),
   loader: async ({ context }) => {
     // Рабочее место консультанта без продаж: «Настройки бота» — ещё и карточки прайса
     // (часы менеджеров, бутик, образ).

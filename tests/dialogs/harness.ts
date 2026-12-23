@@ -122,6 +122,8 @@ export interface Room {
    * первое сообщение правила «комментарий → Директ»).
    */
   sellerTyped(minutesAgo: number, text?: string): void;
+  /** В ленте Zernio сообщение покупателя N минут назад, на которое бот не отвечал (пауза). */
+  customerWrote?(minutesAgo: number, text: string): void;
   /** Что за последнюю реплику увидел продавец в Telegram (ответы бота ему). */
   sellerReplies(): string[];
   /** Причины ответов бота, записанные в «Чат» («Почему бот так ответил», Б13). */
@@ -662,6 +664,13 @@ function directRoom(o: RoomOptions): Room {
     cart: () => (db.tables.cart_items ?? []).map((c) => String(c.product_id)),
     state: () => db.tables.bot_users![0]!.state as Record<string, unknown>,
     sellerNotices: () => notices.count,
+    customerWrote(min, text) {
+      tail.push({
+        direction: "incoming",
+        message: text,
+        createdAt: new Date(Date.now() - min * 60_000).toISOString(),
+      });
+    },
     sellerTyped(min, text) {
       tail = [
         {

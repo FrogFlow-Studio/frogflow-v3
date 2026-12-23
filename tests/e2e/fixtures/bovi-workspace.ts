@@ -22,3 +22,6 @@ export const BOVI_WS_DONE_NAME = "Мадина Е2Е";
 /** Статья без тегов — на «Обзоре» «Статьи без тегов: 1». */
 export const BOVI_WS_UNTAGGED = "Гарантия и возврат";
 export const BOVI_WS_ARTICLE = "Уход за сатином";
+export const BOVI_WS_STALE_NAME = "Динара Давняя E2E";
+/** Сторис без отметки товара: бот её не узнал, спросили трое. */
+export const BOVI_WS_STORY = "18063351545563344";

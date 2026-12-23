@@ -139,7 +139,7 @@ const ASK_CONTACT_RESULT = {
  * ответе; пришлёт позже — допишется в задачу (addContactToOpenTask).
  */
 const PURCHASE_HANDED_NO_PHONE_NOTE =
-  "Заказ передан менеджеру, она напишет покупателю здесь, в этом чате. Одним сообщением скажите это и попросите телефон и как забрать: город и адрес доставки или самовывоз из бутика. Способ оплаты не называйте, если его нет в базе знаний: его пришлёт менеджер.";
+  "Заказ передан менеджеру, она напишет покупателю здесь, в этом чате. Одним сообщением скажите это и попросите телефон и как забрать: город и адрес доставки или самовывоз из бутика. Что из этого покупатель уже писал в переписке — не спрашивайте; прислал чек — только поблагодарите и скажите, что менеджер проверит оплату. Способ оплаты не называйте, если его нет в базе знаний: его пришлёт менеджер.";
 
 /** Каналы, где диалог сам — связь с покупателем: заказ не ждёт телефона. */
 const CHANNELS_WITH_DIALOG_LINK = new Set(["instagram", "whatsapp"]);
@@ -166,6 +166,8 @@ export type PricelistState = {
   media_sent?: string[];
   v2_media_sent?: string[];
   last_product_ids?: string[];
+  /** Сколько вложений подряд консультант не увидел (нет ссылки или не скачалось). */
+  unseen_media?: number;
   /** Когда бот ответил последний раз (общее состояние консультанта). */
   last_reply_at?: string;
 };
@@ -194,6 +196,13 @@ const INVISIBLE_ATTACHMENT_TEXT = "[вложение без ссылки]";
 
 export const INVISIBLE_ATTACHMENT_NOTE =
   "[Покупатель прислал вложение (фото или публикацию), но его не видно. Не угадывайте товар и не называйте его как факт: если по разговору есть догадка, спросите, о нём ли речь («Это … ? Если нет — пришлите скрин или название»), иначе попросите скрин или название.]";
+
+/**
+ * Второе невидимое вложение подряд. BOVI 22.12, colibri_kazakhstan: на восемь
+ * пересланных постов бот восемь раз попросил написать текстом.
+ */
+export const INVISIBLE_AGAIN_NOTE =
+  "[Покупатель снова прислал вложение, которого не видно, а вы уже просили скрин или название. Не просите ещё раз: вызовите handoff_to_manager (no_answer), в summary — что покупатель переслал публикации, их нужно открыть в Instagram. Покупателю — одной фразой: менеджер посмотрит и напишет здесь.]";
 
 /** Что консультанту нужно знать о магазине на один ход. */
 export type PricelistData = {
@@ -302,6 +311,7 @@ export type PricelistDecision = {
     contact_asked?: boolean;
     media_sent?: string[];
     last_product_ids?: string[];
+    unseen_media?: number;
   };
   /** Вызов модели не состоялся: лимит частоты или потолок времени. */
   stopped: "limited" | "late" | "photo_quota" | null;
@@ -319,6 +329,8 @@ export type PricelistDecision = {
   priceBlocked: boolean;
   /** Товары, по которым покупатель просил фото или видео, но в базе их нет (спрос на медиа). */
   missingMedia?: { product: ConsultantProduct; kind: "image" | "video" }[];
+  /** Публикация, товаров которой консультант не знает: продавцу — подсказка отметить её. */
+  unknownStory?: { id: string; url: string | null };
 };
 
 /**
@@ -327,7 +339,7 @@ export type PricelistDecision = {
  */
 export function unknownStoryAdvice(hits: ConsultantProduct[]): string {
   const ask =
-    "Если не понять, о каком товаре речь, не спрашивайте «что из публикации»: попросите прислать фото (скрин) или название товара";
+    "Прислали только эмодзи — это реакция, а не вопрос: коротко поблагодарите и предложите подсказать цену, без хитов и просьб. Покупатель сам назвал вид товара («кружки», «набор», «комплект», «халат») — найдите его поиском и назовите 2–3 варианта с ценами, ничего не переспрашивая. Если не понять, о каком товаре речь, не спрашивайте «что из публикации»: спросите одним вопросом, что на ней — назовите 2–3 вида товаров магазина на выбор (скрин или название — если покупателю так проще)";
   if (hits.length === 0) return `${ask}.`;
   const lines = hits.map(
     (p) => `• ${p.name}${p.size ? `, ${p.size}` : ""} — ${p.price_kzt.toLocaleString("ru-RU")} ₸`,
@@ -340,7 +352,7 @@ async function storyNote(
   data: PricelistData,
   input: PricelistInput,
   loadImage: (url: string) => Promise<V2Image | null>,
-): Promise<{ note: string; products: ConsultantProduct[]; image?: V2Image }> {
+): Promise<{ note: string; products: ConsultantProduct[]; image?: V2Image; unknown?: true }> {
   const story = input.story;
   if (!story?.storyId && !story?.mediaUrl && !input.storyProductIds) {
     return { note: "", products: [] };
@@ -370,6 +382,7 @@ async function storyNote(
       return {
         note: `[Покупатель пишет из публикации (сторис или рилс); товары к ней не привязаны.${captionLine} Картинка публикации — ниже: поймите, что на ней, и найдите похожее поиском. ${fallback}]`,
         products,
+        unknown: true,
         image,
       };
     }
@@ -377,11 +390,13 @@ async function storyNote(
       return {
         note: `[Покупатель пишет из публикации (сторис или рилс); товары к ней не привязаны.${captionLine} Поймите по подписи, о каких товарах речь, найдите их поиском и назовите цены. ${fallback}]`,
         products,
+        unknown: true,
       };
     }
     return {
       note: `[Покупатель пишет из публикации (сторис или рилс), но товары к ней не привязаны, и что на ней — не видно. ${fallback}]`,
       products,
+      unknown: true,
     };
   }
   const lines = products.map(
@@ -505,7 +520,9 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   if (profileNote) notes.push(profileNote);
   const greeted = alreadyGreeted(state, (input.now ?? new Date()).getTime());
   if (greeted) notes.push(ALREADY_GREETED_NOTE);
-  if (text.includes(INVISIBLE_ATTACHMENT_TEXT)) notes.push(INVISIBLE_ATTACHMENT_NOTE);
+  const unseenBefore = state.unseen_media ?? 0;
+  const noLink = text.includes(INVISIBLE_ATTACHMENT_TEXT);
+  if (noLink) notes.push(unseenBefore > 0 ? INVISIBLE_AGAIN_NOTE : INVISIBLE_ATTACHMENT_NOTE);
   const story = await storyNote(data, input, loadImage);
   if (story.note) notes.push(story.note);
   const article = text.trim()
@@ -553,9 +570,12 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     );
   } else if (sentPhoto) {
     notes.push(
-      "[Покупатель прислал фото, но оно не загрузилось. Попросите написать, что за товар интересует.]",
+      unseenBefore > 0
+        ? INVISIBLE_AGAIN_NOTE
+        : "[Покупатель прислал фото, но именно это не загрузилось. Попросите прислать его ещё раз или написать, что за товар интересует.]",
     );
   }
+  const unseen = noLink || (sentPhoto && customerPhotos === 0);
   const userTurn = [...notes, text.trim() || "Здравствуйте"].join("\n\n");
   const messages = historyMessages(state.recent, userTurn);
   if (images.length > 0) {
@@ -834,12 +854,16 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
       contact_asked: finalHandoff ? undefined : contactAsked || undefined,
       ...(mediaSent.length ? { media_sent: [...mediaSentBefore, ...mediaSent].slice(-30) } : {}),
       ...(lastIds ? { last_product_ids: lastIds } : {}),
+      ...(unseen || unseenBefore ? { unseen_media: unseen ? unseenBefore + 1 : undefined } : {}),
     },
     stopped,
     rateMissing,
     ...(rateApprox ? { rateApprox } : {}),
     priceBlocked,
     ...(missingMedia.length ? { missingMedia } : {}),
+    ...(story.unknown && input.story?.storyId
+      ? { unknownStory: { id: input.story.storyId, url: input.story.mediaUrl ?? null } }
+      : {}),
   };
 
   async function priceLastTry(prices: { detail: string }[]): Promise<string> {

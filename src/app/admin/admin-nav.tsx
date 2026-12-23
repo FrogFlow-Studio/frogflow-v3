@@ -144,7 +144,7 @@ export function AdminBottomBar({ nav, t }: { nav: AdminNav; t: T }) {
   useEffect(() => setMore(false), [pathname]);
   const badge = (item: NavItem) =>
     item.badge && (
-      <span className="absolute right-2 top-1">
+      <span className="absolute -top-2.5 right-1">
         <Badge tone={item.badge.tone}>{item.badge.value}</Badge>
       </span>
     );

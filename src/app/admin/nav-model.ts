@@ -357,9 +357,15 @@ function buildNav(shop: NavShop): AdminNav {
       ...g,
       items: g.items.filter((i) => i.hash || !mine.has(i.to)),
     });
+    // «Продаж» и «Маркетинга» у него нет: покупатели, Instagram и рассылки — одной группой.
+    const channels: NavGroup = {
+      id: "sales",
+      label: "ws.nav.more",
+      items: [...sales.items, ...marketing.items],
+    };
     const groups = [
       workspace,
-      ...[sales, catalog, learning, marketing, analytics, help, settings].map(without),
+      ...[channels, catalog, learning, analytics, settings, help].map(without),
     ].filter((g) => g.items.length > 0);
     // «Фото и видео» — в меню; нижняя панель телефона прежняя, «База знаний» в ней остаётся.
     const primary = compact<NavItem>([overview, tasks, dialogs, price, knowledge]).slice(0, 4);

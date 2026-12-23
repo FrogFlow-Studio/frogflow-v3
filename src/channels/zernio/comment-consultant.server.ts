@@ -48,6 +48,9 @@ export async function replyToCommentByConsultant(
 ): Promise<{ note: string }> {
   if (!servedByV2(ctx.tenant)) return { note: "клиент не на v2" };
   if (!ctx.tenant.modules.instagram) return { note: "модуль «instagram» выключен" };
+  // Direct на паузе молчит — звать туда нельзя (BOVI 11–14.12: 86 приглашений, 92 человека без ответа).
+  if (ctx.tenant.status === "paused" || ctx.tenant.status === "suspended")
+    return { note: "магазин на паузе" };
   const { commentReplyEnabled } = await import("@/core/consultant/comment-reply.server");
   if (!(await commentReplyEnabled(ctx)))
     return { note: "ответ консультанта на комментарии выключен" };
@@ -176,7 +179,7 @@ export async function replyToCommentByConsultant(
     );
   }
   return {
-    note: `консультант ответил на комментарий @${username ?? who} (${answer.kind === "price" ? "цена" : "приглашение"})`,
+    note: `консультант ответил на комментарий @${username ?? who} (${answer.kind === "price" ? "цена" : answer.kind === "info" ? "ответ" : "приглашение"})`,
   };
 }
 

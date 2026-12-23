@@ -24,7 +24,7 @@ async function login(page: Page, user = F.BOVI_WS_LOGIN, pass = F.BOVI_WS_PASSWO
 
 const WS_PAGES = ["Задачи", "Диалоги", "Прайс", "База знаний", "Настройки бота"];
 
-test("Обзор: сегодня, кто ждёт менеджера, что проверить, передачи по дням", async ({ page }) => {
+test("Обзор: кто ждёт ответа, день в цифрах, что проверить, неделя бота", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const errors = await watch(page);
   await login(page);
@@ -35,19 +35,63 @@ test("Обзор: сегодня, кто ждёт менеджера, что п�
   await expect(menu.getByRole("link", { name: "Товары", exact: true })).toHaveCount(0);
 
   const ws = page.getByTestId("ws-overview");
-  await expect(ws.getByRole("heading", { name: "Сегодня", exact: true })).toBeVisible();
-  await expect(ws.getByText("Консультант включён", { exact: true })).toBeVisible();
-  await expect(ws.getByText("Передано менеджеру", { exact: true })).toBeVisible();
-  await expect(ws.getByRole("heading", { name: "Ждут менеджера · 2", exact: true })).toBeVisible();
-  await expect(ws.getByText(F.BOVI_WS_IG_TASK, { exact: true })).toBeVisible();
+  // Заголовок — сама новость: сколько ждут (давняя задача не в счёт) и кто дольше всех.
+  await expect(
+    page.getByRole("heading", { name: "Ждут вашего ответа: 2", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(new RegExp(`^Дольше всех ждёт ${F.BOVI_WS_WA_NAME}: \\d+ мин\\.$`)),
+  ).toBeVisible();
+  const row = ws.getByTestId("ws-task").filter({ hasText: F.BOVI_WS_IG_TASK });
+  await expect(row.getByRole("link", { name: "+7 701 000 00 11", exact: true })).toHaveAttribute(
+    "href",
+    "tel:+77010000011",
+  );
   await expect(ws.getByText(F.BOVI_WS_WA_TASK, { exact: true })).toBeVisible();
+  await expect(ws.getByText(F.BOVI_WS_STALE_NAME, { exact: true })).toHaveCount(0);
+  await expect(ws.getByText("Давних, старше трёх дней: 1.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Консультант включён", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("ws-today").getByText("Передано менеджеру", { exact: true }),
+  ).toBeVisible();
   // Статья без тегов — в «Что проверить», с переходом в «Базу знаний».
   const alerts = page.getByTestId("ws-alerts");
   await expect(alerts.getByText("Статьи без тегов: 1", { exact: true })).toBeVisible();
   await expect(
     alerts.getByRole("link", { name: "Открыть базу знаний", exact: true }),
   ).toHaveAttribute("href", "/admin/knowledge");
+  await expect(page.getByTestId("ws-week-chart")).toContainText("передал вам: 1");
+  await ws.getByRole("button", { name: "Таблица", exact: true }).click();
   await expect(page.getByTestId("ws-week")).toContainText("За 7 дней");
+  // Консультанту создавать нечего; покупатели и каналы — одной группой.
+  await expect(menu.getByRole("button", { name: "+ Создать", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("group", { name: "Покупатели и каналы", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Обзор: публикацию, которую бот не узнал, отмечают товаром на месте", async ({
+  page,
+}, info) => {
+  const errors = await watch(page);
+  await login(page);
+  const card = page.getByTestId("ws-unknown-stories");
+  // Отметка общая для прогонов: пишет её один проект, второй только смотрит, если успел.
+  if (info.project.name !== "desktop") {
+    expect(errors).toEqual([]);
+    return;
+  }
+  await expect(card.getByText("Спросили: 3 чел.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Последний вопрос: «Сколько стоит такой комплект?»")).toBeVisible();
+  await card.getByRole("button", { name: "Отметить товар", exact: true }).click();
+  await card.getByLabel("Найти товар в прайсе", { exact: true }).fill("satin");
+  await card.getByLabel(/^Bovi Satin комплект евро/).check();
+  await card.getByRole("button", { name: "Сохранить отметку", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  // Отметка — та же, что в «Настройках бота».
+  await page.goto("/admin/consultant?tab=instagram");
+  await expect(page.locator("li", { hasText: F.BOVI_WS_STORY })).toContainText(
+    "Bovi Satin комплект евро",
+  );
   expect(errors).toEqual([]);
 });
 
@@ -56,9 +100,16 @@ test("Задачи: открытые и сделанные, диалог отк�
   await login(page);
   await page.goto("/admin/tasks");
   await expect(page.getByRole("heading", { name: "Задачи", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Открытые · 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Открытые · 3", exact: true })).toBeVisible();
   const ig = page.getByTestId("ws-task").filter({ hasText: F.BOVI_WS_IG_NAME });
   await expect(ig.getByText("Готов купить", { exact: true })).toBeVisible();
+  // Давняя — отдельно, закрываются такие одной кнопкой с подтверждением.
+  await expect(
+    page.getByRole("heading", { name: "Давние, старше трёх дней", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Закрыть давние: 1", exact: true }).click();
+  await expect(page.getByText(/^Закрыть все давние задачи \(1\)\?/)).toBeVisible();
+  await page.getByRole("button", { name: "Отмена", exact: true }).click();
   await expect(ig.getByRole("link", { name: "Открыть диалог", exact: true })).toHaveAttribute(
     "href",
     `/admin/chat?c=${F.BOVI_WS_IG_ID}`,
@@ -171,14 +222,24 @@ test("Настройки бота: работа, часы, образ и про�
   await login(page);
   await page.goto("/admin/consultant");
   await expect(page.getByRole("heading", { name: "Настройки бота", exact: true })).toBeVisible();
-  for (const card of [
-    "Работа",
-    "Марки, сайт и бутик",
-    "Образ консультанта",
-    "Проверить консультанта",
-  ])
-    await expect(page.getByRole("heading", { name: card, exact: true }), card).toBeVisible();
+  const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+  await expect(heading("Работа")).toBeVisible();
+  await expect(heading("Часы и напоминания")).toBeVisible();
+  await expect(heading("Проверить консультанта")).toBeVisible();
   await expect(page.getByText("Когда отвечает человек, бот молчит", { exact: true })).toBeVisible();
+  // Разделы: в каждом своё, недописанное при переходе не пропадает.
+  await expect(page.getByLabel("Сайт магазина", { exact: true })).toHaveCount(0);
+  const tabs = page.getByRole("navigation", { name: "Разделы настроек бота", exact: true });
+  await tabs.getByRole("link", { name: "Магазин", exact: true }).click();
+  await expect(heading("Марки, сайт и бутик")).toBeVisible();
+  await page.getByLabel("Сайт магазина", { exact: true }).fill("https://draft.example");
+  await tabs.getByRole("link", { name: "Образ", exact: true }).click();
+  await expect(heading("Образ консультанта")).toBeVisible();
+  await expect(heading("Работа")).toBeHidden();
+  await tabs.getByRole("link", { name: "Магазин", exact: true }).click();
+  await expect(page.getByLabel("Сайт магазина", { exact: true })).toHaveValue(
+    "https://draft.example",
+  );
 
   const box = page.getByLabel("Вопрос как покупатель…", { exact: true });
   const first = `Есть сатин евро? ${Date.now()}`;

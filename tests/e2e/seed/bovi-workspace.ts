@@ -117,6 +117,19 @@ export function seedBoviWorkspace(db: StubDb, now: string) {
       updated_at: now,
     }),
     own({
+      key: "consultant_unknown_stories_json",
+      value: JSON.stringify([
+        {
+          id: F.BOVI_WS_STORY,
+          url: "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=1",
+          people: ["instagram:a", "instagram:b", "instagram:c"],
+          lastText: "Сколько стоит такой комплект?",
+          lastAt: ago(90),
+        },
+      ]),
+      updated_at: now,
+    }),
+    own({
       key: "consultant_tasks_json",
       value: JSON.stringify([
         {
@@ -126,6 +139,7 @@ export function seedBoviWorkspace(db: StubDb, now: string) {
           reason: "purchase",
           text: F.BOVI_WS_IG_TASK,
           name: F.BOVI_WS_IG_NAME,
+          contact: "+7 701 000 00 11",
           channel: "instagram",
           products: ["Bovi Satin комплект евро, серый — 74 000 ₸"],
           link: "https://ig.me/m/e2e_bovi_ws_ig",
@@ -140,6 +154,17 @@ export function seedBoviWorkspace(db: StubDb, now: string) {
           name: F.BOVI_WS_WA_NAME,
           channel: "whatsapp",
           link: "https://wa.me/79990000000",
+          done: false,
+        },
+        {
+          id: "tsk_ws_stale",
+          at: ago(60 * 24 * 9),
+          userKey: "instagram:e2e-bovi-ws-stale",
+          reason: "photo",
+          text: "Просила фото пледа",
+          name: F.BOVI_WS_STALE_NAME,
+          channel: "instagram",
+          link: "https://ig.me/m/e2e_bovi_ws_stale",
           done: false,
         },
         {

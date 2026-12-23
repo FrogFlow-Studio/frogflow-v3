@@ -7,7 +7,7 @@ pages: /admin/consultant
 
 The AI consultant is a separate product: only consultant clients have it, and it is not part of the shop plans. A regular shop does not have this page.
 
-The AI consultant answers buyers' free-form questions in Telegram, Instagram Direct and WhatsApp, based on your profile, knowledge base and catalog. It hands complex cases to you in "Chat" and sends a request to Telegram. Where to find it: "Menu → Marketing → AI consultant". If you have a consultant workspace (a price-list consultant without sales), this page is called "Bot settings" and sits in the "Consultant" group.
+The AI consultant answers buyers' free-form questions in Telegram, Instagram Direct and WhatsApp, based on your profile, knowledge base and catalog. It hands complex cases to you in "Chat" and sends a request to Telegram. Where to find it: "Menu → Marketing → AI consultant". If you have a consultant workspace (a price-list consultant without sales), this page is called "Bot settings" and sits in the "Consultant" group. It is split into sections: "Work" (on/off, pause, hours, reminders), "Shop" (brands, site, boutique), "Persona" and "Instagram" (comments, stories).
 
 Only the shop admin or owner can save the consultant settings. If the page shows a yellow warning that the consultant isn't set up on the platform, it won't answer yet, but you can fill in the fields in advance.
 
@@ -77,13 +77,15 @@ Mark which product is shown in a story, reel or post: when a buyer replies to it
 3. Optionally add a "Note for the consultant".
 4. Click "Add tag". Up to 10 products can be linked to one post.
 
+In the consultant workspace the Overview lists posts buyers asked about that have no product tagged: how many people asked and the latest question. Press "Tag a product", find it in the price list and save.
+
 "Edit" and "Remove" are on each tag in the list. The block is available when the Instagram module is on.
 
 ## Replies to Instagram comments {#comment-reply}
 
 Available only in the consultant workspace and with Instagram connected. Only the shop admin or owner can change the "Reply to comments with the price" switch.
 
-On — the bot replies once in Direct to a comment under a post: it finds the product from the comment and the post caption and quotes the price from the price list. If it can't find the product or price with confidence, it writes "Hello! I'll help with the price, just write here what you're interested in." It never posts anything publicly under the comment. If your [Comment-to-DM rule](/admin/help?a=instagram) fires on the comment, the rule replies: Instagram allows only one private message per comment.
+On — the bot replies once in Direct to a comment under a post: it finds the product from the comment and the post caption and quotes the price from the price list. If it can't find the product or price with confidence, it writes "Hello! I'll help with the price, just write here what you're interested in." It never posts anything publicly under the comment. It skips comments addressed to another person. If your [Comment-to-DM rule](/admin/help?a=instagram) fires on the comment, the rule replies: Instagram allows only one private message per comment.
 
 Off — the consultant doesn't reply to comments.
 

@@ -18,6 +18,9 @@ import {
   type JournalRow,
 } from "@/core/consultant/journal";
 import { zonedDayToUtc } from "@/core/export/csv";
+import { LATE_AFTER_MS, splitQueue } from "@/core/consultant/queue";
+import { remindersOn, TASK_REMINDERS_KEY } from "@/core/consultant/task-reminders";
+import { listUnknownStories } from "@/core/consultant/unknown-stories";
 import { consultantTasks, requirePricelist } from "./pricelist.server";
 
 /**
@@ -31,8 +34,8 @@ const ENABLED_KEY = "consultant_enabled";
 const DAILY_KEY = "consultant_daily";
 const LAST_ERROR_KEY = "consultant_last_error";
 
-/** Сколько открытых задач видно на «Обзоре» (все — на странице «Задачи»). */
-export const OVERVIEW_TASKS = 3;
+/** Сколько ждущих покупателей видно на «Обзоре» (все — на странице «Задачи»). */
+export const OVERVIEW_TASKS = 5;
 
 export async function consultantOverview(
   ctx: TenantContext,
@@ -42,7 +45,7 @@ export async function consultantOverview(
   requirePricelist(ctx);
   const days = lastLocalDays(now, ctx.timezone, 7);
   const since = zonedDayToUtc(days[0]!, ctx.timezone);
-  const [rows, s, snap, rate, sheet, articles, tasks] = await Promise.all([
+  const [rows, s, snap, rate, sheet, articles, tasks, stories] = await Promise.all([
     pageAll(
       (from, to) =>
         ctx.db
@@ -54,13 +57,17 @@ export async function consultantOverview(
           .range(from, to),
       "журнал ответов консультанта",
     ),
-    getSettingsStrict(ctx, [ENABLED_KEY, DAILY_KEY, LAST_ERROR_KEY]),
+    getSettingsStrict(ctx, [ENABLED_KEY, DAILY_KEY, LAST_ERROR_KEY, TASK_REMINDERS_KEY]),
     loadPricelist(ctx),
     // Сбой чтения курса — ошибка «Обзора», а не ложное «курса нет».
     getStoredRateStrict(ctx),
     loadSheetLink(ctx),
     loadKnowledge(ctx),
     opts.contacts ? consultantTasks(ctx) : Promise.resolve(null),
+    // Слова покупателей — как и задачи, не ниже менеджера.
+    opts.contacts && ctx.tenant.modules.instagram
+      ? listUnknownStories(ctx, now)
+      : Promise.resolve([]),
   ]);
   const week = dayStats(rows, ctx.timezone, days);
   const weekSum = weekTotal(rows, ctx.timezone, days);
@@ -71,19 +78,47 @@ export async function consultantOverview(
   const sheetOk = sheet?.status?.lastOkAt ?? null;
   const fileAt = snap.meta?.importedAt ?? null;
   const pricelistAt = [sheetOk, fileAt].filter(Boolean).sort().at(-1) ?? null;
-  const open = tasks ? tasks.tasks.filter((t) => !t.done) : [];
+  const queue = splitQueue(tasks?.tasks ?? [], now);
+  const longest = queue.waiting.reduce<(typeof queue.waiting)[number] | null>(
+    (a, b) => (!a || b.at < a.at ? b : a),
+    null,
+  );
+  const lateWaiting = queue.waiting.some((t) => now.getTime() - Date.parse(t.at) >= LATE_AFTER_MS);
   return {
+    /** Время сервера: «ждёт 12 мин» считается от него, а не от часов браузера. */
+    now: now.toISOString(),
     enabled,
     today: week.at(-1)!,
     week,
     weekTotal: weekSum,
     spend: { usd: daily.usd, limitUsd },
-    tasks: tasks ? { open: tasks.open, top: open.slice(0, OVERVIEW_TASKS) } : null,
+    tasks: tasks
+      ? {
+          open: tasks.open,
+          waiting: queue.waiting.length,
+          stale: queue.stale.length,
+          longest: longest && {
+            at: longest.at,
+            name: longest.name ?? longest.contact ?? longest.userKey,
+          },
+          top: queue.waiting.slice(0, OVERVIEW_TASKS),
+        }
+      : null,
+    /** Публикации без отметки товара: кто спрашивал — числом, без имён. */
+    unknownStories: stories.map((x) => ({
+      id: x.id,
+      url: x.url,
+      people: x.people.length,
+      text: x.lastText,
+      at: x.lastAt,
+    })),
     pricelist: { count: snap.products.length, at: pricelistAt },
     rate: rate ? { rate: rate.rate, updatedAt: rate.updatedAt, fresh: isRateFresh(rate) } : null,
     alerts: workspaceAlerts(
       {
         enabled,
+        paused: ctx.tenant.status !== "active",
+        remindersOff: lateWaiting && !remindersOn(s[TASK_REMINDERS_KEY]),
         pricelistCount: snap.products.length,
         pricelistAt,
         sheetFailing: Boolean(sheet?.status && !sheet.status.ok),

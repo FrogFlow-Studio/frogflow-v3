@@ -5,7 +5,7 @@ group: guide
 order: 290
 pages: /admin/tasks
 
-Buyers the AI consultant handed over to you: they want to buy, ask about wholesale, complain, ask for a human or a photo, or asked a question the consultant has no answer to. Where to find it: "Menu → Consultant → Tasks" (in the consultant workspace, for managers and above). The number next to the menu item is how many tasks are open.
+Buyers the AI consultant handed over to you: they want to buy, ask about wholesale, complain, ask for a human or a photo, or asked a question the consultant has no answer to. Where to find it: "Menu → Consultant → Tasks" (in the consultant workspace, for managers and above). The number next to the menu item is how many buyers are waiting for a reply, not counting the old ones.
 
 ## How a task closes {#closing}
 
@@ -13,7 +13,13 @@ A task closes by itself when you reply to the buyer: in the panel "Dialogues", r
 
 Handoff reasons: "Ready to buy", "Wholesale", "Complaint or return", "Asks for a human", "Asks for a photo or video", "Unanswered question", "Handed to a manager".
 
-Telegram reminders about unhandled tasks are turned on in the [Consultant price list](/admin/help?a=pricelist), with the "Remind me about open tasks in Telegram" checkbox.
+Telegram reminders about unhandled tasks are turned on in "Bot settings", the "Work" section, with the "Remind me about open tasks in Telegram" checkbox.
+
+## Order and old tasks {#queue}
+
+On the left of each task is how long the buyer has been waiting. Purchases, wholesale and complaints come first, longest wait on top; more than two hours is shown in red. The buyer's phone number is a call link.
+
+Tasks older than three days sit below. "Close old ones" closes all of them at once, in every channel: they stay under "Done", and any of them can be reopened.
 
 ## Open and done, channel {#filter}
 

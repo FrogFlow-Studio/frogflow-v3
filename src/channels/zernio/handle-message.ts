@@ -9,6 +9,7 @@ import {
 import { COPY, escapeHtml } from "@/channels/telegram/copy";
 import { notifyAdminsHtml } from "@/channels/telegram/notify";
 import { liveTransport, type ZernioTransport } from "./api.server";
+import { mergeMissed, missedSince, missedTurns } from "./catch-up";
 import { findManagerMessage } from "./manager-guard";
 import { pauseHours, pauseNoticeRu } from "@/core/consultant/pause";
 import { serverFailure } from "@/lib/server-failure";
@@ -81,6 +82,7 @@ type ConsultantMemory = {
   recent?: Array<{ role: string; text: string }>;
   last_reply_at?: string;
   resumed_at?: string;
+  reset_at?: string;
   relayed?: string[];
 };
 
@@ -671,6 +673,18 @@ export async function handleZernioMessage(
     await recordSilentRun(ctx, customer, m, text, "manager");
     return processed("менеджер отвечает из приложения — консультант на паузе");
   }
+
+  // Пока бот молчал (пауза, менеджер), покупатель и менеджер переписывались: их
+  // реплики — в историю, иначе бот заново спросит адрес (BOVI 20.12).
+  const missed = missedTurns(tail, {
+    since: missedSince(lastBotReplyAt, memory.reset_at),
+    ourReplies: guard.ourReplies,
+    sentAt: m.sentAt ?? payload.timestamp ?? null,
+  });
+  if (missed.length)
+    customer = await consultant.rememberMissed(ctx, customer, (recent) =>
+      mergeMissed(recent, missed, consultant.HISTORY_TURNS),
+    );
 
   // Консультант видит фото покупателя (BOVI и витрины каталога): ссылки на снимки,
   // кроме самой публикации и гифок-реакций; подпись «[вложение: …]» ему не нужна.
@@ -1552,7 +1566,13 @@ async function directTicket(
 /** Фото покупателя в сообщении: не публикация (сторис, рилс) и не гифка из стикеров (v1 incomingImageUrls). */
 export function customerImageUrls(m: ReturnType<typeof parseZernioMessage>): string[] {
   return m.attachments
-    .filter((a) => a.type === "image" && a.url !== m.storyMediaUrl && !/giphy\.com/i.test(a.url))
+    .filter(
+      (a) =>
+        // Пересланный пост (share) приходит картинкой на CDN Meta — её и показываем модели.
+        (a.type === "image" || (a.type === "share" && !/instagram\.com\//i.test(a.url))) &&
+        a.url !== m.storyMediaUrl &&
+        !/giphy\.com/i.test(a.url),
+    )
     .map((a) => a.url)
     .slice(0, 3);
 }

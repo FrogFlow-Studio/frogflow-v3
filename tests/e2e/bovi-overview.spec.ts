@@ -27,6 +27,10 @@ test("консультант без продаж: «Обзор» без карт
     0,
   );
   // В таблице по дням — расход ИИ.
+  await page
+    .getByTestId("ws-overview")
+    .getByRole("button", { name: "Таблица", exact: true })
+    .click();
   await expect(page.getByTestId("ws-week").getByText("Расход ИИ", { exact: true })).toBeVisible();
   // У консультанта в «Запуске» только Telegram и уведомления: оба сделаны — карточки нет.
   await expect(page.getByText(/^Запуск (магазина|консультанта)/)).toHaveCount(0);
@@ -73,10 +77,15 @@ test("консультант без продаж: в меню нет заказ�
   // Страницы рабочего места закреплены сверху, как «Заказы» у магазина: видны без раскрытия групп.
   for (const x of ["Задачи", "Прайс", "База знаний", "Настройки бота"])
     await expect(menu.getByRole("link", { name: x, exact: true }), x).toBeVisible();
-  await group("Продажи", ["Покупатели"], ["Заказы"]);
+  await group(
+    "Покупатели и каналы",
+    ["Покупатели", "Instagram"],
+    ["Заказы", "Поделиться", "Товары", "Категории"],
+  );
   // В «Каталоге» был только прайс — он сверху, пустой группы нет.
   await expect(menu.getByRole("group", { name: "Каталог", exact: true })).toHaveCount(0);
-  await group("Маркетинг", ["Instagram"], ["Поделиться", "Товары", "Категории"]);
+  for (const x of ["Продажи", "Маркетинг"])
+    await expect(menu.getByRole("group", { name: x, exact: true }), x).toHaveCount(0);
   await group("Настройки", ["Настройки"], ["Оплата и настройки", "Комиссия"]);
   await expect(menu.getByRole("group", { name: "Аналитика", exact: true })).toHaveCount(0);
 

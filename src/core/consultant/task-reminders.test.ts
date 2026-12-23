@@ -180,7 +180,7 @@ describe("утренний список", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.kind).toBe("digest");
     expect(sent[0]!.html).toContain("Не разобрано задач консультанта: 2");
-    // Давние первыми.
+    // Причина одна — первым тот, кто ждёт дольше.
     expect(sent[0]!.html.indexOf("Покупатель b")).toBeLessThan(
       sent[0]!.html.indexOf("Покупатель a"),
     );
@@ -196,6 +196,19 @@ describe("утренний список", () => {
     // Задача «a» открыта 23 ч — без утреннего списка напомнили бы в полдень.
     expect(await sendTaskReminders(ctx, "ru", notify, NOON)).toEqual({ sent: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  it("вчерашняя покупка — раньше давних (старше трёх суток)", async () => {
+    const { ctx } = ctxOf([
+      ...Array.from({ length: 20 }, (_, i) => task(`old${i}`, "2026-09-01T08:00:00.000Z")),
+      task("fresh", "2026-10-09T08:00:00.000Z"),
+    ]);
+    const { sent, notify } = recorder();
+    await sendMorningTaskList(ctx, "ru", notify, MORNING);
+    expect(sent[0]!.html.indexOf("Покупатель fresh")).toBeGreaterThan(0);
+    expect(sent[0]!.html.indexOf("Покупатель fresh")).toBeLessThan(
+      sent[0]!.html.indexOf("Покупатель old"),
+    );
   });
 
   it("два крона в 9:00 — один список", async () => {

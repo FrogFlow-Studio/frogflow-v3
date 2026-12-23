@@ -80,6 +80,15 @@ export async function runPricelistTurn(
       void recordMediaDemand(ctx, item.product, args.contact, args.text).catch(() => {});
     }
   }
+  if (decision.unknownStory && !args.dryRun) {
+    const { recordUnknownStory } = await import("../unknown-stories");
+    await recordUnknownStory(ctx, {
+      ...decision.unknownStory,
+      who: args.contact ?? "",
+      text: args.text,
+      at: args.now ?? new Date(),
+    });
+  }
   const r = data.rate;
   // Рубли просят, а курса нет — продавцу раз в сутки (условная отметка).
   if (decision.rateMissing) {

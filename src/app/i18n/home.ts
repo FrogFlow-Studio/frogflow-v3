@@ -1,5 +1,5 @@
 /**
- * Словарь новой главной `/` (Enveriq): русский — источник, kk/en/uz — полные
+ * Словарь новой главной `/`: русский — источник, kk/en/uz — полные
  * переводы, каждый ключ обязателен. Общие с нишами и статьями строки (тарифы,
  * три шага, переписка в демо, чек Kaspi) остаются в `./landing`, здесь —
  * только то, что есть лишь на главной. Имя продукта — из `landing/brand.ts`
@@ -79,9 +79,6 @@ const ru = {
   "faq.confirm.q": "Бот сам подтверждает оплату?",
   "faq.confirm.a":
     "С договором Робокассы или Продамуса — да: касса сообщает об оплате, и товар уходит сам. При переводе на Kaspi бот проверяет чек, а поступление денег подтверждаете вы одной кнопкой: в ваш банк бот не заходит.",
-  "faq.rename.q": "{brand} и FrogFlow — это одно и то же?",
-  "faq.rename.a":
-    "Да. {brand} — новое имя платформы FrogFlow, продукт студии FrogFlow Studio. Боты, магазины, цены и вход в панель остаются прежними.",
   "final.title": "Запустите продажи в мессенджерах на этой неделе",
   "final.text":
     "Создайте кабинет за 5 минут, добавьте товары и отправьте покупателям ссылку на бота. Первые {days} дней бесплатно.",
@@ -89,7 +86,6 @@ const ru = {
   "final.cta": "Открыть магазин",
   "final.login": "У меня уже есть магазин",
   "footer.tagline": "Продажи, оплата и ИИ-консультант в мессенджерах",
-  "footer.formerly": "Раньше — FrogFlow",
   "footer.login": "Вход для продавца",
   "works.label": "Работает с",
   "stats.langs": "языка у бота: русский, казахский, английский, узбекский",
@@ -215,9 +211,6 @@ const kk: Dict = {
   "faq.confirm.q": "Бот төлемді өзі растай ма?",
   "faq.confirm.a":
     "Робокасса немесе Продамус келісімшартымен — иә: касса төлем туралы хабарлайды, тауар өзі кетеді. Kaspi-ге аударғанда бот чекті тексереді, ал ақшаның түскенін сіз бір батырмамен растайсыз: бот банкіңізге кірмейді.",
-  "faq.rename.q": "{brand} және FrogFlow — бір нәрсе ме?",
-  "faq.rename.a":
-    "Иә. {brand} — FrogFlow платформасының жаңа атауы, FrogFlow Studio студиясының өнімі. Боттар, дүкендер, бағалар және панельге кіру бұрынғыдай қалады.",
   "final.title": "Мессенджерлердегі сатуды осы аптада іске қосыңыз",
   "final.text":
     "5 минутта кабинет ашып, тауарларды қосыңыз және сатып алушыларға бот сілтемесін жіберіңіз. Алғашқы {days} күн тегін.",
@@ -225,7 +218,6 @@ const kk: Dict = {
   "final.cta": "Дүкен ашу",
   "final.login": "Менің дүкенім бар",
   "footer.tagline": "Мессенджерлердегі сауда, төлем және ЖИ-кеңесші",
-  "footer.formerly": "Бұрынғы атауы — FrogFlow",
   "footer.login": "Сатушыға кіру",
   "works.label": "Жұмыс істейді",
   "stats.langs": "тілде сөйлейді бот: орыс, қазақ, ағылшын, өзбек",
@@ -346,9 +338,6 @@ const en: Dict = {
   "faq.confirm.q": "Does the bot confirm payments by itself?",
   "faq.confirm.a":
     "With a Robokassa or Prodamus contract, yes: the provider reports the payment and the product goes out automatically. With Kaspi transfers the bot checks the receipt, and you confirm the money arrived with one button: the bot never logs into your bank.",
-  "faq.rename.q": "Are {brand} and FrogFlow the same?",
-  "faq.rename.a":
-    "Yes. {brand} is the new name of the FrogFlow platform, a product of FrogFlow Studio. Bots, shops, prices and panel login stay the same.",
   "final.title": "Launch sales in messengers this week",
   "final.text":
     "Create your account in 5 minutes, add products and send customers the link to your bot. The first {days} days are free.",
@@ -356,7 +345,6 @@ const en: Dict = {
   "final.cta": "Open a shop",
   "final.login": "I already have a shop",
   "footer.tagline": "Sales, payments and an AI consultant in messengers",
-  "footer.formerly": "Formerly FrogFlow",
   "footer.login": "Seller login",
   "works.label": "Works with",
   "stats.langs": "bot languages: Russian, Kazakh, English, Uzbek",
@@ -479,9 +467,6 @@ const uz: Dict = {
   "faq.confirm.q": "Bot to‘lovni o‘zi tasdiqlaydimi?",
   "faq.confirm.a":
     "Robokassa yoki Prodamus shartnomasi bilan — ha: kassa to‘lov haqida xabar beradi va mahsulot o‘zi ketadi. Kaspi o‘tkazmasida bot chekni tekshiradi, pul tushganini esa siz bitta tugma bilan tasdiqlaysiz: bot bankingizga kirmaydi.",
-  "faq.rename.q": "{brand} va FrogFlow — bir narsami?",
-  "faq.rename.a":
-    "Ha. {brand} — FrogFlow platformasining yangi nomi, FrogFlow Studio mahsuloti. Botlar, do‘konlar, narxlar va panelga kirish avvalgidek qoladi.",
   "final.title": "Messenjerlarda savdoni shu haftada boshlang",
   "final.text":
     "5 daqiqada kabinet oching, mahsulotlarni qo‘shing va xaridorlarga bot havolasini yuboring. Birinchi {days} kun bepul.",
@@ -489,7 +474,6 @@ const uz: Dict = {
   "final.cta": "Do‘kon ochish",
   "final.login": "Menda do‘kon bor",
   "footer.tagline": "Messenjerlarda savdo, to‘lov va AI-maslahatchi",
-  "footer.formerly": "Avvalgi nomi — FrogFlow",
   "footer.login": "Sotuvchi uchun kirish",
   "works.label": "Ishlaydi",
   "stats.langs": "tilda gaplashadi bot: rus, qozoq, ingliz, o‘zbek",
