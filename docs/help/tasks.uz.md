@@ -5,7 +5,7 @@ group: guide
 order: 290
 pages: /admin/tasks
 
-SI-maslahatchi sizga uzatgan xaridorlar: sotib olmoqchi, ulgurji haqida so‘rayapti, shikoyat qilyapti, odam yoki rasm so‘rayapti, maslahatchida javobi yo‘q savol berdi. Qayerda topish mumkin: «Menyu → Maslahatchi → Vazifalar» (maslahatchi ish joyida, menejer va undan yuqorilar uchun). Menyu bandi yonidagi raqam — nechta vazifa ochiq.
+SI-maslahatchi sizga uzatgan xaridorlar: sotib olmoqchi, ulgurji haqida so‘rayapti, shikoyat qilyapti, odam yoki rasm so‘rayapti, maslahatchida javobi yo‘q savol berdi. Qayerda topish mumkin: «Menyu → Maslahatchi → Vazifalar» (maslahatchi ish joyida, menejer va undan yuqorilar uchun). Menyu bandi yonidagi raqam — eskilarini hisoblamaganda, nechta xaridor javob kutmoqda.
 
 ## Vazifa qanday yopiladi {#closing}
 
@@ -13,7 +13,13 @@ Xaridorga javob berganingizda vazifa o‘zi yopiladi: panel «Suhbatlar»ida, to
 
 Uzatish sabablari: «Sotib olishga tayyor», «Ulgurji», «Shikoyat yoki qaytarish», «Odamni so‘raydi», «Rasm yoki video so‘raydi», «Javobsiz savol», «Menejerga berildi».
 
-Ko‘rilmagan vazifalar haqida Telegram’dagi eslatmalar [Maslahatchi narxnomasi](/admin/help?a=pricelist)da yoqiladi, «Ko‘rilmagan vazifalar haqida Telegram’da eslatish» belgisi.
+Ko‘rilmagan vazifalar haqida Telegram’dagi eslatmalar «Bot sozlamalari»ning «Ish» bo‘limida yoqiladi, «Ko‘rilmagan vazifalar haqida Telegram’da eslatish» belgisi.
+
+## Tartib va eski vazifalar {#queue}
+
+Har bir vazifaning chap tomonida xaridor qancha kutgani turadi. Avval xarid, ulgurji va shikoyat, ular ichida uzoqroq kutganlar; ikki soatdan oshsa — qizil. Xaridor telefoni — qo‘ng‘iroq qilish havolasi.
+
+Uch kundan eski vazifalar pastda turadi. «Eskilarini yopish» hammasini birdaniga, barcha kanallarda yopadi: ular «Bajarilgan» bo‘limida qoladi, istalganini ishga qaytarish mumkin.
 
 ## Ochiq va bajarilgan, kanal {#filter}
 

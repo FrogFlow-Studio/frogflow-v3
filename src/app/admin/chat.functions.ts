@@ -394,7 +394,7 @@ export const chatResumeBotFn = createServerFn({ method: "POST" })
     const ctx = await chatModule("manager");
     const { getCustomerByTelegramId } = await import("@/core/customers/customers");
     const c = await getCustomerByTelegramId(ctx, data.telegramId);
-    if (c) await (await import("@/core/consultant/engine.server")).resumeConsultant(ctx, c);
+    if (c) await (await import("@/core/consultant/engine.server")).returnToConsultant(ctx, c);
     return { ok: true };
   });
 
@@ -410,7 +410,7 @@ export const chatConnectFn = createServerFn({ method: "POST" })
       // Вернули боту — консультант снова отвечает этому покупателю.
       const { getCustomerByTelegramId } = await import("@/core/customers/customers");
       const c = await getCustomerByTelegramId(ctx, data.telegramId);
-      if (c) await (await import("@/core/consultant/engine.server")).resumeConsultant(ctx, c);
+      if (c) await (await import("@/core/consultant/engine.server")).returnToConsultant(ctx, c);
     }
     return { ok: true };
   });

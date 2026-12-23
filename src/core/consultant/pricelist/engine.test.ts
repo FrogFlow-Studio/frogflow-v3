@@ -824,7 +824,7 @@ describe("консультант по прайсу", () => {
     const text = lastMessage(0);
     expect(text).not.toContain("Спросите, что из неё понравилось");
     expect(text).toContain("не спрашивайте «что из публикации»");
-    expect(text).toContain("попросите прислать фото (скрин) или название товара");
+    expect(text).toContain("спросите одним вопросом, что на ней");
     expect(text).toMatch(/Uchino полотенце банное, 50x100 — 9\s000 ₸/);
   });
 
@@ -866,7 +866,7 @@ describe("консультант по прайсу", () => {
       { storyProductIds: [], storyMediaUrl: "https://www.instagram.com/reel/Dcaih_PMAZ2/" },
     );
     const text = lastMessage(0);
-    expect(text).toContain("попросите прислать фото (скрин) или название товара.");
+    expect(text).toContain("спросите одним вопросом, что на ней");
     expect(text).not.toContain("хиты магазина");
   });
 
@@ -1262,5 +1262,49 @@ describe("надёжность ответа по прайсу (BOVI 07.10)", () 
     expect(turn.reply).toBe(
       "Rahmat. Savolingizni menejerga yuboraman, u tez orada siz bilan bog‘lanadi.",
     );
+  });
+});
+
+describe("срез BOVI 16–23.12: публикации и вложения", () => {
+  const lastText = () => {
+    const c = requests.at(-1)!.messages.at(-1)!.content;
+    return typeof c === "string" ? c : JSON.stringify(c);
+  };
+
+  it("второе невидимое вложение подряд — менеджеру, а не восьмая просьба прислать скрин", async () => {
+    responses = [reply([{ type: "text", text: "Не вижу вложение, напишите название." }])];
+    const first = await decide("[вложение без ссылки]");
+    expect(lastText()).not.toContain("handoff_to_manager");
+    expect(first.d.statePatch.unseen_media).toBe(1);
+
+    responses = [reply([{ type: "text", text: "Передаю менеджеру, она посмотрит." }])];
+    const second = await decide("[вложение без ссылки]", { unseen_media: 1 });
+    expect(lastText()).toContain("handoff_to_manager");
+    expect(second.d.statePatch.unseen_media).toBe(2);
+
+    // Покупатель написал словами — счёт начинается заново.
+    responses = [reply([{ type: "text", text: "Есть Uchino." }])];
+    const words = await decide("Есть полотенца?", { unseen_media: 2 });
+    expect(words.d.statePatch).toHaveProperty("unseen_media", undefined);
+  });
+
+  it("сторис без отметки: консультант ищет названный вид товара, а магазин узнаёт, какую сторис отметить", async () => {
+    responses = [reply([{ type: "text", text: "Кружки есть от 9 000 ₸." }])];
+    const { d } = await decide(
+      "Сколько стоят кружки?",
+      {},
+      { storyId: "18063351545563344", storyMediaUrl: "https://cdn.test/story.mp4" },
+    );
+    expect(lastText()).toContain("назвал вид товара");
+    expect(d.unknownStory).toEqual({
+      id: "18063351545563344",
+      url: "https://cdn.test/story.mp4",
+    });
+  });
+
+  it("сторис с отметкой неизвестной не считается", async () => {
+    responses = [reply([{ type: "text", text: "50x100 — 9 000 ₸." }])];
+    const { d } = await decide("Цена?", {}, { storyId: "s1", storyProductIds: ["T1"] });
+    expect(d.unknownStory).toBeUndefined();
   });
 });

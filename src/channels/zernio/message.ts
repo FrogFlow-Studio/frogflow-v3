@@ -329,12 +329,17 @@ export function parseZernioMessage(payload: ZernioWebhookMessagePayload): Parsed
       const url = str(a?.url) || str(p.url);
       const published = PUBLICATION_URL.test(url);
       const reelId =
-        str(p.reel_video_id) || str(p.reelVideoId) || str(p.reel_id) || str(p.story_id);
+        str(p.reel_video_id) ||
+        str(p.reelVideoId) ||
+        str(p.reel_id) ||
+        str(p.story_id) ||
+        str(p.ig_post_media_id);
       if (!published && !reelId) continue;
       if (type && !["video", "image", "reel", "share", "ig_reel"].includes(type) && !published)
         continue;
       storyId ??= url.match(SHORTCODE)?.[1] ?? (reelId || null);
-      if (published) storyMediaUrl ??= url;
+      // Пересланный пост: url — его картинка на CDN Meta, адреса публикации нет.
+      if (published || p.ig_post_media_id) storyMediaUrl ??= url || null;
       storyCaption ??= str(p.title).trim() || str(p.caption).trim() || null;
       if (storyId && storyMediaUrl) break;
     }

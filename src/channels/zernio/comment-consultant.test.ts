@@ -155,6 +155,38 @@ describe("консультант отвечает на комментарий о
     expect(db.tables.bot_users?.[0]?.state ?? {}).not.toHaveProperty("consultant.recent");
   });
 
+  it("BOVI 11–14.12: магазин на паузе — в Direct не зовём, модель не тратим", async () => {
+    // 86 приглашений ушли, а Direct молчал: 92 человека без ответа.
+    for (const status of ["paused", "suspended"]) {
+      const { ctx, db, api, replies } = setup();
+      (ctx.tenant as { status: string }).status = status;
+      const calls: string[] = [];
+      const r = await replyToCommentByConsultant(ctx, payload("Цена?"), {
+        api,
+        answer: answerWith({ reply: PRICE_REPLY }, calls),
+      });
+      expect(r.note).toContain("на паузе");
+      expect([replies, calls, logs(db)]).toEqual([[], [], []]);
+    }
+  });
+
+  it("BOVI: «Где находится ваш магазин?» — уходит адрес, а не приглашение спросить цену", async () => {
+    const { ctx, db, api, replies } = setup();
+    const calls: string[] = [];
+    await replyToCommentByConsultant(ctx, payload("Где находится ваш магазин?"), {
+      api,
+      answer: answerWith(
+        { reply: "БЕЗ ЦЕНЫ: Здравствуйте. Бутик в Алматы, Сатпаева 3, с 10:00 до 22:00." },
+        calls,
+      ),
+    });
+    expect(calls[0]).toContain("БЕЗ ЦЕНЫ");
+    expect(replies.map((x) => x.message)).toEqual([
+      "Здравствуйте. Бутик в Алматы, Сатпаева 3, с 10:00 до 22:00.",
+    ]);
+    expect(logs(db)[0]!.payload).toMatchObject({ kind: "info" });
+  });
+
   it("цены в ответе нет — дежурное приглашение, а не догадка", async () => {
     const { ctx, db, api, replies } = setup();
     await replyToCommentByConsultant(ctx, payload("Можно инфо"), {

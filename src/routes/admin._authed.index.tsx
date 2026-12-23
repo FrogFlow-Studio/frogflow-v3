@@ -33,7 +33,7 @@ import { GrowthCard } from "@/app/admin/growth-card";
 import { AiBalanceCard } from "@/app/admin/ai-balance-card";
 import { buildAdminNav, consultantWorkspace } from "@/app/admin/nav-model";
 import { consultantOverviewFn } from "@/app/admin/workspace.functions";
-import { WorkspaceOverview } from "@/app/admin/workspace-ui";
+import { overviewHeadline, WorkspaceAside, WorkspaceOverview } from "@/app/admin/workspace-ui";
 import { roleAllows } from "@/core/auth/roles";
 import { sellerTodosFn } from "@/app/admin/todos.functions";
 import { SellerTodos, type SellerTodosData } from "@/app/admin/seller-todos-card";
@@ -206,11 +206,17 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
     await removeStarterFn();
     await router.invalidate();
   });
+  const ws = d.workspace && !("failed" in d.workspace) ? d.workspace : null;
+  // У консультанта заголовок — сама новость: сколько покупателей ждут ответа.
+  const headline = ws && overviewHeadline(t, ws);
   return (
     <>
       <PageTitle
-        title={t("overview.title")}
-        subtitle={`${t(verticalTitleKey(shop.vertical))}${shop.telegram ? ` · @${shop.telegram}` : ""}`}
+        title={headline?.title ?? t("overview.title")}
+        subtitle={
+          headline?.subtitle ??
+          `${t(verticalTitleKey(shop.vertical))}${shop.telegram ? ` · @${shop.telegram}` : ""}`
+        }
       />
       <div className="grid lg:grid-cols-[2fr_1fr] lg:gap-x-4 lg:[&:has(>aside:empty)]:grid-cols-1 [&>*]:min-w-0">
         <div className="lg:col-start-1">
@@ -219,9 +225,9 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
               <ErrorBox error={d.workspace.failed} />
             </div>
           )}
-          {d.workspace && !("failed" in d.workspace) && (
+          {ws && (
             <WorkspaceOverview
-              data={d.workspace}
+              data={ws}
               t={t}
               loc={loc}
               chatOn={Boolean(shop.modules.manager_chat)}
@@ -259,6 +265,15 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
         </div>
         {/* Узкая колонка (Ж2): на телефоне идёт сразу после «Сегодня». */}
         <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {ws && (
+            <WorkspaceAside
+              data={ws}
+              t={t}
+              loc={loc}
+              canEdit={roleAllows(shop.role, "manager")}
+              modulesLink={roleAllows(shop.role, "admin")}
+            />
+          )}
           {shop.role !== "accountant" && d.setup.starter > 0 && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-line p-3 text-sm">
               <span className="min-w-0 flex-1">{t("overview.starter.banner")}</span>

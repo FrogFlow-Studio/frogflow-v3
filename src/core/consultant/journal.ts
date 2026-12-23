@@ -206,6 +206,8 @@ export function weekTotal(rows: StatRow[], timeZone: string, days: string[]): Da
 
 /** Что проверить на «Обзоре» консультанта. Куда вести — путь страницы панели. */
 export type WorkspaceAlert =
+  | { key: "paused"; to: "/admin/support" }
+  | { key: "remindersOff"; to: "/admin/consultant" }
   | { key: "disabled"; to: "/admin/consultant" }
   | { key: "pricelistNone"; to: "/admin/pricelist" }
   | { key: "pricelistStale"; days: number; to: "/admin/pricelist" }
@@ -228,6 +230,10 @@ export const MODEL_ERROR_FRESH_MS = 24 * 3_600_000;
 export function workspaceAlerts(
   s: {
     enabled: boolean;
+    /** Магазин на паузе у оператора: бот молчит, даже если консультант включён. */
+    paused: boolean;
+    /** Кто-то ждёт больше двух часов, а напоминания в Telegram выключены. */
+    remindersOff: boolean;
     pricelistCount: number;
     /** Когда прайс обновился последний раз (загрузка файла или удачное чтение таблицы). */
     pricelistAt: string | null;
@@ -242,7 +248,9 @@ export function workspaceAlerts(
   now = Date.now(),
 ): WorkspaceAlert[] {
   const out: WorkspaceAlert[] = [];
+  if (s.paused) out.push({ key: "paused", to: "/admin/support" });
   if (!s.enabled) out.push({ key: "disabled", to: "/admin/consultant" });
+  if (s.remindersOff) out.push({ key: "remindersOff", to: "/admin/consultant" });
   if (s.pricelistCount === 0) out.push({ key: "pricelistNone", to: "/admin/pricelist" });
   else if (s.pricelistAt) {
     const days = Math.floor((now - Date.parse(s.pricelistAt)) / 86_400_000);

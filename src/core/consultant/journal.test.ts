@@ -137,6 +137,8 @@ describe("журнал ответов консультанта", () => {
 describe("предупреждения «Обзора» консультанта", () => {
   const base = {
     enabled: true,
+    paused: false,
+    remindersOff: false,
     pricelistCount: 10,
     pricelistAt: "2026-10-07T00:00:00Z",
     sheetFailing: false,
@@ -174,6 +176,10 @@ describe("предупреждения «Обзора» консультанта
     ]);
     expect(keys[0]).toMatchObject({ days: 17 });
     expect(keys[3]).toMatchObject({ error: "Anthropic 529" });
+  });
+  it("пауза магазина — первой: бот молчит, хотя консультант включён", () => {
+    const keys = workspaceAlerts({ ...base, paused: true, remindersOff: true }, now);
+    expect(keys.map((a) => a.key)).toEqual(["paused", "remindersOff"]);
   });
   it("старая ошибка модели и исчерпанный предел", () => {
     const keys = workspaceAlerts(

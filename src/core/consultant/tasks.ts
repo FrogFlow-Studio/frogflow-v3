@@ -4,6 +4,7 @@ import { pricelistMode } from "@/core/consultant/pricelist/mode";
 import { updateSettingStamped } from "@/core/settings/settings";
 import { serverFailure } from "@/lib/server-failure";
 import { sha256Hex } from "@/lib/hash";
+import { isStale } from "./queue";
 
 /**
  * Задачи консультанта (перенос v1 src/lib/consultant/tasks.ts): каждая
@@ -278,6 +279,32 @@ export async function clearTasks(
   });
   if (res === "failed") throw serverFailure("задачи консультанта: список не очистился");
   return { removed };
+}
+
+/**
+ * Закрыть давние открытые (queue.ts, старше трёх суток): список остаётся
+ * историей, любую можно вернуть в работу. Отбор — внутри условной записи.
+ */
+export async function closeStaleTasks(
+  ctx: TenantContext,
+  now = new Date(),
+): Promise<{ closed: number }> {
+  let closed = 0;
+  const res = await updateSettingStamped(ctx, TASKS_KEY, (raw) => {
+    const list = parseTasks(raw);
+    const old = new Set(list.filter((t) => !t.done && isStale(t, now)).map((t) => t.id));
+    closed = old.size;
+    if (!closed) return null;
+    return JSON.stringify(
+      list.map((t) =>
+        old.has(t.id)
+          ? { ...t, done: true, doneAt: now.toISOString(), doneVia: "manual" as const }
+          : t,
+      ),
+    );
+  });
+  if (res === "failed") throw serverFailure("задачи консультанта: давние не закрылись");
+  return { closed };
 }
 
 /**
