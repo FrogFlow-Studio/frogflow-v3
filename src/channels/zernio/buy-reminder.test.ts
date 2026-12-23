@@ -55,6 +55,7 @@ function ctxOf(features: string | null = '{"buy_reminder":true}'): TenantContext
       id: `b1-${Math.random()}`,
       settings: settingsFromJson({}),
       modules: { wa_shop: true },
+      vertical: "consultant_universal",
     },
     db,
     timezone: "Asia/Almaty",
@@ -128,6 +129,15 @@ describe("напоминание с кнопкой «Купить»", () => {
     const { t, send } = transport();
     const ctx = ctxOf('{"buy_reminder":true,"buy_button":false}');
     expect(await sendBuyReminders(ctx, now, t)).toMatchObject({ skipped: "off" });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("обычный магазин — не пишем: кнопку ставил консультант, а его у магазина больше нет", async () => {
+    const ctx = ctxOf();
+    Object.assign(ctx.tenant, { vertical: "digital" });
+    tables(ctx).app_settings!.push({ bot_id: "b1", key: "consultant_enabled", value: "true" });
+    const { t, send } = transport();
+    expect(await sendBuyReminders(ctx, now, t)).toMatchObject({ skipped: "consultant_off" });
     expect(send).not.toHaveBeenCalled();
   });
 

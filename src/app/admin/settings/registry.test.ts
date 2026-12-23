@@ -98,14 +98,24 @@ describe("поиск и «изменено недавно»", () => {
     expect(entryVisible(stripe, { role: "manager", modules: { stripe: true } })).toBe(false);
   });
 
+  it("раздел ИИ-консультанта — только у клиента-консультанта, магазину его нет", () => {
+    const e = SETTINGS_REGISTRY.find((x) => x.id === "consultant")!;
+    const at = (vertical?: string) =>
+      entryVisible(e, { role: "owner", modules: {}, ...(vertical ? { vertical } : {}) });
+    expect(at("consultant")).toBe(true);
+    expect(at("consultant_universal")).toBe(true);
+    expect(at("digital")).toBe(false);
+    expect(at("flowers")).toBe(false);
+  });
+
   it("консультант без продаж (BOVI): оплаты, доставки и заказа нет, его разделы и тариф на месте", () => {
     const all = Object.fromEntries(
       SETTINGS_REGISTRY.flatMap((e) => [e.module, ...(e.anyModule ?? [])]).map((m) => [m, true]),
     );
     const visible = (sells: boolean | undefined) =>
-      SETTINGS_REGISTRY.filter((e) => entryVisible(e, { role: "owner", modules: all, sells })).map(
-        (e) => e.id,
-      );
+      SETTINGS_REGISTRY.filter((e) =>
+        entryVisible(e, { role: "owner", modules: all, sells, vertical: "consultant" }),
+      ).map((e) => e.id);
     const bovi = visible(false);
     for (const gone of [
       "payment-methods",

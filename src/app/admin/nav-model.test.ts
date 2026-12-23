@@ -57,6 +57,21 @@ describe("меню админки", () => {
     expect(labels({ ...studio, role: "accountant" })).toEqual(["/admin/billing"]);
   });
 
+  it("ИИ-консультант — отдельный продукт: у магазина нет ни пункта меню, ни страницы, помощник есть", () => {
+    for (const vertical of ["digital", "courses", "confectionery", "flowers"]) {
+      const s = shop({ vertical, modules: { instagram: true, manager_chat: true } });
+      expect(labels(s), vertical).not.toContain("/admin/consultant");
+      expect(adminPageAvailable(s, "/admin/consultant"), vertical).toBe(false);
+      expect(adminPageAvailable(s, "/admin/consultant/"), vertical).toBe(false);
+      expect(buildAdminNav(s).assistant?.to, vertical).toBe("/admin/assistant");
+    }
+    for (const vertical of ["consultant", "consultant_universal"]) {
+      const s = shop({ vertical });
+      expect(labels(s), vertical).toContain("/admin/consultant");
+      expect(adminPageAvailable(s, "/admin/consultant"), vertical).toBe(true);
+    }
+  });
+
   it("модуль выключен — пункта нет, включён — есть", () => {
     expect(labels(shop())).not.toContain("/admin/warehouse");
     expect(labels(shop())).not.toContain("/admin/broadcasts#giveaways");

@@ -3,6 +3,8 @@ import type { SectionDict } from "../section";
 /** Ошибки и сообщения сервера для продавца (UserError и ответы действий): errors-admin. */
 export const ru = {
   // права и модули (app/auth/guards.server)
+  "err.admin.consultantSeparate":
+    "ИИ-консультант — отдельный продукт, в магазин он не входит. Напишите в поддержку, если он вам нужен.",
   "err.auth.ownerOnly": "Это может изменить только владелец магазина.",
   "err.auth.adminOnly": "Это может изменить только владелец или администратор магазина.",
   "err.auth.viewOnly": "У вашей роли нет прав на изменения — только просмотр.",
@@ -256,6 +258,8 @@ export const ru = {
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
+  "err.admin.consultantSeparate":
+    "ЖИ-кеңесші — жеке өнім, ол дүкенге кірмейді. Керек болса, қолдауға жазыңыз.",
   "err.auth.ownerOnly": "Мұны тек дүкен иесі өзгерте алады.",
   "err.auth.adminOnly": "Мұны тек дүкен иесі немесе әкімшісі өзгерте алады.",
   "err.auth.viewOnly": "Сіздің рөліңізге өзгерту құқығы берілмеген — тек қарау.",
@@ -507,6 +511,8 @@ export const kk: SectionDict<typeof ru> = {
 };
 
 export const en: SectionDict<typeof ru> = {
+  "err.admin.consultantSeparate":
+    "The AI consultant is a separate product and is not part of the shop. Write to support if you need it.",
   "err.auth.ownerOnly": "Only the shop owner can change this.",
   "err.auth.adminOnly": "Only the shop owner or administrator can change this.",
   "err.auth.viewOnly": "Your role cannot make changes — view only.",
@@ -761,6 +767,8 @@ export const en: SectionDict<typeof ru> = {
 };
 
 export const uz: SectionDict<typeof ru> = {
+  "err.admin.consultantSeparate":
+    "AI-maslahatchi — alohida mahsulot, u do‘konga kirmaydi. Kerak bo‘lsa, qo‘llab-quvvatlashga yozing.",
   "err.auth.ownerOnly": "Buni faqat doʻkon egasi oʻzgartira oladi.",
   "err.auth.adminOnly": "Buni faqat doʻkon egasi yoki administratori oʻzgartira oladi.",
   "err.auth.viewOnly": "Sizning rolingizda oʻzgartirish huquqi yoʻq — faqat koʻrish.",

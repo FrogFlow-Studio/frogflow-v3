@@ -1,3 +1,4 @@
+import { settingsFromJson } from "@/core/tenant/directory";
 import { describe, expect, it } from "vitest";
 import { BILLING_ADDONS } from "@/core/tenant/types";
 import {
@@ -11,7 +12,6 @@ import {
 } from "./plans";
 import { monthlyRevenue, periodPayment } from "./revenue";
 import {
-  ADDONS,
   ADDON_KEYS,
   ADDON_MONTHLY_PRICE,
   CONNECTION_PRICE,
@@ -30,8 +30,6 @@ import {
  * сам, Business — все каналы и команда. Лимиты ИИ — по себестоимости.
  */
 const SHOP_NICHES: PlanNiche[] = ["digital", "courses", "confectionery", "flowers"];
-/** Себестоимость диалога консультанта по базе BOVI: ≈ $0,105 ≈ 55 ₸. */
-const DIALOG_COST_KZT = 55;
 
 describe("сетка тарифов, версия 2", () => {
   it("версия плана поднята", () => {
@@ -72,38 +70,28 @@ describe("сетка тарифов, версия 2", () => {
   });
 });
 
-describe("лимиты ИИ по себестоимости", () => {
-  it("магазин: ИИ на Basic не входит, Pro 100, Business 250", () => {
-    expect(tierLimits("digital", "basic").aiDialogs).toBe(0);
-    expect(tierLimits("digital", "pro").aiDialogs).toBe(100);
-    expect(tierLimits("digital", "business").aiDialogs).toBe(250);
+describe("диалоги ИИ в тарифы не входят (решение Якова 23.12.2026)", () => {
+  it("ни один тариф не считает диалоги: только проверки чека", () => {
+    for (const t of PLAN_TIERS) expect(Object.keys(tierLimits(t))).toEqual(["receiptChecks"]);
   });
 
-  it("консультант: ИИ — сам продукт, есть с Basic", () => {
-    expect(tierLimits("consultant_universal", "basic").aiDialogs).toBeGreaterThan(0);
-    expect(planLimits(parsePlan("consultant_universal.basic"), undefined)?.aiDialogs).toBe(100);
-  });
-
-  it("полностью выбранный лимит не съедает цену тарифа", () => {
+  it("пакет диалогов не продаётся", () => {
+    expect(ADDON_KEYS as string[]).not.toContain("ai_pack");
     for (const n of PLAN_NICHES)
-      for (const t of PLAN_TIERS) {
-        const d = tierLimits(n, t).aiDialogs;
-        expect(d, `${n}.${t}: ИИ без лимита — убыток`).not.toBeNull();
-        expect(d! * DIALOG_COST_KZT, `${n}.${t}`).toBeLessThan(MONTHLY_PRICE[t] * 0.6);
-      }
+      for (const t of PLAN_TIERS)
+        expect(availableAddons(n, t) as string[], `${n}.${t}`).not.toContain("ai_pack");
   });
 
-  it("пакет диалогов окупается", () => {
-    expect(ADDONS.ai_pack.aiDialogs * DIALOG_COST_KZT).toBeLessThan(ADDON_MONTHLY_PRICE.ai_pack);
-  });
-
-  it("пакет диалогов прибавляется к лимиту плана, индивидуальный лимит оператора важнее", () => {
-    const pro = parsePlan("digital.pro");
-    expect(planLimits(pro, { addons: ["ai_pack"] })?.aiDialogs).toBe(300);
-    expect(planLimits(parsePlan("digital.basic"), { addons: ["ai_pack"] })?.aiDialogs).toBe(200);
-    expect(planLimits(pro, { addons: ["ai_pack"], ai_quota: { ai_dialogs: 50 } })?.aiDialogs).toBe(
-      50,
-    );
+  it("старые настройки клиента с пакетом и своим лимитом диалогов читаются без них", () => {
+    const { billing } = settingsFromJson({
+      billing: {
+        plan: "digital.pro",
+        addons: ["ai_pack", "whatsapp"],
+        ai_quota: { ai_dialogs: 50, receipt_checks: 7 },
+      },
+    });
+    expect(billing?.addons).toEqual(["whatsapp"]);
+    expect(planLimits(parsePlan("digital.pro"), billing)).toEqual({ receiptChecks: 7 });
   });
 });
 
@@ -131,7 +119,7 @@ describe("надбавки", () => {
     expect(availableAddons("digital", "pro")).not.toContain("instagram");
     expect(availableAddons("digital", "pro")).not.toContain("vip");
     expect(availableAddons("digital", "pro")).toContain("whatsapp");
-    expect(availableAddons("digital", "business")).toEqual(["ai_pack"]);
+    expect(availableAddons("digital", "business")).toEqual([]);
     expect(billableAddons("digital", "pro", ["instagram", "whatsapp", "vip"])).toEqual([
       "whatsapp",
     ]);

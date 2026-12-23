@@ -22,7 +22,11 @@ const { handleShopMessage } = await import("./shop.server");
 beforeEach(() => setEnvForTests({}));
 afterEach(() => setEnvForTests(undefined));
 
-function setup(state: Record<string, unknown>, settings: Array<Record<string, unknown>> = []) {
+function setup(
+  state: Record<string, unknown>,
+  settings: Array<Record<string, unknown>> = [],
+  vertical = "digital",
+) {
   const db = fakeDb();
   db.tables.app_settings = settings;
   db.tables.bot_users = [
@@ -31,7 +35,7 @@ function setup(state: Record<string, unknown>, settings: Array<Record<string, un
   db.tables.orders = [];
   db.tables.cart_items = [];
   const ctx = {
-    tenant: { id: "bot-1", status: "active", vertical: "digital", modules: {}, settings: {} },
+    tenant: { id: "bot-1", status: "active", vertical, modules: {}, settings: {} },
     db,
     appUrl: "https://app.test",
     timezone: "Asia/Almaty",
@@ -126,13 +130,20 @@ describe("голосовое, стикер и фото вне оплаты (Б6)
   it("консультант ИИ включён — голосовое и фото его, магазин не вмешивается", async () => {
     setEnvForTests({ ANTHROPIC_API_KEY: "test-key" });
     notifySeller.mockClear();
-    const { send, sent } = setup(talking(), [
-      { bot_id: "bot-1", key: "consultant_enabled", value: "true" },
-    ]);
+    const { send, sent } = setup(talking(), [], "consultant_universal");
     expect((await send(voice)).outcome).toBe("question");
     expect((await send(photo)).outcome).toBe("question");
     expect(sent).toEqual([]);
     expect(notifySeller).not.toHaveBeenCalled();
+  });
+
+  it("у магазина старый тумблер консультанта ничего не меняет: отвечает сам магазин", async () => {
+    setEnvForTests({ ANTHROPIC_API_KEY: "test-key" });
+    const { send, sent } = setup(talking(), [
+      { bot_id: "bot-1", key: "consultant_enabled", value: "true" },
+    ]);
+    expect((await send(voice)).outcome).toBe("handled");
+    expect(sent).toEqual(["Я понимаю только текст. Напишите код товара или нажмите «Каталог»."]);
   });
 
   it("фото без ожидающего оплаты заказа — продавцу с картинкой, покупателю одно «передал»", async () => {

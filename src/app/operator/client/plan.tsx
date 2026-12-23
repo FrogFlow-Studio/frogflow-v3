@@ -93,7 +93,7 @@ export function PlanCard({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
       return x === "" ? undefined : x === "-" ? null : Number(x);
     };
     await setAiQuotaFn({
-      data: { botId: c.id, ai_dialogs: val("ai_dialogs"), receipt_checks: val("receipt_checks") },
+      data: { botId: c.id, receipt_checks: val("receipt_checks") },
     });
     setNote("Лимиты сохранены.");
     await load.run();
@@ -280,35 +280,24 @@ export function PlanCard({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
               <div className="border-t border-line pt-3">
                 <div className="font-medium">ИИ за {v.usage.month}</div>
                 <div className="text-muted">
-                  Диалоги консультанта: {limitText(v.usage.aiDialogs, v.usage.limits?.aiDialogs)}
-                  <br />
                   Проверки чеков: {limitText(v.usage.receiptChecks, v.usage.limits?.receiptChecks)}
                 </div>
                 {v.upgrade && (
                   <p className="mt-1 text-warn">
-                    {v.upgrade.level === "over" ? "Лимит исчерпан" : "Лимит почти израсходован"} (
-                    {v.upgrade.what
-                      .map((w) => (w === "aiDialogs" ? "диалоги" : "проверки чеков"))
-                      .join(", ")}
-                    ).{" "}
+                    {v.upgrade.level === "over" ? "Лимит исчерпан" : "Лимит почти израсходован"}{" "}
+                    (проверки чеков).{" "}
                     {v.upgrade.next
                       ? `Предложите клиенту план ${TIER_TITLES[v.upgrade.next]}.`
                       : "Это старший план: договоритесь о своём лимите."}
                   </p>
                 )}
                 <form
-                  className="mt-2 grid gap-2 sm:grid-cols-3"
+                  className="mt-2 grid gap-2 sm:grid-cols-2"
                   onSubmit={(e: FormEvent<HTMLFormElement>) => {
                     e.preventDefault();
                     void quota.run(new FormData(e.currentTarget)).catch(() => {});
                   }}
                 >
-                  <input
-                    className="input"
-                    name="ai_dialogs"
-                    placeholder="диалогов: как в плане"
-                    defaultValue={v.billing.ai_quota?.ai_dialogs ?? ""}
-                  />
                   <input
                     className="input"
                     name="receipt_checks"
@@ -322,9 +311,9 @@ export function PlanCard({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
                   <button className="btn-secondary" disabled={quota.busy}>
                     Свой лимит
                   </button>
-                  <p className="text-xs text-muted sm:col-span-3">
-                    Пусто — как в плане, «-» — без лимита. Сверх лимита новые диалоги уходят
-                    менеджеру, чеки — на ручную проверку.
+                  <p className="text-xs text-muted sm:col-span-2">
+                    Пусто — как в плане, «-» — без лимита. Сверх лимита чеки идут на ручную
+                    проверку.
                   </p>
                 </form>
               </div>

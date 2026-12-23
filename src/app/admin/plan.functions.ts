@@ -57,9 +57,7 @@ export const myPlanFn = createServerFn({ method: "GET" }).handler(async () => {
     availableAddons: plan?.kind === "tier" ? availableAddons(plan.niche, plan.tier) : [],
     /** Лимиты каждого уровня ниши — продавец видит, что даёт тариф выше. */
     tierLimits:
-      plan?.kind === "tier"
-        ? Object.fromEntries(PLAN_TIERS.map((t) => [t, tierLimits(plan.niche, t)]))
-        : null,
+      plan?.kind === "tier" ? Object.fromEntries(PLAN_TIERS.map((t) => [t, tierLimits(t)])) : null,
     /** Пробный период ещё идёт или кончился без оплаты: продавец выбирает любой тариф, не только выше. */
     choosing,
     prices: { monthly: MONTHLY_PRICE, connection: CONNECTION_PRICE },
@@ -119,7 +117,6 @@ export const requestPlanFn = createServerFn({ method: "POST" })
           "addon:whatsapp",
           "addon:instagram",
           "addon:vip",
-          "addon:ai_pack",
         ]),
       })
       .parse(d),

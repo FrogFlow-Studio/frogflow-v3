@@ -2,6 +2,7 @@ import type { Tenant } from "@/core/tenant/types";
 import { tenantContext, type TenantContext } from "@/core/tenant/resolve.server";
 import { claimStateSection, customerFromRow, updateStateSection } from "@/core/customers/customers";
 import { getSetting } from "@/core/settings/settings";
+import { consultantOn } from "@/core/verticals/registry";
 import { pageAll } from "@/core/db/page";
 import { loadDirectBotSettings } from "@/core/instagram/direct-bot-settings";
 import { buyerLocale } from "@/core/consultant/messages";
@@ -104,8 +105,9 @@ export async function sendBuyReminders(
     if (f.buy_reminder && f.buy_button && f.cart && f.checkout) platforms.push(p);
   }
   if (!platforms.length) return { checked: 0, sent: 0, skipped: "off" };
-  // Продавец выключил консультанта — бот в переписке от его имени не пишет.
-  if ((await getSetting(ctx, "consultant_enabled"))?.trim() === "false")
+  // Кнопку «Купить» под ответом ставит ИИ-консультант: у магазина его нет, а
+  // выключенный продавцом от своего имени не пишет.
+  if (!consultantOn(ctx.tenant.vertical, await getSetting(ctx, "consultant_enabled")))
     return { checked: 0, sent: 0, skipped: "consultant_off" };
   if (isOffHours(now, DAYTIME, ctx.timezone)) return { checked: 0, sent: 0, skipped: "night" };
 

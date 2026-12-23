@@ -6,6 +6,7 @@
 import type { AdminKey } from "@/app/i18n/admin";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
 import type { ModuleKey } from "@/core/modules/registry";
+import { isConsultantVertical, VERTICAL_KEYS, type VerticalKey } from "@/core/verticals/registry";
 import { notificationsInNav } from "@/app/admin/notifications-visible";
 
 export type NavItem = {
@@ -70,6 +71,10 @@ export type AdminNav = {
    */
   pinned?: string[];
 };
+
+/** Клиент-консультант (ниша `consultant*`), а не магазин. */
+export const isConsultantShop = (vertical: string): boolean =>
+  VERTICAL_KEYS.includes(vertical as VerticalKey) && isConsultantVertical(vertical as VerticalKey);
 
 const PHYSICAL = new Set(["confectionery", "flowers"]);
 
@@ -258,7 +263,7 @@ function buildNav(shop: NavShop): AdminNav {
       m.instagram && { to: "/admin/posts", label: "nav.posts" },
       m.vip && { to: "/admin/vip", label: "nav.vip" },
       m.quiz && { to: "/admin/quiz", label: "nav.quiz" },
-      consultant,
+      isConsultantShop(shop.vertical) && consultant,
     ]),
   };
 
@@ -380,10 +385,14 @@ function buildNav(shop: NavShop): AdminNav {
   return { overview, groups, primary: [overview, orders, products, fourth] };
 }
 
-/** Старые ссылки на страницы магазина возвращают студию к её рабочему обзору. */
+/**
+ * Старые ссылки на страницы магазина возвращают студию к её рабочему обзору,
+ * а магазин — со страницы ИИ-консультанта: это отдельный продукт.
+ */
 export function adminPageAvailable(shop: NavShop, pathname: string): boolean {
-  if (shop.vertical !== "print3d") return true;
   const path = pathname.replace(/\/+$/, "");
+  if (path === "/admin/consultant" && !isConsultantShop(shop.vertical)) return false;
+  if (shop.vertical !== "print3d") return true;
   if (path === "/admin/help" || path.startsWith("/admin/help/")) return true;
   const nav = buildAdminNav(shop);
   return (

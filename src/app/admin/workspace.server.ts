@@ -8,7 +8,7 @@ import { loadKnowledge } from "@/core/consultant/pricelist/knowledge.server";
 import { getStoredRateStrict } from "@/core/consultant/pricelist/rate.server";
 import { isRateFresh } from "@/core/consultant/pricelist/rate";
 import { loadSheetLink } from "@/core/consultant/pricelist/sheet.server";
-import { isConsultantVertical } from "@/core/verticals/registry";
+import { consultantOn } from "@/core/verticals/registry";
 import {
   dayStats,
   journalEntries,
@@ -67,9 +67,7 @@ export async function consultantOverview(
   // Дневной предел считается по суткам UTC (core/consultant/budget).
   const daily = parseDaily(s[DAILY_KEY], today(now));
   const limitUsd = limitsFor(ctx.tenant.settings.consultant_limits).dailyUsd;
-  const enabledRaw = s[ENABLED_KEY];
-  const enabled =
-    enabledRaw === "true" || (enabledRaw !== "false" && isConsultantVertical(ctx.tenant.vertical));
+  const enabled = consultantOn(ctx.tenant.vertical, s[ENABLED_KEY]);
   const sheetOk = sheet?.status?.lastOkAt ?? null;
   const fileAt = snap.meta?.importedAt ?? null;
   const pricelistAt = [sheetOk, fileAt].filter(Boolean).sort().at(-1) ?? null;

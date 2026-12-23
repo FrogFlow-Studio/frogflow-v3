@@ -20,7 +20,7 @@ const NOW = Date.parse("2026-09-27T21:00:00Z");
 const tenant = (id: string, served_by = "v2") => ({
   id,
   name: `Клиент ${id}`,
-  vertical: "digital" as const,
+  vertical: "consultant" as const,
   archived: false,
   settings: { served_by } as never,
 });

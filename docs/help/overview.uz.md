@@ -81,7 +81,7 @@ Namunalar bor ekan, umumiy sahifada «Mahsulotlarni ochish» va «Namunalarni ol
 
 ## Tarif limitlari {#limits}
 
-Oylik limitning 80 % qismidan foydalanganingizda karta paydo bo‘ladi: «Maslahatchi dialoglari» va «Chek tekshiruvlari». Hech narsa o‘chirilmaydi: limitdan oshganda dialoglar menejerga ketadi, cheklar esa sizga qo‘lda tekshirishga keladi. Limit oyning 1-sanasida yangilanadi. Tugma [Modullar](/admin/modules) sahifasiga olib boradi, u yerda yuqoriroq tarifni ulash mumkin.
+«Chek tekshiruvlari» oylik limitining 80 % qismidan foydalanganingizda karta paydo bo‘ladi. Hech narsa o‘chirilmaydi: limitdan oshganda cheklar sizga qo‘lda tekshirishga keladi. Limit oyning 1-sanasida yangilanadi. Tugma [Modullar](/admin/modules) sahifasiga olib boradi, u yerda yuqoriroq tarifni ulash mumkin.
 
 ## Siz yangi paneldasiz {#moved}
 

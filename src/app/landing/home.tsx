@@ -299,7 +299,7 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
 }
 
 /**
- * Картинка продукта: переписка в Direct с ответом ИИ и карточка заказа из
+ * Картинка продукта: переписка в Direct с ответом бота и карточка заказа из
  * панели продавца с кнопкой «Деньги пришли». Только показ, ничего не пишет.
  */
 function HeroVisual({ t }: { t: HomeT }) {
@@ -328,7 +328,7 @@ function HeroVisual({ t }: { t: HomeT }) {
               style={delay(700)}
               className="ev-pop max-w-[85%] justify-self-end rounded-2xl rounded-br-md bg-[var(--ink)] px-3 py-2 text-white"
             >
-              {t("feat.ai.q")}
+              {t("vis.q")}
             </div>
             <div className="grid">
               <div
@@ -344,7 +344,7 @@ function HeroVisual({ t }: { t: HomeT }) {
                 style={delay(2250)}
                 className="ev-pop col-start-1 row-start-1 max-w-[88%] rounded-2xl rounded-bl-md bg-surface px-3 py-2 shadow-sm"
               >
-                {t("feat.ai.a")}
+                {t("vis.a")}
               </div>
             </div>
             <div
@@ -360,7 +360,7 @@ function HeroVisual({ t }: { t: HomeT }) {
           </div>
         </div>
       </div>
-      {/* Чип: ответ ИИ */}
+      {/* Чип: ответ бота */}
       <div style={delay(2400)} className="ev-pop absolute top-0 left-0">
         <div className="enveriq-float flex items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-[13px] font-semibold shadow-[0_12px_30px_-12px_rgb(13_15_14/0.3)] ">
           <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--lime)] text-[var(--ink)]">

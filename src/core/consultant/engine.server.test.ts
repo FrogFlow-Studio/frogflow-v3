@@ -68,6 +68,7 @@ const {
   KEYS,
   replaceLastConsultantReply,
   loadConsultant,
+  consultantEnabled,
 } = await import("./engine.server");
 const { getSetting } = await import("@/core/settings/settings");
 
@@ -1192,16 +1193,40 @@ describe("история консультанта после сбоя доста
   });
 });
 
-describe("консультант: счётчик ИИ-диалогов месяца", () => {
-  it("два покупателя начинают диалог одновременно — в счётчике оба", async () => {
+describe("консультант: лимита диалогов нет, платит ИИ-баланс (решение Якова 23.12.2026)", () => {
+  it("старый счётчик и лимит плана ответ не останавливают, счётчик больше не пишется", async () => {
     const ctx = ctxOf();
-    const other = { ...customer(), userKey: "ig:2" } as Customer;
-    await Promise.all([
-      runConsultant(ctx, customer(), "Сколько стоит?", { platform: "instagram" }),
-      runConsultant(ctx, other, "Есть доставка?", { platform: "instagram" }),
-    ]);
-    const raw = await getSetting(ctx, "consultant_dialogs_month");
-    expect(JSON.parse(raw!).count).toBe(2);
+    Object.assign(ctx.tenant, {
+      vertical: "consultant_universal",
+      plan: "consultant_universal.basic",
+    });
+    const month = new Date().toISOString().slice(0, 7);
+    const old = JSON.stringify({ month, count: 100_000 });
+    (ctx.db as unknown as { tables: Record<string, unknown[]> }).tables.app_settings = [
+      { bot_id: BOT, key: "consultant_dialogs_month", value: old },
+    ];
+    const r = await runConsultant(ctx, customer(), "Сколько стоит?", { platform: "instagram" });
+    expect(r?.reply).toBe("Здравствуйте! Чем помочь?");
+    expect(r?.handoff).toBeFalsy();
+    expect(await getSetting(ctx, "consultant_dialogs_month")).toBe(old);
+  });
+});
+
+describe("консультант у магазина", () => {
+  const withFlag = (vertical: string, value: string) => {
+    const ctx = ctxOf();
+    Object.assign(ctx.tenant, { vertical });
+    (ctx.db as unknown as { tables: Record<string, unknown[]> }).tables.app_settings = [
+      { bot_id: BOT, key: KEYS.enabled, value },
+    ];
+    return ctx;
+  };
+
+  it("включённый раньше тумблер магазину консультанта не включает; BOVI работает как прежде", async () => {
+    expect(await consultantEnabled(withFlag("digital", "true"))).toBe(false);
+    expect((await loadConsultant(withFlag("digital", "true"))).enabled).toBe(false);
+    expect(await consultantEnabled(withFlag("consultant", "true"))).toBe(true);
+    expect(await consultantEnabled(withFlag("consultant", "false"))).toBe(false);
   });
 });
 

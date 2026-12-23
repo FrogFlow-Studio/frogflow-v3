@@ -286,7 +286,7 @@ export type TenantSettings = {
 };
 
 /** Ключи надбавок; те же, что ADDONS в core/plans/registry (тест сверяет). */
-export const BILLING_ADDONS = ["whatsapp", "instagram", "vip", "ai_pack"] as const;
+export const BILLING_ADDONS = ["whatsapp", "instagram", "vip"] as const;
 export type BillingAddon = (typeof BILLING_ADDONS)[number];
 
 /** Периоды оплаты подписки; месяцы и цена — core/plans/registry PERIOD_MONTHS. */
@@ -296,12 +296,12 @@ export type BillingPeriod = (typeof BILLING_PERIODS)[number];
 export type BillingSettings = {
   /** Ключ плана (`flowers.pro`) или `custom`; в `bots.subscription_plan` — только уровень. */
   plan?: string;
-  /** Надбавки сверх плана: каналы, VIP-клуб, пакет диалогов ИИ (core/plans/registry ADDONS). */
+  /** Надбавки сверх плана: каналы, VIP-клуб (core/plans/registry ADDONS). */
   addons?: BillingAddon[];
   /** Модули, купленные по старой схеме или подаренные оператором: включены бесплатно сверх плана. */
   grandfathered?: ModuleKey[];
-  /** Индивидуальные месячные лимиты вместо лимитов плана; null — без лимита. */
-  ai_quota?: { ai_dialogs?: number | null; receipt_checks?: number | null };
+  /** Индивидуальный месячный лимит проверок чека вместо лимита плана; null — без лимита. */
+  ai_quota?: { receipt_checks?: number | null };
   /** Оплата раз в месяц, раз в 3 месяца или раз в год (10 месяцев за 12). */
   period?: BillingPeriod;
   /**

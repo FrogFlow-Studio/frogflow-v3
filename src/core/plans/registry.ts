@@ -16,8 +16,8 @@ import type { BillingAddon, BillingPeriod } from "@/core/tenant/types";
  * цены одинаковы для всех ниш; Basic продаёт (магазин и проверка чека),
  * Pro делает всё сам (оплата картой, Продамус, VIP, Instagram), Business —
  * все каналы, приложение, витрина и команда. Сверх плана докупаются каналы,
- * VIP-клуб к Basic и пакет диалогов ИИ; лимиты ИИ помесячно и по
- * себестоимости (диалог консультанта ≈ 55 ₸); годовая оплата — 10 месяцев
+ * VIP-клуб к Basic. Диалоги ИИ в тарифы не входят: их оплачивает ИИ-баланс
+ * клиента; проверка чеков — помесячный лимит. Годовая оплата — 10 месяцев
  * вместо 12, пробный период 7 дней с функциями Pro: включается сам при
  * регистрации, оператор может продлить вручную.
  * Консультант BOVI (ниша `consultant`) — вне тарифов, по договору: у него
@@ -127,27 +127,20 @@ export const TRIAL_EXTEND_MAX_DAYS = 30;
 export const TRIAL_TIER: PlanTier = "pro";
 
 /**
- * Месячные лимиты ИИ; null — без лимита, 0 — не входит в план. Лимит
- * консультанта считает диалоги (новый — после суток тишины), диалог по базе
- * BOVI за 30 дней ≈ 3,6 ответа ≈ $0,105 ≈ 55 ₸. Лимиты подобраны так, чтобы
- * даже полностью выбранный лимит не съедал цену тарифа (решение Якова
- * 10.10.2026). Проверка чека ≈ $2 за 1 000 — у Business без лимита.
+ * Месячный лимит проверок чека; null — без лимита (≈ $2 за 1 000, у Business
+ * не ограничиваем). Диалоги ИИ тариф не считает и не продаёт (решение Якова
+ * 23.12.2026): ИИ-консультант и ИИ-помощник тратят ИИ-баланс клиента
+ * (core/ai/balance), одного предела достаточно.
  */
-export type PlanLimits = { aiDialogs: number | null; receiptChecks: number | null };
+export type PlanLimits = { receiptChecks: number | null };
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
-  basic: { aiDialogs: 0, receiptChecks: 100 },
-  pro: { aiDialogs: 100, receiptChecks: 1_000 },
-  business: { aiDialogs: 250, receiptChecks: null },
-};
-/** У ИИ-консультанта ИИ — сам продукт, поэтому диалогов больше и с Basic. */
-export const CONSULTANT_PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
-  basic: { aiDialogs: 100, receiptChecks: 100 },
-  pro: { aiDialogs: 200, receiptChecks: 1_000 },
-  business: { aiDialogs: 400, receiptChecks: null },
+  basic: { receiptChecks: 100 },
+  pro: { receiptChecks: 1_000 },
+  business: { receiptChecks: null },
 };
 
-export function tierLimits(niche: PlanNiche, tier: PlanTier): PlanLimits {
-  return (niche === "consultant_universal" ? CONSULTANT_PLAN_LIMITS : PLAN_LIMITS)[tier];
+export function tierLimits(tier: PlanTier): PlanLimits {
+  return PLAN_LIMITS[tier];
 }
 
 /** Бесплатная часть: во всех планах всех ниш. */
@@ -295,7 +288,7 @@ export const PLAN_MODULES: Record<PlanNiche, Record<PlanTier, readonly ModuleKey
   },
   consultant_universal: {
     basic: ["instagram", "manager_chat"],
-    // Pro и Business консультанта отличаются глубиной ИИ и лимитом диалогов.
+    // Pro и Business консультанта отличаются глубиной ИИ и каналами.
     pro: ["crm_pipeline"],
     business: ["whatsapp", "multi_currency"],
   },
@@ -323,8 +316,8 @@ export const COURSES_NICHES: readonly PlanNiche[] = ["digital", "confectionery",
 export const MULTI_BOT_FROM_TIER: PlanTier | null = "business";
 
 /**
- * Что докупается сверх плана: каналы (у них своя себестоимость), VIP-клуб к
- * Basic (мелкому клубу не нужен весь Pro) и пакет диалогов ИИ. Надбавка,
+ * Что докупается сверх плана: каналы (у них своя себестоимость) и VIP-клуб к
+ * Basic (мелкому клубу не нужен весь Pro). Надбавка,
  * модули которой уже в плане, не продаётся и в счёт не идёт (billableAddons).
  * Basic с двумя надбавками стоит как Pro, а Pro даёт больше — стимул расти.
  */
@@ -332,7 +325,6 @@ export const ADDONS = {
   whatsapp: { title: "WhatsApp", modules: ["whatsapp", "wa_shop"] },
   instagram: { title: "Instagram", modules: ["instagram", "dm_shop"] },
   vip: { title: "VIP-клуб", modules: ["vip"], niches: ["digital"] },
-  ai_pack: { title: "Пакет 200 диалогов ИИ", modules: [], aiDialogs: 200 },
 } as const satisfies Record<
   string,
   {
@@ -340,8 +332,6 @@ export const ADDONS = {
     modules: readonly ModuleKey[];
     /** Ниши, где надбавка продаётся; нет — во всех. */
     niches?: readonly PlanNiche[];
-    /** Сколько диалогов ИИ добавляет к лимиту плана в месяц. */
-    aiDialogs?: number;
   }
 >;
 export type AddonKey = keyof typeof ADDONS;
@@ -353,26 +343,17 @@ export const ADDON_KEYS = Object.keys(ADDONS) as AddonKey[];
 /** Каналы среди надбавок: калькулятор главной и «сверх тарифа» на странице цен. */
 export const CHANNEL_ADDONS = ["whatsapp", "instagram"] as const satisfies readonly AddonKey[];
 
-/** Надбавка сверх плана, ₸ в месяц (каналы — решение Якова 2026-09-26, VIP и пакет ИИ — 10.10). */
+/** Надбавка сверх плана, ₸ в месяц (каналы — решение Якова 2026-09-26, VIP — 10.10). */
 export const ADDON_MONTHLY_PRICE: Record<AddonKey, number> = {
   whatsapp: 5000,
   instagram: 5000,
   vip: 5000,
-  ai_pack: 20_000,
 };
 
 /** Продаётся ли надбавка в нише. */
 export function addonForNiche(a: AddonKey, niche: PlanNiche): boolean {
   const n = (ADDONS[a] as { niches?: readonly PlanNiche[] }).niches;
   return !n || n.includes(niche);
-}
-
-/** Диалоги ИИ сверх лимита плана от надбавок. */
-export function addonAiDialogs(addons: readonly string[] | undefined): number {
-  let n = 0;
-  for (const a of addons ?? [])
-    n += (ADDONS[a as AddonKey] as { aiDialogs?: number } | undefined)?.aiDialogs ?? 0;
-  return n;
 }
 
 /** Модули магазина в каналах — консультанту (без кассы) не включаются. */

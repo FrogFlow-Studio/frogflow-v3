@@ -55,7 +55,7 @@ Order notifications come right to your phone or computer, even without Telegram.
 
 ## AI consultant {#consultant}
 
-The consultant switch, replies to comments, the profile and the knowledge base are on the [AI consultant](/admin/consultant) page.
+The consultant switch, replies to comments, the profile and the knowledge base are on the [AI consultant](/admin/consultant) page. Only consultant clients have this section.
 
 ## VIP subscriptions {#vip}
 

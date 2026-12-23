@@ -1,3 +1,4 @@
+import { requireConsultant } from "./consultant-access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "@/core/i18n/user-error";
@@ -115,6 +116,7 @@ export const saveConsultantFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await adminLevel();
+    requireConsultant(ctx.tenant.vertical);
     const { setSetting } = await import("@/core/settings/settings");
     const { KEYS } = await import("@/core/consultant/engine.server");
     await setSetting(ctx, KEYS.enabled, data.enabled ? "true" : "false");
@@ -157,6 +159,7 @@ export const consultantTestFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await adminLevel();
+    requireConsultant(ctx.tenant.vertical);
     const { runConsultant } = await import("@/core/consultant/engine.server");
     const { nextTestChat, parseTestExtra, testChatState } =
       await import("@/core/consultant/test-chat");

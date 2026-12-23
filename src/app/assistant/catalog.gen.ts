@@ -2033,7 +2033,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Заявка на смену тарифа или дополнение.",
   "hint": "Страница: /admin/modules «Модули»",
-  "input": "z .object({ key: z.enum([ \"plan:basic\", \"plan:pro\", \"plan:business\", \"addon:whatsapp\", \"addon:instagram\", \"addon:vip\", \"addon:ai_pack\", ]), })"
+  "input": "z .object({ key: z.enum([ \"plan:basic\", \"plan:pro\", \"plan:business\", \"addon:whatsapp\", \"addon:instagram\", \"addon:vip\", ]), })"
  },
  {
   "name": "payPlanFn",
@@ -3724,7 +3724,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "",
   "hint": "Страница: /operator/clients/$botId. Зовёт app/operator/plans.server (setAiQuota)",
-  "input": "z.object({ botId, ai_dialogs: quota, receipt_checks: quota }); где botId = z.string().uuid(); quota = z.number().int().min(0).max(1_000_000).nullable().optional()"
+  "input": "z.object({ botId, receipt_checks: quota }); где botId = z.string().uuid(); quota = z.number().int().min(0).max(1_000_000).nullable().optional()"
  },
  {
   "name": "setContractTermsFn",

@@ -24,7 +24,6 @@ import {
   SHOP_CHANNEL_MODULES,
   TIER_TITLES,
   TRIAL_DAYS,
-  addonAiDialogs,
   addonForNiche,
   tierLimits,
   type AddonKey,
@@ -158,18 +157,10 @@ export function planLimits(
   billing: BillingSettings | undefined,
 ): PlanLimits | null {
   if (!plan || plan.kind !== "tier") return null;
-  const base = tierLimits(plan.niche, plan.tier);
   const q = billing?.ai_quota;
-  // Пакет диалогов ИИ прибавляется к лимиту плана; индивидуальный лимит оператора — окончательный.
-  const packs = addonAiDialogs(billableAddons(plan.niche, plan.tier, billing?.addons));
   return {
-    aiDialogs:
-      q?.ai_dialogs !== undefined
-        ? q.ai_dialogs
-        : base.aiDialogs === null
-          ? null
-          : base.aiDialogs + packs,
-    receiptChecks: q?.receipt_checks !== undefined ? q.receipt_checks : base.receiptChecks,
+    receiptChecks:
+      q?.receipt_checks !== undefined ? q.receipt_checks : tierLimits(plan.tier).receiptChecks,
   };
 }
 

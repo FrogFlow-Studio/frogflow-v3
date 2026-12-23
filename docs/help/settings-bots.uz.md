@@ -55,7 +55,7 @@ Buyurtmalar haqidagi bildirishnomalar to‘g‘ridan-to‘g‘ri telefon yoki ko
 
 ## SI-maslahatchi {#consultant}
 
-Maslahatchi kaliti, izohlarga javoblar, profil va bilimlar bazasi — [SI-maslahatchi](/admin/consultant) sahifasida.
+Maslahatchi kaliti, izohlarga javoblar, profil va bilimlar bazasi — [SI-maslahatchi](/admin/consultant) sahifasida. Bu bo‘lim faqat maslahatchi-mijozlarda bor.
 
 ## VIP obunalar {#vip}
 

@@ -13,7 +13,7 @@ export function seedConsultant(db: StubDb, now: string) {
       id: F.CONS_ID,
       bot_name: F.CONS_NAME,
       status: "active",
-      vertical: "digital",
+      vertical: "consultant_universal",
       modules: { instagram: true },
       settings: {
         served_by: "v2",

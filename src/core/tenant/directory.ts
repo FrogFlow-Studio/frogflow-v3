@@ -413,9 +413,7 @@ function billingFromJson(json: unknown): BillingSettings | undefined {
           (k): k is ModuleKey => typeof k === "string" && (MODULE_KEYS as string[]).includes(k),
         )
       : undefined,
-    ai_quota: q
-      ? { ai_dialogs: quota(q.ai_dialogs), receipt_checks: quota(q.receipt_checks) }
-      : undefined,
+    ai_quota: q ? { receipt_checks: quota(q.receipt_checks) } : undefined,
     period:
       typeof b.period === "string" && (BILLING_PERIODS as readonly string[]).includes(b.period)
         ? (b.period as BillingPeriod)

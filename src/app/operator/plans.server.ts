@@ -347,7 +347,7 @@ export async function toggleModuleOnPlan(
 
 export async function setAiQuota(
   botId: string,
-  quota: { ai_dialogs?: number | null; receipt_checks?: number | null },
+  quota: { receipt_checks?: number | null },
   actor: string,
 ): Promise<void> {
   // Замена целиком, а не слияние: «как в плане» (undefined) должно стирать прежнее значение.

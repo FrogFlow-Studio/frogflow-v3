@@ -38,9 +38,9 @@ const ru = {
   "feat.shop.title": "Магазин в трёх мессенджерах",
   "feat.shop.text":
     "Каталог, корзина и заказ прямо в Telegram, WhatsApp и Instagram. Один каталог и одни цены на все каналы.",
-  "feat.ai.title": "ИИ-консультант в Direct",
+  "feat.ai.title": "ИИ-консультант: отдельный продукт",
   "feat.ai.text":
-    "Отвечает по вашему прайсу и анкете днём и ночью, с комментария пишет покупателю в Direct, сложное передаёт менеджеру с готовой заявкой.",
+    "Для тех, кто продаёт через менеджеров. Отвечает в Direct по вашему прайсу днём и ночью, с комментария пишет покупателю, сложное передаёт менеджеру с готовой заявкой. В тарифы магазина не входит.",
   "feat.pay.title": "Оплата Kaspi и картой",
   "feat.pay.text":
     "Реквизиты Kaspi и проверка чека, Робокасса и Продамус, задаток и оплата при получении.",
@@ -101,7 +101,7 @@ const ru = {
   "flow.1.title": "Покупатель пишет",
   "flow.1.text": "В Direct, Telegram или WhatsApp, или оставляет комментарий под постом.",
   "flow.2.title": "Бот отвечает и показывает товары",
-  "flow.2.text": "Каталог, цены и ответы по вашему прайсу, днём и ночью.",
+  "flow.2.text": "Каталог, цены и кнопка «Купить», днём и ночью.",
   "flow.3.title": "Покупатель платит",
   "flow.3.text": "Kaspi с проверкой чека, картой через кассу, задатком или при получении.",
   "flow.4.title": "Товар уходит сам",
@@ -112,7 +112,7 @@ const ru = {
   "vis.waiting": "Ждёт вашего подтверждения",
   "vis.done": "Файл отправлен покупателю",
   "vis.button": "Деньги пришли",
-  "vis.ai": "ИИ-консультант ответил в Direct",
+  "vis.ai": "Бот ответил в Direct",
   "vis.channels": "Заказы из всех каналов",
   "feat.langs.title": "Четыре языка",
   "feat.langs.text":
@@ -123,16 +123,16 @@ const ru = {
   "feat.ai.dm":
     "Здравствуйте! Набор — 1 900 ₸, файл придёт сразу после оплаты. Показать, что внутри?",
   "feat.ai.yes": "Да, покажите",
-  "feat.ai.proHint": "на тарифе Pro",
-  "feat.ai.q": "Сколько стоит набор и как оплатить?",
-  "feat.ai.a":
-    "Набор — 1 900 ₸. Оплатить можно Kaspi-переводом или картой, файл придёт сразу после оплаты 🙌",
+  "feat.ai.proHint": "на тарифе Pro консультанта",
+  "vis.q": "+",
+  "vis.a":
+    "Набор — 1 900 ₸. Нажмите «Купить», и бот пришлёт оплату. Файл уйдёт после подтверждения 🙌",
   "seg.title": "Для кого {brand}",
   "seg.sub": "Готовые сценарии для частых ниш. Не нашли свою — напишите, подскажем, как настроить.",
   "seg.cakes": "Дата получения, задаток, доставка по зонам и остатки витрины.",
   "seg.materials": "PDF и рабочие листы: оплата, проверка чека и выдача файла без вас.",
   "seg.courses": "Доступ в закрытый канал и уроки по расписанию после оплаты.",
-  "seg.instagram": "Ответы в Direct по прайсу и переход из комментария в диалог.",
+  "seg.instagram": "Комментарий под постом открывает Direct: каталог, заказ и оплата там же.",
   "seg.kaspi": "Реквизиты Kaspi, проверка чека и подтверждение одной кнопкой.",
   "chat.avatar": "А",
 };
@@ -174,9 +174,9 @@ const kk: Dict = {
   "feat.shop.title": "Үш мессенджердегі дүкен",
   "feat.shop.text":
     "Каталог, себет және тапсырыс тікелей Telegram, WhatsApp және Instagram-да. Барлық арнаға бір каталог және бір баға.",
-  "feat.ai.title": "Direct-тегі ЖИ-кеңесші",
+  "feat.ai.title": "ЖИ-кеңесші: жеке өнім",
   "feat.ai.text":
-    "Прайсыңыз бен сауалнамаңыз бойынша күні-түні жауап береді, пікірден кейін сатып алушыға Direct-ке жазады, күрделі сұрақты дайын өтінішпен менеджерге береді.",
+    "Менеджер арқылы сататындарға арналған. Direct-те прайсыңыз бойынша күні-түні жауап береді, пікірден кейін сатып алушыға жазады, күрделі сұрақты дайын өтінішпен менеджерге береді. Дүкен тарифтеріне кірмейді.",
   "feat.pay.title": "Kaspi және карта арқылы төлем",
   "feat.pay.text":
     "Kaspi деректемелері мен чекті тексеру, Робокасса және Продамус, кепілақы және алғанда төлеу.",
@@ -237,7 +237,7 @@ const kk: Dict = {
   "flow.1.title": "Сатып алушы жазады",
   "flow.1.text": "Direct, Telegram немесе WhatsApp-та, не жазба астына пікір қалдырады.",
   "flow.2.title": "Бот жауап беріп, тауарларды көрсетеді",
-  "flow.2.text": "Каталог, бағалар және прайсыңыз бойынша жауаптар, күні-түні.",
+  "flow.2.text": "Каталог, бағалар және «Сатып алу» батырмасы, күні-түні.",
   "flow.3.title": "Сатып алушы төлейді",
   "flow.3.text": "Чегі тексерілетін Kaspi, касса арқылы карта, кепілақы немесе алғанда төлеу.",
   "flow.4.title": "Тауар өзі кетеді",
@@ -248,7 +248,7 @@ const kk: Dict = {
   "vis.waiting": "Сіздің растауыңызды күтуде",
   "vis.done": "Файл сатып алушыға жіберілді",
   "vis.button": "Ақша келді",
-  "vis.ai": "ЖИ-кеңесші Direct-те жауап берді",
+  "vis.ai": "Бот Direct-те жауап берді",
   "vis.channels": "Барлық арналардан тапсырыстар",
   "feat.langs.title": "Төрт тіл",
   "feat.langs.text":
@@ -259,17 +259,17 @@ const kk: Dict = {
   "feat.ai.dm":
     "Сәлеметсіз бе! Жинақ 1 900 ₸, файл төлемнен кейін бірден келеді. Ішінде не барын көрсетейін бе?",
   "feat.ai.yes": "Иә, көрсетіңіз",
-  "feat.ai.proHint": "Pro тарифінде",
-  "feat.ai.q": "Жинақ қанша тұрады, қалай төлеймін?",
-  "feat.ai.a":
-    "Жинақ — 1 900 ₸. Kaspi аударымымен немесе картамен төлеуге болады, файл төлемнен кейін бірден келеді 🙌",
+  "feat.ai.proHint": "кеңесшінің Pro тарифінде",
+  "vis.q": "+",
+  "vis.a":
+    "Жинақ — 1 900 ₸. «Сатып алу» батырмасын басыңыз, бот төлемді жібереді. Файл растаудан кейін келеді 🙌",
   "seg.title": "{brand} кімге арналған",
   "seg.sub":
     "Жиі кездесетін салаларға дайын сценарийлер. Өзіңіздікін таппасаңыз — жазыңыз, қалай баптауды айтамыз.",
   "seg.cakes": "Алу күні, кепілақы, аймақтар бойынша жеткізу және витрина қалдықтары.",
   "seg.materials": "PDF және жұмыс парақтары: төлем, чекті тексеру және файлды сізсіз беру.",
   "seg.courses": "Төлемнен кейін жабық арнаға кіру және кесте бойынша сабақтар.",
-  "seg.instagram": "Прайс бойынша Direct-те жауаптар және пікірден диалогқа өту.",
+  "seg.instagram": "Пост астындағы пікір Direct-ті ашады: каталог, тапсырыс және төлем сол жерде.",
   "seg.kaspi": "Kaspi деректемелері, чекті тексеру және бір батырмамен растау.",
   "chat.avatar": "Ә",
 };
@@ -305,9 +305,9 @@ const en: Dict = {
   "feat.shop.title": "A shop in three messengers",
   "feat.shop.text":
     "Catalog, cart and checkout right inside Telegram, WhatsApp and Instagram. One catalog and one price list for every channel.",
-  "feat.ai.title": "AI consultant in Direct",
+  "feat.ai.title": "AI consultant: a separate product",
   "feat.ai.text":
-    "Answers from your price list and questionnaire day and night, moves commenters to Direct, and hands tricky cases to a manager with the request ready.",
+    "For businesses that sell through managers. Answers in Direct from your price list day and night, messages commenters, and hands tricky cases to a manager with the request ready. Not part of the shop plans.",
   "feat.pay.title": "Kaspi and card payments",
   "feat.pay.text":
     "Kaspi details with receipt checks, Robokassa and Prodamus, deposits and cash on delivery.",
@@ -368,7 +368,7 @@ const en: Dict = {
   "flow.1.title": "The customer writes",
   "flow.1.text": "In Direct, Telegram or WhatsApp, or leaves a comment under a post.",
   "flow.2.title": "The bot answers and shows products",
-  "flow.2.text": "Catalog, prices and answers from your price list, day and night.",
+  "flow.2.text": "Catalog, prices and a Buy button, day and night.",
   "flow.3.title": "The customer pays",
   "flow.3.text":
     "Kaspi with receipt checks, card via a payment provider, a deposit or on delivery.",
@@ -381,7 +381,7 @@ const en: Dict = {
   "vis.waiting": "Waiting for your confirmation",
   "vis.done": "File sent to the customer",
   "vis.button": "Money received",
-  "vis.ai": "AI consultant replied in Direct",
+  "vis.ai": "The bot replied in Direct",
   "vis.channels": "Orders from every channel",
   "feat.langs.title": "Four languages",
   "feat.langs.text":
@@ -392,17 +392,17 @@ const en: Dict = {
   "feat.ai.dm":
     "Hi! The set is 1 900 ₸, and the file arrives right after payment. Want to see what’s inside?",
   "feat.ai.yes": "Yes, show me",
-  "feat.ai.proHint": "on the Pro plan",
-  "feat.ai.q": "How much is the set and how do I pay?",
-  "feat.ai.a":
-    "The set is 1,900 ₸. You can pay by Kaspi transfer or card, and the file arrives right after payment 🙌",
+  "feat.ai.proHint": "on the consultant's Pro plan",
+  "vis.q": "+",
+  "vis.a":
+    "The set is 1,900 ₸. Tap “Buy” and the bot sends the payment details. The file arrives once payment is confirmed 🙌",
   "seg.title": "Who {brand} is for",
   "seg.sub":
     "Ready-made setups for common niches. Don't see yours? Message us and we'll suggest a setup.",
   "seg.cakes": "Pickup date, deposit, delivery zones and display stock.",
   "seg.materials": "PDFs and worksheets: payment, receipt check and file delivery without you.",
   "seg.courses": "Private channel access and scheduled lessons after payment.",
-  "seg.instagram": "Direct replies from your price list and comment-to-DM.",
+  "seg.instagram": "A comment under a post opens Direct: catalog, order and payment right there.",
   "seg.kaspi": "Kaspi details, receipt checks and one-button confirmation.",
   "chat.avatar": "A",
 };
@@ -438,9 +438,9 @@ const uz: Dict = {
   "feat.shop.title": "Uchta messenjerdagi do‘kon",
   "feat.shop.text":
     "Katalog, savat va buyurtma to‘g‘ridan-to‘g‘ri Telegram, WhatsApp va Instagram’da. Barcha kanallar uchun bitta katalog va bitta narx.",
-  "feat.ai.title": "Direct’dagi AI-maslahatchi",
+  "feat.ai.title": "AI-maslahatchi: alohida mahsulot",
   "feat.ai.text":
-    "Narxlaringiz va anketangiz bo‘yicha kechayu kunduz javob beradi, izohdan keyin xaridorga Direct’ga yozadi, murakkab savolni tayyor ariza bilan menejerga beradi.",
+    "Menejerlar orqali sotadiganlar uchun. Direct’da prays bo‘yicha kechayu kunduz javob beradi, izohdan keyin xaridorga yozadi, murakkabini tayyor ariza bilan menejerga uzatadi. Do‘kon tariflariga kirmaydi.",
   "feat.pay.title": "Kaspi va karta orqali to‘lov",
   "feat.pay.text":
     "Kaspi rekvizitlari va chekni tekshirish, Robokassa va Prodamus, oldindan to‘lov va qabul qilganda to‘lash.",
@@ -501,7 +501,7 @@ const uz: Dict = {
   "flow.1.title": "Xaridor yozadi",
   "flow.1.text": "Direct, Telegram yoki WhatsApp’da, yoki post ostida izoh qoldiradi.",
   "flow.2.title": "Bot javob beradi va mahsulotlarni ko‘rsatadi",
-  "flow.2.text": "Katalog, narxlar va narxlaringiz bo‘yicha javoblar, kechayu kunduz.",
+  "flow.2.text": "Katalog, narxlar va «Sotib olish» tugmasi, kechayu kunduz.",
   "flow.3.title": "Xaridor to‘laydi",
   "flow.3.text":
     "Cheki tekshiriladigan Kaspi, kassa orqali karta, oldindan to‘lov yoki qabul qilganda.",
@@ -513,7 +513,7 @@ const uz: Dict = {
   "vis.waiting": "Tasdiqlashingizni kutmoqda",
   "vis.done": "Fayl xaridorga yuborildi",
   "vis.button": "Pul keldi",
-  "vis.ai": "AI-maslahatchi Direct’da javob berdi",
+  "vis.ai": "Bot Direct’da javob berdi",
   "vis.channels": "Barcha kanallardan buyurtmalar",
   "feat.langs.title": "To‘rt til",
   "feat.langs.text":
@@ -524,17 +524,17 @@ const uz: Dict = {
   "feat.ai.dm":
     "Assalomu alaykum! To‘plam 1 900 ₸, fayl to‘lovdan so‘ng darhol keladi. Ichida nima borligini ko‘rsataymi?",
   "feat.ai.yes": "Ha, ko‘rsating",
-  "feat.ai.proHint": "Pro tarifida",
-  "feat.ai.q": "To‘plam qancha turadi va qanday to‘layman?",
-  "feat.ai.a":
-    "To‘plam — 1 900 ₸. Kaspi o‘tkazmasi yoki karta bilan to‘lash mumkin, fayl to‘lovdan keyin darhol keladi 🙌",
+  "feat.ai.proHint": "maslahatchining Pro tarifida",
+  "vis.q": "+",
+  "vis.a":
+    "To‘plam — 1 900 ₸. «Sotib olish»ni bosing, bot to‘lovni yuboradi. Fayl tasdiqlangandan keyin keladi 🙌",
   "seg.title": "{brand} kimlar uchun",
   "seg.sub":
     "Ko‘p uchraydigan sohalar uchun tayyor ssenariylar. O‘zingiznikini topmasangiz — yozing, qanday sozlashni aytamiz.",
   "seg.cakes": "Olish sanasi, oldindan to‘lov, hududlar bo‘yicha yetkazish va vitrina qoldiqlari.",
   "seg.materials": "PDF va ish varaqlari: to‘lov, chekni tekshirish va faylni sizsiz berish.",
   "seg.courses": "To‘lovdan keyin yopiq kanalga kirish va jadval bo‘yicha darslar.",
-  "seg.instagram": "Narxlar bo‘yicha Direct’da javoblar va izohdan suhbatga o‘tish.",
+  "seg.instagram": "Post ostidagi izoh Direct’ni ochadi: katalog, buyurtma va to‘lov o‘sha yerda.",
   "seg.kaspi": "Kaspi rekvizitlari, chekni tekshirish va bitta tugma bilan tasdiqlash.",
   "chat.avatar": "A",
 };

@@ -155,11 +155,8 @@ function dailyDate(raw: string | null): string | null {
 }
 
 /**
- * Месячный счёт ИИ-диалогов для лимита плана (core/plans). Диалог — разговор
- * одного покупателя с консультантом: новый начинается, если консультант ещё
- * не отвечал этому покупателю или молчал дольше суток. Продолжение уже
- * начатого диалога лимит не останавливает — покупателя не бросают на
- * полуслове.
+ * Новый диалог — консультант ещё не отвечал этому покупателю или молчал
+ * дольше суток. Нужен приветствию (pricelist/engine), счёта диалогов нет.
  */
 export const DIALOG_GAP_MS = 24 * 3600_000;
 
@@ -167,16 +164,4 @@ export function startsNewDialog(lastReplyAt: string | undefined, now = Date.now(
   if (!lastReplyAt) return true;
   const t = new Date(lastReplyAt).getTime();
   return !Number.isFinite(t) || now - t > DIALOG_GAP_MS;
-}
-
-export type MonthlyDialogs = { month: string; count: number };
-
-export function parseMonthly(raw: string | null | undefined, month: string): MonthlyDialogs {
-  try {
-    const v = JSON.parse(raw || "{}") as Partial<MonthlyDialogs>;
-    const n = Number(v.count);
-    return { month, count: v.month === month && Number.isFinite(n) && n > 0 ? n : 0 };
-  } catch {
-    return { month, count: 0 };
-  }
 }

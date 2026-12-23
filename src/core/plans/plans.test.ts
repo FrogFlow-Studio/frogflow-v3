@@ -156,17 +156,14 @@ describe("флаги модулей по плану", () => {
 });
 
 describe("лимиты ИИ", () => {
-  it("по уровню плана: диалоги 0/100/250, чеки 100/1000/без лимита", () => {
+  it("по уровню плана: чеки 100/1000/без лимита", () => {
     expect(planLimits(parsePlan("flowers.basic"), undefined)).toEqual({
-      aiDialogs: 0,
       receiptChecks: 100,
     });
     expect(planLimits(parsePlan("flowers.pro"), undefined)).toEqual({
-      aiDialogs: 100,
       receiptChecks: 1000,
     });
     expect(planLimits(parsePlan("flowers.business"), undefined)).toEqual({
-      aiDialogs: 250,
       receiptChecks: null,
     });
   });
@@ -174,9 +171,9 @@ describe("лимиты ИИ", () => {
   it("индивидуальный лимит важнее плана, null — снять лимит", () => {
     expect(
       planLimits(parsePlan("digital.basic"), {
-        ai_quota: { receipt_checks: null, ai_dialogs: 50 },
+        ai_quota: { receipt_checks: null },
       }),
-    ).toEqual({ aiDialogs: 50, receiptChecks: null });
+    ).toEqual({ receiptChecks: null });
   });
 
   it("без плана и по договору лимитов нет", () => {
@@ -355,15 +352,13 @@ describe("расход ИИ за месяц", () => {
         tenant,
         {
           receipt_ocr_usage: JSON.stringify({ count: 900, month: "2026-09", monthCount: 150 }),
-          consultant_dialogs_month: JSON.stringify({ month: "2026-09", count: 42 }),
         },
         now,
       ),
     ).toEqual({
       month: "2026-09",
-      aiDialogs: 42,
       receiptChecks: 150,
-      limits: { aiDialogs: 0, receiptChecks: 100 },
+      limits: { receiptChecks: 100 },
     });
   });
 
@@ -372,12 +367,10 @@ describe("расход ИИ за месяц", () => {
       tenant,
       {
         receipt_ocr_usage: JSON.stringify({ month: "2026-08", monthCount: 150 }),
-        consultant_dialogs_month: "{oops",
       },
       now,
     );
     expect(u.receiptChecks).toBe(0);
-    expect(u.aiDialogs).toBe(0);
   });
 });
 
@@ -403,29 +396,21 @@ describe("надбавки за каналы", () => {
 
 describe("подсказка «предложить план выше»", () => {
   const usage = (
-    aiDialogs: number,
     receiptChecks: number,
-    limits = { aiDialogs: 300, receiptChecks: 200 as number | null },
-  ): PlanUsage => ({
-    month: "2026-09",
-    aiDialogs,
-    receiptChecks,
-    limits,
-  });
+    limits: PlanUsage["limits"] = { receiptChecks: 200 },
+  ): PlanUsage => ({ month: "2026-09", receiptChecks, limits });
 
   it("молчит, пока расход меньше 80 %", () => {
-    expect(upgradeHint("flowers.basic", usage(239, 159))).toBeNull();
+    expect(upgradeHint("flowers.basic", usage(159))).toBeNull();
   });
 
   it("близко к лимиту и исчерпан — следующий план", () => {
-    expect(upgradeHint("flowers.basic", usage(240, 10))).toEqual({
+    expect(upgradeHint("flowers.basic", usage(160))).toEqual({
       level: "near",
-      what: ["aiDialogs"],
+      what: ["receiptChecks"],
       next: "pro",
     });
-    expect(
-      upgradeHint("flowers.pro", usage(300, 200, { aiDialogs: 1500, receiptChecks: 200 })),
-    ).toEqual({
+    expect(upgradeHint("flowers.pro", usage(200))).toEqual({
       level: "over",
       what: ["receiptChecks"],
       next: "business",
@@ -433,15 +418,10 @@ describe("подсказка «предложить план выше»", () => 
   });
 
   it("на Business следующего плана нет; без плана и без лимита — молчит", () => {
-    expect(
-      upgradeHint("flowers.business", usage(5000, 0, { aiDialogs: 5000, receiptChecks: null }))
-        ?.next,
-    ).toBeNull();
-    expect(upgradeHint(null, usage(9999, 9999))).toBeNull();
-    expect(upgradeHint("custom", usage(9999, 9999))).toBeNull();
-    expect(
-      upgradeHint("flowers.basic", usage(5, 5, { aiDialogs: 0, receiptChecks: null })),
-    ).toBeNull();
+    expect(upgradeHint("flowers.business", usage(5000, { receiptChecks: 5000 }))?.next).toBeNull();
+    expect(upgradeHint(null, usage(9999))).toBeNull();
+    expect(upgradeHint("custom", usage(9999))).toBeNull();
+    expect(upgradeHint("flowers.basic", usage(5, { receiptChecks: null }))).toBeNull();
   });
 });
 

@@ -84,7 +84,7 @@ export const extendTrialFn = createServerFn({ method: "POST" })
   });
 
 export const setAiQuotaFn = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ botId, ai_dialogs: quota, receipt_checks: quota }).parse(d))
+  .validator((d: unknown) => z.object({ botId, receipt_checks: quota }).parse(d))
   .handler(async ({ data }) => {
     await guard();
     const { botId: id, ...q } = data;
