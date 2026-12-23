@@ -36,6 +36,21 @@ describe("ответ на комментарий: что уходит покуп
     expect(pickCommentAnswer(null, "en").text).toBe(COMMENT_NEUTRAL.en);
   });
 
+  it("вопрос не о цене — ответ уходит и без пометки модели (BOVI 23.12, «Можно заказать в Москву?»)", () => {
+    const reply = "Здравствуйте! Да, в Россию отправляем СДЭКом.";
+    for (const comment of ["Можно заказать в Москву?", "Где находится ваш  магазин ? 🔥"])
+      expect(pickCommentAnswer({ ...base, reply, comment }, "ru")).toEqual({
+        kind: "info",
+        text: reply,
+      });
+    // Спросили цену, а её в ответе нет, или это не вопрос — приглашение, без обещания «по цене».
+    for (const comment of ["Можно цену?", "Сколько стоит?", "Қанша?", "Куб"])
+      expect(pickCommentAnswer({ ...base, reply: "Какой размер?", comment }, "ru").kind).toBe(
+        "neutral",
+      );
+    expect(COMMENT_NEUTRAL.ru).not.toMatch(/цен/);
+  });
+
   it("модель хотела приложить фото и пишет о нём — фото не будет, шлём приглашение", () => {
     expect(
       pickCommentAnswer({ reply: "Отправила фото, 98 000 ₸", handoff: false, attachments: 1 }, "ru")

@@ -36,6 +36,14 @@ describe("публикации, которые консультант не уз�
     expect(addUnknownStory([], ask("s1", "@a", "🔥"))).toEqual([]);
   });
 
+  it("запись без покупателя (23.12 сюда попала пометка для модели) не показывается", async () => {
+    const db = fakeDb();
+    db.tables.app_settings = [];
+    const ctx = { tenant: { id: "b1" }, db } as unknown as TenantContext;
+    await recordUnknownStory(ctx, ask("s1", "", "[Это комментарий под публикацией"));
+    expect(await listUnknownStories(ctx, at(22))).toEqual([]);
+  });
+
   it("битое значение — пустой список, а не падение", () => {
     expect(parseUnknownStories("{oops")).toEqual([]);
     expect(parseUnknownStories('[{"id":1}]')).toEqual([]);

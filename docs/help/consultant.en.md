@@ -83,7 +83,7 @@ In the consultant workspace the Overview lists posts buyers asked about that hav
 
 Available only in the consultant workspace and with Instagram connected. Only the shop admin or owner can change the "Reply to comments with the price" switch.
 
-On — the bot replies once in Direct to a comment under a post: it finds the product from the comment and the post caption and quotes the price from the price list. If it can't find the product or price with confidence, it writes "Hello! I'll help with the price, just write here what you're interested in." It never posts anything publicly under the comment. It skips comments addressed to another person. If your [Comment-to-DM rule](/admin/help?a=instagram) fires on the comment, the rule replies: Instagram allows only one private message per comment.
+On — the bot replies once in Direct to a comment under a post: it finds the product from the comment and the post caption and quotes the price from the price list. If it can't find the product or price with confidence, it writes "Hello! Write here what you're interested in and I'll help you choose." It never posts anything publicly under the comment. It skips comments addressed to another person. If your [Comment-to-DM rule](/admin/help?a=instagram) fires on the comment, the rule replies: Instagram allows only one private message per comment.
 
 Off — the consultant doesn't reply to comments.
 

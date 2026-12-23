@@ -83,7 +83,7 @@ Maslahatchi ish joyida «Umumiy» sahifasi so‘ralgan, lekin mahsuloti belgilan
 
 Faqat maslahatchi ish joyida va Instagram ulangan bo‘lsa bor. «Izohlarga narx bilan javob berish» almashtirgichini faqat do‘kon admini yoki egasi o‘zgartira oladi.
 
-Yoqilgan — post ostidagi izohga bot Direct’da bir marta javob beradi: izoh va post matni bo‘yicha mahsulotni topib, narxnomadagi narxni aytadi. Mahsulot yoki narx aniq topilmasa, «Assalomu alaykum! Narxini aytib beraman, nima qiziqtirayotganini shu yerga yozing» deb yozadi. Izoh ostiga ochiq hech narsa yozmaydi. Boshqa odamga yozilgan izohni o‘tkazib yuboradi. Izohga sizning [Comment-to-DM qoidangiz](/admin/help?a=instagram) ishlasa, qoida javob beradi: Instagram bitta izohga faqat bitta shaxsiy xabar yuborishga ruxsat beradi.
+Yoqilgan — post ostidagi izohga bot Direct’da bir marta javob beradi: izoh va post matni bo‘yicha mahsulotni topib, narxnomadagi narxni aytadi. Mahsulot yoki narx aniq topilmasa, «Assalomu alaykum! Sizni nima qiziqtirayotganini shu yerga yozing, tanlashga yordam beraman» deb yozadi. Izoh ostiga ochiq hech narsa yozmaydi. Boshqa odamga yozilgan izohni o‘tkazib yuboradi. Izohga sizning [Comment-to-DM qoidangiz](/admin/help?a=instagram) ishlasa, qoida javob beradi: Instagram bitta izohga faqat bitta shaxsiy xabar yuborishga ruxsat beradi.
 
 O‘chirilgan — maslahatchi izohlarga javob bermaydi.
 

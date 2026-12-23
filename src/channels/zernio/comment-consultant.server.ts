@@ -129,7 +129,14 @@ export async function replyToCommentByConsultant(
     const run =
       deps.answer ??
       (await import("@/core/consultant/comment-reply.server")).consultantCommentAnswer;
-    answer = await run(ctx, { text, caption, postId, permalink, locale });
+    answer = await run(ctx, {
+      text,
+      who: username ? `@${username}` : who,
+      caption,
+      postId,
+      permalink,
+      locale,
+    });
   }
 
   if (answer.kind === "skip") {
@@ -150,7 +157,7 @@ export async function replyToCommentByConsultant(
   const details = {
     kind: answer.kind,
     reply: answer.text,
-    ...(answer.kind === "neutral" ? { why: answer.why } : {}),
+    ...(answer.kind === "neutral" ? { why: answer.why, draft: answer.draft?.slice(0, 500) } : {}),
     usd: answer.usd,
     model: answer.model,
     tools: answer.tools,

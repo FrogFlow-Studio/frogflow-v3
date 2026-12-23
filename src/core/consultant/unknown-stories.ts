@@ -81,6 +81,7 @@ export async function listUnknownStories(
 ): Promise<UnknownStory[]> {
   const [raw, tags] = await Promise.all([getSetting(ctx, UNKNOWN_STORIES_KEY), listStoryTags(ctx)]);
   return parseUnknownStories(raw)
+    .filter((s) => s.people.length > 0)
     .filter((s) => now.getTime() - Date.parse(s.lastAt) < FRESH_MS)
     .filter((s) => !findStoryTag(tags, s.id, null))
     .sort((a, b) => b.people.length - a.people.length || b.lastAt.localeCompare(a.lastAt));
