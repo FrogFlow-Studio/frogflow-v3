@@ -1,5 +1,5 @@
 import { serviceDb } from "@/core/db/client.server";
-import { isConsultantVertical } from "@/core/verticals/registry";
+import { consultantOn } from "@/core/verticals/registry";
 import type { Tenant } from "@/core/tenant/types";
 import {
   ENABLED_KEY,
@@ -39,11 +39,10 @@ async function readings(tenants: Scope): Promise<ClientReading[]> {
   const get = (id: string, key: string) =>
     data.find((r) => r.bot_id === id && r.key === key)?.value ?? null;
   return tenants.map((t) => {
-    const flag = get(t.id, ENABLED_KEY);
     return {
       id: t.id,
       name: t.name,
-      enabled: flag === "true" || (flag !== "false" && isConsultantVertical(t.vertical)),
+      enabled: consultantOn(t.vertical, get(t.id, ENABLED_KEY)),
       lastError: get(t.id, LAST_ERROR_KEY),
     };
   });

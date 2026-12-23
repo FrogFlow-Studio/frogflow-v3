@@ -1,3 +1,4 @@
+import { isConsultantShop } from "@/app/admin/nav-model";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -384,6 +385,8 @@ export function DirectBotCard({ platform }: { platform: "instagram" | "whatsapp"
   // читает, магазина в переписке нет (handle-message). Действуют только пауза
   // после ответа руками (при модуле магазина канала) и настройки WhatsApp.
   const sells = shop.sells !== false;
+  // Кнопку «Купить» под ответом ставит ИИ-консультант: магазину этих настроек не показываем.
+  const consultant = isConsultantShop(shop.vertical);
   const pauseApplies =
     sells || Boolean(platform === "whatsapp" ? shop.modules.wa_shop : shop.modules.dm_shop);
   const editable = sells || pauseApplies || platform === "whatsapp";
@@ -536,27 +539,31 @@ export function DirectBotCard({ platform }: { platform: "instagram" | "whatsapp"
                   </p>
                 </div>
               )}
-              <div className="mt-1">
-                {feature("buy_button", t("settings.dbot.feature.buyButton"))}
-                <p className="text-xs text-muted">
-                  {t("settings.dbot.feature.buyButtonHint")}{" "}
-                  <HelpTip article="settings-channels" anchor="dbot-buy-button" />
-                </p>
-              </div>
-              <div className="mt-1">
-                {feature("buy_button_photo", t("settings.dbot.feature.buyButtonPhoto"))}
-                <p className="text-xs text-muted">
-                  {t("settings.dbot.feature.buyButtonPhotoHint")}{" "}
-                  <HelpTip article="settings-channels" anchor="dbot-buy-button-photo" />
-                </p>
-              </div>
-              <div className="mt-1">
-                {feature("buy_reminder", t("settings.dbot.feature.buyReminder"))}
-                <p className="text-xs text-muted">
-                  {t("settings.dbot.feature.buyReminderHint")}{" "}
-                  <HelpTip article="settings-channels" anchor="dbot-buy-reminder" />
-                </p>
-              </div>
+              {consultant && (
+                <>
+                  <div className="mt-1">
+                    {feature("buy_button", t("settings.dbot.feature.buyButton"))}
+                    <p className="text-xs text-muted">
+                      {t("settings.dbot.feature.buyButtonHint")}{" "}
+                      <HelpTip article="settings-channels" anchor="dbot-buy-button" />
+                    </p>
+                  </div>
+                  <div className="mt-1">
+                    {feature("buy_button_photo", t("settings.dbot.feature.buyButtonPhoto"))}
+                    <p className="text-xs text-muted">
+                      {t("settings.dbot.feature.buyButtonPhotoHint")}{" "}
+                      <HelpTip article="settings-channels" anchor="dbot-buy-button-photo" />
+                    </p>
+                  </div>
+                  <div className="mt-1">
+                    {feature("buy_reminder", t("settings.dbot.feature.buyReminder"))}
+                    <p className="text-xs text-muted">
+                      {t("settings.dbot.feature.buyReminderHint")}{" "}
+                      <HelpTip article="settings-channels" anchor="dbot-buy-reminder" />
+                    </p>
+                  </div>
+                </>
+              )}
               <div className="mt-1">
                 {feature("proof_lock", t("settings.dbot.feature.proofLock"))}
                 <p className="text-xs text-muted">

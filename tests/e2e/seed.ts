@@ -53,6 +53,7 @@ import { seedShop19ABatch } from "./seed/shop19-a-batch.ts";
 import { seedShop19P5Wizard } from "./seed/shop19-p5-wizard.ts";
 import { seedShop19AEmpty } from "./seed/shop19-a-empty.ts";
 import { seedAiWindow } from "./seed/ai-window.ts";
+import { seedProChannel } from "./seed/pro-channel.ts";
 import { seedShop19AA11y } from "./seed/shop19-a-a11y.ts";
 import { seedShop21TProduct } from "./seed/shop21-t-product.ts";
 import { seedShop23List } from "./seed/shop23-list.ts";
@@ -126,6 +127,7 @@ export function seedDb(): StubDb {
   seedShop19P5Wizard(db, now);
   seedShop19AEmpty(db, now);
   seedAiWindow(db, now);
+  seedProChannel(db, now);
   seedShop19AA11y(db, now);
   seedShop21TProduct(db, now);
   seedShop23List(db, now);

@@ -31,9 +31,12 @@ describe("поиск настроек: тема и карточка; Ctrl K от
   });
 
   it("раздел с отдельной страницы ведёт туда; чужой роли настроек нет; пустой запрос пуст", () => {
-    expect(
-      searchSettings(owner, "консультант", t).find((h) => h.to === "/admin/consultant"),
-    ).toBeTruthy();
+    const consultant = (vertical: string) =>
+      searchSettings({ ...owner, vertical }, "консультант", t).find(
+        (h) => h.to === "/admin/consultant",
+      );
+    expect(consultant("consultant")).toBeTruthy();
+    expect(consultant("digital")).toBeUndefined();
     const manager = { role: "manager", modules: {} };
     expect(searchSettings(manager, "stripe_secret", t)).toEqual([]);
     expect(searchSettings(manager, "комиссия", t)).toEqual([]);

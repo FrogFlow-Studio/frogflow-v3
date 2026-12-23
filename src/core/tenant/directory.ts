@@ -13,7 +13,13 @@ import type {
   TenantLookup,
   TenantSettings,
 } from "./types";
-import { BILLING_ADDONS, BILLING_PERIODS, type BillingAddon, type BillingPeriod } from "./types";
+import {
+  BILLING_ADDONS,
+  PRO_CHANNELS,
+  BILLING_PERIODS,
+  type BillingAddon,
+  type BillingPeriod,
+} from "./types";
 import { isLocale } from "@/core/i18n/locale";
 import { parseWizardMap } from "./wizard-entry";
 import { effectiveModules } from "@/core/plans/plans";
@@ -408,14 +414,13 @@ function billingFromJson(json: unknown): BillingSettings | undefined {
             typeof a === "string" && (BILLING_ADDONS as readonly string[]).includes(a),
         )
       : undefined,
+    pro_channel: PRO_CHANNELS.find((c) => c === b.pro_channel),
     grandfathered: Array.isArray(b.grandfathered)
       ? b.grandfathered.filter(
           (k): k is ModuleKey => typeof k === "string" && (MODULE_KEYS as string[]).includes(k),
         )
       : undefined,
-    ai_quota: q
-      ? { ai_dialogs: quota(q.ai_dialogs), receipt_checks: quota(q.receipt_checks) }
-      : undefined,
+    ai_quota: q ? { receipt_checks: quota(q.receipt_checks) } : undefined,
     period:
       typeof b.period === "string" && (BILLING_PERIODS as readonly string[]).includes(b.period)
         ? (b.period as BillingPeriod)

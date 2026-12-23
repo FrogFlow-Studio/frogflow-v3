@@ -81,7 +81,7 @@ While examples exist, the overview shows a bar with the "Open products" and "Rem
 
 ## Plan limits {#limits}
 
-The card appears when you have used 80% of the monthly limit: "Consultant dialogs" and "Receipt checks". Nothing is switched off: above the limit dialogs go to a manager, and receipts come to you for manual review. The limit resets on the 1st of the month. The button leads to [Modules](/admin/modules), where you can switch to a higher plan.
+The card appears when you have used 80% of the monthly "Receipt checks" limit. Nothing is switched off: above the limit receipts come to you for manual review. The limit resets on the 1st of the month. The button leads to [Modules](/admin/modules), where you can switch to a higher plan.
 
 ## You are on the new panel {#moved}
 

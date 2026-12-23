@@ -326,16 +326,15 @@ function TariffCalculator({
 
 const PRICING_NICHES: PricingNiche[] = ["dig", "cake", "flow", "ai"];
 
-/** Лимиты тарифа строками карточки — из реестра, не из текста. ИИ, не входящий в тариф, не пишем. */
+/** Лимиты тарифа строками карточки — из реестра, не из текста. У консультанта ИИ платится с баланса. */
 function limitLines(t: LandingT, niche: PricingNiche, plan: PlanKey): string[] {
-  const l = tierLimits(PLAN_NICHE[niche], plan);
+  const l = tierLimits(plan);
   const out = [
     l.receiptChecks === null
       ? t("pricing.limit.receiptsUnlimited")
       : t("pricing.limit.receipts", { n: l.receiptChecks.toLocaleString("ru-RU") }),
   ];
-  if (l.aiDialogs === null || l.aiDialogs > 0)
-    out.push(t("pricing.limit.ai", { n: l.aiDialogs === null ? "∞" : String(l.aiDialogs) }));
+  if (niche === "ai") out.push(t("pricing.ai.balance"));
   return out;
 }
 
@@ -456,10 +455,6 @@ export function Pricing({
             })}{" "}
           </>
         )}
-        {t("pricing.aiPack", {
-          n: ADDONS.ai_pack.aiDialogs,
-          price: formatTenge(ADDON_MONTHLY_PRICE.ai_pack),
-        })}
       </p>
       {/* Один вид цен на первом экране тарифов: калькулятор — по нажатию. */}
       <details className="group mt-8">

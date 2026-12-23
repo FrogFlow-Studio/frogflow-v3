@@ -51,7 +51,7 @@ import {
   patchTenantSettings,
   tenantDirectory,
 } from "@/core/tenant/resolve.server";
-import type { BillingPeriod, BillingSettings, Tenant } from "@/core/tenant/types";
+import type { BillingPeriod, BillingSettings, ProChannel, Tenant } from "@/core/tenant/types";
 import { INVITE_DISCOUNT_PERCENT, connectionDiscount } from "@/core/invites/invites";
 import { logEvent } from "./operator.server";
 import { serverFailure } from "@/lib/server-failure";
@@ -147,7 +147,13 @@ export async function getPlanView(botId: string): Promise<PlanView> {
   const suggestion = niche && !parsed ? suggestPlan(niche, t.modules) : null;
   let outsidePlan: ModuleKey[] = [];
   if (parsed?.kind === "tier") {
-    const allowed = planModules(parsed.niche, parsed.tier, undefined, t.vertical);
+    const allowed = planModules(
+      parsed.niche,
+      parsed.tier,
+      undefined,
+      t.vertical,
+      billing.pro_channel,
+    );
     for (const m of addonModules(parsed.niche, billing)) allowed.add(m);
     for (const m of billing.grandfathered ?? []) allowed.add(m);
     outsidePlan = MODULE_KEYS.filter((k) => t.modules[k] && !allowed.has(k));
@@ -173,7 +179,13 @@ export async function getPlanView(botId: string): Promise<PlanView> {
  */
 export async function setPlan(
   botId: string,
-  input: { tier: PlanTier | "custom"; period: BillingPeriod; addons: AddonKey[] },
+  input: {
+    tier: PlanTier | "custom";
+    period: BillingPeriod;
+    addons: AddonKey[];
+    /** Канал в Pro; не назван — остаётся прежний выбор. */
+    pro_channel?: ProChannel;
+  },
   actor: string,
 ): Promise<void> {
   const t = await loadWritable(botId);
@@ -192,6 +204,7 @@ export async function setPlan(
     grandfathered: kept(t),
     period: input.period,
     addons: input.addons.filter((a) => a in ADDONS),
+    ...(input.pro_channel ? { pro_channel: input.pro_channel } : {}),
     plan_version: PLAN_VERSION,
   };
   await writePlan(botId, plan, billing);
@@ -200,7 +213,13 @@ export async function setPlan(
   await logEvent(
     botId,
     "meta",
-    { plan, from: t.plan, period: input.period, addons: billing.addons },
+    {
+      plan,
+      from: t.plan,
+      period: input.period,
+      addons: billing.addons,
+      ...(input.pro_channel ? { pro_channel: input.pro_channel } : {}),
+    },
     actor,
   );
 }
@@ -324,7 +343,13 @@ export async function toggleModuleOnPlan(
   const parsed = parsePlan(t.plan);
   if (parsed?.kind !== "tier") throw new Error("У клиента нет плана");
   const billing = t.settings.billing ?? {};
-  const inPlan = planModules(parsed.niche, parsed.tier, undefined, t.vertical).has(key);
+  const inPlan = planModules(
+    parsed.niche,
+    parsed.tier,
+    undefined,
+    t.vertical,
+    billing.pro_channel,
+  ).has(key);
   const inAddon = addonModules(parsed.niche, billing).includes(key);
   if (!on && (inPlan || inAddon))
     throw new Error(
@@ -347,7 +372,7 @@ export async function toggleModuleOnPlan(
 
 export async function setAiQuota(
   botId: string,
-  quota: { ai_dialogs?: number | null; receipt_checks?: number | null },
+  quota: { receipt_checks?: number | null },
   actor: string,
 ): Promise<void> {
   // Замена целиком, а не слияние: «как в плане» (undefined) должно стирать прежнее значение.
@@ -437,10 +462,12 @@ export function planInvoicePreview(
         }
       : undefined,
     // Надбавка, которую план покрывает сам (Instagram в Pro с версии 2), в счёт не идёт.
-    addons: billableAddons(parsed.niche, parsed.tier, billing.addons).map((a) => ({
-      title: ADDONS[a].title,
-      monthly: addonPrice(a, addonPrices[a]),
-    })),
+    addons: billableAddons(parsed.niche, parsed.tier, billing.addons, billing.pro_channel).map(
+      (a) => ({
+        title: ADDONS[a].title,
+        monthly: addonPrice(a, addonPrices[a]),
+      }),
+    ),
   });
 }
 

@@ -691,7 +691,7 @@ function LimitsCard({ limits, t, loc }: { limits: LimitNotice[]; t: AdminT; loc:
         {limits.map((l) => (
           <div key={l.key}>
             <div className="flex justify-between gap-3">
-              <span>{t(l.key === "aiDialogs" ? "limits.aiDialogs" : "limits.receiptChecks")}</span>
+              <span>{t("limits.receiptChecks")}</span>
               <span className="tabular-nums text-muted">
                 {t("limits.used", { used: l.used, limit: l.limit })}
               </span>

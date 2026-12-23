@@ -91,10 +91,12 @@ export function renewalPrice(
     period,
     monthlyPrice: planMonthlyPrice(parsed.tier, billing),
     withConnection: false,
-    addons: billableAddons(parsed.niche, parsed.tier, billing.addons).map((a) => ({
-      title: ADDONS[a].title,
-      monthly: ADDON_MONTHLY_PRICE[a],
-    })),
+    addons: billableAddons(parsed.niche, parsed.tier, billing.addons, billing.pro_channel).map(
+      (a) => ({
+        title: ADDONS[a].title,
+        monthly: ADDON_MONTHLY_PRICE[a],
+      }),
+    ),
   });
   return { amount: inv.amount, period };
 }

@@ -469,6 +469,16 @@ export function isConsultantVertical(key: VerticalKey): boolean {
   return VERTICALS[key].mode === "consultant";
 }
 
+/**
+ * Работает ли ИИ-консультант. Это отдельный продукт, а не функция магазина
+ * (решение Якова 23.12.2026): у ниш консультанта он включён, пока его не
+ * выключили тумблером `consultant_enabled`; у магазина его нет, даже если
+ * тумблер остался включён с прежних времён.
+ */
+export function consultantOn(key: VerticalKey, flag: string | null | undefined): boolean {
+  return isConsultantVertical(key) && flag?.trim() !== "false";
+}
+
 export function isFlowersVertical(key: VerticalKey): boolean {
   return key === "flowers";
 }

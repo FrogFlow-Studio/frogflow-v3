@@ -22,6 +22,8 @@ export function seedBase(db: StubDb) {
   };
 
   db.defaults = {
+    // Как в базе: новая заявка ждёт оператора.
+    module_requests: () => ({ status: "pending", requested_at: new Date().toISOString() }),
     // BIGSERIAL и нумерация заказа в магазине (триггеры assign_order_no, freeze_display_no).
     orders: (r, d) => {
       const no = (d.tables.orders ?? []).filter((o) => o.bot_id === r.bot_id).length + 1;

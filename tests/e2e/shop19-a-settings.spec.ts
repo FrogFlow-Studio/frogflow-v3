@@ -34,9 +34,13 @@ test("настройки: темы, поиск, ссылка на отдельн
   await expect(page.getByText(/^Ничего не найдено/)).toBeVisible();
 
   // Раздел с отдельной страницы — ссылкой «Открыть».
-  await search.fill("консультант");
-  await page.getByRole("link", { name: "Открыть", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/consultant/);
+  await search.fill("ИИ-баланс");
+  await page.getByRole("link", { name: "Открыть", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/admin\/ai-balance/);
+
+  // ИИ-консультант — отдельный продукт: у магазина его страницы нет.
+  await page.goto("/admin/consultant");
+  await expect(page).toHaveURL(/\/admin$/);
 
   // Тема.
   await page.goto("/admin/settings");

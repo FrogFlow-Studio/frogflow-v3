@@ -104,7 +104,7 @@ describe.skipIf(!liveReady)("тарифы на демо-клиенте", () => {
     await expect(toggleModuleOnPlan(t2, "shop", false, ACTOR)).rejects.toThrow(/входит в план/);
 
     const view = await getPlanView(DEMO_BOT);
-    expect(view.usage.limits).toEqual({ aiDialogs: 300, receiptChecks: 200 });
+    expect(view.usage.limits).toEqual({ receiptChecks: 100 });
     expect(view.outsidePlan).toEqual([]);
 
     // Business и индивидуальные условия: база принимает только free/basic/pro/enterprise.

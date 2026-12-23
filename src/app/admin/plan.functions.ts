@@ -25,8 +25,16 @@ const actor = async () => (await import("@/app/auth/guards.server")).adminActor(
 /** Тариф магазина и подключённые модули. */
 export const myPlanFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await admin();
-  const { parsePlan, nicheForVertical, MONTHLY_PRICE, CONNECTION_PRICE, PLAN_TIERS, tierLimits } =
-    await import("@/core/plans/registry");
+  const {
+    parsePlan,
+    nicheForVertical,
+    MONTHLY_PRICE,
+    CONNECTION_PRICE,
+    PLAN_TIERS,
+    tierLimits,
+    proChannelOf,
+    hasProChannelChoice,
+  } = await import("@/core/plans/registry");
   const { availableAddons } = await import("@/core/plans/plans");
   const { planUsage, USAGE_KEYS } = await import("@/core/plans/tenant");
   const { getSettings } = await import("@/core/settings/settings");
@@ -54,12 +62,15 @@ export const myPlanFn = createServerFn({ method: "GET" }).handler(async () => {
     subscription: (await trialBanner(ctx)) ? null : await subscriptionView(ctx),
     addons: billing.addons ?? [],
     /** Что можно докупить к своему плану: продаётся в нише и ещё не входит в план. */
-    availableAddons: plan?.kind === "tier" ? availableAddons(plan.niche, plan.tier) : [],
+    availableAddons:
+      plan?.kind === "tier" ? availableAddons(plan.niche, plan.tier, billing.pro_channel) : [],
+    /** Канал, который входит в Pro магазина; null — не Pro или выбора в нише нет. */
+    proChannel: plan?.kind === "tier" ? proChannelOf(plan.niche, plan.tier, billing) : null,
+    /** В Pro этой ниши один канал на выбор: Instagram или WhatsApp. */
+    proChannelChoice: plan?.kind === "tier" && hasProChannelChoice(plan.niche),
     /** Лимиты каждого уровня ниши — продавец видит, что даёт тариф выше. */
     tierLimits:
-      plan?.kind === "tier"
-        ? Object.fromEntries(PLAN_TIERS.map((t) => [t, tierLimits(plan.niche, t)]))
-        : null,
+      plan?.kind === "tier" ? Object.fromEntries(PLAN_TIERS.map((t) => [t, tierLimits(t)])) : null,
     /** Пробный период ещё идёт или кончился без оплаты: продавец выбирает любой тариф, не только выше. */
     choosing,
     prices: { monthly: MONTHLY_PRICE, connection: CONNECTION_PRICE },
@@ -115,11 +126,13 @@ export const requestPlanFn = createServerFn({ method: "POST" })
         key: z.enum([
           "plan:basic",
           "plan:pro",
+          "plan:pro:whatsapp",
           "plan:business",
           "addon:whatsapp",
           "addon:instagram",
           "addon:vip",
-          "addon:ai_pack",
+          "channel:instagram",
+          "channel:whatsapp",
         ]),
       })
       .parse(d),

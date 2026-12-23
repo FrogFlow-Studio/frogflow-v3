@@ -4,6 +4,7 @@
  * По нему работают темы и поиск (А13); `registry.test.ts` не даёт новой
  * настройке или карточке остаться без записи.
  */
+import { isConsultantShop } from "@/app/admin/nav-model";
 import { roleAllows, type AdminRole } from "@/core/auth/roles";
 import type { AdminKey } from "@/app/i18n/admin";
 import type { ModuleKey } from "@/core/modules/registry";
@@ -48,6 +49,8 @@ export type SettingsEntry = {
   sellsOnly?: boolean;
   /** Раздел только для этой ниши (bots.vertical), например студии 3D-печати. */
   vertical?: string;
+  /** Раздел только клиента-консультанта (ниши consultant*): магазину его нет. */
+  consultantOnly?: boolean;
 };
 
 /** Что о магазине нужно, чтобы решить, виден ли раздел. Нет `sells` — продаёт. */
@@ -432,6 +435,7 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
   E({ id: "push", theme: "bots", title: "settings.push.title" }),
   E({
     id: "consultant",
+    consultantOnly: true,
     theme: "bots",
     title: "nav.consultant",
     to: "/admin/consultant",
@@ -542,6 +546,7 @@ export function entryVisible(e: SettingsEntry, shop: SettingsShop): boolean {
     return false;
   if (e.sellsOnly && shop.sells === false) return false;
   if (e.vertical && shop.vertical !== e.vertical) return false;
+  if (e.consultantOnly && !isConsultantShop(shop.vertical ?? "")) return false;
   if (e.ownerOnly && shop.role !== "owner") return false;
   if (e.adminOnly && !roleAllows(shop.role as AdminRole, "admin")) return false;
   if (e.anyModule && !e.anyModule.some((m) => shop.modules[m])) return false;

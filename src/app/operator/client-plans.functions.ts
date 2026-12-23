@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { BILLING_ADDONS, BILLING_PERIODS } from "@/core/tenant/types";
+import { BILLING_ADDONS, BILLING_PERIODS, PRO_CHANNELS } from "@/core/tenant/types";
 import { TIER_TITLES, TRIAL_TIER } from "@/core/plans/registry";
 
 /**
@@ -47,7 +47,8 @@ export const setPlanFn = createServerFn({ method: "POST" })
         botId,
         tier: z.enum(["basic", "pro", "business", "custom"]),
         period: z.enum(BILLING_PERIODS),
-        addons: z.array(addonKey).max(2),
+        addons: z.array(addonKey).max(BILLING_ADDONS.length),
+        pro_channel: z.enum(PRO_CHANNELS).optional(),
       })
       .parse(d),
   )
@@ -84,7 +85,7 @@ export const extendTrialFn = createServerFn({ method: "POST" })
   });
 
 export const setAiQuotaFn = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ botId, ai_dialogs: quota, receipt_checks: quota }).parse(d))
+  .validator((d: unknown) => z.object({ botId, receipt_checks: quota }).parse(d))
   .handler(async ({ data }) => {
     await guard();
     const { botId: id, ...q } = data;

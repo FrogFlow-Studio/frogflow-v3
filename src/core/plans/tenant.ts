@@ -1,5 +1,4 @@
 import type { Tenant } from "@/core/tenant/types";
-import { parseMonthly } from "@/core/consultant/budget";
 import { servedByV2 } from "@/core/tenant/directory";
 import { planLimits } from "./plans";
 import {
@@ -11,7 +10,7 @@ import {
   type PlanTier,
 } from "./registry";
 
-/** Месячные лимиты ИИ арендатора; null — не ограничиваем (без плана, по договору). */
+/** Месячный лимит проверок чека арендатора; null — не ограничиваем (без плана, по договору). */
 export function tenantLimits(tenant: Pick<Tenant, "plan" | "settings">): PlanLimits | null {
   return planLimits(parsePlan(tenant.plan), tenant.settings.billing);
 }
@@ -32,12 +31,10 @@ export const monthOf = (now = new Date()) => now.toISOString().slice(0, 7);
 /** Ключи app_settings со счётчиками расхода ИИ за месяц. */
 export const USAGE_KEYS = {
   receipts: "receipt_ocr_usage",
-  dialogs: "consultant_dialogs_month",
 } as const;
 
 export type PlanUsage = {
   month: string;
-  aiDialogs: number;
   receiptChecks: number;
   limits: PlanLimits | null;
 };
@@ -61,7 +58,6 @@ export function planUsage(
   }
   return {
     month,
-    aiDialogs: parseMonthly(values[USAGE_KEYS.dialogs], month).count,
     receiptChecks: receipts,
     limits: tenantLimits(tenant),
   };
@@ -74,23 +70,20 @@ export type UpgradeHint = {
   /** near — израсходовано ≥ 80 %, over — лимит исчерпан. */
   level: "near" | "over";
   /** Какие лимиты подходят к концу. */
-  what: Array<"aiDialogs" | "receiptChecks">;
+  what: Array<"receiptChecks">;
   /** План выше; null — уже Business, остаётся свой лимит по договорённости. */
   next: PlanTier | null;
 };
 
 /**
  * Подсказка оператору «предложить план выше». Сверх лимита ничего не
- * списывается: диалоги уходят менеджеру, чеки — на ручную проверку, — так
- * что рост клиента видно только здесь.
+ * списывается: чеки идут на ручную проверку, — так что рост клиента видно
+ * только здесь.
  */
 export function upgradeHint(plan: string | null, usage: PlanUsage): UpgradeHint | null {
   const parsed = parsePlan(plan);
   if (parsed?.kind !== "tier" || !usage.limits) return null;
-  const pairs = [
-    ["aiDialogs", usage.aiDialogs, usage.limits.aiDialogs],
-    ["receiptChecks", usage.receiptChecks, usage.limits.receiptChecks],
-  ] as const;
+  const pairs = [["receiptChecks", usage.receiptChecks, usage.limits.receiptChecks]] as const;
   const what: UpgradeHint["what"] = [];
   let over = false;
   for (const [key, used, limit] of pairs) {
@@ -104,7 +97,7 @@ export function upgradeHint(plan: string | null, usage: PlanUsage): UpgradeHint 
 }
 
 export type LimitNotice = {
-  key: "aiDialogs" | "receiptChecks";
+  key: "receiptChecks";
   used: number;
   limit: number;
   /** Доля лимита в целых процентах, не больше 100 для полоски. */
@@ -118,7 +111,7 @@ export type LimitNotice = {
 /**
  * Лимиты тарифа, которые подходят к концу, — для «Обзора» продавца. Цифры и
  * цена плана выше берутся из реестра, не из текста. Ничего не блокирует:
- * сверх лимита диалоги уходят менеджеру, а чеки — на ручную проверку.
+ * сверх лимита чеки идут на ручную проверку.
  */
 export function limitNotices(plan: string | null, usage: PlanUsage): LimitNotice[] {
   const parsed = parsePlan(plan);
@@ -127,10 +120,7 @@ export function limitNotices(plan: string | null, usage: PlanUsage): LimitNotice
   const next = nextTier
     ? { tier: nextTier, monthly: MONTHLY_PRICE[nextTier], connection: CONNECTION_PRICE[nextTier] }
     : null;
-  const pairs = [
-    ["aiDialogs", usage.aiDialogs, usage.limits.aiDialogs],
-    ["receiptChecks", usage.receiptChecks, usage.limits.receiptChecks],
-  ] as const;
+  const pairs = [["receiptChecks", usage.receiptChecks, usage.limits.receiptChecks]] as const;
   const out: LimitNotice[] = [];
   for (const [key, used, limit] of pairs) {
     if (limit == null || limit <= 0) continue; // 0 — выключено оператором намеренно

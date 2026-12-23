@@ -35,7 +35,7 @@ import { listCustomerOrderStatuses, type CustomerOrderStatus } from "@/core/orde
 import { cancelCustomerOrder } from "@/core/orders/customer-cancel.server";
 import { cancellationIntentMatchesOrder, isExplicitOrderCancellation } from "./order-cancel-intent";
 import { isOrderStatusQuestion } from "./order-status-intent";
-import { isConsultantVertical } from "@/core/verticals/registry";
+import { consultantOn } from "@/core/verticals/registry";
 import { parseKnowledge, retrieveKnowledge, type KnowledgeDoc } from "./knowledge";
 import { parseProfile, type ConsultantProfile } from "./profile";
 import { buildSystemPrompt, cleanReply, isResetIntent } from "./prompt";
@@ -72,11 +72,9 @@ import {
   budgetBlock,
   limitsFor,
   parseDaily,
-  parseMonthly,
   reserveDaily,
   RESERVE_USD,
   settleRaw,
-  startsNewDialog,
   today,
 } from "./budget";
 
@@ -91,7 +89,6 @@ export const KEYS = {
   knowledge: "consultant_knowledge",
   usage: "consultant_usage",
   daily: "consultant_daily",
-  dialogs: "consultant_dialogs_month",
   lastError: "consultant_last_error",
 } as const;
 
@@ -418,21 +415,17 @@ export function consultantConfigured(): boolean {
   return platformAiConfigured();
 }
 
-/** Включён ли консультант у клиента: явный тумблер, а для ниш-консультантов — по умолчанию. */
+/** Включён ли консультант: только у ниш консультанта, у магазина его нет (verticals: consultantOn). */
 export async function consultantEnabled(ctx: TenantContext): Promise<boolean> {
   if (!consultantConfigured()) return false;
   const s = await getSettings(ctx, [KEYS.enabled]);
-  const v = s[KEYS.enabled];
-  if (v === "true") return true;
-  if (v === "false") return false;
-  return isConsultantVertical(ctx.tenant.vertical);
+  return consultantOn(ctx.tenant.vertical, s[KEYS.enabled]);
 }
 
 export async function loadConsultant(
   ctx: TenantContext,
 ): Promise<{ profile: ConsultantProfile; docs: KnowledgeDoc[]; enabled: boolean }> {
   const s = await getSettings(ctx, [KEYS.profile, KEYS.knowledge, KEYS.enabled, "shop_name"]);
-  const v = s[KEYS.enabled];
   // Условия оплаты и доставки — только из анкеты продавца: подставленные по
   // умолчанию («материалы электронные», «Kaspi») были условиями одной Копилки и
   // врали бы магазину с доставкой (решение Якова 25.10). Пусто — модель не знает.
@@ -440,8 +433,7 @@ export async function loadConsultant(
   return {
     profile,
     docs: parseKnowledge(s[KEYS.knowledge]),
-    enabled:
-      v === "true" ? true : v === "false" ? false : isConsultantVertical(ctx.tenant.vertical),
+    enabled: consultantOn(ctx.tenant.vertical, s[KEYS.enabled]),
   };
 }
 
@@ -1207,33 +1199,6 @@ async function answerConsultant(
   const early = budgetBlock(daily, kind, budgetLimits);
   if (early) return overBudget(early, "budget");
 
-  // Лимит ИИ-диалогов плана на месяц: новый диалог сверх лимита — сразу менеджеру.
-  const newDialog = Boolean(customer) && !opts.dryRun && startsNewDialog(state.last_reply_at);
-  const { tenantLimits, monthOf } = await import("@/core/plans/tenant");
-  const limits = tenantLimits(ctx.tenant);
-  const dialogs = parseMonthly((await getSettings(ctx, [KEYS.dialogs]))[KEYS.dialogs], monthOf());
-  if (newDialog && limits?.aiDialogs != null && dialogs.count >= limits.aiDialogs) {
-    const reason = `Лимит ИИ-диалогов плана на месяц (${limits.aiDialogs}) исчерпан — новые обращения уходят менеджеру.`;
-    await trySetSetting(
-      ctx,
-      KEYS.lastError,
-      `${new Date().toISOString()} — ${reason}`.slice(0, 500),
-    );
-    if (customer)
-      await saveState(ctx, customer, {
-        paused_until: pausedUntilIso(pauseHours(ctx.tenant)),
-      });
-    return {
-      reply: handoffReply(bLocale),
-      handoff: {
-        kind: "handoff",
-        reason: "unknown_question",
-        summary: handoffSummary(await sellerLocaleSafe(ctx), "limit", incoming),
-      },
-      usage: { inputTokens: 0, outputTokens: 0, usd: 0 },
-    };
-  }
-
   // Большой каталог — инструментом поиска (флаг оператора), иначе первые товары в подсказке.
   const searchMode = !pricelist && catalogSearchEnabled(ctx);
   let loaded: Awaited<ReturnType<typeof loadCatalog>> | null = null;
@@ -1457,14 +1422,6 @@ async function answerConsultant(
     await aiSettle(ctx, aiHold, usd);
     await recordUsage(ctx, usd, u.input_tokens + u.cacheWrite + u.cacheRead, u.output_tokens);
     await updateSettingAtomic(ctx, KEYS.daily, (raw) => settleRaw(raw, date, reserveUsd, usd));
-    // Условная запись: два диалога одновременно прибавляют по единице, а не затирают друг друга.
-    if (newDialog)
-      await updateSettingAtomic(ctx, KEYS.dialogs, (raw) =>
-        JSON.stringify({
-          month: dialogs.month,
-          count: parseMonthly(raw, dialogs.month).count + 1,
-        }),
-      );
     if (out.error)
       await trySetSetting(
         ctx,

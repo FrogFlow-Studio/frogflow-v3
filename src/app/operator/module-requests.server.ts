@@ -8,12 +8,14 @@ import {
   MONTHLY_PRICE,
   PLAN_TIERS,
   TIER_TITLES,
+  hasProChannelChoice,
   parsePlan,
+  proChannelOf,
   type AddonKey,
   type PlanTier,
 } from "@/core/plans/registry";
 import { tenantDirectory } from "@/core/tenant/resolve.server";
-import type { Tenant } from "@/core/tenant/types";
+import { PRO_CHANNELS, type ProChannel, type Tenant } from "@/core/tenant/types";
 import { serverFailure } from "@/lib/server-failure";
 import { logEvent } from "./client-log.server";
 import { setModule } from "./client-settings.server";
@@ -36,7 +38,9 @@ export type ModuleRequestView = {
 
 /**
  * Заявки на тариф из админки продавца лежат в той же очереди: `plan:<уровень>`
- * — переход на план, `addon:<канал>` — канал сверх плана. Схема не меняется,
+ * — переход на план (`plan:pro:whatsapp` — Pro с WhatsApp вместо Instagram),
+ * `channel:<канал>` — сменить канал, который входит в Pro, `addon:<канал>` —
+ * канал сверх плана. Схема не меняется,
  * module_key — свободный текст.
  */
 function planRequest(key: string): {
@@ -45,15 +49,22 @@ function planRequest(key: string): {
   alreadyOn: (t: Tenant) => boolean;
   apply: (botId: string, actor: string) => Promise<void>;
 } | null {
-  const [kind, value] = key.split(":");
+  const [kind, value, extra] = key.split(":");
   if (kind === "plan" && (PLAN_TIERS as readonly string[]).includes(value ?? "")) {
     const tier = value as PlanTier;
+    // Pro без уточнения — с Instagram: так заявка и подписана у продавца.
+    const channel: ProChannel | undefined =
+      tier === "pro" ? (extra === "whatsapp" ? "whatsapp" : "instagram") : undefined;
     return {
-      title: `Переход на план ${TIER_TITLES[tier]}`,
+      title:
+        `Переход на план ${TIER_TITLES[tier]}` +
+        (extra === "whatsapp" ? " с WhatsApp вместо Instagram" : ""),
       price: MONTHLY_PRICE[tier],
       alreadyOn: (t) => {
         const p = parsePlan(t.plan);
-        return p?.kind === "tier" && p.tier === tier;
+        if (p?.kind !== "tier" || p.tier !== tier) return false;
+        const now = proChannelOf(p.niche, p.tier, t.settings.billing);
+        return now === null || now === channel;
       },
       apply: async (botId, actor) => {
         const { setPlan } = await import("./plans.server");
@@ -64,6 +75,37 @@ function planRequest(key: string): {
             tier,
             period: t?.settings.billing?.period ?? "month",
             addons: t?.settings.billing?.addons ?? [],
+            pro_channel: channel,
+          },
+          actor,
+        );
+      },
+    };
+  }
+  if (kind === "channel" && (PRO_CHANNELS as readonly string[]).includes(value ?? "")) {
+    const channel = value as ProChannel;
+    const other = PRO_CHANNELS.find((c) => c !== channel)!;
+    return {
+      title: `Канал в Pro: ${ADDONS[channel].title} вместо ${ADDONS[other].title}`,
+      price: 0,
+      alreadyOn: (t) => {
+        const p = parsePlan(t.plan);
+        return p?.kind === "tier" && proChannelOf(p.niche, p.tier, t.settings.billing) === channel;
+      },
+      apply: async (botId, actor) => {
+        const { setPlan } = await import("./plans.server");
+        const t = (await tenantDirectory(true)).find((x) => x.id === botId);
+        const p = parsePlan(t?.plan);
+        // Пока заявка ждала, план могли сменить: выбор канала есть только в Pro.
+        if (p?.kind !== "tier" || p.tier !== "pro" || !hasProChannelChoice(p.niche))
+          throw new Error("Канал на выбор есть только в плане Pro — у клиента сейчас другой план.");
+        await setPlan(
+          botId,
+          {
+            tier: "pro",
+            period: t?.settings.billing?.period ?? "month",
+            addons: t?.settings.billing?.addons ?? [],
+            pro_channel: channel,
           },
           actor,
         );

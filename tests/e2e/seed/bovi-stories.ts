@@ -20,8 +20,9 @@ export function seedBoviStories(db: StubDb, now: string) {
       id: F.BOVI_E2E_ID,
       bot_name: F.BOVI_E2E_NAME,
       status: "active",
-      vertical: "digital",
-      modules: { instagram: true },
+      // Консультант, который ещё и продаёт: модуль магазина и товар в каталоге.
+      vertical: "consultant",
+      modules: { instagram: true, shop: true },
       settings: {
         served_by: "v2",
         default_locale: "ru",

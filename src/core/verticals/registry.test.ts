@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  consultantOn,
   isConsultantVertical,
   isFlowersVertical,
   isCoursesVertical,
@@ -44,5 +45,22 @@ describe("print3d — студия 3D-печати (3D simple)", () => {
     expect(verticalDef("print3d").title).toBe("Студия 3D-печати");
     expect(isConsultantVertical("print3d")).toBe(false);
     expect(verticalDef("print3d").suggestedModules).toEqual([]);
+  });
+});
+
+describe("ИИ-консультант — отдельный продукт, не функция магазина (решение Якова 23.12.2026)", () => {
+  it("у обычного магазина консультанта нет, даже если старый тумблер остался включён", () => {
+    for (const v of ["digital", "courses", "confectionery", "flowers", "print3d"] as const) {
+      expect(consultantOn(v, "true"), v).toBe(false);
+      expect(consultantOn(v, null), v).toBe(false);
+    }
+  });
+
+  it("у ниш консультанта включён по умолчанию, выключается тумблером", () => {
+    for (const v of ["consultant", "consultant_universal"] as const) {
+      expect(consultantOn(v, null), v).toBe(true);
+      expect(consultantOn(v, "true"), v).toBe(true);
+      expect(consultantOn(v, "false"), v).toBe(false);
+    }
   });
 });

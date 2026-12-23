@@ -5,6 +5,8 @@ group: guide
 order: 270
 pages: /admin/consultant
 
+The AI consultant is a separate product: only consultant clients have it, and it is not part of the shop plans. A regular shop does not have this page.
+
 The AI consultant answers buyers' free-form questions in Telegram, Instagram Direct and WhatsApp, based on your profile, knowledge base and catalog. It hands complex cases to you in "Chat" and sends a request to Telegram. Where to find it: "Menu → Marketing → AI consultant". If you have a consultant workspace (a price-list consultant without sales), this page is called "Bot settings" and sits in the "Consultant" group. It is split into sections: "Work" (on/off, pause, hours, reminders), "Shop" (brands, site, boutique), "Persona" and "Instagram" (comments, stories).
 
 Only the shop admin or owner can save the consultant settings. If the page shows a yellow warning that the consultant isn't set up on the platform, it won't answer yet, but you can fill in the fields in advance.

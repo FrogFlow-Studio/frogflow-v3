@@ -5,6 +5,8 @@ group: guide
 order: 270
 pages: /admin/consultant
 
+SI-maslahatchi — alohida mahsulot: u faqat maslahatchi-mijozlarda bor va do‘kon tariflariga kirmaydi. Oddiy do‘konda bu sahifa yo‘q.
+
 SI-maslahatchi xaridorlarning erkin savollariga Telegram, Instagram Direct va WhatsApp’da javob beradi: profilingiz, bilimlar bazasi va katalog bo‘yicha. Murakkab holatlarni sizga «Chat» orqali uzatadi va Telegram’ga ariza yuboradi. Qayerda topish mumkin: «Menyu → Marketing → SI-maslahatchi». Agar sizda maslahatchi ish joyi bo‘lsa (sotuvsiz, narxnoma bo‘yicha maslahatchi), bu sahifa «Bot sozlamalari» deb ataladi va «Maslahatchi» guruhida turadi. U bo‘limlarga ajratilgan: «Ish» (yoqish, pauza, ish vaqti, eslatmalar), «Do‘kon» (markalar, sayt, butik), «Obraz» va «Instagram» (izohlar, storis).
 
 Maslahatchi sozlamalarini faqat do‘kon admini yoki egasi saqlay oladi. Sahifada maslahatchi platformada sozlanmagani haqida sariq ogohlantirish bo‘lsa, u hozircha javob bermaydi, lekin maydonlarni oldindan to‘ldirish mumkin.

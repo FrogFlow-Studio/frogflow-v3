@@ -7,6 +7,7 @@ import {
   MONTHLY_PRICE,
   PLAN_MODULES,
   PLAN_NICHES,
+  hasProChannelChoice,
   PLAN_TIERS,
 } from "./registry";
 
@@ -33,7 +34,9 @@ describe("калькулятор тарифа (Б31)", () => {
           it(`${niche} ${tier} ${set.join("+")} ${annual ? "год" : "месяц"}`, () => {
             const inc = includedBy(niche, tier);
             const picked = (["whatsapp", "instagram"] as const).filter((k) => set.includes(k));
-            const extra = picked.filter((k) => !inc[k]);
+            // В Pro один канал на выбор: выбранный единственным входит, хоть Instagram, хоть WhatsApp.
+            const choice = tier === "pro" && hasProChannelChoice(niche) && picked.length === 1;
+            const extra = picked.filter((k) => !inc[k] && !choice);
             const monthly = MONTHLY_PRICE[tier] + extra.length * ADDON_MONTHLY_PRICE.whatsapp;
             const q = quoteTier(niche, tier, set, annual);
             expect(q.extra.sort()).toEqual([...extra].sort());

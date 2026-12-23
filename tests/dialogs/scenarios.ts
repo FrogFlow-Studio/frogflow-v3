@@ -6273,6 +6273,7 @@ export const SCENARIOS: Scenario[] = [
     channel: "whatsapp",
     locale: "ru",
     full: true,
+    vertical: "consultant",
     modules: { whatsapp: true, wa_shop: true },
     products: [
       {
@@ -6313,6 +6314,7 @@ export const SCENARIOS: Scenario[] = [
     channel: "whatsapp",
     locale: "ru",
     full: true,
+    vertical: "consultant",
     modules: { whatsapp: true, wa_shop: true },
     products: [
       {
