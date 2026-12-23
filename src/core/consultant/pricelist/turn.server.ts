@@ -80,11 +80,12 @@ export async function runPricelistTurn(
       void recordMediaDemand(ctx, item.product, args.contact, args.text).catch(() => {});
     }
   }
-  if (decision.unknownStory && !args.dryRun) {
+  // Без покупателя — это комментарий: его записывает comment-reply.server своими словами.
+  if (decision.unknownStory && args.contact && !args.dryRun) {
     const { recordUnknownStory } = await import("../unknown-stories");
     await recordUnknownStory(ctx, {
       ...decision.unknownStory,
-      who: args.contact ?? "",
+      who: args.contact,
       text: args.text,
       at: args.now ?? new Date(),
     });

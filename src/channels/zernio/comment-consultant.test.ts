@@ -12,6 +12,8 @@ const { replyToCommentByConsultant, COMMENT_CONSULTANT_EVENT } =
 const { consultantCommentAnswer } = await import("@/core/consultant/comment-reply.server");
 const { COMMENT_NEUTRAL } = await import("@/core/consultant/comment-reply");
 
+const { listUnknownStories } = await import("@/core/consultant/unknown-stories");
+
 const BOVI = "bb3ffba7-edf0-4cce-8742-ff10c9495c44";
 const OTHER = "22222222-2222-2222-2222-222222222222";
 const ACC = "acc-bovi";
@@ -104,6 +106,25 @@ describe("консультант отвечает на комментарий о
       },
     );
     expect(seen).toEqual(["https://www.instagram.com/reel/DeeOZq0sWyy/"]);
+  });
+
+  it("публикация без отметки, цену не назвали — в «Обзор» идут слова покупателя, а не пометка модели", async () => {
+    const { ctx, api } = setup();
+    const ask = (text: string, reply: string, id: string) =>
+      replyToCommentByConsultant(ctx, payload(text, { id, author: { id, username: `u${id}` } }), {
+        api,
+        answer: answerWith({ reply }),
+      });
+    await ask("Цена?", "Какой товар вас интересует?", "11");
+    await ask("Можно цену", "Пришлите название", "12");
+    // Назвал цену, пропустил, ответил про адрес — отмечать товар незачем.
+    await ask("Куб", PRICE_REPLY, "13");
+    await ask("🔥", "ПРОПУСК", "14");
+    await ask("Где магазин?", "Мы в Алматы.", "15");
+    const list = await listUnknownStories(ctx);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: POST, lastText: "Можно цену" });
+    expect(list[0]!.people).toHaveLength(2);
   });
 
   it("BOVI: «Куб» под постом про Cube Fazer — цена из ответа консультанта уходит private reply", async () => {

@@ -22,12 +22,12 @@ export function commentReplyOn(raw: string | null | undefined, botId: string): b
   return COMMENT_REPLY_DEFAULT_ON.includes(botId);
 }
 
-/** Дежурное приглашение, когда цену не нашли уверенно. */
+/** Дежурное приглашение, когда уверенного ответа нет. О цене не обещаем: спросить могли о другом. */
 export const COMMENT_NEUTRAL: Record<Locale, string> = {
-  ru: "Здравствуйте! Подскажу по цене, напишите мне здесь, что интересует.",
-  kk: "Сәлеметсіз бе! Бағасын айтып беремін, осында не қызықтыратынын жазыңыз.",
-  en: "Hello! I'll help with the price, just write here what you're interested in.",
-  uz: "Assalomu alaykum! Narxini aytib beraman, nima qiziqtirayotganini shu yerga yozing.",
+  ru: "Здравствуйте! Напишите мне здесь, что вас интересует, помогу подобрать.",
+  kk: "Сәлеметсіз бе! Сізді не қызықтыратынын осында жазыңыз, таңдауға көмектесемін.",
+  en: "Hello! Write here what you're interested in and I'll help you choose.",
+  uz: "Assalomu alaykum! Sizni nima qiziqtirayotganini shu yerga yozing, tanlashga yordam beraman.",
 };
 
 /** Текст длиннее Instagram отклоняет (#35/#38/#53) — такой ответ не шлём, а не обрезаем. */
@@ -54,11 +54,24 @@ export const COMMENT_INFO = "БЕЗ ЦЕНЫ";
 const INFO_RE = new RegExp(`^${COMMENT_INFO}\\s*[:.—-]\\s*`, "i");
 const SKIP_RE = new RegExp(`^${COMMENT_SKIP}[.!]?$`, "i");
 
+/**
+ * Вопрос не о цене: «Можно заказать в Москву?», «Где находится ваш магазин?».
+ * Модель забывает пометку COMMENT_INFO (BOVI 23.12), и верный ответ терялся:
+ * такому вопросу хватает ответа без цены.
+ */
+const ASKS_PRICE_RE =
+  /цен|сто[ия]|сколько|поч[её]м|прайс|скидк|ба[ғг]а|[қк]анша|narx|qancha|price|cost|how much/i;
+export function asksNotPrice(comment: string): boolean {
+  return comment.includes("?") && !ASKS_PRICE_RE.test(comment);
+}
+
 /** В ответе есть сумма в тенге или рублях — значит, консультант нашёл товар и цену. */
 const PRICE_RE = /\d[\d\s\u00a0.,]*\s?(₸|тг(?![а-яё])|тенге|₽|руб)/i;
 const PHOTO_RE = /фото|сурет|photo|rasm/i;
 
 export type CommentAnswerInput = {
+  /** Сам комментарий покупателя. */
+  comment?: string;
   reply: string;
   handoff: boolean;
   /** Модель хотела приложить фото товара — в private reply их не будет. */
@@ -92,8 +105,10 @@ export function pickCommentAnswer(a: CommentAnswerInput | null, locale: Locale):
   if (SKIP_RE.test(text)) return { kind: "skip", text: "", why: "в комментарии нет вопроса" };
   if (a.handoff) return neutral("консультант передал бы менеджеру");
   if (!text) return neutral("пустой ответ");
-  if (!info && !PRICE_RE.test(text)) return neutral("в ответе нет цены");
+  const priced = PRICE_RE.test(text);
+  const other = info || (!priced && asksNotPrice(a.comment ?? ""));
+  if (!other && !priced) return neutral("в ответе нет цены");
   if (text.length > COMMENT_REPLY_MAX_CHARS) return neutral("ответ длиннее 1000 знаков");
   if (a.attachments > 0 && PHOTO_RE.test(text)) return neutral("ответ ссылается на фото");
-  return { kind: info ? "info" : "price", text };
+  return { kind: other ? "info" : "price", text };
 }
