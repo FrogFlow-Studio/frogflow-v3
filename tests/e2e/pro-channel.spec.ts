@@ -35,11 +35,11 @@ test("продавец на Basic выбирает канал и просит Pr
   const errors = await watch(page);
   const mine = F.PROCH_SHOPS[info.project.name as keyof typeof F.PROCH_SHOPS];
   await openPlan(page, mine.basic.login);
-  await page.getByLabel("Канал в Pro:", { exact: true }).selectOption("whatsapp");
+  await page.getByRole("combobox", { name: "Канал в Pro:", exact: true }).selectOption("whatsapp");
   await page.getByRole("button", { name: /^Перейти на Pro/ }).click();
   await expect(page.getByRole("button", { name: "Заявка отправлена", exact: true })).toBeVisible();
   // Заявка ушла именно на WhatsApp: у Pro с Instagram кнопка снова активна.
-  await page.getByLabel("Канал в Pro:", { exact: true }).selectOption("instagram");
+  await page.getByRole("combobox", { name: "Канал в Pro:", exact: true }).selectOption("instagram");
   await expect(page.getByRole("button", { name: /^Перейти на Pro/ })).toBeEnabled();
   expect(errors).toEqual([]);
 });

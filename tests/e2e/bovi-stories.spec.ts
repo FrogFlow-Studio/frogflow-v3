@@ -34,14 +34,16 @@ test("тег публикации: новинка из прайса находи
   expect(errors).toEqual([]);
 });
 
-test("страница консультанта по прайсу: база знаний — своей страницей, длинный тег свёрнут", async ({
+test("страница консультанта по прайсу: база знаний — ссылкой, длинный тег свёрнут", async ({
   page,
 }) => {
   const errors = await watch(page);
   await login(page);
   await page.goto("/admin/consultant");
-  // На телефоне меню свёрнуто, поэтому ссылка проверяется в разметке.
-  await expect(page.locator('a[href="/admin/knowledge"]').first()).toBeAttached();
+  await expect(page.getByText(/база знаний \(статей: 2\)/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Открыть «Прайс консультанта»", exact: true }),
+  ).toBeVisible();
   // Редактора документов универсального консультанта нет — он здесь не работает.
   await expect(page.getByRole("button", { name: "+ Документ", exact: true })).toHaveCount(0);
   // Длинные названия из прайса не раздвигают страницу на телефоне.
