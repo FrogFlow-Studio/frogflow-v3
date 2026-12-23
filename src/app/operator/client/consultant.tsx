@@ -16,6 +16,10 @@ const when = (iso: string | null | undefined) =>
 /** Предупреждения «Обзора» продавца — словами для оператора. */
 export function alertText(a: Alert): string {
   switch (a.key) {
+    case "paused":
+      return "Магазин на паузе — бот не отвечает покупателям.";
+    case "remindersOff":
+      return "Покупатель ждёт больше двух часов, а напоминания о задачах выключены.";
     case "disabled":
       return "Консультант выключен у продавца.";
     case "pricelistNone":

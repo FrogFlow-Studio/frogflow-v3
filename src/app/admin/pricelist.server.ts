@@ -63,7 +63,7 @@ import {
   PERSONA_LIMITS,
   type PricelistPersona,
 } from "@/core/consultant/pricelist/persona";
-import { clearTasks, loadTasks, setTaskDone } from "@/core/consultant/tasks";
+import { clearTasks, closeStaleTasks, loadTasks, setTaskDone } from "@/core/consultant/tasks";
 import { getSetting, setSetting } from "@/core/settings/settings";
 import { FOLLOW_UP_SETTING_KEY, followUpEnabled } from "@/core/consultant/pricelist/follow-up";
 import { remindersOn, TASK_REMINDERS_KEY } from "@/core/consultant/task-reminders";
@@ -429,6 +429,8 @@ export async function consultantTasks(ctx: TenantContext) {
   );
   const ids = new Map(rows.map((r) => [r.user_key, r.telegram_id]));
   return {
+    /** Время сервера: от него считается, сколько ждёт покупатель. */
+    now: new Date().toISOString(),
     tasks: tasks.map((t) => ({ ...t, telegramId: ids.get(t.userKey) ?? null })),
     open: tasks.filter((t) => !t.done).length,
   };
@@ -438,6 +440,17 @@ export async function markConsultantTask(ctx: TenantContext, id: string, done: b
   requirePricelist(ctx);
   if (!(await setTaskDone(ctx, id, done)))
     throw new UserError("err.pricelist.noTask", "Задачи уже нет в списке — обновите страницу.");
+  return { ok: true };
+}
+
+export async function closeStaleConsultantTasks(ctx: TenantContext) {
+  requirePricelist(ctx);
+  return closeStaleTasks(ctx);
+}
+
+export async function setTaskReminders(ctx: TenantContext, on: boolean) {
+  requirePricelist(ctx);
+  await setSetting(ctx, TASK_REMINDERS_KEY, on ? "on" : "off");
   return { ok: true };
 }
 

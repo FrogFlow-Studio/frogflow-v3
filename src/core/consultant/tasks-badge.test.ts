@@ -31,12 +31,15 @@ const row = (db: ReturnType<typeof ctxOf>["db"]) =>
 describe("бейдж «Задачи» в шапке", () => {
   it("нет списка — 0; есть — число открытых", async () => {
     const { ctx } = ctxOf();
-    expect(await openTasksCount(ctx)).toBe(0);
+    const at = Date.parse("2026-10-08T12:00:00Z");
+    expect(await openTasksCount(ctx, at)).toBe(0);
     const a = await addTask(ctx, task("tg:1"), new Date("2026-10-08T10:00:00Z"));
     await addTask(ctx, task("tg:2"), new Date("2026-10-08T10:01:00Z"));
-    expect(await openTasksCount(ctx)).toBe(2);
+    expect(await openTasksCount(ctx, at)).toBe(2);
     await setTaskDone(ctx, a!.id, true);
-    expect(await openTasksCount(ctx)).toBe(1);
+    expect(await openTasksCount(ctx, at)).toBe(1);
+    // Через четыре дня задача — «давняя»: она на странице «Задачи», но не в бейдже.
+    expect(await openTasksCount(ctx, at + 4 * 86_400_000)).toBe(0);
   });
 
   it("пока отметка времени та же, список заново не читается", async () => {

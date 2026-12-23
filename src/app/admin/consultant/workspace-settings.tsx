@@ -1,4 +1,4 @@
-import { useRouter, getRouteApi } from "@tanstack/react-router";
+import { Link, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { saveConsultantFn } from "@/app/admin/consultant-settings.functions";
 import { saveSettingsFn } from "@/app/admin/settings.functions";
@@ -17,6 +17,9 @@ const Route = getRouteApi("/admin/_authed/consultant");
 
 /** Настройки рабочего места консультанта. */
 
+/** Разделы страницы; открытый — в адресе (`?tab=`), чтобы на него можно было сослаться. */
+export const SETTINGS_TABS = ["work", "shop", "voice", "instagram"] as const;
+
 /**
  * «Настройки бота» рабочего места консультанта без продаж (BOVI): работа
  * (вкл/выкл и пауза после ответа менеджера), часы и бутик, образ, товары в
@@ -32,6 +35,8 @@ export function WorkspaceSettings() {
   const loc = intlLocale(shop.locale);
   const router = useRouter();
   const editable = canEdit(shop.role);
+  const { tab = "work" } = Route.useSearch();
+  const tabs = SETTINGS_TABS.filter((x) => x !== "instagram" || shop.modules.instagram);
   const [enabled, setEnabled] = useState(data.enabled);
   const [pause, setPause] = useState<PauseHours>(data.pauseHours);
   const [saved, setSaved] = useState(false);
@@ -52,60 +57,94 @@ export function WorkspaceSettings() {
           {t("consultant.notConfigured")}
         </div>
       )}
+      <nav
+        aria-label={t("ws.settings.tabs")}
+        className="mb-6 flex gap-6 overflow-x-auto border-b border-line"
+      >
+        {tabs.map((x) => (
+          <Link
+            key={x}
+            to="/admin/consultant"
+            search={{ tab: x }}
+            replace
+            aria-current={tab === x ? "page" : undefined}
+            className={`-mb-px shrink-0 border-b-2 py-2.5 text-sm font-medium ${tab === x ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}
+          >
+            {t(`ws.settings.tab.${x}`)}
+          </Link>
+        ))}
+      </nav>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] [&>*]:min-w-0">
         <div className="space-y-4">
-          <Card title={t("ws.settings.work")}>
-            <div className="mb-4 flex items-center gap-3">
-              <Switch
-                checked={enabled}
-                onChange={setEnabled}
-                disabled={!editable}
-                label={t("consultant.enable")}
-              />
-              <span className="text-sm">
-                {enabled ? t("consultant.enabledHint") : t("consultant.disabledHint")}
-              </span>
-              <HelpTip article="consultant" anchor="enable" />
-            </div>
-            <Field
-              label={t("consultant.pause")}
-              hint={t("consultant.pauseHint")}
-              help={<HelpTip article="consultant" anchor="pause" />}
-            >
-              <select
-                className="input mb-4 w-auto"
-                value={pause}
-                disabled={!editable}
-                onChange={(e) => setPause(Number(e.target.value) as PauseHours)}
-              >
-                {PAUSE_CHOICES.map((h) => (
-                  <option key={h} value={h}>
-                    {t(`consultant.pause.h${h}` as AdminKey)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {editable && (
-              <div className="flex items-center gap-3">
-                <button
-                  className="btn-primary"
-                  disabled={save.busy}
-                  onClick={() => void save.run().catch(() => {})}
-                >
-                  {save.busy ? t("consultant.saving") : t("common.save")}
-                </button>
-                {saved && <span className="text-sm text-ok">{t("consultant.saved")}</span>}
+          {/* Разделы остаются в разметке: недописанное в соседнем не пропадает. */}
+          <div hidden={tab !== "work"}>
+            <Card title={t("ws.settings.work")}>
+              <div className="mb-4 flex items-center gap-3">
+                <Switch
+                  checked={enabled}
+                  onChange={setEnabled}
+                  disabled={!editable}
+                  label={t("consultant.enable")}
+                />
+                <span className="text-sm">
+                  {enabled ? t("consultant.enabledHint") : t("consultant.disabledHint")}
+                </span>
+                <HelpTip article="consultant" anchor="enable" />
               </div>
-            )}
-            <ErrorBox error={save.error} />
-          </Card>
-          <SettingsCard t={t} data={pl} canEdit={editable} onDone={router.invalidate} />
-          <PersonaCard t={t} data={pl} canEdit={editable} onDone={router.invalidate} />
+              <Field
+                label={t("consultant.pause")}
+                hint={t("consultant.pauseHint")}
+                help={<HelpTip article="consultant" anchor="pause" />}
+              >
+                <select
+                  className="input mb-4 w-auto"
+                  value={pause}
+                  disabled={!editable}
+                  onChange={(e) => setPause(Number(e.target.value) as PauseHours)}
+                >
+                  {PAUSE_CHOICES.map((h) => (
+                    <option key={h} value={h}>
+                      {t(`consultant.pause.h${h}` as AdminKey)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {editable && (
+                <div className="flex items-center gap-3">
+                  <button
+                    className="btn-primary"
+                    disabled={save.busy}
+                    onClick={() => void save.run().catch(() => {})}
+                  >
+                    {save.busy ? t("consultant.saving") : t("common.save")}
+                  </button>
+                  {saved && <span className="text-sm text-ok">{t("consultant.saved")}</span>}
+                </div>
+              )}
+              <ErrorBox error={save.error} />
+            </Card>
+          </div>
+          <div hidden={tab !== "work" && tab !== "shop"}>
+            <SettingsCard
+              t={t}
+              data={pl}
+              canEdit={editable}
+              onDone={router.invalidate}
+              part={tab === "shop" ? "shop" : "work"}
+            />
+          </div>
+          <div hidden={tab !== "voice"}>
+            <PersonaCard t={t} data={pl} canEdit={editable} onDone={router.invalidate} />
+          </div>
+          {shop.modules.instagram && (
+            <div hidden={tab !== "instagram"} className="space-y-4">
+              <CommentReplyCard />
+              <StoriesCard t={t} />
+            </div>
+          )}
         </div>
         <div className="space-y-4">
           <WorkspaceTestChat configured={data.configured} t={t} />
-          {shop.modules.instagram && <CommentReplyCard />}
-          {shop.modules.instagram && <StoriesCard t={t} />}
           <Card
             title={t("pricelist.usage.title")}
             help={<HelpTip article="consultant" anchor="usage" />}

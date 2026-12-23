@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Empty, ErrorBox, useAction } from "@/app/ui";
 import type { AdminKey, AdminT } from "@/app/i18n/admin";
+import { splitQueue } from "@/core/consultant/queue";
 import { consultantTasksFn } from "./pricelist.functions";
 import { consultantJournalFn } from "./workspace.functions";
 import { taskReason, type WsTask } from "./workspace-ui";
@@ -25,7 +26,8 @@ export function useWaitingTasks(enabled: boolean) {
     if (!enabled) return;
     try {
       const r = await consultantTasksFn();
-      setTasks(r.tasks.filter((x) => !x.done));
+      // Давние (queue.ts) — на странице «Задачи»: здесь те, кому ещё не поздно ответить.
+      setTasks(splitQueue(r.tasks, new Date(r.now)).waiting);
       setFailed(null);
     } catch (e) {
       setFailed(e);
@@ -50,7 +52,7 @@ const CHANNEL_NAMES: Record<string, string> = {
   whatsapp: "WhatsApp",
 };
 
-/** Список «Ждут менеджера»: по одной строке на диалог, свежие передачи сверху. */
+/** Список «Ждут менеджера»: по одной строке на диалог, в порядке очереди. */
 export function WaitingList({
   items,
   t,

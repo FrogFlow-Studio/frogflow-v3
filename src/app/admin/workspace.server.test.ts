@@ -68,6 +68,7 @@ function ctxOf() {
   const ctx = {
     tenant: {
       id,
+      status: "active",
       name: "BOVI",
       vertical: "consultant",
       modules: { manager_chat: true },
@@ -119,10 +120,54 @@ describe("«Обзор» консультанта", () => {
     expect(o.alerts.map((a) => a.key)).toContain("rateNone");
   });
 
+  it("давние задачи — числом, публикации без товара — без имён, пауза и напоминания — в предупреждениях", async () => {
+    const { ctx, db } = ctxOf();
+    const at = new Date("2026-10-08T07:00:00Z");
+    const row = db.tables.app_settings!.find((r) => r.key === "consultant_tasks_json")!;
+    const old = { userKey: "ig:9", reason: "photo", text: "", done: false };
+    row.value = JSON.stringify([
+      ...(JSON.parse(row.value as string) as unknown[]),
+      { ...old, id: "late", at: "2026-10-08T02:00:00.000Z" },
+      { ...old, id: "stale", at: "2026-09-20T02:00:00.000Z" },
+    ]);
+    const add = (key: string, value: string) =>
+      db.tables.app_settings!.push({ bot_id: ctx.tenant.id, key, value, updated_at: "x" });
+    add("consultant_task_reminders", "off");
+    add(
+      "consultant_unknown_stories_json",
+      JSON.stringify([
+        {
+          id: "180001",
+          url: null,
+          people: ["ig:1", "ig:2"],
+          lastText: "Сколько стоит?",
+          lastAt: "2026-10-08T01:00:00.000Z",
+        },
+      ]),
+    );
+    ctx.tenant.modules.instagram = true;
+    ctx.tenant.status = "suspended";
+    const o = await consultantOverview(ctx, { contacts: true }, at);
+    expect(o.tasks).toMatchObject({ waiting: 2, stale: 1, longest: { name: "ig:9" } });
+    // Покупка — раньше просьбы о фото, хотя ждёт меньше.
+    expect(o.tasks?.top.map((x) => x.id)).toEqual(["t1", "late"]);
+    expect(o.unknownStories).toEqual([
+      {
+        id: "180001",
+        url: null,
+        people: 2,
+        text: "Сколько стоит?",
+        at: "2026-10-08T01:00:00.000Z",
+      },
+    ]);
+    expect(o.alerts.slice(0, 2).map((a) => a.key)).toEqual(["paused", "remindersOff"]);
+  });
+
   it("роль без доступа к контактам — без задач (в них имена и телефоны)", async () => {
     const { ctx } = ctxOf();
     const o = await consultantOverview(ctx, { contacts: false });
     expect(o.tasks).toBeNull();
+    expect(o.unknownStories).toEqual([]);
   });
 
   it("журнал не прочитался — ошибка, а не «сегодня ноль»", async () => {

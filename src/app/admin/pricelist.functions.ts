@@ -264,6 +264,20 @@ export const markConsultantTaskFn = createServerFn({ method: "POST" })
     return (await server()).markConsultantTask(ctx, data.id, data.done);
   });
 
+/** Закрыть давние задачи консультанта (открыты больше трёх суток). */
+export const closeStaleTasksFn = createServerFn({ method: "POST" }).handler(async () => {
+  const ctx = await contacts();
+  return (await server()).closeStaleConsultantTasks(ctx);
+});
+
+/** Включить или выключить напоминания в Telegram о неразобранных задачах консультанта. */
+export const setTaskRemindersFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ on: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await adminWrite();
+    return (await server()).setTaskReminders(ctx, data.on);
+  });
+
 /** Убрать сделанные или все задачи консультанта. */
 export const clearConsultantTasksFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ which: z.enum(["done", "all"]) }).parse(d))

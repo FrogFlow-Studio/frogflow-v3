@@ -5,7 +5,7 @@ group: guide
 order: 270
 pages: /admin/consultant
 
-SI-maslahatchi xaridorlarning erkin savollariga Telegram, Instagram Direct va WhatsApp’da javob beradi: profilingiz, bilimlar bazasi va katalog bo‘yicha. Murakkab holatlarni sizga «Chat» orqali uzatadi va Telegram’ga ariza yuboradi. Qayerda topish mumkin: «Menyu → Marketing → SI-maslahatchi». Agar sizda maslahatchi ish joyi bo‘lsa (sotuvsiz, narxnoma bo‘yicha maslahatchi), bu sahifa «Bot sozlamalari» deb ataladi va «Maslahatchi» guruhida turadi.
+SI-maslahatchi xaridorlarning erkin savollariga Telegram, Instagram Direct va WhatsApp’da javob beradi: profilingiz, bilimlar bazasi va katalog bo‘yicha. Murakkab holatlarni sizga «Chat» orqali uzatadi va Telegram’ga ariza yuboradi. Qayerda topish mumkin: «Menyu → Marketing → SI-maslahatchi». Agar sizda maslahatchi ish joyi bo‘lsa (sotuvsiz, narxnoma bo‘yicha maslahatchi), bu sahifa «Bot sozlamalari» deb ataladi va «Maslahatchi» guruhida turadi. U bo‘limlarga ajratilgan: «Ish» (yoqish, pauza, ish vaqti, eslatmalar), «Do‘kon» (markalar, sayt, butik), «Obraz» va «Instagram» (izohlar, storis).
 
 Maslahatchi sozlamalarini faqat do‘kon admini yoki egasi saqlay oladi. Sahifada maslahatchi platformada sozlanmagani haqida sariq ogohlantirish bo‘lsa, u hozircha javob bermaydi, lekin maydonlarni oldindan to‘ldirish mumkin.
 
@@ -75,13 +75,15 @@ Storis, rils yoki postda qaysi mahsulot ko‘rsatilganini belgilang: xaridor ung
 3. Xohlasangiz, «Konsultant uchun eslatma» qo‘shing.
 4. «Teg qo‘shish» tugmasini bosing. Bitta nashrga 10 tagacha mahsulot bog‘lash mumkin.
 
+Maslahatchi ish joyida «Umumiy» sahifasi so‘ralgan, lekin mahsuloti belgilanmagan postlarni o‘zi ko‘rsatadi: necha kishi so‘ragani va oxirgi savol. «Mahsulotni belgilash»ni bosing, uni narxnomadan toping va saqlang.
+
 «O‘zgartirish» va «Olib tashlash» — ro‘yxatdagi har bir tegda bor. Blok Instagram moduli ulangan bo‘lsa chiqadi.
 
 ## Instagram izohlariga javob {#comment-reply}
 
 Faqat maslahatchi ish joyida va Instagram ulangan bo‘lsa bor. «Izohlarga narx bilan javob berish» almashtirgichini faqat do‘kon admini yoki egasi o‘zgartira oladi.
 
-Yoqilgan — post ostidagi izohga bot Direct’da bir marta javob beradi: izoh va post matni bo‘yicha mahsulotni topib, narxnomadagi narxni aytadi. Mahsulot yoki narx aniq topilmasa, «Assalomu alaykum! Narxini aytib beraman, nima qiziqtirayotganini shu yerga yozing» deb yozadi. Izoh ostiga ochiq hech narsa yozmaydi. Izohga sizning [Comment-to-DM qoidangiz](/admin/help?a=instagram) ishlasa, qoida javob beradi: Instagram bitta izohga faqat bitta shaxsiy xabar yuborishga ruxsat beradi.
+Yoqilgan — post ostidagi izohga bot Direct’da bir marta javob beradi: izoh va post matni bo‘yicha mahsulotni topib, narxnomadagi narxni aytadi. Mahsulot yoki narx aniq topilmasa, «Assalomu alaykum! Narxini aytib beraman, nima qiziqtirayotganini shu yerga yozing» deb yozadi. Izoh ostiga ochiq hech narsa yozmaydi. Boshqa odamga yozilgan izohni o‘tkazib yuboradi. Izohga sizning [Comment-to-DM qoidangiz](/admin/help?a=instagram) ishlasa, qoida javob beradi: Instagram bitta izohga faqat bitta shaxsiy xabar yuborishga ruxsat beradi.
 
 O‘chirilgan — maslahatchi izohlarga javob bermaydi.
 
