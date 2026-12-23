@@ -25,7 +25,7 @@ export function landingJsonLd(o: {
       {
         "@type": "Organization",
         "@id": orgId,
-        // Компания — FrogFlow Studio, продукт — Enveriq (прежнее имя платформы — FrogFlow).
+        // Компания — FrogFlow Studio, продукт — FrogFlow.
         name: "FrogFlow Studio",
         alternateName: "FrogFlow",
         url: `${SITE_URL}/`,
@@ -35,7 +35,6 @@ export function landingJsonLd(o: {
       {
         "@type": "SoftwareApplication",
         name: o.name,
-        alternateName: "FrogFlow",
         description: o.description,
         url: o.url,
         inLanguage: o.locale,

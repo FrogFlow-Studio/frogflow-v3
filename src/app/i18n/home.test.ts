@@ -4,7 +4,7 @@ import { BRAND } from "@/app/landing/brand";
 import { CLIENTS } from "@/app/landing/config";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 
-describe("словарь главной Enveriq", () => {
+describe("словарь главной", () => {
   it("ни один ключ не пропущен ни в одном языке и не остаётся подстановок, кроме переменных", () => {
     for (const l of SUPPORTED_LOCALES) {
       const t = homeT(l, BRAND.name);
@@ -18,7 +18,7 @@ describe("словарь главной Enveriq", () => {
   });
 
   it("имя продукта приходит из бренда: смена имени не требует правки переводов", () => {
-    expect(homeT("ru", "Enveriq")("proof.title")).toBe("Уже продают с Enveriq");
+    expect(homeT("ru", BRAND.name)("proof.title")).toBe("Уже продают с FrogFlow");
     expect(homeT("en", "Другое")("compare.one")).toBe("With Другое");
     expect(homeT("ru", BRAND.name)("hero.ctaSignup", { days: 7 })).toBe(
       "Попробовать 7 дней бесплатно",

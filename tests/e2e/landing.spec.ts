@@ -14,7 +14,7 @@ test("главная: страница рисуется, серверная фу
 }) => {
   const errors = await watch(page);
   await page.goto("/");
-  await expect(page).toHaveTitle(/Enveriq/);
+  await expect(page).toHaveTitle(/FrogFlow/);
   // Кнопка регистрации появляется, только если signupEnabledFn ответила.
   // Кнопка первого экрана (в шапке на телефоне её нет).
   await expect(page.locator('main a[href="/signup"]').first()).toBeVisible();
@@ -31,23 +31,24 @@ test("главная: страница рисуется, серверная фу
   expect(errors).toEqual([]);
 });
 
-test("главная Enveriq: бренд, превью ссылки, клиенты, вопросы; на телефоне — кнопка внизу", async ({
+test("главная FrogFlow: бренд, превью ссылки, клиенты, вопросы; на телефоне — кнопка внизу", async ({
   page,
 }, info) => {
   const errors = await watch(page);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Enveriq", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "FrogFlow", exact: true }).first()).toBeVisible();
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
-    "https://www.frogflow.tech/og-enveriq.png",
+    "https://www.frogflow.tech/og-frogflow.png",
   );
-  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Enveriq");
-  expect((await page.request.get("/og-enveriq.png")).status()).toBe(200);
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
+    "content",
+    "FrogFlow",
+  );
+  expect((await page.request.get("/og-frogflow.png")).status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("продаёт сам");
-  await expect(page.getByText("Уже продают с Enveriq")).toBeVisible();
-  // Старое имя названо прямо: клиенты FrogFlow узнают свою платформу.
-  await page.locator("summary", { hasText: "Enveriq и FrogFlow — это одно и то же?" }).click();
-  await expect(page.getByText(/новое имя платформы FrogFlow/)).toBeVisible();
+  await expect(page.getByText("Уже продают с FrogFlow")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/enveriq/i);
   if (info.project.name === "phone") {
     // Кнопки первого экрана видны — нижней нет; прокрутили к возможностям — появилась.
     const sticky = page.getByTestId("sticky-cta");

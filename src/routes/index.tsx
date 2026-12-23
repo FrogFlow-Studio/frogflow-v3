@@ -64,7 +64,7 @@ export const Route = createFileRoute("/")({
         { property: "og:url", content: landingUrl(locale) },
         { property: "og:locale", content: OG_LOCALE[locale] },
         { property: "og:site_name", content: BRAND.name },
-        // Своё превью главной (Enveriq); ниши и статьи пока со старым og.png.
+        // Своё превью главной; ниши и статьи пока со старым og.png.
         { property: "og:image", content: `${SITE_URL}${BRAND.ogImage}` },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
@@ -102,7 +102,7 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-/** Главная платформы (Enveriq) — для владельцев магазинов. */
+/** Главная платформы — для владельцев магазинов. */
 function Landing() {
   const { signup, locale } = Route.useLoaderData();
   const p: HomeProps = {

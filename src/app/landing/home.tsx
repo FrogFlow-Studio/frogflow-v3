@@ -1,5 +1,5 @@
 /**
- * Главная `/` под брендом Enveriq (светлая тема `.theme-enveriq`): шапка,
+ * Главная `/` (светлая тема `.theme-enveriq`): шапка,
  * первый экран с картинкой продукта, цифры и клиенты, как продаёт, возможности
  * плиткой, оплата и чек Kaspi, «один сервис вместо пяти» (тёмный блок), для
  * кого, тарифы, вопросы, призыв и подвал. Тарифы — общий блок из `./sections`
@@ -41,7 +41,7 @@ export const WRAP = "mx-auto w-full max-w-[1240px] px-4 md:px-6 xl:px-8";
 const INK_BTN =
   "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--ink)] font-semibold text-white transition-colors hover:bg-[#262c29]";
 
-/** Логотип Enveriq: `light` — для светлого фона, `dark` — для тёмного. */
+/** Логотип: `light` — для светлого фона, `dark` — для тёмного. */
 export function BrandLogo({
   on = "light",
   byline = true,
@@ -992,7 +992,6 @@ export function HomeFaq({ t, lt }: HomeProps) {
     [lt("faq.2.q"), lt("faq.2.a")],
     [t("faq.confirm.q"), t("faq.confirm.a")],
     [t("faq.countries.q"), t("faq.countries.a")],
-    [t("faq.rename.q"), t("faq.rename.a")],
     [lt("faq.5.q"), lt("faq.5.a")],
   ];
   return (
@@ -1140,7 +1139,7 @@ export function HomeFooter({ t, lt, locale }: HomeProps) {
           </a>
           <p className="max-w-xs text-sm text-muted">{t("footer.tagline")}</p>
           <p className="text-xs text-muted">
-            © {new Date().getFullYear()} {BRAND.name} · {t("footer.formerly")}
+            © {new Date().getFullYear()} {BRAND.name}
           </p>
         </div>
         <NicheLinks
