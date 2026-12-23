@@ -20,7 +20,7 @@ export function seedBoviStories(db: StubDb, now: string) {
       id: F.BOVI_E2E_ID,
       bot_name: F.BOVI_E2E_NAME,
       status: "active",
-      vertical: "digital",
+      vertical: "consultant",
       modules: { instagram: true },
       settings: {
         served_by: "v2",
@@ -56,7 +56,7 @@ export function seedBoviStories(db: StubDb, now: string) {
     own({ key: "shop_name", value: F.BOVI_E2E_NAME, updated_at: now }),
     own({ key: "consultant_enabled", value: "true", updated_at: now }),
     own({ key: "consultant_catalog_json", value: JSON.stringify(pricelist), updated_at: now }),
-    // База знаний из v1: на странице консультанта — ссылка на «Прайс консультанта».
+    // База знаний из v1: у рабочего места консультанта своя страница «База знаний».
     own({
       key: "consultant_knowledge_json",
       value: JSON.stringify([
