@@ -42,13 +42,7 @@ const INK_BTN =
   "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--ink)] font-semibold text-white transition-colors hover:bg-[#262c29]";
 
 /** Логотип: `light` — для светлого фона, `dark` — для тёмного. */
-export function BrandLogo({
-  on = "light",
-  byline = true,
-}: {
-  on?: "light" | "dark";
-  byline?: boolean;
-}) {
+export function BrandLogo({ on = "light" }: { on?: "light" | "dark" }) {
   const logo = on === "light" ? BRAND.logo : BRAND.logoOnDark;
   return (
     <span className="flex items-center gap-3">
@@ -59,11 +53,6 @@ export function BrandLogo({
         height={logo.height}
         className="h-7 w-auto md:h-8"
       />
-      {byline && (
-        <span className="hidden border-l border-line pl-3 text-[11px] leading-tight text-muted lg:block">
-          {BRAND.byline}
-        </span>
-      )}
     </span>
   );
 }
@@ -143,7 +132,10 @@ export function HomeHeader({ t, locale, signup }: HomeProps) {
         <Link to="/" search={langSearch(locale)} aria-label={BRAND.name} className="shrink-0">
           <BrandLogo />
         </Link>
-        <nav aria-label={t("nav.features")} className="hidden gap-6 text-sm font-medium lg:flex">
+        <nav
+          aria-label={t("nav.features")}
+          className="hidden gap-4 text-sm font-medium whitespace-nowrap lg:flex xl:gap-6"
+        >
           {links}
         </nav>
         <div className="ml-auto flex items-center gap-3">
@@ -171,7 +163,11 @@ export function HomeHeader({ t, locale, signup }: HomeProps) {
             {t("nav.login")}
           </Link>
           <span className="hidden md:block">
-            <SignupLink locale={locale} signup={signup} className={`${INK_BTN} px-4 py-2 text-sm`}>
+            <SignupLink
+              locale={locale}
+              signup={signup}
+              className={`${INK_BTN} px-4 py-2 text-sm whitespace-nowrap`}
+            >
               {t("nav.cta")}
             </SignupLink>
           </span>
@@ -1128,7 +1124,7 @@ export function HomeFooter({ t, lt, locale }: HomeProps) {
     <footer className="enveriq-ink mt-16 pb-24 md:pb-0">
       <div className={`${WRAP} grid gap-10 py-12 md:grid-cols-[1.3fr_1fr_1fr]`}>
         <div className="grid content-start gap-3">
-          <BrandLogo on="dark" byline={false} />
+          <BrandLogo on="dark" />
           <a
             href={BRAND.studioUrl}
             target="_blank"
