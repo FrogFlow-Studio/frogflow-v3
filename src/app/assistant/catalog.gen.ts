@@ -2008,7 +2008,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/plan.functions",
   "method": "GET",
   "doc": "Тариф магазина и подключённые модули.",
-  "hint": "Страница: /admin/modules «Модули». Зовёт core/plans/plans (availableAddons); core/plans/tenant (planUsage, USAGE_KEYS); core/settings/settings (getSettings)",
+  "hint": "Страница: /admin/modules «Модули». Зовёт core/plans/registry (parsePlan, nicheForVertical, MONTHLY_PRICE, CONNECTION_PRICE, PLAN_TIERS, tierLimits, proChannelOf, hasProChannelChoice); core/plans/plans (availableAddons); core/plans/tenant (planUsage, USAGE_KEYS)",
   "input": ""
  },
  {
@@ -2033,7 +2033,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Заявка на смену тарифа или дополнение.",
   "hint": "Страница: /admin/modules «Модули»",
-  "input": "z .object({ key: z.enum([ \"plan:basic\", \"plan:pro\", \"plan:business\", \"addon:whatsapp\", \"addon:instagram\", \"addon:vip\", ]), })"
+  "input": "z .object({ key: z.enum([ \"plan:basic\", \"plan:pro\", \"plan:pro:whatsapp\", \"plan:business\", \"addon:whatsapp\", \"addon:instagram\", \"addon:vip\", \"channel:instagram\", \"channel:whatsapp\", ]), })"
  },
  {
   "name": "payPlanFn",
@@ -3716,7 +3716,7 @@ export const OPERATOR_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "",
   "hint": "Страница: /operator/clients/$botId. Зовёт app/operator/plans.server (setPlan)",
-  "input": "z .object({ botId, tier: z.enum([\"basic\", \"pro\", \"business\", \"custom\"]), period: z.enum(BILLING_PERIODS), addons: z.array(addonKey).max(2), }); где botId = z.string().uuid(); addonKey = z.enum(BILLING_ADDONS)"
+  "input": "z .object({ botId, tier: z.enum([\"basic\", \"pro\", \"business\", \"custom\"]), period: z.enum(BILLING_PERIODS), addons: z.array(addonKey).max(BILLING_ADDONS.length), pro_channel: z.enum(PRO_CHANNELS).optional(), }); где botId = z.string().uuid(); addonKey = z.enum(BILLING_ADDONS)"
  },
  {
   "name": "planActionFn",

@@ -1,6 +1,6 @@
 import type { ModuleKey } from "@/core/modules/registry";
 import type { VerticalKey } from "@/core/verticals/registry";
-import type { BillingAddon, BillingPeriod } from "@/core/tenant/types";
+import type { BillingAddon, BillingPeriod, ProChannel } from "@/core/tenant/types";
 
 /**
  * Тарифы платформы: подключение один раз и дальше подписка на план. План —
@@ -342,6 +342,28 @@ void _addonKeysMatch;
 export const ADDON_KEYS = Object.keys(ADDONS) as AddonKey[];
 /** Каналы среди надбавок: калькулятор главной и «сверх тарифа» на странице цен. */
 export const CHANNEL_ADDONS = ["whatsapp", "instagram"] as const satisfies readonly AddonKey[];
+
+/**
+ * Канал на выбор в Pro (решение Якова 23.12.2026): Instagram или WhatsApp по
+ * одной цене, второй — надбавкой. Выбор есть в нишах, где Instagram появляется
+ * в Pro, а WhatsApp только в Business; у цветов в Pro и так оба канала.
+ */
+export const DEFAULT_PRO_CHANNEL: ProChannel = "instagram";
+export function hasProChannelChoice(niche: PlanNiche): boolean {
+  return (
+    PLAN_MODULES[niche].pro.includes("instagram") &&
+    PLAN_MODULES[niche].business.includes("whatsapp")
+  );
+}
+/** Какой канал входит в план клиента; null — в этом плане выбора нет. */
+export function proChannelOf(
+  niche: PlanNiche,
+  tier: PlanTier,
+  billing: { pro_channel?: ProChannel } | undefined,
+): ProChannel | null {
+  if (tier !== "pro" || !hasProChannelChoice(niche)) return null;
+  return billing?.pro_channel ?? DEFAULT_PRO_CHANNEL;
+}
 
 /** Надбавка сверх плана, ₸ в месяц (каналы — решение Якова 2026-09-26, VIP — 10.10). */
 export const ADDON_MONTHLY_PRICE: Record<AddonKey, number> = {

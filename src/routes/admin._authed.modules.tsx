@@ -6,7 +6,12 @@ import { subscriptionLine } from "@/app/admin/subscription-banner";
 import { moduleOffered } from "@/app/admin/module-offer";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
-import { BILLING_PERIODS, type BillingPeriod } from "@/core/tenant/types";
+import {
+  BILLING_PERIODS,
+  PRO_CHANNELS,
+  type BillingPeriod,
+  type ProChannel,
+} from "@/core/tenant/types";
 import { moduleDescKey, moduleGroupKey, moduleTitleKey } from "@/app/i18n/admin/catalog";
 import { Badge, Card, ErrorBox, PageTitle, useAction } from "@/app/ui";
 import { MODULE_KEYS, moduleDef, type ModuleKey } from "@/core/modules/registry";
@@ -29,7 +34,8 @@ export const Route = createFileRoute("/admin/_authed/modules")({
 });
 
 type MyPlan = Awaited<ReturnType<typeof myPlanFn>>;
-type PlanRequestKey = `plan:${PlanTier}` | `addon:${AddonKey}`;
+type PlanRequestKey =
+  `plan:${PlanTier}` | "plan:pro:whatsapp" | `channel:${ProChannel}` | `addon:${AddonKey}`;
 type PayInvoice = Awaited<ReturnType<typeof payPlanFn>>;
 
 /** Счёт после «Оплатить»: QR и ссылка Kaspi Pay или реквизиты для перевода. */
@@ -72,7 +78,12 @@ function PayBox({ inv, t, n }: { inv: PayInvoice; t: AdminT; n: (x: number) => s
 
 /** Нижний уровень ниши, в который входит модуль; null — ни в одном плане. */
 function tierOf(niche: PlanNiche, key: ModuleKey): PlanTier | null {
-  return PLAN_TIERS.find((t) => planModules(niche, t).has(key)) ?? null;
+  // Канал на выбор тоже входит в Pro, даже если сейчас выбран другой.
+  return (
+    PLAN_TIERS.find((t) =>
+      PRO_CHANNELS.some((c) => planModules(niche, t, undefined, undefined, c).has(key)),
+    ) ?? null
+  );
 }
 
 function PlanPanel({
@@ -93,6 +104,7 @@ function PlanPanel({
     setSent((s) => new Set(s).add(key));
     await router.invalidate();
   });
+  const [wantChannel, setWantChannel] = useState<ProChannel>("instagram");
   const [invoice, setInvoice] = useState<PayInvoice | null>(null);
   const [payPeriod, setPayPeriod] = useState<BillingPeriod>(p.period);
   const pay = useAction(async () => setInvoice(await payPlanFn({ data: { period: payPeriod } })));
@@ -119,6 +131,9 @@ function PlanPanel({
     : PLAN_TIERS.slice(PLAN_TIERS.indexOf(current) + 1);
   const nextTier = PLAN_TIERS[PLAN_TIERS.indexOf(current) + 1];
   const nextLimits = nextTier && p.tierLimits ? p.tierLimits[nextTier] : null;
+  // Сменить канал в Pro есть смысл, пока второй не докуплен: иначе работают оба.
+  const otherChannel = p.proChannel && PRO_CHANNELS.find((c) => c !== p.proChannel);
+  const canSwitch = otherChannel && !p.addons.includes(otherChannel) ? otherChannel : null;
   const addons = p.availableAddons.filter((a) => !p.addons.includes(a));
   return (
     <Card
@@ -146,6 +161,11 @@ function PlanPanel({
           {p.subscription && (
             <div className={p.subscription.state === "ok" ? "text-muted" : "font-medium"}>
               {subscriptionLine(t, shopLocale, p.subscription, true)}
+            </div>
+          )}
+          {p.proChannel && (
+            <div className="text-muted">
+              {t("plan.proChannel", { channel: ADDONS[p.proChannel].title })}
             </div>
           )}
           {p.addons.map((a) => (
@@ -205,10 +225,12 @@ function PlanPanel({
       <p className="mt-2 text-xs text-muted">{t("plan.freeConnection")}</p>
       {invoice && <PayBox inv={invoice} t={t} n={n} />}
       <ErrorBox error={pay.error} />
-      {(higher.length > 0 || addons.length > 0) && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+      {(higher.length > 0 || addons.length > 0 || canSwitch) && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           {higher.map((tier) => {
-            const key = `plan:${tier}` as const;
+            const choose = tier === "pro" && p.proChannelChoice;
+            const key: PlanRequestKey =
+              choose && wantChannel === "whatsapp" ? "plan:pro:whatsapp" : `plan:${tier}`;
             return (
               <button
                 key={tier}
@@ -231,6 +253,37 @@ function PlanPanel({
               </button>
             );
           })}
+          {p.proChannelChoice && higher.includes("pro") && (
+            <label className="flex items-center gap-2 text-xs">
+              <span className="text-muted">{t("plan.chooseChannel")}</span>
+              <select
+                className="input py-1 text-xs"
+                value={wantChannel}
+                onChange={(e) => setWantChannel(e.target.value as ProChannel)}
+              >
+                {PRO_CHANNELS.map((c) => (
+                  <option key={c} value={c}>
+                    {ADDONS[c].title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {canSwitch && p.proChannel && (
+            <button
+              className="btn-secondary text-xs"
+              title={t("plan.switchHint", { from: ADDONS[p.proChannel].title })}
+              disabled={req.busy || sent.has(`channel:${canSwitch}`)}
+              onClick={() => void req.run(`channel:${canSwitch}`).catch(() => {})}
+            >
+              {sent.has(`channel:${canSwitch}`)
+                ? t("plan.requested")
+                : t("plan.switchChannel", {
+                    to: ADDONS[canSwitch].title,
+                    from: ADDONS[p.proChannel].title,
+                  })}
+            </button>
+          )}
           {addons.map((a: AddonKey) => {
             const key = `addon:${a}` as const;
             return (

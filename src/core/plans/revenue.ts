@@ -4,8 +4,10 @@ import {
   PERIOD_MONTHS,
   parsePlan,
   planMonthlyPrice,
+  type PlanNiche,
   type PlanTier,
 } from "./registry";
+import { billableAddons } from "./plans";
 import type { BillingSettings } from "@/core/tenant/types";
 
 /**
@@ -33,11 +35,19 @@ export type RevenueClient = {
   archived?: boolean;
 };
 
+/** Надбавки, за которые клиент платит: покрытые планом в счёт не идут (billableAddons). */
+function addonsMonthly(niche: PlanNiche, tier: PlanTier, billing: BillingSettings): number {
+  return billableAddons(niche, tier, billing.addons, billing.pro_channel).reduce(
+    (s, a) => s + ADDON_MONTHLY_PRICE[a],
+    0,
+  );
+}
+
 /** Сколько клиент приносит в месяц по плану; null — плана с ценой нет. */
 export function monthlyRevenue(plan: string | null, billing: BillingSettings): number | null {
   const p = parsePlan(plan);
   if (p?.kind !== "tier") return null;
-  const addons = (billing.addons ?? []).reduce((s, a) => s + (ADDON_MONTHLY_PRICE[a] ?? 0), 0);
+  const addons = addonsMonthly(p.niche, p.tier, billing);
   const monthly = planMonthlyPrice(p.tier, billing) + addons;
   const period = billing.period ?? "month";
   return Math.round((monthly * PERIOD_BILLED_MONTHS[period]) / PERIOD_MONTHS[period]);
@@ -138,7 +148,7 @@ export function cashByMonth(
 export function periodPayment(plan: string | null, billing: BillingSettings): number | null {
   const p = parsePlan(plan);
   if (p?.kind !== "tier") return null;
-  const addons = (billing.addons ?? []).reduce((s, a) => s + (ADDON_MONTHLY_PRICE[a] ?? 0), 0);
+  const addons = addonsMonthly(p.niche, p.tier, billing);
   const monthly = planMonthlyPrice(p.tier, billing) + addons;
   return monthly * PERIOD_BILLED_MONTHS[billing.period ?? "month"];
 }

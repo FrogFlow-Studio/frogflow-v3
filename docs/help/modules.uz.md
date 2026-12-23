@@ -30,6 +30,8 @@ Barcha hisoblar va to‘lovlar — [To‘lovlar tarixida](/admin/billing).
 
 «Pro rejasiga o‘tish · …» tugmalari (sinov muddatida — «… tanlash») oylik narxni ko‘rsatadi; kursorni olib borganda ulanish narxi ko‘rinadi. «Ulash: Rejadan tashqari WhatsApp», «Rejadan tashqari Instagram», «Rejadan tashqari VIP-klub» tugmalari joriy rejaga oylik to‘lov evaziga imkoniyat qo‘shadi. Bosish ariza yuboradi: tugmada «Ariza yuborildi» chiqadi, operator siz bilan bog‘lanadi.
 
+Pro tarkibiga tanlov bo‘yicha bitta kanal kiradi: Instagram yoki WhatsApp. Hozir qaysi biri kirishi reja narxi ostida yozilgan. Pro rejasiga o‘tishda uni «Pro kanali» ro‘yxatidan tanlang. Pro rejasida «Instagram o‘rniga WhatsApp, qo‘shimcha to‘lovsiz» tugmasi (yoki aksincha) almashtirish uchun ariza yuboradi: avvalgi kanal o‘chiriladi. Ikkalasi ham ishlashi uchun ikkinchisini rejadan tashqari ulang yoki Business rejasiga o‘ting. Gul do‘konlarida Pro tarkibiga ikkala kanal ham kiradi, shuning uchun tanlov yo‘q.
+
 ## Modullar ro‘yxati {#modules-list}
 
 Modullar guruhlangan: «Asosiy», «To‘lov», «Katalog», «Instagram», «WhatsApp», «Mijozlarni ushlab qolish», «Xizmat ko‘rsatish», «Analitika», «Jismoniy mahsulotlar». Har birida tavsif va belgi bor:

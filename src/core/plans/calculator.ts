@@ -52,8 +52,10 @@ export function quoteTier(
   channels: readonly CalcChannel[],
   annual: boolean,
 ): TierQuote {
-  const modules = planModules(niche, tier);
   const picked = CHANNEL_ADDONS.filter((k) => channels.includes(k));
+  // В Pro один канал на выбор: выбран только WhatsApp — он и входит, выбраны оба — второй с доплатой.
+  const proChannel = picked.length === 1 ? picked[0] : undefined;
+  const modules = planModules(niche, tier, undefined, undefined, proChannel);
   const included = picked.filter((k) => modules.has(ADDONS[k].modules[0]));
   const extra = picked.filter((k) => !included.includes(k));
   const monthly = MONTHLY_PRICE[tier] + extra.reduce((s, k) => s + ADDON_MONTHLY_PRICE[k], 0);

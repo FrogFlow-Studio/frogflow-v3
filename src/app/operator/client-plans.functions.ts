@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { BILLING_ADDONS, BILLING_PERIODS } from "@/core/tenant/types";
+import { BILLING_ADDONS, BILLING_PERIODS, PRO_CHANNELS } from "@/core/tenant/types";
 import { TIER_TITLES, TRIAL_TIER } from "@/core/plans/registry";
 
 /**
@@ -47,7 +47,8 @@ export const setPlanFn = createServerFn({ method: "POST" })
         botId,
         tier: z.enum(["basic", "pro", "business", "custom"]),
         period: z.enum(BILLING_PERIODS),
-        addons: z.array(addonKey).max(2),
+        addons: z.array(addonKey).max(BILLING_ADDONS.length),
+        pro_channel: z.enum(PRO_CHANNELS).optional(),
       })
       .parse(d),
   )

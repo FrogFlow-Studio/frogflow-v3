@@ -16,7 +16,9 @@ const today = "2026-09-26";
 describe("выручка платформы", () => {
   it("месячная выручка клиента: план, каналы, годовая оплата", () => {
     expect(monthlyRevenue("flowers.basic", {})).toBe(9_900);
-    expect(monthlyRevenue("flowers.pro", { addons: ["whatsapp", "instagram"] })).toBe(29_900);
+    expect(monthlyRevenue("flowers.basic", { addons: ["instagram"] })).toBe(14_900);
+    // Надбавка, которую план покрывает сам, в счёт не идёт — и в выручку тоже.
+    expect(monthlyRevenue("flowers.pro", { addons: ["whatsapp", "instagram"] })).toBe(19_900);
     expect(monthlyRevenue("flowers.basic", { period: "year" })).toBe(8_250);
     expect(monthlyRevenue("digital.basic", { monthly_price: 4_950 })).toBe(4_950);
     expect(monthlyRevenue("custom", {})).toBeNull();
@@ -103,7 +105,7 @@ const named = (
 describe("продления, отток и поступления по тарифам", () => {
   it("платёж за период: месяц и год за 10 месяцев, с каналами", () => {
     expect(periodPayment("flowers.pro", {})).toBe(19_900);
-    expect(periodPayment("flowers.pro", { addons: ["whatsapp"] })).toBe(24_900);
+    expect(periodPayment("digital.pro", { addons: ["whatsapp"] })).toBe(24_900);
     expect(periodPayment("flowers.basic", { period: "year" })).toBe(99_000);
     expect(periodPayment("digital.basic", { monthly_price: 4_950, period: "year" })).toBe(49_500);
     expect(periodPayment("custom", {})).toBeNull();

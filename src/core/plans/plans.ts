@@ -4,7 +4,7 @@
  * (app/operator/plans.server.ts), здесь только правила.
  */
 import { MODULE_KEYS, moduleDef, type ModuleKey } from "@/core/modules/registry";
-import type { BillingPeriod, BillingSettings } from "@/core/tenant/types";
+import type { BillingPeriod, BillingSettings, ProChannel } from "@/core/tenant/types";
 import {
   ADDONS,
   CONNECTION_FREE_FROM_MONTHS,
@@ -21,6 +21,7 @@ import {
   MULTI_BOT_FROM_TIER,
   PLAN_MODULES,
   PLAN_TIERS,
+  proChannelOf,
   SHOP_CHANNEL_MODULES,
   TIER_TITLES,
   TRIAL_DAYS,
@@ -44,11 +45,17 @@ export function planModules(
   sale: CoursesSale = COURSES_SALE,
   /** Ниша клиента: у «Онлайн-школы» курсы — сам продукт, в любом тарифе. */
   vertical?: string | null,
+  /** Канал, выбранный в Pro (billing.pro_channel); нет — Instagram. */
+  proChannel?: ProChannel,
 ): Set<ModuleKey> {
   const out = new Set<ModuleKey>(BASE_MODULES);
   for (const t of PLAN_TIERS) {
     for (const m of PLAN_MODULES[niche][t]) out.add(m);
     if (t === tier) break;
+  }
+  if (proChannelOf(niche, tier, { pro_channel: proChannel }) === "whatsapp") {
+    for (const m of ADDONS.instagram.modules) out.delete(m);
+    for (const m of ADDONS.whatsapp.modules) out.add(m);
   }
   if (
     sale === "plan" &&
@@ -77,7 +84,8 @@ export function keptModules(
 ): ModuleKey[] {
   const fromPlan = new Set<ModuleKey>(BASE_MODULES);
   if (prev?.kind === "tier") {
-    for (const m of planModules(prev.niche, prev.tier)) fromPlan.add(m);
+    const own = planModules(prev.niche, prev.tier, undefined, undefined, prevBilling?.pro_channel);
+    for (const m of own) fromPlan.add(m);
     for (const m of addonModules(prev.niche, prevBilling)) fromPlan.add(m);
   }
   const out = new Set<ModuleKey>(prevBilling?.grandfathered ?? []);
@@ -100,8 +108,12 @@ export function addonModules(niche: PlanNiche, billing: BillingSettings | undefi
  * Надбавки, которые можно купить к плану: продаются в нише и ещё не входят в
  * план (Instagram в Pro и VIP в Pro уже есть — их не предлагаем).
  */
-export function availableAddons(niche: PlanNiche, tier: PlanTier): AddonKey[] {
-  const inPlan = planModules(niche, tier);
+export function availableAddons(
+  niche: PlanNiche,
+  tier: PlanTier,
+  proChannel?: ProChannel,
+): AddonKey[] {
+  const inPlan = planModules(niche, tier, undefined, undefined, proChannel);
   return (Object.keys(ADDONS) as AddonKey[]).filter((a) => {
     if (!addonForNiche(a, niche)) return false;
     const mods = ADDONS[a].modules as readonly ModuleKey[];
@@ -114,8 +126,9 @@ export function billableAddons(
   niche: PlanNiche,
   tier: PlanTier,
   addons: readonly AddonKey[] | undefined,
+  proChannel?: ProChannel,
 ): AddonKey[] {
-  const can = new Set(availableAddons(niche, tier));
+  const can = new Set(availableAddons(niche, tier, proChannel));
   return (addons ?? []).filter((a) => can.has(a));
 }
 
@@ -132,7 +145,7 @@ export function effectiveModules(
   vertical?: string | null,
 ): Record<ModuleKey, boolean> | null {
   if (!plan || plan.kind !== "tier") return null;
-  const on = planModules(plan.niche, plan.tier, sale, vertical);
+  const on = planModules(plan.niche, plan.tier, sale, vertical, billing?.pro_channel);
   for (const m of addonModules(plan.niche, billing)) on.add(m);
   for (const m of billing?.grandfathered ?? []) on.add(m);
   if (sale === "off") on.delete("courses");

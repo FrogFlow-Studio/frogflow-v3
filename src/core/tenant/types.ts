@@ -285,6 +285,10 @@ export type TenantSettings = {
   };
 };
 
+/** Канал, который входит в Pro: один на выбор (core/plans/registry proChannelOf). */
+export const PRO_CHANNELS = ["instagram", "whatsapp"] as const;
+export type ProChannel = (typeof PRO_CHANNELS)[number];
+
 /** Ключи надбавок; те же, что ADDONS в core/plans/registry (тест сверяет). */
 export const BILLING_ADDONS = ["whatsapp", "instagram", "vip"] as const;
 export type BillingAddon = (typeof BILLING_ADDONS)[number];
@@ -298,6 +302,8 @@ export type BillingSettings = {
   plan?: string;
   /** Надбавки сверх плана: каналы, VIP-клуб (core/plans/registry ADDONS). */
   addons?: BillingAddon[];
+  /** Канал на выбор в Pro; нет — Instagram. На других уровнях не действует. */
+  pro_channel?: ProChannel;
   /** Модули, купленные по старой схеме или подаренные оператором: включены бесплатно сверх плана. */
   grandfathered?: ModuleKey[];
   /** Индивидуальный месячный лимит проверок чека вместо лимита плана; null — без лимита. */

@@ -99,6 +99,22 @@ describe("оператор и модули клиента на плане", () =
   });
 });
 
+describe("канал на выбор в Pro", () => {
+  it("оператор ставит WhatsApp вместо Instagram; смена срока выбор не сбрасывает", async () => {
+    client("digital.pro", { shop: true, instagram: true, dm_shop: true });
+    await setPlan("b", { tier: "pro", period: "month", addons: [], pro_channel: "whatsapp" }, "op");
+    const channels = { whatsapp: true, wa_shop: true, instagram: false, dm_shop: false };
+    expect(current().modules).toMatchObject(channels);
+    expect(current().settings.billing?.grandfathered).toEqual([]);
+    await setPlan("b", { tier: "pro", period: "year", addons: [] }, "op");
+    expect(current().modules).toMatchObject(channels);
+    // Выбранный канал входит в план: выключить его отдельно нельзя.
+    await expect(toggleModuleOnPlan(current(), "whatsapp", false, "op")).rejects.toThrow(
+      /смените план/,
+    );
+  });
+});
+
 describe("любое назначение плана сохраняет купленное сверх него", () => {
   // Сверх Pro цифровых товаров: Instagram с версии 2 входит в Pro, поэтому покупка — витрина.
   const bought = {

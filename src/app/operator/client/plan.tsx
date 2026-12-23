@@ -20,14 +20,17 @@ import {
   TIER_TITLES,
   TRIAL_DAYS,
   TRIAL_EXTEND_MAX_DAYS,
+  DEFAULT_PRO_CHANNEL,
+  hasProChannelChoice,
   parsePlan,
   type AddonKey,
+  type PlanNiche,
   type PlanTier,
 } from "@/core/plans/registry";
 import { moduleDef } from "@/core/modules/registry";
 import { Badge, Card, ErrorBox, Field, useAction } from "@/app/ui";
 import type { C } from "./types";
-import type { BillingPeriod } from "@/core/tenant/types";
+import { PRO_CHANNELS, type BillingPeriod, type ProChannel } from "@/core/tenant/types";
 
 type PlanView = Awaited<ReturnType<typeof planFn>>;
 
@@ -52,15 +55,19 @@ export function PlanCard({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
   );
   const [period, setPeriod] = useState<BillingPeriod>("month");
   const [addons, setAddons] = useState<AddonKey[]>([]);
+  const [proChannel, setProChannel] = useState<ProChannel>(DEFAULT_PRO_CHANNEL);
   const [prices, setPrices] = useState<Partial<Record<AddonKey, number>>>({});
   useEffect(() => {
     if (!v) return;
     setPeriod(v.billing.period ?? "month");
     setAddons(v.billing.addons ?? []);
+    setProChannel(v.billing.pro_channel ?? DEFAULT_PRO_CHANNEL);
     // У ниши без тарифов (консультант BOVI) в списке только «Индивидуальный»:
     // без этого список показывал его, а сохранялся невидимый «basic» (06.10).
     if (!v.niche) setTier("custom");
   }, [v]);
+  const choosesChannel =
+    tier === "pro" && Boolean(v?.niche) && hasProChannelChoice(v!.niche as PlanNiche);
   const save = useAction(async () => {
     if (
       !confirm(
@@ -70,7 +77,15 @@ export function PlanCard({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
       )
     )
       return;
-    await setPlanFn({ data: { botId: c.id, tier, period, addons } });
+    await setPlanFn({
+      data: {
+        botId: c.id,
+        tier,
+        period,
+        addons,
+        ...(choosesChannel ? { pro_channel: proChannel } : {}),
+      },
+    });
     setNote("План сохранён, модули пересчитаны.");
     await onDone();
     await load.run();
@@ -209,6 +224,21 @@ export function PlanCard({ c, onDone }: { c: C; onDone: () => Promise<void> }) {
               </select>
             </Field>
           </div>
+          {choosesChannel && (
+            <Field label="Канал в Pro">
+              <select
+                className="input"
+                value={proChannel}
+                onChange={(e) => setProChannel(e.target.value as ProChannel)}
+              >
+                {PRO_CHANNELS.map((x) => (
+                  <option key={x} value={x}>
+                    {ADDONS[x].title}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           {tier !== "custom" && (
             <div className="flex flex-wrap gap-4">
               {ADDON_KEYS.map((a) => (

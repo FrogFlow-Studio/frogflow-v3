@@ -30,6 +30,8 @@ All invoices and payments are in [Payment history](/admin/billing).
 
 The "Upgrade to Pro · …" buttons (during the trial, "Choose …") show the price per month; hovering shows the setup price. The "Add: WhatsApp on top of the plan", "Instagram on top of the plan", "VIP club on top of the plan" buttons add a feature to your current plan for a monthly fee. Pressing sends a request: the button shows "Request sent", and the operator will contact you.
 
+Pro includes one channel of your choice: Instagram or WhatsApp. The one included now is shown under the plan price. When moving to Pro, pick it in the "Channel in Pro" list. On Pro, the "WhatsApp instead of Instagram, no extra charge" button (or the reverse) sends a request to swap: the previous channel will be turned off. To keep both, add the second one on top of the plan or move to Business. For flower shops Pro includes both channels, so there is no choice.
+
 ## Module list {#modules-list}
 
 Modules are grouped: "Basics", "Payments", "Catalog", "Instagram", "WhatsApp", "Retention", "Customer service", "Analytics", "Physical goods". Each has a description and a label:
