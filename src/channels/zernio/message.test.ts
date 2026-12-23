@@ -120,6 +120,31 @@ describe("parseZernioMessage", () => {
     expect(p.mediaWithoutUrl).toBe(false);
   });
 
+  it("пересланный пост с id и подписью — публикация: тег по id, картинка и подпись дойдут до консультанта", () => {
+    // BOVI 22.12: payload = { url, title, ig_post_media_id }, url — картинка поста на CDN Meta.
+    const url = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=1&signature=x";
+    const p = parseZernioMessage({
+      event: "message.received",
+      message: {
+        conversationId: "c1",
+        sender: { id: "u1" },
+        attachments: [
+          {
+            type: "share",
+            url,
+            payload: { url, title: "Тапочки Homers с Менорки", ig_post_media_id: "18012345678" },
+          },
+        ],
+      },
+      account: { accountId: "a1" },
+    } as never);
+    expect(p).toMatchObject({
+      storyId: "18012345678",
+      storyMediaUrl: url,
+      storyCaption: "Тапочки Homers с Менорки",
+    });
+  });
+
   it("вложение без ссылки или не с http(s) — отмечено, а не пропало молча", () => {
     const p = parseZernioMessage({
       event: "message.received",

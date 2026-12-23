@@ -4012,6 +4012,34 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  {
+    id: "pricelist-remembers-pause-ig-ru",
+    title: "адрес, написанный менеджеру во время паузы, консультант после неё видит в истории",
+    origin: "BOVI 20.12, kamaaa2006: адрес написан на паузе бота, после неё бот спросил его снова",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    state: {
+      consultant: {
+        recent: [
+          { role: "customer", text: "Беру халат" },
+          { role: "assistant", text: "Передаю менеджеру." },
+        ],
+        last_reply_at: new Date(Date.now() - 10 * 3600_000).toISOString(),
+        paused_until: new Date(Date.now() - 4 * 3600_000).toISOString(),
+      },
+    },
+    arrange: (r) => r.customerWrote!(9 * 60, "Москва, Тверская 1"),
+    pricelist: { catalog: PL_CATALOG, rounds: [said("Менеджер напишет, когда отправит.")] },
+    steps: [
+      {
+        say: { text: "А когда отправите?" },
+        expect: { says: ["Менеджер напишет"], modelSees: ["Москва, Тверская 1"] },
+      },
+    ],
+  },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
   {
     id: "prodamus-rub-by-seller-rate-ig-ru",
