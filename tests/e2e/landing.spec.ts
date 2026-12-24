@@ -127,6 +127,16 @@ test("регистрация открыта: форма на месте", async 
   expect(errors).toEqual([]);
 });
 
+test("переход по объявлению Google запоминается до регистрации", async ({ page }) => {
+  for (const path of ["/", "/for/cakes", "/signup"]) {
+    await page.goto(`${path}?gclid=e2e-click`);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("ff-source:__platform")))
+      .toBe("site:google/ads");
+    await page.evaluate(() => localStorage.clear());
+  }
+});
+
 test("карта сайта платформы: в индексе есть карта страниц, в ней главная и ниши", async ({
   request,
 }) => {
