@@ -115,15 +115,16 @@ export function TelegramCard({ telegram }: { telegram: TelegramState }) {
     await router.invalidate();
   });
   const ok = telegram.connected && telegram.servedBy === "v2" && telegram.webhook?.ok;
+  const dead = telegram.webhook?.tokenDead === true;
   return (
     <Card
       title={t("settings.tg.title")}
       actions={
         telegram.connected ? (
-          <Badge tone={ok ? "ok" : "warn"}>
+          <Badge tone={ok ? "ok" : dead ? "danger" : "warn"}>
             {ok
               ? t("settings.tg.working", { username: telegram.username ?? "" })
-              : t("settings.tg.checkWebhook", {
+              : t(dead ? "settings.tg.tokenDead" : "settings.tg.checkWebhook", {
                   username: telegram.username ?? t("settings.tg.botFallback"),
                 })}
           </Badge>
@@ -177,7 +178,8 @@ export function TelegramCard({ telegram }: { telegram: TelegramState }) {
       {result && <p className="mt-2 text-sm text-muted">{result}</p>}
       <ErrorBox error={connect.error} />
       {telegram.connected && <BotCheckPanel />}
-      {telegram.connected && telegram.webhook && !telegram.webhook.ok && (
+      {dead && <p className="mt-2 text-xs text-danger">{t("settings.tg.tokenDeadHint")}</p>}
+      {telegram.connected && telegram.webhook && !telegram.webhook.ok && !dead && (
         <p className="mt-2 text-xs text-warn">
           {t("settings.tg.webhookNow", {
             url: telegram.webhook.url ?? t("settings.tg.webhookNone"),

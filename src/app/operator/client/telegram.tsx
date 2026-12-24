@@ -7,6 +7,7 @@ import {
   setServedByFn,
 } from "@/app/operator/clients.functions";
 import { Badge, Card, ErrorBox, Switch, useAction } from "@/app/ui";
+import { botBadge } from "@/app/operator/client-health";
 import { ConfirmName } from "./ConfirmName";
 import type { C, W, M } from "./types";
 
@@ -57,17 +58,9 @@ export function TelegramCard({
     await connectVipBotOperatorFn({ data: { botId: c.id, token } });
     await onDone();
   });
+  const badge = botBadge(c.telegram, webhook, c.servedBy);
   return (
-    <Card
-      title="Telegram"
-      actions={
-        c.telegram.connected ? (
-          <Badge tone="ok">@{c.telegram.username ?? "бот"}</Badge>
-        ) : (
-          <Badge>не подключён</Badge>
-        )
-      }
-    >
+    <Card title="Telegram" actions={<Badge tone={badge.tone}>{badge.text}</Badge>}>
       <form
         className="flex gap-2"
         onSubmit={(e: FormEvent<HTMLFormElement>) => {
@@ -160,7 +153,13 @@ export function TelegramCard({
           {webhook.pending > 0 && (
             <div className="mt-1 text-warn">В очереди Telegram: {webhook.pending}</div>
           )}
-          {webhook.error && <div className="mt-1 text-danger">{webhook.error}</div>}
+          {webhook.error && (
+            <div className="mt-1 text-danger">
+              {webhook.tokenDead
+                ? `Telegram не принимает сохранённый токен (${webhook.error}). Переустановка не поможет: попросите у владельца бота новый токен из @BotFather.`
+                : webhook.error}
+            </div>
+          )}
         </div>
       )}
     </Card>
