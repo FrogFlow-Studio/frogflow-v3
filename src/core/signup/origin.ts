@@ -1,4 +1,4 @@
-import { isWebSource } from "@/core/storefront/web-source";
+import { isWebSource, webSource } from "@/core/storefront/web-source";
 
 /**
  * Откуда пришёл продавец, зарегистрировавшийся сам: utm и ref первой ссылки
@@ -15,6 +15,23 @@ export type SignupOrigin = { source?: string; page?: SignupPage };
 
 /** Ключ источника в браузере: у платформы нет slug, «__» в логине невозможен. */
 export const PLATFORM_SOURCE_SLUG = "__platform";
+
+/** Переход по объявлению Google без своих меток: Google сам дописывает к ссылке gclid. */
+export const GOOGLE_ADS_SOURCE = "site:google/ads";
+const GOOGLE_CLICK_PARAMS = ["gclid", "gbraid", "wbraid"];
+
+/**
+ * Источник посетителя сайта платформы: utm и ref важнее, иначе отметка
+ * объявления Google. Сам идентификатор клика не сохраняется.
+ */
+export function platformSource(params: URLSearchParams): string | null {
+  const own = webSource({
+    utm_source: params.get("utm_source"),
+    utm_campaign: params.get("utm_campaign"),
+    ref: params.get("ref"),
+  });
+  return own ?? (GOOGLE_CLICK_PARAMS.some((k) => params.get(k)) ? GOOGLE_ADS_SOURCE : null);
+}
 
 export function signupOrigin(input: { source?: unknown; page?: unknown }): SignupOrigin | null {
   const out: SignupOrigin = {};
@@ -36,7 +53,8 @@ const PAGE_TITLES: Record<SignupPage, string> = {
 export function signupOriginLabel(o: SignupOrigin | null | undefined): string | null {
   if (!o) return null;
   const parts: string[] = [];
-  if (o.source && isWebSource(o.source)) parts.push(`метка ${o.source.slice("site:".length)}`);
+  if (o.source === GOOGLE_ADS_SOURCE) parts.push("Google Реклама");
+  else if (o.source && isWebSource(o.source)) parts.push(`метка ${o.source.slice("site:".length)}`);
   if (o.page && o.page in PAGE_TITLES) parts.push(`страница «${PAGE_TITLES[o.page]}»`);
   return parts.length ? parts.join(" · ") : null;
 }
