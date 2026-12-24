@@ -4287,6 +4287,92 @@ export const SCENARIOS: Scenario[] = [
       { say: { text: "Набор в розовом" }, expect: { silent: true } },
     ],
   },
+  {
+    id: "pricelist-handoff-human-silent-ig-ru",
+    title: "попросил живого человека — бот замолкает и не отвечает вместо него",
+    origin: "Разбор PR 426, 25.12: бот обещает живого консультанта и не должен говорить за него",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          { type: "text", text: "Передала ваш вопрос консультанту." },
+          {
+            type: "tool_use",
+            id: "h_human",
+            name: "handoff_to_manager",
+            input: { reason: "human", summary: "Просит живого консультанта" },
+          },
+        ],
+        said("Лишний ответ бота"),
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Хочу поговорить с вашей сотрудницей" },
+        expect: { paused: true, sellerNotices: 1 },
+      },
+      {
+        say: { text: "Мне подобрать полотенца" },
+        expect: {
+          silent: true,
+          sellerNotices: 0,
+          tasks: [
+            { reason: "human_requested", text: expect.stringContaining("подобрать полотенца") },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-handoff-no-second-promise-ig-ru",
+    title: "менеджер уже вызван по этой причине — модели не велят обещать его второй раз",
+    origin: "Разбор PR 426, 25.12: пометка запрещала второе обещание, а ответ инструмента требовал",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          { type: "text", text: "Фото пришлёт менеджер." },
+          {
+            type: "tool_use",
+            id: "h_photo",
+            name: "handoff_to_manager",
+            input: { reason: "photo", summary: "Просит фото Uchino" },
+          },
+        ],
+        [
+          {
+            type: "tool_use",
+            id: "h_photo",
+            name: "handoff_to_manager",
+            input: { reason: "photo", summary: "Просит фото Uchino, белое" },
+          },
+        ],
+        said("Записала: белое."),
+      ],
+    },
+    steps: [
+      { say: { text: "Фото можно?" }, expect: { sellerNotices: 1 } },
+      {
+        say: { text: "Белого, пожалуйста" },
+        expect: {
+          count: 1,
+          says: ["Записала: белое"],
+          sellerNotices: 0,
+          modelSees: ["Менеджер по этой причине уже вызван"],
+        },
+      },
+    ],
+  },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────
   {
     id: "prodamus-rub-by-seller-rate-ig-ru",

@@ -15,7 +15,7 @@ export const ru = {
   "consultant.disabledHint": "Выключен — на свободный текст бот показывает меню",
   "consultant.pause": "Когда отвечает человек, бот молчит",
   "consultant.pauseHint":
-    "Считается от вашего ответа из «Чата» или прямо в Instagram и WhatsApp. Когда бот сам передал разговор менеджеру, он тоже молчит это время. Исключение: консультант по прайсу в Instagram и WhatsApp отвечает на вопросы, пока вы не ответили; после жалобы и при выборе «Пока не верну сам» он молчит сразу.",
+    "Считается от вашего ответа в «Чате», Instagram или WhatsApp и от передачи менеджеру. Консультант по прайсу в Instagram и WhatsApp после передачи отвечает, пока вы не ответили. Сразу он молчит после жалобы, просьбы позвать человека и при выборе «Пока не верну сам».",
   "consultant.pause.h1": "1 час",
   "consultant.pause.h3": "3 часа",
   "consultant.pause.h6": "6 часов",
@@ -115,7 +115,7 @@ export const kk: SectionDict<typeof ru> = {
   "consultant.disabledHint": "Өшірулі — еркін мәтінге бот мәзірді көрсетеді",
   "consultant.pause": "Адам жауап бергенде бот үндемейді",
   "consultant.pauseHint":
-    "«Чаттан» немесе тікелей Instagram мен WhatsApp-та жауап бергеніңізден бастап есептеледі. Бот әңгімені менеджерге өзі берсе де, осы уақыт үндемейді. Ерекшелік: Instagram мен WhatsApp-тағы прайс кеңесшісі сіз жауап бергенше сұрақтарға жауап береді; шағымнан кейін және «Өзім қайтарғанша» таңдалса, бірден үндемейді.",
+    "«Чатта», Instagram-да немесе WhatsApp-та жауап бергеніңізден және менеджерге беруден бастап есептеледі. Instagram мен WhatsApp-тағы прайс кеңесшісі менеджерге бергеннен кейін сіз жауап бергенше жауап береді. Шағымнан, адамды шақыру өтінішінен кейін және «Өзім қайтарғанша» таңдалса, бірден үндемейді.",
   "consultant.pause.h1": "1 сағат",
   "consultant.pause.h3": "3 сағат",
   "consultant.pause.h6": "6 сағат",
@@ -216,7 +216,7 @@ export const en: SectionDict<typeof ru> = {
   "consultant.disabledHint": "Off — the bot shows the menu for free-form text",
   "consultant.pause": "When a person replies, the bot stays silent for",
   "consultant.pauseHint":
-    "Counted from your reply in Chat or directly in Instagram and WhatsApp. When the bot hands a conversation to a manager itself, it also stays silent for this time. Exception: the price-list consultant in Instagram and WhatsApp keeps answering questions until you reply; after a complaint, or with “Until I hand it back”, it goes silent right away.",
+    "Counted from your reply in Chat, Instagram or WhatsApp and from a handoff to a manager. After a handoff, the price-list consultant in Instagram and WhatsApp keeps answering until you reply. It goes silent right away after a complaint, a request for a person, or with “Until I hand it back”.",
   "consultant.pause.h1": "1 hour",
   "consultant.pause.h3": "3 hours",
   "consultant.pause.h6": "6 hours",
@@ -317,7 +317,7 @@ export const uz: SectionDict<typeof ru> = {
   "consultant.disabledHint": "O‘chirilgan — erkin matnga bot menyuni ko‘rsatadi",
   "consultant.pause": "Odam javob berganda bot jim turadi",
   "consultant.pauseHint":
-    "«Chat»dan yoki toʻgʻridan-toʻgʻri Instagram va WhatsApp’da javob berganingizdan boshlab hisoblanadi. Bot suhbatni menejerga oʻzi oʻtkazsa ham, shu vaqt jim turadi. Istisno: Instagram va WhatsApp’dagi narxlar roʻyxati maslahatchisi siz javob berguningizcha savollarga javob beradi; shikoyatdan keyin va «Oʻzim qaytarmagunimcha» tanlansa, darhol jim boʻladi.",
+    "«Chat», Instagram yoki WhatsApp’da javob berganingizdan va menejerga oʻtkazishdan boshlab hisoblanadi. Instagram va WhatsApp’dagi narxlar roʻyxati maslahatchisi oʻtkazgandan keyin siz javob berguningizcha javob beradi. Shikoyatdan, odamni chaqirish soʻrovidan keyin va «Oʻzim qaytarmagunimcha» tanlansa, darhol jim boʻladi.",
   "consultant.pause.h1": "1 soat",
   "consultant.pause.h3": "3 soat",
   "consultant.pause.h6": "6 soat",

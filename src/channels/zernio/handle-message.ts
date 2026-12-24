@@ -79,6 +79,7 @@ function mediaDeliveryFailureReply(
 }
 
 type ConsultantMemory = {
+  handoff_open?: { at: string };
   recent?: Array<{ role: string; text: string }>;
   last_reply_at?: string;
   resumed_at?: string;
@@ -604,6 +605,10 @@ export async function handleZernioMessage(
   }
   // Передал сам бот, менеджер ещё не ответил — бот слышит покупателя дальше.
   let waiting = consultant.openHandoff(customerNow);
+  /** Слова покупателя дописаны в открытую задачу; null — ещё не пробовали. */
+  let kept: Awaited<
+    ReturnType<typeof import("@/core/consultant/tasks").addWordsToOpenTask>
+  > | null = null;
   if (consultant.isPaused(customerNow)) {
     const { isResetIntent } = await import("@/core/consultant/prompt");
     const { isCancel } = await import("./flow/replies");
@@ -620,7 +625,7 @@ export async function handleZernioMessage(
       }
       // Слова покупателя — туда же: задача закрывается ответом менеджера, значит, он их ещё не видел.
       const { addWordsToOpenTask } = await import("@/core/consultant/tasks");
-      await addWordsToOpenTask(ctx, customerNow.userKey, text);
+      kept = await addWordsToOpenTask(ctx, customerNow.userKey, text);
       if (!waiting) {
         // В журнал ответов: сводка качества считает, сколько раз бот молчал при менеджере.
         await recordSilentRun(ctx, customerNow, m, text, "paused");
@@ -667,6 +672,7 @@ export async function handleZernioMessage(
     resumedAt: memory.resumed_at,
     // «Пока не верну сам» — окна нет, смотрим обычные 12 часов.
     pauseWindowMs: hours === 0 ? undefined : hours * 3600_000,
+    waitingSince: waiting ? memory.handoff_open?.at : null,
   };
   let manager = findManagerMessage(tail, guard);
   if (manager) {
@@ -971,7 +977,8 @@ export async function handleZernioMessage(
   let sameTask = false;
   if (r.openHandoff) {
     const { addWordsToOpenTask } = await import("@/core/consultant/tasks");
-    const kept = await addWordsToOpenTask(ctx, customer.userKey, text);
+    // Диалог передал соседний ход, пока это сообщение ждало, — дописываем сейчас.
+    kept ??= await addWordsToOpenTask(ctx, customer.userKey, text);
     sameTask =
       handoff?.reason === r.openHandoff &&
       !mediaFailures.length &&

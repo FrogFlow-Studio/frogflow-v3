@@ -192,7 +192,6 @@ export const ALREADY_GREETED_NOTE =
 const WAITING_FOR: Record<string, string> = {
   purchase: "оформить заказ",
   wholesale: "назвать оптовые условия",
-  human_requested: "поговорить с покупателем",
   photo: "прислать фото или видео",
   unknown_question: "ответить на вопрос, на который ответа у вас нет",
 };
@@ -641,6 +640,7 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
     ...draftCtx,
     searched: toolsUsed.some((t) => t.startsWith("search_products")),
     photo: customerPhotos > 0,
+    waiting: Boolean(waitingNote),
   });
   let contactAsked = false;
   const attachments: PricelistDecision["attachments"] = [];
@@ -783,11 +783,13 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
           result = {
             ok: true,
             note:
-              reason === "wholesale"
-                ? "Передано менеджеру с пометкой «опт». Напишите покупателю одной фразой, что условия пришлёт менеджер; если он не сказал, что и сколько нужно, — попросите написать."
-                : noPhone && dialogIsContact
-                  ? PURCHASE_HANDED_NO_PHONE_NOTE
-                  : "Менеджер подключится. Напишите покупателю одну короткую фразу об этом.",
+              waitingNote && state.handoff_open?.reason === HANDOFF_REASON_LABEL[reason]
+                ? "Менеджер по этой причине уже вызван, слова покупателя у него. Покупателю одной фразой подтвердите, что записали, или ответьте на вопрос; про менеджера не повторяйте."
+                : reason === "wholesale"
+                  ? "Передано менеджеру с пометкой «опт». Напишите покупателю одной фразой, что условия пришлёт менеджер; если он не сказал, что и сколько нужно, — попросите написать."
+                  : noPhone && dialogIsContact
+                    ? PURCHASE_HANDED_NO_PHONE_NOTE
+                    : "Менеджер подключится. Напишите покупателю одну короткую фразу об этом.",
           };
         }
       } else {
