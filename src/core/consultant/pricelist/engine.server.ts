@@ -170,6 +170,9 @@ export type PricelistState = {
   unseen_media?: number;
   /** Когда бот ответил последний раз (общее состояние консультанта). */
   last_reply_at?: string;
+  /** Менеджера позвал сам бот, и тот ещё не ответил (consultant/engine.server openHandoff). */
+  handoff_open?: { reason: string; at: string };
+  paused_until?: string;
 };
 
 /**
@@ -185,6 +188,29 @@ export function alreadyGreeted(state: PricelistState, now = Date.now()): boolean
 
 export const ALREADY_GREETED_NOTE =
   "[Вы уже отвечали покупателю в этом разговоре: не здоровайтесь снова, сразу к делу.]";
+
+const WAITING_FOR: Record<string, string> = {
+  purchase: "оформить заказ",
+  wholesale: "назвать оптовые условия",
+  human_requested: "поговорить с покупателем",
+  photo: "прислать фото или видео",
+  unknown_question: "ответить на вопрос, на который ответа у вас нет",
+};
+
+/**
+ * Вы сами позвали менеджера, он ещё не ответил (state.handoff_open). BOVI
+ * 17–19.12: бот в это время молчал — на «посчитайте» после своего же вопроса
+ * «сколько наборов?» и на «цена?» о другом товаре.
+ */
+export function waitingManagerNote(
+  state: Pick<PricelistState, "handoff_open" | "paused_until">,
+  now: number,
+): string | null {
+  const reason = state.handoff_open?.reason;
+  if (!reason || !(Date.parse(state.paused_until ?? "") > now)) return null;
+  const why = WAITING_FOR[reason] ?? "ответить покупателю";
+  return `[По этому разговору менеджер уже вызван: ${why}. Он ещё не ответил, слова покупателя дописываются в его задачу сами. На вопросы о товарах, ценах, размерах и доставке отвечайте как обычно. Ответ на ваш вопрос (сколько, какой размер, адрес) коротко подтвердите: что именно записали. Не обещайте менеджера второй раз и не вызывайте handoff_to_manager по той же причине — только по новой или если прислали чек. Спрашивает, когда ответят, — скажите, что вопрос у менеджера, точного времени не называйте, если его нет в режиме работы.]`;
+}
 
 /**
  * Вложение без ссылки: Zernio прислал «фото/публикацию», а картинки нет.
@@ -520,6 +546,8 @@ async function decide(data: PricelistData, input: PricelistInput): Promise<Price
   if (profileNote) notes.push(profileNote);
   const greeted = alreadyGreeted(state, (input.now ?? new Date()).getTime());
   if (greeted) notes.push(ALREADY_GREETED_NOTE);
+  const waitingNote = waitingManagerNote(state, (input.now ?? new Date()).getTime());
+  if (waitingNote) notes.push(waitingNote);
   const unseenBefore = state.unseen_media ?? 0;
   const noLink = text.includes(INVISIBLE_ATTACHMENT_TEXT);
   if (noLink) notes.push(unseenBefore > 0 ? INVISIBLE_AGAIN_NOTE : INVISIBLE_ATTACHMENT_NOTE);

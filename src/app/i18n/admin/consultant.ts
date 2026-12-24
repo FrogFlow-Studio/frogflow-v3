@@ -15,7 +15,7 @@ export const ru = {
   "consultant.disabledHint": "Выключен — на свободный текст бот показывает меню",
   "consultant.pause": "Когда отвечает человек, бот молчит",
   "consultant.pauseHint":
-    "Касается передачи менеджеру, вашего ответа из «Чата» и ответа прямо в Instagram или WhatsApp.",
+    "Считается от вашего ответа из «Чата» или прямо в Instagram и WhatsApp. Когда бот сам передал разговор менеджеру, он тоже молчит это время. Исключение: консультант по прайсу в Instagram и WhatsApp отвечает на вопросы, пока вы не ответили; после жалобы и при выборе «Пока не верну сам» он молчит сразу.",
   "consultant.pause.h1": "1 час",
   "consultant.pause.h3": "3 часа",
   "consultant.pause.h6": "6 часов",
@@ -115,7 +115,7 @@ export const kk: SectionDict<typeof ru> = {
   "consultant.disabledHint": "Өшірулі — еркін мәтінге бот мәзірді көрсетеді",
   "consultant.pause": "Адам жауап бергенде бот үндемейді",
   "consultant.pauseHint":
-    "Менеджерге беруге, «Чаттан» жауабыңызға және Instagram не WhatsApp-та тікелей жауапқа қатысты.",
+    "«Чаттан» немесе тікелей Instagram мен WhatsApp-та жауап бергеніңізден бастап есептеледі. Бот әңгімені менеджерге өзі берсе де, осы уақыт үндемейді. Ерекшелік: Instagram мен WhatsApp-тағы прайс кеңесшісі сіз жауап бергенше сұрақтарға жауап береді; шағымнан кейін және «Өзім қайтарғанша» таңдалса, бірден үндемейді.",
   "consultant.pause.h1": "1 сағат",
   "consultant.pause.h3": "3 сағат",
   "consultant.pause.h6": "6 сағат",
@@ -216,7 +216,7 @@ export const en: SectionDict<typeof ru> = {
   "consultant.disabledHint": "Off — the bot shows the menu for free-form text",
   "consultant.pause": "When a person replies, the bot stays silent for",
   "consultant.pauseHint":
-    "Applies to handoffs to a manager, your replies from Chat and replies sent directly in Instagram or WhatsApp.",
+    "Counted from your reply in Chat or directly in Instagram and WhatsApp. When the bot hands a conversation to a manager itself, it also stays silent for this time. Exception: the price-list consultant in Instagram and WhatsApp keeps answering questions until you reply; after a complaint, or with “Until I hand it back”, it goes silent right away.",
   "consultant.pause.h1": "1 hour",
   "consultant.pause.h3": "3 hours",
   "consultant.pause.h6": "6 hours",
@@ -317,7 +317,7 @@ export const uz: SectionDict<typeof ru> = {
   "consultant.disabledHint": "O‘chirilgan — erkin matnga bot menyuni ko‘rsatadi",
   "consultant.pause": "Odam javob berganda bot jim turadi",
   "consultant.pauseHint":
-    "Menejerga oʻtkazish, «Chat»dan javobingiz va Instagram yoki WhatsApp’da toʻgʻridan-toʻgʻri javobga tegishli.",
+    "«Chat»dan yoki toʻgʻridan-toʻgʻri Instagram va WhatsApp’da javob berganingizdan boshlab hisoblanadi. Bot suhbatni menejerga oʻzi oʻtkazsa ham, shu vaqt jim turadi. Istisno: Instagram va WhatsApp’dagi narxlar roʻyxati maslahatchisi siz javob berguningizcha savollarga javob beradi; shikoyatdan keyin va «Oʻzim qaytarmagunimcha» tanlansa, darhol jim boʻladi.",
   "consultant.pause.h1": "1 soat",
   "consultant.pause.h3": "3 soat",
   "consultant.pause.h6": "6 soat",

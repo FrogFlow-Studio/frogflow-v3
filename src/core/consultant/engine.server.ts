@@ -314,6 +314,12 @@ export function guardShopOrderReply(
 export type ConsultantState = {
   recent?: ConsultantTurn[];
   paused_until?: string;
+  /**
+   * Пауза стоит из-за передачи, которую сделал сам бот: пока менеджер не
+   * ответил, бот в Direct и WhatsApp слышит покупателя (openHandoff ниже).
+   * Ответил человек — поле снимается, и пауза обычная.
+   */
+  handoff_open?: { reason: string; at: string };
   contact?: string;
   last_reply_at?: string;
   /** Что покупатель уже сказал (core/consultant/memory) — расширенный режим. */
@@ -369,6 +375,10 @@ export type ConsultantOrderAction = {
 export type ConsultantResult = {
   reply: string;
   handoff: Handoff | null;
+  /** До этого ответа диалог уже ждал менеджера: причина той передачи (openHandoff). */
+  openHandoff?: string;
+  /** Менеджер позван, но бот отвечает и дальше, пока тот не ответит. */
+  staysOpen?: boolean;
   /** Действие по заказу товара прямо из чата (order_product). */
   orderAction?: ConsultantOrderAction | null;
   /**
@@ -806,6 +816,16 @@ export function isPaused(customer: Customer, now = Date.now()): boolean {
 }
 
 /**
+ * Бот передал диалог менеджеру, а менеджер ещё не ответил: причина передачи,
+ * иначе null. В это время бот отвечает на вопросы сам — BOVI 17–19.12: он
+ * спрашивал «какой размер и сколько» и на ответ покупателя молчал три часа.
+ */
+export function openHandoff(customer: Customer, now = Date.now()): string | null {
+  const open = stateOf(customer).handoff_open;
+  return isPaused(customer, now) && typeof open?.reason === "string" ? open.reason : null;
+}
+
+/**
  * Записать изменения поверх свежего состояния: пока модель думала, бот или
  * второе сообщение могли записать своё (core/customers updateStateSection).
  * Профиль покупателя сливается: новое поверх того, что узнали параллельно.
@@ -837,7 +857,10 @@ type OpenTurn = {
  * столько, сколько выбрал продавец (core/consultant/pause, по умолчанию 6 ч, как в v1).
  */
 export async function pauseConsultant(ctx: TenantContext, customer: Customer) {
-  return saveState(ctx, customer, { paused_until: pausedUntilIso(pauseHours(ctx.tenant)) });
+  return saveState(ctx, customer, {
+    paused_until: pausedUntilIso(pauseHours(ctx.tenant)),
+    handoff_open: undefined,
+  });
 }
 
 /** Заменить сохранённый ответ модели на фактический текст, если его вложение не доставлено. */
@@ -868,6 +891,7 @@ export async function recordRelayedReply(ctx: TenantContext, customer: Customer,
   const prev = stateOf(customer).relayed ?? [];
   return saveState(ctx, customer, {
     paused_until: pausedUntilIso(pauseHours(ctx.tenant)),
+    handoff_open: undefined,
     relayed: [...prev, text].slice(-10),
   });
 }
@@ -881,6 +905,7 @@ export async function recordRelayedReply(ctx: TenantContext, customer: Customer,
 export async function returnToConsultant(ctx: TenantContext, customer: Customer) {
   return saveState(ctx, customer, {
     paused_until: undefined,
+    handoff_open: undefined,
     resumed_at: new Date().toISOString(),
   });
 }
@@ -900,6 +925,7 @@ export async function rememberMissed(
 export async function resumeConsultant(ctx: TenantContext, customer: Customer) {
   return saveState(ctx, customer, {
     paused_until: undefined,
+    handoff_open: undefined,
     resumed_at: new Date().toISOString(),
     reset_at: new Date().toISOString(),
     unseen_media: undefined,
@@ -1038,8 +1064,7 @@ export async function runConsultant(
   if (pricelist) {
     const { looksLikePromptInjection } = await import("./pricelist/finalize");
     if (looksLikePromptInjection(incoming)) {
-      if (customer && !opts.dryRun)
-        await saveState(ctx, customer, { paused_until: pausedUntilIso(pauseHours(ctx.tenant)) });
+      if (customer && !opts.dryRun) await pauseConsultant(ctx, customer);
       return {
         reply: handoffReply(bLocale),
         handoff: {
@@ -1086,7 +1111,11 @@ export async function runConsultant(
       customer,
       { id: joined.ownId, text: incoming },
       HISTORY_TURNS,
-      (cur) => withPatch(cur, { paused_until: pausedUntilIso(pauseHours(ctx.tenant)) }),
+      (cur) =>
+        withPatch(cur, {
+          paused_until: pausedUntilIso(pauseHours(ctx.tenant)),
+          handoff_open: undefined,
+        }),
     );
     // Пока писали, чужой ход всё же взял сообщение — ответ уйдёт там.
     if (!mine) return { reply: "", handoff: null, usage: NO_USAGE, skipped: "folded" };
@@ -1120,7 +1149,10 @@ export async function runConsultant(
   const turn: OpenTurn = { id: settled.turnId, items: settled.items, closed: false };
   try {
     // Пока ждали, соседний ход передал диалог менеджеру — молчим, реплики в историю.
-    if (isPaused(fresh)) return { reply: "", handoff: null, usage: NO_USAGE, skipped: "paused" };
+    // Передал сам бот, а менеджер ещё не ответил — отвечаем дальше (openHandoff).
+    const open = openHandoff(fresh);
+    if (isPaused(fresh) && !open)
+      return { reply: "", handoff: null, usage: NO_USAGE, skipped: "paused" };
     // Своё сообщение — целиком (с пометкой публикации), соседей — из очереди.
     const together = settled.items
       .map((i) => (i.id === settled.ownId ? incoming : i.text))
@@ -1130,12 +1162,13 @@ export async function runConsultant(
     const imageUrls = settled.items.flatMap((i) =>
       i.id === settled.ownId ? (opts.imageUrls ?? []) : (i.images ?? []),
     );
-    return await answer(
+    const answered = await answer(
       fresh,
       { incoming: together || incoming, state: stateOf(fresh) },
       turn,
       imageUrls.length ? imageUrls : undefined,
     );
+    return answered && open ? { ...answered, openHandoff: open } : answered;
   } finally {
     // Ход закрылся без ответа модели (предел, сбой): реплики — в историю, аренда — соседям.
     if (!turn.closed)
@@ -1182,10 +1215,7 @@ async function answerConsultant(
       `${new Date().toISOString()} — ${blocked}`.slice(0, 500),
     );
     // Как при передаче менеджеру: пауза, чтобы продавец не получал уведомление на каждое сообщение.
-    if (customer)
-      await saveState(ctx, customer, {
-        paused_until: pausedUntilIso(pauseHours(ctx.tenant)),
-      });
+    if (customer) await pauseConsultant(ctx, customer);
     return {
       reply: handoffReply(bLocale),
       handoff: {
@@ -1396,6 +1426,17 @@ async function answerConsultant(
     return response;
   };
   /**
+   * После этой передачи бот ещё слышит покупателя. Нет — если это жалоба, продавец выбрал «пока не верну сам» или передача из-за сбоя
+   * модели (иначе «менеджер подключится» уходило бы на каждое сообщение).
+   * Telegram ждёт менеджера молча: переписку с ним там ведут через бота.
+   */
+  const staysOpen = (h: Handoff, healthy: boolean) =>
+    pricelist &&
+    healthy &&
+    opts.platform !== "telegram" &&
+    pauseHours(ctx.tenant) !== 0 &&
+    h.reason !== "complaint";
+  /**
    * Ответ готов: расход записан, бронь закрыта, история и состояние — в
    * диалог. Общее для обычного консультанта и консультанта по прайсу.
    */
@@ -1416,6 +1457,7 @@ async function answerConsultant(
     cancelledOrderId?: number;
   }): Promise<ConsultantResult> => {
     const { reply, handoff } = out;
+    const heard = Boolean(handoff && staysOpen(handoff, out.clearError));
     const usd = costUsd();
     settled = true;
     // ИИ-баланс клиента: все раунды (и по прайсу) по фактической цене API, один расчёт брони.
@@ -1443,7 +1485,12 @@ async function answerConsultant(
           // Кнопка именно этого ответа: напоминание (buy-reminder) шлёт её, только
           // если последний ответ бота был с ней.
           ...(out.patch?.buy_offer ? { buy_offer: { ...out.patch.buy_offer, at: replyAt } } : {}),
-          ...(handoff ? { paused_until: pausedUntilIso(pauseHours(ctx.tenant)) } : {}),
+          ...(handoff
+            ? {
+                paused_until: pausedUntilIso(pauseHours(ctx.tenant)),
+                handoff_open: heard ? { reason: handoff.reason, at: replyAt } : undefined,
+              }
+            : {}),
         };
         await commitTurn(ctx, customer, {
           turnId: turn?.id ?? null,
@@ -1468,6 +1515,7 @@ async function answerConsultant(
     return {
       reply,
       handoff,
+      ...(heard ? { staysOpen: true } : {}),
       ...(out.orderAction ? { orderAction: out.orderAction } : {}),
       ...(out.buyOffer && !out.orderAction && !handoff ? { buyOffer: out.buyOffer } : {}),
       ...(out.verifiedOrderStatus ? { verifiedOrderStatus: true } : {}),

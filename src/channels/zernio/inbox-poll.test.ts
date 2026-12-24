@@ -31,6 +31,7 @@ const runConsultant = vi.fn(async () => {
 vi.mock("@/core/consultant/engine.server", () => ({
   consultantEnabled: async () => true,
   isPaused: () => false,
+  openHandoff: () => null,
   pauseConsultant: vi.fn(async (_c: unknown, c: unknown) => c),
   runConsultant,
 }));

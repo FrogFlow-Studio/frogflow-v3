@@ -602,11 +602,14 @@ export async function handleZernioMessage(
         : "консультант выключен — сообщение в «Чате»",
     );
   }
+  // Передал сам бот, менеджер ещё не ответил — бот слышит покупателя дальше.
+  let waiting = consultant.openHandoff(customerNow);
   if (consultant.isPaused(customerNow)) {
     const { isResetIntent } = await import("@/core/consultant/prompt");
     const { isCancel } = await import("./flow/replies");
     if (m.text && (isResetIntent(m.text) || isCancel(m.text))) {
       customerNow = await consultant.resumeConsultant(ctx, customerNow);
+      waiting = null;
     } else {
       // Телефон после передачи заказа (заказ ушёл без него) — в задачу менеджеру.
       const { phoneIn } = await import("@/core/consultant/memory");
@@ -615,9 +618,14 @@ export async function handleZernioMessage(
         const { addContactToOpenTask } = await import("@/core/consultant/tasks");
         await addContactToOpenTask(ctx, customerNow.userKey, phone);
       }
-      // В журнал ответов: сводка качества считает, сколько раз бот молчал при менеджере.
-      await recordSilentRun(ctx, customerNow, m, text, "paused");
-      return processed("консультант на паузе");
+      // Слова покупателя — туда же: задача закрывается ответом менеджера, значит, он их ещё не видел.
+      const { addWordsToOpenTask } = await import("@/core/consultant/tasks");
+      await addWordsToOpenTask(ctx, customerNow.userKey, text);
+      if (!waiting) {
+        // В журнал ответов: сводка качества считает, сколько раз бот молчал при менеджере.
+        await recordSilentRun(ctx, customerNow, m, text, "paused");
+        return processed("консультант на паузе");
+      }
     }
   }
   customer = customerNow;
@@ -632,6 +640,11 @@ export async function handleZernioMessage(
   } catch (e) {
     // Переписку не прочитали — отвечаем как есть: молчание дороже одного лишнего ответа.
     console.warn(`[zernio] tail unavailable for ${m.conversationId}: ${String(e)}`);
+    // Ждём менеджера, а ответил ли он, не видно — не рискуем говорить поверх человека.
+    if (waiting) {
+      await recordSilentRun(ctx, customer, m, text, "paused");
+      return processed("ждём менеджера, переписка не прочитана — консультант молчит");
+    }
   }
   const hours = pauseHours(ctx.tenant);
   const directReplyAt = (customerNow.state.direct as { last_reply_at?: string } | undefined)
@@ -930,7 +943,11 @@ export async function handleZernioMessage(
     // Продавцу — карточка передачи с пометкой (пауза этого хода — из-за передачи,
     // и о ней продавец теперь знает) или короткое «ответ не ушёл»: без передачи
     // пауза не ставится, следующий вопрос бот примет как обычно.
-    if (handoff) await notifyHandoff(ctx, customer, m, handoff, { replyNotSent: true });
+    if (handoff)
+      await notifyHandoff(ctx, customer, m, handoff, {
+        replyNotSent: true,
+        open: r.staysOpen && !mediaFailures.length,
+      });
     else
       await notifyReplyNotSent(ctx, customer, m, text, outboundReply, {
         limited: classifyZernioFailure(sent.failure) === "rate_limited",
@@ -949,8 +966,22 @@ export async function handleZernioMessage(
     });
   }
 
-  if (handoff) {
-    await notifyHandoff(ctx, customer, m, handoff);
+  // Менеджер уже вызван по этой же причине: слова покупателя дописаны в ту задачу,
+  // вторая карточка не нужна. Фото (чек) или задача уже закрыта — зовём снова.
+  let sameTask = false;
+  if (r.openHandoff) {
+    const { addWordsToOpenTask } = await import("@/core/consultant/tasks");
+    const kept = await addWordsToOpenTask(ctx, customer.userKey, text);
+    sameTask =
+      handoff?.reason === r.openHandoff &&
+      !mediaFailures.length &&
+      !imageUrls.length &&
+      (kept === "added" || kept === "same");
+  }
+  if (handoff && !sameTask) {
+    await notifyHandoff(ctx, customer, m, handoff, {
+      open: r.staysOpen && !mediaFailures.length,
+    });
     // Передача из-за долгого сбоя ИИ (деньги, ключ) — продавцу отдельно, раз в три часа.
     const { alertSellerModelFailure } = await import("@/core/consultant/model-alert.server");
     await alertSellerModelFailure(ctx, (html) =>
@@ -1218,7 +1249,7 @@ async function notifyHandoff(
   customer: Customer,
   m: ParsedMessage,
   handoff: import("@/core/consultant/engine.server").Handoff,
-  opts: { replyNotSent?: boolean } = {},
+  opts: { replyNotSent?: boolean; open?: boolean } = {},
 ) {
   if (ctx.tenant.modules.manager_chat) {
     const { connect } = await import("@/core/chat/chat");
@@ -1256,7 +1287,11 @@ async function notifyHandoff(
     `📋 ${escapeHtml(handoff.summary)}`,
     ...card.lines,
     "",
-    `Ответьте в разделе «Чат» панели или прямо в ${PLATFORM_LABEL[m.platform]} — консультант в этом диалоге ${pauseNoticeRu(pauseHours(ctx.tenant))}.`,
+    `Ответьте в разделе «Чат» панели или прямо в ${PLATFORM_LABEL[m.platform]} — ${
+      opts.open
+        ? "до вашего ответа консультант сам отвечает на вопросы о товарах, а после него"
+        : "консультант в этом диалоге"
+    } ${pauseNoticeRu(pauseHours(ctx.tenant))}.`,
   ].filter((l) => l !== "");
   // Метка для ответа свайпом в Telegram — он уйдёт покупателю (core/consultant/relay).
   const { handoffRefLine, issueHandoffRef } = await import("@/core/consultant/relay");

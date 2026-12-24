@@ -355,7 +355,7 @@ export async function conversationsOf(
         .from("bot_users")
         // Из состояния — только срок паузы: история консультанта в state тяжёлая, а список опрашивается.
         .select(
-          "telegram_id, username, first_name, last_name, platform, user_key, bot_paused_until:state->consultant->>paused_until",
+          "telegram_id, username, first_name, last_name, platform, user_key, bot_paused_until:state->consultant->>paused_until, bot_waits:state->consultant->handoff_open->>reason",
         )
         .in("telegram_id", chunk),
     "Чат",
@@ -372,7 +372,9 @@ export async function conversationsOf(
       last_name: u?.last_name ?? null,
       platform: u?.platform ?? "telegram",
       user_key: u?.user_key ?? null,
-      bot_paused_until: activePause(u?.bot_paused_until, now),
+      bot_paused_until: u?.bot_waits
+        ? null // Бот сам позвал менеджера и до его ответа не молчит (openHandoff).
+        : activePause(u?.bot_paused_until, now),
     };
   });
 }

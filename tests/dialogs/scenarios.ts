@@ -3567,6 +3567,7 @@ export const SCENARIOS: Scenario[] = [
         said(
           "Способ оплаты пришлёт менеджер в этом чате. Напишите, пожалуйста, телефон и адрес доставки.",
         ),
+        said("Записала телефон и адрес: Москва, Тверская 1."),
       ],
     },
     steps: [
@@ -3588,10 +3589,19 @@ export const SCENARIOS: Scenario[] = [
         },
       },
       {
+        // Бот сам спросил телефон и адрес — отвечает, что записал (до 25.12 молчал).
         say: { text: "+7 916 123 45 67, Москва, ул. Тверская 1" },
         expect: {
-          silent: true,
-          tasks: [{ reason: "purchase", contact: expect.stringContaining("+7 916 123 45 67") }],
+          count: 1,
+          says: ["Записала телефон и адрес"],
+          sellerNotices: 0,
+          tasks: [
+            {
+              reason: "purchase",
+              contact: expect.stringContaining("+7 916 123 45 67"),
+              text: expect.stringContaining("Тверская 1"),
+            },
+          ],
         },
       },
     ],
@@ -4038,6 +4048,243 @@ export const SCENARIOS: Scenario[] = [
         say: { text: "А когда отправите?" },
         expect: { says: ["Менеджер напишет"], modelSees: ["Москва, Тверская 1"] },
       },
+    ],
+  },
+  // ───── После передачи бот не глохнет, пока менеджер не ответил (BOVI 17–19.12) ─────
+  {
+    id: "pricelist-handoff-answer-heard-ig-ru",
+    title:
+      "бот передал опт и спросил, сколько нужно, — ответ покупателя слышит и дописывает в задачу, второй карточки нет",
+    origin:
+      "BOVI 18.12 @asya_u888, скрин Якова: бот спросил «какой размер и сколько наборов», на ответ покупательницы промолчал",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          {
+            type: "text",
+            text: "Оптовую цену посчитает менеджер. Какой размер и сколько наборов нужно?",
+          },
+          {
+            type: "tool_use",
+            id: "h_wholesale",
+            name: "handoff_to_manager",
+            input: { reason: "wholesale", summary: "Опт: полотенца, количество не назвал" },
+          },
+        ],
+        [
+          { type: "text", text: "Записала: по набору в розовом, синем и зелёном." },
+          {
+            type: "tool_use",
+            id: "h_wholesale",
+            name: "handoff_to_manager",
+            input: { reason: "wholesale", summary: "Опт: по набору в розовом, синем и зелёном" },
+          },
+        ],
+      ],
+    },
+    steps: [
+      {
+        say: { text: "Оптовая цена за набор?" },
+        expect: { paused: true, sellerNotices: 1, tasks: [{ reason: "wholesale", done: false }] },
+      },
+      {
+        say: { text: "Набор в розовом, синем и зеленом цвете посчитайте пожалуйста" },
+        expect: {
+          count: 1,
+          says: ["Записала"],
+          sellerNotices: 0,
+          modelSees: ["менеджер уже вызван", "ещё не ответил"],
+          tasks: [{ done: false, text: expect.stringContaining("розовом, синем и зеленом") }],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-handoff-price-question-ig-ru",
+    title: "ждёт фото от менеджера и спрашивает цену — бот отвечает сам, задача одна",
+    origin:
+      "BOVI 16.12 @td_orbita_levashi «70#140 цена ?» и 19.12 @fialka.fleur «А можно именно это полотенце заказать?» — тишина после передачи",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          { type: "text", text: "Фото пришлёт менеджер." },
+          {
+            type: "tool_use",
+            id: "h_photo",
+            name: "handoff_to_manager",
+            input: { reason: "photo", summary: "Просит фото Uchino" },
+          },
+        ],
+        said("Полотенце Uchino 50х100 есть, белое."),
+      ],
+    },
+    steps: [
+      { say: { text: "Фото можно?" }, expect: { paused: true, sellerNotices: 1 } },
+      {
+        say: { text: "А белое есть?" },
+        expect: { count: 1, says: ["белое"], sellerNotices: 0, tasks: [{ reason: "photo" }] },
+      },
+    ],
+  },
+  {
+    id: "pricelist-handoff-new-reason-ig-ru",
+    title: "ждал фото, потом решил купить — менеджеру новая заявка",
+    origin: "Ожидание к BOVI 18.12: продолжая отвечать, бот не теряет покупку",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          { type: "text", text: "Фото пришлёт менеджер." },
+          {
+            type: "tool_use",
+            id: "h_photo",
+            name: "handoff_to_manager",
+            input: { reason: "photo", summary: "Просит фото Uchino" },
+          },
+        ],
+        [
+          { type: "text", text: "Передала заказ менеджеру." },
+          {
+            type: "tool_use",
+            id: "h_purchase",
+            name: "handoff_to_manager",
+            input: { reason: "purchase", summary: "Берёт Uchino 50х100" },
+          },
+        ],
+      ],
+    },
+    steps: [
+      { say: { text: "Фото можно?" }, expect: { sellerNotices: 1 } },
+      {
+        say: { text: "Беру это полотенце" },
+        expect: {
+          count: 1,
+          sellerNotices: 1,
+          tasks: [{ reason: "photo" }, { reason: "purchase", done: false }],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-handoff-manager-took-ig-ru",
+    title: "после передачи менеджер ответил сам — бот молчит, как раньше",
+    origin: "Ожидание к BOVI 18.12: бот не перебивает человека",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          {
+            type: "text",
+            text: "Оптовую цену посчитает менеджер. Какой размер и сколько наборов нужно?",
+          },
+          {
+            type: "tool_use",
+            id: "h_wholesale",
+            name: "handoff_to_manager",
+            input: { reason: "wholesale", summary: "Опт: полотенца, количество не назвал" },
+          },
+        ],
+        said("Лишний ответ бота"),
+      ],
+    },
+    steps: [
+      { say: { text: "Оптовая цена за набор?" }, expect: { paused: true } },
+      {
+        say: { sellerWrites: "Здравствуйте! Посчитаю" },
+        expect: { silent: true, tasks: [{ done: true }] },
+      },
+      { say: { text: "Набор в розовом" }, expect: { silent: true, paused: true } },
+    ],
+  },
+  {
+    id: "pricelist-handoff-complaint-silent-ig-ru",
+    title: "после жалобы бот молчит до менеджера, но слова покупателя попадают в задачу",
+    origin: "Ожидание к BOVI 18.12: в споре отвечает человек",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          { type: "text", text: "Передаю менеджеру, разберётся." },
+          {
+            type: "tool_use",
+            id: "h_complaint",
+            name: "handoff_to_manager",
+            input: { reason: "complaint", summary: "Полотенце с затяжкой" },
+          },
+        ],
+        said("Лишний ответ бота"),
+      ],
+    },
+    steps: [
+      { say: { text: "Хочу вернуть, затяжка" }, expect: { paused: true, sellerNotices: 1 } },
+      {
+        say: { text: "Покупала в субботу" },
+        expect: {
+          silent: true,
+          sellerNotices: 0,
+          tasks: [{ reason: "complaint", text: expect.stringContaining("Покупала в субботу") }],
+        },
+      },
+    ],
+  },
+  {
+    id: "pricelist-handoff-pause-forever-ig-ru",
+    title: "продавец выбрал «пока не верну сам» — после передачи бот молчит",
+    origin: "Ожидание к BOVI 18.12: явный выбор продавца важнее",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    vertical: "consultant",
+    modules: { shop: true },
+    tenantSettings: { consultant_pause_hours: 0 },
+    pricelist: {
+      catalog: PL_CATALOG,
+      rounds: [
+        [
+          {
+            type: "text",
+            text: "Оптовую цену посчитает менеджер. Какой размер и сколько наборов нужно?",
+          },
+          {
+            type: "tool_use",
+            id: "h_wholesale",
+            name: "handoff_to_manager",
+            input: { reason: "wholesale", summary: "Опт: полотенца, количество не назвал" },
+          },
+        ],
+        said("Лишний ответ бота"),
+      ],
+    },
+    steps: [
+      { say: { text: "Оптовая цена за набор?" }, expect: { paused: true } },
+      { say: { text: "Набор в розовом" }, expect: { silent: true } },
     ],
   },
   // ───── Рубли по курсу Продамуса продавца (AATeach, заказ #4242, 06.12) ─────

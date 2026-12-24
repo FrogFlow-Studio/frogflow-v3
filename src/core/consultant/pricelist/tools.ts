@@ -4,6 +4,7 @@
  * процесса; здесь всё это приходит в контексте вызова от движка — по
  * арендатору.
  */
+import { tableclothFit } from "./tablecloth";
 import {
   enrichProductColors,
   extractHardness,
@@ -294,6 +295,28 @@ export async function executeConsultantTool(
     if (found.length === 0 && exclude.size > 0 && ctx.catalog) {
       found = relatedVariants(ctx.catalog, [...exclude]);
     }
+    // Скатерть: размер в прайсе — не размер стола; рядом — что есть длиннее.
+    const fit = tableclothFit(q, catalog);
+    const longer = (fit?.longer ?? []).filter((p) => !exclude.has(p.id));
+    const fitFacts = fit
+      ? {
+          tablecloth_fit: {
+            rule: fit.rule,
+            longer: longer.map((p) => {
+              const { id, name, size, colors, price_kzt, price_rub } = presentCard(
+                p,
+                ctx.country,
+                rate,
+              );
+              return { id, name, size, colors, price_kzt, price_rub };
+            }),
+          },
+        }
+      : {};
+    const withLonger = (list: ConsultantProduct[]) => [
+      ...list,
+      ...longer.filter((p) => !list.some((x) => x.id === p.id)),
+    ];
     const enriched = ctx.catalog ? found.map((p) => enrichProductColors(p, ctx.catalog!)) : found;
 
     /**
@@ -347,10 +370,11 @@ export async function executeConsultantTool(
           price_from_kzt: prices.length ? from : null,
           price_from_rub:
             prices.length && ctx.country === "RU" && rate ? priceRub(from, rate) : null,
+          ...fitFacts,
         },
         // Карточки модель не видит, но знать о них должна проверка ответа:
         // иначе названная вилка цен читается как выдуманное число.
-        products: matched.slice(0, 60),
+        products: withLonger(matched.slice(0, 60)),
         handoff: false,
       };
     }
@@ -378,8 +402,9 @@ export async function executeConsultantTool(
             total: partial.total,
           },
           note: PARTIAL_NOTE,
+          ...fitFacts,
         },
-        products: cards,
+        products: withLonger(cards),
         handoff: false,
       };
     }
@@ -406,8 +431,9 @@ export async function executeConsultantTool(
         // тогда додумывает причину. Здесь причина названа фактом, а не
         // правилом в промпте, которое можно не заметить.
         ...(q.hardness === "medium" ? { medium_mattresses_discontinued: true } : {}),
+        ...fitFacts,
       },
-      products: enriched,
+      products: withLonger(enriched),
       handoff: false,
     };
   }
