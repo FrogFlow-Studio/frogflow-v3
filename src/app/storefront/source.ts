@@ -1,3 +1,4 @@
+import { PLATFORM_SOURCE_SLUG, platformSource } from "@/core/signup/origin";
 import { isWebSource, webSource, webSourceStorageKey } from "@/core/storefront/web-source";
 
 /**
@@ -10,11 +11,15 @@ export function rememberWebSource(slug: string, search: string): void {
     const key = webSourceStorageKey(slug);
     if (localStorage.getItem(key)) return;
     const p = new URLSearchParams(search);
-    const src = webSource({
-      utm_source: p.get("utm_source") ?? undefined,
-      utm_campaign: p.get("utm_campaign") ?? undefined,
-      ref: p.get("ref") ?? undefined,
-    });
+    // Реклама Google ведёт на сайт платформы; у витрин магазинов источники прежние.
+    const src =
+      slug === PLATFORM_SOURCE_SLUG
+        ? platformSource(p)
+        : webSource({
+            utm_source: p.get("utm_source") ?? undefined,
+            utm_campaign: p.get("utm_campaign") ?? undefined,
+            ref: p.get("ref") ?? undefined,
+          });
     if (src) localStorage.setItem(key, src);
   } catch {
     /* хранилище закрыто — без источника */

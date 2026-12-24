@@ -52,6 +52,7 @@ export const signupFn = createServerFn({ method: "POST" })
     if (claimed) throw new Error(claimed);
     const username = data.username.toLowerCase();
     const { signupOrigin } = await import("@/core/signup/origin");
+    const origin = signupOrigin({ source: data.source, page: data.page });
     const id = await createClient({
       name: data.name.trim(),
       ownerId: username,
@@ -61,7 +62,7 @@ export const signupFn = createServerFn({ method: "POST" })
       actor: "signup",
       ipHash: hash,
       challenge: nonce,
-      signup: signupOrigin({ source: data.source, page: data.page }),
+      signup: origin,
     });
     // Партнёр из ссылки: только существующий код. Сбой не ломает регистрацию.
     try {
@@ -84,13 +85,26 @@ export const signupFn = createServerFn({ method: "POST" })
     }
     // Пробный период (Pro, TRIAL_TIER) включается сам. Сбой не ломает регистрацию:
     // магазин уже создан, оператор включит пробный период кнопкой.
+    let trial = true;
     try {
       const { nicheForVertical } = await import("@/core/plans/registry");
       if (nicheForVertical(data.vertical as (typeof VERTICAL_KEYS)[number]))
         await (await import("@/app/operator/plans.server")).startTrial(id, "signup");
     } catch (e) {
+      trial = false;
       console.error(`[signup] trial for ${id} failed: ${e instanceof Error ? e.message : e}`);
     }
+    // Оператору в Telegram: кто пришёл и откуда. Сама ничего не бросает и ждёт не дольше предела.
+    await (
+      await import("./signup-notify.server")
+    ).notifySignup({
+      botId: id,
+      name: data.name.trim(),
+      vertical: data.vertical as (typeof VERTICAL_KEYS)[number],
+      contact: data.contact,
+      origin,
+      trial,
+    });
     const { requireTenant, tenantContext } = await import("@/core/tenant/resolve.server");
     // Магазин не пустой: 2–3 категории и скрытые примеры товаров ниши. Сбой
     // набора не ломает регистрацию — «Добавить примеры» остаётся на «Обзоре».
