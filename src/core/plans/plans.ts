@@ -76,6 +76,8 @@ export function planModules(
  * сохранённые (billing.grandfathered) вместе с уже сохранёнными. Так
  * понижение плана выключает модули прежнего плана, но не купленное сверх
  * него. Базовые модули есть в каждом плане, «в разработке» — не хранятся.
+ * Бесплатный модуль без своей зависимости («Склад» без «Остатков» у нового
+ * магазина) не куплен и не работал: с ним план не записать, поэтому не храним.
  */
 export function keptModules(
   prev: ParsedPlan,
@@ -91,7 +93,11 @@ export function keptModules(
   const out = new Set<ModuleKey>(prevBilling?.grandfathered ?? []);
   for (const k of MODULE_KEYS)
     if (modulesOn[k] && !fromPlan.has(k) && moduleDef(k).status === "available") out.add(k);
-  return MODULE_KEYS.filter((k) => out.has(k));
+  const broken = (k: ModuleKey) =>
+    moduleDef(k).price === null &&
+    Boolean(modulesOn[k]) &&
+    (moduleDef(k).requires ?? []).some((r) => !modulesOn[r]);
+  return MODULE_KEYS.filter((k) => out.has(k) && !broken(k));
 }
 
 /** Модули надбавок; у консультанта без кассы — без магазина в канале. */

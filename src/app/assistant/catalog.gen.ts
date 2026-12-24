@@ -888,7 +888,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/connections.functions",
   "method": "POST",
   "doc": "Продавец подключает бота сам: токен → getMe → шифрование → вебхук на эту платформу.",
-  "hint": "Страница: /admin/settings. Зовёт app/operator/operator.server (connectTelegram, setServedBy)",
+  "hint": "Страница: /admin/settings. Зовёт app/operator/operator.server (connectSellerBot)",
   "input": "z .object({ token: z.string().regex(/^\\d+:[\\w-]{30,}$/, \"Не похоже на токен BotFather\") })"
  },
  {

@@ -1,7 +1,7 @@
 import { type SignupOrigin } from "@/core/signup/origin";
 import { serviceDb } from "@/core/db/client.server";
 import type { Json } from "@/core/db-types";
-import { MODULE_KEYS, moduleDef } from "@/core/modules/registry";
+import { MODULE_KEYS, moduleDef, type ModuleKey } from "@/core/modules/registry";
 import { type VerticalKey } from "@/core/verticals/registry";
 import { invalidateTenantDirectory, tenantDirectory } from "@/core/tenant/resolve.server";
 import { pricelistDefaultFor } from "@/core/consultant/pricelist/mode";
@@ -44,8 +44,13 @@ export async function createClient(input: {
   // slug нового клиента = его идентификатор: занятый адрес не отдаём.
   const slugTaken = addressConflict(dir, null, { slug: input.ownerId });
   if (slugTaken) throw new Error(addressTakenText(slugTaken.what));
+  const free = (k: ModuleKey) => moduleDef(k).price === null && moduleDef(k).status === "available";
+  // Бесплатный модуль с платной зависимостью («Склад» без «Остатков») сразу не включаем.
   const modules = Object.fromEntries(
-    MODULE_KEYS.map((k) => [k, moduleDef(k).price === null && moduleDef(k).status === "available"]),
+    MODULE_KEYS.map((k) => [
+      k,
+      free(k) && (moduleDef(k).requires ?? []).every((r) => free(r as ModuleKey)),
+    ]),
   );
   const settings: Record<string, unknown> = { served_by: "v2", slug: input.ownerId };
   const pricelist = pricelistDefaultFor(input.vertical, undefined);
