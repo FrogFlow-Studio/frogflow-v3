@@ -365,6 +365,8 @@ export async function webhookState(botId: string): Promise<{
   pending: number;
   expected: string;
   ok: boolean;
+  /** Telegram сам сказал, что такого токена нет (401/404): нужен новый из BotFather. */
+  tokenDead: boolean;
   error?: string;
 } | null> {
   const t = await requireTenant({ by: "id", value: botId });
@@ -373,14 +375,25 @@ export async function webhookState(botId: string): Promise<{
   try {
     const api = telegramApi(tenantContext(t).secrets.telegramToken(), env().TELEGRAM_API_BASE);
     const info = await api.call<{ url?: string; pending_update_count?: number }>("getWebhookInfo");
-    const url = info.result?.url ?? null;
-    return { url, pending: info.result?.pending_update_count ?? 0, expected, ok: url === expected };
+    if (!info.ok)
+      return {
+        url: null,
+        pending: 0,
+        expected,
+        ok: false,
+        tokenDead: info.error_code === 401 || info.error_code === 404,
+        error: info.description ?? "Telegram не ответил",
+      };
+    const url = info.result?.url || null;
+    const pending = info.result?.pending_update_count ?? 0;
+    return { url, pending, expected, ok: url === expected, tokenDead: false };
   } catch (e) {
     return {
       url: null,
       pending: 0,
       expected,
       ok: false,
+      tokenDead: false,
       error: e instanceof Error ? e.message : String(e),
     };
   }
