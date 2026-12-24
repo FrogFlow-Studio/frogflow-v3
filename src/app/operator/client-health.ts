@@ -31,6 +31,28 @@ export type HealthClient = {
   subscription: { state: string; daysLeft: number | null };
 };
 
+/**
+ * Значок бота в карточке клиента. Сохранённый токен ещё не значит, что бот работает:
+ * смотрим, что ответил Telegram.
+ */
+export function botBadge(
+  tg: { connected: boolean; username: string | null },
+  webhook: { ok: boolean; url: string | null; tokenDead: boolean; error?: string } | null,
+  servedBy: "v1" | "v2" | null,
+): { tone: ChannelTone; text: string } {
+  if (!tg.connected) return { tone: "neutral", text: "не подключён" };
+  const name = tg.username ? `@${tg.username}` : "бот";
+  if (webhook?.tokenDead)
+    return { tone: "danger", text: `${name}: токен не действует, нужен новый` };
+  if (!webhook || webhook.error) return { tone: "warn", text: `${name}: не удалось проверить` };
+  if (servedBy !== "v2") return { tone: "neutral", text: `${name} на v1` };
+  if (webhook.ok) return { tone: "ok", text: name };
+  return {
+    tone: "warn",
+    text: `${name}: вебхук ${webhook.url ? "на другом адресе" : "не установлен"}`,
+  };
+}
+
 export function planLabel(plan: string | null): string {
   if (!plan) return "—";
   if (plan === CUSTOM_PLAN) return "Индивидуальный";

@@ -72,6 +72,9 @@ export const ru = {
   "settings.tg.unknown": "неизвестно",
   "settings.tg.working": "@{username} работает",
   "settings.tg.checkWebhook": "@{username} · проверьте вебхук",
+  "settings.tg.tokenDead": "@{username} · токен не действует",
+  "settings.tg.tokenDeadHint":
+    "Telegram больше не принимает этот токен. Возьмите новый в @BotFather и вставьте выше.",
   "settings.tg.botFallback": "бот",
   "settings.tg.notConnected": "не подключён",
   "settings.tg.step1Before": "В Telegram откройте",
@@ -714,6 +717,9 @@ export const kk: SectionDict<typeof ru> = {
   "settings.tg.unknown": "белгісіз",
   "settings.tg.working": "@{username} жұмыс істеп тұр",
   "settings.tg.checkWebhook": "@{username} · вебхукты тексеріңіз",
+  "settings.tg.tokenDead": "@{username} · токен жарамсыз",
+  "settings.tg.tokenDeadHint":
+    "Telegram бұл токенді енді қабылдамайды. @BotFather-ден жаңасын алып, жоғарыға қойыңыз.",
   "settings.tg.botFallback": "бот",
   "settings.tg.notConnected": "қосылмаған",
   "settings.tg.step1Before": "Telegram-да",
@@ -1355,6 +1361,9 @@ export const en: SectionDict<typeof ru> = {
   "settings.tg.unknown": "unknown",
   "settings.tg.working": "@{username} is working",
   "settings.tg.checkWebhook": "@{username} · check the webhook",
+  "settings.tg.tokenDead": "@{username} · token no longer works",
+  "settings.tg.tokenDeadHint":
+    "Telegram no longer accepts this token. Get a new one from @BotFather and paste it above.",
   "settings.tg.botFallback": "bot",
   "settings.tg.notConnected": "not connected",
   "settings.tg.step1Before": "In Telegram, open",
@@ -1992,6 +2001,9 @@ export const uz: SectionDict<typeof ru> = {
   "settings.tg.unknown": "noma’lum",
   "settings.tg.working": "@{username} ishlayapti",
   "settings.tg.checkWebhook": "@{username} · vebhukni tekshiring",
+  "settings.tg.tokenDead": "@{username} · token ishlamayapti",
+  "settings.tg.tokenDeadHint":
+    "Telegram bu tokenni endi qabul qilmayapti. @BotFather’dan yangisini oling va yuqoriga kiriting.",
   "settings.tg.botFallback": "bot",
   "settings.tg.notConnected": "ulanmagan",
   "settings.tg.step1Before": "Telegramda",
