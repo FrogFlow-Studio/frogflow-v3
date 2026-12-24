@@ -22,6 +22,7 @@ export {
   setStatus,
   setModule,
   connectTelegram,
+  connectSellerBot,
   connectVipBot,
   disconnectVipBot,
   setServedBy,

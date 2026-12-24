@@ -124,8 +124,6 @@ export const connectTelegramAdminFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await adminLevel();
-    const { connectTelegram, setServedBy } = await import("@/app/operator/operator.server");
-    const r = await connectTelegram(ctx.tenant.id, data.token, "admin");
-    const webhook = await setServedBy(ctx.tenant.id, "v2", "admin");
-    return { username: r.username, webhook };
+    const { connectSellerBot } = await import("@/app/operator/operator.server");
+    return connectSellerBot(ctx.tenant.id, data.token);
   });

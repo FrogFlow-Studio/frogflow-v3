@@ -44,7 +44,10 @@ vi.mock("./operator.server", () => ({ logEvent: async () => {} }));
 
 const { adoptSuggestedPlan, setPlan, startTrial, toggleModuleOnPlan } =
   await import("./plans.server");
-vi.mock("./billing.server", () => ({ addPayment: async () => {} }));
+const payments: unknown[] = [];
+vi.mock("./billing.server", () => ({
+  addPayment: async (_id: string, p: unknown) => void payments.push(p),
+}));
 
 function client(
   plan: string | null,
@@ -162,5 +165,38 @@ describe("любое назначение плана сохраняет купл
     await setPlan("b", { tier: "basic", period: "month", addons: [] }, "op");
     expect(current().modules[proOnly]).toBe(false);
     expect(current().modules.web_storefront).toBe(true);
+  });
+});
+
+describe("пробный период нового магазина", () => {
+  /** Бесплатные модули, с которыми регистрация создаёт магазин: «Склад» без «Остатков». */
+  const fresh = { shop: true, giveaways: true, profit: true, bundles: true, warehouse: true };
+
+  it("включается целиком: срок записан, «Склад» без «Остатков» не мешает (PULSE, 24.12)", async () => {
+    client(null, fresh);
+    payments.length = 0;
+    await startTrial("b", "signup");
+    expect(payments).toHaveLength(1);
+    expect(current().settings.billing?.grandfathered).toEqual(
+      expect.arrayContaining(["giveaways", "bundles"]),
+    );
+    expect(current().settings.billing?.grandfathered).not.toContain("warehouse");
+    expect(row.modules).toMatchObject({ instagram: true, vip: true, warehouse: false });
+  });
+
+  it("магазин с застрявшим «Складом» в сохранённых можно перевести на план", async () => {
+    client("digital.pro", fresh);
+    row.settings = {
+      served_by: "v2",
+      billing: { plan: "digital.pro", trial_until: "2026-12-30", grandfathered: ["warehouse"] },
+    } as unknown as TenantRow["settings"];
+    await setPlan("b", { tier: "pro", period: "month", addons: [] }, "op");
+    expect(row.modules).toMatchObject({ instagram: true, warehouse: false });
+  });
+
+  it("«Склад» вместе с «Остатками» сохраняется, как любой купленный модуль", async () => {
+    client(null, { ...fresh, stock: true });
+    await startTrial("b", "op");
+    expect(row.modules).toMatchObject({ warehouse: true, stock: true });
   });
 });

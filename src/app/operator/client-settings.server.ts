@@ -195,6 +195,22 @@ export async function connectTelegram(botId: string, token: string, actor = "ope
   return { username: me.result?.username ?? null };
 }
 
+/**
+ * Продавец вставил токен бота в своей админке. Магазин уже на v2 (каждый
+ * созданный здесь, в том числе через /signup) — вебхук ставится сразу:
+ * проверка переезда с v1 его не касается, а реквизиты, чат продавца и VIP-бот
+ * у нового магазина появляются позже. Ещё на v1 — переезд с проверкой.
+ */
+export async function connectSellerBot(botId: string, token: string) {
+  const { username } = await connectTelegram(botId, token, "admin");
+  const t = await requireTenant({ by: "id", value: botId });
+  const webhook =
+    t.settings.served_by === "v2"
+      ? await reinstallWebhook(botId, "admin")
+      : await setServedBy(botId, "v2", "admin");
+  return { username, webhook };
+}
+
 /** VIP-бот клиента: второй токен → getMe → шифрование в settings.vip → вебхук. */
 export async function connectVipBot(botId: string, token: string, actor = "operator") {
   const e = env();
