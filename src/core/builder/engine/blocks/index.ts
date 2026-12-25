@@ -5,6 +5,7 @@ import { payInvoice, payTransfer } from "./pay";
 import { quizRun } from "./quiz";
 import { shopCart } from "./shop";
 import { seatsConfirm, seatsPick, seatsRelease } from "./seats";
+import { inviteCredit, inviteLink } from "./invite";
 import { tableShow } from "./table";
 import { ticketIssue } from "./ticket";
 
@@ -19,6 +20,8 @@ export const builtinBlocks: Record<string, Block> = {
   "pay.transfer": payTransfer,
   "ticket.issue": ticketIssue,
   "table.show": tableShow,
+  "invite.link": inviteLink,
+  "invite.credit": inviteCredit,
   "seats.pick": seatsPick,
   "seats.confirm": seatsConfirm,
   "seats.release": seatsRelease,

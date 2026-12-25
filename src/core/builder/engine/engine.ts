@@ -5,6 +5,7 @@ import { OWNER } from "./owner-texts";
 import { parseDate, parseNumber, parsePhone } from "./input";
 import { render } from "./template";
 import { builtinBlocks } from "./blocks/index";
+import { INVITED_BY } from "./blocks/invite";
 import { INVOICES, transferButton } from "./blocks/pay";
 import type {
   Block,
@@ -31,7 +32,7 @@ const PICK_PAGE = 20;
  * Что переживает /start: сроки доступа, выданные ссылки и перевод, который ждёт продавца.
  * Без этого клиент, начавший заново, терял бы оплаченное.
  */
-const KEEP_ON_START = ["user", "_acc", "_granted", "_transfer", "_kb"];
+const KEEP_ON_START = ["user", "_acc", "_granted", "_transfer", "_kb", INVITED_BY];
 
 /** Сколько шагов подряд можно пройти за одно событие: защита от зацикливания. */
 export const MAX_STEPS_PER_EVENT = 50;
@@ -50,6 +51,8 @@ export interface EngineOptions {
   onSendError?: (e: unknown) => unknown;
   /** Адрес приложений бота внутри чата: места в зале и другие страницы. */
   appBase?: string;
+  /** @username бота без «@»: ссылка «позвать друга». */
+  botUsername?: string;
 }
 
 export type HandleResult =
@@ -313,6 +316,7 @@ export function createEngine(opts: EngineOptions) {
           now: now(),
           callback: (payload) => `b:${id}:${payload}`,
           appBase: opts.appBase ?? null,
+          botLink: opts.botUsername ? `https://t.me/${opts.botUsername}` : null,
         },
         input,
       );
@@ -583,10 +587,14 @@ export function createEngine(opts: EngineOptions) {
         spec.commands?.[event.command] ?? (event.command === "start" ? spec.start : undefined);
       if (target) {
         conv.mode = "bot";
-        if (event.command === "start")
+        if (event.command === "start") {
           conv.vars = Object.fromEntries(
             Object.entries(conv.vars).filter(([k]) => KEEP_ON_START.includes(k)),
           );
+          // Пришёл по ссылке друга: запоминаем, кто позвал. Только новый гость и не сам себя.
+          const ref = /^r_(\d{1,20})$/.exec(event.arg ?? "")?.[1];
+          if (!loaded && ref && ref !== conv.chatId) conv.vars[INVITED_BY] = ref;
+        }
         await advance(target);
       } else if (!loaded) await advance(spec.start);
     } else if (conv.mode === "operator") {

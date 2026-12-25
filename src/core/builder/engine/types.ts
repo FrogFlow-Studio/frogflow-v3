@@ -13,7 +13,15 @@ type Who = { chatId: string; languageCode?: string; userName?: string };
 
 /** Входящее событие, уже разобранное адаптером канала. */
 export type Inbound =
-  | { kind: "command"; chatId: string; command: string; languageCode?: string; userName?: string }
+  | {
+      kind: "command";
+      chatId: string;
+      command: string;
+      /** Хвост ссылки t.me/<бот>?start=…: латиница, цифры, _ и -. */
+      arg?: string;
+      languageCode?: string;
+      userName?: string;
+    }
   | { kind: "text"; chatId: string; text: string; languageCode?: string; userName?: string }
   | { kind: "callback"; chatId: string; data: string; languageCode?: string; userName?: string }
   /** Клиент поделился контактом; own — это его собственный номер (подтвердил Telegram). */
@@ -237,6 +245,8 @@ export interface BlockContext {
   t: (text: Partial<Record<Lang, string>>) => string;
   /** Адрес приложений этого бота внутри чата (без «/» в конце); null — приложений нет. */
   appBase: string | null;
+  /** Ссылка на бота https://t.me/<имя>; null — имя бота неизвестно. */
+  botLink: string | null;
 }
 
 /**

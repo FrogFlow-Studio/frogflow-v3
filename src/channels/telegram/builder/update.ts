@@ -112,9 +112,16 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
     };
   }
   if (typeof m.text === "string") {
-    const cmd = /^\/([a-zA-Z0-9_]{1,32})(?:@\w+)?(?:\s|$)/.exec(m.text);
+    const cmd = /^\/([a-zA-Z0-9_]{1,32})(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?(?:\s|$)/.exec(
+      m.text,
+    );
     return cmd
-      ? { kind: "command", ...base, command: cmd[1]!.toLowerCase() }
+      ? {
+          kind: "command",
+          ...base,
+          command: cmd[1]!.toLowerCase(),
+          ...(cmd[2] ? { arg: cmd[2] } : {}),
+        }
       : { kind: "text", ...base, text: m.text.slice(0, 4096) };
   }
   if (m.contact)

@@ -103,6 +103,16 @@ export const BLOCK_PARAMS = {
       .optional(),
     text: LocalText.optional(),
   }),
+  "invite.link": z.strictObject({
+    table: Id.optional(),
+    text: LocalText.optional(),
+    share: LocalText.optional(),
+    button: LocalText.optional(),
+  }),
+  "invite.credit": z.strictObject({
+    table: Id.optional(),
+    notify: LocalText.optional(),
+  }),
   "table.show": z.strictObject({
     table: Id,
     columns: z.array(Id).min(1).max(4),

@@ -98,6 +98,7 @@ const BLOCK_OUTPUT: Record<string, string> = {
   "access.invite": "access",
   "ticket.issue": "ticket",
   "seats.pick": "seats",
+  "invite.link": "invite",
 };
 
 /** Переменные, которые шаг кладёт в разговор. */

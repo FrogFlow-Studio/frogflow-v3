@@ -19,6 +19,8 @@ export interface SimChatOptions {
   now?: () => Date;
   /** Адрес приложений бота внутри чата; в пробе — выдуманный. */
   appBase?: string;
+  /** Имя бота для ссылок «позвать друга»; в пробе — выдуманное. */
+  botUsername?: string;
 }
 
 /**
@@ -36,6 +38,7 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     ...(opts.blocks ? { blocks: opts.blocks } : {}),
     ...(opts.now ? { now: opts.now } : {}),
     appBase: opts.appBase ?? "https://app.test/app/sim",
+    botUsername: opts.botUsername ?? "sim_bot",
   });
   const chatId = opts.chatId ?? "1001";
   const base = {
@@ -67,7 +70,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     get lastResult() {
       return lastResult;
     },
-    command: (command: string) => run(() => engine.handle({ kind: "command", command, ...base })),
+    command: (command: string, arg?: string) =>
+      run(() => engine.handle({ kind: "command", command, ...(arg ? { arg } : {}), ...base })),
     send: (text: string) => run(() => engine.handle({ kind: "text", text, ...base })),
     /** Нажимает кнопку по её тексту в последнем сообщении с кнопками. */
     press: (text: string) => {
