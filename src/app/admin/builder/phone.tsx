@@ -47,7 +47,11 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
     setSlots(null);
     setGoods(null);
   }, [session]);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [lines]);
+  // Фигурные скобки обязательны: в новых браузерах scrollIntoView возвращает Promise, и React
+  // принял бы его за функцию уборки — страница падала с «l is not a function».
+  useEffect(() => {
+    void end.current?.scrollIntoView({ block: "nearest" });
+  }, [lines]);
 
   const act = async (fn: () => Promise<PhoneLine[]>) => {
     setFailed(null);
