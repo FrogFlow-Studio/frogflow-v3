@@ -17,7 +17,17 @@ export const ALLOWED_UPDATES = ["message", "callback_query", "pre_checkout_query
  * личной ссылке (Telegram шлёт его, только если попросить явно).
  */
 export function allowedUpdatesFor(tenant: Tenant): string[] {
-  return tenant.modules.courses ? [...ALLOWED_UPDATES, "chat_member"] : ALLOWED_UPDATES;
+  return [
+    ...ALLOWED_UPDATES,
+    ...(tenant.modules.courses ? ["chat_member"] : []),
+    // Голоса в опросах бота из конструктора.
+    ...(tenant.settings.builder ? ["poll_answer"] : []),
+  ];
+}
+
+/** Звать ли в магазин командами и кнопкой меню: бот из конструктора — не магазин. */
+async function sellsInBot(ctx: ReturnType<typeof tenantContext>): Promise<boolean> {
+  return !ctx.tenant.settings.builder && (await sellsNowOrShop(ctx));
 }
 
 export type WebhookState = { ok: boolean; url: string | null; pending: number; error?: string };
@@ -36,7 +46,7 @@ export async function ensureTelegramWebhook(tenant: Tenant, force = false): Prom
   const ctx = tenantContext(tenant);
   const api = telegramApi(ctx.secrets.telegramToken(), TELEGRAM_API_BASE);
   // Консультант без товаров (BOVI) — без /catalog, /cart, /orders и кнопки витрины.
-  const sells = await sellsNowOrShop(ctx);
+  const sells = await sellsInBot(ctx);
   const wantUrl = telegramWebhookUrl(APP_URL, tenant.id);
 
   const info = await api.call<{
@@ -124,7 +134,7 @@ export async function refreshMenuButton(tenant: Tenant): Promise<void> {
   const { TELEGRAM_API_BASE } = env();
   const ctx = tenantContext(tenant);
   const api = telegramApi(ctx.secrets.telegramToken(), TELEGRAM_API_BASE);
-  await syncMenuButton(tenant, api, await sellsNowOrShop(ctx));
+  await syncMenuButton(tenant, api, await sellsInBot(ctx));
 }
 
 /**

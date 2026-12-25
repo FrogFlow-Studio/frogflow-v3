@@ -16,6 +16,7 @@ import type {
   InFile,
   OutButton,
   OutMessage,
+  OwnerNote,
   Outbox,
   Row,
   Value,
@@ -45,6 +46,8 @@ export interface EngineOptions {
   ownerLang?: Lang;
   /** Пауза перед повтором, если разговор менялся параллельно (подменяется в тестах). */
   sleep?: (ms: number) => Promise<void>;
+  /** Отправка не удалась. Разговор уже сохранён, остальное отправляется дальше. */
+  onSendError?: (e: unknown) => unknown;
 }
 
 export type HandleResult =
@@ -145,7 +148,7 @@ export function createEngine(opts: EngineOptions) {
       kicks: [],
     };
     const t = (text: LocalText) => render(translate(text, conv.lang), conv.vars);
-    const tell = (text: string) => fx.ownerNotes.push({ text });
+    const tell = (text: string, about: OwnerNote["about"]) => fx.ownerNotes.push({ text, about });
     const user = conv.vars.user;
     const name = user && typeof user === "object" ? user.name : null;
     const who = name ? `${name} (${conv.chatId})` : conv.chatId;
@@ -247,7 +250,7 @@ export function createEngine(opts: EngineOptions) {
         case "handoff":
           say(t(step.text));
           conv.mode = "operator";
-          tell(owner.handoff(who));
+          tell(owner.handoff(who), "chat");
           return undefined;
         case "block":
           return runBlock(id, step);
@@ -422,6 +425,7 @@ export function createEngine(opts: EngineOptions) {
           String(inv.title ?? inv.product),
           id,
         ),
+        about: "money",
         buttons: [
           { text: owner.moneyCame, data: `own:paid:${id}`, style: "success" },
           { text: owner.moneyMissing, data: `own:no:${id}`, style: "danger" },
@@ -533,10 +537,10 @@ export function createEngine(opts: EngineOptions) {
       if (status !== "paid") {
         // Деньги пришли, но засчитать нельзя: журнал и записка владельцу, доступ не выдаём.
         const say = status === "duplicate" ? owner.paidTwice : owner.paidMismatch;
-        tell(say(sum, who, ev.provider, ev.paymentId));
+        tell(say(sum, who, ev.provider, ev.paymentId), "money");
         return true;
       }
-      tell(owner.paid(sum, who, ev.provider, ev.paymentId));
+      tell(owner.paid(sum, who, ev.provider, ev.paymentId), "money");
       // Как и напоминание, оплата не должна ломать текущий разговор.
       // Оплаченное выдаём и тогда, когда клиент переписывается с человеком.
       const before = conv.waiting;
@@ -571,15 +575,20 @@ export function createEngine(opts: EngineOptions) {
         await advance(target);
       } else if (!loaded) await advance(spec.start);
     } else if (conv.mode === "operator") {
-      if (event.kind === "text") tell(owner.clientWrote(who, event.text));
-      else if (event.kind === "contact") tell(owner.clientWrote(who, event.phone));
+      if (event.kind === "text")
+        tell(event.text ? owner.clientWrote(who, event.text) : owner.clientSentFile(who), "chat");
+      else if (event.kind === "contact") tell(owner.clientWrote(who, event.phone), "chat");
       else if (event.kind === "location")
-        tell(owner.clientWrote(who, `https://maps.google.com/?q=${event.lat},${event.lng}`));
+        tell(
+          owner.clientWrote(who, `https://maps.google.com/?q=${event.lat},${event.lng}`),
+          "chat",
+        );
       else if (event.kind === "file")
         if (typeof conv.vars._transfer === "string") await onFile(event.file);
         else
           fx.ownerNotes.push({
             text: owner.clientSentFile(who),
+            about: "chat",
             media: { kind: event.file.kind, url: event.file.id },
           });
     } else if (event.kind === "text") await onText(event.text);
@@ -618,8 +627,9 @@ export function createEngine(opts: EngineOptions) {
         // По номеру опроса ответ найдёт клиента и шаг.
         if (m.poll && r?.pollId)
           await store.claim(`poll:${r.pollId}`, `${m.chatId}|${m.poll.step}`);
-      } catch {
+      } catch (e) {
         failed++;
+        await opts.onSendError?.(e);
       }
     };
     for (const m of fx.messages) await deliver(m);
@@ -627,9 +637,10 @@ export function createEngine(opts: EngineOptions) {
       try {
         await outbox.sendInvoice(inv);
         sent++;
-      } catch {
+      } catch (e) {
         failed++;
-        tell(owner.invoiceFailed(inv.id, who));
+        await opts.onSendError?.(e);
+        tell(owner.invoiceFailed(inv.id, who), "trouble");
       }
     }
     for (const inv of fx.invites) {
@@ -639,8 +650,9 @@ export function createEngine(opts: EngineOptions) {
           name: inv.name,
           ...(inv.expireAt ? { expireAt: inv.expireAt } : {}),
         });
-      } catch {
-        tell(inv.failNote);
+      } catch (e) {
+        await opts.onSendError?.(e);
+        tell(inv.failNote, "trouble");
         continue;
       }
       await deliver({ chatId: inv.chatId, text: inv.text.replaceAll("{link}", link) });
@@ -648,15 +660,17 @@ export function createEngine(opts: EngineOptions) {
     for (const k of fx.kicks) {
       try {
         await outbox.removeMember(k.channel, k.userId);
-      } catch {
-        tell(k.failNote);
+      } catch (e) {
+        await opts.onSendError?.(e);
+        tell(k.failNote, "trouble");
       }
     }
     for (const note of fx.ownerNotes) {
       try {
         await outbox.notifyOwner(note);
-      } catch {
+      } catch (e) {
         failed++;
+        await opts.onSendError?.(e);
       }
     }
     return { status: "ok", sent, failed, ...(transfer ? { transfer } : {}) };

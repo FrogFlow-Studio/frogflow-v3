@@ -87,6 +87,13 @@ export const SYSTEM = {
     en: "Please choose an answer in the poll above.",
     ky: "Жогорудагы сурамжылоодон жооп тандаңыз.",
   },
+  invoiceStale: {
+    ru: "Счёт устарел, запросите новый",
+    kk: "Шот ескірді, жаңасын сұраңыз",
+    uz: "Hisob eskirgan, yangisini so'rang",
+    en: "This invoice is out of date, please request a new one",
+    ky: "Эсеп эскирди, жаңысын сураңыз",
+  },
   transferAsk: {
     ru: "Переведите {amount}\n{to}\n\nПосле перевода нажмите «Перевод сделан» или пришлите чек.",
     kk: "{amount} аударыңыз\n{to}\n\nАударғаннан кейін «Мен төледім» батырмасын басыңыз немесе чек жіберіңіз.",

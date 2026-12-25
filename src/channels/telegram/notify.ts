@@ -24,6 +24,8 @@ export async function notifyAdminsHtml(
     replyMarkup?: { inline_keyboard: Array<Array<Record<string, string>>> };
     /** Картинки перед текстом (публичные или подписанные ссылки), лучшее усилие, до 10. */
     photos?: string[];
+    /** Файлы перед текстом (file_id чека в PDF), лучшее усилие. */
+    documents?: string[];
     /**
      * Адресат вместо всех продавцов (куратор школы): только Telegram, без
      * почты и push; матрица уведомлений продавца к нему не применяется.
@@ -85,6 +87,8 @@ export async function notifyAdminsHtml(
           media: photos.map((url) => ({ type: "photo", media: url })),
         })
         .catch(() => null);
+    for (const document of opts.documents ?? [])
+      await api.call("sendDocument", { chat_id: chatId, document }).catch(() => null);
     const markup = opts.replyMarkup;
     // Не ушло — в очередь: крон повторит, продавец не останется без заказа.
     const ok = await sendOrEnqueue(

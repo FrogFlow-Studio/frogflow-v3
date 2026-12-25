@@ -135,4 +135,22 @@ describe("меню команд при включении v2", () => {
     await ensureTelegramWebhook(t, true);
     expect(buttonOf()).toMatchObject({ type: "web_app", text: "🛍 Магазин" });
   });
+
+  it("бот из конструктора: одна команда /start, без витрины, с голосами опросов", async () => {
+    const shop = { modules: { shop: true, telegram_mini_app: true } };
+    const t = tenant({ served_by: "v2", builder: { live_version: 1 } }, shop);
+    activeProducts = 3;
+    await ensureTelegramWebhook(t, true);
+    expect(commandsOf()).toEqual(["start"]);
+    expect(commandsOf("uz")).toEqual(["start"]);
+    expect(buttonOf()).toEqual({ type: "default" });
+    expect(calls.find(([m]) => m === "setWebhook")?.[1].allowed_updates).toContain("poll_answer");
+    const before = tenant({ served_by: "v2" }, shop);
+    expect(botCommandsVersion(t)).not.toBe(botCommandsVersion(before));
+    calls.length = 0;
+    await ensureTelegramWebhook(before, true);
+    expect(calls.find(([m]) => m === "setWebhook")?.[1].allowed_updates).not.toContain(
+      "poll_answer",
+    );
+  });
 });

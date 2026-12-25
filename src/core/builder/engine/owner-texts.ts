@@ -8,6 +8,7 @@ export interface OwnerTexts {
   paid(sum: string, who: string, provider: string, id: string): string;
   paidMismatch(sum: string, who: string, provider: string, id: string): string;
   paidTwice(sum: string, who: string, provider: string, id: string): string;
+  paymentLost(sum: string, who: string, id: string): string;
   invoiceFailed(id: string, who: string): string;
   inviteFailed(channel: string, who: string, payId: string): string;
   removeFailed(channel: string, who: string): string;
@@ -32,6 +33,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Оплата ${sum} от ${who} (${p}, №${id}) не засчитана: не совпала со счётом`,
     paidTwice: (sum, who, p, id) =>
       `Оплата ${sum} от ${who} (${p}, №${id}) не засчитана: счёт уже оплачен, нужен возврат`,
+    paymentLost: (sum, who, id) =>
+      `Оплата ${sum} от ${who} (№${id}) поступила, но бот не смог её обработать. Проверьте и выдайте оплаченное вручную.`,
     invoiceFailed: (id, who) => `Не удалось отправить счёт №${id} клиенту ${who}`,
     inviteFailed: (ch, who, id) =>
       `Не удалось выдать ссылку в ${ch} клиенту ${who} за оплату №${id}. Бот админ канала?`,
@@ -57,6 +60,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Төлем ${sum}, клиент ${who} (${p}, №${id}) есептелмеді: шотпен сәйкес келмеді`,
     paidTwice: (sum, who, p, id) =>
       `Төлем ${sum}, клиент ${who} (${p}, №${id}) есептелмеді: шот бұрын төленген, қайтару керек`,
+    paymentLost: (sum, who, id) =>
+      `Төлем ${sum}, клиент ${who} (№${id}) түсті, бірақ бот оны өңдей алмады. Тексеріп, төленгенін қолмен беріңіз.`,
     invoiceFailed: (id, who) => `№${id} шотты ${who} клиентіне жіберу мүмкін болмады`,
     inviteFailed: (ch, who, id) =>
       `№${id} төлем үшін ${who} клиентіне ${ch} сілтемесін беру мүмкін болмады. Бот арна әкімшісі ме?`,
@@ -82,6 +87,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `To'lov ${sum}, mijoz ${who} (${p}, №${id}) hisobga olinmadi: hisobga mos kelmadi`,
     paidTwice: (sum, who, p, id) =>
       `To'lov ${sum}, mijoz ${who} (${p}, №${id}) hisobga olinmadi: hisob oldin to'langan, qaytarish kerak`,
+    paymentLost: (sum, who, id) =>
+      `To'lov ${sum}, mijoz ${who} (№${id}) keldi, lekin bot uni qayta ishlay olmadi. Tekshirib, to'langanini qo'lda bering.`,
     invoiceFailed: (id, who) => `№${id} hisobni mijoz ${who}ga yuborib bo'lmadi`,
     inviteFailed: (ch, who, id) =>
       `№${id} to'lov uchun mijoz ${who}ga ${ch} havolasini berib bo'lmadi. Bot kanal administratorimi?`,
@@ -108,6 +115,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Payment ${sum} from ${who} (${p}, No. ${id}) was not counted: it does not match the invoice`,
     paidTwice: (sum, who, p, id) =>
       `Payment ${sum} from ${who} (${p}, No. ${id}) was not counted: the invoice is already paid, a refund is needed`,
+    paymentLost: (sum, who, id) =>
+      `Payment ${sum} from ${who} (No. ${id}) arrived, but the bot could not process it. Please check it and deliver manually.`,
     invoiceFailed: (id, who) => `Could not send invoice No. ${id} to customer ${who}`,
     inviteFailed: (ch, who, id) =>
       `Could not give customer ${who} a link to ${ch} for payment No. ${id}. Is the bot a channel admin?`,
@@ -135,6 +144,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Төлөм ${sum}, кардар ${who} (${p}, №${id}) эсептелген жок: эсепке дал келген жок`,
     paidTwice: (sum, who, p, id) =>
       `Төлөм ${sum}, кардар ${who} (${p}, №${id}) эсептелген жок: эсеп мурда төлөнгөн, кайтаруу керек`,
+    paymentLost: (sum, who, id) =>
+      `Төлөм ${sum}, кардар ${who} (№${id}) келди, бирок бот аны иштете алган жок. Текшерип, төлөнгөндү кол менен бериңиз.`,
     invoiceFailed: (id, who) => `№${id} эсепти ${who} кардарына жөнөтүү мүмкүн болгон жок`,
     inviteFailed: (ch, who, id) =>
       `№${id} төлөм үчүн ${who} кардарына ${ch} шилтемесин берүү мүмкүн болгон жок. Бот каналдын админиби?`,

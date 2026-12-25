@@ -93,6 +93,8 @@ export interface OwnerNote {
   text: string;
   buttons?: OutButton[];
   media?: { kind: "photo" | "document"; url: string };
+  /** О чём записка: money и trouble приходят сразу, chat ждёт конца тихих часов продавца. */
+  about?: "money" | "chat" | "trouble";
 }
 
 export type Value = string | number | boolean | null;

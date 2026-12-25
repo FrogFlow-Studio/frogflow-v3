@@ -129,7 +129,10 @@ export const accessRevoke: Block = {
       userId: ctx.conv.chatId,
       failNote: ctx.owner.removeFailed(channel, ctx.conv.chatId),
     });
-    ctx.effects.ownerNotes.push({ text: ctx.owner.accessEnded(channel, ctx.conv.chatId) });
+    ctx.effects.ownerNotes.push({
+      text: ctx.owner.accessEnded(channel, ctx.conv.chatId),
+      about: "chat",
+    });
     return "next";
   },
 };

@@ -742,3 +742,13 @@ export async function runPrint3dReady(tenant: Tenant) {
     return buyerLocale(c?.state, ctx.tenant.settings.default_locale);
   });
 }
+
+/** Конструктор «Свой бот»: созревшие напоминания и окончания доступа. */
+export async function runBuilderJobs(tenant: Tenant) {
+  const live = tenant.settings.builder;
+  if (!live) return { skipped: "no builder" };
+  if (tenant.status !== "active" || !tenant.telegramTokenEnc) return { skipped: "paused" };
+  const ctx = tenantContext(tenant);
+  const { runBuilderJobsFor } = await import("./builder/handle.server");
+  return runBuilderJobsFor(ctx, api(ctx), live.live_version);
+}

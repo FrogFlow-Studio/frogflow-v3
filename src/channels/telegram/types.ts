@@ -17,6 +17,7 @@ export type TelegramMessage = {
   caption?: string;
   /** user_id — чей это контакт: свой (кнопка «Поделиться номером») или чужой, пересланный. */
   contact?: { phone_number: string; user_id?: number };
+  location?: { latitude: number; longitude: number };
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
   photo?: Array<{ file_id: string; file_size?: number }>;
   /** Голосовое сообщение (Ogg/Opus), «кружок» (mp4), видео и аудиофайл — ответ на задание. */
@@ -68,6 +69,8 @@ export type TelegramUpdate = {
   message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
   pre_checkout_query?: TelegramPreCheckoutQuery;
+  /** Голос в неанонимном опросе бота из конструктора; пустой option_ids — голос отозван. */
+  poll_answer?: { poll_id: string; user?: TelegramUser; option_ids: number[] };
   /** Изменение участника в чате, где бот — администратор (канал курса). */
   chat_member?: {
     chat: { id: number; username?: string };

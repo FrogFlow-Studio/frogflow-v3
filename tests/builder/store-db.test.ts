@@ -1,6 +1,11 @@
 import { createHmac } from "node:crypto";
 import { PostgrestClient } from "@supabase/postgrest-js";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { telegramApi } from "@/channels/telegram/api";
+import { handleTelegramUpdate } from "@/channels/telegram/handle-update";
+import { runBuilderJobsFor } from "@/channels/telegram/builder/handle.server";
+import { setEnvForTests } from "@/config/env";
+import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Db } from "@/core/db/client.server";
 import { mintTenantJwt } from "@/core/tenant/jwt";
 import { createEngine } from "@/core/builder/engine";
@@ -165,6 +170,74 @@ describe.skipIf(!API)("раздел builder на настоящей базе", (
     expect(outbox.invites).toHaveLength(1);
     expect(await storeOf(A).findRows("payments", "ch1")).toHaveLength(1);
     expect((await storeOf(A).findRows("invoices", "1"))[0]!.status).toBe("paid");
+  });
+
+  describe("от сообщения в Telegram до базы", () => {
+    const sent: Array<{ chat_id?: string; text?: string }> = [];
+    beforeEach(() => {
+      sent.length = 0;
+      setEnvForTests({});
+      const real = globalThis.fetch;
+      vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+        if (!String(url).startsWith("https://api.telegram.org/")) return real(url, init);
+        sent.push(JSON.parse(String(init!.body)));
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }));
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      setEnvForTests(undefined);
+    });
+    const ctxOf = (id: string, version: number) =>
+      ({
+        tenant: {
+          id,
+          status: "active",
+          modules: {},
+          settings: { served_by: "v2", builder: { live_version: version } },
+        },
+        db: tenant(id),
+      }) as unknown as TenantContext;
+    const say = (id: string, version: number, text: string) =>
+      handleTelegramUpdate(ctxOf(id, version), telegramApi("T"), {
+        update_id: 1,
+        message: { message_id: 1, chat: { id: 5, type: "private" }, from: { id: 5 }, text },
+      });
+
+    it("два магазина с одним клиентом: каждый отвечает по своему описанию", async () => {
+      await publishSpec(service, A, salonSpec(), "test");
+      await publishSpec(service, B, clubSpec(), "test");
+      await say(B, 1, "/start");
+      expect(sent.map((m) => m.text)).toEqual(["Месяц в клубе."]);
+      expect(await storeOf(A).getConversation("5")).toBeNull();
+      await say(A, 1, "/start");
+      expect(sent.length).toBeGreaterThan(1);
+      expect(sent.slice(1).map((m) => m.text)).not.toContain("Месяц в клубе.");
+      expect(await storeOf(A).getConversation("5")).not.toBeNull();
+    });
+
+    it("чужая версия описания не читается: бот молчит", async () => {
+      await publishSpec(service, B, clubSpec(), "test");
+      await publishSpec(service, B, clubSpec(), "test");
+      await say(A, 2, "/start");
+      expect(sent).toEqual([]);
+    });
+
+    it("крон двух копий шлёт созревшую задачу один раз", async () => {
+      const spec = clubSpec();
+      const v = await publishSpec(service, B, spec, "test");
+      const version = v.ok ? v.version : 0;
+      await storeOf(B).restoreJob({
+        key: "k",
+        chatId: "5",
+        step: "hello",
+        at: "2026-01-01T00:00:00Z",
+      });
+      await Promise.all(
+        [1, 2, 3].map(() => runBuilderJobsFor(ctxOf(B, version), telegramApi("T"), version)),
+      );
+      expect(sent.map((m) => m.text)).toEqual(["Месяц в клубе."]);
+    });
   });
 
   it("длинный текст клиента в поле id не ломает запись", async () => {
