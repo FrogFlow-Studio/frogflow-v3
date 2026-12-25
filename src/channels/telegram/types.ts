@@ -1,5 +1,6 @@
 /** Подмножество Update из Bot API, которое реально читает адаптер. */
 export type TelegramUser = {
+  is_bot?: boolean;
   id: number;
   username?: string;
   first_name?: string;

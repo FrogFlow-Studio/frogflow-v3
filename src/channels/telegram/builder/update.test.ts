@@ -31,3 +31,33 @@ describe("разбор команд своего бота", () => {
       expect((p as { inbound: object }).inbound).not.toHaveProperty("arg");
   });
 });
+
+const group = (text: string, isBot = false) =>
+  ({
+    update_id: 2,
+    message: {
+      message_id: 77,
+      date: 0,
+      chat: { id: -100500, type: "supergroup" },
+      from: { id: 222, is_bot: isBot, first_name: "Дана", language_code: "kk" },
+      text,
+    },
+  }) as unknown as TelegramUpdate;
+
+describe("свой бот в группе", () => {
+  it("команда в группе не уходит в движок, а становится просьбой ответить лично", () => {
+    expect(parseBuilderUpdate(group("/start@club_bot"))).toEqual({
+      type: "group_command",
+      chatId: -100500,
+      messageId: 77,
+      from: 222,
+      mention: "club_bot",
+      languageCode: "kk",
+    });
+  });
+
+  it("обычные сообщения группы и сообщения ботов бот не читает", () => {
+    expect(parseBuilderUpdate(group("привет всем"))).toBeNull();
+    expect(parseBuilderUpdate(group("/start", true))).toBeNull();
+  });
+});

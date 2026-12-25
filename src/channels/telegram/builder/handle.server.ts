@@ -57,6 +57,15 @@ export async function handleBuilderUpdate(
 
   if (parsed.type === "pre_checkout") return preCheckout(ctx, api, version, parsed.query);
 
+  if (parsed.type === "group_command") {
+    // Приостановленный бот и заблокированный участник в группе молчат.
+    if (!active || (await isBlocked(ctx, parsed.from))) return;
+    const { groupReply } = await import("./group");
+    const payload = groupReply({ ...parsed, username: ctx.tenant.settings.telegram?.username });
+    if (payload) await api.call("sendMessage", payload);
+    return;
+  }
+
   if (parsed.type === "owner") {
     const answer = (text?: string) =>
       api.call("answerCallbackQuery", {
