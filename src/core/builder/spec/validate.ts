@@ -96,6 +96,9 @@ const BLOCK_OUTPUT: Record<string, string> = {
   "pay.invoice": "invoice",
   "pay.transfer": "invoice",
   "access.invite": "access",
+  "ticket.issue": "ticket",
+  "seats.pick": "seats",
+  "invite.link": "invite",
 };
 
 /** Переменные, которые шаг кладёт в разговор. */

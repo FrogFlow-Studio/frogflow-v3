@@ -5,6 +5,7 @@ import { OWNER } from "./owner-texts";
 import { parseDate, parseNumber, parsePhone } from "./input";
 import { render } from "./template";
 import { builtinBlocks } from "./blocks/index";
+import { INVITED_BY } from "./blocks/invite";
 import { INVOICES, transferButton } from "./blocks/pay";
 import type {
   Block,
@@ -31,7 +32,7 @@ const PICK_PAGE = 20;
  * Что переживает /start: сроки доступа, выданные ссылки и перевод, который ждёт продавца.
  * Без этого клиент, начавший заново, терял бы оплаченное.
  */
-const KEEP_ON_START = ["user", "_acc", "_granted", "_transfer", "_kb"];
+const KEEP_ON_START = ["user", "_acc", "_granted", "_transfer", "_kb", INVITED_BY];
 
 /** Сколько шагов подряд можно пройти за одно событие: защита от зацикливания. */
 export const MAX_STEPS_PER_EVENT = 50;
@@ -48,6 +49,10 @@ export interface EngineOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Отправка не удалась. Разговор уже сохранён, остальное отправляется дальше. */
   onSendError?: (e: unknown) => unknown;
+  /** Адрес приложений бота внутри чата: места в зале и другие страницы. */
+  appBase?: string;
+  /** @username бота без «@»: ссылка «позвать друга». */
+  botUsername?: string;
 }
 
 export type HandleResult =
@@ -310,6 +315,8 @@ export function createEngine(opts: EngineOptions) {
           t: (x) => t(x),
           now: now(),
           callback: (payload) => `b:${id}:${payload}`,
+          appBase: opts.appBase ?? null,
+          botLink: opts.botUsername ? `https://t.me/${opts.botUsername}` : null,
         },
         input,
       );
@@ -319,6 +326,18 @@ export function createEngine(opts: EngineOptions) {
       }
       if (outcome === "fail") return step.onFail;
       return step.next;
+    }
+
+    /** Ответ приложения внутри чата достаётся только блоку, который его ждёт. */
+    async function onWebApp(data: string): Promise<void> {
+      const waiting = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      if (waiting?.type !== "block") return void say(translate(SYSTEM.pressButton, conv.lang));
+      const next = await runBlock(conv.waiting!, waiting, {
+        kind: "web_app",
+        chatId: conv.chatId,
+        data: data.slice(0, 4096),
+      });
+      if (next) await advance(next);
     }
 
     async function onText(text: string): Promise<void> {
@@ -568,10 +587,14 @@ export function createEngine(opts: EngineOptions) {
         spec.commands?.[event.command] ?? (event.command === "start" ? spec.start : undefined);
       if (target) {
         conv.mode = "bot";
-        if (event.command === "start")
+        if (event.command === "start") {
           conv.vars = Object.fromEntries(
             Object.entries(conv.vars).filter(([k]) => KEEP_ON_START.includes(k)),
           );
+          // Пришёл по ссылке друга: запоминаем, кто позвал. Только новый гость и не сам себя.
+          const ref = /^r_(\d{1,20})$/.exec(event.arg ?? "")?.[1];
+          if (!loaded && ref && ref !== conv.chatId) conv.vars[INVITED_BY] = ref;
+        }
         await advance(target);
       } else if (!loaded) await advance(spec.start);
     } else if (conv.mode === "operator") {
@@ -596,6 +619,7 @@ export function createEngine(opts: EngineOptions) {
     else if (event.kind === "location") await onLocation(event.lat, event.lng);
     else if (event.kind === "file") await onFile(event.file);
     else if (event.kind === "poll") await onPoll(event.pollId, event.options);
+    else if (event.kind === "web_app") await onWebApp(event.data);
     else await onCallback(event.data);
 
     // Кнопку под полем ввода убирает следующее сообщение без кнопок: вместе их Telegram не принимает.

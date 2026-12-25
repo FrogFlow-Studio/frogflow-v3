@@ -1,0 +1,476 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { BotSpec, Lang } from "@/core/builder/spec";
+import qrcode from "qrcode-generator";
+import type { OutButton, OutMessage } from "@/core/builder/engine";
+import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
+import {
+  phoneSession,
+  type PhoneLine,
+  type PhoneSeats,
+  type PhoneSession,
+} from "@/core/builder/sim/phone";
+import type { Screen } from "./shared";
+
+/**
+ * Проба бота в телефоне: тот же движок, что отвечает клиентам, но в памяти страницы. Идёт по
+ * схеме, которую владелец видит сейчас, даже несохранённой. В базу ничего не пишет.
+ */
+export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
+  const langs = spec.bot.languages;
+  const [lang, setLang] = useState<Lang>(
+    langs.includes(s.locale as Lang) ? (s.locale as Lang) : spec.bot.defaultLanguage,
+  );
+  const key = JSON.stringify(spec);
+  const session = useMemo<PhoneSession>(
+    () => phoneSession(spec, { lang }),
+    // Новая схема или язык — разговор с начала.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, lang],
+  );
+  const [lines, setLines] = useState<PhoneLine[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [pay, setPay] = useState(false);
+  const [hall, setHall] = useState<PhoneSeats | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [goods, setGoods] = useState<Array<{ id: string; name: string; price: number }> | null>(
+    null,
+  );
+  const [basket, setBasket] = useState<Record<string, number>>({});
+  const [slots, setSlots] = useState<Array<{ date: string; times: string[] }> | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setLines([]);
+    setFailed(null);
+    setPay(false);
+    setHall(null);
+    setSlots(null);
+    setGoods(null);
+  }, [session]);
+  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [lines]);
+
+  const act = async (fn: () => Promise<PhoneLine[]>) => {
+    setFailed(null);
+    try {
+      setLines([...(await fn())]);
+      setPay(await session.invoiceOpen());
+      setHall(session.waits() === "seats" ? await session.seats() : null);
+      setChosen([]);
+      setSlots(session.waits() === "calendar" ? await session.calendar() : null);
+      setGoods(session.waits() === "store" ? await session.store() : null);
+      setBasket({});
+    } catch (e) {
+      setLines([...session.lines()]);
+      setFailed(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const waits = session.waits();
+  const last = session.buttons();
+  const pollLine = [...lines].reverse().find((l) => l.from === "bot");
+  const openPoll = pollLine?.from === "bot" && pollLine.msg.poll && waits === "poll";
+
+  return (
+    <div className="flex h-[36rem] flex-col overflow-hidden rounded-[1.75rem] border-4 border-fg/80 bg-surface-2">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold">{spec.bot.name}</div>
+          <div className="text-[11px] text-muted">{s.t("builder.phoneHint")}</div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {langs.length > 1 && (
+            <select
+              className="input h-7 w-auto py-0 text-xs"
+              value={lang}
+              aria-label={s.t("nav.language")}
+              onChange={(e) => setLang(e.target.value as Lang)}
+            >
+              {langs.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            onClick={() => {
+              session.restart();
+              setLines([]);
+              setFailed(null);
+              setPay(false);
+            }}
+          >
+            {s.t("builder.phoneRestart")}
+          </button>
+        </div>
+      </div>
+      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        {lines.length === 0 && (
+          <div className="flex h-full items-center justify-center">
+            <button type="button" className="btn-primary" onClick={() => void act(session.start)}>
+              {s.t("builder.phoneStart")}
+            </button>
+          </div>
+        )}
+        {lines.map((l, i) => (
+          <Line
+            key={i}
+            line={l}
+            s={s}
+            active={l.from === "bot" && l.msg.buttons === last}
+            onPress={(b) => void act(() => session.press(b))}
+            onOwner={(data) => void act(() => session.owner(data))}
+          />
+        ))}
+        {failed && (
+          <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+            {s.t("builder.phoneFailed", { error: failed })}
+          </div>
+        )}
+        <div ref={end} />
+      </div>
+      {lines.length > 0 && (
+        <div className="space-y-2 border-t border-line bg-surface p-2">
+          {openPoll && pollLine.msg.poll && (
+            <div className="grid gap-1">
+              {pollLine.msg.poll.options.map((o, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="btn-secondary text-sm"
+                  onClick={() => void act(() => session.vote(i))}
+                >
+                  {o}
+                </button>
+              ))}
+            </div>
+          )}
+          {waits === "phone" && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(() => session.contact())}
+            >
+              {s.t("builder.phoneContact")}
+            </button>
+          )}
+          {waits === "location" && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(session.location)}
+            >
+              {s.t("builder.phoneLocation")}
+            </button>
+          )}
+          {waits === "photo" && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(session.photo)}
+            >
+              {s.t("builder.phonePhoto")}
+            </button>
+          )}
+          {goods && (
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+              <div className="text-[11px] text-muted">{s.t("builder.phoneStore")}</div>
+              {goods.map((g) => (
+                <div key={g.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate">
+                    {g.name} · {g.price}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded border border-line px-1.5"
+                      onClick={() =>
+                        setBasket((b) => ({ ...b, [g.id]: Math.max(0, (b[g.id] ?? 0) - 1) }))
+                      }
+                    >
+                      −
+                    </button>
+                    <span className="w-4 text-center">{basket[g.id] ?? 0}</span>
+                    <button
+                      type="button"
+                      className="rounded border border-line px-1.5"
+                      onClick={() =>
+                        setBasket((b) => ({ ...b, [g.id]: Math.min(99, (b[g.id] ?? 0) + 1) }))
+                      }
+                    >
+                      +
+                    </button>
+                  </span>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                disabled={!Object.values(basket).some((n) => n > 0)}
+                onClick={() =>
+                  void act(() =>
+                    session.pickItems(
+                      Object.entries(basket)
+                        .filter(([, qty]) => qty > 0)
+                        .map(([i, qty]) => ({ i, qty })),
+                    ),
+                  )
+                }
+              >
+                {s.t("builder.phoneSeatsDone")}
+              </button>
+            </div>
+          )}
+          {slots && (
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+              <div className="text-[11px] text-muted">{s.t("builder.phoneCalendar")}</div>
+              {slots.map((d) => (
+                <div key={d.date} className="flex flex-wrap items-center gap-1">
+                  <span className="w-10 text-[11px] text-muted">
+                    {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
+                  </span>
+                  {d.times.map((tm) => (
+                    <button
+                      key={tm}
+                      type="button"
+                      className="rounded border border-line px-1.5 py-0.5 text-xs"
+                      onClick={() => void act(() => session.pickSlot(d.date, tm))}
+                    >
+                      {tm}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+          {hall && (
+            <div className="space-y-1.5 rounded-lg border border-line bg-surface p-2">
+              <div className="text-[11px] text-muted">{s.t("builder.phoneSeats")}</div>
+              <div className="flex flex-wrap gap-1">
+                {hall.general
+                  ? Array.from({ length: Math.min(hall.max, hall.free.length) }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className="btn-secondary px-2 text-xs"
+                        onClick={() => void act(() => session.pickSeats(i + 1))}
+                      >
+                        {i + 1}
+                      </button>
+                    ))
+                  : hall.free.map((label) => (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={chosen.includes(label)}
+                        className={`rounded px-2 py-1 text-xs ${
+                          chosen.includes(label) ? "bg-accent text-white" : "border border-line"
+                        }`}
+                        onClick={() =>
+                          setChosen((c) =>
+                            c.includes(label)
+                              ? c.filter((x) => x !== label)
+                              : c.length < hall.max
+                                ? [...c, label]
+                                : c,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+              </div>
+              {!hall.general && (
+                <button
+                  type="button"
+                  className="btn-secondary w-full text-sm"
+                  disabled={!chosen.length}
+                  onClick={() => void act(() => session.pickSeats(chosen))}
+                >
+                  {s.t("builder.phoneSeatsDone")}
+                </button>
+              )}
+            </div>
+          )}
+          {pay && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(session.payInvoice)}
+            >
+              ⭐ {s.t("builder.phonePay")}
+            </button>
+          )}
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = text.trim();
+              if (!v) return;
+              setText("");
+              void act(() => (v.startsWith("/") ? session.start() : session.say(v)));
+            }}
+          >
+            <input
+              className="input flex-1"
+              value={text}
+              placeholder={s.t("builder.phoneInput")}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <button type="submit" className="btn-primary">
+              {s.t("builder.phoneSend")}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const STYLE: Record<NonNullable<OutButton["style"]>, string> = {
+  primary: "bg-accent text-white",
+  success: "bg-ok text-white",
+  danger: "bg-danger text-white",
+};
+
+function Buttons({
+  buttons,
+  columns,
+  active,
+  onPress,
+}: {
+  buttons: OutButton[];
+  columns?: number | undefined;
+  active: boolean;
+  onPress: (b: OutButton) => void;
+}) {
+  return (
+    <div
+      className="mt-1 grid gap-1"
+      style={{ gridTemplateColumns: `repeat(${Math.max(1, columns ?? 1)}, minmax(0, 1fr))` }}
+    >
+      {buttons.map((b, i) =>
+        b.url ? (
+          <a
+            key={i}
+            href={b.url}
+            target="_blank"
+            rel="noreferrer"
+            className="truncate rounded-lg bg-surface px-2 py-1.5 text-center text-xs"
+          >
+            {b.text} ↗
+          </a>
+        ) : (
+          <button
+            key={i}
+            type="button"
+            disabled={!active}
+            className={`truncate rounded-lg px-2 py-1.5 text-center text-xs ${b.style ? STYLE[b.style] : "bg-surface"} disabled:opacity-60`}
+            onClick={() => onPress(b)}
+          >
+            {b.text}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** QR билета в пробе рисуем тут же; в Telegram его рисует сервер. */
+function Qr({ text }: { text: string }) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  return (
+    <div
+      className="mb-1 w-40 rounded-lg bg-white p-1"
+      dangerouslySetInnerHTML={{
+        __html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }),
+      }}
+    />
+  );
+}
+
+function Media({ msg }: { msg: OutMessage }) {
+  if (msg.media?.url.startsWith(QR_MEDIA))
+    return <Qr text={msg.media.url.slice(QR_MEDIA.length)} />;
+  const items = msg.album ?? (msg.media ? [msg.media] : []);
+  if (!items.length) return null;
+  return (
+    <div className={`mb-1 grid gap-1 ${items.length > 1 ? "grid-cols-2" : ""}`}>
+      {items.map((m, i) =>
+        m.kind === "photo" && /^https:\/\//.test(m.url) ? (
+          <img key={i} src={m.url} alt="" className="max-h-40 w-full rounded-lg object-cover" />
+        ) : (
+          <div key={i} className="rounded-lg bg-surface-2 px-2 py-6 text-center text-xs text-muted">
+            {m.kind === "video" ? "🎬" : m.kind === "document" ? "📄" : "🖼"}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Line({
+  line,
+  s,
+  active,
+  onPress,
+  onOwner,
+}: {
+  line: PhoneLine;
+  s: Screen;
+  active: boolean;
+  onPress: (b: OutButton) => void;
+  onOwner: (data: string) => void;
+}) {
+  if (line.from === "me")
+    return (
+      <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-sm text-white">
+        {line.text}
+      </div>
+    );
+  if (line.from === "owner")
+    return (
+      <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-xs">
+        <div className="mb-1 font-medium">{s.t("builder.phoneOwner")}</div>
+        <div className="whitespace-pre-wrap">{line.note.text}</div>
+        {line.note.buttons?.length ? (
+          <Buttons
+            buttons={line.note.buttons}
+            columns={line.note.buttons.length}
+            active
+            onPress={(b) => b.data && onOwner(b.data)}
+          />
+        ) : null}
+      </div>
+    );
+  const m = line.msg;
+  return (
+    <div className="max-w-[85%]">
+      <div className="rounded-2xl rounded-bl-sm border border-line bg-surface px-3 py-2 text-sm">
+        <Media msg={m} />
+        {m.poll && <div className="mb-1 text-[11px] uppercase text-muted">📊</div>}
+        {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
+        {m.mono && (
+          <pre className="mt-1 overflow-x-auto font-mono text-[10px] leading-tight">{m.mono}</pre>
+        )}
+        {m.after && <div className="mt-1 whitespace-pre-wrap">{m.after}</div>}
+        {m.poll && (
+          <ul className="mt-1 space-y-0.5 text-xs text-muted">
+            {m.poll.options.map((o, i) => (
+              <li key={i}>○ {o}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {m.buttons?.length ? (
+        <Buttons buttons={m.buttons} columns={m.columns} active={active} onPress={onPress} />
+      ) : null}
+      {m.request && (
+        <div className="mt-1 text-center text-[11px] text-muted">⌨ {m.request.text}</div>
+      )}
+    </div>
+  );
+}

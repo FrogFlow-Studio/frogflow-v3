@@ -21,13 +21,21 @@ const input = z.object({
   partner: z.string().max(30).optional().catch(undefined),
   /** Приглашение автора автором из ссылки `/signup?invite=…` (core/invites); подделка — без приглашения. */
   invite: z.string().max(80).optional().catch(undefined),
+  /** Выбран «Свой бот»: работает, только пока пункт открыт (BUILDER_SIGNUP). */
+  builder: z.boolean().optional(),
 });
 
 export const signupEnabledFn = createServerFn({ method: "GET" }).handler(async () => {
   const { env } = await import("@/config/env");
-  if (env().SIGNUP_ENABLED !== "1") return { enabled: false as const, challenge: "" };
+  if (env().SIGNUP_ENABLED !== "1")
+    return { enabled: false as const, challenge: "", builder: false };
   const { issueChallenge } = await import("./challenge");
-  return { enabled: true as const, challenge: issueChallenge(env().SESSION_SECRET) };
+  return {
+    enabled: true as const,
+    challenge: issueChallenge(env().SESSION_SECRET),
+    /** Пункт «Свой бот» в выборе ниши. */
+    builder: env().BUILDER_SIGNUP === "1",
+  };
 });
 
 /** Продавец регистрируется сам: магазин, логин, вход в админку. Токен бота подключит в настройках. */
@@ -51,12 +59,14 @@ export const signupFn = createServerFn({ method: "POST" })
     const claimed = await claimChallenge(nonce);
     if (claimed) throw new Error(claimed);
     const username = data.username.toLowerCase();
+    const { signupChoice } = await import("./builder-choice");
+    const choice = signupChoice(data.vertical, Boolean(data.builder), env().BUILDER_SIGNUP === "1");
     const { signupOrigin } = await import("@/core/signup/origin");
     const origin = signupOrigin({ source: data.source, page: data.page });
     const id = await createClient({
       name: data.name.trim(),
       ownerId: username,
-      vertical: data.vertical as (typeof VERTICAL_KEYS)[number],
+      vertical: choice.vertical,
       ownerContact: data.contact,
       admin: { username, password: data.password },
       actor: "signup",
@@ -64,6 +74,13 @@ export const signupFn = createServerFn({ method: "POST" })
       challenge: nonce,
       signup: origin,
     });
+    // «Свой бот»: раздел конструктора открыт сразу, примеров товаров ниши не нужно.
+    if (choice.builder)
+      await (
+        await import("@/core/tenant/resolve.server")
+      ).patchTenantSettings(id, {
+        builder_on: true,
+      });
     // Партнёр из ссылки: только существующий код. Сбой не ломает регистрацию.
     try {
       const { partnerForSignup } = await import("@/app/operator/partners.server");
@@ -88,7 +105,7 @@ export const signupFn = createServerFn({ method: "POST" })
     let trial = true;
     try {
       const { nicheForVertical } = await import("@/core/plans/registry");
-      if (nicheForVertical(data.vertical as (typeof VERTICAL_KEYS)[number]))
+      if (nicheForVertical(choice.vertical))
         await (await import("@/app/operator/plans.server")).startTrial(id, "signup");
     } catch (e) {
       trial = false;
@@ -100,7 +117,7 @@ export const signupFn = createServerFn({ method: "POST" })
     ).notifySignup({
       botId: id,
       name: data.name.trim(),
-      vertical: data.vertical as (typeof VERTICAL_KEYS)[number],
+      vertical: choice.vertical,
       contact: data.contact,
       origin,
       trial,
@@ -109,8 +126,10 @@ export const signupFn = createServerFn({ method: "POST" })
     // Магазин не пустой: 2–3 категории и скрытые примеры товаров ниши. Сбой
     // набора не ломает регистрацию — «Добавить примеры» остаётся на «Обзоре».
     try {
-      const { applyNicheTemplate } = await import("@/core/templates/apply.server");
-      await applyNicheTemplate(tenantContext(await requireTenant({ by: "id", value: id })));
+      if (!choice.builder) {
+        const { applyNicheTemplate } = await import("@/core/templates/apply.server");
+        await applyNicheTemplate(tenantContext(await requireTenant({ by: "id", value: id })));
+      }
     } catch (e) {
       console.error(`[signup] starter for ${id} failed: ${e instanceof Error ? e.message : e}`);
     }
@@ -128,5 +147,5 @@ export const signupFn = createServerFn({ method: "POST" })
         ...(await import("@/app/auth/session-id")).issueSession(),
       },
     });
-    return { ok: true as const, botId: id };
+    return { ok: true as const, botId: id, builder: choice.builder };
   });

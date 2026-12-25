@@ -10,6 +10,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
  * «Свой бот» целиком, кроме самой модели: вместо неё записанные ответы, живых запросов нет.
  */
 const h = vi.hoisted(() => ({
+  owner: [] as unknown[],
   db: null as unknown,
   expiresAt: "2099-01-01T00:00:00Z" as string | null,
   webhook: 0,
@@ -18,6 +19,13 @@ vi.mock("@/core/db/client.server", () => ({ serviceDb: () => h.db }));
 vi.mock("@/core/ai/client.server", () => ({ platformAiKey: () => "test-key" }));
 vi.mock("@/app/operator/billing-payments.server", () => ({
   subscriptionExpiresAt: async () => h.expiresAt,
+}));
+vi.mock("./customer-notify.server", () => ({ api: () => "api" }));
+vi.mock("@/channels/telegram/builder/handle.server", () => ({
+  builderOwnerAction: async (_ctx: unknown, _api: unknown, ...rest: unknown[]) => {
+    h.owner.push(rest);
+    return "ок";
+  },
 }));
 vi.mock("@/channels/telegram/webhook-setup.server", () => ({
   ensureTelegramWebhook: async () => {
@@ -33,10 +41,16 @@ const {
   builderState,
   cancelBuilder,
   describeBot,
+  editByHand,
   publishBuilder,
+  renewChecks,
   rollbackBuilder,
+  startTemplate,
   undoBuilder,
+  utcOffset,
 } = await import("./builder.server");
+const { builderCsv, builderRows, builderTables, confirmTransfer } =
+  await import("./builder-tables.server");
 
 const BOT = "11111111-1111-1111-1111-111111111111";
 
@@ -77,13 +91,21 @@ function setup(settings: Record<string, unknown> = {}) {
   const ctx = {
     db,
     timezone: "Asia/Almaty",
-    tenant: { id: BOT, settings: all, modules: {}, status: "active", ownerTelegramId: 42 },
+    tenant: {
+      id: BOT,
+      name: "Салон",
+      settings: all,
+      modules: {},
+      status: "active",
+      ownerTelegramId: 42,
+    },
   } as unknown as TenantContext;
   const setting = (key: string) =>
     JSON.parse(String(db.tables.app_settings!.find((r) => r.key === key)?.value ?? "null"));
   return {
     ctx,
     versions,
+    records: builder.tables.records!,
     usd: () => (setting("ai_balance") as { usd: number }).usd,
     setUsd: (usd: number) => {
       db.tables.app_settings!.find((r) => r.key === "ai_balance")!.value = JSON.stringify({
@@ -168,6 +190,142 @@ describe("доступ", () => {
     expect(await advanceBuilder(s.ctx, ask)).toBe("trial");
     expect(ask.asked).toHaveLength(0);
     expect(s.usd()).toBe(5);
+  });
+});
+
+describe("без ИИ", () => {
+  const trial = () => {
+    h.expiresAt = "2099-01-08T00:00:00Z";
+    return setup({ billing: { trial_until: "2099-01-08" } });
+  };
+  const patchText = (spec: string, from: RegExp, to: string) => {
+    const before = JSON.parse(spec);
+    const after = JSON.parse(spec.replace(from, to));
+    return { steps: after.steps, tables: after.tables, bot: before.bot };
+  };
+
+  it("готовый бот на бесплатной неделе: правится, заполняется и запускается, ИИ не тронут", async () => {
+    const s = trial();
+    expect(await startTemplate(s.ctx, "tickets")).toBe("ok");
+    let d = await draftOf(s.ctx);
+    expect(d.phase).toBe("ready");
+    expect(d.checks.every((c) => c.ok)).toBe(true);
+    expect(d.blanks.steps).toEqual(["pay", "place"]);
+    expect(d.blanks.tables).toEqual(["events"]);
+    expect(await publishBuilder(s.ctx, d.id, "a")).toEqual({ ok: false, reason: "blanks" });
+
+    const patch = patchText(d.spec!, /‹[^›]*›/g, "Арт 1, 12 января");
+    expect(await editByHand(s.ctx, d.id, d.hash!, patch)).toEqual({ result: "ok" });
+    d = await draftOf(s.ctx);
+    expect(d.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(await publishBuilder(s.ctx, d.id, "a")).toMatchObject({ ok: true, version: 1 });
+    expect(s.usd()).toBe(5);
+  });
+
+  it("правка чужого описания не применяется, битая отклоняется с причиной", async () => {
+    const s = trial();
+    await startTemplate(s.ctx, "survey");
+    const d = await draftOf(s.ctx);
+    expect(await editByHand(s.ctx, d.id, "прежний", { steps: { human: null } })).toEqual({
+      result: "stale",
+    });
+    expect(await editByHand(s.ctx, d.id, d.hash!, { steps: { done: null } })).toMatchObject({
+      result: "invalid",
+      issues: [{ code: "unknown_step" }, { code: "unknown_step" }],
+    });
+    expect((await draftOf(s.ctx)).hash).toBe(d.hash);
+  });
+
+  it("две вкладки правят разом: применяется одна правка", async () => {
+    const s = trial();
+    await startTemplate(s.ctx, "survey");
+    const d = await draftOf(s.ctx);
+    const edit = (to: string) => editByHand(s.ctx, d.id, d.hash!, patchText(d.spec!, /Начать/, to));
+    const r = (await Promise.all([edit("Поехали"), edit("Давайте")])).map((x) => x.result);
+    expect(r.filter((x) => x === "ok")).toHaveLength(1);
+  });
+
+  it("недостижимый шаг сохраняется, но запуск его не пропускает", async () => {
+    const s = trial();
+    await startTemplate(s.ctx, "survey");
+    const d = await draftOf(s.ctx);
+    const text = { ru: "Пока", kk: "Сау" };
+    await editByHand(s.ctx, d.id, d.hash!, { steps: { lost: { type: "end", text } } });
+    expect((await draftOf(s.ctx)).lost).toEqual(["lost"]);
+    expect(await publishBuilder(s.ctx, d.id, "a")).toEqual({ ok: false, reason: "lost" });
+  });
+
+  it("проверки собранного ИИ бота составляются заново, когда шаг убрали", async () => {
+    const s = setup();
+    const id = await build(s.ctx);
+    let d = await draftOf(s.ctx);
+    const spec = JSON.parse(d.spec!);
+    spec.steps.hello.buttons.shift();
+    spec.steps.hello.buttons[0].text.ru = "Помощь";
+    spec.steps.hello.next = "choose_service";
+    expect(await editByHand(s.ctx, id, d.hash!, { steps: spec.steps })).toEqual({ result: "ok" });
+    d = await draftOf(s.ctx);
+    expect(d.checks.every((c) => c.ok)).toBe(false);
+    expect(await publishBuilder(s.ctx, id, "a")).toEqual({ ok: false, reason: "checks" });
+    expect(await renewChecks(s.ctx, id)).toBe("ok");
+    expect((await draftOf(s.ctx)).checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it("часовой пояс магазина становится смещением", () => {
+    const winter = new Date("2026-12-25T00:00:00Z");
+    expect(utcOffset("Asia/Almaty", winter)).toBe("+05:00");
+    expect(utcOffset("UTC", winter)).toBe("+00:00");
+  });
+});
+
+describe("таблицы", () => {
+  const live = async () => {
+    const s = setup({ builder: { live_version: 1 } });
+    s.versions().push({ version: 1, spec: salonSpec(), bot_id: BOT } as never);
+    Object.assign(s.ctx.tenant, { telegramTokenEnc: "x" });
+    for (let i = 1; i <= 60; i++)
+      s.records.push({
+        id: i,
+        bot_id: BOT,
+        table_key: "requests",
+        data: { service: "Стрижка", name: `=К${i}`, phone: "+7701", chat_id: "555" },
+        created_at: "2026-12-25T06:00:00Z",
+      });
+    return s;
+  };
+
+  it("показывает только то, что пишет бот, страницами и без служебных полей", async () => {
+    const s = await live();
+    const { tables } = await builderTables(s.ctx);
+    expect(tables.map((t) => [t.key, t.count])).toEqual([["requests", 60]]);
+    const first = await builderRows(s.ctx, "requests");
+    expect(first).toMatchObject({ more: true, rows: { length: 50 } });
+    expect(first.rows[0]).toMatchObject({ id: 60, cells: { name: "=К60" } });
+    expect(JSON.stringify(first)).not.toContain("555");
+    const rest = await builderRows(s.ctx, "requests", first.rows.at(-1)!.id);
+    expect(rest).toMatchObject({ more: false, rows: { length: 10 } });
+  });
+
+  it("Excel получает все строки, формулы обезврежены, время по магазину", async () => {
+    const s = await live();
+    const { csv, count } = await builderCsv(s.ctx, "requests", (k, l) => l?.ru ?? k);
+    expect(count).toBe(60);
+    expect(csv).toContain("at;Услуга;Имя;Телефон");
+    expect(csv).toContain("2026-12-25 11:00;Стрижка;'=К1;'+7701");
+  });
+
+  it("«Деньги пришли» идёт в движок от имени продавца, без запущенного бота не идёт", async () => {
+    h.owner = [];
+    const s = await live();
+    expect(await confirmTransfer(s.ctx, "7", true, "admin:olga")).toBe("ок");
+    expect(await confirmTransfer(s.ctx, "8", false, "admin:olga")).toBe("ок");
+    expect(h.owner).toEqual([
+      [1, "own:paid:7", "admin:olga"],
+      [1, "own:no:8", "admin:olga"],
+    ]);
+    await expect(confirmTransfer(setup().ctx, "7", true, "a")).rejects.toMatchObject({
+      key: "err.builder.notLive",
+    });
   });
 });
 

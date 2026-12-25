@@ -21,6 +21,11 @@ export interface OwnerTexts {
   transferAsked(id: string): string;
   transferUnknown: string;
   tryAgain: string;
+  /** Ответ на /scan: кнопка открывает сканер билетов в приложении бота. */
+  scanIntro: string;
+  /** Оплата пришла, а места за это время занял другой клиент. */
+  seatsLost(seats: string, who: string): string;
+  scanButton: string;
 }
 
 export const OWNER: Record<Lang, OwnerTexts> = {
@@ -50,6 +55,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     transferAsked: (id) => `По счёту №${id} попросили клиента проверить перевод и прислать чек.`,
     transferUnknown: "Такого счёта нет.",
     tryAgain: "Не получилось, нажмите ещё раз.",
+    scanIntro: "Сканер билетов: наведите камеру на QR гостя. Каждый билет пропускается один раз.",
+    scanButton: "Открыть сканер",
+    seatsLost: (seats, who) =>
+      `Клиент ${who} оплатил, но места ${seats} уже занял другой: бронь истекла до оплаты. Свяжитесь с клиентом.`,
   },
   kk: {
     handoff: (who) => `${who} клиенті әкімшіні сұрап жатыр`,
@@ -77,6 +86,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     transferAsked: (id) => `№${id} шот бойынша клиенттен аударымды тексеріп, чек жіберуді сұрадық.`,
     transferUnknown: "Мұндай шот жоқ.",
     tryAgain: "Болмады, қайта басыңыз.",
+    scanIntro: "Билет сканері: камераны қонақтың QR-ына бағыттаңыз. Әр билет бір рет өткізіледі.",
+    scanButton: "Сканерді ашу",
+    seatsLost: (seats, who) =>
+      `Клиент ${who} төледі, бірақ ${seats} орындарын басқа біреу алып қойды: бронь төлемге дейін бітті. Клиентпен байланысыңыз.`,
   },
   uz: {
     handoff: (who) => `Mijoz ${who} administratorni so'rayapti`,
@@ -105,6 +118,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} hisob bo'yicha mijozdan o'tkazmani tekshirib, chek yuborishni so'radik.`,
     transferUnknown: "Bunday hisob yo'q.",
     tryAgain: "Bo'lmadi, yana bosing.",
+    scanIntro:
+      "Chipta skaneri: kamerani mehmonning QR iga qarating. Har bir chipta bir marta o'tkaziladi.",
+    scanButton: "Skanerni ochish",
+    seatsLost: (seats, who) =>
+      `Mijoz ${who} to'ladi, lekin ${seats} joylarni boshqa kishi band qildi: bron to'lovdan oldin tugadi. Mijoz bilan bog'laning.`,
   },
   en: {
     handoff: (who) => `Customer ${who} asks for a person`,
@@ -134,6 +152,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `We asked the customer to check the transfer for invoice No. ${id} and send the receipt.`,
     transferUnknown: "There is no such invoice.",
     tryAgain: "That did not work, please tap again.",
+    scanIntro: "Ticket scanner: point the camera at the guest's QR. Each ticket gets in once.",
+    scanButton: "Open the scanner",
+    seatsLost: (seats, who) =>
+      `Customer ${who} paid, but seats ${seats} were taken by someone else: the hold expired before payment. Please contact the customer.`,
   },
   ky: {
     handoff: (who) => `${who} кардары администраторду сурап жатат`,
@@ -162,5 +184,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} эсеп боюнча кардардан которууну текшерип, чек жөнөтүүнү сурадык.`,
     transferUnknown: "Мындай эсеп жок.",
     tryAgain: "Болгон жок, кайра басыңыз.",
+    scanIntro:
+      "Билет сканери: камераны коноктун QR'ына багыттаңыз. Ар бир билет бир жолу өткөрүлөт.",
+    scanButton: "Сканерди ачуу",
+    seatsLost: (seats, who) =>
+      `Кардар ${who} төлөдү, бирок ${seats} орундарын башка бирөө ээлеп алды: брон төлөмгө чейин бүттү. Кардар менен байланышыңыз.`,
   },
 };

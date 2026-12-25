@@ -39,6 +39,7 @@ import { Route as OperatorAuthedRouteImport } from './routes/operator._authed'
 import { Route as OperatorLoginRouteImport } from './routes/operator.login'
 import { Route as PartnerCodeRouteImport } from './routes/partner.$code'
 import { Route as SSlugRouteImport } from './routes/s.$slug'
+import { Route as ScanBotRouteImport } from './routes/scan.$bot'
 import { Route as AdminAuthedIndexRouteImport } from './routes/admin._authed.index'
 import { Route as AdminAuthedAiBalanceRouteImport } from './routes/admin._authed.ai-balance'
 import { Route as AdminAuthedAnalyticsRouteImport } from './routes/admin._authed.analytics'
@@ -47,6 +48,7 @@ import { Route as AdminAuthedBillingRouteImport } from './routes/admin._authed.b
 import { Route as AdminAuthedBotPreviewRouteImport } from './routes/admin._authed.bot-preview'
 import { Route as AdminAuthedBotTextsRouteImport } from './routes/admin._authed.bot-texts'
 import { Route as AdminAuthedBroadcastsRouteImport } from './routes/admin._authed.broadcasts'
+import { Route as AdminAuthedBuilderRouteImport } from './routes/admin._authed.builder'
 import { Route as AdminAuthedCategoriesRouteImport } from './routes/admin._authed.categories'
 import { Route as AdminAuthedChatRouteImport } from './routes/admin._authed.chat'
 import { Route as AdminAuthedCollectionsRouteImport } from './routes/admin._authed.collections'
@@ -99,6 +101,9 @@ import { Route as ApiTakeoutBotIdRouteImport } from './routes/api/takeout.$botId
 import { Route as ApiTelegramBotIdRouteImport } from './routes/api/telegram.$botId'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
+import { Route as AppBotBookRouteImport } from './routes/app.$bot.book'
+import { Route as AppBotSeatsRouteImport } from './routes/app.$bot.seats'
+import { Route as AppBotStoreRouteImport } from './routes/app.$bot.store'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
 import { Route as OperatorAuthedAssistantRouteImport } from './routes/operator._authed.assistant'
 import { Route as OperatorAuthedBroadcastRouteImport } from './routes/operator._authed.broadcast'
@@ -316,6 +321,11 @@ const SSlugRoute = SSlugRouteImport.update({
   path: '/s/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScanBotRoute = ScanBotRouteImport.update({
+  id: '/scan/$bot',
+  path: '/scan/$bot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAuthedIndexRoute = AdminAuthedIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -354,6 +364,11 @@ const AdminAuthedBotTextsRoute = AdminAuthedBotTextsRouteImport.update({
 const AdminAuthedBroadcastsRoute = AdminAuthedBroadcastsRouteImport.update({
   id: '/broadcasts',
   path: '/broadcasts',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedBuilderRoute = AdminAuthedBuilderRouteImport.update({
+  id: '/builder',
+  path: '/builder',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedCategoriesRoute = AdminAuthedCategoriesRouteImport.update({
@@ -615,6 +630,21 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
 const ApiZernioWebhookRoute = ApiZernioWebhookRouteImport.update({
   id: '/api/zernio/webhook',
   path: '/api/zernio/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBotBookRoute = AppBotBookRouteImport.update({
+  id: '/app/$bot/book',
+  path: '/app/$bot/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBotSeatsRoute = AppBotSeatsRouteImport.update({
+  id: '/app/$bot/seats',
+  path: '/app/$bot/seats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBotStoreRoute = AppBotStoreRouteImport.update({
+  id: '/app/$bot/store',
+  path: '/app/$bot/store',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OperatorAuthedIndexRoute = OperatorAuthedIndexRouteImport.update({
@@ -1003,6 +1033,7 @@ export interface FileRoutesByFullPath {
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
   '/s/$slug': typeof SSlugRouteWithChildren
+  '/scan/$bot': typeof ScanBotRoute
   '/market/': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1011,6 +1042,7 @@ export interface FileRoutesByFullPath {
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/broadcasts': typeof AdminAuthedBroadcastsRoute
+  '/admin/builder': typeof AdminAuthedBuilderRoute
   '/admin/categories': typeof AdminAuthedCategoriesRoute
   '/admin/chat': typeof AdminAuthedChatRoute
   '/admin/collections': typeof AdminAuthedCollectionsRoute
@@ -1063,6 +1095,9 @@ export interface FileRoutesByFullPath {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/seats': typeof AppBotSeatsRoute
+  '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/bulk': typeof OperatorAuthedBulkRoute
@@ -1159,6 +1194,7 @@ export interface FileRoutesByTo {
   '/market/search': typeof MarketSearchRoute
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
+  '/scan/$bot': typeof ScanBotRoute
   '/market': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1167,6 +1203,7 @@ export interface FileRoutesByTo {
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/broadcasts': typeof AdminAuthedBroadcastsRoute
+  '/admin/builder': typeof AdminAuthedBuilderRoute
   '/admin/categories': typeof AdminAuthedCategoriesRoute
   '/admin/chat': typeof AdminAuthedChatRoute
   '/admin/collections': typeof AdminAuthedCollectionsRoute
@@ -1219,6 +1256,9 @@ export interface FileRoutesByTo {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/seats': typeof AppBotSeatsRoute
+  '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/bulk': typeof OperatorAuthedBulkRoute
@@ -1318,6 +1358,7 @@ export interface FileRoutesById {
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
   '/s/$slug': typeof SSlugRouteWithChildren
+  '/scan/$bot': typeof ScanBotRoute
   '/market/': typeof MarketIndexRoute
   '/admin/_authed/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/_authed/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1326,6 +1367,7 @@ export interface FileRoutesById {
   '/admin/_authed/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/_authed/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/_authed/broadcasts': typeof AdminAuthedBroadcastsRoute
+  '/admin/_authed/builder': typeof AdminAuthedBuilderRoute
   '/admin/_authed/categories': typeof AdminAuthedCategoriesRoute
   '/admin/_authed/chat': typeof AdminAuthedChatRoute
   '/admin/_authed/collections': typeof AdminAuthedCollectionsRoute
@@ -1378,6 +1420,9 @@ export interface FileRoutesById {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/seats': typeof AppBotSeatsRoute
+  '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/_authed/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/_authed/bulk': typeof OperatorAuthedBulkRoute
@@ -1478,6 +1523,7 @@ export interface FileRouteTypes {
     | '/operator/login'
     | '/partner/$code'
     | '/s/$slug'
+    | '/scan/$bot'
     | '/market/'
     | '/admin/ai-balance'
     | '/admin/analytics'
@@ -1486,6 +1532,7 @@ export interface FileRouteTypes {
     | '/admin/bot-preview'
     | '/admin/bot-texts'
     | '/admin/broadcasts'
+    | '/admin/builder'
     | '/admin/categories'
     | '/admin/chat'
     | '/admin/collections'
@@ -1538,6 +1585,9 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/app/$bot/book'
+    | '/app/$bot/seats'
+    | '/app/$bot/store'
     | '/operator/assistant'
     | '/operator/broadcast'
     | '/operator/bulk'
@@ -1634,6 +1684,7 @@ export interface FileRouteTypes {
     | '/market/search'
     | '/operator/login'
     | '/partner/$code'
+    | '/scan/$bot'
     | '/market'
     | '/admin/ai-balance'
     | '/admin/analytics'
@@ -1642,6 +1693,7 @@ export interface FileRouteTypes {
     | '/admin/bot-preview'
     | '/admin/bot-texts'
     | '/admin/broadcasts'
+    | '/admin/builder'
     | '/admin/categories'
     | '/admin/chat'
     | '/admin/collections'
@@ -1694,6 +1746,9 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/app/$bot/book'
+    | '/app/$bot/seats'
+    | '/app/$bot/store'
     | '/operator/assistant'
     | '/operator/broadcast'
     | '/operator/bulk'
@@ -1792,6 +1847,7 @@ export interface FileRouteTypes {
     | '/operator/login'
     | '/partner/$code'
     | '/s/$slug'
+    | '/scan/$bot'
     | '/market/'
     | '/admin/_authed/ai-balance'
     | '/admin/_authed/analytics'
@@ -1800,6 +1856,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/bot-preview'
     | '/admin/_authed/bot-texts'
     | '/admin/_authed/broadcasts'
+    | '/admin/_authed/builder'
     | '/admin/_authed/categories'
     | '/admin/_authed/chat'
     | '/admin/_authed/collections'
@@ -1852,6 +1909,9 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/app/$bot/book'
+    | '/app/$bot/seats'
+    | '/app/$bot/store'
     | '/operator/_authed/assistant'
     | '/operator/_authed/broadcast'
     | '/operator/_authed/bulk'
@@ -1941,6 +2001,7 @@ export interface RootRouteChildren {
   ForNicheRoute: typeof ForNicheRoute
   PartnerCodeRoute: typeof PartnerCodeRoute
   SSlugRoute: typeof SSlugRouteWithChildren
+  ScanBotRoute: typeof ScanBotRoute
   ApiAdminIconRoute: typeof ApiAdminIconRoute
   ApiAdminManifestRoute: typeof ApiAdminManifestRoute
   ApiAdminSwRoute: typeof ApiAdminSwRoute
@@ -1956,6 +2017,9 @@ export interface RootRouteChildren {
   ApiTelegramBotIdRoute: typeof ApiTelegramBotIdRouteWithChildren
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiZernioWebhookRoute: typeof ApiZernioWebhookRoute
+  AppBotBookRoute: typeof AppBotBookRoute
+  AppBotSeatsRoute: typeof AppBotSeatsRoute
+  AppBotStoreRoute: typeof AppBotStoreRoute
   SSlugManifestDotwebmanifestRoute: typeof SSlugManifestDotwebmanifestRoute
   SSlugOfflineRoute: typeof SSlugOfflineRoute
   SSlugSitemapDotxmlRoute: typeof SSlugSitemapDotxmlRoute
@@ -2182,6 +2246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scan/$bot': {
+      id: '/scan/$bot'
+      path: '/scan/$bot'
+      fullPath: '/scan/$bot'
+      preLoaderRoute: typeof ScanBotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/_authed/': {
       id: '/admin/_authed/'
       path: '/'
@@ -2236,6 +2307,13 @@ declare module '@tanstack/react-router' {
       path: '/broadcasts'
       fullPath: '/admin/broadcasts'
       preLoaderRoute: typeof AdminAuthedBroadcastsRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/builder': {
+      id: '/admin/_authed/builder'
+      path: '/builder'
+      fullPath: '/admin/builder'
+      preLoaderRoute: typeof AdminAuthedBuilderRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/categories': {
@@ -2600,6 +2678,27 @@ declare module '@tanstack/react-router' {
       path: '/api/zernio/webhook'
       fullPath: '/api/zernio/webhook'
       preLoaderRoute: typeof ApiZernioWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/book': {
+      id: '/app/$bot/book'
+      path: '/app/$bot/book'
+      fullPath: '/app/$bot/book'
+      preLoaderRoute: typeof AppBotBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/seats': {
+      id: '/app/$bot/seats'
+      path: '/app/$bot/seats'
+      fullPath: '/app/$bot/seats'
+      preLoaderRoute: typeof AppBotSeatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/store': {
+      id: '/app/$bot/store'
+      path: '/app/$bot/store'
+      fullPath: '/app/$bot/store'
+      preLoaderRoute: typeof AppBotStoreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operator/_authed/': {
@@ -3102,6 +3201,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedBotPreviewRoute: typeof AdminAuthedBotPreviewRoute
   AdminAuthedBotTextsRoute: typeof AdminAuthedBotTextsRoute
   AdminAuthedBroadcastsRoute: typeof AdminAuthedBroadcastsRoute
+  AdminAuthedBuilderRoute: typeof AdminAuthedBuilderRoute
   AdminAuthedCategoriesRoute: typeof AdminAuthedCategoriesRoute
   AdminAuthedChatRoute: typeof AdminAuthedChatRoute
   AdminAuthedCollectionsRoute: typeof AdminAuthedCollectionsRoute
@@ -3161,6 +3261,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedBotPreviewRoute: AdminAuthedBotPreviewRoute,
   AdminAuthedBotTextsRoute: AdminAuthedBotTextsRoute,
   AdminAuthedBroadcastsRoute: AdminAuthedBroadcastsRoute,
+  AdminAuthedBuilderRoute: AdminAuthedBuilderRoute,
   AdminAuthedCategoriesRoute: AdminAuthedCategoriesRoute,
   AdminAuthedChatRoute: AdminAuthedChatRoute,
   AdminAuthedCollectionsRoute: AdminAuthedCollectionsRoute,
@@ -3400,6 +3501,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForNicheRoute: ForNicheRoute,
   PartnerCodeRoute: PartnerCodeRoute,
   SSlugRoute: SSlugRouteWithChildren,
+  ScanBotRoute: ScanBotRoute,
   ApiAdminIconRoute: ApiAdminIconRoute,
   ApiAdminManifestRoute: ApiAdminManifestRoute,
   ApiAdminSwRoute: ApiAdminSwRoute,
@@ -3415,6 +3517,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelegramBotIdRoute: ApiTelegramBotIdRouteWithChildren,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiZernioWebhookRoute: ApiZernioWebhookRoute,
+  AppBotBookRoute: AppBotBookRoute,
+  AppBotSeatsRoute: AppBotSeatsRoute,
+  AppBotStoreRoute: AppBotStoreRoute,
   SSlugManifestDotwebmanifestRoute: SSlugManifestDotwebmanifestRoute,
   SSlugOfflineRoute: SSlugOfflineRoute,
   SSlugSitemapDotxmlRoute: SSlugSitemapDotxmlRoute,

@@ -1,5 +1,6 @@
 /** Подмножество Update из Bot API, которое реально читает адаптер. */
 export type TelegramUser = {
+  is_bot?: boolean;
   id: number;
   username?: string;
   first_name?: string;
@@ -18,6 +19,8 @@ export type TelegramMessage = {
   /** user_id — чей это контакт: свой (кнопка «Поделиться номером») или чужой, пересланный. */
   contact?: { phone_number: string; user_id?: number };
   location?: { latitude: number; longitude: number };
+  /** Ответ приложения внутри чата (Telegram.WebApp.sendData) с кнопки под полем ввода. */
+  web_app_data?: { data: string; button_text?: string };
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
   photo?: Array<{ file_id: string; file_size?: number }>;
   /** Голосовое сообщение (Ogg/Opus), «кружок» (mp4), видео и аудиофайл — ответ на задание. */

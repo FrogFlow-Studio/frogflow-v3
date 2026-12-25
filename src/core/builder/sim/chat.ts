@@ -6,6 +6,7 @@ import {
   type OutMessage,
 } from "../engine";
 import type { BotSpec } from "../spec";
+import { firstAppPick } from "./app-pick";
 import { MemoryOutbox, MemoryStore } from "./memory";
 
 type WithoutChat<T> = T extends unknown ? Omit<T, "chatId"> : never;
@@ -17,6 +18,10 @@ export interface SimChatOptions {
   blocks?: Record<string, Block>;
   store?: MemoryStore;
   now?: () => Date;
+  /** Адрес приложений бота внутри чата; в пробе — выдуманный. */
+  appBase?: string;
+  /** Имя бота для ссылок «позвать друга»; в пробе — выдуманное. */
+  botUsername?: string;
 }
 
 /**
@@ -33,6 +38,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     outbox,
     ...(opts.blocks ? { blocks: opts.blocks } : {}),
     ...(opts.now ? { now: opts.now } : {}),
+    appBase: opts.appBase ?? "https://app.test/app/sim",
+    botUsername: opts.botUsername ?? "sim_bot",
   });
   const chatId = opts.chatId ?? "1001";
   const base = {
@@ -64,7 +71,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     get lastResult() {
       return lastResult;
     },
-    command: (command: string) => run(() => engine.handle({ kind: "command", command, ...base })),
+    command: (command: string, arg?: string) =>
+      run(() => engine.handle({ kind: "command", command, ...(arg ? { arg } : {}), ...base })),
     send: (text: string) => run(() => engine.handle({ kind: "text", text, ...base })),
     /** Нажимает кнопку по её тексту в последнем сообщении с кнопками. */
     press: (text: string) => {
@@ -85,6 +93,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
       return outbox.sent.slice(before);
     },
     /** Любое другое событие от этого клиента: контакт, место, файл, ответ в опросе. */
+    /** Что гость выберет в приложении внутри чата, если взять первый доступный вариант. */
+    appPick: () => firstAppPick(spec, store, chatId, opts.now ? opts.now() : new Date()),
     event: (e: WithoutChat<Inbound>) => run(() => engine.handle({ ...e, ...base } as Inbound)),
     pressData: (data: string) => run(() => engine.handle({ kind: "callback", data, ...base })),
     /** Подтверждённая оплата от эквайера (как её отдаст адаптер после проверки подписи). */

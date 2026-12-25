@@ -46,12 +46,16 @@ export const BLOCK_PARAMS = {
       .regex(/^[+-]\d{2}:\d{2}$/)
       .optional(),
     saveAs: Id.optional(),
+    calendar: z.boolean().optional(),
+    button: LocalText.optional(),
   }),
   "shop.cart": z.strictObject({
     table: Id.optional(),
     ordersTable: Id.optional(),
     currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
     saveAs: Id.optional(),
+    storefront: z.boolean().optional(),
+    button: LocalText.optional(),
   }),
   "quiz.run": z.strictObject({
     questions: z
@@ -99,6 +103,56 @@ export const BLOCK_PARAMS = {
       .optional(),
     text: LocalText.optional(),
   }),
+  "invite.link": z.strictObject({
+    table: Id.optional(),
+    text: LocalText.optional(),
+    share: LocalText.optional(),
+    button: LocalText.optional(),
+  }),
+  "invite.credit": z.strictObject({
+    table: Id.optional(),
+    notify: LocalText.optional(),
+  }),
+  "table.show": z.strictObject({
+    table: Id,
+    columns: z.array(Id).min(1).max(4),
+    headers: z.array(LocalText).max(4).optional(),
+    where: z.record(Id, z.string().max(200)).optional(),
+    mine: z.boolean().optional(),
+    sort: Id.optional(),
+    desc: z.boolean().optional(),
+    limit: z.number().int().min(1).max(30).optional(),
+    text: LocalText.optional(),
+    empty: LocalText.optional(),
+  }),
+  "ticket.issue": z.strictObject({
+    table: Id.optional(),
+    event: z.string().max(200).optional(),
+    holder: z.string().max(120).optional(),
+    text: LocalText.optional(),
+    free: z.boolean().optional(),
+  }),
+  "seats.pick": z.strictObject({
+    table: Id.optional(),
+    label: Id.optional(),
+    price: Id.optional(),
+    group: Id.optional(),
+    event: z.string().max(200).optional(),
+    max: z.number().int().min(1).max(20).optional(),
+    general: z.boolean().optional(),
+    holdMinutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60)
+      .optional(),
+    onExpire: Id.optional(),
+    text: LocalText.optional(),
+    button: LocalText.optional(),
+    saveAs: Id.optional(),
+  }),
+  "seats.confirm": z.strictObject({}),
+  "seats.release": z.strictObject({ text: LocalText.optional() }),
 } as const;
 
 export type BlockName = keyof typeof BLOCK_PARAMS;

@@ -14,6 +14,15 @@ export type ParsedUpdate =
   | { type: "event"; from: number; inbound: Inbound; callbackQueryId?: string }
   /** Telegram спрашивает, можно ли списать оплату: ответить за 10 секунд. */
   | { type: "pre_checkout"; query: PreCheckout }
+  /** Команда в группе: бот отвечает кнопкой «Написать лично», разговор идёт в личке. */
+  | {
+      type: "group_command";
+      chatId: number;
+      messageId: number;
+      from: number;
+      mention?: string;
+      languageCode?: string;
+    }
   /** Кнопка под сообщением продавцу: может прийти и из группы продавцов. */
   | {
       type: "owner";
@@ -90,6 +99,19 @@ export function parseBuilderUpdate(u: TelegramUpdate): ParsedUpdate | null {
   }
 
   const m = u.message;
+  if (m?.from && (m.chat.type === "group" || m.chat.type === "supergroup")) {
+    const cmd =
+      typeof m.text === "string" ? /^\/[a-zA-Z0-9_]{1,32}(?:@(\w{1,64}))?/.exec(m.text) : null;
+    if (!cmd || m.from.is_bot || m.message_id === undefined) return null;
+    return {
+      type: "group_command",
+      chatId: m.chat.id,
+      messageId: m.message_id,
+      from: m.from.id,
+      ...(cmd[1] ? { mention: cmd[1] } : {}),
+      ...(m.from.language_code ? { languageCode: m.from.language_code } : {}),
+    };
+  }
   if (!m?.from || (m.chat.type !== undefined && m.chat.type !== "private")) return null;
   const inbound = parseMessage(m, m.from);
   return inbound && { type: "event", from: m.from.id, inbound };
@@ -112,9 +134,16 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
     };
   }
   if (typeof m.text === "string") {
-    const cmd = /^\/([a-zA-Z0-9_]{1,32})(?:@\w+)?(?:\s|$)/.exec(m.text);
+    const cmd = /^\/([a-zA-Z0-9_]{1,32})(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?(?:\s|$)/.exec(
+      m.text,
+    );
     return cmd
-      ? { kind: "command", ...base, command: cmd[1]!.toLowerCase() }
+      ? {
+          kind: "command",
+          ...base,
+          command: cmd[1]!.toLowerCase(),
+          ...(cmd[2] ? { arg: cmd[2] } : {}),
+        }
       : { kind: "text", ...base, text: m.text.slice(0, 4096) };
   }
   if (m.contact)
@@ -127,6 +156,7 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
     };
   if (m.location)
     return { kind: "location", ...base, lat: m.location.latitude, lng: m.location.longitude };
+  if (m.web_app_data) return { kind: "web_app", ...base, data: m.web_app_data.data };
   const grouped = m.media_group_id ? { grouped: true } : {};
   const photo = m.photo?.at(-1);
   if (photo)

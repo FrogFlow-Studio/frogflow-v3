@@ -2,6 +2,8 @@ import type { Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/en
 import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
 import { escapeHtml } from "../copy";
 import { invoicePayload } from "./update";
+import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
+import { qrPng } from "@/core/builder/qr.server";
 
 const TEXT_LIMIT = 4096;
 const CAPTION_LIMIT = 1024;
@@ -69,7 +71,9 @@ function markupOf(msg: OutMessage) {
             text: msg.request.text,
             ...(msg.request.kind === "contact"
               ? { request_contact: true }
-              : { request_location: true }),
+              : msg.request.kind === "web_app"
+                ? { web_app: { url: msg.request.url ?? "" } }
+                : { request_location: true }),
           },
         ],
       ],
@@ -133,6 +137,29 @@ export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbo
         })),
       });
       if (ok && caption.caption) return {};
+    } else if (msg.media?.url.startsWith(QR_MEDIA)) {
+      // QR билета: рисуем сами и шлём файлом, код билета не уходит ни в какую ссылку.
+      // Одна попытка: билет мог дойти, и второй экземпляр хуже тишины.
+      if (api.upload) {
+        const png = qrPng(msg.media.url.slice(QR_MEDIA.length));
+        const r = await api.upload(
+          "sendPhoto",
+          {
+            chat_id,
+            ...(fits && msg.text ? { caption: msg.text } : {}),
+            ...(fits && markup ? { reply_markup: JSON.stringify(markup) } : {}),
+          },
+          {
+            field: "photo",
+            name: "ticket.png",
+            data: new Blob([new Uint8Array(png)], { type: "image/png" }),
+          },
+          { once: true },
+        );
+        if (!r.ok && (!rejectedForSure(r) || r.error_code === 403))
+          throw new TelegramSendError("sendPhoto", r);
+        if (r.ok && fits) return {};
+      }
     } else if (msg.media) {
       const ok = await tryMedia(MEDIA_METHOD[msg.media.kind], {
         chat_id,
@@ -142,7 +169,25 @@ export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbo
       });
       if (ok && fits) return {};
     }
-    const parts = splitText(msg.text);
+    if (msg.mono) {
+      // Таблица в сообщении: моноширинный блок через entities, без разметки HTML в тексте.
+      const head = msg.text ? `${msg.text}\n\n` : "";
+      const full = `${head}${msg.mono}${msg.after ? `\n\n${msg.after}` : ""}`;
+      if (full.length <= TEXT_LIMIT) {
+        await call("sendMessage", {
+          chat_id,
+          text: full,
+          entities: [{ type: "pre", offset: head.length, length: msg.mono.length }],
+          link_preview_options: { is_disabled: true },
+          ...(markup ? { reply_markup: markup } : {}),
+        });
+        return {};
+      }
+    }
+    const plain = msg.mono
+      ? [msg.text, msg.mono, msg.after].filter(Boolean).join("\n\n")
+      : msg.text;
+    const parts = splitText(plain);
     for (const [i, text] of parts.entries())
       await call("sendMessage", {
         chat_id,

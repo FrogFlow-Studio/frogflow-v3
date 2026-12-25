@@ -420,3 +420,27 @@ describe("бот из конструктора: минутный крон", () =
     expect(textsTo(BUYER).filter((t) => t === "Напоминаем")).toHaveLength(1);
   });
 });
+
+describe("бот из конструктора: сканер билетов", () => {
+  it("/scan продавцу открывает сканер, клиенту отвечает как обычно", async () => {
+    const b = bot(flow({ a: { type: "message", text: ru("Привет"), next: "done" } }));
+    const seller = { id: SELLER, type: "private" as const };
+    await b.send({
+      message: {
+        message_id: 1,
+        chat: seller,
+        from: { id: SELLER, first_name: "Продавец" },
+        text: "/scan",
+      },
+    } as unknown as Omit<TelegramUpdate, "update_id">);
+    const scanner = to(SELLER).at(-1)!;
+    expect(scanner.p.text).toContain("Сканер билетов");
+    expect(scanner.p.reply_markup).toEqual({
+      inline_keyboard: [
+        [{ text: "Открыть сканер", web_app: { url: `https://app.test/scan/${b.ctx.tenant.id}` } }],
+      ],
+    });
+    await b.send(say("/scan"));
+    expect(textsTo(BUYER).join(" ")).not.toContain("Сканер");
+  });
+});

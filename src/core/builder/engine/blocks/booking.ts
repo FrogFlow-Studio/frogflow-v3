@@ -16,7 +16,13 @@ import type { Block, BlockContext, Inbound, Row } from "../types";
  *   leadMinutes  не раньше чем через столько минут от «сейчас», по умолчанию 60
  *   utcOffset    часовой пояс "+05:00" (Казахстан), "+06:00" (Кыргызстан)
  *   saveAs       переменная для результата, по умолчанию "booking"
+ *   calendar     true — день и время выбираются в календаре внутри чата (приложение), а не
+ *                кнопками. Без адреса приложения (проба без сети) остаются кнопки.
+ *   button       {ru,...} подпись кнопки, которая открывает календарь
  */
+
+/** Что нужно, чтобы посчитать свободное время: и шагу бота, и календарю в приложении. */
+export type SlotContext = Pick<BlockContext, "params" | "conv" | "store" | "now" | "appBase">;
 
 interface Params {
   table: string;
@@ -32,6 +38,7 @@ interface Params {
   leadMinutes: number;
   offsetMinutes: number;
   saveAs: string;
+  calendar: boolean;
 }
 
 const TEXT = {
@@ -63,6 +70,20 @@ const TEXT = {
     en: "This time was just taken. Please choose another.",
     ky: "Бул убакытты азыр эле ээлешти. Башкасын тандаңыз.",
   },
+  calendar: {
+    ru: "Выберите день и время в календаре.",
+    kk: "Күн мен уақытты күнтізбеден таңдаңыз.",
+    uz: "Kun va vaqtni kalendardan tanlang.",
+    en: "Pick a day and time in the calendar.",
+    ky: "Күн менен убакытты календардан тандаңыз.",
+  },
+  open: {
+    ru: "📅 Открыть календарь",
+    kk: "📅 Күнтізбені ашу",
+    uz: "📅 Kalendarni ochish",
+    en: "📅 Open the calendar",
+    ky: "📅 Календарды ачуу",
+  },
   back: {
     ru: "← Другой день",
     kk: "← Басқа күн",
@@ -88,7 +109,7 @@ function num(v: unknown, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : fallback;
 }
 
-function readParams(ctx: BlockContext): Params {
+function readParams(ctx: SlotContext): Params {
   const p = ctx.params;
   const service = typeof p.service === "string" ? p.service.replace(/[{}]/g, "") : undefined;
   return {
@@ -107,6 +128,7 @@ function readParams(ctx: BlockContext): Params {
     leadMinutes: typeof p.leadMinutes === "number" ? p.leadMinutes : 60,
     offsetMinutes: offset(p.utcOffset),
     saveAs: typeof p.saveAs === "string" ? p.saveAs : "booking",
+    calendar: p.calendar === true && Boolean(ctx.appBase),
   };
 }
 
@@ -127,7 +149,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const fmtTime = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const fmtDate = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
 
-function duration(ctx: BlockContext, p: Params): number {
+function duration(ctx: SlotContext, p: Params): number {
   const service = p.serviceVar ? ctx.conv.vars[p.serviceVar.split(".")[0]!] : undefined;
   if (service && typeof service === "object" && p.durationField) {
     const d = (service as Row)[p.durationField];
@@ -136,7 +158,7 @@ function duration(ctx: BlockContext, p: Params): number {
   return p.durationMinutes;
 }
 
-function resourceName(ctx: BlockContext, p: Params): string {
+function resourceName(ctx: SlotContext, p: Params): string {
   return p.resource.replace(
     /\{([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?\}/g,
     (_m, v: string, f?: string) => {
@@ -156,7 +178,7 @@ function keysFor(resource: string, date: string, start: number, d: number, step:
 }
 
 async function freeTimes(
-  ctx: BlockContext,
+  ctx: SlotContext,
   p: Params,
   date: string,
   weekday: number,
@@ -169,15 +191,45 @@ async function freeTimes(
   );
 }
 
-async function showDays(ctx: BlockContext, p: Params): Promise<"wait" | "fail"> {
-  const days: Array<{ date: string }> = [];
-  // Смотрим до 60 календарных дней вперёд, пока не наберём daysAhead дней со свободным временем.
+/** Дни со свободным временем: до 60 календарных дней вперёд, пока не наберётся daysAhead. */
+async function daysWithTimes(
+  ctx: SlotContext,
+  p: Params,
+): Promise<Array<{ date: string; times: number[] }>> {
+  const days: Array<{ date: string; times: number[] }> = [];
   for (let i = 0; i < 60 && days.length < p.daysAhead; i++) {
     const { date, weekday } = localDay(
       new Date(ctx.now.getTime() + i * 86_400_000),
       p.offsetMinutes,
     );
-    if ((await freeTimes(ctx, p, date, weekday)).length) days.push({ date });
+    const times = await freeTimes(ctx, p, date, weekday);
+    if (times.length) days.push({ date, times });
+  }
+  return days;
+}
+
+/** Свободные дни и время для календаря в приложении: те же, что бот предложил бы кнопками. */
+export async function bookingFreeDays(
+  ctx: SlotContext,
+): Promise<Array<{ date: string; times: string[] }>> {
+  const days = await daysWithTimes(ctx, readParams(ctx));
+  return days.map((d) => ({ date: d.date, times: d.times.map(fmtTime) }));
+}
+
+async function showDays(ctx: BlockContext, p: Params, prefix?: string): Promise<"wait" | "fail"> {
+  const days = await daysWithTimes(ctx, p);
+  if (days.length && p.calendar) {
+    ctx.conv.vars._booking = { stage: "calendar" };
+    ctx.effects.messages.push({
+      chatId: ctx.conv.chatId,
+      text: (prefix ? prefix + "\n" : "") + ctx.t(TEXT.calendar),
+      request: {
+        kind: "web_app",
+        text: ctx.t(isText(ctx.params.button) ? ctx.params.button : TEXT.open),
+        url: `${ctx.appBase}/book?lang=${encodeURIComponent(ctx.conv.lang)}`,
+      },
+    });
+    return "wait";
   }
   if (!days.length) {
     ctx.effects.messages.push({ chatId: ctx.conv.chatId, text: ctx.t(TEXT.noSlots) });
@@ -201,7 +253,7 @@ async function showTimes(
 ): Promise<"wait" | "fail"> {
   const weekday = localDay(toUtc(date, 12 * 60, p.offsetMinutes), p.offsetMinutes).weekday;
   const times = await freeTimes(ctx, p, date, weekday);
-  if (!times.length) return showDays(ctx, p);
+  if (!times.length) return showDays(ctx, p, prefix);
   ctx.conv.vars._booking = { stage: "time", date };
   ctx.effects.messages.push({
     chatId: ctx.conv.chatId,
@@ -229,7 +281,9 @@ async function book(
   const weekday = localDay(toUtc(date, 12 * 60, p.offsetMinutes), p.offsetMinutes).weekday;
   // Время должно быть из сетки, в часы работы и не в прошлом: нажатие могло быть подделано или устареть.
   if (!gridTimes(p, ctx.now, date, weekday, d).includes(start))
-    return showTimes(ctx, p, date, ctx.t(TEXT.taken));
+    return p.calendar
+      ? showDays(ctx, p, ctx.t(TEXT.taken))
+      : showTimes(ctx, p, date, ctx.t(TEXT.taken));
 
   const owner = ctx.conv.chatId;
   const keys = keysFor(res, date, start, d, p.stepMinutes);
@@ -238,7 +292,9 @@ async function book(
     const r = await ctx.store.claim(k, owner);
     if (r === "taken") {
       for (const g of got) await ctx.store.release(g, owner);
-      return showTimes(ctx, p, date, ctx.t(TEXT.taken));
+      return p.calendar
+        ? showDays(ctx, p, ctx.t(TEXT.taken))
+        : showTimes(ctx, p, date, ctx.t(TEXT.taken));
     }
     if (r === "claimed") got.push(k);
   }
@@ -277,10 +333,30 @@ function gridTimes(p: Params, now: Date, date: string, weekday: number, d: numbe
   return out;
 }
 
+type Text = Partial<Record<string, string>>;
+const isText = (v: unknown): v is Text =>
+  typeof v === "object" && v !== null && Object.values(v).every((x) => typeof x === "string");
+
+/** Ответ календаря: {"date":"2026-11-10","time":"10:30"}. */
+function parseCalendar(data: string): { date: string; minutes: number } | null {
+  try {
+    const v = JSON.parse(data) as { date?: unknown; time?: unknown };
+    if (typeof v.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.date)) return null;
+    const m = typeof v.time === "string" ? /^(\d{2}):(\d{2})$/.exec(v.time) : null;
+    return m ? { date: v.date, minutes: Number(m[1]) * 60 + Number(m[2]) } : null;
+  } catch {
+    return null;
+  }
+}
+
 export const bookingSlots: Block = {
   async run(ctx: BlockContext, input?: Inbound) {
     const p = readParams(ctx);
     if (!input) return showDays(ctx, p);
+    if (input.kind === "web_app" && p.calendar) {
+      const pick = parseCalendar(input.data);
+      return pick ? book(ctx, p, pick.date, pick.minutes) : showDays(ctx, p);
+    }
     if (input.kind !== "callback") {
       ctx.effects.messages.push({
         chatId: ctx.conv.chatId,

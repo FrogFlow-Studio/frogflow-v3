@@ -55,6 +55,8 @@ export type NavShop = {
   supportUnread?: number;
   homeworkWaiting: number;
   undelivered: number;
+  /** Раздел «Свой бот» открыт магазину (settings.builder_on). */
+  builder?: boolean;
 };
 
 export type AdminNav = {
@@ -293,6 +295,11 @@ function buildNav(shop: NavShop): AdminNav {
       owner && { to: "/admin/ai-balance", label: "nav.aiBalance" },
       { to: "/admin/bot-preview", label: "nav.botPreview" },
       admin && { to: "/admin/bot-texts", label: "botTexts.nav" },
+      shop.builder &&
+        roleAllows(shop.role as AdminRole, "manager") && {
+          to: "/admin/builder",
+          label: "builder.nav",
+        },
       { to: "/admin/community", label: "nav.community" },
       admin && { to: "/admin/log", label: "audit.nav" },
       {

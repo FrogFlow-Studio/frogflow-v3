@@ -13,12 +13,22 @@ type Who = { chatId: string; languageCode?: string; userName?: string };
 
 /** Входящее событие, уже разобранное адаптером канала. */
 export type Inbound =
-  | { kind: "command"; chatId: string; command: string; languageCode?: string; userName?: string }
+  | {
+      kind: "command";
+      chatId: string;
+      command: string;
+      /** Хвост ссылки t.me/<бот>?start=…: латиница, цифры, _ и -. */
+      arg?: string;
+      languageCode?: string;
+      userName?: string;
+    }
   | { kind: "text"; chatId: string; text: string; languageCode?: string; userName?: string }
   | { kind: "callback"; chatId: string; data: string; languageCode?: string; userName?: string }
   /** Клиент поделился контактом; own — это его собственный номер (подтвердил Telegram). */
   | ({ kind: "contact"; phone: string; own: boolean } & Who)
   | ({ kind: "location"; lat: number; lng: number } & Who)
+  /** Ответ приложения внутри чата: строка, которую страница передала через sendData. */
+  | ({ kind: "web_app"; data: string } & Who)
   | ({ kind: "file"; file: InFile } & Who)
   /** Ответ в родном опросе; options пуст, если клиент отозвал голос. */
   | ({ kind: "poll"; pollId: string; options: number[] } & Who)
@@ -80,8 +90,11 @@ export interface OutMessage {
   /** url — адрес или идентификатор файла канала. */
   media?: { kind: "photo" | "video" | "document"; url: string };
   album?: Array<{ kind: "photo" | "video"; url: string }>;
-  /** Кнопка под полем ввода: попросить номер или место. */
-  request?: { kind: "contact" | "location"; text: string };
+  /** Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url). */
+  request?: { kind: "contact" | "location" | "web_app"; text: string; url?: string };
+  /** Таблица моноширинным шрифтом после text; after — строка под ней. */
+  mono?: string;
+  after?: string;
   /** Убрать кнопку под полем ввода. */
   removeKeyboard?: boolean;
   /** Опрос; text — вопрос. step нужен, чтобы ответ нашёл свой шаг. */
@@ -230,6 +243,10 @@ export interface BlockContext {
   effects: Effects;
   params: Record<string, unknown>;
   t: (text: Partial<Record<Lang, string>>) => string;
+  /** Адрес приложений этого бота внутри чата (без «/» в конце); null — приложений нет. */
+  appBase: string | null;
+  /** Ссылка на бота https://t.me/<имя>; null — имя бота неизвестно. */
+  botLink: string | null;
 }
 
 /**
