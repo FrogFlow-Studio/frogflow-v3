@@ -76,6 +76,7 @@ function setup(settings: Record<string, unknown> = {}) {
   const builder = fakeDb();
   builder.tables.versions = [];
   builder.tables.records = [];
+  builder.tables.conversations = [];
   const versions = () => builder.tables.versions as unknown as Version[];
   Object.assign(db, {
     schema: () => ({
@@ -106,6 +107,7 @@ function setup(settings: Record<string, unknown> = {}) {
     ctx,
     versions,
     records: builder.tables.records!,
+    conversations: builder.tables.conversations!,
     usd: () => (setting("ai_balance") as { usd: number }).usd,
     setUsd: (usd: number) => {
       db.tables.app_settings!.find((r) => r.key === "ai_balance")!.value = JSON.stringify({
@@ -296,8 +298,14 @@ describe("таблицы", () => {
 
   it("показывает только то, что пишет бот, страницами и без служебных полей", async () => {
     const s = await live();
-    const { tables } = await builderTables(s.ctx);
+    s.conversations.push(
+      { bot_id: BOT, chat_id: "555" },
+      { bot_id: BOT, chat_id: "556" },
+      { bot_id: "другой", chat_id: "1" },
+    );
+    const { tables, people } = await builderTables(s.ctx);
     expect(tables.map((t) => [t.key, t.count])).toEqual([["requests", 60]]);
+    expect(people).toBe(2);
     const first = await builderRows(s.ctx, "requests");
     expect(first).toMatchObject({ more: true, rows: { length: 50 } });
     expect(first.rows[0]).toMatchObject({ id: 60, cells: { name: "=К60" } });

@@ -4,7 +4,9 @@ import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 import {
   adminPageAvailable,
   buildAdminNav,
+  builderWorkspace,
   consultantWorkspace,
+  navKey,
   WORKSPACE_PAGES,
   type NavShop,
 } from "./nav-model";
@@ -29,6 +31,54 @@ describe("меню админки", () => {
     expect(labels(shop({ builder: true }))).toContain("/admin/builder");
     expect(labels(shop({ builder: true, role: "manager" }))).toContain("/admin/builder");
     expect(labels(shop({ builder: true, role: "viewer" }))).not.toContain("/admin/builder");
+  });
+
+  it("«Свой бот» с регистрации: только бот, его данные, настройки, помощь и поддержка", () => {
+    const own = shop({
+      vertical: "digital",
+      builder: true,
+      builderOnly: true,
+      modules: { shop: true, broadcasts: true, dashboard: true, manager_chat: true, coupons: true },
+      undelivered: 3,
+    });
+    expect(builderWorkspace(own)).toBe(true);
+    const nav = buildAdminNav(own);
+    expect(nav.groups.flatMap((g) => g.items.map(navKey))).toEqual([
+      "/admin/builder",
+      "/admin/builder?tab=data",
+      "/admin/settings",
+      "/admin/billing",
+      "/admin/ai-balance",
+      "/admin/community",
+      "/admin/log",
+      "/admin/support",
+      "/admin/news",
+      "/admin/help/start",
+      "/admin/help/guide",
+      "/admin/help/trouble",
+    ]);
+    expect(nav.pinned).toEqual(["/admin/builder", "/admin/builder?tab=data"]);
+    expect(nav.primary.map(navKey)).toEqual([
+      "/admin",
+      "/admin/builder",
+      "/admin/builder?tab=data",
+      "/admin/settings",
+    ]);
+    expect(nav.assistant?.to).toBe("/admin/assistant");
+    // Страницы магазина по прямой ссылке открываются, их просто нет в меню.
+    expect(adminPageAvailable(own, "/admin/orders")).toBe(true);
+    // Менеджеру — бот и данные, без настроек и оплаты; просмотрщику бота нет.
+    expect(labels({ ...own, role: "manager" })).not.toContain("/admin/billing");
+    expect(labels({ ...own, role: "manager" })).toContain("/admin/builder");
+    expect(labels({ ...own, role: "viewer" })).not.toContain("/admin/builder");
+    // Раздел без отметки регистрации (открыт служебно) — меню магазина как было.
+    expect(builderWorkspace(shop({ builder: true }))).toBe(false);
+    expect(labels(shop({ builder: true }))).toContain("/admin/orders");
+    // Отметка без открытого раздела ничего не значит.
+    expect(builderWorkspace(shop({ builderOnly: true }))).toBe(false);
+    for (const locale of SUPPORTED_LOCALES)
+      for (const key of ["builder.nav.data", "builder.home.title", "builder.home.people"] as const)
+        expect(adminT(locale)(key as AdminKey), `${locale} ${key}`).not.toBe(key);
   });
 
   it("3D-студия показывает только рабочие страницы, даже с модулями магазина", () => {

@@ -46,6 +46,11 @@ const PRIVATE = [
   "partner.$code.tsx",
   "signup.tsx",
   "status.tsx",
+  // Приложения своего бота внутри Telegram: данные по подписи initData конкретного гостя.
+  "app.$bot.book.tsx",
+  "app.$bot.seats.tsx",
+  "app.$bot.store.tsx",
+  "scan.$bot.tsx",
 ];
 
 /** Каркас, служебные файлы без страницы (ресурсы витрины, robots, карты сайта) и панели. */

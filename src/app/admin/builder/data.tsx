@@ -195,7 +195,9 @@ function Cell({
 }) {
   const shown = value === null || value === undefined ? "" : String(value);
   const [draft, setDraft] = useState(shown);
-  useEffect(() => setDraft(shown), [shown]);
+  useEffect(() => {
+    setDraft(shown);
+  }, [shown]);
   return (
     <input
       className={`input h-8 min-w-28 py-1 ${blank ? "ring-1 ring-warn" : ""}`}

@@ -56,23 +56,36 @@ function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
   return { key, label: own?.label ?? null, columns };
 }
 
-export async function builderTables(ctx: TenantContext): Promise<{ tables: BotTable[] }> {
+export async function builderTables(
+  ctx: TenantContext,
+): Promise<{ tables: BotTable[]; people: number }> {
   assertBuilderOn(ctx);
   const all = await specs(ctx);
   const keys = [...new Set(all.flatMap((s) => [...filledByBot(s)]))];
   const db = builderDb(ctx.db);
-  const tables = await Promise.all(
-    keys.map(async (key) => {
-      const { count, error } = await db
-        .from("records")
-        .select("id", { count: "exact", head: true })
-        .eq("bot_id", ctx.tenant.id)
-        .eq("table_key", key);
-      if (error) throw serverFailure(`Конструктор, таблицы: ${error.message}`);
-      return { ...describe(all, key), count: count ?? 0 };
-    }),
-  );
-  return { tables };
+  const [tables, people] = await Promise.all([
+    Promise.all(
+      keys.map(async (key) => {
+        const { count, error } = await db
+          .from("records")
+          .select("id", { count: "exact", head: true })
+          .eq("bot_id", ctx.tenant.id)
+          .eq("table_key", key);
+        if (error) throw serverFailure(`Конструктор, таблицы: ${error.message}`);
+        return { ...describe(all, key), count: count ?? 0 };
+      }),
+    ),
+    // Сколько людей писали боту: разговор заводится на первое сообщение.
+    db
+      .from("conversations")
+      .select("chat_id", { count: "exact", head: true })
+      .eq("bot_id", ctx.tenant.id)
+      .then(({ count, error }) => {
+        if (error) throw serverFailure(`Конструктор, гости: ${error.message}`);
+        return count ?? 0;
+      }),
+  ]);
+  return { tables, people };
 }
 
 const cellOf = (row: Row, key: string) => {

@@ -31,7 +31,9 @@ import { WaitingCard } from "@/app/admin/waiting-card";
 import { PaceCard } from "@/app/admin/pace-card";
 import { GrowthCard } from "@/app/admin/growth-card";
 import { AiBalanceCard } from "@/app/admin/ai-balance-card";
-import { buildAdminNav, consultantWorkspace } from "@/app/admin/nav-model";
+import { buildAdminNav, builderWorkspace, consultantWorkspace } from "@/app/admin/nav-model";
+import { builderStateFn, builderTablesFn } from "@/app/admin/builder.functions";
+import { BuilderOverview, type BuilderHome } from "@/app/admin/builder/home";
 import { consultantOverviewFn } from "@/app/admin/workspace.functions";
 import { overviewHeadline, WorkspaceAside, WorkspaceOverview } from "@/app/admin/workspace-ui";
 import { roleAllows } from "@/core/auth/roles";
@@ -62,6 +64,16 @@ export const Route = createFileRoute("/admin/_authed/")({
           : null,
       };
     }
+    // «Свой бот» (Яков 25.12): обзор бота, а не шаги настройки магазина. Сбой — плашка.
+    if (builderWorkspace(context.shop) && roleAllows(context.shop.role, "manager")) {
+      const home: BuilderHome | { failed: unknown } = await Promise.all([
+        builderStateFn(),
+        builderTablesFn(),
+      ])
+        .then(([state, tables]) => ({ state, tables }))
+        .catch((e: unknown) => ({ failed: e }));
+      return { kind: "builder" as const, home };
+    }
     // Консультант без продаж (BOVI): сверху «Сегодня» рабочего места. Сбой — плашка, не пустой обзор.
     const [d, workspace, todos] = await Promise.all([
       dashboardFn(),
@@ -82,11 +94,32 @@ function Dashboard() {
   const d = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   useShopAssistantLanding(shop.botId, shop.role !== "accountant");
+  if (d.kind === "builder") return <BuilderDashboard home={d.home} />;
   return d.kind === "print3d" ? <Print3dOverview studio={d.studio} /> : <ShopDashboard d={d} />;
 }
 
 type DashboardData = (typeof Route)["types"]["loaderData"];
 type ShopDashboardData = Extract<DashboardData, { kind: "shop" }>;
+
+function BuilderDashboard({ home }: { home: BuilderHome | { failed: unknown } }) {
+  const { shop } = Route.useRouteContext();
+  const t = adminT(shop.locale);
+  return (
+    <>
+      <PageTitle title={t("overview.title")} />
+      {"failed" in home ? (
+        <ErrorBox error={home.failed} />
+      ) : (
+        <BuilderOverview
+          home={home}
+          t={t}
+          locale={shop.locale}
+          admin={roleAllows(shop.role, "admin")}
+        />
+      )}
+    </>
+  );
+}
 
 function Print3dOverview({
   studio,

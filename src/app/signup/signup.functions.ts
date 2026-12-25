@@ -80,6 +80,7 @@ export const signupFn = createServerFn({ method: "POST" })
         await import("@/core/tenant/resolve.server")
       ).patchTenantSettings(id, {
         builder_on: true,
+        builder_only: true,
       });
     // Партнёр из ссылки: только существующий код. Сбой не ломает регистрацию.
     try {
