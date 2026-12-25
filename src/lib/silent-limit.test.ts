@@ -70,6 +70,9 @@ const ALLOWED: Record<string, string[]> = {
   ],
   "src/core/upsell/upsell.ts": ["подборка: берём самые популярные, остальные не нужны"],
   "src/core/ai/balance.ts": [`${SHOWN} (журнал ИИ-баланса)`],
+  "src/core/builder/store.server.ts": [
+    `${BATCH} (созревшие задачи бота из конструктора, по сроку; взятая задача удаляется)`,
+  ],
   "src/core/similar/similar.ts": [`${BATCH} (курсор по id: следующий запуск продолжает)`],
   "src/core/consultant/engine.server.ts": [
     "потолок каталога в подсказке модели: больше не помещается в запрос",

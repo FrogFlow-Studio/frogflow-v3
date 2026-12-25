@@ -284,6 +284,7 @@ const ALL = {
   delivery: { pdf_watermark: true },
   catalog_skus: { "ab-1": UUID },
   apipay: { org_id: "123" },
+  builder: { live_version: 3 },
 } satisfies Record<keyof TenantSettings, unknown>;
 
 describe("каждый верхний ключ TenantSettings переживает чтение", () => {

@@ -1,0 +1,171 @@
+import type {
+  BotStore,
+  Commit,
+  Conversation,
+  Invoice,
+  Job,
+  OutMessage,
+  OwnerNote,
+  Outbox,
+  Row,
+} from "@/core/builder/engine";
+
+/** Хранилище в памяти с той же условной записью, что и настоящее. */
+export class MemoryStore implements BotStore {
+  conversations = new Map<string, Conversation>();
+  tables = new Map<string, Row[]>();
+  claims = new Map<string, string>();
+  jobs = new Map<string, Job>();
+  seqs = new Map<string, number>();
+
+  constructor(seed: Record<string, Row[]> = {}) {
+    for (const [t, rows] of Object.entries(seed))
+      this.tables.set(
+        t,
+        rows.map((r) => ({ ...r })),
+      );
+  }
+
+  /** Как настоящая база: всё или ничего, по версии разговора. */
+  async commit(c: Commit) {
+    if (!(await this.saveConversation(c.conv, c.expectedRev))) return false;
+    for (const { table, row } of c.rows) await this.insertRow(table, row);
+    for (const u of c.updates)
+      for (const row of this.tables.get(u.table) ?? [])
+        if (row.id === u.id) Object.assign(row, u.set);
+    for (const j of c.jobs) await (j.op === "put" ? this.putJob(j.job) : this.cancelJob(j.key));
+    return true;
+  }
+
+  async listRecords(table: string, page: { offset: number; limit: number }) {
+    return (this.tables.get(table) ?? [])
+      .map((row, i) => ({ id: String(i + 1), row: { ...row } }))
+      .slice(page.offset, page.offset + page.limit);
+  }
+
+  async getRecord(table: string, recordId: string) {
+    const row = (this.tables.get(table) ?? [])[Number(recordId) - 1];
+    return row ? { ...row } : null;
+  }
+
+  async findRows(table: string, id: string) {
+    return (await this.listRows(table)).filter((r) => r.id === id);
+  }
+
+  async ownerOf(key: string) {
+    return this.claims.get(key) ?? null;
+  }
+
+  async restoreJob(job: Job) {
+    if (!this.jobs.has(job.key)) this.jobs.set(job.key, { ...job });
+  }
+
+  async getConversation(chatId: string) {
+    const c = this.conversations.get(chatId);
+    return c ? structuredClone(c) : null;
+  }
+
+  async saveConversation(conv: Conversation, expectedRev: number | null) {
+    const current = this.conversations.get(conv.chatId);
+    if ((current?.rev ?? null) !== expectedRev) return false;
+    this.conversations.set(conv.chatId, structuredClone(conv));
+    return true;
+  }
+
+  async listRows(table: string) {
+    return (this.tables.get(table) ?? []).map((r) => ({ ...r }));
+  }
+
+  async claim(key: string, owner: string) {
+    const holder = this.claims.get(key);
+    if (holder === undefined) {
+      this.claims.set(key, owner);
+      return "claimed" as const;
+    }
+    return holder === owner ? ("mine" as const) : ("taken" as const);
+  }
+
+  async release(key: string, owner: string) {
+    if (this.claims.get(key) === owner) this.claims.delete(key);
+  }
+
+  async claimedKeys(prefix: string) {
+    return new Set([...this.claims.keys()].filter((k) => k.startsWith(prefix)));
+  }
+
+  async nextSeq(name: string) {
+    const n = (this.seqs.get(name) ?? 0) + 1;
+    this.seqs.set(name, n);
+    return n;
+  }
+
+  async putJob(job: Job) {
+    this.jobs.set(job.key, { ...job });
+  }
+
+  async cancelJob(key: string) {
+    this.jobs.delete(key);
+  }
+
+  async dueJobs(now: string, limit: number) {
+    return [...this.jobs.values()]
+      .filter((j) => j.at <= now)
+      .sort((a, b) => (a.at === b.at ? a.key.localeCompare(b.key) : a.at.localeCompare(b.at)))
+      .slice(0, limit)
+      .map((j) => ({ ...j }));
+  }
+
+  async takeJob(key: string, at: string) {
+    const j = this.jobs.get(key);
+    if (!j || j.at !== at) return false;
+    this.jobs.delete(key);
+    return true;
+  }
+
+  async insertRow(table: string, row: Row) {
+    const rows = this.tables.get(table) ?? [];
+    rows.push({ ...row });
+    this.tables.set(table, rows);
+  }
+}
+
+export class MemoryOutbox implements Outbox {
+  sent: OutMessage[] = [];
+  ownerNotes: string[] = [];
+
+  polls = 0;
+  async send(msg: OutMessage) {
+    this.sent.push(msg);
+    return msg.poll ? { pollId: `poll${++this.polls}` } : {};
+  }
+
+  /** Записки целиком; ownerNotes — только тексты. */
+  ownerMessages: OwnerNote[] = [];
+  async notifyOwner(note: OwnerNote) {
+    this.ownerMessages.push(note);
+    this.ownerNotes.push(note.text);
+  }
+
+  invites: Array<{ channel: string; name: string; expireAt?: string; link: string }> = [];
+  /** Для тестов: Telegram отказывает в ссылке (бот не админ канала). */
+  failInvites = false;
+
+  removed: Array<{ channel: string; userId: string }> = [];
+  failRemove = false;
+  async removeMember(channel: string, userId: string) {
+    if (this.failRemove) throw new Error("CHAT_ADMIN_REQUIRED");
+    this.removed.push({ channel, userId });
+  }
+
+  invoices: Invoice[] = [];
+  async sendInvoice(inv: Invoice) {
+    this.invoices.push(inv);
+  }
+
+  async createInvite(channel: string, opts: { name: string; expireAt?: string }) {
+    if (this.failInvites) throw new Error("CHAT_ADMIN_REQUIRED");
+    const link = `https://t.me/+inv${this.invites.length + 1}`;
+    this.invites.push({ channel, ...opts, link });
+    return link;
+  }
+}

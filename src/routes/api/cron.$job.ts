@@ -153,6 +153,8 @@ export const Route = createFileRoute("/api/cron/$job")({
                   overdueTickets: await jobs.runOverdueTickets(t),
                   // Студия 3D-печати: «заказ готов» из таблицы — одно сообщение клиенту.
                   print3dReady: await jobs.runPrint3dReady(t),
+                  // Конструктор «Свой бот»: напоминания и окончания доступа.
+                  builderJobs: await jobs.runBuilderJobs(t),
                 }),
                 "cart-reminder": jobs.runCartReminders,
                 // Раз в час: напоминание о дате получения, возвратные продажи, «похожие материалы», автоворонка,

@@ -24,6 +24,7 @@ const TWICE: Record<string, Evidence> = {
   unanswered: { test: ["src/core/chat/unanswered.test.ts"] },
   overdueTickets: { test: ["src/core/helpdesk/overdue.test.ts"] },
   print3dReady: { test: ["src/channels/telegram/print3d.test.ts"] },
+  builderJobs: { test: ["src/channels/telegram/builder/builder.test.ts"] },
   // cart-reminder
   cartReminder: { test: ["src/lib/cron-twice-marketing.test.ts"] },
   // fulfillment-reminder

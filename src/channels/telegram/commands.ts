@@ -46,6 +46,14 @@ const DESCRIPTIONS: Record<Locale, Record<BotCommand, string>> = {
   },
 };
 
+/** Бот из конструктора: команд магазина он не знает, ему нужна только «начать сначала». */
+const BUILDER_START: Record<Locale, string> = {
+  ru: "Начать сначала",
+  kk: "Басынан бастау",
+  en: "Start over",
+  uz: "Boshidan boshlash",
+};
+
 /**
  * Какие команды у этого бота: /invite — только с модулем «Рефералы»,
  * /language — только с модулем «Несколько языков»; /catalog, /cart, /orders —
@@ -65,6 +73,7 @@ export function botCommandList(
   locale: Locale,
   sells = true,
 ): Array<{ command: string; description: string }> {
+  if (tenant.settings.builder) return [{ command: "start", description: BUILDER_START[locale] }];
   return botCommandNames(tenant, sells).map((c) => ({
     command: c,
     description: DESCRIPTIONS[locale][c],
@@ -77,6 +86,7 @@ export function botCommandList(
  * появились или кончились товары).
  */
 export function botCommandsVersion(tenant: Tenant, sells = true): string {
+  if (tenant.settings.builder) return `1:builder:${tenant.settings.default_locale ?? "ru"}`;
   return `1:${botCommandNames(tenant, sells).join(",")}:${tenant.settings.default_locale ?? "ru"}`;
 }
 

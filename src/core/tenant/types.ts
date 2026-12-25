@@ -33,6 +33,11 @@ export type TenantSettings = {
     /** Отпечаток поставленного меню команд (channels/telegram/commands). */
     commands_v?: string;
   };
+  /**
+   * Бот из конструктора «Свой бот» (core/builder): какая версия описания отвечает
+   * клиентам. Нет — бот обычный, магазинный. Пока ставится только служебно, без экрана.
+   */
+  builder?: { live_version: number };
   zernio?: {
     /** Профиль Zernio клиента; аккаунты Instagram/WhatsApp внутри него. */
     profile_id?: string;
