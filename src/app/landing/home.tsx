@@ -25,6 +25,7 @@ import {
   DEMO_URL,
   PLAN_PRICES,
   PLATFORM_ORDERS,
+  SETUP_FEES,
   TRIAL_DAYS,
   formatTenge,
 } from "./config";
@@ -926,7 +927,10 @@ export function Compare({ t, locale, signup }: HomeProps) {
             />
             <p className="mt-5 font-display text-[32px] leading-tight">{t("compare.oneTitle")}</p>
             <p className="mt-3 text-[17px] leading-relaxed">
-              {t("compare.oneText", { price: formatTenge(PLAN_PRICES.basic) })}
+              {t("compare.oneText", {
+                price: formatTenge(PLAN_PRICES.basic),
+                setup: formatTenge(SETUP_FEES.basic),
+              })}
             </p>
             <div className="mt-auto pt-8">
               <SignupLink

@@ -123,7 +123,17 @@ test("регистрация открыта: форма на месте", async 
   const errors = await watch(page);
   await page.goto("/signup");
   await expect(page.getByRole("heading", { name: "Открыть магазин" })).toBeVisible();
-  await expect(page.locator('input[name="username"]')).toBeVisible();
+  const login = page.locator('input[name="username"]');
+  await expect(login).toBeVisible();
+  // Телефон ставит заглавную первую букву: логин сам становится строчным и проходит проверку.
+  await login.fill("MyShop");
+  await expect(login).toHaveValue("myshop");
+  await expect(login).toHaveJSProperty("validity.valid", true);
+  await expect(page.locator('input[name="contact"]')).toHaveAttribute("required", "");
+  // Товар не из списка: поле «Что именно продаёте» появляется, оператор поможет настроить.
+  await expect(page.locator('input[name="goodsNote"]')).toHaveCount(0);
+  await page.locator('select[name="vertical"]').selectOption("other");
+  await expect(page.locator('input[name="goodsNote"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -188,6 +198,7 @@ test("регистрация со страницы ниши: ниша выбра
   await page.locator('input[name="name"]').fill(name);
   await page.locator('input[name="username"]').fill(login);
   await page.locator('input[name="password"]').fill("e2e-password-123");
+  await page.locator('input[name="contact"]').fill("+7 700 000 00 00");
   // Защита от ботов не принимает форму быстрее 3 секунд (CHALLENGE_MIN_FILL_MS).
   await page.waitForTimeout(3_100);
   await page.getByRole("button", { name: "Создать магазин" }).click();

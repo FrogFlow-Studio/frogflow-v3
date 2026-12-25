@@ -43,6 +43,15 @@ describe("оператору о новой регистрации", () => {
     expect(sent[0]).toContain("Пробный период не включился");
   });
 
+  it("товар не из списка: просьба помочь с настройкой и что продаёт", async () => {
+    await notifySignup({
+      ...shop,
+      origin: { source: "site:google/ads", goods: "other", goodsNote: "ремонт телефонов" },
+    });
+    expect(sent[0]).toContain("Откуда: Google Реклама\n");
+    expect(sent[0]).toContain("Товар не из списка ниш (другое — «ремонт телефонов»)");
+  });
+
   it("сбой отправки регистрацию не роняет, повтора нет", async () => {
     let calls = 0;
     send = async () => {

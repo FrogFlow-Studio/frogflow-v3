@@ -11,7 +11,22 @@ import { isWebSource, webSource } from "@/core/storefront/web-source";
 export const SIGNUP_PAGES = ["cakes", "materials", "courses", "instagram", "kaspi"] as const;
 export type SignupPage = (typeof SIGNUP_PAGES)[number];
 
-export type SignupOrigin = { source?: string; page?: SignupPage };
+/**
+ * Товар, для которого своей ниши пока нет (одежда, «другое»). Кабинет
+ * заводится цифровой нишей без примеров товаров, а оператор по контакту
+ * помогает настроить магазин под товар продавца.
+ */
+export const SIGNUP_GOODS = ["clothing", "other"] as const;
+export type SignupGoods = (typeof SIGNUP_GOODS)[number];
+/** Пояснение продавца к «другому»: что именно продаёт. */
+export const GOODS_NOTE_MAX = 120;
+
+export type SignupOrigin = {
+  source?: string;
+  page?: SignupPage;
+  goods?: SignupGoods;
+  goodsNote?: string;
+};
 
 /** Ключ источника в браузере: у платформы нет slug, «__» в логине невозможен. */
 export const PLATFORM_SOURCE_SLUG = "__platform";
@@ -33,12 +48,38 @@ export function platformSource(params: URLSearchParams): string | null {
   return own ?? (GOOGLE_CLICK_PARAMS.some((k) => params.get(k)) ? GOOGLE_ADS_SOURCE : null);
 }
 
-export function signupOrigin(input: { source?: unknown; page?: unknown }): SignupOrigin | null {
+export function signupOrigin(input: {
+  source?: unknown;
+  page?: unknown;
+  goods?: unknown;
+  goodsNote?: unknown;
+}): SignupOrigin | null {
   const out: SignupOrigin = {};
   if (isWebSource(input.source)) out.source = input.source;
   if (typeof input.page === "string" && (SIGNUP_PAGES as readonly string[]).includes(input.page))
     out.page = input.page as SignupPage;
-  return out.source || out.page ? out : null;
+  if (isSignupGoods(input.goods)) {
+    out.goods = input.goods;
+    const note = typeof input.goodsNote === "string" ? input.goodsNote.trim() : "";
+    if (note) out.goodsNote = note.slice(0, GOODS_NOTE_MAX);
+  }
+  return out.source || out.page || out.goods ? out : null;
+}
+
+export function isSignupGoods(v: unknown): v is SignupGoods {
+  return typeof v === "string" && (SIGNUP_GOODS as readonly string[]).includes(v);
+}
+
+const GOODS_TITLES: Record<SignupGoods, string> = {
+  clothing: "одежда, обувь, текстиль",
+  other: "другое",
+};
+
+/** Для оператора: «товар не из списка: другое — «ремонт телефонов»». */
+export function signupGoodsLabel(o: SignupOrigin | null | undefined): string | null {
+  if (!o?.goods || !isSignupGoods(o.goods)) return null;
+  const note = o.goodsNote?.trim();
+  return `${GOODS_TITLES[o.goods]}${note ? ` — «${note}»` : ""}`;
 }
 
 const PAGE_TITLES: Record<SignupPage, string> = {
@@ -56,5 +97,7 @@ export function signupOriginLabel(o: SignupOrigin | null | undefined): string | 
   if (o.source === GOOGLE_ADS_SOURCE) parts.push("Google Реклама");
   else if (o.source && isWebSource(o.source)) parts.push(`метка ${o.source.slice("site:".length)}`);
   if (o.page && o.page in PAGE_TITLES) parts.push(`страница «${PAGE_TITLES[o.page]}»`);
+  const goods = signupGoodsLabel(o);
+  if (goods) parts.push(`товар не из списка: ${goods}`);
   return parts.length ? parts.join(" · ") : null;
 }

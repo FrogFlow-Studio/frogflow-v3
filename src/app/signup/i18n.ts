@@ -4,6 +4,7 @@ import { CHALLENGE_TOO_FAST, REFRESH } from "./challenge";
 import {
   SIGNUP_CLOSED,
   SIGNUP_UNAVAILABLE,
+  SIGNUP_CONTACT_RULE,
   SIGNUP_USERNAME_RULE,
   addressTakenText,
   idTakenText,
@@ -32,7 +33,14 @@ const ru = {
   "form.password": "Пароль",
   "form.passwordHint": "Не короче 8 символов.",
   "form.contact": "Как с вами связаться",
-  "form.contactHint": "Телефон или @username, необязательно.",
+  "form.contactHint":
+    "Телефон или @username в Telegram. Напишем, если понадобится помощь с запуском.",
+  "form.goodsClothing": "Одежда, обувь, текстиль",
+  "form.goodsOther": "Другое",
+  "form.goodsNote": "Что именно продаёте",
+  "form.goodsNotePlaceholder": "Например: косметика, запчасти, услуги",
+  "form.goodsHint":
+    "Кабинет создадим сразу, а мы напишем вам и поможем настроить магазин под ваш товар.",
   "form.submit": "Создать магазин",
   "form.busy": "Создаём магазин…",
   "form.haveShop": "Уже есть магазин?",
@@ -48,6 +56,7 @@ const ru = {
   "err.closed": SIGNUP_CLOSED,
   "err.unavailable": SIGNUP_UNAVAILABLE,
   "err.username": SIGNUP_USERNAME_RULE,
+  "err.contact": SIGNUP_CONTACT_RULE,
   "err.idTaken": idTakenText("{v}"),
   "err.loginTaken": loginTakenText("{v}"),
   "err.addressTaken": addressTakenText("{v}"),
@@ -71,7 +80,14 @@ const kk: Record<Key, string> = {
   "form.password": "Құпиясөз",
   "form.passwordHint": "Кемінде 8 таңба.",
   "form.contact": "Сізбен қалай байланысамыз",
-  "form.contactHint": "Телефон немесе @username, міндетті емес.",
+  "form.contactHint":
+    "Телефон немесе Telegram-дағы @username. Іске қосуға көмек керек болса, жазамыз.",
+  "form.goodsClothing": "Киім, аяқ киім, тоқыма",
+  "form.goodsOther": "Басқа",
+  "form.goodsNote": "Нақты не сатасыз",
+  "form.goodsNotePlaceholder": "Мысалы: косметика, қосалқы бөлшектер, қызметтер",
+  "form.goodsHint":
+    "Кабинетті бірден ашамыз, ал біз сізге жазып, дүкенді тауарыңызға қарай баптауға көмектесеміз.",
   "form.submit": "Дүкен жасау",
   "form.busy": "Дүкен жасалып жатыр…",
   "form.haveShop": "Дүкеніңіз бар ма?",
@@ -87,6 +103,7 @@ const kk: Record<Key, string> = {
   "err.closed": "Тіркелу жабық — операторға хабарласыңыз.",
   "err.unavailable": "Тіркелу уақытша қолжетімсіз. Кейінірек көріңіз.",
   "err.username": "Логин: латын әріптері, сандар, нүкте, дефис",
+  "err.contact": "Сізбен байланысу үшін телефонды немесе @username көрсетіңіз",
   "err.idTaken": "«{v}» идентификаторы бос емес.",
   "err.loginTaken": "«{v}» логині қолданылып жатыр.",
   "err.addressTaken": "«{v}» мекенжайы бос емес — басқа логин таңдаңыз.",
@@ -108,7 +125,14 @@ const en: Record<Key, string> = {
   "form.password": "Password",
   "form.passwordHint": "At least 8 characters.",
   "form.contact": "How to reach you",
-  "form.contactHint": "Phone or @username, optional.",
+  "form.contactHint":
+    "Phone or Telegram @username. We will write if you need help with the launch.",
+  "form.goodsClothing": "Clothing, shoes, textiles",
+  "form.goodsOther": "Other",
+  "form.goodsNote": "What exactly you sell",
+  "form.goodsNotePlaceholder": "For example: cosmetics, spare parts, services",
+  "form.goodsHint":
+    "We will create your account right away, then write to you and help set up the shop for your goods.",
   "form.submit": "Create shop",
   "form.busy": "Creating your shop…",
   "form.haveShop": "Already have a shop?",
@@ -125,6 +149,7 @@ const en: Record<Key, string> = {
   "err.closed": "Sign-up is closed — please contact the operator.",
   "err.unavailable": "Sign-up is temporarily unavailable. Please try again later.",
   "err.username": "Login: Latin letters, digits, dot, hyphen",
+  "err.contact": "Enter a phone number or @username so we can reach you",
   "err.idTaken": "The identifier “{v}” is already taken.",
   "err.loginTaken": "The login “{v}” is already in use.",
   "err.addressTaken": "The address “{v}” is already taken — choose another login.",
@@ -146,7 +171,14 @@ const uz: Record<Key, string> = {
   "form.password": "Parol",
   "form.passwordHint": "Kamida 8 ta belgi.",
   "form.contact": "Siz bilan qanday bog‘lanamiz",
-  "form.contactHint": "Telefon yoki @username, majburiy emas.",
+  "form.contactHint":
+    "Telefon yoki Telegram’dagi @username. Ishga tushirishda yordam kerak bo‘lsa, yozamiz.",
+  "form.goodsClothing": "Kiyim, poyabzal, to‘qimachilik",
+  "form.goodsOther": "Boshqa",
+  "form.goodsNote": "Aynan nima sotasiz",
+  "form.goodsNotePlaceholder": "Masalan: kosmetika, ehtiyot qismlar, xizmatlar",
+  "form.goodsHint":
+    "Kabinetni darhol ochamiz, so‘ng sizga yozib, do‘konni mahsulotingizga moslab sozlashda yordam beramiz.",
   "form.submit": "Do‘kon yaratish",
   "form.busy": "Do‘kon yaratilmoqda…",
   "form.haveShop": "Do‘koningiz bormi?",
@@ -162,6 +194,7 @@ const uz: Record<Key, string> = {
   "err.closed": "Ro‘yxatdan o‘tish yopiq — operatorga murojaat qiling.",
   "err.unavailable": "Ro‘yxatdan o‘tish vaqtincha mavjud emas. Keyinroq urinib ko‘ring.",
   "err.username": "Login: lotin harflari, raqamlar, nuqta, defis",
+  "err.contact": "Siz bilan bog‘lanishimiz uchun telefon yoki @username kiriting",
   "err.idTaken": "«{v}» identifikatori band.",
   "err.loginTaken": "«{v}» logini allaqachon ishlatilmoqda.",
   "err.addressTaken": "«{v}» manzili band — boshqa login tanlang.",
@@ -190,7 +223,10 @@ export function signupErrorText(locale: Locale, e: unknown): string {
     if (ru[k].includes("{v}")) {
       const m = new RegExp(`^${escape(ru[k]).replace("\\{v\\}", "(.+)")}$`).exec(message);
       if (m) return fill(SIGNUP_DICTS[locale][k], { v: m[1]! });
-    } else if (message === ru[k] || (k === "err.username" && message.includes(ru[k])))
+    } else if (
+      message === ru[k] ||
+      ((k === "err.username" || k === "err.contact") && message.includes(ru[k]))
+    )
       return SIGNUP_DICTS[locale][k];
   }
   return message;

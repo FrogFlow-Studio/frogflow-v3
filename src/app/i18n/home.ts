@@ -71,7 +71,7 @@ const ru = {
   "compare.one": "С {brand}",
   "compare.oneTitle": "Одна панель для всего",
   "compare.oneText":
-    "Покупатели, заказы и оплаты из всех каналов в одном месте. Одна подписка от {price} в месяц.",
+    "Покупатели, заказы и оплаты из всех каналов в одном месте. Подписка от {price} в месяц и разовое подключение от {setup}, бесплатное при оплате от 3 месяцев.",
   "faq.title": "Частые вопросы",
   "faq.countries.q": "Работает ли в Кыргызстане и Узбекистане?",
   "faq.countries.a":
@@ -203,7 +203,7 @@ const kk: Dict = {
   "compare.one": "{brand}-пен",
   "compare.oneTitle": "Бәріне бір панель",
   "compare.oneText":
-    "Барлық арналардан сатып алушылар, тапсырыстар мен төлемдер бір жерде. Айына {price} бастап бір жазылым.",
+    "Барлық арналардан сатып алушылар, тапсырыстар мен төлемдер бір жерде. Айына {price} бастап жазылым және {setup} бастап бір реттік қосылу, 3 айдан бастап төлегенде тегін.",
   "faq.title": "Жиі қойылатын сұрақтар",
   "faq.countries.q": "Қырғызстан мен Өзбекстанда жұмыс істей ме?",
   "faq.countries.a":
@@ -330,7 +330,7 @@ const en: Dict = {
   "compare.one": "With {brand}",
   "compare.oneTitle": "One panel for everything",
   "compare.oneText":
-    "Customers, orders and payments from every channel in one place. One subscription from {price} a month.",
+    "Customers, orders and payments from every channel in one place. A subscription from {price} a month and a one-time setup from {setup}, free when you pay for 3 months or more.",
   "faq.title": "Frequently asked questions",
   "faq.countries.q": "Does it work in Kyrgyzstan and Uzbekistan?",
   "faq.countries.a":
@@ -459,7 +459,7 @@ const uz: Dict = {
   "compare.one": "{brand} bilan",
   "compare.oneTitle": "Hammasi uchun bitta panel",
   "compare.oneText":
-    "Barcha kanallardan xaridorlar, buyurtmalar va to‘lovlar bir joyda. Oyiga {price} dan bitta obuna.",
+    "Barcha kanallardan xaridorlar, buyurtmalar va to‘lovlar bir joyda. Oyiga {price} dan obuna va {setup} dan bir martalik ulanish, 3 oydan to‘laganda bepul.",
   "faq.title": "Ko‘p beriladigan savollar",
   "faq.countries.q": "Qirg‘iziston va O‘zbekistonda ishlaydimi?",
   "faq.countries.a":

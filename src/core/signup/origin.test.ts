@@ -22,4 +22,19 @@ describe("откуда пришёл продавец", () => {
     // Руками испорченная запись в settings не показывается.
     expect(signupOriginLabel({ source: "p_x" } as never)).toBeNull();
   });
+
+  it("товар не из списка: только известный вид, пояснение обрезано и без пробелов", () => {
+    expect(signupOrigin({ goods: "clothing" })).toEqual({ goods: "clothing" });
+    expect(signupOrigin({ goods: "other", goodsNote: "  ремонт  " })).toEqual({
+      goods: "other",
+      goodsNote: "ремонт",
+    });
+    expect(signupOrigin({ goods: "weapons", goodsNote: "x" })).toBeNull();
+    expect(signupOrigin({ goods: "other", goodsNote: "a".repeat(500) })?.goodsNote).toHaveLength(
+      120,
+    );
+    expect(
+      signupOriginLabel({ source: "site:google/ads", goods: "other", goodsNote: "ремонт" }),
+    ).toBe("Google Реклама · товар не из списка: другое — «ремонт»");
+  });
 });

@@ -1,14 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { SIGNUP_CLOSED, SIGNUP_USERNAME_RULE } from "./refusals";
+import { SIGNUP_CLOSED, SIGNUP_CONTACT_RULE, SIGNUP_USERNAME_RULE } from "./refusals";
 import { VERTICAL_KEYS } from "@/core/verticals/registry";
+import { GOODS_NOTE_MAX, SIGNUP_GOODS } from "@/core/signup/origin";
 
 const input = z.object({
   name: z.string().min(2).max(120),
   username: z.string().regex(/^[a-z0-9][a-z0-9_.-]{2,39}$/, SIGNUP_USERNAME_RULE),
   password: z.string().min(8).max(200),
   vertical: z.enum(VERTICAL_KEYS as [string, ...string[]]),
-  contact: z.string().max(200).optional(),
+  /** Без контакта не связаться с тем, кто бросил настройку (24.12.2026, реклама Google). */
+  contact: z.string().trim().min(5, SIGNUP_CONTACT_RULE).max(200),
+  /** Товар не из списка ниш (core/signup/origin): кабинет без примеров, оператор поможет. */
+  goods: z.enum(SIGNUP_GOODS).optional(),
+  goodsNote: z.string().max(GOODS_NOTE_MAX).optional(),
   /** Приманка для ботов: поле скрыто, человек его не заполняет. */
   website: z.string().max(0).optional(),
   /** Задача со страницы и её решение браузером — см. challenge.ts. */
@@ -60,9 +65,19 @@ export const signupFn = createServerFn({ method: "POST" })
     if (claimed) throw new Error(claimed);
     const username = data.username.toLowerCase();
     const { signupChoice } = await import("./builder-choice");
-    const choice = signupChoice(data.vertical, Boolean(data.builder), env().BUILDER_SIGNUP === "1");
+    const choice = signupChoice(
+      data.vertical,
+      Boolean(data.builder),
+      env().BUILDER_SIGNUP === "1",
+      data.goods,
+    );
     const { signupOrigin } = await import("@/core/signup/origin");
-    const origin = signupOrigin({ source: data.source, page: data.page });
+    const origin = signupOrigin({
+      source: data.source,
+      page: data.page,
+      goods: choice.goods,
+      goodsNote: data.goodsNote,
+    });
     const id = await createClient({
       name: data.name.trim(),
       ownerId: username,
@@ -126,7 +141,8 @@ export const signupFn = createServerFn({ method: "POST" })
     // Магазин не пустой: 2–3 категории и скрытые примеры товаров ниши. Сбой
     // набора не ломает регистрацию — «Добавить примеры» остаётся на «Обзоре».
     try {
-      if (!choice.builder) {
+      // Товар не из списка: примеры учебных материалов ему не подходят.
+      if (!choice.builder && !choice.goods) {
         const { applyNicheTemplate } = await import("@/core/templates/apply.server");
         await applyNicheTemplate(tenantContext(await requireTenant({ by: "id", value: id })));
       }

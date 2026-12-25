@@ -125,7 +125,13 @@ export type TenantSettings = {
     reward?: { at: string; by: string; payment_id: string | null };
   };
   /** Откуда пришёл продавец, зарегистрировавшийся сам (core/signup/origin). */
-  signup?: { source?: string; page?: "cakes" | "materials" | "courses" | "instagram" | "kaspi" };
+  signup?: {
+    source?: string;
+    page?: "cakes" | "materials" | "courses" | "instagram" | "kaspi";
+    /** Товар не из списка ниш: кабинет без примеров, оператор помогает настроить. */
+    goods?: "clothing" | "other";
+    goodsNote?: string;
+  };
   /**
    * Свой дневной предел ИИ-консультанта (core/consultant/budget). Нет или
    * null — общий предел платформы. Меняет оператор в карточке клиента.

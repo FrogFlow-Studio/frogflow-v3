@@ -1,6 +1,6 @@
 import { sendOperatorAlert } from "@/app/operator/health-alerts.server";
 import { env } from "@/config/env";
-import { signupOriginLabel, type SignupOrigin } from "@/core/signup/origin";
+import { signupGoodsLabel, signupOriginLabel, type SignupOrigin } from "@/core/signup/origin";
 import { verticalDef, type VerticalKey } from "@/core/verticals/registry";
 
 /** Сколько продавец ждёт отправку: дальше форма отвечает, что бы ни делал Telegram. */
@@ -23,8 +23,14 @@ export function signupNoticeHtml(n: SignupNotice, appUrl: string): string {
     `🆕 <b>Новая регистрация</b>: «${esc(n.name)}»`,
     `Ниша: ${esc(verticalDef(n.vertical).title)}`,
     `Контакт: ${esc(n.contact?.trim() || "не указан")}`,
-    `Откуда: ${esc(signupOriginLabel(n.origin) ?? "неизвестно")}`,
+    // Товар не из списка — отдельной строкой ниже, не в «Откуда».
+    `Откуда: ${esc(signupOriginLabel(n.origin && { source: n.origin.source, page: n.origin.page }) ?? "неизвестно")}`,
   ];
+  const goods = signupGoodsLabel(n.origin);
+  if (goods)
+    lines.push(
+      `⚠️ Товар не из списка ниш (${esc(goods)}): напишите продавцу и помогите настроить магазин.`,
+    );
   if (!n.trial) lines.push("⚠️ Пробный период не включился, включите его в карточке.");
   return `${lines.join("\n")}\n\n${esc(`${appUrl.replace(/\/$/, "")}/operator/clients/${n.botId}`)}`;
 }
