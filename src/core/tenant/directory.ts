@@ -117,6 +117,7 @@ export function settingsFromJson(json: unknown): TenantSettings {
     },
     builder: parseBuilder(obj(s.builder)),
     builder_on: s.builder_on === true,
+    builder_only: s.builder_only === true,
     zernio: {
       profile_id: str(zr.profile_id),
       account_ids: strList(zr.account_ids),

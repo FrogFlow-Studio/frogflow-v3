@@ -20,6 +20,8 @@ export type NavItem = {
   badge?: { value: number; tone: "accent" | "warn" | "danger" };
   /** Подсвечивать только на точном совпадении пути. */
   exact?: boolean;
+  /** Вкладка страницы в адресе (`?tab=data`): «Данные бота» — вкладка страницы «Свой бот». */
+  tab?: string;
 };
 
 export type NavGroup = { id: string; label: AdminKey; items: NavItem[] };
@@ -57,6 +59,11 @@ export type NavShop = {
   undelivered: number;
   /** Раздел «Свой бот» открыт магазину (settings.builder_on). */
   builder?: boolean;
+  /**
+   * Заведён регистрацией «Свой бот» (settings.builder_only): товаров и заказов нет, меню —
+   * рабочее место конструктора. Страницы магазина по прямой ссылке открываются.
+   */
+  builderOnly?: boolean;
 };
 
 export type AdminNav = {
@@ -88,6 +95,12 @@ const PHYSICAL = new Set(["confectionery", "flowers"]);
 export function consultantWorkspace(shop: { sells?: boolean; pricelist?: unknown }): boolean {
   return shop.sells === false && Boolean(shop.pricelist);
 }
+
+/** Рабочее место своего бота: магазин заведён регистрацией «Свой бот». */
+export const builderWorkspace = (shop: { builder?: boolean; builderOnly?: boolean }): boolean =>
+  Boolean(shop.builder && shop.builderOnly);
+
+export const BUILDER_PAGE = "/admin/builder";
 
 /** Страницы рабочего места консультанта под «Обзором», по порядку. */
 export const WORKSPACE_PAGES = [
@@ -155,6 +168,8 @@ function buildNav(shop: NavShop): AdminNav {
       pinned: items.map((i) => i.to),
     };
   }
+
+  if (builderWorkspace(shop) && shop.role !== "accountant") return builderNav(shop, overview);
 
   if (shop.role === "accountant") {
     // Бухгалтеру — обзор, заказы, аналитика, прибыль, журнал склада и оплата тарифа.
@@ -414,3 +429,72 @@ export function adminPageAvailable(shop: NavShop, pathname: string): boolean {
     nav.groups.some((g) => g.items.some((i) => i.to === path))
   );
 }
+
+/**
+ * Меню своего бота (Яков 25.12): сверху «Свой бот» и его данные, ниже настройки, помощь и
+ * поддержка. Заказов, товаров, рассылок и аналитики магазина нет: бот конструктора с ними не
+ * работает (его гости — в builder.conversations, переписка с оператором — уведомлением в Telegram).
+ */
+function builderNav(shop: NavShop, overview: NavItem): AdminNav {
+  const role = shop.role as AdminRole;
+  const owner = shop.role === "owner";
+  const admin = roleAllows(role, "admin");
+  const manager = roleAllows(role, "manager");
+  const bot: NavItem | false = manager && { to: BUILDER_PAGE, label: "builder.nav" };
+  const data: NavItem | false = manager && {
+    to: BUILDER_PAGE,
+    label: "builder.nav.data",
+    tab: "data",
+  };
+  const settingsPage: NavItem | false = admin && {
+    to: "/admin/settings",
+    label: "nav.groupSettings",
+  };
+  const support: NavItem = {
+    to: "/admin/support",
+    label: "support.nav",
+    badge:
+      (shop.supportUnread ?? 0) > 0 ? { value: shop.supportUnread!, tone: "accent" } : undefined,
+  };
+  const all: NavGroup[] = [
+    { id: "builder", label: "builder.nav", items: compact<NavItem>([bot, data]) },
+    {
+      id: "settings",
+      label: "nav.groupSettings",
+      items: compact<NavItem>([
+        settingsPage,
+        owner && { to: "/admin/billing", label: "billing.nav" },
+        owner && { to: "/admin/ai-balance", label: "nav.aiBalance" },
+        { to: "/admin/community", label: "nav.community" },
+        admin && { to: "/admin/log", label: "audit.nav" },
+        support,
+        {
+          to: "/admin/news",
+          label: "news.nav",
+          badge:
+            (shop.newsUnread ?? 0) > 0 ? { value: shop.newsUnread!, tone: "accent" } : undefined,
+        },
+      ]),
+    },
+    {
+      id: "help",
+      label: "help.nav",
+      items: [
+        { to: "/admin/help/start", label: "help.start" },
+        { to: "/admin/help/guide", label: "help.guide" },
+        { to: "/admin/help/trouble", label: "help.trouble" },
+      ],
+    },
+  ];
+  const groups = all.filter((g) => g.items.length > 0);
+  const pinned = groups[0]?.id === "builder" ? groups[0].items : [];
+  return {
+    overview,
+    groups,
+    primary: compact<NavItem>([overview, bot, data, settingsPage || support]).slice(0, 4),
+    pinned: pinned.map(navKey),
+  };
+}
+
+/** Ключ пункта меню: путь и вкладка («Свой бот» и «Данные бота» — одна страница). */
+export const navKey = (i: NavItem): string => (i.tab ? `${i.to}?tab=${i.tab}` : i.to);

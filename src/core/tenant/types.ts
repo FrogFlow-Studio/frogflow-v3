@@ -43,6 +43,11 @@ export type TenantSettings = {
    * (при BUILDER_SIGNUP=1).
    */
   builder_on?: boolean;
+  /**
+   * Магазин заведён регистрацией «Свой бот»: товаров и заказов у него нет, в панели — рабочее
+   * место конструктора (core: app/admin/nav-model). Без builder_on ничего не значит.
+   */
+  builder_only?: boolean;
   zernio?: {
     /** Профиль Zernio клиента; аккаунты Instagram/WhatsApp внутри него. */
     profile_id?: string;
