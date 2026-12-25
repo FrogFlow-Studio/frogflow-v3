@@ -237,7 +237,7 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
             className="ev-rise mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap"
           >
             <SignupLink locale={locale} signup={signup} className="btn-primary px-7 py-4 text-base">
-              {signup ? t("hero.ctaSignup", { days: TRIAL_DAYS }) : t("hero.ctaLogin")}
+              {signup ? t("hero.ctaCreate") : t("hero.ctaLogin")}
               <Arrow />
             </SignupLink>
             {DEMO_URL && (
@@ -255,13 +255,30 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
             style={delay(420)}
             className="ev-rise mt-6 grid gap-2 text-sm text-muted sm:flex sm:flex-wrap sm:gap-x-6"
           >
-            {(["hero.r1", "hero.r2", "hero.r3"] as const).map((k) => (
+            {/* С рекламы ищут «как создать бота»: три шага до работающего бота (12.2026). */}
+            {(["hero.r1", "hero.r2", "hero.r3"] as const).map((k, i) => (
               <li key={k} className="flex items-center gap-2">
-                <Check />
+                <span
+                  aria-hidden
+                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[10px] font-bold text-[var(--ink)]"
+                >
+                  {i + 1}
+                </span>
                 {t(k)}
               </li>
             ))}
           </ul>
+          {CONTACTS.whatsapp && (
+            <a
+              href={`https://wa.me/${CONTACTS.whatsapp}?text=${encodeURIComponent(t("hero.turnkeyText"))}`}
+              target="_blank"
+              rel="noreferrer"
+              style={delay(480)}
+              className="ev-rise mt-4 inline-block text-sm font-medium underline decoration-[var(--lime)] decoration-2 underline-offset-4 hover:text-fg"
+            >
+              {t("hero.turnkey")} →
+            </a>
+          )}
         </div>
         <HeroVisual t={t} />
       </div>

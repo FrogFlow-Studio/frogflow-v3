@@ -46,7 +46,7 @@ test("главная FrogFlow: бренд, превью ссылки, клиен
     "FrogFlow",
   );
   expect((await page.request.get("/og-frogflow.png")).status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("продаёт сам");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("без кода");
   await expect(page.getByText("Уже продают с FrogFlow")).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/enveriq/i);
   if (info.project.name === "phone") {
@@ -60,7 +60,7 @@ test("главная FrogFlow: бренд, превью ссылки, клиен
   }
   await page.getByRole("link", { name: "KZ", exact: true }).click();
   await expect(page).toHaveURL(/\?lang=kk$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("өзі сатады");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("кодсыз");
   expect(errors).toEqual([]);
 });
 
