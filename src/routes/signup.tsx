@@ -10,6 +10,8 @@ import { VERTICAL_KEYS, VERTICALS, type VerticalKey } from "@/core/verticals/reg
 
 /** Что продавец может выбрать сам: консультант подключается через оператора. */
 const SIGNUP_VERTICALS = VERTICAL_KEYS.filter((k) => !k.startsWith("consultant"));
+/** Пункт «Свой бот» в выборе ниши: виден, пока открыт BUILDER_SIGNUP. */
+const BUILDER_CHOICE = "builder";
 import { ErrorBox, Field, ThemeToggle, useAction } from "@/app/ui";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 import { signupErrorText, signupT, signupVerticalTitle } from "@/app/signup/i18n";
@@ -45,7 +47,7 @@ export const Route = createFileRoute("/signup")({
 });
 
 function SignupPage() {
-  const { enabled, challenge } = Route.useLoaderData();
+  const { enabled, challenge, builder } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const locale: Locale = search.lang ?? "ru";
@@ -63,12 +65,14 @@ function SignupPage() {
   } = useAction(async (f: FormData) => {
     // Задача против ботов решается в браузере за секунду-две, пока кнопка «занята».
     const answer = await solveChallenge(challenge);
-    await signupFn({
+    const own = String(f.get("vertical")) === BUILDER_CHOICE;
+    const done = await signupFn({
       data: {
         name: String(f.get("name")),
         username: String(f.get("username")).trim().toLowerCase(),
         password: String(f.get("password")),
-        vertical: String(f.get("vertical")),
+        vertical: own ? "digital" : String(f.get("vertical")),
+        ...(own ? { builder: true } : {}),
         contact: String(f.get("contact") || "") || undefined,
         website: String(f.get("website") || ""),
         challenge,
@@ -81,7 +85,7 @@ function SignupPage() {
     });
     // Только после успешного ответа: при ошибке signupFn бросает, и сюда не доходим.
     await reportSignupConversion();
-    await navigate({ to: "/admin" });
+    await navigate({ to: done.builder ? "/admin/builder" : "/admin" });
   });
   const error = rawError ? new Error(signupErrorText(locale, rawError)) : null;
   if (!enabled) {
@@ -127,6 +131,7 @@ function SignupPage() {
                   {signupVerticalTitle(locale, k, VERTICALS[k].title)}
                 </option>
               ))}
+              {builder && <option value={BUILDER_CHOICE}>{t("form.builder")}</option>}
             </select>
           </Field>
           <Field label={t("form.username")} hint={t("form.usernameHint")}>

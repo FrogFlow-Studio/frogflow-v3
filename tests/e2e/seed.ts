@@ -77,6 +77,7 @@ import { seedBoviWorkspace } from "./seed/bovi-workspace.ts";
 import { seedBoviLeftovers } from "./seed/bovi-leftovers.ts";
 import { seedKbImport } from "./seed/kb-import.ts";
 import { seedMiniappPhoto } from "./seed/miniapp-photo.ts";
+import { seedBuilder } from "./seed/builder.ts";
 
 export function seedDb(): StubDb {
   const db = stubDb();
@@ -152,6 +153,7 @@ export function seedDb(): StubDb {
   seedKbImport(db, now);
   seedMiniappPhoto(db, now);
   seedKdProducts(db, now);
+  seedBuilder(db, now);
   seedMarketApprove(db, now);
   seedCustomersBlock(db, now);
   return db;
