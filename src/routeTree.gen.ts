@@ -103,6 +103,7 @@ import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
 import { Route as AppBotBookRouteImport } from './routes/app.$bot.book'
 import { Route as AppBotSeatsRouteImport } from './routes/app.$bot.seats'
+import { Route as AppBotStoreRouteImport } from './routes/app.$bot.store'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
 import { Route as OperatorAuthedAssistantRouteImport } from './routes/operator._authed.assistant'
 import { Route as OperatorAuthedBroadcastRouteImport } from './routes/operator._authed.broadcast'
@@ -641,6 +642,11 @@ const AppBotSeatsRoute = AppBotSeatsRouteImport.update({
   path: '/app/$bot/seats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBotStoreRoute = AppBotStoreRouteImport.update({
+  id: '/app/$bot/store',
+  path: '/app/$bot/store',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OperatorAuthedIndexRoute = OperatorAuthedIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1091,6 +1097,7 @@ export interface FileRoutesByFullPath {
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
+  '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/bulk': typeof OperatorAuthedBulkRoute
@@ -1251,6 +1258,7 @@ export interface FileRoutesByTo {
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
+  '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/bulk': typeof OperatorAuthedBulkRoute
@@ -1414,6 +1422,7 @@ export interface FileRoutesById {
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
+  '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/_authed/broadcast': typeof OperatorAuthedBroadcastRoute
   '/operator/_authed/bulk': typeof OperatorAuthedBulkRoute
@@ -1578,6 +1587,7 @@ export interface FileRouteTypes {
     | '/api/zernio/webhook'
     | '/app/$bot/book'
     | '/app/$bot/seats'
+    | '/app/$bot/store'
     | '/operator/assistant'
     | '/operator/broadcast'
     | '/operator/bulk'
@@ -1738,6 +1748,7 @@ export interface FileRouteTypes {
     | '/api/zernio/webhook'
     | '/app/$bot/book'
     | '/app/$bot/seats'
+    | '/app/$bot/store'
     | '/operator/assistant'
     | '/operator/broadcast'
     | '/operator/bulk'
@@ -1900,6 +1911,7 @@ export interface FileRouteTypes {
     | '/api/zernio/webhook'
     | '/app/$bot/book'
     | '/app/$bot/seats'
+    | '/app/$bot/store'
     | '/operator/_authed/assistant'
     | '/operator/_authed/broadcast'
     | '/operator/_authed/bulk'
@@ -2007,6 +2019,7 @@ export interface RootRouteChildren {
   ApiZernioWebhookRoute: typeof ApiZernioWebhookRoute
   AppBotBookRoute: typeof AppBotBookRoute
   AppBotSeatsRoute: typeof AppBotSeatsRoute
+  AppBotStoreRoute: typeof AppBotStoreRoute
   SSlugManifestDotwebmanifestRoute: typeof SSlugManifestDotwebmanifestRoute
   SSlugOfflineRoute: typeof SSlugOfflineRoute
   SSlugSitemapDotxmlRoute: typeof SSlugSitemapDotxmlRoute
@@ -2679,6 +2692,13 @@ declare module '@tanstack/react-router' {
       path: '/app/$bot/seats'
       fullPath: '/app/$bot/seats'
       preLoaderRoute: typeof AppBotSeatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/store': {
+      id: '/app/$bot/store'
+      path: '/app/$bot/store'
+      fullPath: '/app/$bot/store'
+      preLoaderRoute: typeof AppBotStoreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operator/_authed/': {
@@ -3499,6 +3519,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiZernioWebhookRoute: ApiZernioWebhookRoute,
   AppBotBookRoute: AppBotBookRoute,
   AppBotSeatsRoute: AppBotSeatsRoute,
+  AppBotStoreRoute: AppBotStoreRoute,
   SSlugManifestDotwebmanifestRoute: SSlugManifestDotwebmanifestRoute,
   SSlugOfflineRoute: SSlugOfflineRoute,
   SSlugSitemapDotxmlRoute: SSlugSitemapDotxmlRoute,

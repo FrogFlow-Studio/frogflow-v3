@@ -124,3 +124,81 @@ describe("блок магазина shop.cart", () => {
     ]);
   });
 });
+
+function storefrontSpec(): BotSpec {
+  const s = spec();
+  s.steps.shop = { ...s.steps.shop, params: { storefront: true } } as BotSpec["steps"][string];
+  return s;
+}
+const pick = (items: Array<{ i: string; qty: number }>) => ({
+  kind: "web_app" as const,
+  data: JSON.stringify({ items }),
+});
+
+describe("витрина shop.cart внутри чата", () => {
+  it("бот открывает витрину, корзина приходит из неё, оформление в чате", async () => {
+    const chat = simChat(storefrontSpec());
+    const open = await chat.command("start");
+    expect(open.at(-1)?.request).toMatchObject({
+      kind: "web_app",
+      text: "🛍 Открыть витрину",
+      url: "https://app.test/app/sim/store?lang=ru",
+    });
+    const cart = await chat.event(
+      pick([
+        { i: "1", qty: 2 },
+        { i: "2", qty: 1 },
+      ]),
+    );
+    expect(cart.at(-1)?.text).toBe(
+      "Капучино × 2 = 3 000 ₸\nКруассан × 1 = 1 200 ₸\nИтого: 4 200 ₸",
+    );
+    const done = await chat.press("Оформить заказ");
+    expect(done.map((m) => m.text)).toEqual(["Заказ №1 принят, сумма 4200 ₸."]);
+  });
+
+  it("цену и название берёт из таблицы, товар без цены и подделку не пропускает", async () => {
+    const chat = simChat(storefrontSpec());
+    await chat.command("start");
+    const cart = await chat.event(
+      pick([
+        { i: "1", qty: 1 },
+        { i: "3", qty: 5 },
+      ]),
+    );
+    expect(cart.at(-1)?.text).toBe("Капучино × 1 = 1 500 ₸\nИтого: 1 500 ₸");
+    for (const bad of [
+      JSON.stringify({ items: [{ i: "1", qty: 500 }] }),
+      JSON.stringify({ items: [{ i: "x; drop", qty: 1 }] }),
+      JSON.stringify({
+        items: [
+          { i: "1", qty: 1 },
+          { i: "1", qty: 1 },
+        ],
+      }),
+      "{oops",
+    ]) {
+      const again = await chat.event({ kind: "web_app", data: bad });
+      expect(again.some((m) => m.request?.kind === "web_app")).toBe(true);
+    }
+    expect(await chat.store.listRows("orders")).toEqual([]);
+  });
+});
+
+describe("витрина в пробном телефоне", () => {
+  it("телефон показывает товары и принимает корзину", async () => {
+    const { phoneSession } = await import("@/core/builder/sim/phone");
+    const phone = phoneSession(storefrontSpec(), { lang: "ru" });
+    await phone.start();
+    expect(phone.waits()).toBe("store");
+    expect(await phone.store()).toEqual([
+      { id: "1", name: "Капучино", price: 1500 },
+      { id: "2", name: "Круассан", price: 1200 },
+    ]);
+    const lines = await phone.pickItems([{ i: "2", qty: 2 }]);
+    expect(lines.at(-1)).toMatchObject({
+      from: "bot",
+      msg: { text: "Круассан × 2 = 2 400 ₸\nИтого: 2 400 ₸" },
+    });
+  });
+});

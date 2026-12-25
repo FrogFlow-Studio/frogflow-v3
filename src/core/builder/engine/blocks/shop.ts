@@ -10,6 +10,9 @@ import type { Block, BlockContext, Inbound, OutButton, Row } from "../types";
  *   ordersTable  куда записать заказ (по умолчанию "orders")
  *   currency     "KZT" | "KGS" | "UZS" | "RUB" | "USD", по умолчанию "KZT"
  *   saveAs       переменная заказа, по умолчанию "order"
+ *   storefront   true — витрина открывается приложением внутри чата: гость собирает корзину там,
+ *                а оформляет в чате, как обычно. Без адреса приложения остаются кнопки.
+ *   button       {ru,...} подпись кнопки, которая открывает витрину
  *
  * Результат: переменная order = { number, items, total, currency, status: "new" } и строка в ordersTable.
  * Цены при оформлении берутся из таблицы заново: изменившаяся цена или снятый товар не пройдут по старой.
@@ -68,6 +71,20 @@ const T = {
     en: "Prices or availability changed, please check your cart.",
     ky: "Баа же бар товар өзгөрдү, себетти текшериңиз.",
   },
+  storefront: {
+    ru: "Откройте витрину, выберите товары и вернитесь сюда, чтобы оформить заказ.",
+    kk: "Витринаны ашып, тауарларды таңдаңыз да, тапсырыс беру үшін осында оралыңыз.",
+    uz: "Vitrinani oching, mahsulotlarni tanlang va buyurtma berish uchun bu yerga qayting.",
+    en: "Open the storefront, pick your items and come back here to check out.",
+    ky: "Витринаны ачып, товарларды тандап, буйрутма берүү үчүн бул жерге кайтыңыз.",
+  },
+  openStore: {
+    ru: "🛍 Открыть витрину",
+    kk: "🛍 Витринаны ашу",
+    uz: "🛍 Vitrinani ochish",
+    en: "🛍 Open the storefront",
+    ky: "🛍 Витринаны ачуу",
+  },
   useButtons: {
     ru: "Пожалуйста, выберите вариант кнопкой.",
     kk: "Батырма арқылы таңдаңыз.",
@@ -85,6 +102,7 @@ function params(ctx: BlockContext) {
     ordersTable: str(p.ordersTable, "orders"),
     currency: str(p.currency, "KZT"),
     saveAs: str(p.saveAs, "order"),
+    storefront: p.storefront === true && Boolean(ctx.appBase),
   };
 }
 
@@ -126,6 +144,7 @@ async function showCatalog(
   prefix?: string,
   offset = 0,
 ) {
+  if (p.storefront) return askStorefront(ctx, prefix);
   const found = await ctx.store.listRecords(p.table, { offset, limit: PAGE + 1 });
   const more = found.length > PAGE;
   const items = found
@@ -146,6 +165,56 @@ async function showCatalog(
     ...(n ? [{ text: `${ctx.t(T.cart)} (${n})`, data: ctx.callback("c") }] : []),
   ]);
   return "wait" as const;
+}
+
+type Text = Partial<Record<string, string>>;
+const isText = (v: unknown): v is Text =>
+  typeof v === "object" && v !== null && Object.values(v).every((x) => typeof x === "string");
+
+function askStorefront(ctx: BlockContext, prefix?: string) {
+  const n = count(readCart(ctx));
+  ctx.effects.messages.push({
+    chatId: ctx.conv.chatId,
+    text: (prefix ? prefix + "\n" : "") + ctx.t(T.storefront),
+    request: {
+      kind: "web_app",
+      text: ctx.t(isText(ctx.params.button) ? ctx.params.button : T.openStore),
+      url: `${ctx.appBase}/store?lang=${encodeURIComponent(ctx.conv.lang)}`,
+    },
+  });
+  // Корзина уже есть: оформить её можно и не открывая витрину снова.
+  if (n)
+    ctx.effects.messages.push({
+      chatId: ctx.conv.chatId,
+      text: `${ctx.t(T.cart)} (${n})`,
+      buttons: [{ text: ctx.t(T.cart), data: ctx.callback("c") }],
+    });
+  return "wait" as const;
+}
+
+/** Предел корзины из витрины: ответ приложения в Telegram не длиннее 4 КБ. */
+const MAX_LINES = 50;
+
+/** Корзина из витрины: {"items":[{"i":"12","qty":2}]}. Цены и названия берутся из таблицы. */
+async function cartFromStorefront(ctx: BlockContext, p: ReturnType<typeof params>, data: string) {
+  let raw: unknown;
+  try {
+    raw = (JSON.parse(data) as { items?: unknown }).items;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(raw) || !raw.length || raw.length > MAX_LINES) return null;
+  const items: Item[] = [];
+  for (const x of raw as Array<{ i?: unknown; qty?: unknown }>) {
+    const i = typeof x?.i === "string" && /^\d{1,15}$/.test(x.i) ? x.i : null;
+    const qty = typeof x?.qty === "number" && Number.isInteger(x.qty) ? x.qty : 0;
+    if (!i || qty < 1 || qty > 99 || items.some((it) => it.i === i)) return null;
+    const row = await ctx.store.getRecord(p.table, i);
+    const price = row ? priceOf(row) : null;
+    if (!row || price === null || !row.name) continue;
+    items.push({ i, name: String(row.name), price, qty });
+  }
+  return items;
 }
 
 async function showProduct(ctx: BlockContext, p: ReturnType<typeof params>, i: string) {
@@ -228,6 +297,12 @@ export const shopCart: Block = {
   async run(ctx: BlockContext, input?: Inbound) {
     const p = params(ctx);
     if (!input) return showCatalog(ctx, p);
+    if (input.kind === "web_app" && p.storefront) {
+      const items = await cartFromStorefront(ctx, p, input.data);
+      if (!items) return askStorefront(ctx, ctx.t(T.useButtons));
+      writeCart(ctx, items);
+      return showCart(ctx, p);
+    }
     if (input.kind !== "callback") {
       say(ctx, ctx.t(T.useButtons));
       return "wait";

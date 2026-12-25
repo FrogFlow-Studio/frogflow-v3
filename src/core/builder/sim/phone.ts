@@ -25,6 +25,7 @@ export type PhoneWaits =
   | "poll"
   | "seats"
   | "calendar"
+  | "store"
   | null;
 
 /** Схема мест, открытая в пробе: что можно выбрать. */
@@ -69,6 +70,8 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
     if (step?.type === "block" && step.block === "seats.pick") return "seats";
     if (step?.type === "block" && step.block === "booking.slots" && step.params?.calendar === true)
       return "calendar";
+    if (step?.type === "block" && step.block === "shop.cart" && step.params?.storefront === true)
+      return "store";
     if (step?.type !== "ask") return null;
     return step.input === "choice" ? null : step.input;
   }
@@ -155,6 +158,29 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
         appBase: "app",
       });
     },
+    /** Витрина: товары с ценой из таблицы шага, как их покажет приложение в чате. */
+    store: async () => {
+      const conv = await chat.store.getConversation("1001");
+      const step = conv?.waiting ? spec.steps[conv.waiting] : undefined;
+      if (step?.type !== "block" || step.block !== "shop.cart") return [];
+      const table = typeof step.params?.table === "string" ? step.params.table : "products";
+      const out: Array<{ id: string; name: string; price: number }> = [];
+      for (let offset = 0; ; offset += 200) {
+        const page = await chat.store.listRecords(table, { offset, limit: 200 });
+        for (const { id, row } of page)
+          if (typeof row.price === "number" && row.name)
+            out.push({ id, name: String(row.name), price: row.price });
+        if (page.length < 200) break;
+      }
+      return out;
+    },
+    /** Гость собрал корзину на витрине. */
+    pickItems: (items: Array<{ i: string; qty: number }>) =>
+      after(
+        run(`🛍 ×${items.reduce((n, x) => n + x.qty, 0)}`, () =>
+          chat.event({ kind: "web_app", data: JSON.stringify({ items }) }),
+        ),
+      ),
     /** Гость выбрал день и время в календаре. */
     pickSlot: (date: string, time: string) =>
       after(

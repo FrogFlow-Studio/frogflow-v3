@@ -12,7 +12,7 @@ const ABOUT: Record<BlockName, string> = {
   "booking.slots":
     'запись на день и время. Слот занимается один раз, двойной записи не будет. resource — чей график, например "{master.name}"; service — переменная выбранной услуги, durationField — её поле с длительностью в минутах. utcOffset: Казахстан "+05:00", Кыргызстан "+06:00". Итог в booking: date, time, starts_at, resource, service. calendar: true — день и время в календаре внутри чата вместо кнопок (удобно, когда дней много). Нет свободного времени — onFail',
   "shop.cart":
-    "каталог, корзина и заказ. Товары берёт из table (по умолчанию products) с полями name, price и, если есть, description, photo; заказ пишет в ordersTable (по умолчанию orders). Итог в order: number, items, total",
+    "каталог, корзина и заказ. Товары берёт из table (по умолчанию products) с полями name, price и, если есть, description, photo; заказ пишет в ordersTable (по умолчанию orders). storefront: true — каталог с фото открывается витриной внутри чата, оформление всё равно в чате. Итог в order: number, items, total",
   "quiz.run":
     "квиз с баллами. Показывает текст итога с наибольшим min не больше набранных баллов. Итог в quiz: score, max, result (key итога)",
   "access.invite":

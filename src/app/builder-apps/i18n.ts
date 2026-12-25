@@ -1,5 +1,9 @@
-/** Приложения «Своего бота» внутри чата: схема мест и календарь записи для гостя. */
+/** Приложения «Своего бота» внутри чата: схема мест, календарь записи и витрина для гостя. */
 const ru = {
+  storeTitle: "Витрина",
+  storeAdd: "Добавить",
+  storeDone: "Перейти к оформлению · {sum}",
+  storeEmpty: "Товаров пока нет.",
   bookTitle: "Запись",
   bookDay: "Выберите день",
   bookTime: "Выберите время",
@@ -22,6 +26,10 @@ const ru = {
 type Dict = Record<keyof typeof ru, string>;
 
 const kk: Dict = {
+  storeTitle: "Витрина",
+  storeAdd: "Қосу",
+  storeDone: "Рәсімдеуге өту · {sum}",
+  storeEmpty: "Әзірге тауар жоқ.",
   bookTitle: "Жазылу",
   bookDay: "Күнді таңдаңыз",
   bookTime: "Уақытты таңдаңыз",
@@ -42,6 +50,10 @@ const kk: Dict = {
   empty: "Бос орын жоқ.",
 };
 const en: Dict = {
+  storeTitle: "Storefront",
+  storeAdd: "Add",
+  storeDone: "Go to checkout · {sum}",
+  storeEmpty: "No products yet.",
   bookTitle: "Booking",
   bookDay: "Choose a day",
   bookTime: "Choose a time",
@@ -62,6 +74,10 @@ const en: Dict = {
   empty: "No free seats.",
 };
 const uz: Dict = {
+  storeTitle: "Vitrina",
+  storeAdd: "Qo‘shish",
+  storeDone: "Rasmiylashtirishga o‘tish · {sum}",
+  storeEmpty: "Hozircha mahsulot yo‘q.",
   bookTitle: "Yozilish",
   bookDay: "Kunni tanlang",
   bookTime: "Vaqtni tanlang",

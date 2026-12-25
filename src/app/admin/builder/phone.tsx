@@ -33,6 +33,10 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
   const [pay, setPay] = useState(false);
   const [hall, setHall] = useState<PhoneSeats | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [goods, setGoods] = useState<Array<{ id: string; name: string; price: number }> | null>(
+    null,
+  );
+  const [basket, setBasket] = useState<Record<string, number>>({});
   const [slots, setSlots] = useState<Array<{ date: string; times: string[] }> | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,6 +45,7 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
     setPay(false);
     setHall(null);
     setSlots(null);
+    setGoods(null);
   }, [session]);
   useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [lines]);
 
@@ -52,6 +57,8 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
       setHall(session.waits() === "seats" ? await session.seats() : null);
       setChosen([]);
       setSlots(session.waits() === "calendar" ? await session.calendar() : null);
+      setGoods(session.waits() === "store" ? await session.store() : null);
+      setBasket({});
     } catch (e) {
       setLines([...session.lines()]);
       setFailed(e instanceof Error ? e.message : String(e));
@@ -165,6 +172,55 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
             >
               {s.t("builder.phonePhoto")}
             </button>
+          )}
+          {goods && (
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+              <div className="text-[11px] text-muted">{s.t("builder.phoneStore")}</div>
+              {goods.map((g) => (
+                <div key={g.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate">
+                    {g.name} · {g.price}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded border border-line px-1.5"
+                      onClick={() =>
+                        setBasket((b) => ({ ...b, [g.id]: Math.max(0, (b[g.id] ?? 0) - 1) }))
+                      }
+                    >
+                      −
+                    </button>
+                    <span className="w-4 text-center">{basket[g.id] ?? 0}</span>
+                    <button
+                      type="button"
+                      className="rounded border border-line px-1.5"
+                      onClick={() =>
+                        setBasket((b) => ({ ...b, [g.id]: Math.min(99, (b[g.id] ?? 0) + 1) }))
+                      }
+                    >
+                      +
+                    </button>
+                  </span>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                disabled={!Object.values(basket).some((n) => n > 0)}
+                onClick={() =>
+                  void act(() =>
+                    session.pickItems(
+                      Object.entries(basket)
+                        .filter(([, qty]) => qty > 0)
+                        .map(([i, qty]) => ({ i, qty })),
+                    ),
+                  )
+                }
+              >
+                {s.t("builder.phoneSeatsDone")}
+              </button>
+            </div>
           )}
           {slots && (
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">

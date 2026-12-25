@@ -54,6 +54,8 @@ export const BLOCK_PARAMS = {
     ordersTable: Id.optional(),
     currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
     saveAs: Id.optional(),
+    storefront: z.boolean().optional(),
+    button: LocalText.optional(),
   }),
   "quiz.run": z.strictObject({
     questions: z
