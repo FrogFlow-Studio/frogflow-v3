@@ -72,7 +72,7 @@ describe("оплата и платный доступ access.invite", () => {
         at: "2026-11-09T10:00:00.000Z",
       },
     ]);
-    expect(chat.outbox.ownerNotes).toEqual(["Оплата 5000 KZT от 1001 (test, №A1)"]);
+    expect(chat.outbox.ownerNotes).toEqual(["Оплата 5 000 ₸ от 1001 (test, №A1)"]);
   });
 
   it("повтор вебхука той же оплаты ничего не шлёт и не пишет", async () => {

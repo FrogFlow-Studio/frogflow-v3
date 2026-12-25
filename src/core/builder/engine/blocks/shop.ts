@@ -1,3 +1,5 @@
+import { SYSTEM } from "../i18n";
+import { money } from "../money";
 import type { Block, BlockContext, Inbound, OutButton, Row } from "../types";
 
 /**
@@ -13,14 +15,16 @@ import type { Block, BlockContext, Inbound, OutButton, Row } from "../types";
  * Цены при оформлении берутся из таблицы заново: изменившаяся цена или снятый товар не пройдут по старой.
  */
 
+/** Товаров на одной странице каталога: у клавиатуры Telegram есть предел. */
+const PAGE = 20;
+
 interface Item {
-  i: number;
+  /** Номер строки товара в хранилище. */
+  i: string;
   name: string;
   price: number;
   qty: number;
 }
-
-const SIGN: Record<string, string> = { KZT: "₸", KGS: "сом", UZS: "сўм", RUB: "₽", USD: "$" };
 
 const T = {
   catalog: { ru: "Каталог", kk: "Каталог", uz: "Katalog", en: "Catalog", ky: "Каталог" },
@@ -84,9 +88,6 @@ function params(ctx: BlockContext) {
   };
 }
 
-const money = (n: number, cur: string) =>
-  `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${SIGN[cur] ?? cur}`;
-
 function priceOf(row: Row): number | null {
   const v = row.price;
   return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
@@ -119,12 +120,19 @@ function say(ctx: BlockContext, text: string, buttons?: OutButton[], photo?: str
   });
 }
 
-async function showCatalog(ctx: BlockContext, p: ReturnType<typeof params>, prefix?: string) {
-  const rows = await ctx.store.listRows(p.table);
-  const items = rows
-    .map((r, i) => ({ r, i, price: priceOf(r) }))
+async function showCatalog(
+  ctx: BlockContext,
+  p: ReturnType<typeof params>,
+  prefix?: string,
+  offset = 0,
+) {
+  const found = await ctx.store.listRecords(p.table, { offset, limit: PAGE + 1 });
+  const more = found.length > PAGE;
+  const items = found
+    .slice(0, PAGE)
+    .map(({ id, row }) => ({ r: row, i: id, price: priceOf(row) }))
     .filter((x) => x.price !== null && x.r.name);
-  if (!items.length) {
+  if (!items.length && !more) {
     say(ctx, ctx.t(T.noProducts));
     return "fail" as const;
   }
@@ -134,13 +142,14 @@ async function showCatalog(ctx: BlockContext, p: ReturnType<typeof params>, pref
       text: `${x.r.name} · ${money(x.price!, p.currency)}`,
       data: ctx.callback(`p:${x.i}`),
     })),
+    ...(more ? [{ text: ctx.t(SYSTEM.more), data: ctx.callback(`l:${offset + PAGE}`) }] : []),
     ...(n ? [{ text: `${ctx.t(T.cart)} (${n})`, data: ctx.callback("c") }] : []),
   ]);
   return "wait" as const;
 }
 
-async function showProduct(ctx: BlockContext, p: ReturnType<typeof params>, i: number) {
-  const row = (await ctx.store.listRows(p.table))[i];
+async function showProduct(ctx: BlockContext, p: ReturnType<typeof params>, i: string) {
+  const row = await ctx.store.getRecord(p.table, i);
   const price = row ? priceOf(row) : null;
   if (!row || price === null) return showCatalog(ctx, p);
   const desc = typeof row.description === "string" && row.description ? `\n${row.description}` : "";
@@ -171,7 +180,7 @@ function showCart(ctx: BlockContext, p: ReturnType<typeof params>, prefix?: stri
       "\n",
     ),
     [
-      { text: ctx.t(T.checkout), data: ctx.callback("o") },
+      { text: ctx.t(T.checkout), data: ctx.callback("o"), style: "success" },
       { text: ctx.t(T.clear), data: ctx.callback("x") },
       { text: ctx.t(T.back), data: ctx.callback("l") },
     ],
@@ -186,11 +195,10 @@ async function checkout(ctx: BlockContext, p: ReturnType<typeof params>) {
   const items = readCart(ctx);
   if (!items.length) return showCatalog(ctx, p, ctx.t(T.empty));
   // Пересчёт по актуальной таблице: цена могла измениться, товар могли снять.
-  const rows = await ctx.store.listRows(p.table);
   const fresh: Item[] = [];
   let changed = false;
   for (const it of items) {
-    const row = rows[it.i];
+    const row = await ctx.store.getRecord(p.table, it.i);
     const price = row ? priceOf(row) : null;
     if (!row || row.name !== it.name || price === null) {
       changed = true;
@@ -225,17 +233,18 @@ export const shopCart: Block = {
       return "wait";
     }
     const [cmd, arg] = input.data.split(":").slice(2);
-    const i = Number(arg);
-    if (cmd === "l") return showCatalog(ctx, p);
+    // Номер строки или страницы: только цифры, нажатие могло быть подделано.
+    const i = /^\d{1,15}$/.test(arg ?? "") ? arg! : "";
+    if (cmd === "l") return showCatalog(ctx, p, undefined, Number(i));
     if (cmd === "c") return showCart(ctx, p);
     if (cmd === "x") {
       writeCart(ctx, []);
       return showCatalog(ctx, p);
     }
     if (cmd === "o") return checkout(ctx, p);
-    if (cmd === "p" && Number.isInteger(i) && i >= 0) return showProduct(ctx, p, i);
-    if (cmd === "a" && Number.isInteger(i) && i >= 0) {
-      const row = (await ctx.store.listRows(p.table))[i];
+    if (cmd === "p" && i) return showProduct(ctx, p, i);
+    if (cmd === "a" && i) {
+      const row = await ctx.store.getRecord(p.table, i);
       const price = row ? priceOf(row) : null;
       if (!row || price === null) return showCatalog(ctx, p);
       const items = readCart(ctx);

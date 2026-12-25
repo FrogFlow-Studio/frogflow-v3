@@ -1,9 +1,11 @@
 import type {
   BotStore,
+  Commit,
   Conversation,
   Invoice,
   Job,
   OutMessage,
+  OwnerNote,
   Outbox,
   Row,
 } from "@/core/builder/engine";
@@ -22,6 +24,40 @@ export class MemoryStore implements BotStore {
         t,
         rows.map((r) => ({ ...r })),
       );
+  }
+
+  /** Как настоящая база: всё или ничего, по версии разговора. */
+  async commit(c: Commit) {
+    if (!(await this.saveConversation(c.conv, c.expectedRev))) return false;
+    for (const { table, row } of c.rows) await this.insertRow(table, row);
+    for (const u of c.updates)
+      for (const row of this.tables.get(u.table) ?? [])
+        if (row.id === u.id) Object.assign(row, u.set);
+    for (const j of c.jobs) await (j.op === "put" ? this.putJob(j.job) : this.cancelJob(j.key));
+    return true;
+  }
+
+  async listRecords(table: string, page: { offset: number; limit: number }) {
+    return (this.tables.get(table) ?? [])
+      .map((row, i) => ({ id: String(i + 1), row: { ...row } }))
+      .slice(page.offset, page.offset + page.limit);
+  }
+
+  async getRecord(table: string, recordId: string) {
+    const row = (this.tables.get(table) ?? [])[Number(recordId) - 1];
+    return row ? { ...row } : null;
+  }
+
+  async findRows(table: string, id: string) {
+    return (await this.listRows(table)).filter((r) => r.id === id);
+  }
+
+  async ownerOf(key: string) {
+    return this.claims.get(key) ?? null;
+  }
+
+  async restoreJob(job: Job) {
+    if (!this.jobs.has(job.key)) this.jobs.set(job.key, { ...job });
   }
 
   async getConversation(chatId: string) {
@@ -97,12 +133,17 @@ export class MemoryOutbox implements Outbox {
   sent: OutMessage[] = [];
   ownerNotes: string[] = [];
 
+  polls = 0;
   async send(msg: OutMessage) {
     this.sent.push(msg);
+    return msg.poll ? { pollId: `poll${++this.polls}` } : {};
   }
 
-  async notifyOwner(text: string) {
-    this.ownerNotes.push(text);
+  /** Записки целиком; ownerNotes — только тексты. */
+  ownerMessages: OwnerNote[] = [];
+  async notifyOwner(note: OwnerNote) {
+    this.ownerMessages.push(note);
+    this.ownerNotes.push(note.text);
   }
 
   invites: Array<{ channel: string; name: string; expireAt?: string; link: string }> = [];

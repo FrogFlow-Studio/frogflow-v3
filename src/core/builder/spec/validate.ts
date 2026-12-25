@@ -12,7 +12,11 @@ export type IssueCode =
   | "default_language_not_listed"
   | "button_without_target"
   | "choices_required"
-  | "unknown_variable";
+  | "unknown_variable"
+  | "poll_limits"
+  | "media_and_album"
+  | "payments_required"
+  | "transfer_details_required";
 
 export interface Issue {
   code: IssueCode;
@@ -35,6 +39,7 @@ export function stepTargets(step: Step): string[] {
         ...(step.buttons ?? []).flatMap((b) => (b.go ? [b.go] : [])),
       ];
     case "ask":
+    case "poll":
     case "save":
     case "notify_owner":
       return [step.next];
@@ -65,21 +70,33 @@ function texts(step: Step): Array<[string, LocalText]> {
   if (step.type === "message")
     step.buttons?.forEach((b, i) => out.push([`buttons.${i}.text`, b.text]));
   if (step.type === "ask") step.choices?.forEach((c, i) => out.push([`choices.${i}.text`, c.text]));
+  if (step.type === "poll") {
+    step.options.forEach((o, i) => out.push([`options.${i}.text`, o.text]));
+    if (step.explanation) out.push(["explanation", step.explanation]);
+  }
   return out;
 }
 
-/** Переменные, которые шаг кладёт в разговор. */
+/** Пределы Telegram для опроса: длиннее он не примет, и клиент останется без вопроса. */
+const POLL_LIMITS: Array<[RegExp, number]> = [
+  [/^text$/, 300],
+  [/^options\./, 100],
+  [/^explanation$/, 200],
+];
+
 /** Переменная, которую готовый блок задаёт по умолчанию. */
 const BLOCK_OUTPUT: Record<string, string> = {
   "booking.slots": "booking",
   "shop.cart": "order",
   "quiz.run": "quiz",
   "pay.invoice": "invoice",
+  "pay.transfer": "invoice",
   "access.invite": "access",
 };
 
+/** Переменные, которые шаг кладёт в разговор. */
 function produces(step: Step): string[] {
-  if (step.type === "ask" || step.type === "pick") return [step.saveAs];
+  if (step.type === "ask" || step.type === "poll" || step.type === "pick") return [step.saveAs];
   if (step.type === "block") {
     const saveAs = step.params?.saveAs;
     if (typeof saveAs === "string") return [saveAs];
@@ -155,6 +172,30 @@ export function validateSpec(input: unknown): ValidationResult {
 
     if (step.type === "ask" && step.input === "choice" && !step.choices?.length)
       add("choices_required", at, "Для выбора нужны варианты ответа");
+
+    if (step.type === "message" && step.media && step.album)
+      add("media_and_album", at, "Выберите что-то одно: файл или альбом");
+
+    if (step.type === "poll") {
+      if (step.correct !== undefined && step.correct >= step.options.length)
+        add("poll_limits", `${at}.correct`, "Нет варианта с таким номером");
+      for (const [path, text] of texts(step))
+        for (const [lang, value] of Object.entries(text)) {
+          const max = POLL_LIMITS.find(([re]) => re.test(path))![1];
+          if (value.length > max)
+            add("poll_limits", `${at}.${path}.${lang}`, `Telegram принимает до ${max} знаков`);
+        }
+    }
+
+    if (step.type === "block" && step.block.startsWith("pay.")) {
+      if (!spec.payments)
+        add("payments_required", at, "Есть приём оплаты, но не указано, что делать после неё");
+      if (step.block === "pay.transfer" && !step.params?.to)
+        add("transfer_details_required", at, "Не указано, куда переводить деньги");
+    }
+
+    if (step.type === "notify_owner" && step.photo && !knownVars.has(step.photo))
+      add("unknown_variable", `${at}.photo`, `Переменная {${step.photo}} нигде не задаётся`);
 
     if (step.type === "pick" || step.type === "save") {
       const tableId = step.type === "pick" ? step.from : step.table;

@@ -66,8 +66,13 @@ export const accessInvite: Block = {
     const payId = String(pay.id);
     const claim = await ctx.store.claim(`access:${channel}:${payId}`, ctx.conv.chatId);
     if (claim === "taken") return "fail";
-    // "mine": ссылка за эту оплату уже выдана, вторую не шлём.
-    if (claim === "mine") return "next";
+    // Выдачу помнит сам разговор: ключ мог остаться занятым от попытки, которая не сохранилась,
+    // и тогда клиент заплатил бы и не получил ссылку.
+    const grant = `${channel}:${payId}`;
+    const granted =
+      typeof ctx.conv.vars._granted === "string" ? ctx.conv.vars._granted.split(",") : [];
+    if (granted.includes(grant)) return "next";
+    ctx.conv.vars._granted = [...granted, grant].slice(-50).join(",");
     if (typeof p.days === "number" && p.days > 0) {
       const current = Date.parse(accessUntil(ctx.conv)[channel] ?? "");
       const from =
@@ -98,7 +103,7 @@ export const accessInvite: Block = {
       name: `pay ${payId}`.slice(0, 32),
       text: text.includes("{link}") ? text : `${text}\n{link}`,
       expireAt,
-      failNote: `Не удалось выдать ссылку в ${channel} клиенту ${ctx.conv.chatId} за оплату №${payId}. Бот админ канала?`,
+      failNote: ctx.owner.inviteFailed(channel, ctx.conv.chatId, payId),
     });
     return "next";
   },
@@ -122,9 +127,9 @@ export const accessRevoke: Block = {
     ctx.effects.kicks.push({
       channel,
       userId: ctx.conv.chatId,
-      failNote: `Срок доступа клиента ${ctx.conv.chatId} в ${channel} закончился, но убрать его не удалось. Бот админ канала?`,
+      failNote: ctx.owner.removeFailed(channel, ctx.conv.chatId),
     });
-    ctx.effects.ownerNotes.push(`Доступ клиента ${ctx.conv.chatId} в ${channel} закончился`);
+    ctx.effects.ownerNotes.push({ text: ctx.owner.accessEnded(channel, ctx.conv.chatId) });
     return "next";
   },
 };

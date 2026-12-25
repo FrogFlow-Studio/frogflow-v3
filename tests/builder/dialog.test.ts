@@ -91,7 +91,7 @@ describe("разговор с ботом записи", () => {
     const ev = { chatId: "7", languageCode: "ru" } as const;
     await engine.handle({ kind: "command", command: "start", ...ev });
     await engine.handle({ kind: "callback", data: "g:choose_service", ...ev });
-    await engine.handle({ kind: "callback", data: "p:choose_service:0", ...ev });
+    await engine.handle({ kind: "callback", data: "p:choose_service:1", ...ev });
     await engine.handle({ kind: "text", text: "Аля", ...ev });
 
     // Два одновременных одинаковых ответа (Telegram повторил вебхук).

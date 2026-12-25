@@ -187,6 +187,7 @@ async function showDays(ctx: BlockContext, p: Params): Promise<"wait" | "fail"> 
   ctx.effects.messages.push({
     chatId: ctx.conv.chatId,
     text: ctx.t(TEXT.chooseDay),
+    columns: 3,
     buttons: days.map((d) => ({ text: fmtDate(d.date), data: ctx.callback(`d:${d.date}`) })),
   });
   return "wait";
@@ -205,6 +206,7 @@ async function showTimes(
   ctx.effects.messages.push({
     chatId: ctx.conv.chatId,
     text: (prefix ? prefix + "\n" : "") + ctx.t(TEXT.chooseTime),
+    columns: 4,
     buttons: [
       ...times.map((m) => ({
         text: fmtTime(m),

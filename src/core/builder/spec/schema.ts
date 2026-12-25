@@ -44,6 +44,8 @@ export const Button = z.object({
   text: LocalText,
   go: Id.optional(),
   url: z.url().optional(),
+  /** Цвет кнопки в Telegram: синяя, зелёная, красная. */
+  style: z.enum(["primary", "success", "danger"]).optional(),
 });
 export type Button = z.infer<typeof Button>;
 
@@ -59,15 +61,44 @@ const MessageStep = z.object({
   type: z.literal("message"),
   text: LocalText,
   media: z.object({ kind: z.enum(["photo", "video", "document"]), url: z.url() }).optional(),
+  /** Альбом: от 2 до 10 фото и видео одним сообщением. */
+  album: z
+    .array(z.object({ kind: z.enum(["photo", "video"]), url: z.url() }))
+    .min(2)
+    .max(10)
+    .optional(),
   buttons: z.array(Button).max(12).optional(),
+  /** Сколько кнопок в ряд. */
+  columns: z.number().int().min(1).max(4).optional(),
   next: Id.optional(),
 });
 
 const AskStep = z.object({
   type: z.literal("ask"),
   text: LocalText,
-  input: z.enum(["text", "number", "phone", "date", "choice"]),
+  /**
+   * phone показывает кнопку «Поделиться номером» (написать номер тоже можно),
+   * location — кнопку «Отправить место», photo ждёт фото.
+   */
+  input: z.enum(["text", "number", "phone", "date", "choice", "location", "photo"]),
+  /** Для phone: принимать только собственный номер клиента, подтверждённый Telegram. */
+  own: z.boolean().optional(),
   choices: z.array(z.object({ value: z.string(), text: LocalText })).optional(),
+  saveAs: Id,
+  next: Id,
+});
+
+/** Родной опрос Telegram; с correct это викторина с правильным ответом. */
+const PollStep = z.object({
+  type: z.literal("poll"),
+  text: LocalText,
+  options: z
+    .array(z.object({ value: z.string(), text: LocalText }))
+    .min(2)
+    .max(12),
+  /** Номер правильного ответа, с нуля. */
+  correct: z.number().int().min(0).optional(),
+  explanation: LocalText.optional(),
   saveAs: Id,
   next: Id,
 });
@@ -100,6 +131,8 @@ const SaveStep = z.object({
 const NotifyOwnerStep = z.object({
   type: z.literal("notify_owner"),
   text: LocalText,
+  /** Переменная с фото от клиента (ask, input: photo): приложить к записке. */
+  photo: Id.optional(),
   next: Id,
 });
 
@@ -148,6 +181,7 @@ const EndStep = z.object({
 export const Step = z.discriminatedUnion("type", [
   MessageStep,
   AskStep,
+  PollStep,
   PickStep,
   BranchStep,
   SaveStep,

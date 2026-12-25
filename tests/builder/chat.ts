@@ -2,10 +2,13 @@ import {
   createEngine,
   type Block,
   type HandleResult,
+  type Inbound,
   type OutMessage,
 } from "@/core/builder/engine";
 import type { BotSpec } from "@/core/builder/spec";
 import { MemoryOutbox, MemoryStore } from "./memory";
+
+type WithoutChat<T> = T extends unknown ? Omit<T, "chatId"> : never;
 
 export interface SimChatOptions {
   chatId?: string;
@@ -69,6 +72,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
       if (!button?.data) throw new Error(`Нет кнопки «${text}»`);
       return run(() => engine.handle({ kind: "callback", data: button.data!, ...base }));
     },
+    /** Любое другое событие от этого клиента: контакт, место, файл, ответ в опросе. */
+    event: (e: WithoutChat<Inbound>) => run(() => engine.handle({ ...e, ...base } as Inbound)),
     pressData: (data: string) => run(() => engine.handle({ kind: "callback", data, ...base })),
     /** Подтверждённая оплата от эквайера (как её отдаст адаптер после проверки подписи). */
     pay: (p: {
