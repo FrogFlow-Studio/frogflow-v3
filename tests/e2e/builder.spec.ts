@@ -31,8 +31,11 @@ test("готовый бот «Заявки»: правка текста, про�
 
   // Проба в телефоне идёт по схеме без базы.
   await page.getByRole("button", { name: "Начать разговор", exact: true }).click();
+  // Текст приветствия есть и в списке шагов, и в поле правки: ищем реплику в телефоне.
   await expect(
-    page.getByText("Здравствуйте! Опишите поломку, и мастер свяжется с вами."),
+    page.locator("div.whitespace-pre-wrap", {
+      hasText: "Здравствуйте! Опишите поломку, и мастер свяжется с вами.",
+    }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Оставить заявку", exact: true }).first().click();
   await expect(page.getByText("Что случилось?", { exact: true }).last()).toBeVisible();
