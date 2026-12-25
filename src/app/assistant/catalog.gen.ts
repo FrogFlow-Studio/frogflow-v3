@@ -64,7 +64,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/ai-balance.functions",
   "method": "GET",
   "doc": "Карточка баланса на главной: только владельцу, без журнала и курса.",
-  "hint": "Страница: /admin. Зовёт core/ai/balance (aiBalancePeek); core/ai/pure (AI_START_USD)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/ai/balance (aiBalancePeek); core/ai/pure (AI_START_USD)",
   "input": ""
  },
  {
@@ -288,7 +288,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "GET",
   "doc": "Черновик своего бота: вопросы ИИ, готовность, проверки, версия в работе.",
-  "hint": "Страница: /admin/builder «Свой бот». Зовёт app/admin/builder.server (builderState); core/auth/roles (roleAllows)",
+  "hint": "Страница: /admin «Обзор»; /admin/builder «Свой бот». Зовёт app/admin/builder.server (builderState); core/auth/roles (roleAllows)",
   "input": ""
  },
  {
@@ -392,7 +392,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "GET",
   "doc": "Таблицы своего бота: заявки, записи, гости, оплаты и сколько в каждой строк.",
-  "hint": "Зовёт app/admin/builder-tables.server (builderTables)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/builder-tables.server (builderTables)",
   "input": ""
  },
  {
@@ -1272,7 +1272,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/courses.functions",
   "method": "GET",
   "doc": "Сводка онлайн-школы для главной админки.",
-  "hint": "Страница: /admin. Зовёт app/admin/students.server (schoolOverview)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/students.server (schoolOverview)",
   "input": ""
  },
  {
@@ -1280,7 +1280,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/courses.functions",
   "method": "GET",
   "doc": "Чеклист запуска онлайн-школы для главной админки (только чтение).",
-  "hint": "Страница: /admin. Зовёт app/admin/school-launch.server (schoolLaunchInput); core/courses/launch (launchSteps, launchHints)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/school-launch.server (schoolLaunchInput); core/courses/launch (launchSteps, launchHints)",
   "input": ""
  },
  {
@@ -1960,7 +1960,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/onboarding.functions",
   "method": "POST",
   "doc": "«Пробный заказ» (Р4): проверка оформления без заказа в базе — цена, оплата, файл, выдача, получатели уведомлений — и пробное уведомление продавцу.",
-  "hint": "Страница: /admin. Зовёт app/admin/onboarding.server (runTrialOrder)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/onboarding.server (runTrialOrder)",
   "input": "z.object({ productId: z.string().uuid().nullable().default(null) }).parse(d ?? {}),"
  },
  {
@@ -1976,7 +1976,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/orders.functions",
   "method": "GET",
   "doc": "Отпечаток заказов для живого обновления страниц (core/orders/live).",
-  "hint": "Страница: /admin. Зовёт core/orders/live (ordersStamp)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/orders/live (ordersStamp)",
   "input": ""
  },
  {
@@ -2352,7 +2352,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/pricelist.functions",
   "method": "GET",
   "doc": "Задачи от ИИ-консультанта продавцу (перезвонить, уточнить).",
-  "hint": "Страница: /admin; /admin/chat; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (consultantTasks)",
+  "hint": "Страница: /admin «Обзор»; /admin/chat; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (consultantTasks)",
   "input": ""
  },
  {
@@ -2360,7 +2360,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/pricelist.functions",
   "method": "POST",
   "doc": "Отметить задачу консультанта сделанной или вернуть.",
-  "hint": "Страница: /admin; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (markConsultantTask)",
+  "hint": "Страница: /admin «Обзор»; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (markConsultantTask)",
   "input": "z.object({ id: z.string().min(1).max(100), done: z.boolean() })"
  },
  {
@@ -2376,7 +2376,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/pricelist.functions",
   "method": "POST",
   "doc": "Включить или выключить напоминания в Telegram о неразобранных задачах консультанта.",
-  "hint": "Страница: /admin; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (setTaskReminders)",
+  "hint": "Страница: /admin «Обзор»; /admin/tasks «Задачи». Зовёт app/admin/pricelist.server (setTaskReminders)",
   "input": "z.object({ on: z.boolean() })"
  },
  {
@@ -2744,7 +2744,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/settings.functions",
   "method": "GET",
   "doc": "Настройки магазина (тексты оферты, оплаты, доставки и прочее по ключам).",
-  "hint": "Страница: /admin; /admin/discounts «Скидки»; /admin/settings. Зовёт core/settings/settings (getSettings, recentSettingKeys); core/settings/payment-methods (listPaymentMethods); core/search/smart.server (platformHasKey)",
+  "hint": "Страница: /admin «Обзор»; /admin/discounts «Скидки»; /admin/settings. Зовёт core/settings/settings (getSettings, recentSettingKeys); core/settings/payment-methods (listPaymentMethods); core/search/smart.server (platformHasKey)",
   "input": ""
  },
  {
@@ -2832,7 +2832,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "GET",
   "doc": "Доступен ли помощник и открывать ли окно само (только при ИИ-балансе).",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/admin/shop-assistant.server (shopAssistantState)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (shopAssistantState)",
   "input": ""
  },
  {
@@ -2840,7 +2840,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "GET",
   "doc": "Стартовая страница помощника: сколько ждёт продавца и что недавно сделано (можно отменить).",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/admin/shop-assistant.server (shopAssistantHome)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (shopAssistantHome)",
   "input": ""
  },
  {
@@ -2848,7 +2848,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "Реплика продавца помощнику — потоком: шаги и текст по мере печати, в конце итог (ответ, сделанные вызовы и, если нужно, предложение под «Да»).",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/admin/shop-assistant.server (askShopAssistant); app/assistant/stream (assistantStream)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (askShopAssistant); app/assistant/stream (assistantStream)",
   "input": "z .object({ text: z.string().trim().min(1).max(4000), history: history.default([]), lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]).default(\"ru\"), }); где history = z .array(z.object({ role: z.enum([\"user\", \"assistant\"]), text: z.string().max(8000) })) .max(40)"
  },
  {
@@ -2856,7 +2856,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "Ответ на предложение помощника: «Да» выполняет его один раз, «Нет» снимает.",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/admin/shop-assistant.server (answerShopProposal)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (answerShopProposal)",
   "input": "z.object({ id: z.string().min(1).max(120), yes: z.boolean() })"
  },
  {
@@ -2864,7 +2864,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "«Отменить» под ответом помощника: вернуть как было то, что он сделал (7 дней).",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/admin/shop-assistant.server (undoShopAction)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/admin/shop-assistant.server (undoShopAction)",
   "input": "z.object({ id: z.string().min(1).max(120) })"
  },
  {
@@ -2872,7 +2872,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "GET",
   "doc": "Разговор с помощником с сервера: тот же на любом устройстве (свой у каждого сотрудника).",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/assistant/chat.server (loadShopChat)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/assistant/chat.server (loadShopChat)",
   "input": ""
  },
  {
@@ -2880,7 +2880,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop-assistant.functions",
   "method": "POST",
   "doc": "Сохранить разговор после реплики; «Новый разговор» — пустой список.",
-  "hint": "Страница: /admin; /admin/assistant. Зовёт app/assistant/chat.server (saveShopChat)",
+  "hint": "Страница: /admin «Обзор»; /admin/assistant. Зовёт app/assistant/chat.server (saveShopChat)",
   "input": "z.object({ msgs: z.array(z.unknown()).max(40) })"
  },
  {
@@ -2944,7 +2944,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "GET",
   "doc": "Живой кусок обзора: последние заказы и сколько чеков ждёт продавца. Выручка и «Рост» сюда не входят — их не пересчитывают на каждый заказ.",
-  "hint": "Страница: /admin. Зовёт core/orders/admin (listOrdersForAdmin); core/orders/redact (redactOrders)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/orders/admin (listOrdersForAdmin); core/orders/redact (redactOrders)",
   "input": ""
  },
  {
@@ -2952,7 +2952,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "GET",
   "doc": "Обзор магазина: заказы, выручка, что ждёт продавца.",
-  "hint": "Страница: /admin. Зовёт core/orders/admin (orderCounts, revenue, listOrdersForAdmin); core/settings/payment-methods (listPaymentMethods); core/settings/settings (getSettings)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/orders/admin (orderCounts, revenue, listOrdersForAdmin); core/settings/payment-methods (listPaymentMethods); core/settings/settings (getSettings)",
   "input": ""
  },
  {
@@ -2960,7 +2960,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "POST",
   "doc": "Категории и скрытые примеры товаров ниши — только в пустой магазин.",
-  "hint": "Страница: /admin. Зовёт core/templates/apply.server (applyNicheTemplate)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/templates/apply.server (applyNicheTemplate)",
   "input": ""
  },
  {
@@ -2976,7 +2976,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "POST",
   "doc": "«Убрать примеры»: удаляет только созданное стартовым набором (core/templates).",
-  "hint": "Страница: /admin. Зовёт core/templates/apply.server (removeStarter)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/templates/apply.server (removeStarter)",
   "input": ""
  },
  {
@@ -2984,7 +2984,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "POST",
   "doc": "Продавец убрал чек-лист первых шагов с обзора.",
-  "hint": "Страница: /admin. Зовёт core/settings/settings (setSetting)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/settings/settings (setSetting)",
   "input": ""
  },
  {
@@ -2992,7 +2992,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "POST",
   "doc": "Скрыть шаг запуска магазина или вернуть его в список («Запуск» на главной).",
-  "hint": "Страница: /admin. Зовёт core/settings/settings (getSettingsStrict, setSetting)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/settings/settings (getSettingsStrict, setSetting)",
   "input": "z.object({ step: z.enum(SETUP_STEPS), skip: z.boolean() })"
  },
  {
@@ -3000,7 +3000,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/shop.functions",
   "method": "POST",
   "doc": "Продавец, переехавший с v1, закрыл карточку «что где теперь».",
-  "hint": "Страница: /admin. Зовёт core/settings/settings (setSetting)",
+  "hint": "Страница: /admin «Обзор». Зовёт core/settings/settings (setSetting)",
   "input": ""
  },
  {
@@ -3176,7 +3176,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/todos.functions",
   "method": "GET",
   "doc": "Список дел продавца на «Обзоре».",
-  "hint": "Страница: /admin. Зовёт app/admin/todos.server (sellerTodos)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (sellerTodos)",
   "input": ""
  },
  {
@@ -3184,7 +3184,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/todos.functions",
   "method": "POST",
   "doc": "Добавить дело в список продавца на день.",
-  "hint": "Страница: /admin. Зовёт app/admin/todos.server (addSellerTodo)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (addSellerTodo)",
   "input": "z .object({ id: z.string().regex(TODO_ID), text: z.string().max(TODO_TEXT_MAX * 2), day: z.string().regex(DAY), })"
  },
  {
@@ -3192,7 +3192,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/todos.functions",
   "method": "POST",
   "doc": "Отметить дело сделанным или вернуть.",
-  "hint": "Страница: /admin. Зовёт app/admin/todos.server (markSellerTodo)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (markSellerTodo)",
   "input": "z.object({ id: z.string().regex(TODO_ID), done: z.boolean() })"
  },
  {
@@ -3200,7 +3200,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/todos.functions",
   "method": "POST",
   "doc": "Убрать дело из списка.",
-  "hint": "Страница: /admin. Зовёт app/admin/todos.server (removeSellerTodo)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/todos.server (removeSellerTodo)",
   "input": "z.object({ id: z.string().regex(TODO_ID) })"
  },
  {
@@ -3512,7 +3512,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/workspace.functions",
   "method": "GET",
   "doc": "ИИ-консультант за сегодня: разговоры, передачи продавцу, задачи.",
-  "hint": "Страница: /admin; /admin/tasks «Задачи». Зовёт core/auth/roles (CONTACTS_MIN_ROLE, roleAllows); app/admin/workspace.server (consultantOverview)",
+  "hint": "Страница: /admin «Обзор»; /admin/tasks «Задачи». Зовёт core/auth/roles (CONTACTS_MIN_ROLE, roleAllows); app/admin/workspace.server (consultantOverview)",
   "input": ""
  },
  {
