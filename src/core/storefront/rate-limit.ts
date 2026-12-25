@@ -18,6 +18,8 @@ export const MINI_APP_BUDGETS = {
   scan: { limit: 120, windowMs: 60_000 },
   /** Схема мест «Своего бота»: гость открывает и обновляет её, пока выбирает. */
   seats: { limit: 30, windowMs: 60_000 },
+  /** Календарь записи «Своего бота»: открыть и выбрать день. */
+  book: { limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, Budget>;
 
 /**

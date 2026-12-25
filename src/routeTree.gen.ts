@@ -101,6 +101,7 @@ import { Route as ApiTakeoutBotIdRouteImport } from './routes/api/takeout.$botId
 import { Route as ApiTelegramBotIdRouteImport } from './routes/api/telegram.$botId'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
+import { Route as AppBotBookRouteImport } from './routes/app.$bot.book'
 import { Route as AppBotSeatsRouteImport } from './routes/app.$bot.seats'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
 import { Route as OperatorAuthedAssistantRouteImport } from './routes/operator._authed.assistant'
@@ -630,6 +631,11 @@ const ApiZernioWebhookRoute = ApiZernioWebhookRouteImport.update({
   path: '/api/zernio/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBotBookRoute = AppBotBookRouteImport.update({
+  id: '/app/$bot/book',
+  path: '/app/$bot/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBotSeatsRoute = AppBotSeatsRouteImport.update({
   id: '/app/$bot/seats',
   path: '/app/$bot/seats',
@@ -1083,6 +1089,7 @@ export interface FileRoutesByFullPath {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/app/$bot/book': typeof AppBotBookRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
@@ -1242,6 +1249,7 @@ export interface FileRoutesByTo {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/app/$bot/book': typeof AppBotBookRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/broadcast': typeof OperatorAuthedBroadcastRoute
@@ -1404,6 +1412,7 @@ export interface FileRoutesById {
   '/api/telegram/$botId': typeof ApiTelegramBotIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
+  '/app/$bot/book': typeof AppBotBookRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
   '/operator/_authed/broadcast': typeof OperatorAuthedBroadcastRoute
@@ -1567,6 +1576,7 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/app/$bot/book'
     | '/app/$bot/seats'
     | '/operator/assistant'
     | '/operator/broadcast'
@@ -1726,6 +1736,7 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/app/$bot/book'
     | '/app/$bot/seats'
     | '/operator/assistant'
     | '/operator/broadcast'
@@ -1887,6 +1898,7 @@ export interface FileRouteTypes {
     | '/api/telegram/$botId'
     | '/api/v1/$'
     | '/api/zernio/webhook'
+    | '/app/$bot/book'
     | '/app/$bot/seats'
     | '/operator/_authed/assistant'
     | '/operator/_authed/broadcast'
@@ -1993,6 +2005,7 @@ export interface RootRouteChildren {
   ApiTelegramBotIdRoute: typeof ApiTelegramBotIdRouteWithChildren
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiZernioWebhookRoute: typeof ApiZernioWebhookRoute
+  AppBotBookRoute: typeof AppBotBookRoute
   AppBotSeatsRoute: typeof AppBotSeatsRoute
   SSlugManifestDotwebmanifestRoute: typeof SSlugManifestDotwebmanifestRoute
   SSlugOfflineRoute: typeof SSlugOfflineRoute
@@ -2652,6 +2665,13 @@ declare module '@tanstack/react-router' {
       path: '/api/zernio/webhook'
       fullPath: '/api/zernio/webhook'
       preLoaderRoute: typeof ApiZernioWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/book': {
+      id: '/app/$bot/book'
+      path: '/app/$bot/book'
+      fullPath: '/app/$bot/book'
+      preLoaderRoute: typeof AppBotBookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/$bot/seats': {
@@ -3477,6 +3497,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelegramBotIdRoute: ApiTelegramBotIdRouteWithChildren,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiZernioWebhookRoute: ApiZernioWebhookRoute,
+  AppBotBookRoute: AppBotBookRoute,
   AppBotSeatsRoute: AppBotSeatsRoute,
   SSlugManifestDotwebmanifestRoute: SSlugManifestDotwebmanifestRoute,
   SSlugOfflineRoute: SSlugOfflineRoute,

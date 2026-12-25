@@ -161,3 +161,94 @@ describe("блок записи booking.slots", () => {
     expect(buttons(await chat.press("← Другой день"))).toEqual(["09.11", "10.11", "11.11"]);
   });
 });
+
+function calendarSpec(): BotSpec {
+  const s = spec();
+  const slot = s.steps.slot as { params: Record<string, unknown> };
+  slot.params = { ...slot.params, calendar: true };
+  return s;
+}
+
+describe("запись в календаре внутри чата", () => {
+  it("бот открывает календарь, гость выбирает день и время, бот записывает", async () => {
+    const chat = simChat(calendarSpec(), { now: NOW });
+    await chat.command("start");
+    const open = await chat.press("Стрижка");
+    expect(open.at(-1)?.request).toMatchObject({
+      kind: "web_app",
+      text: "📅 Открыть календарь",
+      url: "https://app.test/app/sim/book?lang=ru",
+    });
+    const done = await chat.event({
+      kind: "web_app",
+      data: JSON.stringify({ date: "2026-11-10", time: "10:30" }),
+    });
+    expect(done.map((m) => m.text)).toEqual(["Записали: Стрижка, 2026-11-10 в 10:30"]);
+    expect(await chat.store.listRows("bookings")).toHaveLength(1);
+  });
+
+  it("календарь видит те же свободные дни и время, что и кнопки", async () => {
+    const { bookingFreeDays } = await import("@/core/builder/engine/blocks/booking");
+    const store = new MemoryStore({ services: spec().tables.services!.rows! });
+    const a = simChat(spec(), { now: NOW, store, chatId: "a" });
+    await a.command("start");
+    await a.press("Стрижка");
+    await a.press("10.11");
+    await a.press("10:30");
+    const days = await bookingFreeDays({
+      params: (calendarSpec().steps.slot as { params: Record<string, unknown> }).params,
+      conv: { chatId: "b", lang: "ru", vars: { service: { name: "Борода", duration_min: 30 } } },
+      store,
+      now: NOW(),
+      appBase: "https://app.test",
+    } as never);
+    expect(days.find((d) => d.date === "2026-11-10")?.times).toEqual(["10:00", "11:30"]);
+    expect(days.map((d) => d.date)).toEqual(["2026-11-09", "2026-11-10", "2026-11-11"]);
+  });
+
+  it("занятое время из календаря не записывает дважды: второму календарь открывается снова", async () => {
+    const store = new MemoryStore({ services: spec().tables.services!.rows! });
+    const pick = JSON.stringify({ date: "2026-11-10", time: "10:30" });
+    const a = simChat(calendarSpec(), { now: NOW, store, chatId: "a" });
+    const b = simChat(calendarSpec(), { now: NOW, store, chatId: "b" });
+    for (const c of [a, b]) {
+      await c.command("start");
+      await c.press("Стрижка");
+    }
+    await a.event({ kind: "web_app", data: pick });
+    const second = await b.event({ kind: "web_app", data: pick });
+    expect(second.at(-1)?.text).toContain("Это время только что заняли");
+    expect(second.at(-1)?.request?.kind).toBe("web_app");
+    expect(await store.listRows("bookings")).toHaveLength(1);
+  });
+
+  it("испорченный ответ календаря ничего не записывает", async () => {
+    const chat = simChat(calendarSpec(), { now: NOW });
+    await chat.command("start");
+    await chat.press("Стрижка");
+    const again = await chat.event({ kind: "web_app", data: "{oops" });
+    expect(again.at(-1)?.request?.kind).toBe("web_app");
+    expect(await chat.store.listRows("bookings")).toHaveLength(0);
+  });
+});
+
+describe("календарь в пробном телефоне", () => {
+  it("телефон показывает свободное время и записывает по выбору", async () => {
+    const { phoneSession } = await import("@/core/builder/sim/phone");
+    const s = calendarSpec();
+    s.start = "slot";
+    const slot = s.steps.slot as { params: Record<string, unknown> };
+    delete slot.params.service;
+    s.steps.done = { type: "end", text: { ru: "Записали: {booking.date} в {booking.time}" } };
+    const phone = phoneSession(s, { lang: "ru", now: NOW() });
+    await phone.start();
+    expect(phone.waits()).toBe("calendar");
+    const days = await phone.calendar();
+    expect(days[0]).toEqual({ date: "2026-11-09", times: ["10:00", "10:30", "11:00"] });
+    const lines = await phone.pickSlot("2026-11-10", "10:30");
+    expect(lines.at(-1)).toMatchObject({
+      from: "bot",
+      msg: { text: "Записали: 2026-11-10 в 10:30" },
+    });
+  });
+});

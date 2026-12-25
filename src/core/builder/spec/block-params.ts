@@ -46,6 +46,8 @@ export const BLOCK_PARAMS = {
       .regex(/^[+-]\d{2}:\d{2}$/)
       .optional(),
     saveAs: Id.optional(),
+    calendar: z.boolean().optional(),
+    button: LocalText.optional(),
   }),
   "shop.cart": z.strictObject({
     table: Id.optional(),

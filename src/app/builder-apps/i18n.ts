@@ -1,5 +1,11 @@
-/** Приложения «Своего бота» внутри чата: схема мест для гостя. */
+/** Приложения «Своего бота» внутри чата: схема мест и календарь записи для гостя. */
 const ru = {
+  bookTitle: "Запись",
+  bookDay: "Выберите день",
+  bookTime: "Выберите время",
+  bookDone: "Записаться на {day} в {time}",
+  bookEmpty: "Свободного времени нет. Вернитесь в чат с ботом.",
+  weekdays: "Пн,Вт,Ср,Чт,Пт,Сб,Вс",
   title: "Выбор мест",
   free: "Свободно",
   taken: "Занято",
@@ -16,6 +22,12 @@ const ru = {
 type Dict = Record<keyof typeof ru, string>;
 
 const kk: Dict = {
+  bookTitle: "Жазылу",
+  bookDay: "Күнді таңдаңыз",
+  bookTime: "Уақытты таңдаңыз",
+  bookDone: "{day}, {time} жазылу",
+  bookEmpty: "Бос уақыт жоқ. Ботпен чатқа оралыңыз.",
+  weekdays: "Дс,Сс,Ср,Бс,Жм,Сн,Жс",
   title: "Орын таңдау",
   free: "Бос",
   taken: "Бос емес",
@@ -30,6 +42,12 @@ const kk: Dict = {
   empty: "Бос орын жоқ.",
 };
 const en: Dict = {
+  bookTitle: "Booking",
+  bookDay: "Choose a day",
+  bookTime: "Choose a time",
+  bookDone: "Book {day} at {time}",
+  bookEmpty: "No free time. Go back to the chat with the bot.",
+  weekdays: "Mo,Tu,We,Th,Fr,Sa,Su",
   title: "Choose seats",
   free: "Free",
   taken: "Taken",
@@ -44,6 +62,12 @@ const en: Dict = {
   empty: "No free seats.",
 };
 const uz: Dict = {
+  bookTitle: "Yozilish",
+  bookDay: "Kunni tanlang",
+  bookTime: "Vaqtni tanlang",
+  bookDone: "{day}, {time} ga yozilish",
+  bookEmpty: "Bo‘sh vaqt yo‘q. Bot bilan chatga qayting.",
+  weekdays: "Du,Se,Ch,Pa,Ju,Sh,Ya",
   title: "Joy tanlash",
   free: "Bo‘sh",
   taken: "Band",

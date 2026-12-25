@@ -33,12 +33,14 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
   const [pay, setPay] = useState(false);
   const [hall, setHall] = useState<PhoneSeats | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [slots, setSlots] = useState<Array<{ date: string; times: string[] }> | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setLines([]);
     setFailed(null);
     setPay(false);
     setHall(null);
+    setSlots(null);
   }, [session]);
   useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [lines]);
 
@@ -49,6 +51,7 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
       setPay(await session.invoiceOpen());
       setHall(session.waits() === "seats" ? await session.seats() : null);
       setChosen([]);
+      setSlots(session.waits() === "calendar" ? await session.calendar() : null);
     } catch (e) {
       setLines([...session.lines()]);
       setFailed(e instanceof Error ? e.message : String(e));
@@ -162,6 +165,28 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
             >
               {s.t("builder.phonePhoto")}
             </button>
+          )}
+          {slots && (
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+              <div className="text-[11px] text-muted">{s.t("builder.phoneCalendar")}</div>
+              {slots.map((d) => (
+                <div key={d.date} className="flex flex-wrap items-center gap-1">
+                  <span className="w-10 text-[11px] text-muted">
+                    {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
+                  </span>
+                  {d.times.map((tm) => (
+                    <button
+                      key={tm}
+                      type="button"
+                      className="rounded border border-line px-1.5 py-0.5 text-xs"
+                      onClick={() => void act(() => session.pickSlot(d.date, tm))}
+                    >
+                      {tm}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
           )}
           {hall && (
             <div className="space-y-1.5 rounded-lg border border-line bg-surface p-2">

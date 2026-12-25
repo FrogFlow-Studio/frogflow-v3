@@ -1,4 +1,5 @@
 import { INVOICES, type OutButton, type OutMessage, type OwnerNote } from "../engine";
+import { bookingFreeDays } from "../engine/blocks/booking";
 import { seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
 import { simChat, type SimChat } from "./chat";
@@ -15,7 +16,16 @@ export type PhoneLine =
 
 /** Чего ждёт бот от клиента прямо сейчас. */
 export type PhoneWaits =
-  "text" | "number" | "date" | "phone" | "location" | "photo" | "poll" | "seats" | null;
+  | "text"
+  | "number"
+  | "date"
+  | "phone"
+  | "location"
+  | "photo"
+  | "poll"
+  | "seats"
+  | "calendar"
+  | null;
 
 /** Схема мест, открытая в пробе: что можно выбрать. */
 export interface PhoneSeats {
@@ -57,6 +67,8 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
     const step = conv?.waiting ? spec.steps[conv.waiting] : undefined;
     if (step?.type === "poll") return "poll";
     if (step?.type === "block" && step.block === "seats.pick") return "seats";
+    if (step?.type === "block" && step.block === "booking.slots" && step.params?.calendar === true)
+      return "calendar";
     if (step?.type !== "ask") return null;
     return step.input === "choice" ? null : step.input;
   }
@@ -130,6 +142,26 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
         .filter((l) => l && (mine.includes(l) || !taken.has(seatKey(ns, l))));
       return { free, max: Number(q.get("max") ?? 4), general: q.get("general") === "1" };
     },
+    /** Календарь записи: свободные дни и время, как их покажет приложение в чате. */
+    calendar: async () => {
+      const conv = await chat.store.getConversation("1001");
+      const step = conv?.waiting ? spec.steps[conv.waiting] : undefined;
+      if (!conv || step?.type !== "block" || step.block !== "booking.slots") return [];
+      return bookingFreeDays({
+        params: step.params ?? {},
+        conv,
+        store: chat.store,
+        now: o.now ?? new Date(),
+        appBase: "app",
+      });
+    },
+    /** Гость выбрал день и время в календаре. */
+    pickSlot: (date: string, time: string) =>
+      after(
+        run(`📅 ${date.slice(8, 10)}.${date.slice(5, 7)} ${time}`, () =>
+          chat.event({ kind: "web_app", data: JSON.stringify({ date, time }) }),
+        ),
+      ),
     /** Гость выбрал места (или число мест без схемы). */
     pickSeats: (pick: string[] | number) =>
       after(
