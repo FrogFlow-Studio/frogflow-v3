@@ -3,7 +3,12 @@ import type { BotSpec, Lang } from "@/core/builder/spec";
 import qrcode from "qrcode-generator";
 import type { OutButton, OutMessage } from "@/core/builder/engine";
 import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
-import { phoneSession, type PhoneLine, type PhoneSession } from "@/core/builder/sim/phone";
+import {
+  phoneSession,
+  type PhoneLine,
+  type PhoneSeats,
+  type PhoneSession,
+} from "@/core/builder/sim/phone";
 import type { Screen } from "./shared";
 
 /**
@@ -26,11 +31,14 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [pay, setPay] = useState(false);
+  const [hall, setHall] = useState<PhoneSeats | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setLines([]);
     setFailed(null);
     setPay(false);
+    setHall(null);
   }, [session]);
   useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [lines]);
 
@@ -39,6 +47,8 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
     try {
       setLines([...(await fn())]);
       setPay(await session.invoiceOpen());
+      setHall(session.waits() === "seats" ? await session.seats() : null);
+      setChosen([]);
     } catch (e) {
       setLines([...session.lines()]);
       setFailed(e instanceof Error ? e.message : String(e));
@@ -152,6 +162,55 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
             >
               {s.t("builder.phonePhoto")}
             </button>
+          )}
+          {hall && (
+            <div className="space-y-1.5 rounded-lg border border-line bg-surface p-2">
+              <div className="text-[11px] text-muted">{s.t("builder.phoneSeats")}</div>
+              <div className="flex flex-wrap gap-1">
+                {hall.general
+                  ? Array.from({ length: Math.min(hall.max, hall.free.length) }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className="btn-secondary px-2 text-xs"
+                        onClick={() => void act(() => session.pickSeats(i + 1))}
+                      >
+                        {i + 1}
+                      </button>
+                    ))
+                  : hall.free.map((label) => (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={chosen.includes(label)}
+                        className={`rounded px-2 py-1 text-xs ${
+                          chosen.includes(label) ? "bg-accent text-white" : "border border-line"
+                        }`}
+                        onClick={() =>
+                          setChosen((c) =>
+                            c.includes(label)
+                              ? c.filter((x) => x !== label)
+                              : c.length < hall.max
+                                ? [...c, label]
+                                : c,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+              </div>
+              {!hall.general && (
+                <button
+                  type="button"
+                  className="btn-secondary w-full text-sm"
+                  disabled={!chosen.length}
+                  onClick={() => void act(() => session.pickSeats(chosen))}
+                >
+                  {s.t("builder.phoneSeatsDone")}
+                </button>
+              )}
+            </div>
           )}
           {pay && (
             <button

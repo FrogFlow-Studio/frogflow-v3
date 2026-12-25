@@ -48,6 +48,8 @@ export interface EngineOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Отправка не удалась. Разговор уже сохранён, остальное отправляется дальше. */
   onSendError?: (e: unknown) => unknown;
+  /** Адрес приложений бота внутри чата: места в зале и другие страницы. */
+  appBase?: string;
 }
 
 export type HandleResult =
@@ -310,6 +312,7 @@ export function createEngine(opts: EngineOptions) {
           t: (x) => t(x),
           now: now(),
           callback: (payload) => `b:${id}:${payload}`,
+          appBase: opts.appBase ?? null,
         },
         input,
       );
@@ -319,6 +322,18 @@ export function createEngine(opts: EngineOptions) {
       }
       if (outcome === "fail") return step.onFail;
       return step.next;
+    }
+
+    /** Ответ приложения внутри чата достаётся только блоку, который его ждёт. */
+    async function onWebApp(data: string): Promise<void> {
+      const waiting = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      if (waiting?.type !== "block") return void say(translate(SYSTEM.pressButton, conv.lang));
+      const next = await runBlock(conv.waiting!, waiting, {
+        kind: "web_app",
+        chatId: conv.chatId,
+        data: data.slice(0, 4096),
+      });
+      if (next) await advance(next);
     }
 
     async function onText(text: string): Promise<void> {
@@ -596,6 +611,7 @@ export function createEngine(opts: EngineOptions) {
     else if (event.kind === "location") await onLocation(event.lat, event.lng);
     else if (event.kind === "file") await onFile(event.file);
     else if (event.kind === "poll") await onPoll(event.pollId, event.options);
+    else if (event.kind === "web_app") await onWebApp(event.data);
     else await onCallback(event.data);
 
     // Кнопку под полем ввода убирает следующее сообщение без кнопок: вместе их Telegram не принимает.

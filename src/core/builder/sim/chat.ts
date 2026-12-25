@@ -17,6 +17,8 @@ export interface SimChatOptions {
   blocks?: Record<string, Block>;
   store?: MemoryStore;
   now?: () => Date;
+  /** Адрес приложений бота внутри чата; в пробе — выдуманный. */
+  appBase?: string;
 }
 
 /**
@@ -33,6 +35,7 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     outbox,
     ...(opts.blocks ? { blocks: opts.blocks } : {}),
     ...(opts.now ? { now: opts.now } : {}),
+    appBase: opts.appBase ?? "https://app.test/app/sim",
   });
   const chatId = opts.chatId ?? "1001";
   const base = {

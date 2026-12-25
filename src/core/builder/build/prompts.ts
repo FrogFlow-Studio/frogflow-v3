@@ -24,6 +24,12 @@ const ABOUT: Record<BlockName, string> = {
     "перевод на Kaspi или карту. Показывает сумму и реквизиты to, клиент жмёт «Перевод сделан», владелец получает кнопку «Деньги пришли», и только она запускает payments.onPaid. Подходит для любых товаров и услуг",
   "ticket.issue":
     'билет с QR: строка в table (по умолчанию tickets) и сообщение с QR. Работает в цепочке от payments.onPaid, без оплаты только с free: true. event — что за билет, например "{event.name}, {event.when}"; holder — на чьё имя, по умолчанию "{name}". На входе контролёр сканирует QR в приложении бота, второй раз билет не пройдёт. Итог в ticket: number, event, holder',
+  "seats.pick":
+    'места в зале: схема открывается приложением в чате, места берёт table владельца (по умолчанию seats, поле label, цена в price, ряд в group). Место достаётся одному. general: true — без схемы, только число мест (вход без рассадки, лимит мест = строки таблицы). onExpire — шаг с блоком seats.release, он снимет неоплаченную бронь через holdMinutes (по умолчанию 60). Итог в seats: list, count, total. Ставь перед оплатой, amount можно "{seats.total}"',
+  "seats.confirm":
+    "в цепочке payments.onPaid перед ticket.issue: закрепляет выбранные места за гостем. Если бронь истекла и место взяли, продавец получает записку и шаг уходит в onFail",
+  "seats.release":
+    "снимает неоплаченную бронь мест; это шаг onExpire блока seats.pick, next — шаг end без текста",
 };
 
 const BLOCKS = (Object.keys(BLOCK_PARAMS) as BlockName[])

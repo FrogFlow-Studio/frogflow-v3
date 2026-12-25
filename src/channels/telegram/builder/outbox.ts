@@ -71,7 +71,9 @@ function markupOf(msg: OutMessage) {
             text: msg.request.text,
             ...(msg.request.kind === "contact"
               ? { request_contact: true }
-              : { request_location: true }),
+              : msg.request.kind === "web_app"
+                ? { web_app: { url: msg.request.url ?? "" } }
+                : { request_location: true }),
           },
         ],
       ],

@@ -106,6 +106,27 @@ export const BLOCK_PARAMS = {
     text: LocalText.optional(),
     free: z.boolean().optional(),
   }),
+  "seats.pick": z.strictObject({
+    table: Id.optional(),
+    label: Id.optional(),
+    price: Id.optional(),
+    group: Id.optional(),
+    event: z.string().max(200).optional(),
+    max: z.number().int().min(1).max(20).optional(),
+    general: z.boolean().optional(),
+    holdMinutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60)
+      .optional(),
+    onExpire: Id.optional(),
+    text: LocalText.optional(),
+    button: LocalText.optional(),
+    saveAs: Id.optional(),
+  }),
+  "seats.confirm": z.strictObject({}),
+  "seats.release": z.strictObject({ text: LocalText.optional() }),
 } as const;
 
 export type BlockName = keyof typeof BLOCK_PARAMS;

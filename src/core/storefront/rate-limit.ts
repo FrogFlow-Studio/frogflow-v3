@@ -16,6 +16,8 @@ export const MINI_APP_BUDGETS = {
   ticket: { limit: 10, windowMs: 60_000 },
   /** Сканер билетов «Своего бота» на входе: поток гостей, два в секунду. */
   scan: { limit: 120, windowMs: 60_000 },
+  /** Схема мест «Своего бота»: гость открывает и обновляет её, пока выбирает. */
+  seats: { limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, Budget>;
 
 /**

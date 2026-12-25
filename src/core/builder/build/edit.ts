@@ -42,7 +42,9 @@ export function stepLinks(step: Step): Link[] {
       return [
         may("next", step.next),
         may("onFail", step.onFail),
-        ...(step.block === "access.invite" ? [may("onExpire", step.params?.onExpire)] : []),
+        ...(step.block === "access.invite" || step.block === "seats.pick"
+          ? [may("onExpire", step.params?.onExpire)]
+          : []),
       ];
     case "schedule":
       return [need("next", step.next), need("run", step.run)];

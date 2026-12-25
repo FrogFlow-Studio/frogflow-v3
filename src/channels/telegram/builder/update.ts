@@ -127,6 +127,7 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
     };
   if (m.location)
     return { kind: "location", ...base, lat: m.location.latitude, lng: m.location.longitude };
+  if (m.web_app_data) return { kind: "web_app", ...base, data: m.web_app_data.data };
   const grouped = m.media_group_id ? { grouped: true } : {};
   const photo = m.photo?.at(-1);
   if (photo)

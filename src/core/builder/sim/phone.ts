@@ -1,4 +1,5 @@
 import { INVOICES, type OutButton, type OutMessage, type OwnerNote } from "../engine";
+import { seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
 import { simChat, type SimChat } from "./chat";
 
@@ -14,7 +15,14 @@ export type PhoneLine =
 
 /** Чего ждёт бот от клиента прямо сейчас. */
 export type PhoneWaits =
-  "text" | "number" | "date" | "phone" | "location" | "photo" | "poll" | null;
+  "text" | "number" | "date" | "phone" | "location" | "photo" | "poll" | "seats" | null;
+
+/** Схема мест, открытая в пробе: что можно выбрать. */
+export interface PhoneSeats {
+  free: string[];
+  max: number;
+  general: boolean;
+}
 
 export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
   let chat: SimChat;
@@ -48,6 +56,7 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
     const conv = await chat.store.getConversation("1001");
     const step = conv?.waiting ? spec.steps[conv.waiting] : undefined;
     if (step?.type === "poll") return "poll";
+    if (step?.type === "block" && step.block === "seats.pick") return "seats";
     if (step?.type !== "ask") return null;
     return step.input === "choice" ? null : step.input;
   }
@@ -96,6 +105,41 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
         ),
       );
     },
+    /** Схема мест из последнего сообщения бота: в пробе вместо приложения — список свободных. */
+    seats: async (): Promise<PhoneSeats | null> => {
+      const req = [...lines]
+        .reverse()
+        .find((l) => l.from === "bot" && l.msg.request?.kind === "web_app");
+      const url = req?.from === "bot" ? req.msg.request?.url : undefined;
+      if (!url) return null;
+      const q = new URL(url).searchParams;
+      const ns = q.get("ns") ?? "";
+      const label = q.get("label") ?? "seat";
+      const conv = await chat.store.getConversation("1001");
+      let mine: string[] = [];
+      try {
+        const hold = JSON.parse(String(conv?.vars._hold ?? "null")) as { seats?: string[] } | null;
+        mine = hold?.seats ?? [];
+      } catch {
+        mine = [];
+      }
+      const taken = await chat.store.claimedKeys(`seat:${ns}:`);
+      const rows = await chat.store.listRows(q.get("table") ?? "seats");
+      const free = rows
+        .map((r) => String(r[label] ?? ""))
+        .filter((l) => l && (mine.includes(l) || !taken.has(seatKey(ns, l))));
+      return { free, max: Number(q.get("max") ?? 4), general: q.get("general") === "1" };
+    },
+    /** Гость выбрал места (или число мест без схемы). */
+    pickSeats: (pick: string[] | number) =>
+      after(
+        run(typeof pick === "number" ? `🎟 ×${pick}` : `🎟 ${pick.join(", ")}`, () =>
+          chat.event({
+            kind: "web_app",
+            data: JSON.stringify(typeof pick === "number" ? { count: pick } : { seats: pick }),
+          }),
+        ),
+      ),
     /** Кнопка в записке продавцу: «Деньги пришли» и другие. */
     owner: (data: string) => after(run(null, () => chat.owner(data))),
     /** Звёзды Telegram: в пробе счёт оплачивается сразу. */

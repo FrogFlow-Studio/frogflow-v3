@@ -32,6 +32,7 @@ async function engineFor(ctx: TenantContext, api: TelegramApi, version: number) 
     store: builderStore(ctx),
     outbox,
     ownerLang: await ownerLang(ctx),
+    appBase: `${(await import("@/config/env")).env().APP_URL}/app/${ctx.tenant.id}`,
     onSendError: (e) => {
       // Клиент остановил бота — это не поломка.
       if (e instanceof TelegramSendError && e.result.error_code === 403) return;
