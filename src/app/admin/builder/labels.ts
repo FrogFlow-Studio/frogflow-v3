@@ -19,7 +19,7 @@ export function pickText(text: LocalText | null | undefined, locale: Locale, mai
   );
 }
 
-const SYSTEM_TABLES = ["bookings", "orders", "invoices", "payments"] as const;
+const SYSTEM_TABLES = ["bookings", "orders", "invoices", "payments", "tickets"] as const;
 const SYSTEM_COLUMNS = [
   "date",
   "time",
@@ -38,6 +38,9 @@ const SYSTEM_COLUMNS = [
   "provider",
   "invoice_id",
   "confirmed_by",
+  "event",
+  "holder",
+  "used_at",
 ] as const;
 
 export function tableTitle(t: T, key: string, label: LocalText | null, locale: Locale): string {

@@ -39,6 +39,7 @@ import { Route as OperatorAuthedRouteImport } from './routes/operator._authed'
 import { Route as OperatorLoginRouteImport } from './routes/operator.login'
 import { Route as PartnerCodeRouteImport } from './routes/partner.$code'
 import { Route as SSlugRouteImport } from './routes/s.$slug'
+import { Route as ScanBotRouteImport } from './routes/scan.$bot'
 import { Route as AdminAuthedIndexRouteImport } from './routes/admin._authed.index'
 import { Route as AdminAuthedAiBalanceRouteImport } from './routes/admin._authed.ai-balance'
 import { Route as AdminAuthedAnalyticsRouteImport } from './routes/admin._authed.analytics'
@@ -315,6 +316,11 @@ const PartnerCodeRoute = PartnerCodeRouteImport.update({
 const SSlugRoute = SSlugRouteImport.update({
   id: '/s/$slug',
   path: '/s/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScanBotRoute = ScanBotRouteImport.update({
+  id: '/scan/$bot',
+  path: '/scan/$bot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAuthedIndexRoute = AdminAuthedIndexRouteImport.update({
@@ -1009,6 +1015,7 @@ export interface FileRoutesByFullPath {
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
   '/s/$slug': typeof SSlugRouteWithChildren
+  '/scan/$bot': typeof ScanBotRoute
   '/market/': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1166,6 +1173,7 @@ export interface FileRoutesByTo {
   '/market/search': typeof MarketSearchRoute
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
+  '/scan/$bot': typeof ScanBotRoute
   '/market': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1326,6 +1334,7 @@ export interface FileRoutesById {
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
   '/s/$slug': typeof SSlugRouteWithChildren
+  '/scan/$bot': typeof ScanBotRoute
   '/market/': typeof MarketIndexRoute
   '/admin/_authed/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/_authed/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1487,6 +1496,7 @@ export interface FileRouteTypes {
     | '/operator/login'
     | '/partner/$code'
     | '/s/$slug'
+    | '/scan/$bot'
     | '/market/'
     | '/admin/ai-balance'
     | '/admin/analytics'
@@ -1644,6 +1654,7 @@ export interface FileRouteTypes {
     | '/market/search'
     | '/operator/login'
     | '/partner/$code'
+    | '/scan/$bot'
     | '/market'
     | '/admin/ai-balance'
     | '/admin/analytics'
@@ -1803,6 +1814,7 @@ export interface FileRouteTypes {
     | '/operator/login'
     | '/partner/$code'
     | '/s/$slug'
+    | '/scan/$bot'
     | '/market/'
     | '/admin/_authed/ai-balance'
     | '/admin/_authed/analytics'
@@ -1953,6 +1965,7 @@ export interface RootRouteChildren {
   ForNicheRoute: typeof ForNicheRoute
   PartnerCodeRoute: typeof PartnerCodeRoute
   SSlugRoute: typeof SSlugRouteWithChildren
+  ScanBotRoute: typeof ScanBotRoute
   ApiAdminIconRoute: typeof ApiAdminIconRoute
   ApiAdminManifestRoute: typeof ApiAdminManifestRoute
   ApiAdminSwRoute: typeof ApiAdminSwRoute
@@ -2192,6 +2205,13 @@ declare module '@tanstack/react-router' {
       path: '/s/$slug'
       fullPath: '/s/$slug'
       preLoaderRoute: typeof SSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scan/$bot': {
+      id: '/scan/$bot'
+      path: '/scan/$bot'
+      fullPath: '/scan/$bot'
+      preLoaderRoute: typeof ScanBotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/_authed/': {
@@ -3421,6 +3441,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForNicheRoute: ForNicheRoute,
   PartnerCodeRoute: PartnerCodeRoute,
   SSlugRoute: SSlugRouteWithChildren,
+  ScanBotRoute: ScanBotRoute,
   ApiAdminIconRoute: ApiAdminIconRoute,
   ApiAdminManifestRoute: ApiAdminManifestRoute,
   ApiAdminSwRoute: ApiAdminSwRoute,

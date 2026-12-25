@@ -21,6 +21,9 @@ export interface OwnerTexts {
   transferAsked(id: string): string;
   transferUnknown: string;
   tryAgain: string;
+  /** Ответ на /scan: кнопка открывает сканер билетов в приложении бота. */
+  scanIntro: string;
+  scanButton: string;
 }
 
 export const OWNER: Record<Lang, OwnerTexts> = {
@@ -50,6 +53,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     transferAsked: (id) => `По счёту №${id} попросили клиента проверить перевод и прислать чек.`,
     transferUnknown: "Такого счёта нет.",
     tryAgain: "Не получилось, нажмите ещё раз.",
+    scanIntro: "Сканер билетов: наведите камеру на QR гостя. Каждый билет пропускается один раз.",
+    scanButton: "Открыть сканер",
   },
   kk: {
     handoff: (who) => `${who} клиенті әкімшіні сұрап жатыр`,
@@ -77,6 +82,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     transferAsked: (id) => `№${id} шот бойынша клиенттен аударымды тексеріп, чек жіберуді сұрадық.`,
     transferUnknown: "Мұндай шот жоқ.",
     tryAgain: "Болмады, қайта басыңыз.",
+    scanIntro: "Билет сканері: камераны қонақтың QR-ына бағыттаңыз. Әр билет бір рет өткізіледі.",
+    scanButton: "Сканерді ашу",
   },
   uz: {
     handoff: (who) => `Mijoz ${who} administratorni so'rayapti`,
@@ -105,6 +112,9 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} hisob bo'yicha mijozdan o'tkazmani tekshirib, chek yuborishni so'radik.`,
     transferUnknown: "Bunday hisob yo'q.",
     tryAgain: "Bo'lmadi, yana bosing.",
+    scanIntro:
+      "Chipta skaneri: kamerani mehmonning QR iga qarating. Har bir chipta bir marta o'tkaziladi.",
+    scanButton: "Skanerni ochish",
   },
   en: {
     handoff: (who) => `Customer ${who} asks for a person`,
@@ -134,6 +144,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `We asked the customer to check the transfer for invoice No. ${id} and send the receipt.`,
     transferUnknown: "There is no such invoice.",
     tryAgain: "That did not work, please tap again.",
+    scanIntro: "Ticket scanner: point the camera at the guest's QR. Each ticket gets in once.",
+    scanButton: "Open the scanner",
   },
   ky: {
     handoff: (who) => `${who} кардары администраторду сурап жатат`,
@@ -162,5 +174,8 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} эсеп боюнча кардардан которууну текшерип, чек жөнөтүүнү сурадык.`,
     transferUnknown: "Мындай эсеп жок.",
     tryAgain: "Болгон жок, кайра басыңыз.",
+    scanIntro:
+      "Билет сканери: камераны коноктун QR'ына багыттаңыз. Ар бир билет бир жолу өткөрүлөт.",
+    scanButton: "Сканерди ачуу",
   },
 };

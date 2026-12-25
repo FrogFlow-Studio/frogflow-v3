@@ -515,12 +515,19 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
         next: "ticket",
       },
       ticket: {
+        type: "block",
+        block: "ticket.issue",
+        params: { event: "{event.name}, {event.when}", holder: "{name}" },
+        next: "see_you",
+        onFail: "human",
+      },
+      see_you: {
         type: "end",
         text: t(
-          "Оплата получена. Ваш билет: {event.name}, {event.when}, на имя {name}. Покажите это сообщение на входе.",
-          "Төлем алынды. Билетіңіз: {event.name}, {event.when}, {name} атына. Кіреберісте осы хабарламаны көрсетіңіз.",
-          "Payment received. Your ticket: {event.name}, {event.when}, for {name}. Show this message at the door.",
-          "To'lov qabul qilindi. Chiptangiz: {event.name}, {event.when}, {name} nomiga. Kirishda shu xabarni ko'rsating.",
+          "Ждём вас! Если планы изменятся, напишите нам.",
+          "Сізді күтеміз! Жоспар өзгерсе, бізге жазыңыз.",
+          "See you there! If your plans change, message us.",
+          "Sizni kutamiz! Rejalar o'zgarsa, bizga yozing.",
         ),
       },
       place: {

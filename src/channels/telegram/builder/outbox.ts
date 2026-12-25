@@ -2,6 +2,8 @@ import type { Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/en
 import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
 import { escapeHtml } from "../copy";
 import { invoicePayload } from "./update";
+import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
+import { qrPng } from "@/core/builder/qr.server";
 
 const TEXT_LIMIT = 4096;
 const CAPTION_LIMIT = 1024;
@@ -133,6 +135,29 @@ export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbo
         })),
       });
       if (ok && caption.caption) return {};
+    } else if (msg.media?.url.startsWith(QR_MEDIA)) {
+      // QR билета: рисуем сами и шлём файлом, код билета не уходит ни в какую ссылку.
+      // Одна попытка: билет мог дойти, и второй экземпляр хуже тишины.
+      if (api.upload) {
+        const png = qrPng(msg.media.url.slice(QR_MEDIA.length));
+        const r = await api.upload(
+          "sendPhoto",
+          {
+            chat_id,
+            ...(fits && msg.text ? { caption: msg.text } : {}),
+            ...(fits && markup ? { reply_markup: JSON.stringify(markup) } : {}),
+          },
+          {
+            field: "photo",
+            name: "ticket.png",
+            data: new Blob([new Uint8Array(png)], { type: "image/png" }),
+          },
+          { once: true },
+        );
+        if (!r.ok && (!rejectedForSure(r) || r.error_code === 403))
+          throw new TelegramSendError("sendPhoto", r);
+        if (r.ok && fits) return {};
+      }
     } else if (msg.media) {
       const ok = await tryMedia(MEDIA_METHOD[msg.media.kind], {
         chat_id,

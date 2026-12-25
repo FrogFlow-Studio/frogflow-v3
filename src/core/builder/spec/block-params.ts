@@ -99,6 +99,13 @@ export const BLOCK_PARAMS = {
       .optional(),
     text: LocalText.optional(),
   }),
+  "ticket.issue": z.strictObject({
+    table: Id.optional(),
+    event: z.string().max(200).optional(),
+    holder: z.string().max(120).optional(),
+    text: LocalText.optional(),
+    free: z.boolean().optional(),
+  }),
 } as const;
 
 export type BlockName = keyof typeof BLOCK_PARAMS;

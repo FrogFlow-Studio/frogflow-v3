@@ -287,6 +287,7 @@ export function filledByBot(spec: BotSpec): Set<string> {
     if (step.block === "quiz.run" && typeof step.params?.table === "string")
       out.add(step.params.table);
     if (step.block.startsWith("pay.")) out.add("invoices");
+    if (step.block === "ticket.issue") out.add(param(step, "table", "tickets"));
   }
   if (spec.payments) out.add(spec.payments.table);
   return out;

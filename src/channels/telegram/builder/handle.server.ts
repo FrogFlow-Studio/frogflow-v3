@@ -86,6 +86,13 @@ export async function handleBuilderUpdate(
     if (await ownerInvoiceProof(ctx, api, update.message)) return;
   }
   if (await isBlocked(ctx, from)) return;
+  // /scan от администратора магазина — сканер билетов на входе. Клиенту /scan уходит в движок.
+  if (
+    inbound.kind === "command" &&
+    inbound.command === "scan" &&
+    (await sendScanner(ctx, api, inbound.chatId, from))
+  )
+    return;
   // Сообщить об уже сделанном переводе можно и у приостановленного бота.
   if (!active && !(inbound.kind === "callback" && inbound.data.startsWith("k:"))) {
     await api.call("sendMessage", {
@@ -97,6 +104,28 @@ export async function handleBuilderUpdate(
   const engine = await engineFor(ctx, api, version);
   const r = await engine.process(inbound);
   if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
+}
+
+/** Кнопка сканера билетов: только администраторам магазина и только при билетах в боте. */
+async function sendScanner(
+  ctx: TenantContext,
+  api: TelegramApi,
+  chatId: string,
+  from: string | number,
+): Promise<boolean> {
+  if (!(await shopAdminIds(ctx)).includes(String(from))) return false;
+  const { env } = await import("@/config/env");
+  const texts = OWNER[await ownerLang(ctx)];
+  await api.call("sendMessage", {
+    chat_id: chatId,
+    text: texts.scanIntro,
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: texts.scanButton, web_app: { url: `${env().APP_URL}/scan/${ctx.tenant.id}` } }],
+      ],
+    },
+  });
+  return true;
 }
 
 /** «Деньги пришли» и «Не пришли» из админки: то же действие, что кнопкой в Telegram. */

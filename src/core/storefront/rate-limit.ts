@@ -14,6 +14,8 @@ export const MINI_APP_BUDGETS = {
   orders: { limit: 20, windowMs: 60_000 },
   /** Дописка в обращение: своя корзина, чтобы переписка не съедала лимит оформления. */
   ticket: { limit: 10, windowMs: 60_000 },
+  /** Сканер билетов «Своего бота» на входе: поток гостей, два в секунду. */
+  scan: { limit: 120, windowMs: 60_000 },
 } as const satisfies Record<string, Budget>;
 
 /**

@@ -21,6 +21,7 @@ const SYSTEM: Record<string, string[]> = {
   bookings: ["date", "time", "service", "resource", "duration_min"],
   orders: ["number", "items", "total", "currency"],
   invoices: ["id", "title", "amount", "currency", "status"],
+  tickets: ["number", "event", "holder", "status", "used_at"],
   payments: ["amount", "currency", "product", "provider", "invoice_id", "status", "confirmed_by"],
 };
 const PAGE = 50;

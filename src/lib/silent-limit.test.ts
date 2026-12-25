@@ -151,6 +151,9 @@ const ALLOWED: Record<string, string[]> = {
   "src/app/admin/builder.server.ts": [
     "версии бота страницами: на одну больше, чтобы узнать, есть ли ещё (остальные по before)",
   ],
+  "src/app/builder-scan/scan.server.ts": [
+    "билет по коду: двух не бывает, второй найденный значит «не пускать вслепую»",
+  ],
 };
 
 describe("молчаливые обрезки .limit(N) (Б28)", () => {

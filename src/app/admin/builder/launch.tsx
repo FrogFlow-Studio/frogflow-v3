@@ -197,6 +197,9 @@ export function LaunchTab({
                 {s.t(`builder.launch.reason.${done.reason}` as AdminKey)}
               </p>
             ))}
+          {Object.values(spec.steps).some(
+            (st) => st.type === "block" && st.block === "ticket.issue",
+          ) && <p className="mt-3 text-sm text-muted">{s.t("builder.launch.scanHint")}</p>}
           <ErrorBox error={launch.error ?? restore.error} />
         </Card>
       </div>

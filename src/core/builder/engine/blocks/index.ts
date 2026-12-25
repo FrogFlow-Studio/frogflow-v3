@@ -4,6 +4,7 @@ import { bookingSlots } from "./booking";
 import { payInvoice, payTransfer } from "./pay";
 import { quizRun } from "./quiz";
 import { shopCart } from "./shop";
+import { ticketIssue } from "./ticket";
 
 /** Блоки, которые есть у каждого бота. */
 export const builtinBlocks: Record<string, Block> = {
@@ -14,4 +15,5 @@ export const builtinBlocks: Record<string, Block> = {
   "access.revoke": accessRevoke,
   "pay.invoice": payInvoice,
   "pay.transfer": payTransfer,
+  "ticket.issue": ticketIssue,
 };

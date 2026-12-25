@@ -22,6 +22,8 @@ const ABOUT: Record<BlockName, string> = {
     'счёт в Звёздах Telegram, currency всегда "XTR". Только для цифрового: доступ, файл, билет на онлайн. После шага идёт next, а оплаченное выдаёт цепочка payments.onPaid',
   "pay.transfer":
     "перевод на Kaspi или карту. Показывает сумму и реквизиты to, клиент жмёт «Перевод сделан», владелец получает кнопку «Деньги пришли», и только она запускает payments.onPaid. Подходит для любых товаров и услуг",
+  "ticket.issue":
+    'билет с QR: строка в table (по умолчанию tickets) и сообщение с QR. Работает в цепочке от payments.onPaid, без оплаты только с free: true. event — что за билет, например "{event.name}, {event.when}"; holder — на чьё имя, по умолчанию "{name}". На входе контролёр сканирует QR в приложении бота, второй раз билет не пройдёт. Итог в ticket: number, event, holder',
 };
 
 const BLOCKS = (Object.keys(BLOCK_PARAMS) as BlockName[])

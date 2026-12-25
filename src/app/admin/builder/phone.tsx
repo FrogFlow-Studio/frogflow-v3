@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BotSpec, Lang } from "@/core/builder/spec";
+import qrcode from "qrcode-generator";
 import type { OutButton, OutMessage } from "@/core/builder/engine";
+import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
 import { phoneSession, type PhoneLine, type PhoneSession } from "@/core/builder/sim/phone";
 import type { Screen } from "./shared";
 
@@ -235,7 +237,24 @@ function Buttons({
   );
 }
 
+/** QR билета в пробе рисуем тут же; в Telegram его рисует сервер. */
+function Qr({ text }: { text: string }) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  return (
+    <div
+      className="mb-1 w-40 rounded-lg bg-white p-1"
+      dangerouslySetInnerHTML={{
+        __html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }),
+      }}
+    />
+  );
+}
+
 function Media({ msg }: { msg: OutMessage }) {
+  if (msg.media?.url.startsWith(QR_MEDIA))
+    return <Qr text={msg.media.url.slice(QR_MEDIA.length)} />;
   const items = msg.album ?? (msg.media ? [msg.media] : []);
   if (!items.length) return null;
   return (
