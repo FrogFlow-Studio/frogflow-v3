@@ -32,11 +32,18 @@ import { servedByV2 } from "@/core/tenant/directory";
 import { patchTenantSettings, type TenantContext } from "@/core/tenant/resolve.server";
 import { previewReadonly } from "@/lib/preview";
 import { serverFailure } from "@/lib/server-failure";
+import { sellerLocale } from "@/core/catalog/low-stock";
+import { blanks, stepOrder } from "@/core/builder/build/edit";
+import { manualEdit, rebuildChecks } from "@/core/builder/build/manual";
+import { templateSpec, type TemplateId } from "@/core/builder/build/templates";
+import { walkScenarios } from "@/core/builder/build/walk";
+import type { BotSpec, Issue } from "@/core/builder/spec";
+import { getSettings } from "@/core/settings/settings";
 import { UserError } from "@/core/i18n/user-error";
 
 /**
  * «Свой бот» в админке: черновик, сборка и правки ИИ, публикация и откат. Раздел скрыт, пока
- * магазину служебно не поставлен settings.builder_on: экранов ещё нет.
+ * магазину служебно не поставлен settings.builder_on.
  */
 export function assertBuilderOn(ctx: TenantContext): void {
   if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on)
@@ -62,6 +69,8 @@ export async function builderState(ctx: TenantContext) {
     ai,
     busy: isBusy(saved),
     liveVersion: ctx.tenant.settings.builder?.live_version ?? null,
+    /** Имя подключённого бота; без него запускать негде. */
+    telegram: ctx.tenant.telegramTokenEnc ? (ctx.tenant.settings.telegram?.username ?? "") : null,
     draft: d && {
       id: d.id,
       phase: d.phase,
@@ -72,6 +81,10 @@ export async function builderState(ctx: TenantContext) {
       error: d.error,
       /** Описание бота строкой JSON: серверная функция не пропускает поля типа unknown. */
       spec: d.built ? JSON.stringify(d.built.spec) : null,
+      /** Отпечаток описания: правка руками к другому описанию не применится. */
+      hash: d.built ? specHash(d.built.spec) : null,
+      /** Что ещё мешает запуску, кроме упавших разговоров. */
+      ...(d.built ? launchGaps(d.built.spec) : { blanks: { steps: [], tables: [] }, lost: [] }),
       checks: d.results.map(({ name, ok, transcript }) => ({ name, ok, transcript })),
       undo: d.undo.map((u) => u.instruction),
       /** Номер версии, если этот черновик уже опубликован без новых правок. */
@@ -80,6 +93,14 @@ export async function builderState(ctx: TenantContext) {
           ? saved.published.version
           : null,
     },
+  };
+}
+
+/** Незаполненные места готового бота и шаги, до которых не дойти. */
+function launchGaps(spec: BotSpec) {
+  return {
+    blanks: blanks(spec),
+    lost: stepOrder(spec).flatMap((s) => (s.depth === null ? [s.id] : [])),
   };
 }
 export type BuilderState = Awaited<ReturnType<typeof builderState>>;
@@ -124,6 +145,75 @@ export async function advanceBuilder(ctx: TenantContext, ask?: AskModel): Promis
   });
 }
 
+/** Смещение часового пояса вида "+05:00". */
+export function utcOffset(tz: string, at = new Date()): string {
+  const name = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "longOffset" })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName")?.value;
+  return /[+-]\d{2}:\d{2}/.exec(name ?? "")?.[0] ?? "+00:00";
+}
+
+/** Начать с готового бота. ИИ не нужен, поэтому доступно и на бесплатной неделе. */
+export async function startTemplate(ctx: TenantContext, id: TemplateId): Promise<EditResult> {
+  assertBuilderOn(ctx);
+  const [locale, { shop_name }] = await Promise.all([
+    sellerLocale(ctx),
+    getSettings(ctx, ["shop_name"]),
+  ]);
+  const spec = templateSpec(id, {
+    locale,
+    name: shop_name ?? ctx.tenant.name,
+    utcOffset: utcOffset(ctx.timezone),
+  });
+  const draft = newDraft(randomUUID(), new Date(), "");
+  const scenarios = await walkScenarios(spec, draft.now);
+  const { results } = await runChecks(spec, scenarios, draft.now);
+  return changeDraft(ctx, () => ({
+    ...draft,
+    phase: "ready",
+    work: null,
+    built: { spec, scenarios, auto: true },
+    results,
+  }));
+}
+
+export type ManualOutcome =
+  | { result: EditResult | "stale" }
+  /** Так сохранить нельзя: бот перестал бы работать. */
+  | { result: "invalid"; issues: Array<Pick<Issue, "code" | "path">> };
+
+/** Правка схемы, текстов и таблиц руками. base — отпечаток описания, которое видел владелец. */
+export async function editByHand(
+  ctx: TenantContext,
+  draftId: string,
+  base: string,
+  patch: unknown,
+): Promise<ManualOutcome> {
+  assertBuilderOn(ctx);
+  let refused: ManualOutcome | null = null;
+  const result = await changeDraft(ctx, async (d) => {
+    if (d?.id !== draftId || d.phase !== "ready" || !d.built) return d;
+    if (specHash(d.built.spec) !== base) {
+      refused = { result: "stale" };
+      return d;
+    }
+    const r = await manualEdit(d, patch);
+    if (r.ok) return r.draft;
+    refused = {
+      result: "invalid",
+      issues: r.issues.slice(0, 10).map(({ code, path }) => ({ code, path })),
+    };
+    return d;
+  });
+  return refused ?? { result };
+}
+
+/** Проверки, которые больше не подходят к схеме, составить по ней заново. */
+export async function renewChecks(ctx: TenantContext, draftId: string): Promise<EditResult> {
+  assertBuilderOn(ctx);
+  return changeDraft(ctx, (d) => (d?.id === draftId ? rebuildChecks(d) : d));
+}
+
 /** Отмена правки и работы ИИ не требуют: доступны и на бесплатной неделе. */
 export async function undoBuilder(ctx: TenantContext, draftId: string): Promise<EditResult> {
   assertBuilderOn(ctx);
@@ -143,7 +233,7 @@ export type LaunchResult =
       /** Telegram принял настройки бота (вебхук и меню). false — их повторит крон. */
       telegram: boolean;
     }
-  | { ok: false; reason: "busy" | "not_ready" | "checks" | "no_version" };
+  | { ok: false; reason: "busy" | "not_ready" | "checks" | "no_version" | "blanks" | "lost" };
 
 /** Ставит версию, которая отвечает клиентам, и обновляет меню бота. null — бот магазина. */
 async function setLive(ctx: TenantContext, version: number | null): Promise<LaunchResult> {
@@ -174,6 +264,9 @@ export async function publishBuilder(
   const d = read.draft;
   if (d?.id !== draftId || d.phase !== "ready" || !d.built)
     return { ok: false, reason: "not_ready" };
+  const gaps = launchGaps(d.built.spec);
+  if (gaps.blanks.steps.length || gaps.blanks.tables.length) return { ok: false, reason: "blanks" };
+  if (gaps.lost.length) return { ok: false, reason: "lost" };
   const mine = await takeBusy(ctx, read);
   if (!mine) return { ok: false, reason: "busy" };
   let published = read.published;

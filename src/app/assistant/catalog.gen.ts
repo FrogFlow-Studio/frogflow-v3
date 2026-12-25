@@ -288,7 +288,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "GET",
   "doc": "Черновик своего бота: вопросы ИИ, готовность, проверки, версия в работе.",
-  "hint": "Зовёт app/admin/builder.server (builderState)",
+  "hint": "Зовёт app/admin/builder.server (builderState); core/auth/roles (roleAllows)",
   "input": ""
  },
  {
@@ -298,6 +298,30 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "doc": "Описать бота словами: начинает новый черновик вместо прежнего.",
   "hint": "Зовёт app/admin/builder.server (describeBot)",
   "input": "z.object({ description: z.string().trim().min(10).max(4000) })"
+ },
+ {
+  "name": "startTemplateFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Начать своего бота с готового: запись, заявки, опрос или билеты. ИИ не нужен.",
+  "hint": "Зовёт app/admin/builder.server (startTemplate)",
+  "input": "z.object({ template: z.enum([\"booking\", \"requests\", \"survey\", \"tickets\"]) })"
+ },
+ {
+  "name": "saveBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Служебная: сохранить правку схемы своего бота, сделанную на экране. Помощнику не нужна.",
+  "hint": "Зовёт app/admin/builder.server (editByHand)",
+  "input": "z .object({ draftId, base: z.string().max(64), /** Разница описаний строкой JSON: серверная функция не пропускает поля типа unknown. */ patch: z.string().max(400_000), }); где draftId = z.string().min(1).max(60)"
+ },
+ {
+  "name": "renewChecksFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Составить проверочные разговоры своего бота заново по его нынешней схеме.",
+  "hint": "Зовёт app/admin/builder.server (renewChecks)",
+  "input": "z.object({ draftId }); где draftId = z.string().min(1).max(60)"
  },
  {
   "name": "answerBuilderFn",
@@ -362,6 +386,30 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "doc": "Версии своего бота, от новых к старым.",
   "hint": "Зовёт app/admin/builder.server (builderVersions)",
   "input": "z.object({ before: z.number().int().positive().optional() })"
+ },
+ {
+  "name": "builderTablesFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Таблицы своего бота: заявки, записи, гости, оплаты и сколько в каждой строк.",
+  "hint": "Зовёт app/admin/builder-tables.server (builderTables)",
+  "input": ""
+ },
+ {
+  "name": "builderRowsFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Строки одной таблицы своего бота, от новых к старым.",
+  "hint": "Зовёт app/admin/builder-tables.server (builderRows)",
+  "input": "z.object({ table: tableKey, before: z.number().int().positive().optional() }); где tableKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
+ },
+ {
+  "name": "confirmTransferFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Отметить перевод клиента своего бота: деньги пришли или не пришли. Клиент получит ответ.",
+  "hint": "Зовёт app/admin/builder-tables.server (confirmTransfer)",
+  "input": "z.object({ invoice: z.string().regex(/^\\w{1,40}$/), came: z.boolean() })"
  },
  {
   "name": "productBundleFn",

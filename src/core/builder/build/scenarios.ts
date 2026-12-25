@@ -15,7 +15,7 @@ const expects = {
   expect_owner: z.string().min(1).max(300).optional(),
 };
 
-const TestStep = z.discriminatedUnion("do", [
+export const TestStep = z.discriminatedUnion("do", [
   z.object({ do: z.literal("command"), value: z.string().min(1).max(40), ...expects }),
   z.object({ do: z.literal("send"), value: z.string().min(1).max(1000), ...expects }),
   z.object({ do: z.literal("press"), value: z.string().min(1).max(300), ...expects }),
@@ -40,6 +40,8 @@ const TestStep = z.discriminatedUnion("do", [
     ...expects,
   }),
 ]);
+
+export type TestStep = z.infer<typeof TestStep>;
 
 export const Scenario = z.object({
   name: z.string().min(1).max(120),
@@ -126,7 +128,8 @@ const line = (m: OutMessage) =>
   (m.buttons?.length ? ` [${m.buttons.map((b) => b.text).join(" | ")}]` : "") +
   (m.poll ? ` (${m.poll.options.join(" | ")})` : "");
 
-async function act(
+/** Одно действие клиента или владельца. Его же зовёт обход схемы (walk). */
+export async function act(
   chat: SimChat,
   st: Exclude<z.infer<typeof TestStep>, { do: "wait" }>,
 ): Promise<OutMessage[]> {

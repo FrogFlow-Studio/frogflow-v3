@@ -99,6 +99,17 @@ export async function handleBuilderUpdate(
   if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
 }
 
+/** «Деньги пришли» и «Не пришли» из админки: то же действие, что кнопкой в Telegram. */
+export async function builderOwnerAction(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  data: string,
+  by: string,
+): Promise<string | null> {
+  return (await engineFor(ctx, api, version)).ownerAction(data, by);
+}
+
 async function preCheckout(
   ctx: TenantContext,
   api: TelegramApi,

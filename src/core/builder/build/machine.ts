@@ -4,6 +4,7 @@ import type { BotSpec, Issue } from "../spec";
 import { extractJson } from "./json";
 import { applyPatch } from "./patch";
 import { CLARIFY_TASK, CONTINUE, EDIT_TASK, FIX_TASK, TESTS_TASK, WRITE_TASK } from "./prompts";
+import { walkScenarios } from "./walk";
 import { MAX_SCENARIOS, Scenario, runChecks, type ScenarioResult } from "./scenarios";
 
 /**
@@ -31,6 +32,8 @@ export interface Answer {
 export interface Built {
   spec: BotSpec;
   scenarios: Scenario[];
+  /** Разговоры составлены обходом схемы (walk): после правки руками они составляются заново. */
+  auto?: boolean;
 }
 
 type Task = "clarify" | "write" | "tests" | "edit" | "fix";
@@ -132,7 +135,7 @@ export function startEdit(d: Draft, instruction: string): Draft {
 export async function undoEdit(d: Draft): Promise<Draft> {
   const last = d.undo.at(-1);
   if (d.phase !== "ready" || !last) return d;
-  const built = { spec: last.spec, scenarios: last.scenarios };
+  const { instruction: _, ...built } = last;
   const { results } = await runChecks(built.spec, built.scenarios, d.now);
   return { ...d, built, results, undo: d.undo.slice(0, -1), error: null };
 }
@@ -259,16 +262,24 @@ export async function accept(d: Draft, reply: ModelReply): Promise<Draft> {
 const joinProblem = (w: Work, note: string) => (w.problem ? `${w.problem}\n\n${note}` : note);
 
 /** Проверка описания и разговоров: дальше исправление, разговоры или готовый бот. */
-async function review(
-  d: Draft,
-  w: Work,
-  candidate: unknown,
-  scenarios: Scenario[],
-): Promise<Draft> {
+async function review(d: Draft, w: Work, candidate: unknown, known: Scenario[]): Promise<Draft> {
   const checked = checkSpec(candidate);
   if (!checked.ok)
-    return retry(d, w, { task: "fix", candidate, scenarios, problem: issueText(checked.issues) });
+    return retry(d, w, {
+      task: "fix",
+      candidate,
+      scenarios: known,
+      problem: issueText(checked.issues),
+    });
   const { spec } = checked;
+  // Разговоры готового бота составлены по прежней схеме: их пишем заново, а новые от ИИ остаются.
+  const auto = d.built?.auto ? new Set(d.built.scenarios.map((s) => s.name)) : null;
+  const written = auto ? known.filter((s) => !auto.has(s.name)) : known;
+  const scenarios = auto
+    ? [...written, ...(await walkScenarios(spec, d.now))]
+        .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)
+        .slice(0, MAX_SCENARIOS)
+    : known;
   if (!scenarios.length)
     return {
       ...d,
@@ -285,7 +296,7 @@ async function review(
     ...d,
     phase: "ready",
     work: null,
-    built: { spec, scenarios },
+    built: { spec, scenarios, ...(auto && !written.length ? { auto: true } : {}) },
     results: run.results,
     undo,
     error: null,

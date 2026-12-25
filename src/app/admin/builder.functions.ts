@@ -9,12 +9,16 @@ const manager = async () => (await import("@/app/auth/guards.server")).requireAd
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
 
 const draftId = z.string().min(1).max(60);
+const tableKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 
 /** Черновик своего бота: вопросы ИИ, готовность, проверки, версия в работе. */
 export const builderStateFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await manager();
   const { builderState } = await import("./builder.server");
-  return builderState(ctx);
+  const { adminRole } = await import("@/app/auth/guards.server");
+  const { roleAllows } = await import("@/core/auth/roles");
+  const [state, role] = await Promise.all([builderState(ctx), adminRole()]);
+  return { ...state, canLaunch: roleAllows(role, "admin") };
 });
 
 /** Описать бота словами: начинает новый черновик вместо прежнего. */
@@ -26,6 +30,50 @@ export const describeBotFn = createServerFn({ method: "POST" })
     const ctx = await manager();
     const { describeBot } = await import("./builder.server");
     return { result: await describeBot(ctx, data.description) };
+  });
+
+/** Начать своего бота с готового: запись, заявки, опрос или билеты. ИИ не нужен. */
+export const startTemplateFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ template: z.enum(["booking", "requests", "survey", "tickets"]) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { startTemplate } = await import("./builder.server");
+    return { result: await startTemplate(ctx, data.template) };
+  });
+
+/** Служебная: сохранить правку схемы своего бота, сделанную на экране. Помощнику не нужна. */
+export const saveBuilderFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        draftId,
+        base: z.string().max(64),
+        /** Разница описаний строкой JSON: серверная функция не пропускает поля типа unknown. */
+        patch: z.string().max(400_000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { editByHand } = await import("./builder.server");
+    let patch: unknown = null;
+    try {
+      patch = JSON.parse(data.patch);
+    } catch {
+      // null — правка не того вида, её отклонит сама проверка.
+    }
+    return editByHand(ctx, data.draftId, data.base, patch);
+  });
+
+/** Составить проверочные разговоры своего бота заново по его нынешней схеме. */
+export const renewChecksFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ draftId }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { renewChecks } = await import("./builder.server");
+    return { result: await renewChecks(ctx, data.draftId) };
   });
 
 /** Ответить на вопросы ИИ о будущем боте. */
@@ -101,4 +149,34 @@ export const builderVersionsFn = createServerFn({ method: "GET" })
     const ctx = await manager();
     const { builderVersions } = await import("./builder.server");
     return builderVersions(ctx, data.before);
+  });
+
+/** Таблицы своего бота: заявки, записи, гости, оплаты и сколько в каждой строк. */
+export const builderTablesFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await manager();
+  const { builderTables } = await import("./builder-tables.server");
+  return builderTables(ctx);
+});
+
+/** Строки одной таблицы своего бота, от новых к старым. */
+export const builderRowsFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) =>
+    z.object({ table: tableKey, before: z.number().int().positive().optional() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { builderRows } = await import("./builder-tables.server");
+    return builderRows(ctx, data.table, data.before);
+  });
+
+/** Отметить перевод клиента своего бота: деньги пришли или не пришли. Клиент получит ответ. */
+export const confirmTransferFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ invoice: z.string().regex(/^\w{1,40}$/), came: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { adminActor } = await import("@/app/auth/guards.server");
+    const { confirmTransfer } = await import("./builder-tables.server");
+    return { text: await confirmTransfer(ctx, data.invoice, data.came, await adminActor()) };
   });

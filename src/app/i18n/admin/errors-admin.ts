@@ -11,6 +11,8 @@ export const ru = {
   "err.auth.accountantDenied": "Бухгалтеру этот раздел недоступен.",
   "err.auth.moduleOff": "Модуль «{module}» не подключён к вашему тарифу.",
   "err.builder.off": "Конструктор ботов для этого магазина не включён.",
+  "err.builder.notLive":
+    "Бот сейчас не запущен, ответ клиенту не уйдёт. Запустите бота и нажмите ещё раз.",
   "err.homework.emptyRevise":
     "Напишите, что исправить: без комментария ученик не поймёт, что не так.",
   "err.homework.stale": "Ученик прислал новую версию, пока вы смотрели прежнюю. Обновите страницу.",
@@ -267,6 +269,8 @@ export const kk: SectionDict<typeof ru> = {
   "err.auth.accountantDenied": "Бұл бөлім бухгалтерге қолжетімсіз.",
   "err.auth.moduleOff": "«{module}» модулі тарифіңізге қосылмаған.",
   "err.builder.off": "Бұл дүкенге бот конструкторы қосылмаған.",
+  "err.builder.notLive":
+    "Бот қазір іске қосылмаған, клиентке жауап бармайды. Ботты іске қосып, қайта басыңыз.",
   "err.homework.emptyRevise":
     "Нені түзету керегін жазыңыз: түсініктемесіз оқушы не дұрыс емес екенін түсінбейді.",
   "err.homework.stale":
@@ -521,6 +525,8 @@ export const en: SectionDict<typeof ru> = {
   "err.auth.accountantDenied": "This section is not available to the accountant.",
   "err.auth.moduleOff": "The “{module}” module is not included in your plan.",
   "err.builder.off": "The bot builder is not enabled for this shop.",
+  "err.builder.notLive":
+    "The bot is not running, so the customer would get no reply. Launch the bot and press again.",
   "err.homework.emptyRevise":
     "Write what to fix: without a comment the student won't know what's wrong.",
   "err.homework.stale":
@@ -778,6 +784,8 @@ export const uz: SectionDict<typeof ru> = {
   "err.auth.accountantDenied": "Bu boʻlim buxgalter uchun yopiq.",
   "err.auth.moduleOff": "«{module}» moduli tarifingizga ulanmagan.",
   "err.builder.off": "Bu doʻkon uchun bot konstruktori yoqilmagan.",
+  "err.builder.notLive":
+    "Bot hozir ishga tushirilmagan, mijozga javob bormaydi. Botni ishga tushirib, qayta bosing.",
   "err.homework.emptyRevise":
     "Nimani tuzatish kerakligini yozing: izohsiz o‘quvchi nima noto‘g‘ri ekanini tushunmaydi.",
   "err.homework.stale":
