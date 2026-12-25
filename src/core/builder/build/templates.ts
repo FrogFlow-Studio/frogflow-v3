@@ -4,7 +4,15 @@ import type { BotSpec, Lang } from "../spec";
  * Готовые боты: с них начинают без ИИ, в том числе на бесплатной неделе. Места, которые знает
  * только владелец, помечены ‹так›: их находит blanks(), и запуск ждёт, пока их заполнят.
  */
-export const TEMPLATE_IDS = ["booking", "requests", "survey", "tickets", "shop", "hall"] as const;
+export const TEMPLATE_IDS = [
+  "booking",
+  "requests",
+  "survey",
+  "tickets",
+  "shop",
+  "hall",
+  "blank",
+] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 type Locale = "ru" | "kk" | "en" | "uz";
 
@@ -639,6 +647,24 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
       human: HANDOFF,
     },
     payments: { onPaid: "paid", table: "payments" },
+  }),
+
+  /** Пустой лист: приветствие и связь с человеком, остальное владелец собирает на схеме сам. */
+  blank: () => ({
+    tables: {},
+    steps: {
+      hello: {
+        type: "message",
+        text: t(
+          "Здравствуйте! ‹Что умеет ваш бот›",
+          "Сәлеметсіз бе! ‹Ботыңыз не істей алады›",
+          "Hello! ‹What your bot can do›",
+          "Assalomu alaykum! ‹Botingiz nima qila oladi›",
+        ),
+        buttons: [{ text: HUMAN, go: "human" }],
+      },
+      human: HANDOFF,
+    },
   }),
 
   hall: () => ({

@@ -45,6 +45,8 @@ export const ru = {
   "builder.tpl.shopText": "Витрина с фото в чате, корзина, оплата переводом.",
   "builder.tpl.hall": "Зал с местами",
   "builder.tpl.hallText": "Схема зала, места держатся до оплаты, билет с QR.",
+  "builder.tpl.blank": "Пустой лист",
+  "builder.tpl.blankText": "Только приветствие. Шаги добавляете сами на схеме, без ИИ.",
   "builder.take": "Взять",
   "builder.replace":
     "Начать нового бота? Черновик, который вы собирали, пропадёт. Запущенный бот продолжит работать.",
@@ -310,6 +312,8 @@ export const kk: SectionDict<typeof ru> = {
   "builder.tpl.shopText": "Чаттағы фотосы бар витрина, себет, аударыммен төлеу.",
   "builder.tpl.hall": "Орынды зал",
   "builder.tpl.hallText": "Зал сызбасы, орын төлемге дейін сақталады, QR билет.",
+  "builder.tpl.blank": "Бос парақ",
+  "builder.tpl.blankText": "Тек сәлемдесу. Қадамдарды сызбада өзіңіз қосасыз, ИИ-сыз.",
   "builder.take": "Алу",
   "builder.replace":
     "Жаңа бот бастау керек пе? Жинап жатқан нобайыңыз жоғалады. Іске қосылған бот жұмысын жалғастырады.",
@@ -575,6 +579,8 @@ export const en: SectionDict<typeof ru> = {
   "builder.tpl.shopText": "A storefront with photos in the chat, cart, payment by transfer.",
   "builder.tpl.hall": "Seated hall",
   "builder.tpl.hallText": "A hall map, seats held until payment, a QR ticket.",
+  "builder.tpl.blank": "Blank sheet",
+  "builder.tpl.blankText": "Just a greeting. You add the steps yourself on the scheme, no AI.",
   "builder.take": "Use",
   "builder.replace":
     "Start a new bot? The draft you were building will be lost. A launched bot keeps working.",
@@ -845,6 +851,9 @@ export const uz: SectionDict<typeof ru> = {
   "builder.tpl.shopText": "Chatda rasmli vitrina, savat, oʻtkazma orqali toʻlov.",
   "builder.tpl.hall": "Joyli zal",
   "builder.tpl.hallText": "Zal sxemasi, joylar toʻlovgacha saqlanadi, QR chipta.",
+  "builder.tpl.blank": "Boʻsh varaq",
+  "builder.tpl.blankText":
+    "Faqat salomlashuv. Qadamlarni sxemada oʻzingiz qoʻshasiz, sun’iy intellektsiz.",
   "builder.take": "Olish",
   "builder.replace":
     "Yangi bot boshlaysizmi? Yig‘ayotgan qoralamangiz yo‘qoladi. Ishga tushirilgan bot ishlashda davom etadi.",
