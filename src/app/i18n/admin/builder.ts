@@ -85,6 +85,9 @@ export const ru = {
     "Пока вы правили, бота изменили в другом месте. Ваши изменения не сохранены: обновите страницу.",
   "builder.invalid": "Так сохранить нельзя, бот перестал бы работать:",
   "builder.steps": "Шаги",
+  "builder.map": "Карта бота",
+  "builder.mapHint":
+    "Двигайте шаги мышкой. Чтобы поменять связь, потяните точку справа от шага к другому шагу.",
   "builder.startMark": "начало",
   "builder.blank": "заполнить",
   "builder.lostMark": "не дойти",
@@ -346,6 +349,9 @@ export const kk: SectionDict<typeof ru> = {
     "Сіз түзетіп жатқанда ботты басқа жерде өзгертті. Өзгерістеріңіз сақталмады: бетті жаңартыңыз.",
   "builder.invalid": "Былай сақтауға болмайды, бот жұмыс істемей қалар еді:",
   "builder.steps": "Қадамдар",
+  "builder.map": "Бот картасы",
+  "builder.mapHint":
+    "Қадамдарды тінтуірмен жылжытыңыз. Байланысты өзгерту үшін қадамның оң жағындағы нүктені басқа қадамға тартыңыз.",
   "builder.startMark": "басы",
   "builder.blank": "толтыру",
   "builder.lostMark": "жетпейді",
@@ -610,6 +616,9 @@ export const en: SectionDict<typeof ru> = {
     "The bot was changed elsewhere while you were editing. Your changes were not saved: refresh the page.",
   "builder.invalid": "This can't be saved, the bot would stop working:",
   "builder.steps": "Steps",
+  "builder.map": "Bot map",
+  "builder.mapHint":
+    "Drag steps with the mouse. To change a link, drag the dot on the right of a step onto another step.",
   "builder.startMark": "start",
   "builder.blank": "fill in",
   "builder.lostMark": "unreachable",
@@ -876,6 +885,9 @@ export const uz: SectionDict<typeof ru> = {
     "Siz tahrirlayotganingizda botni boshqa joyda o‘zgartirishdi. O‘zgarishlaringiz saqlanmadi: sahifani yangilang.",
   "builder.invalid": "Bunday saqlab bo‘lmaydi, bot ishlamay qolardi:",
   "builder.steps": "Qadamlar",
+  "builder.map": "Bot xaritasi",
+  "builder.mapHint":
+    "Qadamlarni sichqoncha bilan suring. Bogʻlanishni oʻzgartirish uchun qadamning oʻngidagi nuqtani boshqa qadamga torting.",
   "builder.startMark": "boshi",
   "builder.blank": "to‘ldirish",
   "builder.lostMark": "yetib bo‘lmaydi",

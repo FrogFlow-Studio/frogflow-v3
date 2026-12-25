@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DataTab } from "@/app/admin/builder/data";
+import { SchemeMap } from "@/app/admin/builder/map";
 import { Phone } from "@/app/admin/builder/phone";
 import { StepList, StepPanel } from "@/app/admin/builder/scheme";
 import type { Screen } from "@/app/admin/builder/shared";
@@ -46,11 +47,21 @@ describe("экраны «Своего бота» рисуются", () => {
             ),
           ),
           renderToString(createElement(Phone, { s, spec })),
+          renderToString(
+            createElement(SchemeMap, {
+              s,
+              spec,
+              selected: spec.start,
+              onSelect: noop,
+              onChange: noop,
+            }),
+          ),
           renderToString(createElement(DataTab, { s, spec, onChange: noop })),
         ].join("");
         // Ключ, которого нет в словаре, adminT отдаёт как есть: «builder.…» на экране.
         expect(html, `${id}/${locale}`).not.toMatch(/builder\.[a-z]/);
         expect(html).toContain(s.t("builder.steps"));
+        expect(html).toContain(s.t("builder.map"));
       }
     });
 });

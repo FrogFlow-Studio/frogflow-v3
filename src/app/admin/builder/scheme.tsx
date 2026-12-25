@@ -75,7 +75,7 @@ export function StepList({
 }
 
 /** Подпись выхода шага: «дальше», «если да», «кнопка «Записаться»». */
-function slotLabel(s: Screen, spec: BotSpec, step: Step, slot: string): string {
+export function slotLabel(s: Screen, spec: BotSpec, step: Step, slot: string): string {
   if (slot.startsWith("button:") && step.type === "message") {
     const b = step.buttons?.[Number(slot.slice(7))];
     return s.t("builder.slot.button", {

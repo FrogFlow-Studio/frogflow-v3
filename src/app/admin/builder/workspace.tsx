@@ -8,6 +8,7 @@ import { DataTab } from "./data";
 import { issueText } from "./labels";
 import { LaunchTab } from "./launch";
 import { Phone } from "./phone";
+import { SchemeMap } from "./map";
 import { StepList, StepPanel } from "./scheme";
 import type { BuilderView, DraftView, Screen } from "./shared";
 import { AiLocked, OutcomeNote } from "./start";
@@ -194,6 +195,13 @@ export function Workspace({
               <Phone s={s} spec={local} />
             </div>
           </div>
+          <SchemeMap
+            s={s}
+            spec={local}
+            selected={selected}
+            onSelect={setSelected}
+            onChange={change}
+          />
           <Card title={s.t("builder.aiEdit")}>
             {draft.error && (
               <p className="mb-2 text-sm text-danger">
