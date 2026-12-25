@@ -24,6 +24,13 @@ const labels = (s: NavShop) =>
   );
 
 describe("меню админки", () => {
+  it("«Свой бот» — только магазину с открытым разделом и не ниже менеджера", () => {
+    expect(labels(shop())).not.toContain("/admin/builder");
+    expect(labels(shop({ builder: true }))).toContain("/admin/builder");
+    expect(labels(shop({ builder: true, role: "manager" }))).toContain("/admin/builder");
+    expect(labels(shop({ builder: true, role: "viewer" }))).not.toContain("/admin/builder");
+  });
+
   it("3D-студия показывает только рабочие страницы, даже с модулями магазина", () => {
     const studio = shop({
       vertical: "print3d",

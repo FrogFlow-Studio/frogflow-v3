@@ -75,7 +75,7 @@ const put = (spec: BotSpec, id: string, step: Step): BotSpec => ({
 });
 
 /** Все входы в шаг from переводит на to. skip — шаги, чьи выходы не трогаем. */
-function retarget(spec: BotSpec, from: string, to: string, skip: string[] = []): BotSpec {
+export function retarget(spec: BotSpec, from: string, to: string, skip: string[] = []): BotSpec {
   const steps = Object.fromEntries(
     Object.entries(spec.steps).map(([id, step]) => [
       id,

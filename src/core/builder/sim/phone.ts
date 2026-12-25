@@ -1,0 +1,126 @@
+import { INVOICES, type OutButton, type OutMessage, type OwnerNote } from "../engine";
+import type { BotSpec, Lang } from "../spec";
+import { simChat, type SimChat } from "./chat";
+
+/**
+ * Проба бота в телефоне на экране конструктора: тот же движок, что отвечает клиентам, только
+ * в памяти браузера. Ничего не пишет в базу и никому не шлёт. Продавец видит и записки себе
+ * (заявки, «Деньги пришли») и может нажать их кнопки.
+ */
+export type PhoneLine =
+  | { from: "bot"; msg: OutMessage }
+  | { from: "me"; text: string }
+  | { from: "owner"; note: OwnerNote };
+
+/** Чего ждёт бот от клиента прямо сейчас. */
+export type PhoneWaits =
+  "text" | "number" | "date" | "phone" | "location" | "photo" | "poll" | null;
+
+export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
+  let chat: SimChat;
+  let lines: PhoneLine[] = [];
+  let owners = 0;
+  const fresh = () => {
+    chat = simChat(spec, {
+      languageCode: o.lang,
+      userName: "Гость",
+      ...(o.now ? { now: () => o.now! } : {}),
+    });
+    lines = [];
+    owners = 0;
+  };
+  fresh();
+
+  async function run(said: string | null, fn: () => Promise<OutMessage[]>) {
+    if (said !== null) lines = [...lines, { from: "me", text: said }];
+    const out = await fn();
+    const notes = chat.outbox.ownerMessages.slice(owners);
+    owners = chat.outbox.ownerMessages.length;
+    lines = [
+      ...lines,
+      ...out.map((msg) => ({ from: "bot" as const, msg })),
+      ...notes.map((note) => ({ from: "owner" as const, note })),
+    ];
+    return lines;
+  }
+
+  async function waits(): Promise<PhoneWaits> {
+    const conv = await chat.store.getConversation("1001");
+    const step = conv?.waiting ? spec.steps[conv.waiting] : undefined;
+    if (step?.type === "poll") return "poll";
+    if (step?.type !== "ask") return null;
+    return step.input === "choice" ? null : step.input;
+  }
+
+  let waiting: PhoneWaits = null;
+  const after = async (p: Promise<PhoneLine[]>) => {
+    await p;
+    waiting = await waits();
+    return lines;
+  };
+
+  return {
+    lines: () => lines,
+    /** Чего ждёт бот: по нему экран показывает кнопку «Поделиться номером» и т. п. */
+    waits: () => waiting,
+    /** Кнопки последнего сообщения бота. */
+    buttons: (): OutButton[] => {
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const l = lines[i]!;
+        if (l.from === "bot" && l.msg.buttons?.length) return l.msg.buttons;
+      }
+      return [];
+    },
+    restart: () => {
+      fresh();
+      waiting = null;
+    },
+    start: () => after(run("/start", () => chat.command("start"))),
+    say: (text: string) => after(run(text, () => chat.send(text))),
+    press: (b: OutButton) =>
+      b.data ? after(run(b.text, () => chat.pressData(b.data!))) : Promise.resolve(lines),
+    contact: (phone = "+77010000000") =>
+      after(run(phone, () => chat.event({ kind: "contact", phone, own: true }))),
+    location: () =>
+      after(run("📍", () => chat.event({ kind: "location", lat: 43.238, lng: 76.945 }))),
+    photo: () =>
+      after(
+        run("🖼", () => chat.event({ kind: "file", file: { id: "phone-photo", kind: "photo" } })),
+      ),
+    vote: (option: number) => {
+      const poll = [...lines].reverse().find((l) => l.from === "bot" && l.msg.poll);
+      const text = poll?.from === "bot" ? (poll.msg.poll?.options[option] ?? "") : "";
+      return after(
+        run(text, () =>
+          chat.event({ kind: "poll", pollId: `poll${chat.outbox.polls}`, options: [option] }),
+        ),
+      );
+    },
+    /** Кнопка в записке продавцу: «Деньги пришли» и другие. */
+    owner: (data: string) => after(run(null, () => chat.owner(data))),
+    /** Звёзды Telegram: в пробе счёт оплачивается сразу. */
+    payInvoice: () => {
+      const inv = chat.outbox.invoices.at(-1);
+      if (!inv) return Promise.resolve(lines);
+      return after(
+        run("⭐", () =>
+          chat.pay({
+            paymentId: `phone-${inv.id}`,
+            amount: inv.amount,
+            currency: inv.currency,
+            provider: inv.provider,
+            invoiceId: inv.id,
+          }),
+        ),
+      );
+    },
+    /** Счёт Звёздами ждёт оплаты. */
+    invoiceOpen: async () => {
+      const rows = await chat.store.listRows(INVOICES);
+      const inv = chat.outbox.invoices.at(-1);
+      return Boolean(inv && rows.some((r) => String(r.id) === inv.id && r.status !== "paid"));
+    },
+  };
+}
+
+export type PhoneSession = ReturnType<typeof phoneSession>;

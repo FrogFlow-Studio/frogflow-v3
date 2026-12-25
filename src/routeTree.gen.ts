@@ -47,6 +47,7 @@ import { Route as AdminAuthedBillingRouteImport } from './routes/admin._authed.b
 import { Route as AdminAuthedBotPreviewRouteImport } from './routes/admin._authed.bot-preview'
 import { Route as AdminAuthedBotTextsRouteImport } from './routes/admin._authed.bot-texts'
 import { Route as AdminAuthedBroadcastsRouteImport } from './routes/admin._authed.broadcasts'
+import { Route as AdminAuthedBuilderRouteImport } from './routes/admin._authed.builder'
 import { Route as AdminAuthedCategoriesRouteImport } from './routes/admin._authed.categories'
 import { Route as AdminAuthedChatRouteImport } from './routes/admin._authed.chat'
 import { Route as AdminAuthedCollectionsRouteImport } from './routes/admin._authed.collections'
@@ -354,6 +355,11 @@ const AdminAuthedBotTextsRoute = AdminAuthedBotTextsRouteImport.update({
 const AdminAuthedBroadcastsRoute = AdminAuthedBroadcastsRouteImport.update({
   id: '/broadcasts',
   path: '/broadcasts',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedBuilderRoute = AdminAuthedBuilderRouteImport.update({
+  id: '/builder',
+  path: '/builder',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedCategoriesRoute = AdminAuthedCategoriesRouteImport.update({
@@ -1011,6 +1017,7 @@ export interface FileRoutesByFullPath {
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/broadcasts': typeof AdminAuthedBroadcastsRoute
+  '/admin/builder': typeof AdminAuthedBuilderRoute
   '/admin/categories': typeof AdminAuthedCategoriesRoute
   '/admin/chat': typeof AdminAuthedChatRoute
   '/admin/collections': typeof AdminAuthedCollectionsRoute
@@ -1167,6 +1174,7 @@ export interface FileRoutesByTo {
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/broadcasts': typeof AdminAuthedBroadcastsRoute
+  '/admin/builder': typeof AdminAuthedBuilderRoute
   '/admin/categories': typeof AdminAuthedCategoriesRoute
   '/admin/chat': typeof AdminAuthedChatRoute
   '/admin/collections': typeof AdminAuthedCollectionsRoute
@@ -1326,6 +1334,7 @@ export interface FileRoutesById {
   '/admin/_authed/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/_authed/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/_authed/broadcasts': typeof AdminAuthedBroadcastsRoute
+  '/admin/_authed/builder': typeof AdminAuthedBuilderRoute
   '/admin/_authed/categories': typeof AdminAuthedCategoriesRoute
   '/admin/_authed/chat': typeof AdminAuthedChatRoute
   '/admin/_authed/collections': typeof AdminAuthedCollectionsRoute
@@ -1486,6 +1495,7 @@ export interface FileRouteTypes {
     | '/admin/bot-preview'
     | '/admin/bot-texts'
     | '/admin/broadcasts'
+    | '/admin/builder'
     | '/admin/categories'
     | '/admin/chat'
     | '/admin/collections'
@@ -1642,6 +1652,7 @@ export interface FileRouteTypes {
     | '/admin/bot-preview'
     | '/admin/bot-texts'
     | '/admin/broadcasts'
+    | '/admin/builder'
     | '/admin/categories'
     | '/admin/chat'
     | '/admin/collections'
@@ -1800,6 +1811,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/bot-preview'
     | '/admin/_authed/bot-texts'
     | '/admin/_authed/broadcasts'
+    | '/admin/_authed/builder'
     | '/admin/_authed/categories'
     | '/admin/_authed/chat'
     | '/admin/_authed/collections'
@@ -2236,6 +2248,13 @@ declare module '@tanstack/react-router' {
       path: '/broadcasts'
       fullPath: '/admin/broadcasts'
       preLoaderRoute: typeof AdminAuthedBroadcastsRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/builder': {
+      id: '/admin/_authed/builder'
+      path: '/builder'
+      fullPath: '/admin/builder'
+      preLoaderRoute: typeof AdminAuthedBuilderRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/categories': {
@@ -3102,6 +3121,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedBotPreviewRoute: typeof AdminAuthedBotPreviewRoute
   AdminAuthedBotTextsRoute: typeof AdminAuthedBotTextsRoute
   AdminAuthedBroadcastsRoute: typeof AdminAuthedBroadcastsRoute
+  AdminAuthedBuilderRoute: typeof AdminAuthedBuilderRoute
   AdminAuthedCategoriesRoute: typeof AdminAuthedCategoriesRoute
   AdminAuthedChatRoute: typeof AdminAuthedChatRoute
   AdminAuthedCollectionsRoute: typeof AdminAuthedCollectionsRoute
@@ -3161,6 +3181,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedBotPreviewRoute: AdminAuthedBotPreviewRoute,
   AdminAuthedBotTextsRoute: AdminAuthedBotTextsRoute,
   AdminAuthedBroadcastsRoute: AdminAuthedBroadcastsRoute,
+  AdminAuthedBuilderRoute: AdminAuthedBuilderRoute,
   AdminAuthedCategoriesRoute: AdminAuthedCategoriesRoute,
   AdminAuthedChatRoute: AdminAuthedChatRoute,
   AdminAuthedCollectionsRoute: AdminAuthedCollectionsRoute,

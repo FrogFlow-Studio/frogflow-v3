@@ -1,0 +1,313 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { BotSpec, Lang } from "@/core/builder/spec";
+import type { OutButton, OutMessage } from "@/core/builder/engine";
+import { phoneSession, type PhoneLine, type PhoneSession } from "@/core/builder/sim/phone";
+import type { Screen } from "./shared";
+
+/**
+ * Проба бота в телефоне: тот же движок, что отвечает клиентам, но в памяти страницы. Идёт по
+ * схеме, которую владелец видит сейчас, даже несохранённой. В базу ничего не пишет.
+ */
+export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
+  const langs = spec.bot.languages;
+  const [lang, setLang] = useState<Lang>(
+    langs.includes(s.locale as Lang) ? (s.locale as Lang) : spec.bot.defaultLanguage,
+  );
+  const key = JSON.stringify(spec);
+  const session = useMemo<PhoneSession>(
+    () => phoneSession(spec, { lang }),
+    // Новая схема или язык — разговор с начала.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, lang],
+  );
+  const [lines, setLines] = useState<PhoneLine[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [pay, setPay] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setLines([]);
+    setFailed(null);
+    setPay(false);
+  }, [session]);
+  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [lines]);
+
+  const act = async (fn: () => Promise<PhoneLine[]>) => {
+    setFailed(null);
+    try {
+      setLines([...(await fn())]);
+      setPay(await session.invoiceOpen());
+    } catch (e) {
+      setLines([...session.lines()]);
+      setFailed(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const waits = session.waits();
+  const last = session.buttons();
+  const pollLine = [...lines].reverse().find((l) => l.from === "bot");
+  const openPoll = pollLine?.from === "bot" && pollLine.msg.poll && waits === "poll";
+
+  return (
+    <div className="flex h-[36rem] flex-col overflow-hidden rounded-[1.75rem] border-4 border-fg/80 bg-surface-2">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold">{spec.bot.name}</div>
+          <div className="text-[11px] text-muted">{s.t("builder.phoneHint")}</div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {langs.length > 1 && (
+            <select
+              className="input h-7 w-auto py-0 text-xs"
+              value={lang}
+              aria-label={s.t("nav.language")}
+              onChange={(e) => setLang(e.target.value as Lang)}
+            >
+              {langs.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            onClick={() => {
+              session.restart();
+              setLines([]);
+              setFailed(null);
+              setPay(false);
+            }}
+          >
+            {s.t("builder.phoneRestart")}
+          </button>
+        </div>
+      </div>
+      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        {lines.length === 0 && (
+          <div className="flex h-full items-center justify-center">
+            <button type="button" className="btn-primary" onClick={() => void act(session.start)}>
+              {s.t("builder.phoneStart")}
+            </button>
+          </div>
+        )}
+        {lines.map((l, i) => (
+          <Line
+            key={i}
+            line={l}
+            s={s}
+            active={l.from === "bot" && l.msg.buttons === last}
+            onPress={(b) => void act(() => session.press(b))}
+            onOwner={(data) => void act(() => session.owner(data))}
+          />
+        ))}
+        {failed && (
+          <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+            {s.t("builder.phoneFailed", { error: failed })}
+          </div>
+        )}
+        <div ref={end} />
+      </div>
+      {lines.length > 0 && (
+        <div className="space-y-2 border-t border-line bg-surface p-2">
+          {openPoll && pollLine.msg.poll && (
+            <div className="grid gap-1">
+              {pollLine.msg.poll.options.map((o, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="btn-secondary text-sm"
+                  onClick={() => void act(() => session.vote(i))}
+                >
+                  {o}
+                </button>
+              ))}
+            </div>
+          )}
+          {waits === "phone" && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(() => session.contact())}
+            >
+              {s.t("builder.phoneContact")}
+            </button>
+          )}
+          {waits === "location" && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(session.location)}
+            >
+              {s.t("builder.phoneLocation")}
+            </button>
+          )}
+          {waits === "photo" && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(session.photo)}
+            >
+              {s.t("builder.phonePhoto")}
+            </button>
+          )}
+          {pay && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(session.payInvoice)}
+            >
+              ⭐ {s.t("builder.phonePay")}
+            </button>
+          )}
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = text.trim();
+              if (!v) return;
+              setText("");
+              void act(() => (v.startsWith("/") ? session.start() : session.say(v)));
+            }}
+          >
+            <input
+              className="input flex-1"
+              value={text}
+              placeholder={s.t("builder.phoneInput")}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <button type="submit" className="btn-primary">
+              {s.t("builder.phoneSend")}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const STYLE: Record<NonNullable<OutButton["style"]>, string> = {
+  primary: "bg-accent text-white",
+  success: "bg-ok text-white",
+  danger: "bg-danger text-white",
+};
+
+function Buttons({
+  buttons,
+  columns,
+  active,
+  onPress,
+}: {
+  buttons: OutButton[];
+  columns?: number | undefined;
+  active: boolean;
+  onPress: (b: OutButton) => void;
+}) {
+  return (
+    <div
+      className="mt-1 grid gap-1"
+      style={{ gridTemplateColumns: `repeat(${Math.max(1, columns ?? 1)}, minmax(0, 1fr))` }}
+    >
+      {buttons.map((b, i) =>
+        b.url ? (
+          <a
+            key={i}
+            href={b.url}
+            target="_blank"
+            rel="noreferrer"
+            className="truncate rounded-lg bg-surface px-2 py-1.5 text-center text-xs"
+          >
+            {b.text} ↗
+          </a>
+        ) : (
+          <button
+            key={i}
+            type="button"
+            disabled={!active}
+            className={`truncate rounded-lg px-2 py-1.5 text-center text-xs ${b.style ? STYLE[b.style] : "bg-surface"} disabled:opacity-60`}
+            onClick={() => onPress(b)}
+          >
+            {b.text}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Media({ msg }: { msg: OutMessage }) {
+  const items = msg.album ?? (msg.media ? [msg.media] : []);
+  if (!items.length) return null;
+  return (
+    <div className={`mb-1 grid gap-1 ${items.length > 1 ? "grid-cols-2" : ""}`}>
+      {items.map((m, i) =>
+        m.kind === "photo" && /^https:\/\//.test(m.url) ? (
+          <img key={i} src={m.url} alt="" className="max-h-40 w-full rounded-lg object-cover" />
+        ) : (
+          <div key={i} className="rounded-lg bg-surface-2 px-2 py-6 text-center text-xs text-muted">
+            {m.kind === "video" ? "🎬" : m.kind === "document" ? "📄" : "🖼"}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Line({
+  line,
+  s,
+  active,
+  onPress,
+  onOwner,
+}: {
+  line: PhoneLine;
+  s: Screen;
+  active: boolean;
+  onPress: (b: OutButton) => void;
+  onOwner: (data: string) => void;
+}) {
+  if (line.from === "me")
+    return (
+      <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-sm text-white">
+        {line.text}
+      </div>
+    );
+  if (line.from === "owner")
+    return (
+      <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-xs">
+        <div className="mb-1 font-medium">{s.t("builder.phoneOwner")}</div>
+        <div className="whitespace-pre-wrap">{line.note.text}</div>
+        {line.note.buttons?.length ? (
+          <Buttons
+            buttons={line.note.buttons}
+            columns={line.note.buttons.length}
+            active
+            onPress={(b) => b.data && onOwner(b.data)}
+          />
+        ) : null}
+      </div>
+    );
+  const m = line.msg;
+  return (
+    <div className="max-w-[85%]">
+      <div className="rounded-2xl rounded-bl-sm border border-line bg-surface px-3 py-2 text-sm">
+        <Media msg={m} />
+        {m.poll && <div className="mb-1 text-[11px] uppercase text-muted">📊</div>}
+        <div className="whitespace-pre-wrap">{m.text}</div>
+        {m.poll && (
+          <ul className="mt-1 space-y-0.5 text-xs text-muted">
+            {m.poll.options.map((o, i) => (
+              <li key={i}>○ {o}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {m.buttons?.length ? (
+        <Buttons buttons={m.buttons} columns={m.columns} active={active} onPress={onPress} />
+      ) : null}
+      {m.request && (
+        <div className="mt-1 text-center text-[11px] text-muted">⌨ {m.request.text}</div>
+      )}
+    </div>
+  );
+}
