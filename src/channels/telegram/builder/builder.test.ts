@@ -4,7 +4,7 @@ import type { BotSpec, Step } from "@/core/builder/spec";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { fakeDb } from "../../../../tests/fake-db";
 import { clubSpec } from "../../../../tests/builder/fixtures";
-import { MemoryStore } from "../../../../tests/builder/memory";
+import { MemoryStore } from "@/core/builder/sim/memory";
 import { telegramApi } from "../api";
 import type { TelegramUpdate } from "../types";
 

@@ -284,6 +284,86 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
  {
+  "name": "builderStateFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Черновик своего бота: вопросы ИИ, готовность, проверки, версия в работе.",
+  "hint": "Зовёт app/admin/builder.server (builderState)",
+  "input": ""
+ },
+ {
+  "name": "describeBotFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Описать бота словами: начинает новый черновик вместо прежнего.",
+  "hint": "Зовёт app/admin/builder.server (describeBot)",
+  "input": "z.object({ description: z.string().trim().min(10).max(4000) })"
+ },
+ {
+  "name": "answerBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Ответить на вопросы ИИ о будущем боте.",
+  "hint": "Зовёт app/admin/builder.server (answerBuilder)",
+  "input": "z.object({ draftId, answers: z.array(z.string().max(1000)).max(4) }); где draftId = z.string().min(1).max(60)"
+ },
+ {
+  "name": "editBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Попросить ИИ изменить собранного бота словами.",
+  "hint": "Зовёт app/admin/builder.server (askEdit)",
+  "input": "z.object({ draftId, instruction: z.string().trim().min(3).max(1500) }); где draftId = z.string().min(1).max(60)"
+ },
+ {
+  "name": "advanceBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Сделать следующий шаг сборки бота (один платный вызов ИИ).",
+  "hint": "Зовёт app/admin/builder.server (advanceBuilder)",
+  "input": ""
+ },
+ {
+  "name": "undoBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Отменить последнюю правку бота.",
+  "hint": "Зовёт app/admin/builder.server (undoBuilder)",
+  "input": "z.object({ draftId }); где draftId = z.string().min(1).max(60)"
+ },
+ {
+  "name": "cancelBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Остановить сборку или правку, которая сейчас идёт.",
+  "hint": "Зовёт app/admin/builder.server (cancelBuilder)",
+  "input": "z.object({ draftId }); где draftId = z.string().min(1).max(60)"
+ },
+ {
+  "name": "publishBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Запустить собранного бота для клиентов.",
+  "hint": "Зовёт app/admin/builder.server (publishBuilder)",
+  "input": "z.object({ draftId }); где draftId = z.string().min(1).max(60)"
+ },
+ {
+  "name": "rollbackBuilderFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Вернуть прежнюю версию своего бота или обычного бота магазина (version: null).",
+  "hint": "Зовёт app/admin/builder.server (rollbackBuilder)",
+  "input": "z.object({ version: z.number().int().positive().nullable() })"
+ },
+ {
+  "name": "builderVersionsFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Версии своего бота, от новых к старым.",
+  "hint": "Зовёт app/admin/builder.server (builderVersions)",
+  "input": "z.object({ before: z.number().int().positive().optional() })"
+ },
+ {
   "name": "productBundleFn",
   "file": "admin/bundle.functions",
   "method": "GET",
@@ -4765,6 +4845,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/bot-preview.functions": () => import("@/app/admin/bot-preview.functions"),
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),
+  "admin/builder.functions": () => import("@/app/admin/builder.functions"),
   "admin/bundle.functions": () => import("@/app/admin/bundle.functions"),
   "admin/catalog.functions": () => import("@/app/admin/catalog.functions"),
   "admin/channels.functions": () => import("@/app/admin/channels.functions"),

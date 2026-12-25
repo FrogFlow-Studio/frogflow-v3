@@ -4,8 +4,8 @@ import {
   type HandleResult,
   type Inbound,
   type OutMessage,
-} from "@/core/builder/engine";
-import type { BotSpec } from "@/core/builder/spec";
+} from "../engine";
+import type { BotSpec } from "../spec";
 import { MemoryOutbox, MemoryStore } from "./memory";
 
 type WithoutChat<T> = T extends unknown ? Omit<T, "chatId"> : never;
@@ -71,6 +71,18 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
       const button = lastButtons().find((b) => b.text === text);
       if (!button?.data) throw new Error(`Нет кнопки «${text}»`);
       return run(() => engine.handle({ kind: "callback", data: button.data!, ...base }));
+    },
+    /** Нажимает первую кнопку последнего сообщения с кнопками, которая ведёт в бота. */
+    pressFirst: () => {
+      const button = lastButtons().find((b) => b.data);
+      if (!button) throw new Error("Нет ни одной кнопки");
+      return run(() => engine.handle({ kind: "callback", data: button.data!, ...base }));
+    },
+    /** Нажатие продавца под записью о переводе; возвращает, что пришло клиенту. */
+    owner: async (data: string) => {
+      const before = outbox.sent.length;
+      await engine.ownerAction(data, "test");
+      return outbox.sent.slice(before);
     },
     /** Любое другое событие от этого клиента: контакт, место, файл, ответ в опросе. */
     event: (e: WithoutChat<Inbound>) => run(() => engine.handle({ ...e, ...base } as Inbound)),

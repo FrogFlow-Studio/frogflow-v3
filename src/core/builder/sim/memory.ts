@@ -8,7 +8,7 @@ import type {
   OwnerNote,
   Outbox,
   Row,
-} from "@/core/builder/engine";
+} from "../engine";
 
 /** Хранилище в памяти с той же условной записью, что и настоящее. */
 export class MemoryStore implements BotStore {

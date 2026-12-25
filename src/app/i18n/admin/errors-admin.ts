@@ -10,6 +10,7 @@ export const ru = {
   "err.auth.viewOnly": "У вашей роли нет прав на изменения — только просмотр.",
   "err.auth.accountantDenied": "Бухгалтеру этот раздел недоступен.",
   "err.auth.moduleOff": "Модуль «{module}» не подключён к вашему тарифу.",
+  "err.builder.off": "Конструктор ботов для этого магазина не включён.",
   "err.homework.emptyRevise":
     "Напишите, что исправить: без комментария ученик не поймёт, что не так.",
   "err.homework.stale": "Ученик прислал новую версию, пока вы смотрели прежнюю. Обновите страницу.",
@@ -265,6 +266,7 @@ export const kk: SectionDict<typeof ru> = {
   "err.auth.viewOnly": "Сіздің рөліңізге өзгерту құқығы берілмеген — тек қарау.",
   "err.auth.accountantDenied": "Бұл бөлім бухгалтерге қолжетімсіз.",
   "err.auth.moduleOff": "«{module}» модулі тарифіңізге қосылмаған.",
+  "err.builder.off": "Бұл дүкенге бот конструкторы қосылмаған.",
   "err.homework.emptyRevise":
     "Нені түзету керегін жазыңыз: түсініктемесіз оқушы не дұрыс емес екенін түсінбейді.",
   "err.homework.stale":
@@ -518,6 +520,7 @@ export const en: SectionDict<typeof ru> = {
   "err.auth.viewOnly": "Your role cannot make changes — view only.",
   "err.auth.accountantDenied": "This section is not available to the accountant.",
   "err.auth.moduleOff": "The “{module}” module is not included in your plan.",
+  "err.builder.off": "The bot builder is not enabled for this shop.",
   "err.homework.emptyRevise":
     "Write what to fix: without a comment the student won't know what's wrong.",
   "err.homework.stale":
@@ -774,6 +777,7 @@ export const uz: SectionDict<typeof ru> = {
   "err.auth.viewOnly": "Sizning rolingizda oʻzgartirish huquqi yoʻq — faqat koʻrish.",
   "err.auth.accountantDenied": "Bu boʻlim buxgalter uchun yopiq.",
   "err.auth.moduleOff": "«{module}» moduli tarifingizga ulanmagan.",
+  "err.builder.off": "Bu doʻkon uchun bot konstruktori yoqilmagan.",
   "err.homework.emptyRevise":
     "Nimani tuzatish kerakligini yozing: izohsiz o‘quvchi nima noto‘g‘ri ekanini tushunmaydi.",
   "err.homework.stale":
