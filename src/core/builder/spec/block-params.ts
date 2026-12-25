@@ -103,6 +103,18 @@ export const BLOCK_PARAMS = {
       .optional(),
     text: LocalText.optional(),
   }),
+  "table.show": z.strictObject({
+    table: Id,
+    columns: z.array(Id).min(1).max(4),
+    headers: z.array(LocalText).max(4).optional(),
+    where: z.record(Id, z.string().max(200)).optional(),
+    mine: z.boolean().optional(),
+    sort: Id.optional(),
+    desc: z.boolean().optional(),
+    limit: z.number().int().min(1).max(30).optional(),
+    text: LocalText.optional(),
+    empty: LocalText.optional(),
+  }),
   "ticket.issue": z.strictObject({
     table: Id.optional(),
     event: z.string().max(200).optional(),

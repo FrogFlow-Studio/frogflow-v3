@@ -84,6 +84,9 @@ export interface OutMessage {
   album?: Array<{ kind: "photo" | "video"; url: string }>;
   /** Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url). */
   request?: { kind: "contact" | "location" | "web_app"; text: string; url?: string };
+  /** Таблица моноширинным шрифтом после text; after — строка под ней. */
+  mono?: string;
+  after?: string;
   /** Убрать кнопку под полем ввода. */
   removeKeyboard?: boolean;
   /** Опрос; text — вопрос. step нужен, чтобы ответ нашёл свой шаг. */

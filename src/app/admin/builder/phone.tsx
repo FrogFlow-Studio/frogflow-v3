@@ -452,7 +452,11 @@ function Line({
       <div className="rounded-2xl rounded-bl-sm border border-line bg-surface px-3 py-2 text-sm">
         <Media msg={m} />
         {m.poll && <div className="mb-1 text-[11px] uppercase text-muted">📊</div>}
-        <div className="whitespace-pre-wrap">{m.text}</div>
+        {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
+        {m.mono && (
+          <pre className="mt-1 overflow-x-auto font-mono text-[10px] leading-tight">{m.mono}</pre>
+        )}
+        {m.after && <div className="mt-1 whitespace-pre-wrap">{m.after}</div>}
         {m.poll && (
           <ul className="mt-1 space-y-0.5 text-xs text-muted">
             {m.poll.options.map((o, i) => (

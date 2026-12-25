@@ -169,7 +169,25 @@ export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbo
       });
       if (ok && fits) return {};
     }
-    const parts = splitText(msg.text);
+    if (msg.mono) {
+      // Таблица в сообщении: моноширинный блок через entities, без разметки HTML в тексте.
+      const head = msg.text ? `${msg.text}\n\n` : "";
+      const full = `${head}${msg.mono}${msg.after ? `\n\n${msg.after}` : ""}`;
+      if (full.length <= TEXT_LIMIT) {
+        await call("sendMessage", {
+          chat_id,
+          text: full,
+          entities: [{ type: "pre", offset: head.length, length: msg.mono.length }],
+          link_preview_options: { is_disabled: true },
+          ...(markup ? { reply_markup: markup } : {}),
+        });
+        return {};
+      }
+    }
+    const plain = msg.mono
+      ? [msg.text, msg.mono, msg.after].filter(Boolean).join("\n\n")
+      : msg.text;
+    const parts = splitText(plain);
     for (const [i, text] of parts.entries())
       await call("sendMessage", {
         chat_id,

@@ -68,3 +68,21 @@ describe("отправка своего бота: QR билета", () => {
     expect(calls.map((c) => c.method)).toEqual(["sendMessage"]);
   });
 });
+
+describe("отправка своего бота: таблица в сообщении", () => {
+  it("таблица уходит моноширинным блоком через entities, со строкой под ней", async () => {
+    const { api, calls } = fakeApi();
+    const outbox = builderOutbox({ api, notify: async () => {} });
+    await outbox.send({ chatId: "42", text: "Цены", mono: "A  1\nБ  2", after: "И ещё 3." });
+    expect(calls).toEqual([
+      {
+        method: "sendMessage",
+        payload: expect.objectContaining({
+          chat_id: "42",
+          text: "Цены\n\nA  1\nБ  2\n\nИ ещё 3.",
+          entities: [{ type: "pre", offset: 6, length: 9 }],
+        }),
+      },
+    ]);
+  });
+});
