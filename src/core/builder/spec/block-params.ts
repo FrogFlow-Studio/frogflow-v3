@@ -1,0 +1,104 @@
+import { z } from "zod/v4";
+import { LocalText } from "./schema";
+
+/**
+ * Параметры готовых блоков. Блок прощает пропуски (берёт значение по умолчанию), поэтому
+ * опечатка в имени молча дала бы не тот график или не ту цену: лишний ключ здесь ошибка.
+ * По этим же схемам ИИ узнаёт, что умеет блок, так что подсказка не отстаёт от кода.
+ */
+const Id = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
+const Hm = z.string().regex(/^([01]?\d|2[0-4]):[0-5]\d$/);
+const Minutes = z
+  .number()
+  .int()
+  .positive()
+  .max(24 * 60);
+const Amount = z.union([
+  z.number().positive(),
+  z.string().regex(/^\{[a-z0-9_]+(\.[a-z0-9_]+)?\}$/),
+]);
+const Channel = z
+  .string()
+  .regex(/^(-100\d{3,}|@[A-Za-z][A-Za-z0-9_]{3,})$/, "id канала вида -100… или @имя");
+
+const invoice = {
+  product: z.string().min(1).max(60),
+  title: LocalText,
+  amount: Amount,
+  saveAs: Id.optional(),
+};
+
+export const BLOCK_PARAMS = {
+  "booking.slots": z.strictObject({
+    table: Id.optional(),
+    resource: z.string().max(200).optional(),
+    service: z.string().max(80).optional(),
+    durationField: Id.optional(),
+    durationMinutes: Minutes.optional(),
+    stepMinutes: Minutes.min(5).optional(),
+    workDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+    open: Hm.optional(),
+    close: Hm.optional(),
+    daysAhead: z.number().int().min(1).max(60).optional(),
+    leadMinutes: z.number().int().min(0).optional(),
+    utcOffset: z
+      .string()
+      .regex(/^[+-]\d{2}:\d{2}$/)
+      .optional(),
+    saveAs: Id.optional(),
+  }),
+  "shop.cart": z.strictObject({
+    table: Id.optional(),
+    ordersTable: Id.optional(),
+    currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
+    saveAs: Id.optional(),
+  }),
+  "quiz.run": z.strictObject({
+    questions: z
+      .array(
+        z.strictObject({
+          text: LocalText,
+          options: z
+            .array(z.strictObject({ text: LocalText, score: z.number().optional() }))
+            .min(2)
+            .max(12),
+        }),
+      )
+      .min(1)
+      .max(50),
+    results: z
+      .array(
+        z.strictObject({ min: z.number(), key: z.string().min(1), text: LocalText.optional() }),
+      )
+      .optional(),
+    table: Id.optional(),
+    saveAs: Id.optional(),
+  }),
+  "access.invite": z.strictObject({
+    channel: Channel,
+    product: z.string().max(60).optional(),
+    text: LocalText.optional(),
+    expireHours: z.number().positive().optional(),
+    days: z.number().positive().optional(),
+    onExpire: Id.optional(),
+  }),
+  "access.revoke": z.strictObject({ channel: Channel }),
+  "pay.invoice": z.strictObject({
+    ...invoice,
+    description: LocalText.optional(),
+    currency: z.string(),
+    provider: z.string().optional(),
+  }),
+  "pay.transfer": z.strictObject({
+    ...invoice,
+    currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
+    to: z.union([z.string().min(3).max(300), LocalText]),
+    provider: z
+      .string()
+      .regex(/^[a-z0-9_]{1,20}$/)
+      .optional(),
+    text: LocalText.optional(),
+  }),
+} as const;
+
+export type BlockName = keyof typeof BLOCK_PARAMS;

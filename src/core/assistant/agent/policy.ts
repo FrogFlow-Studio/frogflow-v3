@@ -17,6 +17,8 @@ export type ConfirmKind = "money" | "broadcast" | "delete" | "requisites";
 const CLOSED_FILES = new Set([
   "admin/admin-auth.functions",
   "admin/api-key.functions",
+  // Конструктор платит за свой ИИ сам и запускает бота на клиентов: решает продавец на странице.
+  "admin/builder.functions",
   "admin/shop-assistant.functions",
   "operator/operator-auth.functions",
   "operator/operator-assistant.functions",

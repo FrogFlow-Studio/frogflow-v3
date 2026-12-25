@@ -14,7 +14,7 @@ import { publishSpec } from "@/core/builder/publish.server";
 import { builderStore } from "@/core/builder/store.server";
 import { clubSpec } from "./fixtures";
 import { salonSpec } from "./salon";
-import { MemoryOutbox } from "./memory";
+import { MemoryOutbox } from "./sim";
 import { storeContract } from "./store-contract";
 
 /**
@@ -150,6 +150,46 @@ describe.skipIf(!API)("раздел builder на настоящей базе", (
     const more = await Promise.all([1, 2, 3].map(() => publishSpec(service, A, salonSpec(), null)));
     expect(more.map((r) => (r.ok ? r.version : 0)).sort()).toEqual([2, 3, 4]);
     expect(await count()).toBe(0);
+  });
+
+  it("правка строк в описании доходит до записей, чужие правки и повтор ничего не портят", async () => {
+    const rows = async () =>
+      (await storeOf(A).listRecords("services", { offset: 0, limit: 100 })).map((r) => r.row);
+    const spec = salonSpec();
+    await publishSpec(service, A, spec, "test");
+    const [cut, nails] = await storeOf(A).listRecords("services", { offset: 0, limit: 100 });
+    // Владелец сам поменял цену маникюра: описание её не перетрёт.
+    await builderDb(service)
+      .from("records")
+      .update({ data: { ...nails!.row, price: 7500 } })
+      .eq("bot_id", A)
+      .eq("id", Number(nails!.id));
+    spec.tables.services!.rows = [
+      { name: "Стрижка", price: 6000 },
+      { name: "Маникюр", price: 8000 },
+      { name: "Укладка", price: 4000 },
+    ];
+    await publishSpec(service, A, spec, "test");
+    const want = [
+      { name: "Стрижка", price: 6000 },
+      { name: "Маникюр", price: 7500 },
+      { name: "Укладка", price: 4000 },
+    ];
+    expect(await rows()).toEqual(want);
+    // Запись та же: кнопки, которые уже у клиента, ведут на неё.
+    expect(await storeOf(A).getRecord("services", cut!.id)).toEqual(want[0]);
+    await publishSpec(service, A, spec, "test");
+    expect(await rows()).toEqual(want);
+
+    // Таблицу убрали и вернули: publish её строки второй раз не кладёт, и дублей нет.
+    const full = salonSpec();
+    full.tables.extra = { ...full.tables.services!, rows: [{ name: "Новое", price: 1 }] };
+    await publishSpec(service, A, full, "test");
+    await publishSpec(service, A, salonSpec(), "test");
+    await publishSpec(service, A, full, "test");
+    expect(
+      (await storeOf(A).listRecords("extra", { offset: 0, limit: 9 })).map((r) => r.row),
+    ).toEqual([{ name: "Новое", price: 1 }]);
   });
 
   it("оплата пришла трижды одновременно: одна строка в журнале и одна ссылка", async () => {

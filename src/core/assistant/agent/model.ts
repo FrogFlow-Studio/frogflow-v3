@@ -37,6 +37,10 @@ export type AgentRequest = {
   /** none — последний круг и повтор после проверки: только текст. */
   toolChoice: "auto" | "none";
   signal: AbortSignal;
+  /** Предел ответа вместе с размышлениями; без него — MAX_TOKENS. */
+  maxTokens?: number;
+  /** Глубина размышлений вместо обычной для модели (modelParams). */
+  effort?: "low" | "medium" | "high";
   /** Текст ответа по мере печати (поток): человек видит его до конца хода. */
   onText?: (delta: string) => void;
 };
@@ -157,6 +161,7 @@ export async function anthropicAgentModel(
   const { modelParams } = await import("@/core/ai/pure");
   const { callUsd } = await import("@/core/consultant/engine.server");
   const client = aiClient({ apiKey, maxRetries: 0, timeout: CALL_TIMEOUT_MS });
+  const params = modelParams(model);
   const fallbacks = !viaGateway(apiKey) && /^claude-/.test(model);
   return {
     async turn(req) {
@@ -165,8 +170,11 @@ export async function anthropicAgentModel(
       const stream = client.beta.messages.stream(
         {
           model,
-          max_tokens: MAX_TOKENS,
-          ...modelParams(model),
+          max_tokens: req.maxTokens ?? MAX_TOKENS,
+          ...params,
+          ...(req.effort && "output_config" in params
+            ? { output_config: { effort: req.effort } }
+            : {}),
           ...(fallbacks ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
           system: req.system.map((b) => ({
             type: "text" as const,
@@ -180,8 +188,8 @@ export async function anthropicAgentModel(
           messages: withHistoryCache(
             req.messages,
           ) as unknown as import("@anthropic-ai/sdk/resources/beta/messages/messages").BetaMessageParam[],
-          tools: req.tools,
-          tool_choice: { type: req.toolChoice },
+          // Без инструментов tool_choice API не принимает.
+          ...(req.tools.length ? { tools: req.tools, tool_choice: { type: req.toolChoice } } : {}),
         },
         { signal: req.signal },
       );

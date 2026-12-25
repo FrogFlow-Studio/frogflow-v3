@@ -38,6 +38,8 @@ export type TenantSettings = {
    * клиентам. Нет — бот обычный, магазинный. Пока ставится только служебно, без экрана.
    */
   builder?: { live_version: number };
+  /** Раздел «Свой бот» открыт магазину. Пока ставится служебно: экранов конструктора ещё нет. */
+  builder_on?: boolean;
   zernio?: {
     /** Профиль Zernio клиента; аккаунты Instagram/WhatsApp внутри него. */
     profile_id?: string;

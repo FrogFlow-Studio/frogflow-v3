@@ -21,7 +21,8 @@ export type AiUse =
   | "cache_warm"
   | "inbox_triage"
   | "country_ai"
-  | "postpay";
+  | "postpay"
+  | "builder";
 
 export const AI_USE_LABEL: Record<AiUse, string> = {
   consultant: "ИИ-консультант",
@@ -33,6 +34,7 @@ export const AI_USE_LABEL: Record<AiUse, string> = {
   inbox_triage: "Разбор сообщений в чате",
   country_ai: "Страна покупателя",
   postpay: "Ответы после оплаты",
+  builder: "Конструктор бота",
 };
 
 /**

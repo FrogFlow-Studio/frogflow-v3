@@ -18,7 +18,9 @@ export type IssueCode =
   | "payments_required"
   | "transfer_details_required"
   | "unknown_block"
-  | "unsupported_payment";
+  | "unsupported_payment"
+  | "block_params"
+  | "text_too_long";
 
 export interface Issue {
   code: IssueCode;
