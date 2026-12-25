@@ -16,7 +16,9 @@ export type IssueCode =
   | "poll_limits"
   | "media_and_album"
   | "payments_required"
-  | "transfer_details_required";
+  | "transfer_details_required"
+  | "unknown_block"
+  | "unsupported_payment";
 
 export interface Issue {
   code: IssueCode;
