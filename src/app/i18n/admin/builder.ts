@@ -41,6 +41,10 @@ export const ru = {
   "builder.tpl.surveyText": "Оценка после визита. Плохую оценку вы видите сразу.",
   "builder.tpl.tickets": "Билеты",
   "builder.tpl.ticketsText": "Афиша, билет, оплата переводом, «Деньги пришли».",
+  "builder.tpl.shop": "Магазин",
+  "builder.tpl.shopText": "Витрина с фото в чате, корзина, оплата переводом.",
+  "builder.tpl.hall": "Зал с местами",
+  "builder.tpl.hallText": "Схема зала, места держатся до оплаты, билет с QR.",
   "builder.take": "Взять",
   "builder.replace":
     "Начать нового бота? Черновик, который вы собирали, пропадёт. Запущенный бот продолжит работать.",
@@ -299,6 +303,10 @@ export const kk: SectionDict<typeof ru> = {
   "builder.tpl.surveyText": "Келгеннен кейінгі баға. Нашар бағаны бірден көресіз.",
   "builder.tpl.tickets": "Билеттер",
   "builder.tpl.ticketsText": "Афиша, билет, аударым арқылы төлем, «Ақша келді».",
+  "builder.tpl.shop": "Дүкен",
+  "builder.tpl.shopText": "Чаттағы фотосы бар витрина, себет, аударыммен төлеу.",
+  "builder.tpl.hall": "Орынды зал",
+  "builder.tpl.hallText": "Зал сызбасы, орын төлемге дейін сақталады, QR билет.",
   "builder.take": "Алу",
   "builder.replace":
     "Жаңа бот бастау керек пе? Жинап жатқан нобайыңыз жоғалады. Іске қосылған бот жұмысын жалғастырады.",
@@ -557,6 +565,10 @@ export const en: SectionDict<typeof ru> = {
   "builder.tpl.surveyText": "A rating after a visit. You see a bad rating at once.",
   "builder.tpl.tickets": "Tickets",
   "builder.tpl.ticketsText": "Line-up, ticket, payment by transfer, “Money received”.",
+  "builder.tpl.shop": "Shop",
+  "builder.tpl.shopText": "A storefront with photos in the chat, cart, payment by transfer.",
+  "builder.tpl.hall": "Seated hall",
+  "builder.tpl.hallText": "A hall map, seats held until payment, a QR ticket.",
   "builder.take": "Use",
   "builder.replace":
     "Start a new bot? The draft you were building will be lost. A launched bot keeps working.",
@@ -820,6 +832,10 @@ export const uz: SectionDict<typeof ru> = {
   "builder.tpl.surveyText": "Tashrifdan keyingi baho. Yomon bahoni darhol ko‘rasiz.",
   "builder.tpl.tickets": "Chiptalar",
   "builder.tpl.ticketsText": "Afisha, chipta, o‘tkazma orqali to‘lov, «Pul keldi».",
+  "builder.tpl.shop": "Doʻkon",
+  "builder.tpl.shopText": "Chatda rasmli vitrina, savat, oʻtkazma orqali toʻlov.",
+  "builder.tpl.hall": "Joyli zal",
+  "builder.tpl.hallText": "Zal sxemasi, joylar toʻlovgacha saqlanadi, QR chipta.",
   "builder.take": "Olish",
   "builder.replace":
     "Yangi bot boshlaysizmi? Yig‘ayotgan qoralamangiz yo‘qoladi. Ishga tushirilgan bot ishlashda davom etadi.",

@@ -4,7 +4,7 @@ import type { BotSpec, Lang } from "../spec";
  * Готовые боты: с них начинают без ИИ, в том числе на бесплатной неделе. Места, которые знает
  * только владелец, помечены ‹так›: их находит blanks(), и запуск ждёт, пока их заполнят.
  */
-export const TEMPLATE_IDS = ["booking", "requests", "survey", "tickets"] as const;
+export const TEMPLATE_IDS = ["booking", "requests", "survey", "tickets", "shop", "hall"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 type Locale = "ru" | "kk" | "en" | "uz";
 
@@ -540,6 +540,201 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
         ),
         next: "hello",
       },
+      human: HANDOFF,
+    },
+    payments: { onPaid: "paid", table: "payments" },
+  }),
+  shop: (o) => ({
+    tables: {
+      products: {
+        label: t("Товары", "Тауарлар", "Products", "Mahsulotlar"),
+        fields: {
+          name: { type: "text", label: L.title, required: true },
+          price: { type: "money", label: L.price, required: true },
+          description: { type: "text", label: t("Описание", "Сипаттама", "Description", "Tavsif") },
+          photo: { type: "text", label: t("Фото", "Фото", "Photo", "Rasm") },
+        },
+        rows: [
+          {
+            name: pick(o, t("‹Товар›", "‹Тауар›", "‹Product›", "‹Mahsulot›")),
+            price: 5000,
+            description: "",
+            photo: "",
+          },
+        ],
+      },
+      orders: {
+        label: t("Заказы", "Тапсырыстар", "Orders", "Buyurtmalar"),
+        fields: {
+          number: { type: "number", label: t("Номер", "Нөмірі", "Number", "Raqam") },
+          name: { type: "text", label: L.name },
+          phone: { type: "phone", label: L.phone },
+        },
+      },
+    },
+    steps: {
+      hello: {
+        type: "message",
+        text: t(
+          "Здравствуйте! Откройте витрину и выберите товары.",
+          "Сәлеметсіз бе! Витринаны ашып, тауар таңдаңыз.",
+          "Hello! Open the storefront and pick your items.",
+          "Assalomu alaykum! Vitrinani oching va mahsulot tanlang.",
+        ),
+        buttons: [
+          { text: t("Витрина", "Витрина", "Storefront", "Vitrina"), go: "shop" },
+          { text: HUMAN, go: "human" },
+        ],
+      },
+      shop: {
+        type: "block",
+        block: "shop.cart",
+        params: { storefront: true },
+        next: "name",
+        onFail: "human",
+      },
+      name: { type: "ask", text: NAME, input: "text", saveAs: "name", next: "phone" },
+      phone: { type: "ask", text: PHONE, input: "phone", saveAs: "phone", next: "pay" },
+      pay: {
+        type: "block",
+        block: "pay.transfer",
+        params: {
+          product: "order",
+          title: t(
+            "Заказ №{order.number}",
+            "№{order.number} тапсырыс",
+            "Order #{order.number}",
+            "№{order.number} buyurtma",
+          ),
+          amount: "{order.total}",
+          currency: "KZT",
+          to: t(
+            "Kaspi: ‹номер телефона, имя получателя›",
+            "Kaspi: ‹телефон нөмірі, алушының аты›",
+            "Kaspi: ‹phone number, recipient name›",
+            "Kaspi: ‹telefon raqami, oluvchi ismi›",
+          ),
+        },
+        onFail: "human",
+      },
+      paid: {
+        type: "notify_owner",
+        text: t(
+          "Оплачен заказ №{order.number}: {order.items}. {name}, {phone}.",
+          "№{order.number} тапсырыс төленді: {order.items}. {name}, {phone}.",
+          "Order #{order.number} is paid: {order.items}. {name}, {phone}.",
+          "№{order.number} buyurtma to'landi: {order.items}. {name}, {phone}.",
+        ),
+        next: "thanks",
+      },
+      thanks: {
+        type: "end",
+        text: t(
+          "Спасибо! Заказ №{order.number} оплачен, мы свяжемся с вами.",
+          "Рахмет! №{order.number} тапсырыс төленді, сізбен хабарласамыз.",
+          "Thank you! Order #{order.number} is paid, we will contact you.",
+          "Rahmat! №{order.number} buyurtma to'landi, siz bilan bog'lanamiz.",
+        ),
+      },
+      human: HANDOFF,
+    },
+    payments: { onPaid: "paid", table: "payments" },
+  }),
+
+  hall: () => ({
+    tables: {
+      seats: {
+        label: t("Места", "Орындар", "Seats", "Joylar"),
+        fields: {
+          seat: { type: "text", label: t("Место", "Орын", "Seat", "Joy"), required: true },
+          row: { type: "text", label: t("Ряд", "Қатар", "Row", "Qator") },
+          price: { type: "money", label: L.price, required: true },
+        },
+        rows: ["А1", "А2", "А3", "Б1", "Б2", "Б3"].map((seat) => ({
+          seat,
+          row: seat.slice(0, 1),
+          price: seat.startsWith("А") ? 8000 : 5000,
+        })),
+      },
+      guests: {
+        label: t("Гости", "Қонақтар", "Guests", "Mehmonlar"),
+        fields: {
+          seats: { type: "text", label: t("Места", "Орындар", "Seats", "Joylar") },
+          name: { type: "text", label: L.name },
+          phone: { type: "phone", label: L.phone },
+        },
+      },
+    },
+    steps: {
+      hello: {
+        type: "message",
+        text: t(
+          "Здравствуйте! ‹Название концерта›, ‹дата и время›. Выберите места на схеме зала.",
+          "Сәлеметсіз бе! ‹Концерт атауы›, ‹күні мен уақыты›. Зал сызбасынан орын таңдаңыз.",
+          "Hello! ‹Concert name›, ‹date and time›. Choose your seats on the hall map.",
+          "Assalomu alaykum! ‹Konsert nomi›, ‹sana va vaqt›. Zal sxemasidan joy tanlang.",
+        ),
+        buttons: [
+          { text: t("Выбрать места", "Орын таңдау", "Choose seats", "Joy tanlash"), go: "name" },
+          { text: HUMAN, go: "human" },
+        ],
+      },
+      name: { type: "ask", text: NAME, input: "text", saveAs: "name", next: "phone" },
+      phone: { type: "ask", text: PHONE, input: "phone", saveAs: "phone", next: "pick" },
+      pick: {
+        type: "block",
+        block: "seats.pick",
+        params: { price: "price", group: "row", event: "concert", max: 4, onExpire: "free" },
+        next: "pay",
+        onFail: "human",
+      },
+      pay: {
+        type: "block",
+        block: "pay.transfer",
+        params: {
+          product: "seats",
+          title: t(
+            "Места {seats.list}",
+            "Орындар {seats.list}",
+            "Seats {seats.list}",
+            "Joylar {seats.list}",
+          ),
+          amount: "{seats.total}",
+          currency: "KZT",
+          to: t(
+            "Kaspi: ‹номер телефона, имя получателя›",
+            "Kaspi: ‹телефон нөмірі, алушының аты›",
+            "Kaspi: ‹phone number, recipient name›",
+            "Kaspi: ‹telefon raqami, oluvchi ismi›",
+          ),
+        },
+        onFail: "human",
+      },
+      paid: { type: "block", block: "seats.confirm", next: "save", onFail: "human" },
+      save: {
+        type: "save",
+        table: "guests",
+        values: { seats: "{seats.list}", name: "{name}", phone: "{phone}" },
+        next: "ticket",
+      },
+      ticket: {
+        type: "block",
+        block: "ticket.issue",
+        params: { event: "{seats.list}", holder: "{name}" },
+        next: "see_you",
+        onFail: "human",
+      },
+      see_you: {
+        type: "end",
+        text: t(
+          "Ждём вас! Места {seats.list} ваши.",
+          "Сізді күтеміз! {seats.list} орындары сіздікі.",
+          "See you there! Seats {seats.list} are yours.",
+          "Sizni kutamiz! {seats.list} joylari sizniki.",
+        ),
+      },
+      free: { type: "block", block: "seats.release", next: "freed" },
+      freed: { type: "end" },
       human: HANDOFF,
     },
     payments: { onPaid: "paid", table: "payments" },

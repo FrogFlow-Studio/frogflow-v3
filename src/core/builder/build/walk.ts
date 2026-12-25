@@ -42,6 +42,13 @@ function reply(
     return { do: "vote", value: step.options[step.correct ?? 0]?.text[lang] ?? "" };
   if (step.type === "pick") return { do: "press_first" };
   if (step.type !== "block") return null;
+  // Шаг ждёт выбора в приложении внутри чата: схема зала, календарь, витрина.
+  const last = chat.outbox.sent.at(-1);
+  if (
+    chat.outbox.sent.some((m) => m.request?.kind === "web_app") &&
+    last?.request?.kind === "web_app"
+  )
+    return { do: "app" };
   const buttons = (lastWithButtons(chat.outbox.sent)?.buttons ?? []).filter((b) => b.data);
   // Вперёд, а не назад: стрелкой блоки помечают возврат.
   const fresh = buttons.find((b) => !b.text.startsWith("←") && !pressed.has(b.text));

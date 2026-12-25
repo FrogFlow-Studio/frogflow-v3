@@ -1,3 +1,4 @@
+import { TEMPLATE_IDS } from "@/core/builder/build/templates";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -12,7 +13,7 @@ import { Card, ErrorBox, useAction } from "@/app/ui";
 import { sleep, type BuilderView, type DraftView, type Screen } from "./shared";
 
 const EXAMPLES = ["tickets", "booking", "requests", "survey"] as const;
-const TEMPLATES = ["booking", "requests", "survey", "tickets"] as const;
+const TEMPLATES = TEMPLATE_IDS;
 
 /** Почему ИИ закрыт, словами и со ссылкой, если владелец может это изменить. */
 export function AiLocked({ ai, s }: { ai: BuilderView["ai"]; s: Screen }) {

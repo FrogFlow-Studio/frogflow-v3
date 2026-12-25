@@ -6,6 +6,7 @@ import {
   type OutMessage,
 } from "../engine";
 import type { BotSpec } from "../spec";
+import { firstAppPick } from "./app-pick";
 import { MemoryOutbox, MemoryStore } from "./memory";
 
 type WithoutChat<T> = T extends unknown ? Omit<T, "chatId"> : never;
@@ -92,6 +93,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
       return outbox.sent.slice(before);
     },
     /** Любое другое событие от этого клиента: контакт, место, файл, ответ в опросе. */
+    /** Что гость выберет в приложении внутри чата, если взять первый доступный вариант. */
+    appPick: () => firstAppPick(spec, store, chatId, opts.now ? opts.now() : new Date()),
     event: (e: WithoutChat<Inbound>) => run(() => engine.handle({ ...e, ...base } as Inbound)),
     pressData: (data: string) => run(() => engine.handle({ kind: "callback", data, ...base })),
     /** Подтверждённая оплата от эквайера (как её отдаст адаптер после проверки подписи). */

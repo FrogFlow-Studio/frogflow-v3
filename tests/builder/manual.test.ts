@@ -172,6 +172,8 @@ describe("готовые боты", () => {
     expect(await run("tickets")).toMatch(/owner_confirms[\s\S]*билет/i);
     expect(await run("booking")).toMatch(/! [\s\S]*\d\d:\d\d/);
     expect(await run("requests")).toMatch(/> photo[\s\S]*! /);
+    expect(await run("shop")).toMatch(/> app[\s\S]*owner_confirms[\s\S]*Заказ №1 оплачен/);
+    expect(await run("hall")).toMatch(/> app[\s\S]*owner_confirms[\s\S]*Места А1 ваши/);
   });
 
   it("незаполненные места видны, после замены их нет", () => {

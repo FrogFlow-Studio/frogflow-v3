@@ -24,6 +24,8 @@ export const TestStep = z.discriminatedUnion("do", [
   z.object({ do: z.literal("contact"), value: z.string().min(5).max(30), ...expects }),
   z.object({ do: z.literal("location"), ...expects }),
   z.object({ do: z.literal("photo"), ...expects }),
+  /** Гость выбрал в приложении внутри чата первый доступный вариант: место, время, товар. */
+  z.object({ do: z.literal("app"), ...expects }),
   /** Ответ в опросе: текст варианта. */
   z.object({ do: z.literal("vote"), value: z.string().min(1).max(100), ...expects }),
   /** Telegram подтвердил оплату последнего счёта в Звёздах. */
@@ -148,6 +150,11 @@ export async function act(
       return chat.event({ kind: "location", lat: 43.238, lng: 76.945 });
     case "photo":
       return chat.event({ kind: "file", file: { id: "test-photo", kind: "photo" } });
+    case "app": {
+      const data = await chat.appPick();
+      if (!data) throw new Error("Бот не открыл приложение или выбрать в нём нечего");
+      return chat.event({ kind: "web_app", data });
+    }
     case "vote": {
       const n = chat.outbox.polls;
       const poll = chat.outbox.sent.filter((m) => m.poll).at(-1)?.poll;
