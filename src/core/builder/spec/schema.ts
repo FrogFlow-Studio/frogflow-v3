@@ -494,5 +494,19 @@ export const BotSpec = z.object({
    * (проверенная подпись вебхука); движок записывает его в журнал и запускает onPaid.
    */
   payments: z.object({ onPaid: Id, table: Id.default("payments") }).optional(),
+  /** Названия шагов и заметки владельца себе. Клиент их не видит, движок не читает. */
+  notes: z
+    .record(
+      Id,
+      z.object({ name: z.string().max(60).optional(), text: z.string().max(500).optional() }),
+    )
+    .optional(),
+  /** Где шаг стоит на карте, если его сдвинули. */
+  map: z
+    .record(
+      Id,
+      z.object({ x: z.number().min(0).max(20_000), y: z.number().min(0).max(20_000) }),
+    )
+    .optional(),
 });
 export type BotSpec = z.infer<typeof BotSpec>;

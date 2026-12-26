@@ -76,7 +76,7 @@ export interface Draft {
   work: Work | null;
   built: Built | null;
   results: ScenarioResult[];
-  undo: Array<Built & { instruction: string }>;
+  undo: Array<Built & { instruction: string; /** Когда начали править руками. */ at?: string }>;
   /** Почему последняя работа не удалась; готовый бот при этом прежний. */
   error: "refused" | "not_fixed" | "too_long" | null;
 }
@@ -135,7 +135,7 @@ export function startEdit(d: Draft, instruction: string): Draft {
 export async function undoEdit(d: Draft): Promise<Draft> {
   const last = d.undo.at(-1);
   if (d.phase !== "ready" || !last) return d;
-  const { instruction: _, ...built } = last;
+  const { instruction: _, at: _at, ...built } = last;
   const { results } = await runChecks(built.spec, built.scenarios, d.now);
   return { ...d, built, results, undo: d.undo.slice(0, -1), error: null };
 }

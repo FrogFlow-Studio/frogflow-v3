@@ -465,6 +465,8 @@ const TOP = [
   "words",
   "fallback",
   "links",
+  "notes",
+  "map",
 ] as const;
 
 /** Разница двух описаний в том же виде, что и правка ИИ (applyPatch). */

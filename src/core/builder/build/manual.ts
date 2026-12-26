@@ -1,3 +1,4 @@
+import { dropOrphans } from "./notes";
 import { checkSpec } from "../check";
 import type { BotSpec, Issue, LocalText } from "../spec";
 import { MAX_UNDO, type Built, type Draft } from "./machine";
@@ -22,7 +23,14 @@ export const hardIssues = (spec: unknown): Issue[] => {
   return r.ok ? [] : r.issues.filter((i) => !SOFT.has(i.code));
 };
 
-export async function manualEdit(d: Draft, patch: unknown): Promise<ManualResult> {
+/** Правки руками подряд отменяются вместе: экран сохраняет их сам, по нескольку раз в минуту. */
+export const MANUAL_MS = 10 * 60_000;
+
+export async function manualEdit(
+  d: Draft,
+  patch: unknown,
+  at: Date = new Date(),
+): Promise<ManualResult> {
   if (d.phase !== "ready" || !d.built) return { ok: true, draft: d };
   const next = applyPatch(d.built.spec, patch);
   if (!next)
@@ -30,18 +38,23 @@ export async function manualEdit(d: Draft, patch: unknown): Promise<ManualResult
   const issues = hardIssues(next);
   if (issues.length) return { ok: false, issues };
   if (JSON.stringify(next) === JSON.stringify(d.built.spec)) return { ok: true, draft: d };
-  const spec = next as unknown as BotSpec;
+  const spec = dropOrphans(next as unknown as BotSpec);
   const scenarios = d.built.auto
     ? await walkScenarios(spec, d.now)
     : await repairAll(d.built, spec, d.now);
   const { results } = await runChecks(spec, scenarios, d.now);
+  const last = d.undo.at(-1);
+  const series =
+    last?.instruction === "" && last.at && at.getTime() - Date.parse(last.at) < MANUAL_MS;
   return {
     ok: true,
     draft: {
       ...d,
       built: { ...d.built, spec, scenarios },
       results,
-      undo: [...d.undo, { ...d.built, instruction: "" }].slice(-MAX_UNDO),
+      undo: series
+        ? d.undo
+        : [...d.undo, { ...d.built, instruction: "", at: at.toISOString() }].slice(-MAX_UNDO),
       error: null,
     },
   };

@@ -4,6 +4,7 @@ import { pickedSeats, seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
 import { formSteps, samplePage, type AskInput, type AskStep } from "../spec/answers";
 import { simChat, type SimChat } from "./chat";
+import { presetConversation, type Persona } from "./preset";
 
 /**
  * Проба бота в телефоне на экране конструктора: тот же движок, что отвечает клиентам, только
@@ -32,16 +33,39 @@ export interface PhoneSeats {
   general: boolean;
 }
 
-export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
+/** Служебная команда пробы: открыть выбранный шаг, не начиная разговор заново. */
+const HERE = "probe_from_here";
+
+export interface PhoneOptions {
+  lang: Lang;
+  now?: Date;
+  /** Начать с этого шага: прежние ответы подставляются примерами. */
+  from?: string;
+  who?: Persona;
+}
+
+export function phoneSession(given: BotSpec, o: PhoneOptions) {
+  const from = o.from && Object.hasOwn(given.steps, o.from) ? o.from : undefined;
+  const spec: BotSpec = from
+    ? { ...given, commands: { ...given.commands, [HERE]: from } }
+    : given;
   let chat: SimChat;
   let lines: PhoneLine[] = [];
   let owners = 0;
   const fresh = () => {
     chat = simChat(spec, {
       languageCode: o.lang,
-      userName: "Гость",
+      userName: o.who?.name?.trim() || "Гость",
       ...(o.now ? { now: () => o.now! } : {}),
     });
+    const preset = presetConversation(spec, {
+      chatId: "1001",
+      lang: o.lang,
+      from,
+      who: o.who,
+      today: (o.now ?? new Date()).toISOString(),
+    });
+    if (preset) chat.store.conversations.set("1001", preset);
     lines = [];
     owners = 0;
   };
@@ -118,7 +142,12 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       fresh();
       waiting = null;
     },
-    start: () => after(run("/start", () => chat.command("start"))),
+    /** Что бот уже знает о клиенте. */
+    known: async () => (await chat.store.getConversation("1001"))?.vars ?? {},
+    start: () =>
+      from
+        ? after(run(null, () => chat.command(HERE)))
+        : after(run("/start", () => chat.command("start", o.who?.source))),
     say: (text: string) => after(run(text, () => chat.send(text))),
     press: (b: OutButton) => {
       const line = [...lines].reverse().find((l) => l.from === "bot" && l.msg.buttons?.includes(b));
