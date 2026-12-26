@@ -45,13 +45,13 @@ describe("блок магазина shop.cart", () => {
   it("каталог → карточка → корзина → заказ с номером, строкой и уведомлением", async () => {
     const chat = simChat(spec());
     const cat = await chat.command("start");
-    expect(btns(cat)).toEqual(["Капучино · 1 500 ₸", "Круассан · 1 200 ₸"]);
-    expect((await chat.press("Капучино · 1 500 ₸"))[0]?.text).toBe("Капучино\n1 500 ₸");
+    expect(btns(cat)).toEqual(["Капучино, 1 500 ₸", "Круассан, 1 200 ₸"]);
+    expect((await chat.press("Капучино, 1 500 ₸"))[0]?.text).toBe("Капучино\n1 500 ₸");
     await chat.press("В корзину");
-    await chat.press("Капучино · 1 500 ₸");
+    await chat.press("Капучино, 1 500 ₸");
     const after = await chat.press("В корзину");
     expect(btns(after)).toContain("🛒 Корзина (2)");
-    await chat.press("Круассан · 1 200 ₸");
+    await chat.press("Круассан, 1 200 ₸");
     await chat.press("В корзину");
     const cart = await chat.press("🛒 Корзина (3)");
     expect(cart[0]?.text).toBe("Капучино × 2 = 3 000 ₸\nКруассан × 1 = 1 200 ₸\nИтого: 4 200 ₸");
@@ -68,7 +68,7 @@ describe("блок магазина shop.cart", () => {
     const b = simChat(spec(), { chatId: "b", store: a.store });
     for (const c of [a, b]) {
       await c.command("start");
-      await c.press("Круассан · 1 200 ₸");
+      await c.press("Круассан, 1 200 ₸");
       await c.press("В корзину");
       await c.press("🛒 Корзина (1)");
       await c.press("Оформить заказ");
@@ -79,7 +79,7 @@ describe("блок магазина shop.cart", () => {
   it("изменившаяся цена не проходит по старой: покупатель видит новую корзину", async () => {
     const chat = simChat(spec());
     await chat.command("start");
-    await chat.press("Капучино · 1 500 ₸");
+    await chat.press("Капучино, 1 500 ₸");
     await chat.press("В корзину");
     await chat.press("🛒 Корзина (1)");
     chat.store.tables.get("products")![0]!.price = 1700;
@@ -96,7 +96,7 @@ describe("блок магазина shop.cart", () => {
   it("двойное нажатие «Оформить» создаёт один заказ", async () => {
     const chat = simChat(spec());
     await chat.command("start");
-    await chat.press("Капучино · 1 500 ₸");
+    await chat.press("Капучино, 1 500 ₸");
     await chat.press("В корзину");
     await chat.press("🛒 Корзина (1)");
     await Promise.all([chat.press("Оформить заказ"), chat.press("Оформить заказ")]);
@@ -107,13 +107,10 @@ describe("блок магазина shop.cart", () => {
   it("очистка корзины и пустой магазин", async () => {
     const chat = simChat(spec());
     await chat.command("start");
-    await chat.press("Капучино · 1 500 ₸");
+    await chat.press("Капучино, 1 500 ₸");
     await chat.press("В корзину");
     await chat.press("🛒 Корзина (1)");
-    expect(btns(await chat.press("Очистить"))).toEqual([
-      "Капучино · 1 500 ₸",
-      "Круассан · 1 200 ₸",
-    ]);
+    expect(btns(await chat.press("Очистить"))).toEqual(["Капучино, 1 500 ₸", "Круассан, 1 200 ₸"]);
 
     const s = spec();
     s.tables.products!.rows = [];

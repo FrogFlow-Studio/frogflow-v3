@@ -1,7 +1,9 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { MenuEditor } from "@/app/admin/builder/buttons";
 import { DataTab } from "@/app/admin/builder/data";
+import { AddStep, usualPlace } from "@/app/admin/builder/palette";
 import { SchemeMap } from "@/app/admin/builder/map";
 import { Phone } from "@/app/admin/builder/phone";
 import { StepList, StepPanel } from "@/app/admin/builder/scheme";
@@ -30,7 +32,9 @@ describe("экраны «Своего бота» рисуются", () => {
               spec,
               selected: spec.start,
               onSelect: noop,
+              onAdd: noop,
               blankSteps: [],
+              wrong: new Map(),
             }),
           ),
           ...stepOrder(spec).map(({ id: step }) =>
@@ -40,13 +44,33 @@ describe("экраны «Своего бота» рисуются", () => {
                 spec,
                 id: step,
                 lang,
+                here: { from: "d1", shop: "1" },
+                wrong: [],
                 setLang: noop,
                 onChange: noop,
                 onSelect: noop,
+                onAdd: noop,
+              }),
+            ),
+          ),
+          ...stepOrder(spec).map(({ id: step }) =>
+            renderToString(
+              createElement(AddStep, {
+                s,
+                spec,
+                place: usualPlace(spec, step),
+                utcOffset: "+05:00",
+                here: { from: "d1", shop: "1" },
+                onPlace: noop,
+                onAdded: noop,
+                onClose: noop,
               }),
             ),
           ),
           renderToString(createElement(Phone, { s, spec })),
+          renderToString(
+            createElement(MenuEditor, { s, spec, lang, setLang: noop, onChange: noop }),
+          ),
           renderToString(
             createElement(SchemeMap, {
               s,

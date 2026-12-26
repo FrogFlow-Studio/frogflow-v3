@@ -574,6 +574,9 @@ export async function runRetention(
     receipt_checks: (n, s) => pruneReceiptChecks(n, s),
     rate_limits: (n, s) => pruneRateLimits(n, s),
     checkout_challenges: (n, s) => pruneCheckoutChallenges(n, s),
+    // Переписка клиентов «Своего бота»: старше 90 дней не хранится.
+    builder_chat: async (n, s) =>
+      (await import("@/core/builder/clients.server")).pruneChatLog(n, s),
     // Копии PDF со знаком (core/delivery) — только клиенты v2 и только `<клиент>/wm/`.
     watermark_copies: async (n, s) =>
       (await import("@/core/delivery/watermark.server")).pruneStampedCopies(s ?? [], n),

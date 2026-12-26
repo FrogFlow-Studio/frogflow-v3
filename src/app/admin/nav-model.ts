@@ -432,8 +432,8 @@ export function adminPageAvailable(shop: NavShop, pathname: string): boolean {
 
 /**
  * Меню своего бота (Яков 25.12): сверху «Свой бот» и его данные, ниже настройки, помощь и
- * поддержка. Заказов, товаров, рассылок и аналитики магазина нет: бот конструктора с ними не
- * работает (его гости — в builder.conversations, переписка с оператором — уведомлением в Telegram).
+ * поддержка. Заказов, товаров, рассылок и аналитики магазина нет: у бота конструктора свои
+ * клиенты, переписка, рассылки и отчёт, они лежат вкладками на странице бота.
  */
 function builderNav(shop: NavShop, overview: NavItem): AdminNav {
   const role = shop.role as AdminRole;
@@ -446,6 +446,16 @@ function builderNav(shop: NavShop, overview: NavItem): AdminNav {
     label: "builder.nav.data",
     tab: "data",
   };
+  const clients: NavItem | false = manager && {
+    to: BUILDER_PAGE,
+    label: "builder.nav.clients",
+    tab: "clients",
+  };
+  const mail: NavItem | false = manager && {
+    to: BUILDER_PAGE,
+    label: "builder.nav.mail",
+    tab: "mail",
+  };
   const settingsPage: NavItem | false = admin && {
     to: "/admin/settings",
     label: "nav.groupSettings",
@@ -457,7 +467,7 @@ function builderNav(shop: NavShop, overview: NavItem): AdminNav {
       (shop.supportUnread ?? 0) > 0 ? { value: shop.supportUnread!, tone: "accent" } : undefined,
   };
   const all: NavGroup[] = [
-    { id: "builder", label: "builder.nav", items: compact<NavItem>([bot, data]) },
+    { id: "builder", label: "builder.nav", items: compact<NavItem>([bot, data, clients, mail]) },
     {
       id: "settings",
       label: "nav.groupSettings",

@@ -4,12 +4,12 @@ import { z } from "zod";
 import { builderStateFn } from "@/app/admin/builder.functions";
 import { QuestionsScreen, StartScreen, WorkingScreen } from "@/app/admin/builder/start";
 import type { Screen } from "@/app/admin/builder/shared";
-import { Workspace, type Tab } from "@/app/admin/builder/workspace";
+import { RunningBot, TABS, Workspace, type Tab } from "@/app/admin/builder/workspace";
 import { adminT } from "@/app/i18n/admin";
 import { PageTitle } from "@/app/ui";
 
 export const Route = createFileRoute("/admin/_authed/builder")({
-  validateSearch: z.object({ tab: z.enum(["scheme", "data", "launch"]).optional() }),
+  validateSearch: z.object({ tab: z.enum(TABS).optional() }),
   beforeLoad: ({ context }) => {
     // Раздел открывается магазину служебно (settings.builder_on); остальным его как будто нет.
     if (!context.shop.builder) throw redirect({ to: "/admin" });
@@ -60,7 +60,9 @@ function BuilderPage() {
   return (
     <>
       <PageTitle title={t("builder.title")} subtitle={t("builder.subtitle")} />
-      {body}
+      <RunningBot s={s} view={view} tab={tab} setTab={setTab}>
+        {body}
+      </RunningBot>
     </>
   );
 }

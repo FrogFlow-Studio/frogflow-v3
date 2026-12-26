@@ -16,7 +16,7 @@ describe("разговор с ботом записи", () => {
     expect(texts(await chat.send("8 701 123 45 67"))).toEqual(["Спасибо! Мы перезвоним."]);
 
     expect(await chat.store.listRows("requests")).toEqual([
-      { service: "Маникюр", name: "Аля", phone: "+77011234567" },
+      { service: "Маникюр", name: "Аля", phone: "+77011234567", chat_id: "1001" },
     ]);
     expect(chat.outbox.ownerNotes).toEqual(["Новая заявка: Маникюр, Аля, +77011234567"]);
   });

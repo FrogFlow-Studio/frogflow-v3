@@ -19,7 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-as "$PGBIN/initdb" -D "$DIR/db" -U postgres -A trust -E UTF8 --locale=C >/dev/null
+as "$PGBIN/initdb" -D "$DIR/db" -U postgres -A trust -E UTF8 --locale=C.UTF-8 >/dev/null
 as "$PGBIN/pg_ctl" -D "$DIR/db" -w -o "-p $PGPORT -c listen_addresses=127.0.0.1 -k $DIR -c fsync=off" \
   -l "$DIR/pg.log" start >/dev/null
 export PGOPTIONS="-c client_min_messages=warning"
@@ -63,4 +63,4 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 BUILDER_TEST_API="http://127.0.0.1:$APIPORT" BUILDER_TEST_SECRET="$SECRET" \
-  npx vitest run --project unit tests/builder/store-db.test.ts "$@"
+  npx vitest run --no-file-parallelism --project unit tests/builder/store-db.test.ts tests/builder/clients-db.test.ts "$@"

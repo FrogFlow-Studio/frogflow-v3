@@ -10,6 +10,18 @@ export interface PreCheckout {
   languageCode?: string;
 }
 
+/** Подпись нажатой кнопки: она есть в самом сообщении, под которым нажали. */
+export function pressedLabel(u: TelegramUpdate): string | null {
+  const q = u.callback_query;
+  const rows = (q?.message as { reply_markup?: { inline_keyboard?: unknown } } | undefined)
+    ?.reply_markup?.inline_keyboard;
+  if (!Array.isArray(rows)) return null;
+  const hit = (rows.flat() as Array<{ text?: unknown; callback_data?: unknown }>).find(
+    (b) => b.callback_data === q?.data,
+  );
+  return typeof hit?.text === "string" ? hit.text : null;
+}
+
 export type ParsedUpdate =
   | { type: "event"; from: number; inbound: Inbound; callbackQueryId?: string }
   /** Telegram спрашивает, можно ли списать оплату: ответить за 10 секунд. */
@@ -32,6 +44,14 @@ export type ParsedUpdate =
       chatId?: number;
       messageId?: number;
     };
+
+/**
+ * Метка клиента в конце записки продавцу. Берётся только последняя строка: текст клиента
+ * тоже попадает в записку, и чужую метку он дописать не может.
+ */
+export const clientRef = (chat: string, test = false) => `[#${test ? "t" : "c"}:${chat}]`;
+export const clientOf = (note: string | undefined, test = false) =>
+  (test ? /\[#t:(\d{1,20})\]\s*$/ : /\[#c:(\d{1,20})\]\s*$/).exec(note ?? "")?.[1];
 
 /** payload счёта Stars: по нему оплата находит наш счёт. */
 export const invoicePayload = (id: string) => `inv:${id}`;
@@ -77,7 +97,20 @@ export function parseBuilderUpdate(u: TelegramUpdate): ParsedUpdate | null {
     return {
       type: "event",
       from: q.from.id,
-      inbound: { kind: "callback", chatId: String(q.from.id), data: q.data, ...who(q.from) },
+      inbound: {
+        kind: "callback",
+        chatId: String(q.from.id),
+        data: q.data,
+        ...(q.message.message_id
+          ? {
+              message: {
+                id: q.message.message_id,
+                media: !!(q.message.photo ?? q.message.video ?? q.message.document),
+              },
+            }
+          : {}),
+        ...who(q.from),
+      },
       callbackQueryId: q.id,
     };
   }
@@ -157,17 +190,28 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
   if (m.location)
     return { kind: "location", ...base, lat: m.location.latitude, lng: m.location.longitude };
   if (m.web_app_data) return { kind: "web_app", ...base, data: m.web_app_data.data };
+  const own = m.message_id === undefined ? {} : { messageId: m.message_id };
   const grouped = m.media_group_id ? { grouped: true } : {};
   const photo = m.photo?.at(-1);
   if (photo)
-    return { kind: "file", ...base, file: { id: photo.file_id, kind: "photo", ...grouped } };
+    return {
+      kind: "file",
+      ...base,
+      ...own,
+      file: { id: photo.file_id, kind: "photo", ...grouped },
+    };
   if (m.document)
     return {
       kind: "file",
       ...base,
+      ...own,
       file: { id: m.document.file_id, kind: "document", ...grouped },
     };
-  // Голос, видео и прочее бот не читает: пустой текст, и движок повторит, чего он ждёт.
-  if (m.voice || m.video_note || m.video || m.audio) return { kind: "text", ...base, text: "" };
+  for (const kind of ["voice", "video_note", "video", "audio"] as const) {
+    const id = m[kind]?.file_id;
+    if (id) return { kind: "file", ...base, ...own, file: { id, kind, ...grouped } };
+    // Файл без номера переслать нельзя: пустой текст, и движок повторит, чего он ждёт.
+    if (m[kind]) return { kind: "text", ...base, ...own, text: "" };
+  }
   return null;
 }

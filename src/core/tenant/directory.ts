@@ -116,6 +116,7 @@ export function settingsFromJson(json: unknown): TenantSettings {
       commands_v: str(tg.commands_v),
     },
     builder: parseBuilder(obj(s.builder)),
+    builder_test: parseBuilderTest(obj(s.builder_test)),
     builder_on: s.builder_on === true,
     builder_only: s.builder_only === true,
     zernio: {
@@ -443,6 +444,15 @@ function billingFromJson(json: unknown): BillingSettings | undefined {
 function parseBuilder(v: Record<string, unknown>): { live_version: number } | undefined {
   const n = v.live_version;
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? { live_version: n } : undefined;
+}
+
+function parseBuilderTest(
+  v: Record<string, unknown>,
+): { token: string; until: string } | undefined {
+  const { token, until } = v;
+  return typeof token === "string" && token && typeof until === "string"
+    ? { token, until }
+    : undefined;
 }
 
 /**

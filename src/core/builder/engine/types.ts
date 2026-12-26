@@ -1,10 +1,11 @@
-import type { Lang } from "@/core/builder/spec";
+import type { Lang, Media } from "@/core/builder/spec";
+import type { Mark } from "@/core/builder/spec/markup";
 import type { OwnerTexts } from "./owner-texts";
 
 /** Файл от клиента: идентификатор канала, по нему файл можно переслать. */
 export interface InFile {
   id: string;
-  kind: "photo" | "document";
+  kind: "photo" | "document" | "voice" | "audio" | "video" | "video_note";
   /** Файл пришёл в составе альбома. */
   grouped?: boolean;
 }
@@ -22,18 +23,28 @@ export type Inbound =
       languageCode?: string;
       userName?: string;
     }
-  | { kind: "text"; chatId: string; text: string; languageCode?: string; userName?: string }
-  | { kind: "callback"; chatId: string; data: string; languageCode?: string; userName?: string }
+  /** Пустой text — голос, видео и прочее, чего бот не читает. */
+  | ({ kind: "text"; text: string; messageId?: number } & Who)
+  /** Нажата кнопка. message — под каким сообщением: его бот может поправить на месте. */
+  | ({ kind: "callback"; data: string; message?: { id: number; media: boolean } } & Who)
   /** Клиент поделился контактом; own — это его собственный номер (подтвердил Telegram). */
   | ({ kind: "contact"; phone: string; own: boolean } & Who)
   | ({ kind: "location"; lat: number; lng: number } & Who)
   /** Ответ приложения внутри чата: строка, которую страница передала через sendData. */
   | ({ kind: "web_app"; data: string } & Who)
-  | ({ kind: "file"; file: InFile } & Who)
+  | ({ kind: "file"; file: InFile; messageId?: number } & Who)
   /** Ответ в родном опросе; options пуст, если клиент отозвал голос. */
   | ({ kind: "poll"; pollId: string; options: number[] } & Who)
   /** Продавец нажал «Не пришли» под переводом. */
   | ({ kind: "transfer_missing"; invoiceId: string } & Who)
+  /** Продавец ответил клиенту сам: дальше клиент пишет ему, а не боту. */
+  | ({ kind: "seller_reply" } & Who)
+  /** Продавец отменил запись клиента. */
+  | ({ kind: "booking_cancel"; booking: string } & Who)
+  /** Нажата кнопка рассылки, которая ведёт в шаг бота. Шаг берётся из самой рассылки. */
+  | ({ kind: "jump"; step: string } & Who)
+  /** Продавец вернул клиента боту. */
+  | ({ kind: "release" } & Who)
   /** Сработала отложенная задача: запустить шаг для пользователя. */
   | {
       kind: "timer";
@@ -75,10 +86,21 @@ export interface Job {
 
 export interface OutButton {
   text: string;
-  /** Либо data для нажатия, либо ссылка. */
+  /** Что-то одно: data для нажатия, ссылка, страница внутри Telegram или текст в буфер. */
   data?: string;
   url?: string;
+  app?: string;
+  copy?: string;
+  /** В одном ряду с прошлой кнопкой (spec/buttons.ts). */
+  join?: boolean;
+  /** Номер эмодзи Premium перед подписью. */
+  icon?: string;
   style?: "primary" | "success" | "danger";
+}
+
+export interface OutMenu {
+  rows: string[][];
+  hint?: string;
 }
 
 export interface OutMessage {
@@ -88,13 +110,36 @@ export interface OutMessage {
   /** Сколько кнопок в ряд, по умолчанию одна. */
   columns?: number;
   /** url — адрес или идентификатор файла канала. */
-  media?: { kind: "photo" | "video" | "document"; url: string };
-  album?: Array<{ kind: "photo" | "video"; url: string }>;
-  /** Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url). */
-  request?: { kind: "contact" | "location" | "web_app"; text: string; url?: string };
+  media?: { kind: Media["kind"]; url: string; name?: string };
+  album?: Array<{ kind: "photo" | "video"; url: string; text?: string; marks?: Mark[] }>;
+  /** Оформление слов в text. */
+  marks?: Mark[];
+  /** Точка на карте; text при этом пуст. */
+  place?: { lat: number; lng: number; title?: string; address?: string };
+  /** Карточка контакта; text при этом пуст. */
+  contact?: { phone: string; name: string };
+  /** Секунд «печатает…» до отправки. */
+  typing?: number;
+  pin?: boolean;
+  /** Удалить в этот момент, ISO UTC. */
+  deleteAt?: string;
+  /**
+   * Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url).
+   * more — обычные кнопки рядом: «Назад», «Пропустить», они приходят текстом.
+   */
+  request?: {
+    kind: "contact" | "location" | "web_app";
+    text: string;
+    url?: string;
+    more?: string[];
+  };
   /** Таблица моноширинным шрифтом после text; after — строка под ней. */
   mono?: string;
   after?: string;
+  /** Поправить это сообщение вместо отправки нового. */
+  edit?: { id: number };
+  /** Постоянное меню под полем ввода: подписи по рядам. */
+  menu?: OutMenu;
   /** Убрать кнопку под полем ввода. */
   removeKeyboard?: boolean;
   /** Опрос; text — вопрос. step нужен, чтобы ответ нашёл свой шаг. */
@@ -106,8 +151,14 @@ export interface OwnerNote {
   text: string;
   buttons?: OutButton[];
   media?: { kind: "photo" | "document"; url: string };
+  /** Несколько фото клиента. */
+  photos?: string[];
   /** О чём записка: money и trouble приходят сразу, chat ждёт конца тихих часов продавца. */
   about?: "money" | "chat" | "trouble";
+  /** Чат клиента, о котором записка: ответ продавца на неё уходит туда. */
+  chat?: string;
+  /** Номер сообщения клиента, которое нужно показать продавцу как есть: голос, видео, фото с подписью. */
+  forward?: number;
 }
 
 export type Value = string | number | boolean | null;
@@ -168,16 +219,21 @@ export interface BotStore {
   nextSeq(name: string): Promise<number>;
   /** Вернуть взятую, но не выполненную задачу; новую с тем же ключом не затирает. */
   restoreJob(job: Job): Promise<void>;
-  /** Задачи со сроком не позже now, по возрастанию at и ключа. */
-  dueJobs(now: string, limit: number): Promise<Job[]>;
+  /**
+   * Задачи со сроком не позже now, по возрастанию at и ключа. Без prefix — задачи клиентов,
+   * с ним — только задачи пробы (test-chat.server.ts).
+   */
+  dueJobs(now: string, limit: number, prefix?: string): Promise<Job[]>;
   /** Атомарно забирает задачу на выполнение. false — её уже забрал другой исполнитель или отменили. */
   takeJob(key: string, at: string): Promise<boolean>;
 }
 
 /** Куда отправлять сообщения. Реализация отвечает за тайм-ауты и не повторяет отправку вслепую. */
 export interface Outbox {
-  /** Для опроса возвращает его номер в канале: по нему придёт ответ. */
-  send(msg: OutMessage): Promise<{ pollId?: string } | void>;
+  /** Для опроса возвращает его номер в канале (по нему придёт ответ), для остального — номера сообщений. */
+  send(msg: OutMessage): Promise<{ pollId?: string; ids?: number[] } | void>;
+  /** Удалить отправленные сообщения. Уже удалённые и слишком старые — не ошибка. */
+  erase?(chatId: string, ids: number[]): Promise<void>;
   notifyOwner(note: OwnerNote): Promise<void>;
   /**
    * Одноразовая ссылка-приглашение в закрытый канал или группу (createChatInviteLink,
@@ -225,6 +281,8 @@ export interface Effects {
   invites: Invite[];
   invoices: Invoice[];
   kicks: Array<{ channel: string; userId: string; failNote: string }>;
+  /** Ключи клиента, которые освободятся: время отменённой записи. */
+  free: string[];
 }
 
 export interface BlockContext {
@@ -243,6 +301,8 @@ export interface BlockContext {
   effects: Effects;
   params: Record<string, unknown>;
   t: (text: Partial<Record<Lang, string>>) => string;
+  /** Подстановка для таблиц: ответы кнопкой словами, на основном языке бота. */
+  stored: (template: string) => string;
   /** Адрес приложений этого бота внутри чата (без «/» в конце); null — приложений нет. */
   appBase: string | null;
   /** Ссылка на бота https://t.me/<имя>; null — имя бота неизвестно. */

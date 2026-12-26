@@ -76,7 +76,7 @@ export interface Draft {
   work: Work | null;
   built: Built | null;
   results: ScenarioResult[];
-  undo: Array<Built & { instruction: string }>;
+  undo: Array<Built & { instruction: string; /** Когда начали править руками. */ at?: string }>;
   /** Почему последняя работа не удалась; готовый бот при этом прежний. */
   error: "refused" | "not_fixed" | "too_long" | null;
 }
@@ -133,11 +133,16 @@ export function startEdit(d: Draft, instruction: string): Draft {
 
 /** Отменить последнюю правку: прежнее описание вместе с его разговорами. */
 export async function undoEdit(d: Draft): Promise<Draft> {
-  const last = d.undo.at(-1);
-  if (d.phase !== "ready" || !last) return d;
-  const { instruction: _, ...built } = last;
+  // Правку уже вернули руками на экране: такая отмена ничего бы не изменила, берём предыдущую.
+  const now = JSON.stringify(d.built?.spec);
+  const past = [...d.undo];
+  while (past.length && JSON.stringify(past.at(-1)!.spec) === now) past.pop();
+  const last = past.pop();
+  if (d.phase !== "ready") return d;
+  if (!last) return d.undo.length ? { ...d, undo: past } : d;
+  const { instruction: _, at: _at, ...built } = last;
   const { results } = await runChecks(built.spec, built.scenarios, d.now);
-  return { ...d, built, results, undo: d.undo.slice(0, -1), error: null };
+  return { ...d, built, results, undo: past, error: null };
 }
 
 /** Бросить текущую работу: правка исчезает, готовый бот остаётся, без него черновика нет. */
@@ -157,7 +162,9 @@ const json = (v: unknown) => JSON.stringify(v);
 export function nextRequest(d: Draft): ModelRequest | null {
   const w = d.work;
   if (d.phase !== "working" || !w) return null;
-  const spec = w.candidate ?? d.built?.spec;
+  const known = w.candidate ?? d.built?.spec;
+  // Места шагов на карте модели ни к чему.
+  const { map: _, ...spec } = (known ?? {}) as Partial<BotSpec>;
   const scenarios = w.scenarios ?? d.built?.scenarios ?? [];
   const wish = w.instruction ? `\n\nПросьба владельца: ${w.instruction}` : "";
   const bot = `\n\nОписание бота:\n${json(spec)}\n\nПроверочные разговоры:\n${json(scenarios)}`;

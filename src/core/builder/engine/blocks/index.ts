@@ -1,6 +1,6 @@
 import type { Block } from "../types";
 import { accessInvite, accessRevoke } from "./access";
-import { bookingSlots } from "./booking";
+import { bookingMine, bookingSlots } from "./booking";
 import { payInvoice, payTransfer } from "./pay";
 import { quizRun } from "./quiz";
 import { shopCart } from "./shop";
@@ -12,6 +12,7 @@ import { ticketIssue } from "./ticket";
 /** Блоки, которые есть у каждого бота. */
 export const builtinBlocks: Record<string, Block> = {
   "booking.slots": bookingSlots,
+  "booking.mine": bookingMine,
   "shop.cart": shopCart,
   "quiz.run": quizRun,
   "access.invite": accessInvite,

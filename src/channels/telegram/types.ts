@@ -31,7 +31,12 @@ export type TelegramMessage = {
   /** Часть альбома: у всех сообщений одного альбома одинаковый. */
   media_group_id?: string;
   /** Ответ свайпом: на какое сообщение (нужен текст уведомления с меткой покупателя). */
-  reply_to_message?: { message_id?: number; text?: string; caption?: string };
+  reply_to_message?: {
+    message_id?: number;
+    text?: string;
+    caption?: string;
+    from?: { is_bot?: boolean };
+  };
   /** Оплата Telegram Stars прошла (счёт sendInvoice, валюта XTR). */
   successful_payment?: {
     currency: string;
@@ -56,6 +61,10 @@ export type TelegramCallbackQuery = {
   message?: {
     chat?: { id: number };
     message_id?: number;
+    /** Что в самом сообщении: от этого зависит, как его можно поправить на месте. */
+    photo?: unknown[];
+    video?: unknown;
+    document?: unknown;
     reply_markup?: InlineKeyboard;
     /** Сообщение, на которое бот ответил этим (урок из бота: исходная ссылка продавца). */
     reply_to_message?: {

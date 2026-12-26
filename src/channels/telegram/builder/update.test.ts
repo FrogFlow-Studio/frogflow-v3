@@ -61,3 +61,47 @@ describe("свой бот в группе", () => {
     expect(parseBuilderUpdate(group("/start", true))).toBeNull();
   });
 });
+
+describe("нажатие кнопки", () => {
+  const press = (message: object) =>
+    ({
+      update_id: 3,
+      callback_query: {
+        id: "q",
+        from: { id: 222, is_bot: false, first_name: "Дана" },
+        data: "g:price",
+        message: { message_id: 7, date: 0, chat: { id: 222, type: "private" }, ...message },
+      },
+    }) as unknown as TelegramUpdate;
+
+  it("движок узнаёт, под каким сообщением нажали и есть ли в нём фото", () => {
+    expect(parseBuilderUpdate(press({ text: "x" }))).toMatchObject({
+      inbound: { kind: "callback", data: "g:price", message: { id: 7, media: false } },
+    });
+    expect(parseBuilderUpdate(press({ photo: [{ file_id: "a" }] }))).toMatchObject({
+      inbound: { message: { id: 7, media: true } },
+    });
+  });
+});
+
+describe("файлы от клиента", () => {
+  const sent = (more: object) =>
+    parseBuilderUpdate({
+      ...msg(""),
+      message: { ...msg("").message, text: undefined, ...more },
+    } as unknown as TelegramUpdate);
+
+  it("голос, кружок, видео и звук приходят файлом со своим видом", () => {
+    for (const kind of ["voice", "video_note", "video", "audio"])
+      expect(sent({ [kind]: { file_id: "f1" } })).toMatchObject({
+        inbound: { kind: "file", file: { id: "f1", kind } },
+      });
+  });
+
+  it("ответы со страницы анкеты доходят до движка строкой", () => {
+    const data = JSON.stringify({ answers: { name: "Асель" } });
+    expect(sent({ web_app_data: { data, button_text: "Открыть" } })).toMatchObject({
+      inbound: { kind: "web_app", data },
+    });
+  });
+});

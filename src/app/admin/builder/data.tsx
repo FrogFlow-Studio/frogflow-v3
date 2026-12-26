@@ -1,11 +1,26 @@
 import { useEffect, useState } from "react";
-import { builderRowsFn, builderTablesFn, confirmTransferFn } from "@/app/admin/builder.functions";
+import {
+  builderRowsFn,
+  builderTablesFn,
+  cancelBookingFn,
+  confirmTransferFn,
+} from "@/app/admin/builder.functions";
 import { filledByBot } from "@/core/builder/build/edit";
 import { addColumn, addRow, removeRow, setCell } from "@/core/builder/build/screen";
-import type { BotSpec, FieldType } from "@/core/builder/spec";
+import {
+  addTable,
+  removeColumn,
+  removeTable,
+  renameColumn,
+  renameTable,
+  tableUsers,
+  type ColumnType,
+} from "@/core/builder/build/settings";
+import type { BotSpec, FieldType, Lang } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, useAction } from "@/app/ui";
-import { columnTitle, pickText, tableTitle } from "./labels";
+import { LangTabs } from "./fields";
+import { cellText, columnTitle, pickText, stepTitle, tableTitle } from "./labels";
 import type { Screen } from "./shared";
 
 const TYPES: Array<Exclude<FieldType, "ref">> = [
@@ -98,6 +113,198 @@ function NewColumn({
   );
 }
 
+/** Названия таблицы и столбцов, лишний столбец, сама таблица. */
+function TableSetup({
+  s,
+  spec,
+  table,
+  onChange,
+}: {
+  s: Screen;
+  spec: BotSpec;
+  table: string;
+  onChange: (next: BotSpec | null, problem?: string) => void;
+}) {
+  const main = spec.bot.defaultLanguage;
+  const [picked, setPicked] = useState<Lang>(main);
+  const lang = spec.bot.languages.includes(picked) ? picked : main;
+  const t = spec.tables[table]!;
+  const byBot = filledByBot(spec).has(table);
+  const fields = Object.entries(t.fields);
+  const user = tableUsers(spec, table)[0];
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-xs text-muted">{s.t("builder.tableSetup")}</summary>
+      <div className="mt-2 max-w-md space-y-2">
+        <LangTabs spec={spec} lang={lang} setLang={setPicked} />
+        <label className="block">
+          <span className="label">{s.t("builder.tableName")}</span>
+          <Name
+            value={t.label[lang] ?? ""}
+            onCommit={(v) => onChange(renameTable(spec, table, lang, v))}
+          />
+        </label>
+        {fields.map(([k, f]) => (
+          <div key={k} className="flex gap-2">
+            <Name
+              label={s.t("builder.columnName")}
+              value={f.label[lang] ?? ""}
+              onCommit={(v) => onChange(renameColumn(spec, table, k, lang, v))}
+            />
+            {byBot || fields.length < 2 ? null : (
+              <button
+                type="button"
+                className="btn-ghost shrink-0 text-xs"
+                aria-label={s.t("builder.removeColumn")}
+                onClick={() =>
+                  onChange(
+                    removeColumn(spec, table, k),
+                    s.t("builder.columnBusy", { field: pickText(f.label, s.locale, main) || k }),
+                  )
+                }
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn-ghost text-xs text-danger"
+          onClick={() => {
+            if (!user && !window.confirm(s.t("builder.removeTableConfirm"))) return;
+            onChange(
+              removeTable(spec, table),
+              user
+                ? s.t("builder.tableBusy", { step: stepTitle(s.t, spec, user, s.locale) })
+                : undefined,
+            );
+          }}
+        >
+          {s.t("builder.removeTable")}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+/** Название: записывается, когда владелец уходит из поля; пустым не станет. */
+function Name({
+  value,
+  label,
+  onCommit,
+}: {
+  value: string;
+  label?: string;
+  onCommit: (v: string) => void;
+}) {
+  return (
+    <input
+      key={value}
+      className="input"
+      aria-label={label}
+      defaultValue={value}
+      onBlur={(e) => {
+        const v = e.target.value.trim();
+        if (!v) e.target.value = value;
+        else if (v !== value) onCommit(v);
+      }}
+    />
+  );
+}
+
+const EMPTY_COLUMNS: Array<{ label: string; type: ColumnType }> = [
+  { label: "", type: "text" },
+  { label: "", type: "text" },
+];
+
+/** Своя таблица с нуля: название и столбцы. Дальше её показывает и предлагает на выбор шаг. */
+function NewTable({
+  s,
+  spec,
+  onChange,
+}: {
+  s: Screen;
+  spec: BotSpec;
+  onChange: (next: BotSpec | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [cols, setCols] = useState(EMPTY_COLUMNS);
+  const set = (i: number, part: Partial<(typeof cols)[number]>) =>
+    setCols((xs) => xs.map((x, n) => (n === i ? { ...x, ...part } : x)));
+  const close = () => {
+    setOpen(false);
+    setName("");
+    setCols(EMPTY_COLUMNS);
+  };
+  if (!open)
+    return (
+      <button type="button" className="btn-secondary" onClick={() => setOpen(true)}>
+        {s.t("builder.newTable")}
+      </button>
+    );
+  return (
+    <Card title={s.t("builder.newTable")}>
+      <div className="max-w-xl space-y-3">
+        <label className="block">
+          <span className="label">{s.t("builder.tableName")}</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="space-y-2">
+          {cols.map((c, i) => (
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,10rem)] gap-2">
+              <input
+                className="input"
+                value={c.label}
+                aria-label={s.t("builder.columnName")}
+                placeholder={s.t("builder.columnName")}
+                onChange={(e) => set(i, { label: e.target.value })}
+              />
+              <select
+                className="input"
+                aria-label={s.t("builder.columnType")}
+                value={c.type}
+                onChange={(e) => set(i, { type: e.target.value as ColumnType })}
+              >
+                {TYPES.map((x) => (
+                  <option key={x} value={x}>
+                    {s.t(`builder.type.${x}` as AdminKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            onClick={() => setCols((xs) => [...xs, { label: "", type: "text" }])}
+          >
+            {s.t("builder.addColumn")}
+          </button>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={!name.trim() || !cols.some((c) => c.label.trim())}
+            onClick={() => {
+              const made = addTable(spec, name, cols);
+              onChange(made?.spec ?? null);
+              if (made) close();
+            }}
+          >
+            {s.t("builder.createTable")}
+          </button>
+          <button type="button" className="btn-ghost" onClick={close}>
+            {s.t("common.cancel")}
+          </button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /** Таблица, которую ведёт владелец: строки лежат в описании и правятся тут же. */
 function OwnerTable({
   s,
@@ -179,6 +386,7 @@ function OwnerTable({
       <div className="mt-3">
         <NewColumn s={s} spec={spec} table={table} onChange={onChange} />
       </div>
+      <TableSetup s={s} spec={spec} table={table} onChange={onChange} />
     </Card>
   );
 }
@@ -209,15 +417,7 @@ function Cell({
 }
 
 /** Что записал работающий бот: заявки, записи, гости, оплаты. */
-function BotTables({
-  s,
-  spec,
-  onChange,
-}: {
-  s: Screen;
-  spec: BotSpec;
-  onChange: (next: BotSpec | null) => void;
-}) {
+function BotTables({ s }: { s: Screen }) {
   const [tables, setTables] = useState<Tables | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [rows, setRows] = useState<Rows>([]);
@@ -238,6 +438,11 @@ function BotTables({
     setNote(r.text);
     if (open) await page.run(open);
   });
+  const cancel = useAction(async (booking: string) => {
+    const r = await cancelBookingFn({ data: { booking } });
+    setNote(r.text);
+    if (open) await page.run(open);
+  });
   useEffect(() => {
     void load.run().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,7 +455,7 @@ function BotTables({
   return (
     <Card title={s.t("builder.botTables")}>
       <p className="mb-3 text-sm text-muted">{s.t("builder.botTablesHint")}</p>
-      <ErrorBox error={load.error ?? page.error ?? answer.error} />
+      <ErrorBox error={load.error ?? page.error ?? answer.error ?? cancel.error} />
       {tables && !tables.length && <Empty>{s.t("builder.notLiveTables")}</Empty>}
       {tables && tables.length > 0 && (
         <>
@@ -276,7 +481,6 @@ function BotTables({
                 >
                   {s.t("builder.download")}
                 </a>
-                <NewColumn s={s} spec={spec} table={current.key} onChange={onChange} />
               </div>
               {note && <p className="mb-2 text-sm">{note}</p>}
               <div className="-mx-4 overflow-x-auto">
@@ -300,10 +504,23 @@ function BotTables({
                         </td>
                         {current.columns.map((c) => (
                           <td key={c.key} className="px-2 py-1">
-                            {r.cells[c.key]}
+                            {cellText(s.t, c.key, c.label, r.cells[c.key] ?? "")}
                           </td>
                         ))}
                         <td className="px-2 py-1 pr-4 text-right">
+                          {r.booking ? (
+                            <button
+                              type="button"
+                              className="btn-secondary h-7 px-2 text-xs"
+                              disabled={cancel.busy}
+                              onClick={() => {
+                                if (window.confirm(s.t("builder.cancelBookingConfirm")))
+                                  void cancel.run(r.booking!).catch(() => {});
+                              }}
+                            >
+                              {s.t("builder.cancelBooking")}
+                            </button>
+                          ) : null}
                           {r.waiting && (
                             <span className="flex items-center justify-end gap-1">
                               <Badge tone="warn">{s.t("builder.waits")}</Badge>
@@ -361,20 +578,41 @@ export function DataTab({
 }) {
   const byBot = filledByBot(spec);
   const own = Object.keys(spec.tables).filter((k) => !byBot.has(k));
+  const filled = Object.keys(spec.tables).filter((k) => byBot.has(k));
   return (
     <div className="space-y-4">
-      {own.length > 0 && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold">{s.t("builder.ownerTables")}</h2>
-            <p className="text-sm text-muted">{s.t("builder.ownerTablesHint")}</p>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">{s.t("builder.ownerTables")}</h2>
+          <p className="text-sm text-muted">{s.t("builder.ownerTablesHint")}</p>
+        </div>
+        {own.map((k) => (
+          <OwnerTable key={k} s={s} spec={spec} table={k} onChange={onChange} />
+        ))}
+        <NewTable s={s} spec={spec} onChange={onChange} />
+      </section>
+      {filled.length ? (
+        <Card title={s.t("builder.filledTables")}>
+          <p className="text-sm text-muted">{s.t("builder.filledTablesHint")}</p>
+          <div className="mt-3 divide-y divide-line">
+            {filled.map((k) => (
+              <div key={k} className="py-3">
+                <div className="text-sm font-medium">
+                  {tableTitle(s.t, k, spec.tables[k]!.label, s.locale)}
+                </div>
+                <div className="mb-1 text-sm text-muted">
+                  {Object.entries(spec.tables[k]!.fields)
+                    .map(([f, x]) => columnTitle(s.t, f, x.label, s.locale))
+                    .join(", ")}
+                </div>
+                <NewColumn s={s} spec={spec} table={k} onChange={onChange} />
+                <TableSetup s={s} spec={spec} table={k} onChange={onChange} />
+              </div>
+            ))}
           </div>
-          {own.map((k) => (
-            <OwnerTable key={k} s={s} spec={spec} table={k} onChange={onChange} />
-          ))}
-        </section>
-      )}
-      <BotTables s={s} spec={spec} onChange={(n) => onChange(n)} />
+        </Card>
+      ) : null}
+      <BotTables s={s} />
     </div>
   );
 }

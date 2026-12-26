@@ -1,4 +1,6 @@
-import type { Block, BlockContext, Inbound, Row } from "../types";
+import type { Block, BlockContext, Conversation, Effects, Inbound, Row } from "../types";
+import { jobsAbout } from "../snapshot";
+import { render } from "../template";
 
 /**
  * Блок «booking.slots»: выбор дня и времени, бронь слота без двойной записи.
@@ -159,14 +161,7 @@ function duration(ctx: SlotContext, p: Params): number {
 }
 
 function resourceName(ctx: SlotContext, p: Params): string {
-  return p.resource.replace(
-    /\{([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?\}/g,
-    (_m, v: string, f?: string) => {
-      const val = ctx.conv.vars[v];
-      if (val && typeof val === "object") return String((f && (val as Row)[f]) ?? "");
-      return val === undefined || val === null ? "" : String(val);
-    },
-  );
+  return render(p.resource, ctx.conv.vars);
 }
 
 /** Ключи сетки, которые займёт бронь с началом start (минуты) и длительностью d. */
@@ -287,6 +282,11 @@ async function book(
 
   const owner = ctx.conv.chatId;
   const keys = keysFor(res, date, start, d, p.stepMinutes);
+  // «Занято мной» бывает и при повторе события, поэтому свою прежнюю запись узнаём по списку.
+  if (myBookings(ctx.conv, ctx.now).some((b) => b.keys.some((k) => keys.includes(k))))
+    return p.calendar
+      ? showDays(ctx, p, ctx.t(TEXT.taken))
+      : showTimes(ctx, p, date, ctx.t(TEXT.taken));
   const got: string[] = [];
   for (const k of keys) {
     const r = await ctx.store.claim(k, owner);
@@ -305,7 +305,10 @@ async function book(
       ? String((service as Row).name ?? "")
       : String(service ?? "");
   const startsAt = toUtc(date, start, p.offsetMinutes).toISOString();
+  const id = `b${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
+  const user = ctx.conv.vars.user;
   const booking: Row = {
+    id,
     date,
     time: fmtTime(start),
     starts_at: startsAt,
@@ -318,8 +321,23 @@ async function book(
   ctx.conv.vars[p.saveAs] = booking;
   ctx.effects.rows.push({
     table: p.table,
-    row: { ...booking, chat_id: ctx.conv.chatId, key: keys[0]! },
+    row: {
+      ...booking,
+      chat_id: ctx.conv.chatId,
+      key: keys[0]!,
+      client: user && typeof user === "object" ? (user.name ?? null) : null,
+    },
   });
+  remember(ctx.conv, [
+    ...myBookings(ctx.conv, ctx.now),
+    {
+      id,
+      table: p.table,
+      at: startsAt,
+      keys,
+      what: [`${fmtDate(date)}, ${fmtTime(start)}`, serviceName].filter(Boolean).join(", "),
+    },
+  ]);
   return "next";
 }
 
@@ -379,6 +397,137 @@ export const bookingSlots: Block = {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(payload[1])) return "wait";
       return book(ctx, p, payload[1], minutes);
     }
+    return "wait";
+  },
+};
+
+/** Будущие записи клиента. Переживают /start: иначе отменить было бы нечего. */
+export const BOOKED = "_booked";
+interface Mine {
+  id: string;
+  table: string;
+  at: string;
+  keys: string[];
+  /** «05.11, 12:00, Стрижка». */
+  what: string;
+}
+
+function myBookings(conv: Conversation, now: Date): Mine[] {
+  const raw = conv.vars[BOOKED];
+  if (typeof raw !== "string") return [];
+  return (JSON.parse(raw) as Mine[]).filter((b) => Date.parse(b.at) > now.getTime());
+}
+
+function remember(conv: Conversation, list: Mine[]) {
+  if (list.length) conv.vars[BOOKED] = JSON.stringify(list);
+  else delete conv.vars[BOOKED];
+}
+
+/**
+ * Отменяет запись клиента: строка получает статус, напоминания снимаются, время освобождается
+ * после сохранения разговора. null — такой будущей записи у клиента нет (отменена или прошла).
+ */
+export function cancelBooking(
+  conv: Conversation,
+  fx: Effects,
+  id: string,
+  by: "client" | "seller",
+  now: Date,
+): string | null {
+  const all = myBookings(conv, now);
+  const found = all.find((b) => b.id === id);
+  if (!found) return null;
+  remember(
+    conv,
+    all.filter((b) => b !== found),
+  );
+  fx.updates.push({ table: found.table, id, set: { status: "cancelled", cancelled_by: by } });
+  for (const key of jobsAbout(conv, id)) fx.jobs.push({ op: "cancel", key });
+  fx.free.push(...found.keys);
+  return found.what;
+}
+
+const MINE = {
+  list: {
+    ru: "Ваши записи. Нажмите на ту, которую хотите отменить.",
+    kk: "Сіздің жазылуларыңыз. Бас тартқыңыз келетінін басыңыз.",
+    uz: "Sizning yozuvlaringiz. Bekor qilmoqchi bo'lganingizni bosing.",
+    en: "Your bookings. Press the one you want to cancel.",
+    ky: "Сиздин жазылууларыңыз. Жокко чыгаргыңыз келгенин басыңыз.",
+  },
+  none: {
+    ru: "Предстоящих записей нет.",
+    kk: "Алдағы жазылулар жоқ.",
+    uz: "Kelgusi yozuvlar yo'q.",
+    en: "You have no upcoming bookings.",
+    ky: "Алдыдагы жазылуулар жок.",
+  },
+  sure: {
+    ru: "Отменить запись",
+    kk: "Жазылудан бас тарту керек пе",
+    uz: "Yozuv bekor qilinsinmi",
+    en: "Cancel this booking",
+    ky: "Жазылууну жокко чыгарабызбы",
+  },
+  yes: {
+    ru: "Да, отменить",
+    kk: "Иә, бас тарту",
+    uz: "Ha, bekor qilish",
+    en: "Yes, cancel",
+    ky: "Ооба, жокко чыгаруу",
+  },
+  keep: { ru: "Назад", kk: "Артқа", uz: "Orqaga", en: "Back", ky: "Артка" },
+  gone: {
+    ru: "Запись отменена",
+    kk: "Жазылу тоқтатылды",
+    uz: "Yozuv bekor qilindi",
+    en: "The booking is cancelled",
+    ky: "Жазылуу жокко чыгарылды",
+  },
+};
+
+/** Блок «booking.mine»: предстоящие записи клиента и их отмена. Параметров нет. */
+export const bookingMine: Block = {
+  async run(ctx: BlockContext, input?: Inbound) {
+    const say = (text: string, buttons?: Array<{ text: string; data: string }>) =>
+      ctx.effects.messages.push({
+        chatId: ctx.conv.chatId,
+        text,
+        ...(buttons ? { buttons } : {}),
+      });
+    const mine = myBookings(ctx.conv, ctx.now);
+    const back = { text: ctx.t(MINE.keep), data: ctx.callback("keep") };
+    const [act, id = ""] = input?.kind === "callback" ? input.data.split(":").slice(2) : [];
+    if (act === "keep") return "next";
+    const one = mine.find((b) => b.id === id);
+    if (act === "x" && one) {
+      say(`${ctx.t(MINE.sure)}: ${one.what}?`, [
+        { text: ctx.t(MINE.yes), data: ctx.callback(`y:${id}`) },
+        back,
+      ]);
+      return "wait";
+    }
+    if (act === "y" && one) {
+      cancelBooking(ctx.conv, ctx.effects, id, "client", ctx.now);
+      say(`${ctx.t(MINE.gone)}: ${one.what}.`);
+      const user = ctx.conv.vars.user;
+      const name = user && typeof user === "object" ? user.name : null;
+      ctx.effects.ownerNotes.push({
+        text: ctx.owner.bookingCancelled(
+          one.what,
+          name ? `${name} (${ctx.conv.chatId})` : ctx.conv.chatId,
+        ),
+      });
+      return "next";
+    }
+    if (!mine.length) {
+      say(ctx.t(MINE.none));
+      return "next";
+    }
+    say(ctx.t(MINE.list), [
+      ...mine.map((b) => ({ text: b.what, data: ctx.callback(`x:${b.id}`) })),
+      back,
+    ]);
     return "wait";
   },
 };

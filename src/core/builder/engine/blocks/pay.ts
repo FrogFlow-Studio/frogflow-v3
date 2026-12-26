@@ -2,6 +2,7 @@ import type { Lang } from "@/core/builder/spec";
 import { SYSTEM } from "../i18n";
 import { money } from "../money";
 import type { Block, BlockContext, Inbound, OutButton, Vars } from "../types";
+import { snapshot } from "../snapshot";
 import { render } from "../template";
 
 /** Таблица счетов бота: пишут блоки оплаты, читает сверка. */
@@ -20,6 +21,9 @@ export const INVOICES = "invoices";
  *   currency     "XTR" (Telegram Stars), "KZT", ...; по умолчанию "KZT"
  *   provider     "stars" или имя эквайера; для XTR всегда "stars"
  *   saveAs       переменная счёта, по умолчанию "invoice"
+ *   onPaid       шаг после оплаты этого счёта; без него payments.onPaid
+ *
+ * Счёт хранит и сам заказ (vars): к моменту оплаты клиент мог начать заново.
  */
 
 type Text = Partial<Record<Lang, string>>;
@@ -39,6 +43,28 @@ function invoiceParams(ctx: BlockContext) {
   const title = (isText(p.title) ? ctx.t(p.title) : product).slice(0, 32);
   const saveAs = typeof p.saveAs === "string" && p.saveAs ? p.saveAs : "invoice";
   return { product, currency, amount, title, saveAs };
+}
+
+/** Что счёт помнит до оплаты: переменные заказа и куда идти потом. */
+const order = (ctx: BlockContext) => ({
+  vars: snapshot(ctx.conv.vars),
+  ...(typeof ctx.params.onPaid === "string" ? { on_paid: ctx.params.onPaid } : {}),
+  ...paysOrder(ctx),
+});
+
+/** Счёт за заказ из каталога: сумма или название берутся из него, а не просто заказ был раньше. */
+function paysOrder(ctx: BlockContext): { order_id?: string } {
+  const used = JSON.stringify([ctx.params.amount, ctx.params.title]);
+  for (const [name, v] of Object.entries(ctx.conv.vars))
+    if (
+      typeof v === "object" &&
+      v !== null &&
+      typeof v.id === "string" &&
+      typeof v.items === "string" &&
+      used.includes(`{${name}.`)
+    )
+      return { order_id: v.id };
+  return {};
 }
 
 export const payInvoice: Block = {
@@ -61,11 +87,20 @@ export const payInvoice: Block = {
       currency,
       provider,
     });
+    ctx.conv.vars[saveAs] = { id, amount, currency, product };
     ctx.effects.rows.push({
       table: INVOICES,
-      row: { id, chat_id: ctx.conv.chatId, product, amount, currency, provider, status: "open" },
+      row: {
+        id,
+        chat_id: ctx.conv.chatId,
+        product,
+        amount,
+        currency,
+        provider,
+        status: "open",
+        ...order(ctx),
+      },
     });
-    ctx.conv.vars[saveAs] = { id, amount, currency, product };
     return "next";
   },
 };
@@ -101,6 +136,7 @@ export const payTransfer: Block = {
     const provider =
       typeof p.provider === "string" && /^[a-z0-9_]{1,20}$/.test(p.provider) ? p.provider : "kaspi";
     const id = String(await ctx.store.nextSeq("invoice"));
+    ctx.conv.vars[saveAs] = { id, amount, currency, product };
     ctx.effects.rows.push({
       table: INVOICES,
       row: {
@@ -113,9 +149,9 @@ export const payTransfer: Block = {
         provider,
         method: "transfer",
         status: "open",
+        ...order(ctx),
       },
     });
-    ctx.conv.vars[saveAs] = { id, amount, currency, product };
     ctx.conv.vars._transfer = id;
     // Сумму и реквизиты подставляем сами: переменных с такими именами в разговоре может не быть.
     const { amount: a0, to: t0 } = ctx.conv.vars;

@@ -1,4 +1,5 @@
-import { checkSpec } from "../check";
+import { dropOrphans } from "./notes";
+import { hardIssues } from "./issues";
 import type { BotSpec, Issue, LocalText } from "../spec";
 import { MAX_UNDO, type Built, type Draft } from "./machine";
 import { applyPatch } from "./patch";
@@ -11,18 +12,16 @@ import { walkScenarios } from "./walk";
  * не вернёт как было или не составит проверки заново.
  */
 
-/** Не мешает работать дальше: шаг, до которого пока нельзя дойти. Запуск такое не пропустит. */
-const SOFT: ReadonlySet<Issue["code"]> = new Set(["unreachable_step"]);
-
 export type ManualResult = { ok: true; draft: Draft } | { ok: false; issues: Issue[] };
 
-/** Ошибки, с которыми бота нельзя даже сохранить. */
-export const hardIssues = (spec: unknown): Issue[] => {
-  const r = checkSpec(spec);
-  return r.ok ? [] : r.issues.filter((i) => !SOFT.has(i.code));
-};
+/** Правки руками подряд отменяются вместе: экран сохраняет их сам, по нескольку раз в минуту. */
+export const MANUAL_MS = 10 * 60_000;
 
-export async function manualEdit(d: Draft, patch: unknown): Promise<ManualResult> {
+export async function manualEdit(
+  d: Draft,
+  patch: unknown,
+  at: Date = new Date(),
+): Promise<ManualResult> {
   if (d.phase !== "ready" || !d.built) return { ok: true, draft: d };
   const next = applyPatch(d.built.spec, patch);
   if (!next)
@@ -30,18 +29,23 @@ export async function manualEdit(d: Draft, patch: unknown): Promise<ManualResult
   const issues = hardIssues(next);
   if (issues.length) return { ok: false, issues };
   if (JSON.stringify(next) === JSON.stringify(d.built.spec)) return { ok: true, draft: d };
-  const spec = next as unknown as BotSpec;
+  const spec = dropOrphans(next as unknown as BotSpec);
   const scenarios = d.built.auto
     ? await walkScenarios(spec, d.now)
     : await repairAll(d.built, spec, d.now);
   const { results } = await runChecks(spec, scenarios, d.now);
+  const last = d.undo.at(-1);
+  const series =
+    last?.instruction === "" && last.at && at.getTime() - Date.parse(last.at) < MANUAL_MS;
   return {
     ok: true,
     draft: {
       ...d,
       built: { ...d.built, spec, scenarios },
       results,
-      undo: [...d.undo, { ...d.built, instruction: "" }].slice(-MAX_UNDO),
+      undo: series
+        ? d.undo
+        : [...d.undo, { ...d.built, instruction: "", at: at.toISOString() }].slice(-MAX_UNDO),
       error: null,
     },
   };
@@ -86,6 +90,12 @@ function renames(before: BotSpec, after: BotSpec): Array<[string, string]> {
     const [x, y] = [items(a), items(b)];
     // Вариант убрали или добавили: по месту их уже не сопоставить.
     if (x.length === y.length) x.forEach((o, i) => local(o.text, y[i]!.text));
+  }
+  const [m, n] = [before.menu, after.menu];
+  if (m && n) {
+    local(m.text, n.text);
+    if (m.buttons.length === n.buttons.length)
+      m.buttons.forEach((b, i) => local(b.text, n.buttons[i]!.text));
   }
   for (const [id, a] of Object.entries(before.tables)) {
     const [x, y] = [a.rows ?? [], after.tables[id]?.rows ?? []];

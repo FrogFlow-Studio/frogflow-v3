@@ -39,6 +39,11 @@ export type TenantSettings = {
    */
   builder?: { live_version: number };
   /**
+   * Проверочная ссылка конструктора (core/builder/test-chat.server.ts): кто вошёл по ней,
+   * говорит с черновиком. После until не действует.
+   */
+  builder_test?: { token: string; until: string };
+  /**
    * Раздел «Свой бот» открыт магазину. Ставится служебно или регистрацией с пунктом «Свой бот»
    * (при BUILDER_SIGNUP=1).
    */

@@ -1,3 +1,4 @@
+import { utcOffset } from "@/core/builder/engine/clock";
 import { randomUUID } from "node:crypto";
 import { subscriptionExpiresAt } from "@/app/operator/billing-payments.server";
 import { platformAiKey } from "@/core/ai/client.server";
@@ -34,6 +35,7 @@ import { previewReadonly } from "@/lib/preview";
 import { serverFailure } from "@/lib/server-failure";
 import { sellerLocale } from "@/core/catalog/low-stock";
 import { blanks, stepOrder } from "@/core/builder/build/edit";
+import { bareSpec } from "@/core/builder/build/notes";
 import { manualEdit, rebuildChecks } from "@/core/builder/build/manual";
 import { templateSpec, type TemplateId } from "@/core/builder/build/templates";
 import { walkScenarios } from "@/core/builder/build/walk";
@@ -65,12 +67,23 @@ export async function builderState(ctx: TenantContext) {
   assertBuilderOn(ctx);
   const [saved, ai] = await Promise.all([readDraft(ctx), builderAiAccess(ctx)]);
   const d = saved.draft;
+  const { testLink } = await import("./builder-comfort.server");
+  const liveVersion = ctx.tenant.settings.builder?.live_version ?? null;
+  // Схему собирают заново, а прежний бот работает: клиенты и рассылки остаются под рукой.
+  const running = !d?.built && liveVersion !== null ? await loadSpec(ctx, liveVersion) : null;
   return {
     ai,
+    /** Магазин: по нему вставка узнаёт, видны ли ей загруженные файлы. */
+    shop: ctx.tenant.id,
+    /** Открытая проверочная ссылка на черновик. */
+    test: testLink(ctx),
     busy: isBusy(saved),
-    liveVersion: ctx.tenant.settings.builder?.live_version ?? null,
+    liveVersion,
+    liveSpec: running && JSON.stringify(running),
     /** Имя подключённого бота; без него запускать негде. */
     telegram: ctx.tenant.telegramTokenEnc ? (ctx.tenant.settings.telegram?.username ?? "") : null,
+    /** Часовой пояс магазина: в нём записывают блоки, добавленные руками. */
+    utcOffset: utcOffset(ctx.timezone),
     draft: d && {
       id: d.id,
       phase: d.phase,
@@ -83,13 +96,15 @@ export async function builderState(ctx: TenantContext) {
       spec: d.built ? JSON.stringify(d.built.spec) : null,
       /** Отпечаток описания: правка руками к другому описанию не применится. */
       hash: d.built ? specHash(d.built.spec) : null,
+      /** Растёт с каждой записью: по нему экран отличает новый ответ от запоздавшего. */
+      rev: saved.rev,
       /** Что ещё мешает запуску, кроме упавших разговоров. */
       ...(d.built ? launchGaps(d.built.spec) : { blanks: { steps: [], tables: [] }, lost: [] }),
       checks: d.results.map(({ name, ok, transcript }) => ({ name, ok, transcript })),
       undo: d.undo.map((u) => u.instruction),
       /** Номер версии, если этот черновик уже опубликован без новых правок. */
       publishedVersion:
-        d.built && saved.published?.hash === specHash(d.built.spec)
+        d.built && saved.published?.hash === specHash(bareSpec(d.built.spec))
           ? saved.published.version
           : null,
     },
@@ -145,14 +160,6 @@ export async function advanceBuilder(ctx: TenantContext, ask?: AskModel): Promis
   });
 }
 
-/** Смещение часового пояса вида "+05:00". */
-export function utcOffset(tz: string, at = new Date()): string {
-  const name = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "longOffset" })
-    .formatToParts(at)
-    .find((p) => p.type === "timeZoneName")?.value;
-  return /[+-]\d{2}:\d{2}/.exec(name ?? "")?.[0] ?? "+00:00";
-}
-
 /** Начать с готового бота. ИИ не нужен, поэтому доступно и на бесплатной неделе. */
 export async function startTemplate(ctx: TenantContext, id: TemplateId): Promise<EditResult> {
   assertBuilderOn(ctx);
@@ -178,7 +185,9 @@ export async function startTemplate(ctx: TenantContext, id: TemplateId): Promise
 }
 
 export type ManualOutcome =
-  | { result: EditResult | "stale" }
+  /** hash и rev — что теперь в черновике: от этого экран считает следующую правку. */
+  | { result: "ok" | "nothing"; hash: string; rev: number }
+  | { result: "busy" | "stale" }
   /** Так сохранить нельзя: бот перестал бы работать. */
   | { result: "invalid"; issues: Array<Pick<Issue, "code" | "path">> };
 
@@ -191,21 +200,30 @@ export async function editByHand(
 ): Promise<ManualOutcome> {
   assertBuilderOn(ctx);
   let refused: ManualOutcome | null = null;
-  const result = await changeDraft(ctx, async (d) => {
+  let hash = base;
+  let rev = 0;
+  const result = await changeDraft(ctx, async (d, was) => {
+    rev = was;
     if (d?.id !== draftId || d.phase !== "ready" || !d.built) return d;
     if (specHash(d.built.spec) !== base) {
       refused = { result: "stale" };
       return d;
     }
     const r = await manualEdit(d, patch);
-    if (r.ok) return r.draft;
+    if (r.ok) {
+      hash = specHash(r.draft.built!.spec);
+      return r.draft;
+    }
     refused = {
       result: "invalid",
       issues: r.issues.slice(0, 10).map(({ code, path }) => ({ code, path })),
     };
     return d;
   });
-  return refused ?? { result };
+  return (
+    refused ??
+    (result === "busy" ? { result } : { result, hash, rev: result === "ok" ? rev + 1 : rev })
+  );
 }
 
 /** Проверки, которые больше не подходят к схеме, составить по ней заново. */
@@ -238,16 +256,20 @@ export type LaunchResult =
 /** Ставит версию, которая отвечает клиентам, и обновляет меню бота. null — бот магазина. */
 async function setLive(ctx: TenantContext, version: number | null): Promise<LaunchResult> {
   await patchTenantSettings(ctx.tenant.id, { builder: { live_version: version } });
-  let telegram = false;
+  return { ok: true, version, telegram: await refreshTelegram(ctx) };
+}
+
+/** Вебхук и меню бота по свежим настройкам. false — не вышло, повторит крон. */
+export async function refreshTelegram(ctx: TenantContext): Promise<boolean> {
   try {
     const { requireTenant } = await import("@/core/tenant/resolve.server");
     const { ensureTelegramWebhook } = await import("@/channels/telegram/webhook-setup.server");
     const fresh = await requireTenant({ by: "id", value: ctx.tenant.id });
-    telegram = (await ensureTelegramWebhook(fresh)).ok;
+    return (await ensureTelegramWebhook(fresh)).ok;
   } catch (e) {
-    console.warn(`[builder:${ctx.tenant.id}] меню бота после запуска:`, e);
+    console.warn(`[builder:${ctx.tenant.id}] меню бота:`, e);
+    return false;
   }
-  return { ok: true, version, telegram };
 }
 
 /**
@@ -273,7 +295,8 @@ export async function publishBuilder(
   try {
     const { spec, scenarios } = d.built;
     if (!(await runChecks(spec, scenarios, d.now)).ok) return { ok: false, reason: "checks" };
-    const hash = specHash(spec);
+    // Названия шагов и места на карте клиентам не видны: новой версии из-за них не заводим.
+    const hash = specHash(bareSpec(spec));
     if (published?.hash !== hash) {
       const r = await publishSpec(serviceDb(), ctx.tenant.id, spec, actor);
       if (!r.ok) return { ok: false, reason: "checks" };

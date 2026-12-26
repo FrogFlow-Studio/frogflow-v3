@@ -1,8 +1,10 @@
-import { INVOICES, type OutButton, type OutMessage, type OwnerNote } from "../engine";
+import { INVOICES, type OutButton, type OutMenu, type OutMessage, type OwnerNote } from "../engine";
 import { bookingFreeDays } from "../engine/blocks/booking";
-import { seatKey } from "../engine/blocks/seats";
+import { pickedSeats, seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
+import { formSteps, samplePage, type AskInput, type AskStep } from "../spec/answers";
 import { simChat, type SimChat } from "./chat";
+import { presetConversation, type Persona } from "./preset";
 
 /**
  * Проба бота в телефоне на экране конструктора: тот же движок, что отвечает клиентам, только
@@ -16,12 +18,8 @@ export type PhoneLine =
 
 /** Чего ждёт бот от клиента прямо сейчас. */
 export type PhoneWaits =
-  | "text"
-  | "number"
-  | "date"
-  | "phone"
-  | "location"
-  | "photo"
+  | Exclude<AskInput, "choice" | "many" | "rating">
+  | "form"
   | "poll"
   | "seats"
   | "calendar"
@@ -35,24 +33,56 @@ export interface PhoneSeats {
   general: boolean;
 }
 
-export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
+/** Служебная команда пробы: открыть выбранный шаг, не начиная разговор заново. */
+const HERE = "probe_from_here";
+
+export interface PhoneOptions {
+  lang: Lang;
+  now?: Date;
+  /** Начать с этого шага: прежние ответы подставляются примерами. */
+  from?: string;
+  who?: Persona;
+}
+
+export function phoneSession(given: BotSpec, o: PhoneOptions) {
+  const from = o.from && Object.hasOwn(given.steps, o.from) ? o.from : undefined;
+  const spec: BotSpec = from ? { ...given, commands: { ...given.commands, [HERE]: from } } : given;
   let chat: SimChat;
   let lines: PhoneLine[] = [];
   let owners = 0;
   const fresh = () => {
     chat = simChat(spec, {
       languageCode: o.lang,
-      userName: "Гость",
+      userName: o.who?.name?.trim() || "Гость",
       ...(o.now ? { now: () => o.now! } : {}),
     });
+    const preset = presetConversation(spec, {
+      chatId: "1001",
+      lang: o.lang,
+      from,
+      who: o.who,
+      today: (o.now ?? new Date()).toISOString(),
+    });
+    if (preset) chat.store.conversations.set("1001", preset);
     lines = [];
     owners = 0;
   };
   fresh();
 
   async function run(said: string | null, fn: () => Promise<OutMessage[]>) {
-    if (said !== null) lines = [...lines, { from: "me", text: said }];
-    const out = await fn();
+    const me: PhoneLine[] = said === null ? [] : [{ from: "me", text: said }];
+    lines = [...lines, ...me];
+    const all = await fn();
+    // Правка на месте: сообщение меняется там, где стоит, и нажатие следа не оставляет.
+    const out = all.filter((msg) => {
+      const id = msg.edit?.id;
+      const at = lines.findIndex((l) => l.from === "bot" && chat.outbox.idOf(l.msg) === id);
+      if (id === undefined || at < 0) return true;
+      lines = lines
+        .filter((l) => !me.includes(l))
+        .map((l, i) => (i === at ? { from: "bot", msg } : l));
+      return false;
+    });
     const notes = chat.outbox.ownerMessages.slice(owners);
     owners = chat.outbox.ownerMessages.length;
     lines = [
@@ -72,8 +102,12 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       return "calendar";
     if (step?.type === "block" && step.block === "shop.cart" && step.params?.storefront === true)
       return "store";
+    if (step?.type === "form") return "form";
     if (step?.type !== "ask") return null;
-    return step.input === "choice" ? null : step.input;
+    // Эти отвечают кнопками под самим вопросом.
+    return step.input === "choice" || step.input === "many" || step.input === "rating"
+      ? null
+      : step.input;
   }
 
   let waiting: PhoneWaits = null;
@@ -95,14 +129,29 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       }
       return [];
     },
+    /** Постоянное меню, которое сейчас стоит под полем ввода. */
+    menu: (): OutMenu | null => {
+      const last = [...lines]
+        .reverse()
+        .find((l) => l.from === "bot" && (l.msg.menu ?? l.msg.request ?? l.msg.removeKeyboard));
+      return last?.from === "bot" ? (last.msg.menu ?? null) : null;
+    },
     restart: () => {
       fresh();
       waiting = null;
     },
-    start: () => after(run("/start", () => chat.command("start"))),
+    /** Что бот уже знает о клиенте. */
+    known: async () => (await chat.store.getConversation("1001"))?.vars ?? {},
+    start: () =>
+      from
+        ? after(run(null, () => chat.command(HERE)))
+        : after(run("/start", () => chat.command("start", o.who?.source))),
     say: (text: string) => after(run(text, () => chat.send(text))),
-    press: (b: OutButton) =>
-      b.data ? after(run(b.text, () => chat.pressData(b.data!))) : Promise.resolve(lines),
+    press: (b: OutButton) => {
+      const line = [...lines].reverse().find((l) => l.from === "bot" && l.msg.buttons?.includes(b));
+      const msg = line?.from === "bot" ? line.msg : undefined;
+      return b.data ? after(run(b.text, () => chat.pressIn(msg, b.data!))) : Promise.resolve(lines);
+    },
     contact: (phone = "+77010000000") =>
       after(run(phone, () => chat.event({ kind: "contact", phone, own: true }))),
     location: () =>
@@ -111,6 +160,24 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       after(
         run("🖼", () => chat.event({ kind: "file", file: { id: "phone-photo", kind: "photo" } })),
       ),
+    /** Файл, голосовое или видео: в пробе вместо настоящего — пометка. */
+    file: (kind: "document" | "voice" | "video") =>
+      after(
+        run({ document: "📎", voice: "🎤", video: "🎬" }[kind], () =>
+          chat.event({ kind: "file", file: { id: `phone-${kind}`, kind } }),
+        ),
+      ),
+    /** Вопросы анкеты на странице: в пробе их показывает сам экран. */
+    form: async (): Promise<Array<{ id: string; step: AskStep; sample: string | string[] }>> => {
+      const conv = await chat.store.getConversation("1001");
+      const today = (o.now ?? new Date()).toISOString();
+      return formSteps(spec, conv?.waiting ?? "")
+        .filter((q) => !(q.step.known && conv?.vars[q.step.saveAs] !== undefined))
+        .map((q) => ({ ...q, sample: samplePage(q.step, today) }));
+    },
+    /** Гость заполнил страницу анкеты. */
+    sendForm: (answers: Record<string, unknown>) =>
+      after(run("📝", () => chat.event({ kind: "web_app", data: JSON.stringify({ answers }) }))),
     vote: (option: number) => {
       const poll = [...lines].reverse().find((l) => l.from === "bot" && l.msg.poll);
       const text = poll?.from === "bot" ? (poll.msg.poll?.options[option] ?? "") : "";
@@ -131,13 +198,7 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       const ns = q.get("ns") ?? "";
       const label = q.get("label") ?? "seat";
       const conv = await chat.store.getConversation("1001");
-      let mine: string[] = [];
-      try {
-        const hold = JSON.parse(String(conv?.vars._hold ?? "null")) as { seats?: string[] } | null;
-        mine = hold?.seats ?? [];
-      } catch {
-        mine = [];
-      }
+      const mine = pickedSeats(conv?.vars._hold, ns);
       const taken = await chat.store.claimedKeys(`seat:${ns}:`);
       const rows = await chat.store.listRows(q.get("table") ?? "seats");
       const free = rows

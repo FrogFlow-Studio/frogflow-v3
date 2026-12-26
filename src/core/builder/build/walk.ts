@@ -1,6 +1,7 @@
 import { INVOICES, type OutMessage } from "../engine";
 import { simChat, type SimChat } from "../sim/chat";
 import type { BotSpec, Step } from "../spec";
+import { countLimits, sampleAnswer } from "../spec/answers";
 import { act, MAX_SCENARIOS, type Scenario, type TestStep } from "./scenarios";
 
 /**
@@ -19,28 +20,50 @@ function reply(
   now: string,
 ): Exclude<TestStep, { do: "wait" }> | null {
   const lang = spec.bot.defaultLanguage;
-  if (step.type === "ask")
+  if (step.type === "ask") {
+    const shown = lastWithButtons(chat.outbox.sent)?.buttons ?? [];
+    const done = shown.find((b) => /^c:\w+:ok$/.test(b.data ?? ""));
     switch (step.input) {
-      case "text":
-        return { do: "send", value: "Тест" };
-      case "number":
-        return { do: "send", value: "2" };
       case "phone":
         return { do: "contact", value: "+77010000000" };
-      case "date": {
-        const d = new Date(Date.parse(now) + 86_400_000).toISOString();
-        return { do: "send", value: `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` };
-      }
       case "choice":
         return { do: "press", value: step.choices?.[0]?.text[lang] ?? "" };
+      case "many": {
+        const options = shown.filter((b) => /^c:\w+:\d+$/.test(b.data ?? ""));
+        const ticked = options.filter((b) => b.text.startsWith("✅")).length;
+        const next = options.find((b) => !b.text.startsWith("✅"));
+        const button = ticked < countLimits(step).min ? next : done;
+        return button ? { do: "press", value: button.text } : null;
+      }
       case "location":
         return { do: "location" };
       case "photo":
         return { do: "photo" };
+      case "photos":
+        return done
+          ? { do: "press", value: done.text }
+          : { do: "photos", count: countLimits(step).min };
+      case "voice":
+      case "video":
+        return { do: "file", value: step.input };
+      case "file":
+        return { do: "file", value: "document" };
+      default:
+        return { do: "send", value: sampleAnswer(step, new Date(now).toISOString().slice(0, 10)) };
     }
+  }
+  if (step.type === "review") {
+    const ok = lastWithButtons(chat.outbox.sent)?.buttons?.[0];
+    return ok ? { do: "press", value: ok.text } : null;
+  }
+  if (step.type === "form") return { do: "app" };
   if (step.type === "poll")
     return { do: "vote", value: step.options[step.correct ?? 0]?.text[lang] ?? "" };
   if (step.type === "pick") return { do: "press_first" };
+  if (step.type === "cards") {
+    const pick = lastWithButtons(chat.outbox.sent)?.buttons?.find((b) => b.data?.startsWith("y:"));
+    return pick ? { do: "press", value: pick.text } : null;
+  }
   if (step.type !== "block") return null;
   // Шаг ждёт выбора в приложении внутри чата: схема зала, календарь, витрина.
   const last = chat.outbox.sent.at(-1);
@@ -60,16 +83,27 @@ const lastWithButtons = (sent: OutMessage[]) => sent.filter((m) => m.buttons?.le
 
 /** Кнопки-развилки последнего ответа: ведут в шаги, а не принадлежат ждущему блоку. */
 const choices = (out: OutMessage[]) =>
-  (lastWithButtons(out)?.buttons ?? []).filter((b) => b.data?.startsWith("g:"));
+  (lastWithButtons(out)?.buttons ?? []).filter((b) => /^[gs]:/.test(b.data ?? ""));
 
 export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenario[]> {
   const lang = spec.bot.defaultLanguage;
   const seen = new Set<string>();
-  const todo: string[][] = [[]];
+  // Каждый раздел постоянного меню открываем сразу после начала: туда может не быть другого пути.
+  const todo: Array<{ open?: string; plan: string[] }> = [
+    { plan: [] },
+    ...(spec.menu?.buttons ?? [])
+      .filter((b) => b.go !== spec.start)
+      .map((b) => ({ open: b.text[lang] ?? "", plan: [] })),
+  ];
   const found: Scenario[] = [];
   while (todo.length && found.length < MAX_SCENARIOS) {
-    const plan = todo.shift()!;
-    const chat = simChat(spec, { userName: "Тест", languageCode: lang, now: () => new Date(now) });
+    const { open, plan } = todo.shift()!;
+    const chat = simChat(spec, {
+      userName: "Тест",
+      languageCode: lang,
+      now: () => new Date(now),
+      random: () => 0,
+    });
     const steps: TestStep[] = [];
     const path: string[] = [];
     const pressed = new Set<string>();
@@ -86,6 +120,10 @@ export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenari
         break;
       }
       next = null;
+      if (open && steps.length === 1) {
+        next = { do: "send", value: open };
+        continue;
+      }
       const invoices = await chat.store.listRows(INVOICES);
       if (chat.outbox.invoices.length > paid) {
         paid = chat.outbox.invoices.length;
@@ -112,12 +150,12 @@ export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenari
       if (!go) break;
       for (const b of planned ? [go] : fresh) {
         seen.add(`${b.text}|${b.data}`);
-        if (b !== go) todo.push([...path, b.text]);
+        if (b !== go) todo.push({ ...(open ? { open } : {}), plan: [...path, b.text] });
       }
       path.push(go.text);
       next = { do: "press", value: go.text };
     }
-    const base = (path.join(", ") || "/start").slice(0, 100);
+    const base = ([...(open ? [open] : []), ...path].join(", ") || "/start").slice(0, 100);
     const twins = found.filter((s) => s.name === base || s.name.startsWith(`${base} (`)).length;
     found.push({ name: twins ? `${base} (${twins + 1})` : base, lang, steps });
   }

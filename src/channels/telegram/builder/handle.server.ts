@@ -1,22 +1,35 @@
+import { utcOffset } from "@/core/builder/engine/clock";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { sellerLocale } from "@/core/catalog/low-stock";
 import { isBlocked } from "@/core/customers/customers";
-import { shopAdminIds } from "@/core/notify/recipients";
+import { adminRecipients, shopAdminIds } from "@/core/notify/recipients";
 import { createEngine, type Inbound } from "@/core/builder/engine";
+import { SUB_OFF } from "@/core/builder/engine/engine";
+import { markGone } from "@/core/builder/clients.server";
+import { parseMailButton, type Mail } from "@/core/builder/mail";
 import { SYSTEM } from "@/core/builder/engine/i18n";
 import { money } from "@/core/builder/engine/money";
 import { OWNER } from "@/core/builder/engine/owner-texts";
 import { loadSpec } from "@/core/builder/live.server";
-import type { Lang } from "@/core/builder/spec";
+import {
+  activeTest,
+  enterTest,
+  inTest,
+  leaveTest,
+  TEST_ARG,
+  testBot,
+} from "@/core/builder/test-chat.server";
+import type { Lang, Media } from "@/core/builder/spec";
 import { builderStore } from "@/core/builder/store.server";
 import { reportError } from "@/lib/errors";
-import type { TelegramApi } from "../api";
+import { rejectedForSure, type TelegramApi } from "../api";
 import { escapeHtml } from "../copy";
 import { notifyAdminsHtml } from "../notify";
 import { DEFAULT_PAUSED } from "../update/bot";
-import type { TelegramUpdate } from "../types";
+import type { TelegramMessage, TelegramUpdate } from "../types";
 import { builderOutbox, TelegramSendError } from "./outbox";
-import { parseBuilderUpdate, type PreCheckout } from "./update";
+import { chatRecorder, clientLine, lineOf } from "./chat-log";
+import { clientOf, parseBuilderUpdate, pressedLabel, type PreCheckout } from "./update";
 
 /** Сколько секунд минутный крон тратит на задачи одного бота; остальные — в следующий раз. */
 const JOBS_BUDGET_MS = 20_000;
@@ -25,13 +38,42 @@ const JOBS_BUDGET_MS = 20_000;
 const ownerLang = (ctx: TenantContext) =>
   sellerLocale(ctx).catch(() => ctx.tenant.settings.default_locale ?? "ru");
 
-async function engineFor(ctx: TenantContext, api: TelegramApi, version: number) {
-  const outbox = builderOutbox({ api, notify: (html, o) => notifyAdminsHtml(ctx, html, o) });
-  return createEngine({
-    spec: await loadSpec(ctx, version),
-    store: builderStore(ctx),
+const SELLER_FILES = ["photo", "document", "voice", "video_note", "video", "audio"] as const;
+
+/** Какой бот отвечает: запущенная версия или черновик в пробе. */
+type Which = number | "test";
+
+async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
+  const lang = await ownerLang(ctx);
+  const trial = version === "test" ? await testBot(ctx) : null;
+  if (version === "test" && !trial) throw new Error("Конструктор: проба без черновика");
+  const store = trial ? trial.store : builderStore(ctx);
+  const log = chatRecorder(ctx);
+  const plain = builderOutbox({
+    api,
+    files: (await import("./files.server")).ownFiles(ctx),
+    notify: (html, o) => notifyAdminsHtml(ctx, html, o),
+    replyHint: OWNER[lang].replyHint,
+    ...(trial ? { test: OWNER[lang] } : {}),
+    forward: async (chat, messageId) => {
+      // Без звука: сразу следом идёт сама записка, она и подчиняется тихим часам.
+      for (const to of await adminRecipients(ctx))
+        await api.call("copyMessage", {
+          chat_id: to,
+          from_chat_id: chat,
+          message_id: messageId,
+          disable_notification: true,
+        });
+    },
+  });
+  // Проба в переписку не пишется: клиентов в ней нет.
+  const outbox = trial ? plain : log.wrap(plain);
+  const engine = createEngine({
+    spec: trial ? trial.spec : await loadSpec(ctx, version as number),
+    store,
     outbox,
-    ownerLang: await ownerLang(ctx),
+    ownerLang: lang,
+    utcOffset: utcOffset(ctx.timezone),
     appBase: `${(await import("@/config/env")).env().APP_URL}/app/${ctx.tenant.id}`,
     ...(ctx.tenant.settings.telegram?.username
       ? { botUsername: ctx.tenant.settings.telegram.username.replace(/^@/, "") }
@@ -42,15 +84,22 @@ async function engineFor(ctx: TenantContext, api: TelegramApi, version: number) 
       return reportError(e, { where: "builder.send", botId: ctx.tenant.id });
     },
   });
+  return { engine, store, outbox: plain, log, trial: Boolean(trial) };
 }
+
+const engineFor = async (ctx: TenantContext, api: TelegramApi, version: Which) => {
+  const { engine, log } = await partsFor(ctx, api, version);
+  return { ...engine, flush: log.flush };
+};
 
 /** Обновление для бота из конструктора «Свой бот». Ошибки ловит handleTelegramUpdate. */
 export async function handleBuilderUpdate(
   ctx: TenantContext,
   api: TelegramApi,
   update: TelegramUpdate,
-  version: number,
+  version: Which,
 ): Promise<void> {
+  if (update.message && (await sellerReply(ctx, api, update.message, version))) return;
   const parsed = parseBuilderUpdate(update);
   if (!parsed) return;
   const active = ctx.tenant.status === "active";
@@ -77,7 +126,8 @@ export async function handleBuilderUpdate(
     let text: string | null;
     try {
       const engine = await engineFor(ctx, api, version);
-      text = await engine.ownerAction(parsed.data, String(parsed.from));
+      text = await engine.ownerAction(parsed.data.replace(/^own:t:/, "own:"), String(parsed.from));
+      await engine.flush();
     } catch (e) {
       await answer(OWNER[await ownerLang(ctx)].tryAgain);
       throw e;
@@ -114,9 +164,242 @@ export async function handleBuilderUpdate(
     });
     return;
   }
-  const engine = await engineFor(ctx, api, version);
-  const r = await engine.process(inbound);
-  if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
+  const { engine, log, trial } = await partsFor(ctx, api, version);
+  const line = trial ? null : clientLine(inbound, pressedLabel(update));
+  if (line) log.add(inbound.chatId, line);
+  try {
+    const r = await engine.process(await fromMail(ctx, inbound));
+    if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
+  } finally {
+    await log.flush();
+  }
+}
+
+/** Кнопка рассылки ведёт в шаг, который записан в самой рассылке, а не в данных кнопки. */
+async function fromMail(ctx: TenantContext, e: Inbound): Promise<Inbound> {
+  const hit = e.kind === "callback" ? parseMailButton(e.data) : null;
+  if (!hit) return e;
+  const { getMail, mailHitKey } = await import("@/core/builder/mail.server");
+  if (hit.n === "off") return { ...e, kind: "callback", data: SUB_OFF };
+  const mail = await getMail(ctx, hit.id);
+  if (mail)
+    await builderStore(ctx)
+      .claim(mailHitKey(hit.id, e.chatId), e.chatId)
+      .catch((err: unknown) =>
+        reportError(err, { where: "builder.mail.hit", botId: ctx.tenant.id }),
+      );
+  const { chatId, languageCode, userName } = e;
+  return {
+    kind: "jump",
+    chatId,
+    // Рассылку или кнопку убрали: клиент попадёт в начало, а не в пустоту.
+    step: mail?.buttons?.[hit.n]?.go ?? "",
+    ...(languageCode ? { languageCode } : {}),
+    ...(userName ? { userName } : {}),
+  };
+}
+
+/**
+ * Проба черновика по проверочной ссылке. true — событие разобрано здесь: вошедший по ссылке
+ * говорит с черновиком, кнопки и ответы продавца под записками пробы тоже относятся к ней.
+ */
+export async function handleTestUpdate(
+  ctx: TenantContext,
+  api: TelegramApi,
+  update: TelegramUpdate,
+): Promise<boolean> {
+  const test = activeTest(ctx.tenant.settings);
+  const parsed = parseBuilderUpdate(update);
+  // Записка пробы осталась в чате продавца, а ссылка уже не действует: чужое не трогаем.
+  if (parsed?.type === "owner" && parsed.data.startsWith("own:t:")) {
+    if (test) await handleBuilderUpdate(ctx, api, update, "test");
+    else
+      await api.call("answerCallbackQuery", {
+        callback_query_id: parsed.callbackQueryId,
+        text: OWNER[await ownerLang(ctx)].testOver,
+        show_alert: true,
+      });
+    return true;
+  }
+  const chat =
+    parsed?.type === "event"
+      ? parsed.inbound.chatId
+      : parsed?.type === "pre_checkout"
+        ? parsed.query.chatId
+        : null;
+  if (!test || !chat || !parsed) return false;
+  const note = update.message?.reply_to_message;
+  if (note?.from?.is_bot && clientOf(note.text ?? note.caption, true) && update.message)
+    if (await sellerReply(ctx, api, update.message, "test")) return true;
+  // Заплатить по-настоящему в пробе нельзя, а прежний настоящий счёт пробы не касается.
+  if (parsed.type !== "event" || parsed.inbound.kind === "payment") return false;
+
+  const { inbound, callbackQueryId } = parsed;
+  const lang = botLang(inbound.languageCode, ctx.tenant.settings.default_locale);
+  const say = (text: string) => api.call("sendMessage", { chat_id: chat, text });
+  if (inbound.kind === "command" && inbound.command === "start" && inbound.arg) {
+    if (inbound.arg.startsWith(TEST_ARG)) {
+      if (inbound.arg !== `${TEST_ARG}${test.token}`)
+        return (await say(SYSTEM.testOld[lang]), true);
+      if (ctx.tenant.status !== "active") return false;
+      await enterTest(ctx, chat, test.token);
+      await say(SYSTEM.testOn[lang]);
+      const { arg: _, ...start } = inbound;
+      await runTest(ctx, api, start);
+      return true;
+    }
+  }
+  if (!(await inTest(ctx, chat))) return false;
+  if (inbound.kind === "command" && inbound.command === "exit") {
+    await leaveTest(ctx, chat, test.token);
+    await say(SYSTEM.testOff[lang]);
+    return true;
+  }
+  if (ctx.tenant.status !== "active") return false;
+  if (inbound.kind === "callback") {
+    const pay = /^tpay:(\w{1,40}):(\d{1,12}):([A-Z]{3})$/.exec(inbound.data);
+    if (pay) {
+      await api.call("answerCallbackQuery", { callback_query_id: callbackQueryId });
+      await runTest(ctx, api, {
+        kind: "payment",
+        chatId: chat,
+        paymentId: `test-${pay[1]}`,
+        invoiceId: pay[1]!,
+        amount: Number(pay[2]),
+        currency: pay[3]!,
+        provider: "stars",
+        ...(inbound.languageCode ? { languageCode: inbound.languageCode } : {}),
+        ...(inbound.userName ? { userName: inbound.userName } : {}),
+      });
+      return true;
+    }
+  }
+  await handleBuilderUpdate(ctx, api, update, "test");
+  return true;
+}
+
+async function runTest(ctx: TenantContext, api: TelegramApi, event: Inbound): Promise<void> {
+  const r = await (await engineFor(ctx, api, "test")).process(event);
+  if (r.status === "conflict") throw new Error("Конструктор: разговор пробы всё время занят");
+}
+
+const botLang = (code: string | undefined, fallback: string | undefined): Lang => {
+  const lang = (code ?? fallback ?? "ru").slice(0, 2);
+  return Object.hasOwn(SYSTEM.testOn, lang) ? (lang as Lang) : "ru";
+};
+
+/**
+ * Продавец ответил свайпом на записку о клиенте: ответ (текст, фото, голос) уходит клиенту
+ * копией, а дальше клиент пишет продавцу, пока один из них не вернёт бота. true — это был
+ * ответ клиенту.
+ */
+async function sellerReply(
+  ctx: TenantContext,
+  api: TelegramApi,
+  msg: TelegramMessage,
+  version: Which,
+): Promise<boolean> {
+  const note = msg.reply_to_message;
+  const chat = note?.from?.is_bot
+    ? clientOf(note.text ?? note.caption, version === "test")
+    : undefined;
+  if (!chat || !msg.from || msg.message_id === undefined) return false;
+  if (!(await shopAdminIds(ctx)).includes(String(msg.from.id))) return false;
+  const texts = OWNER[await ownerLang(ctx)];
+  const tell = (text: string) => api.call("sendMessage", { chat_id: msg.chat.id, text });
+  // Номер из записки сверяем со своими клиентами: бот пишет только тем, кто уже писал ему.
+  const store = version === "test" ? (await testBot(ctx))?.store : builderStore(ctx);
+  if (!(await store?.getConversation(chat))) return (await tell(texts.noClient), true);
+  // Сначала разговор переходит к человеку: ответ клиента не должен попасть в прежний вопрос бота.
+  const { engine, log } = await partsFor(ctx, api, version);
+  const r = await engine.process({ kind: "seller_reply", chatId: chat });
+  if (r.status === "conflict") return (await tell(texts.tryAgain), true);
+  const sent = await api.call("copyMessage", {
+    chat_id: chat,
+    from_chat_id: msg.chat.id,
+    message_id: msg.message_id,
+  });
+  if (sent.ok && version !== "test") {
+    const kind = SELLER_FILES.find((k) => msg[k]);
+    log.add(chat, {
+      from: "seller",
+      text: msg.text ?? msg.caption ?? "",
+      ...(kind ? { kind } : {}),
+      ...(msg.from.first_name ? { by: msg.from.first_name.slice(0, 64) } : {}),
+    });
+  }
+  await log.flush();
+  await tell(
+    sent.ok
+      ? texts.replySent
+      : rejectedForSure(sent)
+        ? texts.replyNotSent
+        : // Могло дойти: второй экземпляр хуже, пусть решает продавец.
+          texts.replyUnknown,
+  );
+  return true;
+}
+
+/** Что вышло с ответом клиенту из админки. */
+export type ReplyResult = "sent" | "no_client" | "busy" | "stopped" | "rejected" | "unknown";
+
+/**
+ * Ответ клиенту из админки: как ответ свайпом в Telegram. Дальше клиент говорит с человеком,
+ * пока его не вернут боту.
+ */
+export async function builderReply(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  chat: string,
+  msg: { text: string; media?: Media | undefined },
+  by: string,
+): Promise<ReplyResult> {
+  const { engine, store, outbox, log } = await partsFor(ctx, api, version);
+  if (!(await store.getConversation(chat))) return "no_client";
+  const r = await engine.process({ kind: "seller_reply", chatId: chat });
+  if (r.status === "conflict") return "busy";
+  const out = { chatId: chat, text: msg.text, ...(msg.media ? { media: msg.media } : {}) };
+  try {
+    await outbox.send(out);
+  } catch (e) {
+    if (!(e instanceof TelegramSendError)) throw e;
+    if (e.result.error_code === 403) {
+      await markGone(ctx, chat);
+      return "stopped";
+    }
+    // Могло дойти: второй экземпляр хуже, решает продавец.
+    return rejectedForSure(e.result) ? "rejected" : "unknown";
+  } finally {
+    await log.flush();
+  }
+  log.add(chat, { ...lineOf(out, "seller"), by });
+  await log.flush();
+  return "sent";
+}
+
+/** Рассылка на пробу: себе и другим администраторам магазина, кто уже писал боту. */
+export async function sendMailTest(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  mail: Mail,
+): Promise<{ sent: number; asked: number }> {
+  const { engine, store, outbox } = await partsFor(ctx, api, version);
+  const { mailMessage } = await import("./mail.server");
+  let sent = 0;
+  const admins = await shopAdminIds(ctx);
+  for (const chat of admins) {
+    const conv = await store.getConversation(chat);
+    if (!conv) continue;
+    try {
+      await outbox.send(mailMessage(engine, mail, conv));
+      sent++;
+    } catch (e) {
+      if (!(e instanceof TelegramSendError)) throw e;
+    }
+  }
+  return { sent, asked: admins.length };
 }
 
 /** Кнопка сканера билетов: только администраторам магазина и только при билетах в боте. */
@@ -149,13 +432,18 @@ export async function builderOwnerAction(
   data: string,
   by: string,
 ): Promise<string | null> {
-  return (await engineFor(ctx, api, version)).ownerAction(data, by);
+  const engine = await engineFor(ctx, api, version);
+  try {
+    return await engine.ownerAction(data, by);
+  } finally {
+    await engine.flush();
+  }
 }
 
 async function preCheckout(
   ctx: TenantContext,
   api: TelegramApi,
-  version: number,
+  version: Which,
   q: PreCheckout,
 ): Promise<void> {
   let ok = false;
@@ -185,12 +473,13 @@ async function preCheckout(
 async function payment(
   ctx: TenantContext,
   api: TelegramApi,
-  version: number,
+  version: Which,
   event: Extract<Inbound, { kind: "payment" }>,
 ): Promise<void> {
   try {
     const engine = await engineFor(ctx, api, version);
     const r = await engine.process(event);
+    await engine.flush();
     if (r.status === "conflict") throw new Error("Конструктор: оплата не записана, разговор занят");
   } catch (e) {
     const who = event.userName ? `${event.userName} (${event.chatId})` : event.chatId;
@@ -216,11 +505,12 @@ async function payment(
 export async function runBuilderJobsFor(
   ctx: TenantContext,
   api: TelegramApi,
-  version: number,
+  version: Which,
 ): Promise<{ done: number }> {
-  const engine = await engineFor(ctx, api, version);
+  const { engine, store, outbox, log, trial } = await partsFor(ctx, api, version);
+  const until = Date.now() + JOBS_BUDGET_MS;
   const done = await engine.runDueJobs(100, {
-    until: Date.now() + JOBS_BUDGET_MS,
+    until,
     onError: (e, job) =>
       reportError(e, {
         where: "builder.job",
@@ -228,5 +518,18 @@ export async function runBuilderJobsFor(
         extra: { step: job.step, key: job.key },
       }),
   });
-  return { done };
+  await log.flush();
+  if (trial) return { done };
+  // Напоминания важнее: рассылка берёт время, которое от них осталось.
+  const { runMails } = await import("./mail.server");
+  const { sent } = await runMails(ctx, { engine, outbox, store, until });
+  return { done: done + sent };
+}
+
+/** То же для пробы: напоминания черновика приходят тем, кто вошёл по проверочной ссылке. */
+export async function runTestJobsFor(
+  ctx: TenantContext,
+  api: TelegramApi,
+): Promise<{ done: number }> {
+  return (await testBot(ctx)) ? runBuilderJobsFor(ctx, api, "test") : { done: 0 };
 }

@@ -19,13 +19,16 @@ const Amount = z.union([
 ]);
 const Channel = z
   .string()
-  .regex(/^(-100\d{3,}|@[A-Za-z][A-Za-z0-9_]{3,})$/, "id канала вида -100… или @имя");
+  // ‹…› — место, которое владелец ещё не заполнил: сохранить можно, запустить нельзя (blanks).
+  .regex(/^(-100\d{3,}|@[A-Za-z][A-Za-z0-9_]{3,}|‹[^›]+›)$/, "id канала вида -100… или @имя");
 
 const invoice = {
   product: z.string().min(1).max(60),
   title: LocalText,
   amount: Amount,
   saveAs: Id.optional(),
+  /** Шаг после подтверждённой оплаты именно этого счёта; без него — payments.onPaid. */
+  onPaid: Id.optional(),
 };
 
 export const BLOCK_PARAMS = {
@@ -49,6 +52,7 @@ export const BLOCK_PARAMS = {
     calendar: z.boolean().optional(),
     button: LocalText.optional(),
   }),
+  "booking.mine": z.strictObject({}),
   "shop.cart": z.strictObject({
     table: Id.optional(),
     ordersTable: Id.optional(),

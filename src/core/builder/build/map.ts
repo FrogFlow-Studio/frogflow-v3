@@ -1,9 +1,9 @@
 import type { BotSpec } from "../spec";
-import { setLink, stepLinks, stepOrder } from "./edit";
+import { setLink, stepLinks, stepOrder, tidyPayments } from "./edit";
 
 /**
- * Схема бота картой: шаги колонками по удалённости от начала, стрелки — выходы шагов. Положение
- * шага на карте хранит только экран владельца, в описание бота оно не попадает.
+ * Схема бота картой: шаги колонками по удалённости от начала, стрелки — выходы шагов. Место, куда
+ * владелец перетащил шаг, лежит в описании (spec.map): бот его не читает, клиент не видит.
  */
 export const NODE_W = 168;
 export const NODE_H = 52;
@@ -27,7 +27,7 @@ export interface MapEdge {
 
 export function mapLayout(
   spec: BotSpec,
-  moved: Record<string, { x: number; y: number }> = {},
+  moved: Record<string, { x: number; y: number }> = spec.map ?? {},
 ): { nodes: MapNode[]; edges: MapEdge[]; width: number; height: number } {
   const order = stepOrder(spec);
   const deepest = Math.max(0, ...order.map((o) => o.depth ?? 0));
@@ -57,7 +57,10 @@ export function connect(spec: BotSpec, from: string, slot: string, to: string): 
   const step = spec.steps[from];
   if (!step || !Object.hasOwn(spec.steps, to) || from === to) return null;
   if (!stepLinks(step).some((l) => l.slot === slot)) return null;
-  return { ...spec, steps: { ...spec.steps, [from]: setLink(step, slot, to) } };
+  return tidyPayments({
+    ...spec,
+    steps: { ...spec.steps, [from]: setLink(step, slot, to) },
+  });
 }
 
 /** Шаг под точкой карты: куда отпустили стрелку. */

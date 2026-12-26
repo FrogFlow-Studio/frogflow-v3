@@ -24,6 +24,10 @@ export const TestStep = z.discriminatedUnion("do", [
   z.object({ do: z.literal("contact"), value: z.string().min(5).max(30), ...expects }),
   z.object({ do: z.literal("location"), ...expects }),
   z.object({ do: z.literal("photo"), ...expects }),
+  /** Несколько фото подряд. */
+  z.object({ do: z.literal("photos"), count: z.number().int().min(1).max(10), ...expects }),
+  /** Голосовое, видео или документ. */
+  z.object({ do: z.literal("file"), value: z.enum(["voice", "video", "document"]), ...expects }),
   /** Гость выбрал в приложении внутри чата первый доступный вариант: место, время, товар. */
   z.object({ do: z.literal("app"), ...expects }),
   /** Ответ в опросе: текст варианта. */
@@ -76,6 +80,8 @@ export async function runScenario(
 ): Promise<ScenarioResult> {
   let clock = Date.parse(now);
   const chat = simChat(spec, {
+    // Случайная ветка в проверке всегда первая: разговор повторяется одинаково.
+    random: () => 0,
     userName: "Тест",
     now: () => new Date(clock),
     ...(sc.lang ? { languageCode: sc.lang } : {}),
@@ -150,6 +156,20 @@ export async function act(
       return chat.event({ kind: "location", lat: 43.238, lng: 76.945 });
     case "photo":
       return chat.event({ kind: "file", file: { id: "test-photo", kind: "photo" } });
+    case "photos": {
+      const out: OutMessage[] = [];
+      for (let i = 1; i <= st.count; i++)
+        out.push(
+          ...(await chat.event({ kind: "file", file: { id: `test-photo-${i}`, kind: "photo" } })),
+        );
+      return out;
+    }
+    case "file":
+      return chat.event({
+        kind: "file",
+        file: { id: `test-${st.value}`, kind: st.value },
+        messageId: 1,
+      });
     case "app": {
       const data = await chat.appPick();
       if (!data) throw new Error("Бот не открыл приложение или выбрать в нём нечего");

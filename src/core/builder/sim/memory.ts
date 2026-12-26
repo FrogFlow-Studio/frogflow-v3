@@ -107,9 +107,11 @@ export class MemoryStore implements BotStore {
     this.jobs.delete(key);
   }
 
-  async dueJobs(now: string, limit: number) {
+  async dueJobs(now: string, limit: number, prefix?: string) {
     return [...this.jobs.values()]
-      .filter((j) => j.at <= now)
+      .filter(
+        (j) => j.at <= now && (prefix ? j.key.startsWith(prefix) : !/^(test|mail):/.test(j.key)),
+      )
       .sort((a, b) => (a.at === b.at ? a.key.localeCompare(b.key) : a.at.localeCompare(b.at)))
       .slice(0, limit)
       .map((j) => ({ ...j }));
@@ -131,12 +133,27 @@ export class MemoryStore implements BotStore {
 
 export class MemoryOutbox implements Outbox {
   sent: OutMessage[] = [];
+  /** Номера сообщений, как их раздал бы Telegram; правка номера не меняет. */
+  private ids = new Map<OutMessage, number>();
+  private lastId = 0;
+  idOf(msg: OutMessage): number | undefined {
+    return this.ids.get(msg);
+  }
+
   ownerNotes: string[] = [];
 
   polls = 0;
   async send(msg: OutMessage) {
     this.sent.push(msg);
-    return msg.poll ? { pollId: `poll${++this.polls}` } : {};
+    const id = msg.edit?.id ?? ++this.lastId;
+    this.ids.set(msg, id);
+    return { ids: [id], ...(msg.poll ? { pollId: `poll${++this.polls}` } : {}) };
+  }
+
+  /** Сообщения, которые бот удалил сам по сроку. */
+  erased: Array<{ chatId: string; ids: number[] }> = [];
+  async erase(chatId: string, ids: number[]) {
+    this.erased.push({ chatId, ids });
   }
 
   /** Записки целиком; ownerNotes — только тексты. */

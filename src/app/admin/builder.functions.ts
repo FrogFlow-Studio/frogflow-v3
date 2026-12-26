@@ -179,3 +179,65 @@ export const confirmTransferFn = createServerFn({ method: "POST" })
     const { confirmTransfer } = await import("./builder-tables.server");
     return { text: await confirmTransfer(ctx, data.invoice, data.came, await adminActor()) };
   });
+
+/** Отменить запись клиента своего бота. Клиент получит сообщение, время снова станет свободным. */
+export const cancelBookingFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ booking: z.string().regex(/^\w{1,40}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { adminActor } = await import("@/app/auth/guards.server");
+    const { cancelBookingRow } = await import("./builder-tables.server");
+    return { text: await cancelBookingRow(ctx, data.booking, await adminActor()) };
+  });
+
+/** Открыть проверочную ссылку: черновик своего бота в настоящем Telegram, клиенты его не видят. */
+export const openBuilderTestFn = createServerFn({ method: "POST" }).handler(async () => {
+  const ctx = await manager();
+  const { openTest } = await import("./builder-comfort.server");
+  return openTest(ctx);
+});
+
+/** Закрыть проверочную ссылку своего бота и стереть записи пробы. */
+export const closeBuilderTestFn = createServerFn({ method: "POST" }).handler(async () => {
+  const ctx = await manager();
+  const { closeTest } = await import("./builder-comfort.server");
+  await closeTest(ctx);
+  return { ok: true };
+});
+
+/** Служебная: описание прежней версии своего бота для сравнения на экране. Помощнику не нужна. */
+export const builderVersionSpecFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ version: z.number().int().positive() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { versionSpec } = await import("./builder-comfort.server");
+    return { spec: await versionSpec(ctx, data.version) };
+  });
+
+/** Своя библиотека кусков бота: шаги и ветки, сохранённые, чтобы вставлять их в других ботов. */
+export const builderLibraryFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await manager();
+  const { readLibrary } = await import("./builder-comfort.server");
+  return { items: await readLibrary(ctx) };
+});
+
+/** Служебная: сохранить скопированный шаг или ветку в библиотеку. Помощнику не нужна. */
+export const saveBuilderClipFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ title: z.string().trim().min(1).max(80), clip: z.string().max(400_000) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { saveClip } = await import("./builder-comfort.server");
+    return { result: await saveClip(ctx, data.title, data.clip) };
+  });
+
+/** Удалить кусок из своей библиотеки конструктора. Собранных ботов это не меняет. */
+export const deleteBuilderClipFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string().min(1).max(60) }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { deleteClip } = await import("./builder-comfort.server");
+    await deleteClip(ctx, data.id);
+    return { ok: true };
+  });

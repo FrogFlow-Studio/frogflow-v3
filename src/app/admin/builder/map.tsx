@@ -1,19 +1,25 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { stepLinks } from "@/core/builder/build/edit";
 import { connect, mapLayout, NODE_H, NODE_W, nodeAt } from "@/core/builder/build/map";
+import { setSpot } from "@/core/builder/build/notes";
 import type { BotSpec } from "@/core/builder/spec";
 import { Card } from "@/app/ui";
-import { stepKind, stepTitle } from "./labels";
-import { slotLabel } from "./scheme";
+import { slotLabel, stepKind, stepTitle } from "./labels";
 import type { Screen } from "./shared";
 
 type Drag =
-  | { kind: "node"; id: string; dx: number; dy: number }
+  | { kind: "node"; id: string; dx: number; dy: number; to: { x: number; y: number } | null }
   | { kind: "link"; from: string; slot: string; x: number; y: number };
 
 /**
- * Карта бота: шаги можно двигать мышкой, а связь тянуть от точки выхода к другому шагу. Та же
- * правка, что выбор шага в списке справа: проверки и сохранение общие.
+ * Карта бота: шаги двигаются мышкой или пальцем и остаются там, где их оставили, а связь тянут
+ * от точки выхода к другому шагу. Пальцем по пустому месту карта листается, как обычная страница.
  */
 export function SchemeMap({
   s,
@@ -28,10 +34,22 @@ export function SchemeMap({
   onSelect: (id: string) => void;
   onChange: (next: BotSpec | null) => void;
 }) {
-  const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
   const [drag, setDrag] = useState<Drag | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const layout = useMemo(() => mapLayout(spec, moved), [spec, moved]);
+  // Chrome не слушает touch-action внутри svg и забирал палец под листание: карта не двигалась.
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const hold = (e: TouchEvent) => {
+      if ((e.target as Element).closest("[data-step]")) e.preventDefault();
+    };
+    el.addEventListener("touchstart", hold, { passive: false });
+    return () => el.removeEventListener("touchstart", hold);
+  }, []);
+  const layout = useMemo(() => {
+    const live = drag?.kind === "node" && drag.to ? { [drag.id]: drag.to } : null;
+    return mapLayout(spec, { ...spec.map, ...live });
+  }, [spec, drag]);
   const at = new Map(layout.nodes.map((n) => [n.id, n]));
 
   const point = (e: ReactPointerEvent) => {
@@ -43,7 +61,18 @@ export function SchemeMap({
 
   return (
     <Card title={s.t("builder.map")}>
-      <p className="mb-2 text-xs text-muted">{s.t("builder.mapHint")}</p>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted">{s.t("builder.mapHint")}</p>
+        {spec.map ? (
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            onClick={() => onChange(setSpot(spec, null))}
+          >
+            {s.t("builder.mapReset")}
+          </button>
+        ) : null}
+      </div>
       <div className="overflow-auto rounded-md border border-line bg-surface-2">
         <svg
           ref={svg}
@@ -51,16 +80,16 @@ export function SchemeMap({
           height={layout.height}
           role="img"
           aria-label={s.t("builder.map")}
-          className="touch-none select-none"
+          className="select-none"
           onPointerMove={(e) => {
             if (!drag) return;
             const p = point(e);
-            if (drag.kind === "node")
-              setMoved((m) => ({
-                ...m,
-                [drag.id]: { x: Math.max(0, p.x - drag.dx), y: Math.max(0, p.y - drag.dy) },
-              }));
-            else setDrag({ ...drag, x: p.x, y: p.y });
+            if (drag.kind === "node") {
+              const to = { x: Math.max(0, p.x - drag.dx), y: Math.max(0, p.y - drag.dy) };
+              const from = at.get(drag.id)!;
+              // Палец при нажатии чуть сдвигается: это ещё не перетаскивание.
+              if (drag.to || Math.hypot(to.x - from.x, to.y - from.y) > 5) setDrag({ ...drag, to });
+            } else setDrag({ ...drag, x: p.x, y: p.y });
           }}
           onPointerUp={(e) => {
             if (drag?.kind === "link") {
@@ -68,9 +97,13 @@ export function SchemeMap({
               const to = nodeAt(layout.nodes, p.x, p.y);
               if (to) onChange(connect(spec, drag.from, drag.slot, to));
             }
+            if (drag?.kind === "node") {
+              if (drag.to) onChange(setSpot(spec, drag.id, drag.to));
+              else onSelect(drag.id);
+            }
             setDrag(null);
           }}
-          onPointerLeave={() => setDrag(null)}
+          onPointerCancel={() => setDrag(null)}
         >
           <defs>
             <marker
@@ -127,52 +160,65 @@ export function SchemeMap({
             const on = n.id === selected;
             const links = outs(n.id);
             return (
-              <g key={n.id}>
+              <g key={n.id} data-step={n.id}>
                 <rect
                   x={n.x}
                   y={n.y}
                   width={NODE_W}
                   height={NODE_H}
                   rx={8}
-                  className={`cursor-grab ${on ? "fill-accent/10 stroke-accent" : n.lost ? "fill-surface stroke-danger" : "fill-surface stroke-line"}`}
+                  className={`cursor-grab touch-none ${on ? "fill-accent/10 stroke-accent" : n.lost ? "fill-surface stroke-danger" : "fill-surface stroke-line"}`}
                   strokeWidth={on ? 2 : 1}
                   onPointerDown={(e) => {
                     const p = point(e);
-                    onSelect(n.id);
-                    setDrag({ kind: "node", id: n.id, dx: p.x - n.x, dy: p.y - n.y });
+                    svg.current!.setPointerCapture(e.pointerId);
+                    setDrag({ kind: "node", id: n.id, dx: p.x - n.x, dy: p.y - n.y, to: null });
                   }}
                 />
                 <text
                   x={n.x + 10}
                   y={n.y + 18}
-                  className="pointer-events-none fill-muted text-[10px] uppercase"
+                  className="pointer-events-none fill-muted text-[11px]"
                 >
                   {stepKind(s.t, step)}
-                  {n.id === spec.start ? ` · ${s.t("builder.startMark")}` : ""}
+                  {n.id === spec.start ? ` (${s.t("builder.startMark")})` : ""}
                 </text>
                 <text
                   x={n.x + 10}
                   y={n.y + 36}
                   className="pointer-events-none fill-current text-xs"
                 >
-                  {cut(stepTitle(s.t, spec, n.id, s.locale), 24)}
+                  {cut(stepTitle(s.t, spec, n.id, s.locale), 21)}
                 </text>
                 {links.map((l, i) => (
-                  <circle
+                  <g
                     key={l.slot}
-                    cx={n.x + NODE_W}
-                    cy={dotY(n.id, i, links.length)}
-                    r={6}
-                    className={`cursor-crosshair ${l.to ? "fill-accent" : "fill-surface stroke-accent"}`}
+                    className="cursor-crosshair touch-none"
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       const p = point(e);
-                      onSelect(n.id);
+                      svg.current!.setPointerCapture(e.pointerId);
                       setDrag({ kind: "link", from: n.id, slot: l.slot, x: p.x, y: p.y });
                     }}
                   >
-                    <title>{slotLabel(s, spec, step, l.slot)}</title>
-                  </circle>
+                    <title>{slotLabel(s.t, spec, step, l.slot, s.locale)}</title>
+                    {/* Под палец: видимая точка маленькая, попасть можно и рядом с ней. */}
+                    <rect
+                      x={n.x + NODE_W - 12}
+                      y={
+                        dotY(n.id, i, links.length) - Math.min(16, NODE_H / (links.length + 1) / 2)
+                      }
+                      width={32}
+                      height={Math.min(32, NODE_H / (links.length + 1))}
+                      fill="transparent"
+                    />
+                    <circle
+                      cx={n.x + NODE_W}
+                      cy={dotY(n.id, i, links.length)}
+                      r={6}
+                      className={l.to ? "fill-accent" : "fill-surface stroke-accent"}
+                    />
+                  </g>
                 ))}
               </g>
             );

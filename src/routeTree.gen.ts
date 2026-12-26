@@ -86,6 +86,7 @@ import { Route as AdminAuthedUndeliveredRouteImport } from './routes/admin._auth
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
 import { Route as AdminPackingIdRouteImport } from './routes/admin.packing.$id'
 import { Route as AdminPrintIdRouteImport } from './routes/admin.print.$id'
+import { Route as ApiAdminBotFileRouteImport } from './routes/api/admin/bot-file'
 import { Route as ApiAdminIconRouteImport } from './routes/api/admin/icon'
 import { Route as ApiAdminManifestRouteImport } from './routes/api/admin/manifest'
 import { Route as ApiAdminSwRouteImport } from './routes/api/admin/sw'
@@ -102,6 +103,7 @@ import { Route as ApiTelegramBotIdRouteImport } from './routes/api/telegram.$bot
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
 import { Route as AppBotBookRouteImport } from './routes/app.$bot.book'
+import { Route as AppBotFormRouteImport } from './routes/app.$bot.form'
 import { Route as AppBotSeatsRouteImport } from './routes/app.$bot.seats'
 import { Route as AppBotStoreRouteImport } from './routes/app.$bot.store'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
@@ -557,6 +559,11 @@ const AdminPrintIdRoute = AdminPrintIdRouteImport.update({
   path: '/print/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiAdminBotFileRoute = ApiAdminBotFileRouteImport.update({
+  id: '/api/admin/bot-file',
+  path: '/api/admin/bot-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminIconRoute = ApiAdminIconRouteImport.update({
   id: '/api/admin/icon',
   path: '/api/admin/icon',
@@ -635,6 +642,11 @@ const ApiZernioWebhookRoute = ApiZernioWebhookRouteImport.update({
 const AppBotBookRoute = AppBotBookRouteImport.update({
   id: '/app/$bot/book',
   path: '/app/$bot/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBotFormRoute = AppBotFormRouteImport.update({
+  id: '/app/$bot/form',
+  path: '/app/$bot/form',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppBotSeatsRoute = AppBotSeatsRouteImport.update({
@@ -1080,6 +1092,7 @@ export interface FileRoutesByFullPath {
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
@@ -1096,6 +1109,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
@@ -1241,6 +1255,7 @@ export interface FileRoutesByTo {
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
@@ -1257,6 +1272,7 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
@@ -1405,6 +1421,7 @@ export interface FileRoutesById {
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
@@ -1421,6 +1438,7 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
@@ -1570,6 +1588,7 @@ export interface FileRouteTypes {
     | '/admin/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
@@ -1586,6 +1605,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/assistant'
@@ -1731,6 +1751,7 @@ export interface FileRouteTypes {
     | '/admin/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
@@ -1747,6 +1768,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/assistant'
@@ -1894,6 +1916,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
@@ -1910,6 +1933,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/_authed/assistant'
@@ -2002,6 +2026,7 @@ export interface RootRouteChildren {
   PartnerCodeRoute: typeof PartnerCodeRoute
   SSlugRoute: typeof SSlugRouteWithChildren
   ScanBotRoute: typeof ScanBotRoute
+  ApiAdminBotFileRoute: typeof ApiAdminBotFileRoute
   ApiAdminIconRoute: typeof ApiAdminIconRoute
   ApiAdminManifestRoute: typeof ApiAdminManifestRoute
   ApiAdminSwRoute: typeof ApiAdminSwRoute
@@ -2018,6 +2043,7 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiZernioWebhookRoute: typeof ApiZernioWebhookRoute
   AppBotBookRoute: typeof AppBotBookRoute
+  AppBotFormRoute: typeof AppBotFormRoute
   AppBotSeatsRoute: typeof AppBotSeatsRoute
   AppBotStoreRoute: typeof AppBotStoreRoute
   SSlugManifestDotwebmanifestRoute: typeof SSlugManifestDotwebmanifestRoute
@@ -2575,6 +2601,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPrintIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/admin/bot-file': {
+      id: '/api/admin/bot-file'
+      path: '/api/admin/bot-file'
+      fullPath: '/api/admin/bot-file'
+      preLoaderRoute: typeof ApiAdminBotFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/icon': {
       id: '/api/admin/icon'
       path: '/api/admin/icon'
@@ -2685,6 +2718,13 @@ declare module '@tanstack/react-router' {
       path: '/app/$bot/book'
       fullPath: '/app/$bot/book'
       preLoaderRoute: typeof AppBotBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/form': {
+      id: '/app/$bot/form'
+      path: '/app/$bot/form'
+      fullPath: '/app/$bot/form'
+      preLoaderRoute: typeof AppBotFormRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/$bot/seats': {
@@ -3502,6 +3542,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartnerCodeRoute: PartnerCodeRoute,
   SSlugRoute: SSlugRouteWithChildren,
   ScanBotRoute: ScanBotRoute,
+  ApiAdminBotFileRoute: ApiAdminBotFileRoute,
   ApiAdminIconRoute: ApiAdminIconRoute,
   ApiAdminManifestRoute: ApiAdminManifestRoute,
   ApiAdminSwRoute: ApiAdminSwRoute,
@@ -3518,6 +3559,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiZernioWebhookRoute: ApiZernioWebhookRoute,
   AppBotBookRoute: AppBotBookRoute,
+  AppBotFormRoute: AppBotFormRoute,
   AppBotSeatsRoute: AppBotSeatsRoute,
   AppBotStoreRoute: AppBotStoreRoute,
   SSlugManifestDotwebmanifestRoute: SSlugManifestDotwebmanifestRoute,

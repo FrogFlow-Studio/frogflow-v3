@@ -1,9 +1,11 @@
+import { utcOffset } from "@/core/builder/engine/clock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import { salonSpec } from "@/core/builder/build/example";
 import type { AskModel, BuilderReply } from "@/core/builder/build/model.server";
 import { BUILDER_DRAFT_KEY, BUSY_MS, readDraft } from "@/core/builder/build/draft.server";
 import type { ModelRequest } from "@/core/builder/build/machine";
+import { takeClip } from "@/core/builder/build/copy";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 
 /**
@@ -47,7 +49,6 @@ const {
   rollbackBuilder,
   startTemplate,
   undoBuilder,
-  utcOffset,
 } = await import("./builder.server");
 const { builderCsv, builderRows, builderTables, confirmTransfer } =
   await import("./builder-tables.server");
@@ -77,6 +78,7 @@ function setup(settings: Record<string, unknown> = {}) {
   builder.tables.versions = [];
   builder.tables.records = [];
   builder.tables.conversations = [];
+  for (const t of ["jobs", "claims", "seqs"]) builder.tables[t] = [];
   const versions = () => builder.tables.versions as unknown as Version[];
   Object.assign(db, {
     schema: () => ({
@@ -108,6 +110,8 @@ function setup(settings: Record<string, unknown> = {}) {
     versions,
     records: builder.tables.records!,
     conversations: builder.tables.conversations!,
+    stored: (table: string) => builder.tables[table]!,
+    settings: () => db.tables.bots![0]!.settings,
     usd: () => (setting("ai_balance") as { usd: number }).usd,
     setUsd: (usd: number) => {
       db.tables.app_settings!.find((r) => r.key === "ai_balance")!.value = JSON.stringify({
@@ -217,7 +221,7 @@ describe("без ИИ", () => {
     expect(await publishBuilder(s.ctx, d.id, "a")).toEqual({ ok: false, reason: "blanks" });
 
     const patch = patchText(d.spec!, /‹[^›]*›/g, "Арт 1, 12 января");
-    expect(await editByHand(s.ctx, d.id, d.hash!, patch)).toEqual({ result: "ok" });
+    expect(await editByHand(s.ctx, d.id, d.hash!, patch)).toMatchObject({ result: "ok" });
     d = await draftOf(s.ctx);
     expect(d.checks.filter((c) => !c.ok)).toEqual([]);
     expect(await publishBuilder(s.ctx, d.id, "a")).toMatchObject({ ok: true, version: 1 });
@@ -265,7 +269,9 @@ describe("без ИИ", () => {
     spec.steps.hello.buttons.shift();
     spec.steps.hello.buttons[0].text.ru = "Помощь";
     spec.steps.hello.next = "choose_service";
-    expect(await editByHand(s.ctx, id, d.hash!, { steps: spec.steps })).toEqual({ result: "ok" });
+    expect(await editByHand(s.ctx, id, d.hash!, { steps: spec.steps })).toMatchObject({
+      result: "ok",
+    });
     d = await draftOf(s.ctx);
     expect(d.checks.every((c) => c.ok)).toBe(false);
     expect(await publishBuilder(s.ctx, id, "a")).toEqual({ ok: false, reason: "checks" });
@@ -277,6 +283,120 @@ describe("без ИИ", () => {
     const winter = new Date("2026-12-25T00:00:00Z");
     expect(utcOffset("Asia/Almaty", winter)).toBe("+05:00");
     expect(utcOffset("UTC", winter)).toBe("+00:00");
+  });
+});
+
+describe("удобство сборки", () => {
+  const comfort = () => import("./builder-comfort.server");
+  const template = async (settings: Record<string, unknown> = {}) => {
+    const s = setup({ telegram: { username: "demo_bot" }, ...settings });
+    Object.assign(s.ctx.tenant, { telegramTokenEnc: "x" });
+    await startTemplate(s.ctx, "survey");
+    return s;
+  };
+  /** Настройки магазина, какими их увидит следующий запрос. */
+  const fresh = (s: ReturnType<typeof setup>): TenantContext => ({
+    ...s.ctx,
+    tenant: { ...s.ctx.tenant, settings: s.settings() as never },
+  });
+
+  it("проверочная ссылка: открывается, новая отменяет прежнюю, закрытая не работает", async () => {
+    const { closeTest, openTest, testLink } = await comfort();
+    const s = await template();
+    expect(testLink(s.ctx)).toBeNull();
+    expect(await openTest(s.ctx)).toEqual({ ok: true, telegram: true });
+    const first = testLink(fresh(s))!;
+    expect(first.url).toMatch(/^https:\/\/t\.me\/demo_bot\?start=[A-Za-z0-9_-]{1,64}$/);
+    const hours = (Date.parse(first.until) - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(23.9);
+    expect(hours).toBeLessThanOrEqual(24);
+    await openTest(s.ctx);
+    expect(testLink(fresh(s))!.url).not.toBe(first.url);
+    await closeTest(s.ctx);
+    expect(testLink(fresh(s))).toBeNull();
+  });
+
+  it("закрытая проба стирает только свои строки, настоящие клиенты остаются", async () => {
+    const { closeTest } = await comfort();
+    const s = await template();
+    s.conversations.push(
+      { bot_id: BOT, chat_id: "test:555" },
+      { bot_id: BOT, chat_id: "555" },
+      { bot_id: "другой", chat_id: "test:1" },
+    );
+    s.records.push(
+      { id: 1, bot_id: BOT, table_key: "test:answers", data: {} },
+      { id: 2, bot_id: BOT, table_key: "answers", data: {} },
+    );
+    await closeTest(s.ctx);
+    expect(s.stored("conversations").map((r) => r.chat_id)).toEqual(["555", "test:1"]);
+    expect(s.stored("records").map((r) => r.id)).toEqual([2]);
+  });
+
+  it("без черновика и без бота ссылки нет, и сказано почему", async () => {
+    const { openTest } = await comfort();
+    const bare = setup();
+    expect(await openTest(bare.ctx)).toEqual({ ok: false, reason: "no_telegram" });
+    const s = setup({ telegram: { username: "demo_bot" } });
+    Object.assign(s.ctx.tenant, { telegramTokenEnc: "x" });
+    expect(await openTest(s.ctx)).toEqual({ ok: false, reason: "no_draft" });
+  });
+
+  it("описание версии отдаётся только своё и существующее", async () => {
+    const { versionSpec } = await comfort();
+    const s = await template();
+    s.versions().push({ version: 1, spec: salonSpec(), bot_id: BOT } as never);
+    expect(JSON.parse((await versionSpec(s.ctx, 1))!).bot).toEqual(salonSpec().bot);
+    expect(await versionSpec(s.ctx, 7)).toBeNull();
+  });
+
+  it("библиотека: сохраняет, отказывает битому и лишнему, удаляет", async () => {
+    const { deleteClip, MAX_LIBRARY, readLibrary, saveClip } = await comfort();
+    const s = await template();
+    const spec = JSON.parse((await draftOf(s.ctx)).spec!);
+    const clip = takeClip(spec, "mark", {
+      branch: true,
+      from: "d",
+      shop: "чужой",
+      title: "Кусок",
+    })!;
+    const raw = JSON.stringify(clip);
+    expect(await saveClip(s.ctx, "Оценка", raw)).toBe("ok");
+    expect(await saveClip(s.ctx, "Мусор", "{")).toBe("bad");
+    expect(await saveClip(s.ctx, "Мусор", JSON.stringify({ steps: {} }))).toBe("bad");
+    const [one] = await readLibrary(s.ctx);
+    expect(one).toMatchObject({ title: "Оценка", steps: Object.keys(clip.steps).length });
+    // Магазин в куске ставит сервер, а не браузер.
+    expect(JSON.parse(one!.clip!).shop).toBe(BOT);
+    for (let i = 1; i < MAX_LIBRARY; i++) expect(await saveClip(s.ctx, `К${i}`, raw)).toBe("ok");
+    expect(await saveClip(s.ctx, "Лишний", raw)).toBe("full");
+    await deleteClip(s.ctx, one!.id);
+    expect(await readLibrary(s.ctx)).toHaveLength(MAX_LIBRARY - 1);
+  });
+
+  it("два сохранения в библиотеку разом: ни одно не потерялось", async () => {
+    const { readLibrary, saveClip } = await comfort();
+    const s = await template();
+    const spec = JSON.parse((await draftOf(s.ctx)).spec!);
+    const raw = JSON.stringify(
+      takeClip(spec, "mark", { branch: false, from: "d", shop: BOT, title: "Кусок" }),
+    );
+    expect(await Promise.all([saveClip(s.ctx, "А", raw), saveClip(s.ctx, "Б", raw)])).toEqual([
+      "ok",
+      "ok",
+    ]);
+    expect((await readLibrary(s.ctx)).map((x) => x.title).sort()).toEqual(["А", "Б"]);
+  });
+
+  it("сохранение отвечает новым номером правки, и он растёт", async () => {
+    const s = await template();
+    const d = await draftOf(s.ctx);
+    const spec = JSON.parse(d.spec!);
+    spec.steps.done.text.ru = "Пока!";
+    const r = await editByHand(s.ctx, d.id, d.hash!, { steps: { done: spec.steps.done } });
+    const now = await draftOf(s.ctx);
+    expect(r).toEqual({ result: "ok", hash: now.hash, rev: now.rev });
+    expect(now.rev).toBeGreaterThan(d.rev);
   });
 });
 

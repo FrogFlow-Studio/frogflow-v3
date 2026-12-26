@@ -1,9 +1,13 @@
 import { builtinBlocks } from "./engine/blocks/index";
-import { validateSpec, type BotSpec, type Issue } from "./spec";
+import { stepTargets, validateSpec, type BotSpec, type Issue } from "./spec";
+import { countLimits, formSteps } from "./spec/answers";
+import { endlessLoops } from "./spec/loop";
 import { BLOCK_PARAMS, type BlockName } from "./spec/block-params";
 
 /** Предел Telegram: длиннее сообщение не уйдёт, и клиент останется без ответа. */
 const TEXT_MAX = 4096;
+/** Сколько знаков копирует кнопка «Скопировать». */
+const COPY_MAX = 256;
 
 /**
  * Описание годится для работы: верно само по себе, все его блоки есть в движке и настроены
@@ -25,9 +29,58 @@ export function checkSpec(
             path: `${path}.text.${lang}`,
             message: `Telegram принимает до ${TEXT_MAX} знаков`,
           });
+    if (step.type === "message")
+      step.buttons?.forEach((b, i) => {
+        for (const [lang, value] of Object.entries(b.copy ?? {}))
+          if (value.length > COPY_MAX)
+            issues.push({
+              code: "text_too_long",
+              path: `${path}.buttons.${i}.copy.${lang}`,
+              message: `Кнопка копирует до ${COPY_MAX} знаков`,
+            });
+      });
     if (step.type === "block") issues.push(...blockIssues(r.spec, path, step));
+    if (step.type === "ask" && step.check) {
+      const { min = -Infinity, max = Infinity } = step.check;
+      const many = step.input === "many" || step.input === "photos" ? countLimits(step) : null;
+      // У галочек без вариантов ошибка другая: сначала нужны сами варианты.
+      const none = step.input === "many" && !step.choices?.length;
+      if (min > max || (many && !none && many.min > many.max))
+        issues.push({
+          code: "check_range",
+          path: `${path}.check`,
+          message: "Под такие границы не подойдёт ни один ответ",
+        });
+    }
+    if (step.type === "form" && !formSteps(r.spec, id).length)
+      issues.push({ code: "form_empty", path, message: "После анкеты на странице нет вопросов" });
+    if (step.type === "review" && !askedBefore(r.spec).has(id))
+      issues.push({ code: "review_empty", path, message: "До итога бот ничего не спрашивает" });
   }
+  // Здесь, а не в validateSpec: уже запущенный бот из-за новой проверки остановиться не должен.
+  for (const ring of endlessLoops(r.spec))
+    issues.push({
+      code: "endless_loop",
+      path: `steps.${ring[0]}`,
+      message: `Бот ходит по кругу и не ждёт клиента: ${ring.join(", ")}`,
+    });
   return issues.length ? { ok: false, issues } : { ok: true, spec: r.spec };
+}
+
+/** Шаги, до которых можно дойти от какого-нибудь вопроса. */
+function askedBefore(spec: BotSpec): Set<string> {
+  const queue = Object.values(spec.steps).flatMap((s) => (s.type === "ask" ? [s.next] : []));
+  const seen = new Set<string>();
+  while (queue.length) {
+    const id = queue.pop()!;
+    const step = Object.hasOwn(spec.steps, id) ? spec.steps[id] : undefined;
+    if (!step || seen.has(id)) continue;
+    seen.add(id);
+    queue.push(...stepTargets(step));
+  }
+  // Вопросы общего куска: он вернётся к шагу после вызова.
+  for (const s of Object.values(spec.steps)) if (s.type === "call") seen.add(s.next);
+  return seen;
 }
 
 function blockIssues(
