@@ -86,6 +86,7 @@ import { Route as AdminAuthedUndeliveredRouteImport } from './routes/admin._auth
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
 import { Route as AdminPackingIdRouteImport } from './routes/admin.packing.$id'
 import { Route as AdminPrintIdRouteImport } from './routes/admin.print.$id'
+import { Route as ApiAdminBotFileRouteImport } from './routes/api/admin/bot-file'
 import { Route as ApiAdminIconRouteImport } from './routes/api/admin/icon'
 import { Route as ApiAdminManifestRouteImport } from './routes/api/admin/manifest'
 import { Route as ApiAdminSwRouteImport } from './routes/api/admin/sw'
@@ -557,6 +558,11 @@ const AdminPrintIdRoute = AdminPrintIdRouteImport.update({
   id: '/print/$id',
   path: '/print/$id',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiAdminBotFileRoute = ApiAdminBotFileRouteImport.update({
+  id: '/api/admin/bot-file',
+  path: '/api/admin/bot-file',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminIconRoute = ApiAdminIconRouteImport.update({
   id: '/api/admin/icon',
@@ -1086,6 +1092,7 @@ export interface FileRoutesByFullPath {
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
@@ -1248,6 +1255,7 @@ export interface FileRoutesByTo {
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
@@ -1413,6 +1421,7 @@ export interface FileRoutesById {
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
@@ -1579,6 +1588,7 @@ export interface FileRouteTypes {
     | '/admin/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
@@ -1741,6 +1751,7 @@ export interface FileRouteTypes {
     | '/admin/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
@@ -1905,6 +1916,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
@@ -2014,6 +2026,7 @@ export interface RootRouteChildren {
   PartnerCodeRoute: typeof PartnerCodeRoute
   SSlugRoute: typeof SSlugRouteWithChildren
   ScanBotRoute: typeof ScanBotRoute
+  ApiAdminBotFileRoute: typeof ApiAdminBotFileRoute
   ApiAdminIconRoute: typeof ApiAdminIconRoute
   ApiAdminManifestRoute: typeof ApiAdminManifestRoute
   ApiAdminSwRoute: typeof ApiAdminSwRoute
@@ -2587,6 +2600,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/print/$id'
       preLoaderRoute: typeof AdminPrintIdRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/admin/bot-file': {
+      id: '/api/admin/bot-file'
+      path: '/api/admin/bot-file'
+      fullPath: '/api/admin/bot-file'
+      preLoaderRoute: typeof ApiAdminBotFileRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/admin/icon': {
       id: '/api/admin/icon'
@@ -3522,6 +3542,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartnerCodeRoute: PartnerCodeRoute,
   SSlugRoute: SSlugRouteWithChildren,
   ScanBotRoute: ScanBotRoute,
+  ApiAdminBotFileRoute: ApiAdminBotFileRoute,
   ApiAdminIconRoute: ApiAdminIconRoute,
   ApiAdminManifestRoute: ApiAdminManifestRoute,
   ApiAdminSwRoute: ApiAdminSwRoute,

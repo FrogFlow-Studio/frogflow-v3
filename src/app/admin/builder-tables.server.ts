@@ -36,7 +36,7 @@ export interface BotTable {
 }
 
 /** Описания, по которым бот пишет данные: работающее и черновик. */
-async function specs(ctx: TenantContext): Promise<BotSpec[]> {
+export async function specs(ctx: TenantContext): Promise<BotSpec[]> {
   const version = ctx.tenant.settings.builder?.live_version;
   const [saved, live] = await Promise.all([
     readDraft(ctx),
@@ -57,7 +57,7 @@ const bookingTables = (all: BotSpec[]) =>
       ),
   );
 
-function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
+export function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
   const own = all.map((s) => s.tables[key]).find(Boolean);
   // Таблица платежей может называться иначе, столбцы у неё те же.
   const system = all.some((s) => s.payments?.table === key) ? SYSTEM.payments! : SYSTEM[key];
@@ -97,6 +97,8 @@ export async function builderTables(
       .from("conversations")
       .select("chat_id", { count: "exact", head: true })
       .eq("bot_id", ctx.tenant.id)
+      // Проба черновика клиентом не считается.
+      .not("chat_id", "like", "test:%")
       .then(({ count, error }) => {
         if (error) throw serverFailure(`Конструктор, гости: ${error.message}`);
         return count ?? 0;
@@ -105,7 +107,7 @@ export async function builderTables(
   return { tables, people };
 }
 
-const cellOf = (row: Row, key: string) => {
+export const cellOf = (row: Row, key: string) => {
   const v = row[key];
   return v === undefined || v === null || typeof v === "object" ? "" : String(v);
 };

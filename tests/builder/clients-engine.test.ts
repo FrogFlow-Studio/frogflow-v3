@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BotSpec } from "@/core/builder/spec";
+import { funnelOf } from "@/core/builder/clients";
 import { clubSpec } from "./fixtures";
 import { MemoryStore, simChat } from "./sim";
 
@@ -88,5 +89,25 @@ describe("рассылка и клиент", () => {
     store.conversations.get("1001")!.vars._gone = true;
     await chat.command("start");
     expect(vars(store)._gone).toBeUndefined();
+  });
+});
+
+describe("воронка", () => {
+  const visit = (path: string, waiting: string | null) => ({
+    path,
+    waiting,
+    source: null,
+    paid: null,
+  });
+  it("дошедший до конца не считается потерянным, даже если снова открыл бота", () => {
+    const { steps } = funnelOf(quizSpec(), [
+      visit("hello,name", "name"),
+      visit("hello,name,bye", "hello"),
+    ]);
+    expect(steps.map((s) => [s.id, s.reached, s.stopped])).toEqual([
+      ["hello", 2, 0],
+      ["name", 2, 1],
+      ["bye", 1, 1],
+    ]);
   });
 });

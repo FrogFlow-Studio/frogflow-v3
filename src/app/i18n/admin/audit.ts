@@ -236,6 +236,15 @@ export const ru = {
   "audit.action.closeBuilderTestFn": "закрыл проверочную ссылку на бота",
   "audit.action.saveBuilderClipFn": "сохранил кусок бота в библиотеку",
   "audit.action.deleteBuilderClipFn": "удалил кусок бота из библиотеки",
+  "audit.action.replyToBotClientFn": "ответил клиенту своего бота",
+  "audit.action.returnBotClientFn": "вернул клиента своему боту",
+  "audit.action.changeBotClientFn": "изменил карточку клиента своего бота",
+  "audit.action.eraseBotClientFn": "стёр данные клиента своего бота",
+  "audit.action.saveBotMailFn": "сохранил рассылку своего бота",
+  "audit.action.removeBotMailFn": "удалил черновик рассылки своего бота",
+  "audit.action.testBotMailFn": "прислал себе рассылку своего бота на пробу",
+  "audit.action.startBotMailFn": "отправил рассылку своего бота",
+  "audit.action.cancelBotMailFn": "остановил рассылку своего бота",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -473,6 +482,15 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.closeBuilderTestFn": "ботты тексеру сілтемесін жапты",
   "audit.action.saveBuilderClipFn": "бот бөлігін кітапханаға сақтады",
   "audit.action.deleteBuilderClipFn": "бот бөлігін кітапханадан өшірді",
+  "audit.action.replyToBotClientFn": "өз ботының клиентіне жауап берді",
+  "audit.action.returnBotClientFn": "клиентті өз ботына қайтарды",
+  "audit.action.changeBotClientFn": "өз боты клиентінің карточкасын өзгертті",
+  "audit.action.eraseBotClientFn": "өз боты клиентінің деректерін өшірді",
+  "audit.action.saveBotMailFn": "өз ботының таратуын сақтады",
+  "audit.action.removeBotMailFn": "өз боты таратуының жобасын жойды",
+  "audit.action.testBotMailFn": "өз ботының таратуын сынап жіберді",
+  "audit.action.startBotMailFn": "өз ботының таратуын жіберді",
+  "audit.action.cancelBotMailFn": "өз ботының таратуын тоқтатты",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -711,6 +729,15 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.closeBuilderTestFn": "closed the bot's test link",
   "audit.action.saveBuilderClipFn": "saved a bot piece to the library",
   "audit.action.deleteBuilderClipFn": "deleted a bot piece from the library",
+  "audit.action.replyToBotClientFn": "replied to a custom bot customer",
+  "audit.action.returnBotClientFn": "handed a customer back to the custom bot",
+  "audit.action.changeBotClientFn": "changed a custom bot customer’s card",
+  "audit.action.eraseBotClientFn": "erased a custom bot customer’s data",
+  "audit.action.saveBotMailFn": "saved a custom bot broadcast",
+  "audit.action.removeBotMailFn": "deleted a custom bot broadcast draft",
+  "audit.action.testBotMailFn": "sent a test of a custom bot broadcast",
+  "audit.action.startBotMailFn": "sent a custom bot broadcast",
+  "audit.action.cancelBotMailFn": "stopped a custom bot broadcast",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -950,4 +977,13 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.closeBuilderTestFn": "botning sinov havolasini yopdi",
   "audit.action.saveBuilderClipFn": "bot qismini kutubxonaga saqladi",
   "audit.action.deleteBuilderClipFn": "bot qismini kutubxonadan oʻchirdi",
+  "audit.action.replyToBotClientFn": "oʻz boti mijoziga javob berdi",
+  "audit.action.returnBotClientFn": "mijozni oʻz botiga qaytardi",
+  "audit.action.changeBotClientFn": "oʻz boti mijozi kartasini oʻzgartirdi",
+  "audit.action.eraseBotClientFn": "oʻz boti mijozining maʼlumotlarini oʻchirdi",
+  "audit.action.saveBotMailFn": "oʻz boti tarqatmasini saqladi",
+  "audit.action.removeBotMailFn": "oʻz boti tarqatmasi qoralamasini oʻchirdi",
+  "audit.action.testBotMailFn": "oʻz boti tarqatmasini sinab yubordi",
+  "audit.action.startBotMailFn": "oʻz boti tarqatmasini yubordi",
+  "audit.action.cancelBotMailFn": "oʻz boti tarqatmasini toʻxtatdi",
 };

@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
 import { editBuilderFn, undoBuilderFn } from "@/app/admin/builder.functions";
 import { blankLangs, blanks } from "@/core/builder/build/edit";
 import { hardIssues, issuesByStep } from "@/core/builder/build/issues";
@@ -7,19 +7,116 @@ import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, useAction } from "@/app/ui";
 import { BotSettings } from "./bot";
 import { MenuEditor } from "./buttons";
+import { ClientsTab } from "./clients";
 import { DataTab } from "./data";
 import { LaunchTab } from "./launch";
 import { LogicPanel } from "./logic";
 import { Phone } from "./phone";
+import { MailTab } from "./mails";
 import { SchemeMap } from "./map";
 import { AddStep, placesOf, usualPlace, type Place } from "./palette";
+import { ReportTab } from "./report";
 import { SaveBar } from "./save-bar";
 import { StepList, StepPanel } from "./scheme";
 import type { BuilderView, DraftView, Screen } from "./shared";
 import { AiLocked, OutcomeNote } from "./start";
 import { useDraft } from "./use-draft";
 
-export type Tab = "scheme" | "data" | "launch";
+export const TABS = ["scheme", "data", "clients", "mail", "report", "launch"] as const;
+export type Tab = (typeof TABS)[number];
+/** Вкладки, на которых правят самого бота: над ними стоит полоса сохранения. */
+const EDITS: readonly Tab[] = ["scheme", "data"];
+const PEOPLE: readonly Tab[] = ["clients", "mail", "report"];
+
+function TabBar({
+  s,
+  tabs,
+  tab,
+  setTab,
+}: {
+  s: Screen;
+  tabs: readonly Tab[];
+  tab: Tab;
+  setTab: (t: Tab) => void;
+}) {
+  return (
+    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
+      {tabs.map((k) => (
+        <button
+          key={k}
+          role="tab"
+          type="button"
+          aria-selected={tab === k}
+          onClick={() => setTab(k)}
+          className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm ${tab === k ? "border-accent font-medium" : "border-transparent text-muted"}`}
+        >
+          {s.t(`builder.tab.${k}` as AdminKey)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Вкладки о людях: от черновика не зависят. */
+function PeopleTab({
+  s,
+  view,
+  spec,
+  tab,
+  onStep,
+}: {
+  s: Screen;
+  view: BuilderView;
+  spec: BotSpec;
+  tab: Tab;
+  onStep: (id: string) => void;
+}) {
+  if (tab === "clients") return <ClientsTab s={s} spec={spec} canErase={view.canLaunch} />;
+  if (tab === "mail")
+    return (
+      <MailTab
+        s={s}
+        spec={spec}
+        live={view.liveVersion !== null}
+        canSend={view.canLaunch}
+        utcOffset={view.utcOffset}
+      />
+    );
+  if (tab === "report") return <ReportTab s={s} onStep={onStep} />;
+  return null;
+}
+
+/** Схему собирают заново, а прежний бот работает: его клиенты, рассылки и отчёт на месте. */
+export function RunningBot({
+  s,
+  view,
+  tab,
+  setTab,
+  children,
+}: {
+  s: Screen;
+  view: BuilderView;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  children: ReactNode;
+}) {
+  const spec = useMemo(
+    () => (view.liveSpec ? (JSON.parse(view.liveSpec) as BotSpec) : null),
+    [view.liveSpec],
+  );
+  if (!spec) return children;
+  const people = PEOPLE.includes(tab);
+  return (
+    <div className="space-y-4">
+      <TabBar s={s} tabs={["scheme", ...PEOPLE]} tab={people ? tab : "scheme"} setTab={setTab} />
+      {people ? (
+        <PeopleTab s={s} view={view} spec={spec} tab={tab} onStep={() => setTab("scheme")} />
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
 
 /** Бот, в котором кроме приветствия и связи с человеком ничего нет. */
 const isBlank = (spec: BotSpec) =>
@@ -127,22 +224,9 @@ export function Workspace({
           {s.t("builder.startOver")}
         </button>
       </div>
-      <div role="tablist" className="flex gap-1 border-b border-line">
-        {(["scheme", "data", "launch"] as const).map((k) => (
-          <button
-            key={k}
-            role="tab"
-            type="button"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-accent font-medium" : "border-transparent text-muted"}`}
-          >
-            {s.t(`builder.tab.${k}` as AdminKey)}
-          </button>
-        ))}
-      </div>
+      <TabBar s={s} tabs={TABS} tab={tab} setTab={setTab} />
 
-      {tab !== "launch" && (
+      {EDITS.includes(tab) && (
         <SaveBar
           s={s}
           spec={local}
@@ -270,6 +354,16 @@ export function Workspace({
         </>
       )}
       {tab === "data" && <DataTab key={d.epoch} s={s} spec={local} onChange={change} />}
+      <PeopleTab
+        s={s}
+        view={view}
+        spec={local}
+        tab={tab}
+        onStep={(id) => {
+          select(id);
+          setTab("scheme");
+        }}
+      />
       {tab === "launch" && (
         <LaunchTab
           s={s}

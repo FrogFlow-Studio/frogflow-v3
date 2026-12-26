@@ -157,6 +157,11 @@ export async function startMail(ctx: Ctx, id: string, spec: BotSpec, now = new D
   const saved = await changeMail(ctx, id, (m) => {
     if (m.status !== "draft") return null;
     const issues = mailIssues(m, spec, now, utcOffset(ctx.timezone));
+    if (issues.length === 1 && issues[0] === "step")
+      throw new UserError(
+        "err.builder.mailStep",
+        "Кнопка ведёт в шаг, которого нет в запущенном боте. Запустите новую версию бота.",
+      );
     if (issues.length)
       throw new UserError(
         "err.builder.mailIssues",

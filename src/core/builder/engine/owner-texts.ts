@@ -4,6 +4,7 @@ import type { Lang } from "@/core/builder/spec";
 export interface OwnerTexts {
   handoff(who: string): string;
   clientWrote(who: string, text: string): string;
+  keeper(login: string): string;
   clientSentFile(who: string): string;
   paid(sum: string, who: string, provider: string, id: string): string;
   paidMismatch(sum: string, who: string, provider: string, id: string): string;
@@ -71,6 +72,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     noClient: "Такого клиента у бота нет.",
     handoff: (who) => `Клиент ${who} просит администратора`,
     clientWrote: (who, text) => `Сообщение от клиента ${who}: ${text}`,
+    keeper: (x) => `Ведёт: ${x}`,
     clientSentFile: (who) => `Клиент ${who} прислал файл`,
     paid: (sum, who, p, id) => `Оплата ${sum} от ${who} (${p}, №${id})`,
     paidMismatch: (sum, who, p, id) =>
@@ -123,6 +125,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     noClient: "Ботта мұндай клиент жоқ.",
     handoff: (who) => `${who} клиенті әкімшіні сұрап жатыр`,
     clientWrote: (who, text) => `${who} клиентінен хабарлама: ${text}`,
+    keeper: (x) => `Жауапты: ${x}`,
     clientSentFile: (who) => `${who} клиенті файл жіберді`,
     paid: (sum, who, p, id) => `Төлем ${sum}, клиент ${who} (${p}, №${id})`,
     paidMismatch: (sum, who, p, id) =>
@@ -172,6 +175,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     noClient: "Botda bunday mijoz yo'q.",
     handoff: (who) => `Mijoz ${who} administratorni so'rayapti`,
     clientWrote: (who, text) => `Mijoz ${who} yozdi: ${text}`,
+    keeper: (x) => `Masʼul: ${x}`,
     clientSentFile: (who) => `Mijoz ${who} fayl yubordi`,
     paid: (sum, who, p, id) => `To'lov ${sum}, mijoz ${who} (${p}, №${id})`,
     paidMismatch: (sum, who, p, id) =>
@@ -226,6 +230,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     noClient: "The bot has no such customer.",
     handoff: (who) => `Customer ${who} asks for a person`,
     clientWrote: (who, text) => `Message from customer ${who}: ${text}`,
+    keeper: (x) => `Assigned to: ${x}`,
     clientSentFile: (who) => `Customer ${who} sent a file`,
     paid: (sum, who, p, id) => `Payment ${sum} from ${who} (${p}, No. ${id})`,
     paidMismatch: (sum, who, p, id) =>
@@ -280,6 +285,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     noClient: "Ботто мындай кардар жок.",
     handoff: (who) => `${who} кардары администраторду сурап жатат`,
     clientWrote: (who, text) => `${who} кардарынан билдирүү: ${text}`,
+    keeper: (x) => `Жооптуу: ${x}`,
     clientSentFile: (who) => `${who} кардары файл жөнөттү`,
     paid: (sum, who, p, id) => `Төлөм ${sum}, кардар ${who} (${p}, №${id})`,
     paidMismatch: (sum, who, p, id) =>

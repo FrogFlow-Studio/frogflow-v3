@@ -19,7 +19,7 @@ import {
   TEST_ARG,
   testBot,
 } from "@/core/builder/test-chat.server";
-import type { Lang } from "@/core/builder/spec";
+import type { Lang, Media } from "@/core/builder/spec";
 import { builderStore } from "@/core/builder/store.server";
 import { reportError } from "@/lib/errors";
 import { rejectedForSure, type TelegramApi } from "../api";
@@ -352,7 +352,7 @@ export async function builderReply(
   api: TelegramApi,
   version: number,
   chat: string,
-  msg: { text: string; media?: { kind: "photo" | "document"; url: string; name?: string } },
+  msg: { text: string; media?: Media | undefined },
   by: string,
 ): Promise<ReplyResult> {
   const { engine, store, outbox, log } = await partsFor(ctx, api, version);

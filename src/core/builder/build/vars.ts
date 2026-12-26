@@ -1,5 +1,5 @@
 import type { BotSpec, Lang, LocalText, Step } from "../spec";
-import { stepLinks } from "./edit";
+import { stepLinks, stepOrder } from "./edit";
 
 /** Что бот уже знает о клиенте к этому шагу: ответы, выбранная строка, запись, заказ, оплата. */
 export interface VarInfo {
@@ -166,6 +166,23 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
   return [...texts.map(info("text")), ...numbers.map(info("number"))];
 }
 
+const counterVars = (spec: BotSpec): VarInfo[] =>
+  Object.entries(spec.counters ?? {}).map(([key, name]) => ({
+    ref: `calc.${key}`,
+    kind: "number" as const,
+    from: null,
+    label: Object.fromEntries(spec.bot.languages.map((l) => [l, name])),
+    key: null,
+  }));
+
+/** Всё, что бот может знать о клиенте, в порядке разговора. */
+export function allVars(spec: BotSpec): VarInfo[] {
+  const seen = new Set<string>();
+  return [...stepOrder(spec).flatMap(({ id }) => stepVars(spec, id)), ...counterVars(spec)].filter(
+    ({ ref }) => !seen.has(ref) && seen.add(ref),
+  );
+}
+
 /** Всё, что можно вставить в текст этого шага, в порядке разговора. */
 export function varsBefore(spec: BotSpec, id: string): VarInfo[] {
   const before = stepsBefore(spec, id);
@@ -178,13 +195,7 @@ export function varsBefore(spec: BotSpec, id: string): VarInfo[] {
       label: null,
       key: `now.${f}` as const,
     })),
-    ...Object.entries(spec.counters ?? {}).map(([key, name]) => ({
-      ref: `calc.${key}`,
-      kind: "number" as const,
-      from: null,
-      label: Object.fromEntries(spec.bot.languages.map((l) => [l, name])),
-      key: null,
-    })),
+    ...counterVars(spec),
     // Текст карточки видит столбцы своей строки.
     ...(spec.steps[id]?.type === "cards" && !spec.steps[id].items ? stepVars(spec, id) : []),
   ];

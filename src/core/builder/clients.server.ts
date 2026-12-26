@@ -10,7 +10,7 @@ import {
   type Visit,
 } from "./clients";
 import { builderDb } from "./db";
-import type { Conversation, Row, Vars } from "./engine";
+import type { Row, Vars } from "./engine";
 import { GONE, OFF, PAID, SEEN, SINCE, SOURCE } from "./engine/engine";
 import type { BotSpec, Lang } from "./spec";
 

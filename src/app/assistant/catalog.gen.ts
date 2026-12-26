@@ -284,6 +284,134 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
  {
+  "name": "builderClientsFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Клиенты своего бота: поиск, отбор по метке, покупке, языку и давности.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderClients)",
+  "input": "MailFilter.extend({ q: z.string().max(100).optional(), waiting: z.boolean().optional(), mine: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000), })"
+ },
+ {
+  "name": "builderClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Карточка клиента своего бота: ответы, метки, заявки и переписка.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderClient)",
+  "input": "z.object({ chat, locale: z.string().max(5) }); где chat = z.string().regex(/^\\d{1,20}$/)"
+ },
+ {
+  "name": "builderChatLogFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Служебная: прежние сообщения переписки с клиентом своего бота.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderChatLog)",
+  "input": "z.object({ chat, before: z.number().int().positive() }); где chat = z.string().regex(/^\\d{1,20}$/)"
+ },
+ {
+  "name": "replyToBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Ответить клиенту своего бота. Бот после этого молчит, пока клиента ему не вернут.",
+  "hint": "Зовёт app/admin/builder-clients.server (replyToClient)",
+  "input": "z .object({ chat, text: z.string().trim().max(4096), media: Media.optional() }) .refine((v) => (v.media ? v.text.length <= 1024 : v.text.length > 0)); где chat = z.string().regex(/^\\d{1,20}$/)"
+ },
+ {
+  "name": "returnBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Вернуть клиента своего бота боту: дальше ему отвечает бот.",
+  "hint": "Зовёт app/admin/builder-clients.server (returnClient)",
+  "input": "z.object({ chat }); где chat = z.string().regex(/^\\d{1,20}$/)"
+ },
+ {
+  "name": "changeBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "",
+  "hint": "Зовёт app/admin/builder-clients.server (changeClient)",
+  "input": "z .object({ chat, change: z.discriminatedUnion(\"kind\", [ z.object({ kind: z.literal(\"assign\"), to: who.nullable() }), z.object({ kind: z.literal(\"tag\"), tag: Id, on: z.boolean() }), z.object({ kind: z.literal(\"mail\"), on: z.boolean() }), ]), }); где chat = z.string().regex(/^\\d{1,20}$/); who = z.string().min(1).max(100)"
+ },
+ {
+  "name": "eraseBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Стереть клиента своего бота по его просьбе: ответы, заявки, переписку. Вернуть нельзя.",
+  "hint": "Зовёт app/admin/builder-clients.server (eraseBotClient)",
+  "input": "z.object({ chat }); где chat = z.string().regex(/^\\d{1,20}$/)"
+ },
+ {
+  "name": "builderMailsFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Рассылки своего бота с итогами: дошло, не дошло, остановили бота, нажали кнопку.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderMails)",
+  "input": "z.object({ before: z.number().int().positive().optional() })"
+ },
+ {
+  "name": "builderSourcesFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Служебная: коды ссылок, по которым приходили клиенты своего бота.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderSources)",
+  "input": ""
+ },
+ {
+  "name": "mailAudienceFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Сколько клиентов своего бота получит рассылка с таким отбором.",
+  "hint": "Зовёт app/admin/builder-clients.server (audience)",
+  "input": "MailFilter"
+ },
+ {
+  "name": "saveBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Сохранить черновик рассылки своего бота. Клиентам ничего не уходит.",
+  "hint": "Зовёт app/admin/builder-clients.server (saveBotMail)",
+  "input": "z.object({ id: mailId.nullable(), body: MailBody }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "removeBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Удалить черновик рассылки своего бота.",
+  "hint": "Зовёт app/admin/builder-clients.server (removeBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "testBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Прислать рассылку своего бота на пробу администраторам магазина.",
+  "hint": "Зовёт app/admin/builder-clients.server (testBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "startBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Отправить рассылку своего бота клиентам сейчас или в назначенное время.",
+  "hint": "Зовёт app/admin/builder-clients.server (startBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "cancelBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Остановить рассылку своего бота: кому не успели, тем не уйдёт.",
+  "hint": "Зовёт app/admin/builder-clients.server (cancelBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "builderReportFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Путь клиентов по своему боту: сколько дошло до каждого шага, где уходят, откуда пришли.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderReport)",
+  "input": "z .object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).nullable(), locale: z.enum(SUPPORTED_LOCALES), })"
+ },
+ {
   "name": "builderStateFn",
   "file": "admin/builder.functions",
   "method": "GET",
@@ -4949,6 +5077,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/bot-preview.functions": () => import("@/app/admin/bot-preview.functions"),
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),
+  "admin/builder-clients.functions": () => import("@/app/admin/builder-clients.functions"),
   "admin/builder.functions": () => import("@/app/admin/builder.functions"),
   "admin/bundle.functions": () => import("@/app/admin/bundle.functions"),
   "admin/catalog.functions": () => import("@/app/admin/catalog.functions"),

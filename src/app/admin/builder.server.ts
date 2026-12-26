@@ -68,6 +68,9 @@ export async function builderState(ctx: TenantContext) {
   const [saved, ai] = await Promise.all([readDraft(ctx), builderAiAccess(ctx)]);
   const d = saved.draft;
   const { testLink } = await import("./builder-comfort.server");
+  const liveVersion = ctx.tenant.settings.builder?.live_version ?? null;
+  // Схему собирают заново, а прежний бот работает: клиенты и рассылки остаются под рукой.
+  const running = !d?.built && liveVersion !== null ? await loadSpec(ctx, liveVersion) : null;
   return {
     ai,
     /** Магазин: по нему вставка узнаёт, видны ли ей загруженные файлы. */
@@ -75,7 +78,8 @@ export async function builderState(ctx: TenantContext) {
     /** Открытая проверочная ссылка на черновик. */
     test: testLink(ctx),
     busy: isBusy(saved),
-    liveVersion: ctx.tenant.settings.builder?.live_version ?? null,
+    liveVersion,
+    liveSpec: running && JSON.stringify(running),
     /** Имя подключённого бота; без него запускать негде. */
     telegram: ctx.tenant.telegramTokenEnc ? (ctx.tenant.settings.telegram?.username ?? "") : null,
     /** Часовой пояс магазина: в нём записывают блоки, добавленные руками. */

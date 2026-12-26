@@ -416,8 +416,15 @@ export function createEngine(opts: EngineOptions) {
     };
     /** О разговоре с человеком продавцу нужна и кнопка, которая вернёт клиента боту. */
     const toBot = () => ({ buttons: [{ text: owner.toBot, data: `own:bot:${conv.chatId}` }] });
+    // За кем закреплён клиент, видно в каждой записке о нём: остальные не отвечают вдвоём.
+    const kept = conv.vars[ASSIGNED];
+    const keeper = typeof kept === "string" && kept ? `\n${owner.keeper(kept)}` : "";
     const tell = (text: string, about: OwnerNote["about"]) =>
-      fx.ownerNotes.push({ text, about, ...(about === "chat" ? toBot() : {}) });
+      fx.ownerNotes.push({
+        text: about === "chat" ? text + keeper : text,
+        about,
+        ...(about === "chat" ? toBot() : {}),
+      });
     const backToBot = (): OutButton => ({ text: t(SYSTEM.backToBot), data: "home" });
     const user = conv.vars.user;
     const name = user && typeof user === "object" ? user.name : null;

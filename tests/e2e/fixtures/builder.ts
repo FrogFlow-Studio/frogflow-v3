@@ -33,3 +33,8 @@ export const BUILDER_LIVE_TOKEN = "700000970:E2E-builder-live-token";
 export const BUILDER_GUEST = 500000990;
 /** Магазин без открытого раздела: страница уводит на обзор. */
 export const BUILDER_OFF = shop(3, "off");
+/** Запущенный бот с клиентами, перепиской и метками (builder-clients.spec.ts). */
+export const BUILDER_CLIENTS = {
+  desktop: shop("d", "clients-desktop"),
+  phone: shop("e", "clients-phone"),
+} as const;

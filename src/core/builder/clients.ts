@@ -85,7 +85,7 @@ export interface FunnelStep {
   id: string;
   /** Сколько людей дошли до шага. */
   reached: number;
-  /** Сколько остановились на нём и молчат. */
+  /** Сколько остановились на нём; у конца разговора — сколько до него дошли последним. */
   stopped: number;
 }
 
@@ -96,7 +96,9 @@ export function funnelOf(spec: BotSpec, visits: Visit[]): { people: number; step
   for (const v of visits) {
     const path = (v.path ?? "").split(",").filter(Boolean);
     for (const id of path) reached.set(id, (reached.get(id) ?? 0) + 1);
-    const last = v.waiting ?? path.at(-1);
+    // Кто хоть раз дошёл до конца, того бот не потерял, даже если человек потом открыл меню снова.
+    const end = path.filter((id) => spec.steps[id]?.type === "end").at(-1);
+    const last = end ?? v.waiting ?? path.at(-1);
     if (last) stopped.set(last, (stopped.get(last) ?? 0) + 1);
   }
   return {

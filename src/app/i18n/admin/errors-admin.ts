@@ -258,6 +258,13 @@ export const ru = {
   "err.stock.stocktakeTaken": "Инвентаризацию подтверждает другой сотрудник — обновите страницу.",
   "err.stock.stocktakePosted":
     "Инвентаризация уже подтверждена или подтверждается — повторно остаток не меняется.",
+  "err.builder.noClient": "Такого клиента у бота нет. Обновите страницу.",
+  "err.builder.noSeller": "Такого сотрудника в команде нет.",
+  "err.builder.noTag": "Такой метки у бота нет. Обновите страницу.",
+  "err.builder.mailGone": "Рассылка уже ушла или отменена. Обновите страницу.",
+  "err.builder.mailIssues": "Рассылка не готова: проверьте текст, кнопки и время.",
+  "err.builder.mailStep":
+    "Кнопка ведёт в шаг, которого нет в запущенном боте. Запустите новую версию бота.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -514,6 +521,13 @@ export const kk: SectionDict<typeof ru> = {
   "err.stock.stocktakeTaken": "Түгендеуді басқа қызметкер растап жатыр — бетті жаңартыңыз.",
   "err.stock.stocktakePosted":
     "Түгендеу расталған немесе расталып жатыр — қалдық қайта өзгермейді.",
+  "err.builder.noClient": "Ботта мұндай клиент жоқ. Бетті жаңартыңыз.",
+  "err.builder.noSeller": "Командада мұндай қызметкер жоқ.",
+  "err.builder.noTag": "Ботта мұндай белгі жоқ. Бетті жаңартыңыз.",
+  "err.builder.mailGone": "Тарату жіберілген немесе тоқтатылған. Бетті жаңартыңыз.",
+  "err.builder.mailIssues": "Тарату дайын емес: мәтінді, батырмаларды және уақытты тексеріңіз.",
+  "err.builder.mailStep":
+    "Түйме іске қосылған ботта жоқ қадамға апарады. Боттың жаңа нұсқасын іске қосыңыз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -773,6 +787,13 @@ export const en: SectionDict<typeof ru> = {
     "Another team member is confirming this stocktake — refresh the page.",
   "err.stock.stocktakePosted":
     "The stocktake is already confirmed or being confirmed — stock is not changed again.",
+  "err.builder.noClient": "The bot has no such customer. Refresh the page.",
+  "err.builder.noSeller": "There is no such person on the team.",
+  "err.builder.noTag": "The bot has no such tag. Refresh the page.",
+  "err.builder.mailGone": "This broadcast has already gone out or was cancelled. Refresh the page.",
+  "err.builder.mailIssues": "The broadcast is not ready: check the text, buttons and time.",
+  "err.builder.mailStep":
+    "A button leads to a step the running bot does not have. Launch the new version of the bot.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1039,4 +1060,11 @@ export const uz: SectionDict<typeof ru> = {
   "err.stock.stocktakeTaken": "Inventarizatsiyani boshqa xodim tasdiqlamoqda — sahifani yangilang.",
   "err.stock.stocktakePosted":
     "Inventarizatsiya allaqachon tasdiqlangan yoki tasdiqlanmoqda — qoldiq qayta oʻzgarmaydi.",
+  "err.builder.noClient": "Botda bunday mijoz yoʻq. Sahifani yangilang.",
+  "err.builder.noSeller": "Jamoada bunday xodim yoʻq.",
+  "err.builder.noTag": "Botda bunday belgi yoʻq. Sahifani yangilang.",
+  "err.builder.mailGone": "Tarqatma yuborilgan yoki bekor qilingan. Sahifani yangilang.",
+  "err.builder.mailIssues": "Tarqatma tayyor emas: matn, tugmalar va vaqtni tekshiring.",
+  "err.builder.mailStep":
+    "Tugma ishga tushirilgan botda yoʻq qadamga olib boradi. Botning yangi versiyasini ishga tushiring.",
 };

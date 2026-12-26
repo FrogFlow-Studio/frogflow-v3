@@ -46,6 +46,8 @@ describe("меню админки", () => {
     expect(nav.groups.flatMap((g) => g.items.map(navKey))).toEqual([
       "/admin/builder",
       "/admin/builder?tab=data",
+      "/admin/builder?tab=clients",
+      "/admin/builder?tab=mail",
       "/admin/settings",
       "/admin/billing",
       "/admin/ai-balance",
@@ -57,7 +59,12 @@ describe("меню админки", () => {
       "/admin/help/guide",
       "/admin/help/trouble",
     ]);
-    expect(nav.pinned).toEqual(["/admin/builder", "/admin/builder?tab=data"]);
+    expect(nav.pinned).toEqual([
+      "/admin/builder",
+      "/admin/builder?tab=data",
+      "/admin/builder?tab=clients",
+      "/admin/builder?tab=mail",
+    ]);
     expect(nav.primary.map(navKey)).toEqual([
       "/admin",
       "/admin/builder",
@@ -77,7 +84,13 @@ describe("меню админки", () => {
     // Отметка без открытого раздела ничего не значит.
     expect(builderWorkspace(shop({ builderOnly: true }))).toBe(false);
     for (const locale of SUPPORTED_LOCALES)
-      for (const key of ["builder.nav.data", "builder.home.title", "builder.home.people"] as const)
+      for (const key of [
+        "builder.nav.data",
+        "builder.nav.clients",
+        "builder.nav.mail",
+        "builder.home.title",
+        "builder.home.people",
+      ] as const)
         expect(adminT(locale)(key as AdminKey), `${locale} ${key}`).not.toBe(key);
   });
 

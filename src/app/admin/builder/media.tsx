@@ -60,7 +60,7 @@ export function Thumb({
 }
 
 /** Файл с телефона или ссылка: то, что вернётся, можно ставить в сообщение. */
-function FilePick({
+export function FilePick({
   s,
   accept,
   photoOnly,
