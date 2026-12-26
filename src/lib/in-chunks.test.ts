@@ -51,6 +51,10 @@ const PAGE = "список из одной страницы чтения (не �
 const FEW = "список из позиций одного заказа или одного покупателя — единицы";
 
 const ALLOWED: Record<string, string[]> = {
+  "src/core/builder/clients.server.ts": [
+    `${FIXED} (таблицы денег: счета и оплаты)`,
+    "магазины конструктора: scope приходит кусками от крона retention",
+  ],
   "src/app/admin/orders.functions.ts": [`${PAGE} (заказы из «Не доставлено», ≤ 200)`],
   "src/app/admin/invoice.server.ts": [FEW],
   "src/app/admin/onboarding.server.ts": [
