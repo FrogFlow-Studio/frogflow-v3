@@ -24,6 +24,8 @@ export interface SimChatOptions {
   botUsername?: string;
   /** Часовой пояс владельца вида «+05:00». */
   utcOffset?: string;
+  /** Случайная ветка: в пробе настоящая, в тесте заданная. */
+  random?: () => number;
 }
 
 /**
@@ -43,6 +45,7 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     appBase: opts.appBase ?? "https://app.test/app/sim",
     botUsername: opts.botUsername ?? "sim_bot",
     ...(opts.utcOffset ? { utcOffset: opts.utcOffset } : {}),
+    ...(opts.random ? { random: opts.random } : {}),
     sleep: async () => {},
   });
   const chatId = opts.chatId ?? "1001";

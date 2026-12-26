@@ -9,6 +9,7 @@ import { MenuEditor } from "./buttons";
 import { DataTab } from "./data";
 import { issueText, stepTitle } from "./labels";
 import { LaunchTab } from "./launch";
+import { LogicPanel } from "./logic";
 import { Phone } from "./phone";
 import { SchemeMap } from "./map";
 import { AddStep, placesOf, usualPlace, type Place } from "./palette";
@@ -23,6 +24,14 @@ type Saved =
   | { kind: "stale" }
   | { kind: "invalid"; issues: Array<{ code: string; path: string }> }
   | { kind: "cant"; text: string };
+
+/** Разделы бота, где ошибку не показать на шаге. */
+const PARTS: Record<string, AdminKey> = {
+  menu: "builder.menu",
+  words: "builder.words",
+  fallback: "builder.fallback",
+  links: "builder.startLinks",
+};
 
 /** Бот, в котором кроме приветствия и связи с человеком ничего нет. */
 const isBlank = (spec: BotSpec) =>
@@ -202,8 +211,8 @@ export function Workspace({
                   const where = s.t("builder.issue", {
                     path: known
                       ? stepTitle(s.t, local, id, s.locale)
-                      : i.path.startsWith("menu")
-                        ? s.t("builder.menu")
+                      : PARTS[i.path.split(".")[0]!]
+                        ? s.t(PARTS[i.path.split(".")[0]!]!)
                         : i.path,
                   });
                   return (
@@ -276,6 +285,7 @@ export function Workspace({
           </div>
           <SchemeMap s={s} spec={local} selected={selected} onSelect={select} onChange={change} />
           <MenuEditor s={s} spec={local} lang={shownLang} setLang={setLang} onChange={change} />
+          <LogicPanel s={s} spec={local} onChange={change} onSelect={select} />
           <BotSettings s={s} spec={local} onChange={change} />
           <Card title={s.t("builder.aiEdit")}>
             {draft.error && (

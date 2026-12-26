@@ -112,7 +112,9 @@ export function stepKind(t: T, step: Step): string {
       : step.type === "block"
         ? BLOCK_KIND[step.block]
         : step.type === "schedule"
-          ? "remind"
+          ? step.repeat
+            ? "repeat"
+            : "remind"
           : step.type === "unschedule"
             ? "unremind"
             : step.type === "cards" && step.from
@@ -135,6 +137,10 @@ export function slotLabel(t: T, spec: BotSpec, step: Step, slot: string, locale:
     const b = step.buttons?.[Number(slot.slice(7))];
     return t("builder.slot.button", { text: pickText(b?.text, locale, spec.bot.defaultLanguage) });
   }
+  const [part, n] = slot.split(":");
+  if (part === "case" || part === "option") return t(`builder.slot.${part}`, { n: Number(n) + 1 });
+  if (step.type === "choose" && slot === "else") return t("builder.slot.otherwise");
+  if (step.type === "call" && slot === "run") return t("builder.slot.piece");
   return t(`builder.slot.${slot}` as AdminKey);
 }
 
@@ -143,6 +149,13 @@ export function stepTitle(t: T, spec: BotSpec, id: string, locale: Locale): stri
   const step = spec.steps[id];
   if (!step) return id;
   const main = spec.bot.defaultLanguage;
+  const names =
+    step.type === "tag"
+      ? [...(step.add ?? []), ...(step.remove ?? [])].map((k) => spec.tags?.[k] ?? k)
+      : step.type === "calc"
+        ? [spec.counters?.[step.set] ?? step.set]
+        : [];
+  if (names.length) return names.join(", ");
   const own =
     step.type === "cards"
       ? (step.text ?? step.items?.[0]?.text)
@@ -187,6 +200,11 @@ const ISSUES = [
   "transfer_details_required",
   "payments_required",
   "block_params",
+  "unknown_tag",
+  "unknown_counter",
+  "bad_formula",
+  "link_reserved",
+  "endless_loop",
 ] as const;
 
 export function issueText(t: T, code: string): string {

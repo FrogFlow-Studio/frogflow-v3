@@ -1,4 +1,5 @@
-import { BotSpec, type Button, type LocalText, type Step } from "./schema";
+import { runFormula } from "./formula";
+import { BotSpec, type Button, type Condition, type LocalText, type Step } from "./schema";
 
 export type IssueCode =
   | "schema"
@@ -26,7 +27,12 @@ export type IssueCode =
   | "unknown_block"
   | "unsupported_payment"
   | "block_params"
-  | "text_too_long";
+  | "text_too_long"
+  | "unknown_tag"
+  | "unknown_counter"
+  | "bad_formula"
+  | "link_reserved"
+  | "endless_loop";
 
 export interface Issue {
   code: IssueCode;
@@ -41,7 +47,12 @@ export type ValidationResult =
 const TERMINAL: ReadonlySet<Step["type"]> = new Set(["end", "handoff"]);
 
 /** Переходы из шага в другие шаги. */
-export function stepTargets(step: Step): string[] {
+export const stepTargets = (step: Step): string[] => [
+  ...ways(step),
+  ...("nudge" in step && step.nudge ? [step.nudge.run] : []),
+];
+
+function ways(step: Step): string[] {
   switch (step.type) {
     case "message":
       return [
@@ -57,6 +68,15 @@ export function stepTargets(step: Step): string[] {
       return [step.next, ...(step.empty ? [step.empty] : [])];
     case "branch":
       return [step.then, step.else];
+    case "choose":
+      return [...step.cases.map((c) => c.go), step.else];
+    case "random":
+      return step.options.map((o) => o.go);
+    case "tag":
+    case "calc":
+      return [step.next];
+    case "call":
+      return [step.run, step.next];
     case "block":
       return [
         ...(step.next ? [step.next] : []),
@@ -158,7 +178,12 @@ export const BUILTIN_VARS: ReadonlySet<string> = new Set([
   "order",
   "payment",
   "booking",
+  "tags",
+  "calc",
 ]);
+
+/** Код ссылки «позвать друга»: r_<номер гостя>. */
+export const FRIEND_LINK = /^r_\d{1,20}$/;
 
 /**
  * Проверяет спецификацию: схему, ссылки между шагами и таблицами, достижимость, тупики,
@@ -197,7 +222,34 @@ export function validateSpec(input: unknown): ValidationResult {
 
   // Переменные, которые где-либо задаются; используются для мягкой проверки шаблонов.
   const knownVars = new Set<string>(BUILTIN_VARS);
-  for (const step of Object.values(spec.steps)) produces(step).forEach((v) => knownVars.add(v));
+  const answers = new Set(Object.values(spec.steps).flatMap(produces));
+  answers.forEach((v) => knownVars.add(v));
+
+  const tag = (id: string, path: string) => {
+    if (!Object.hasOwn(spec.tags ?? {}, id)) add("unknown_tag", path, `Нет метки «${id}»`);
+  };
+  const counter = (id: string, path: string) => {
+    if (!Object.hasOwn(spec.counters ?? {}, id))
+      add("unknown_counter", path, `Нет счётчика «${id}»`);
+  };
+  const condition = (c: Condition, path: string) => {
+    if (!knownVars.has(c.var))
+      add("unknown_variable", path, `Переменная {${c.var}} нигде не задаётся`);
+    if (answers.has(c.var)) return;
+    if (c.var === "tags") tag(c.field ?? "", path);
+    if (c.var === "calc") counter(c.field ?? "", path);
+  };
+
+  for (const [i, w] of (spec.words ?? []).entries())
+    if (!stepIds.has(w.go)) add("unknown_step", `words.${i}`, `Нет шага «${w.go}»`);
+  if (spec.fallback && !stepIds.has(spec.fallback))
+    add("unknown_step", "fallback", `Нет шага «${spec.fallback}»`);
+  for (const [code, link] of Object.entries(spec.links ?? {})) {
+    if (!stepIds.has(link.go)) add("unknown_step", `links.${code}`, `Нет шага «${link.go}»`);
+    if (link.tag) tag(link.tag, `links.${code}`);
+    if (FRIEND_LINK.test(code))
+      add("link_reserved", `links.${code}`, "Такие ссылки бот сам даёт гостям, чтобы звать друзей");
+  }
 
   for (const [id, step] of Object.entries(spec.steps)) {
     const at = `steps.${id}`;
@@ -221,9 +273,23 @@ export function validateSpec(input: unknown): ValidationResult {
         if (b.set && values.has(b.set.value))
           add("button_values", path, `Код «${b.set.value}» уже у другой кнопки этого сообщения`);
         if (b.set) values.add(b.set.value);
-        if (b.when && !knownVars.has(b.when.var))
-          add("unknown_variable", `${path}.when`, `Переменная {${b.when.var}} нигде не задаётся`);
+        if (b.when) condition(b.when, `${path}.when`);
       });
+    }
+
+    if (step.type === "choose")
+      step.cases.forEach((c, i) =>
+        c.if.forEach((x, j) => condition(x, `${at}.cases.${i}.if.${j}`)),
+      );
+    if (step.type === "tag")
+      [...(step.add ?? []), ...(step.remove ?? [])].forEach((x) => tag(x, at));
+    if (step.type === "calc") {
+      counter(step.set, at);
+      if (runFormula(step.expr, {}) === null)
+        add("bad_formula", `${at}.expr`, "Формула не читается: числа, ответы, + - * / и скобки");
+      for (const m of step.expr.matchAll(VAR_RE))
+        if (!knownVars.has(m[1]!))
+          add("unknown_variable", `${at}.expr`, `Переменная {${m[1]}} нигде не задаётся`);
     }
 
     if (step.type === "ask" && step.input === "choice" && !step.choices?.length)
@@ -362,6 +428,9 @@ export function validateSpec(input: unknown): ValidationResult {
     ...Object.values(spec.commands ?? {}),
     ...(spec.menu?.buttons ?? []).map((b) => b.go),
     ...(spec.payments ? [spec.payments.onPaid] : []),
+    ...(spec.words ?? []).map((w) => w.go),
+    ...(spec.fallback ? [spec.fallback] : []),
+    ...Object.values(spec.links ?? {}).map((l) => l.go),
   ].filter((s) => stepIds.has(s));
   while (queue.length) {
     const id = queue.pop()!;

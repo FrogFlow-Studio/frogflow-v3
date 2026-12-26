@@ -149,6 +149,38 @@ export const STARTER = {
     "‹Reminder text›",
     "‹Эскертүү тексти›",
   ),
+  stillHere: t(
+    "Вы ещё здесь? Если есть вопросы, напишите.",
+    "Сіз әлі осындасыз ба? Сұрақ болса, жазыңыз.",
+    "Hali shu yerdamisiz? Savol bo'lsa, yozing.",
+    "Are you still here? Write if you have questions.",
+    "Сиз дагы эле ушул жердесизби? Суроо болсо, жазыңыз.",
+  ),
+  notUnderstood: t(
+    "Не совсем понял. Нажмите кнопку в меню или напишите по-другому.",
+    "Толық түсінбедім. Мәзірдегі батырманы басыңыз немесе басқаша жазыңыз.",
+    "To'liq tushunmadim. Menyudagi tugmani bosing yoki boshqacha yozing.",
+    "I did not quite get that. Press a menu button or put it another way.",
+    "Толук түшүнгөн жокмун. Менюдагы баскычты басыңыз же башкача жазыңыз.",
+  ),
+  closedNow: t(
+    "‹Сейчас мы не работаем. Ответим утром.›",
+    "‹Қазір жұмыс істемейміз. Таңертең жауап береміз.›",
+    "‹Hozir ishlamaymiz. Ertalab javob beramiz.›",
+    "‹We are closed now. We will reply in the morning.›",
+    "‹Азыр иштебейбиз. Эртең менен жооп беребиз.›",
+  ),
+  repeatText: t(
+    "‹Что присылать каждую неделю›",
+    "‹Апта сайын не жіберу керек›",
+    "‹Har hafta nima yuborish kerak›",
+    "‹What to send every week›",
+    "‹Жума сайын эмне жөнөтүү керек›",
+  ),
+  /** Название метки и счётчика видит только владелец. */
+  tagName: t("Важный клиент", "Маңызды клиент", "Muhim mijoz", "Key client", "Маанилүү кардар"),
+  counterName: t("Баллы", "Ұпай", "Ball", "Points", "Упай"),
+  goWeekly: t("Подписаться", "Жазылу", "Obuna bo'lish", "Subscribe", "Жазылуу"),
   chooseOne: t(
     "Выберите из списка",
     "Тізімнен таңдаңыз",

@@ -76,6 +76,8 @@ export async function runScenario(
 ): Promise<ScenarioResult> {
   let clock = Date.parse(now);
   const chat = simChat(spec, {
+    // Случайная ветка в проверке всегда первая: разговор повторяется одинаково.
+    random: () => 0,
     userName: "Тест",
     now: () => new Date(clock),
     ...(sc.lang ? { languageCode: sc.lang } : {}),

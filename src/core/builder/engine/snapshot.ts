@@ -12,8 +12,11 @@ const LATER = "_later";
 /** Задача давно прошла или отменена без следа: снимок больше не нужен. */
 const KEEP_MS = 24 * 3600_000;
 
-/** Своё у клиента и у платежа: имя в Telegram свежее из события, оплату ставит сама оплата. */
-const OWN = new Set(["user", "payment"]);
+/**
+ * Своё у клиента и у платежа: имя в Telegram свежее из события, оплату ставит сама оплата, а метки
+ * и счётчики живут дальше заказа, старые значения их затирать не должны.
+ */
+const OWN = new Set(["user", "payment", "tags", "calc"]);
 
 const keep = (key: string) => key === PICKED || (!key.startsWith("_") && !OWN.has(key));
 
@@ -48,19 +51,35 @@ export function overlay(conv: Conversation, raw: unknown): () => void {
   };
 }
 
-type Later = Record<string, { at: string; vars: string }>;
+/** Повтор по расписанию: чей это шаг, какой день месяца задуман и сколько раз осталось. */
+export interface Every {
+  id: string;
+  day: number;
+  left?: number;
+}
+type Waiting = { at: string; vars: string; every?: Every };
+type Later = Record<string, Waiting>;
 
 /** Запоминает переменные для новых задач и забывает отменённые. */
 export function noteJobs(conv: Conversation, jobs: Commit["jobs"], now: Date) {
   if (!jobs.length) return;
   const all = parse<Later>(conv.vars[LATER]) ?? {};
   const old = now.getTime() - KEEP_MS;
-  const next = Object.fromEntries(Object.entries(all).filter(([, x]) => Date.parse(x.at) > old));
+  const next: Later = Object.fromEntries(
+    Object.entries(all).filter(([, x]) => x.every || Date.parse(x.at) > old),
+  );
   for (const j of jobs)
     if (j.op === "cancel") delete next[j.key];
     else next[j.job.key] = { at: j.job.at, vars: snapshot(conv.vars) };
   if (Object.keys(next).length) conv.vars[LATER] = JSON.stringify(next);
   else delete conv.vars[LATER];
+}
+
+/** Задача с повтором: снимок остаётся тем же, что при постановке. */
+export function keepLater(conv: Conversation, key: string, entry: Partial<Waiting>) {
+  const all = parse<Later>(conv.vars[LATER]) ?? {};
+  all[key] = { at: "", vars: "{}", ...all[key], ...entry };
+  conv.vars[LATER] = JSON.stringify(all);
 }
 
 /** Все задачи шага: под самим ключом и по одной на каждую дату. */
@@ -80,14 +99,14 @@ export const jobsAbout = (conv: Conversation, id: string): string[] =>
     .map(([key]) => key);
 
 /** Снимок сработавшей задачи; второй раз он не нужен. */
-export function takeLater(conv: Conversation, key: string): string | null {
+export function takeLater(conv: Conversation, key: string): Waiting | null {
   const all = parse<Later>(conv.vars[LATER]);
   const found = all?.[key];
   if (!all || !found) return null;
   delete all[key];
   if (Object.keys(all).length) conv.vars[LATER] = JSON.stringify(all);
   else delete conv.vars[LATER];
-  return found.vars;
+  return found;
 }
 
 /** Переменная из снимка счёта. */

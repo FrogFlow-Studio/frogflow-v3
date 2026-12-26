@@ -1,6 +1,7 @@
-import type { BotSpec, Button, Field, FieldType, LocalText, Step, Table } from "../spec";
+import type { BotSpec, Button, Condition, Field, FieldType, LocalText, Step, Table } from "../spec";
 import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments, usedVars } from "./edit";
 import { insertButton, MAX_BUTTONS, settleStep } from "./buttons";
+import { addName, type Named } from "./logic";
 import { starter, starterOne, type StarterKey } from "./starter";
 import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
 
@@ -24,8 +25,9 @@ export const PALETTE = {
     "poll",
   ],
   sell: ["booking", "bookings", "shop", "transfer", "stars", "seats", "ticket", "access"],
-  grow: ["quiz", "invite", "remind"],
-  data: ["pick", "cards_table", "show", "save", "branch", "unremind"],
+  logic: ["branch", "choose", "by_time", "random", "tag", "calc", "call"],
+  grow: ["quiz", "invite", "remind", "repeat", "unremind"],
+  data: ["pick", "cards_table", "show", "save"],
   owner: ["notify_owner", "handoff", "end"],
 } as const;
 export type PaletteGroup = keyof typeof PALETTE;
@@ -76,6 +78,13 @@ const BUTTON: Record<StepKind, StarterKey> = {
   show: "goList",
   save: "goAsk",
   branch: "goMore",
+  choose: "goMore",
+  by_time: "goMore",
+  random: "goMore",
+  tag: "goMore",
+  calc: "goMore",
+  call: "goAsk",
+  repeat: "goWeekly",
   unremind: "goMore",
   notify_owner: "goAsk",
   handoff: "goHuman",
@@ -120,6 +129,24 @@ class Sheet {
     label: this.text(label),
     ...(required ? { required } : {}),
   });
+
+  /** Готовая метка или счётчик; нет ни одного — заводим первый. */
+  name(kind: Named, label: StarterKey): string {
+    const known = Object.keys(this.spec[kind] ?? {})[0];
+    if (known) return known;
+    const made = addName(this.spec, kind, starterOne(this.spec, label))!;
+    this.spec = made.spec;
+    return made.key;
+  }
+
+  /** Конец без слов: разговор просто останавливается. */
+  quiet(): string {
+    const found = Object.entries(this.spec.steps).find(([, s]) => s.type === "end" && !s.text);
+    return found?.[0] ?? this.step({ type: "end" });
+  }
+
+  say = (key: StarterKey, next: string) =>
+    this.step({ type: "message", text: this.text(key), next });
 
   saveAs = (prefix: string) => freeId(usedVars(this.spec), prefix);
 
@@ -640,23 +667,91 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
   },
 
   branch: (b) => {
-    const at = b.vars.filter(answerKind).at(-1) ?? null;
-    const [name] = at?.ref.split(".") ?? ["user"];
-    const step = at?.from ? b.spec.steps[at.from] : undefined;
-    const options =
-      step?.type === "ask" ? step.choices : step?.type === "poll" ? step.options : undefined;
-    const then = b.step({ type: "message", text: b.text("message"), next: b.cont });
-    const id = b.step({
-      type: "branch",
-      if: options?.[0]
-        ? { var: name!, op: "eq", value: options[0].value }
-        : step?.type === "ask" && step.input === "number"
-          ? { var: name!, op: "gte", value: 1 }
-          : { var: name!, op: "set" },
-      then,
-      else: b.cont,
-    });
+    const { rule } = lastAnswer(b);
+    const then = b.say("message", b.cont);
+    const id = b.step({ type: "branch", if: rule, then, else: b.cont });
     return { id, last: then };
+  },
+
+  // Спросили вариант — ветка на каждый ответ; иначе одна, остальные владелец добавит.
+  choose: (b) => {
+    const { rule, options } = lastAnswer(b);
+    const rules: Condition[] = options?.length
+      ? options.slice(0, 5).map((o) => ({ ...rule, op: "eq", value: o.value }))
+      : [rule];
+    const cases = rules.map((r) => ({
+      mode: "all" as const,
+      if: [r],
+      go: b.say("message", b.cont),
+    }));
+    return { id: b.step({ type: "choose", cases, else: b.cont }), last: cases[0]!.go };
+  },
+
+  by_time: (b) => {
+    const closed = b.say("closedNow", b.cont);
+    const clock = { var: "now", field: "clock" };
+    const id = b.step({
+      type: "choose",
+      cases: [
+        {
+          mode: "all",
+          if: [
+            { ...clock, op: "gte", value: 900 },
+            { ...clock, op: "lt", value: 1800 },
+          ],
+          go: b.cont,
+        },
+      ],
+      else: closed,
+    });
+    return { id, last: id };
+  },
+
+  random: (b) => {
+    const options = [1, 2].map(() => ({ share: 50, go: b.say("message", b.cont) }));
+    return { id: b.step({ type: "random", options }), last: options[0]!.go };
+  },
+
+  tag: (b) => {
+    const add = [b.name("tags", "tagName")];
+    return { id: b.step({ type: "tag", add, next: b.cont }) };
+  },
+
+  calc: (b) => {
+    const set = b.name("counters", "counterName");
+    return { id: b.step({ type: "calc", set, expr: `{calc.${set}} + 1`, next: b.cont }) };
+  },
+
+  // Общий кусок уже есть — зовём его; нет — заводим из одного вопроса.
+  call: (b) => {
+    const known = Object.values(b.spec.steps).find((s) => s.type === "call");
+    const run =
+      known?.type === "call"
+        ? known.run
+        : b.step({
+            type: "ask",
+            text: b.text("question"),
+            input: "text",
+            saveAs: b.saveAs("answer"),
+            next: b.quiet(),
+          });
+    const id = b.step({ type: "call", run, next: b.cont });
+    return { id, last: id, lastSlot: "next" };
+  },
+
+  repeat: (b) => {
+    const run = b.say("repeatText", b.quiet());
+    const id = b.step({
+      type: "schedule",
+      at: "now",
+      offsetMinutes: 0,
+      time: "10:00",
+      weekday: 1,
+      repeat: "week",
+      run,
+      next: b.cont,
+    });
+    return { id };
   },
 
   notify_owner: (b) => {
@@ -676,6 +771,30 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
   handoff: (b) => ({ id: b.step({ type: "handoff", text: b.text("human") }) }),
   end: (b) => ({ id: b.step({ type: "end", text: b.text("thanks") }) }),
 };
+
+/** Условие про последний ответ клиента: с него развилка начинается. */
+function lastAnswer(b: Sheet): { rule: Condition; options: Array<{ value: string }> | undefined } {
+  const at = b.vars.filter(answerKind).at(-1);
+  const [name, field] = at?.ref.split(".") ?? ["user"];
+  const step = at?.from ? b.spec.steps[at.from] : undefined;
+  const options =
+    step?.type === "ask"
+      ? step.choices
+      : step?.type === "poll"
+        ? step.options
+        : step?.type === "cards"
+          ? step.items
+          : step?.type === "message"
+            ? step.buttons?.flatMap((x) => (x.set && x.set.as === name ? [x.set] : []))
+            : undefined;
+  const about = { var: name!, ...(field && field !== "map" ? { field } : {}) };
+  const rule: Condition = options?.[0]
+    ? { ...about, op: "eq", value: options[0].value }
+    : at?.kind === "number"
+      ? { ...about, op: "gte", value: 1 }
+      : { ...about, op: "set" };
+  return { rule, options };
+}
 
 /** Название столбца из вопроса: без знака вопроса и ‹кавычек›, которые заполняют в самом вопросе. */
 const short = (label: LocalText): LocalText =>
@@ -733,7 +852,7 @@ export function addStep(
   return {
     id: made.id,
     last,
-    lastSlot: stepLinks(b.spec.steps[last]!)[0]?.slot ?? "next",
+    lastSlot: made.lastSlot ?? stepLinks(b.spec.steps[last]!)[0]?.slot ?? "next",
     spec: tidyPayments(
       slot.startsWith("button:")
         ? settleStep(spec, { ...b.spec, steps: { ...b.spec.steps, [after]: wired } }, after)

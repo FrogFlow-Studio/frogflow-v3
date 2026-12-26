@@ -40,10 +40,14 @@ export const Table = z.object({
 });
 export type Table = z.infer<typeof Table>;
 
-/** Простое условие над переменными разговора: {var} op value. */
+/**
+ * Простое условие над переменными разговора: {var} op value. field — столбец выбранной строки,
+ * метка (var: tags), счётчик (var: calc), время (var: now). has — слово внутри ответа.
+ */
 export const Condition = z.object({
   var: Id,
-  op: z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "set", "unset"]),
+  field: Id.optional(),
+  op: z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "has", "set", "unset"]),
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
 });
 export type Condition = z.infer<typeof Condition>;
@@ -102,6 +106,13 @@ export const Media = z.object({
 });
 export type Media = z.infer<typeof Media>;
 
+/** Клиент остановился здесь и молчит: через столько минут один раз выполнить шаг run. */
+export const Nudge = z.object({
+  minutes: z.number().int().min(1).max(43_200),
+  run: Id,
+});
+export type Nudge = z.infer<typeof Nudge>;
+
 const MessageStep = z.object({
   type: z.literal("message"),
   text: LocalText,
@@ -130,6 +141,7 @@ const MessageStep = z.object({
   pin: z.boolean().optional(),
   /** Удалить через столько минут. Telegram удаляет сообщения не старше 48 часов. */
   deleteAfter: z.number().int().min(1).max(2820).optional(),
+  nudge: Nudge.optional(),
   next: Id.optional(),
 });
 
@@ -175,6 +187,7 @@ const CardsStep = z.object({
   /** Кнопка под карточкой; нажатие запоминает карточку в saveAs и ведёт в next. */
   choose: LocalText.optional(),
   saveAs: Id,
+  nudge: Nudge.optional(),
   next: Id.optional(),
   empty: Id.optional(),
 });
@@ -191,6 +204,7 @@ const AskStep = z.object({
   own: z.boolean().optional(),
   choices: z.array(z.object({ value: z.string(), text: LocalText })).optional(),
   saveAs: Id,
+  nudge: Nudge.optional(),
   next: Id,
 });
 
@@ -206,6 +220,7 @@ const PollStep = z.object({
   correct: z.number().int().min(0).optional(),
   explanation: LocalText.optional(),
   saveAs: Id,
+  nudge: Nudge.optional(),
   next: Id,
 });
 
@@ -215,6 +230,7 @@ const PickStep = z.object({
   from: Id,
   label: Id,
   saveAs: Id,
+  nudge: Nudge.optional(),
   next: Id,
   empty: Id.optional(),
 });
@@ -224,6 +240,58 @@ const BranchStep = z.object({
   if: Condition,
   then: Id,
   else: Id,
+});
+
+/** Сколько веток у развилки и сколько условий в одной ветке. */
+export const MAX_CASES = 10;
+
+/** Несколько веток: идём в первую, чьи условия верны. */
+const ChooseStep = z.object({
+  type: z.literal("choose"),
+  cases: z
+    .array(
+      z.object({
+        /** Верны все условия или хватит любого. */
+        mode: z.enum(["all", "any"]).default("all"),
+        if: z.array(Condition).min(1).max(MAX_CASES),
+        go: Id,
+      }),
+    )
+    .min(1)
+    .max(MAX_CASES),
+  else: Id,
+});
+
+/** Случайная ветка. share — доля: 80 и 20 значит четыре клиента из пяти идут в первую. */
+const RandomStep = z.object({
+  type: z.literal("random"),
+  options: z
+    .array(z.object({ share: z.number().int().min(1).max(100), go: Id }))
+    .min(2)
+    .max(MAX_CASES),
+});
+
+/** Поставить или снять метки клиента. Живут, пока их не снимут, /start их не трогает. */
+const TagStep = z.object({
+  type: z.literal("tag"),
+  add: z.array(Id).max(20).optional(),
+  remove: z.array(Id).max(20).optional(),
+  next: Id,
+});
+
+/** Посчитать и положить в счётчик клиента: «{calc.score} + 10». */
+const CalcStep = z.object({
+  type: z.literal("calc"),
+  set: Id,
+  expr: z.string().min(1).max(300),
+  next: Id,
+});
+
+/** Пройти общий кусок схемы от шага run и, когда он кончится (шаг end), вернуться в next. */
+const CallStep = z.object({
+  type: z.literal("call"),
+  run: Id,
+  next: Id,
 });
 
 const SaveStep = z.object({
@@ -251,6 +319,7 @@ const BlockStep = z.object({
   type: z.literal("block"),
   block: z.string().regex(/^[a-z_]+\.[a-z_]+$/),
   params: z.record(z.string(), z.unknown()).optional(),
+  nudge: Nudge.optional(),
   next: Id.optional(),
   onFail: Id.optional(),
 });
@@ -264,6 +333,16 @@ const ScheduleStep = z.object({
   at: z.string(),
   /** Сдвиг от at в минутах: -1440 = за сутки до. */
   offsetMinutes: z.number().int().default(0),
+  /** Во сколько по времени владельца: ближайшее такое время после at. */
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+  /** Вместе с time: день недели, 1 — понедельник. */
+  weekday: z.number().int().min(1).max(7).optional(),
+  /** Повторять. times — сколько раз всего; без него — пока не отменят. */
+  repeat: z.enum(["day", "week", "month"]).optional(),
+  times: z.number().int().min(1).max(365).optional(),
   run: Id,
   /** Ключ задачи у этого пользователя; повторное планирование с тем же ключом заменяет задачу. */
   key: z
@@ -293,6 +372,11 @@ export const Step = z.discriminatedUnion("type", [
   PollStep,
   PickStep,
   BranchStep,
+  ChooseStep,
+  RandomStep,
+  TagStep,
+  CalcStep,
+  CallStep,
   SaveStep,
   NotifyOwnerStep,
   HandoffStep,
@@ -323,6 +407,20 @@ export const BotSpec = z.object({
   /** Команды меню Telegram: команда → шаг. */
   commands: z.record(z.string().regex(/^[a-z0-9_]{1,32}$/), Id).optional(),
   menu: Menu.optional(),
+  /** Метки и счётчики клиентов: ключ и название, которое видит владелец. */
+  tags: z.record(Id, z.string().min(1).max(40)).optional(),
+  counters: z.record(Id, z.string().min(1).max(40)).optional(),
+  /** Ответ на слово или фразу в любом месте разговора, опечатки прощаются. */
+  words: z
+    .array(z.object({ any: z.array(z.string().min(1).max(60)).min(1).max(20), go: Id }))
+    .max(50)
+    .optional(),
+  /** Шаг, когда бот не понял написанное. */
+  fallback: Id.optional(),
+  /** Разный старт по ссылке t.me/<бот>?start=<код>: свой шаг и метка. */
+  links: z
+    .record(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), z.object({ go: Id, tag: Id.optional() }))
+    .optional(),
   schedules: z.array(Schedule).optional(),
   /**
    * Оплаты. Событие оплаты приходит от адаптера эквайера только после подтверждения

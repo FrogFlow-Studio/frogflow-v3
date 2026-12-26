@@ -147,7 +147,7 @@ describe("варианты, развилка, время", () => {
     const c = add(blank(), "choice");
     const n = add(c.spec, "number", c.last, c.lastSlot);
     const b = add(n.spec, "branch", n.last, n.lastSlot);
-    const names = conditionVars(b.spec, b.id).map((v) => v.name);
+    const names = conditionVars(b.spec, b.id).flatMap((v) => (v.as ? [] : v.name));
     expect(names).toEqual(["choice_1", "number_1"]);
     const s = setCondition(b.spec, b.id, { var: "number_1", op: "gte", value: "18" })!;
     expect(step(s, b.id)).toMatchObject({ if: { var: "number_1", op: "gte", value: 18 } });

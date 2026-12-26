@@ -1,5 +1,6 @@
 import { builtinBlocks } from "./engine/blocks/index";
 import { validateSpec, type BotSpec, type Issue } from "./spec";
+import { endlessLoops } from "./spec/loop";
 import { BLOCK_PARAMS, type BlockName } from "./spec/block-params";
 
 /** Предел Telegram: длиннее сообщение не уйдёт, и клиент останется без ответа. */
@@ -39,6 +40,13 @@ export function checkSpec(
       });
     if (step.type === "block") issues.push(...blockIssues(r.spec, path, step));
   }
+  // Здесь, а не в validateSpec: уже запущенный бот из-за новой проверки остановиться не должен.
+  for (const ring of endlessLoops(r.spec))
+    issues.push({
+      code: "endless_loop",
+      path: `steps.${ring[0]}`,
+      message: `Бот ходит по кругу и не ждёт клиента: ${ring.join(", ")}`,
+    });
   return issues.length ? { ok: false, issues } : { ok: true, spec: r.spec };
 }
 

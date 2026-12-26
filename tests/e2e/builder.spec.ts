@@ -200,6 +200,75 @@ test("бот с пустого листа: шаги руками, проба в 
   expect(errors).toEqual([]);
 });
 
+test("логика руками: ветки по ответу, напоминание молчащему, слова и ссылка", async ({
+  page,
+}, info) => {
+  const errors = await watch(page);
+  const mine = F.BUILDER_LOGIC[info.project.name as keyof typeof F.BUILDER_LOGIC];
+  const shot = (name: string) =>
+    page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const text = page.getByRole("textbox", { name: "Текст", exact: true });
+  const said = (line: string) => page.locator("div.whitespace-pre-wrap", { hasText: line });
+  await login(page, mine.login);
+  await page.goto("/admin/builder");
+  await button("Собрать самому").click();
+  await page.getByRole("button", { name: /^Число/ }).click();
+  await text.fill("Сколько вам лет?");
+  await page.getByLabel("Напомнить, если клиент замолчал", { exact: true }).check();
+  await shot("logic-1-nudge");
+
+  // Ветки: 18–30 лет одним путём, остальные другим.
+  await button("Добавить шаг после этого").click();
+  await page.getByRole("button", { name: /^Несколько веток/ }).click();
+  const branch = page.getByRole("group", { name: "ветка 1", exact: true });
+  const value = branch.getByRole("spinbutton", { name: "С чем сравнить", exact: true });
+  await value.fill("18");
+  await branch.getByRole("button", { name: "Добавить условие", exact: true }).click();
+  await branch
+    .getByRole("combobox", { name: "Какой ответ проверить", exact: true })
+    .last()
+    .selectOption({ label: "Сколько вам лет?" });
+  await branch
+    .getByRole("combobox", { name: "Сравнение", exact: true })
+    .last()
+    .selectOption({ label: "не больше" });
+  await value.last().fill("30");
+  await button("Добавить ветку").click();
+  await expect(page.getByRole("group", { name: "ветка 2", exact: true })).toBeVisible();
+  await shot("logic-2-branches");
+
+  // Слова клиента: новый ответ открывается сразу, чтобы его написать.
+  await page.getByText("Ответы на слова клиента", { exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Например: цена, сколько стоит", exact: true })
+    .fill("цена, сколько стоит");
+  await button("Добавить ответ").click();
+  await text.fill("Занятие стоит 3000 ₸");
+  await page.getByText("Ссылки с разным началом", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Например: insta", exact: true }).fill("insta");
+  await button("Добавить ссылку").click();
+  await expect(page.getByText("t.me/ваш_бот?start=insta", { exact: true })).toBeVisible();
+  await page.getByText("Метки и счётчики", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Название новой метки", exact: true }).fill("Купил");
+  await button("Добавить").and(page.locator(":enabled")).last().click();
+  await shot("logic-3-words");
+
+  await button("Начать разговор").click();
+  await page.getByPlaceholder("Сообщение").last().fill("ценна");
+  await page.getByPlaceholder("Сообщение").last().press("Enter");
+  await expect(said("Занятие стоит 3000 ₸").last()).toBeVisible();
+  await shot("logic-4-phone");
+  await button("Сохранить").click();
+  await expect(
+    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("без открытого раздела страница конструктора уводит на обзор", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "один магазин на оба проекта");
   const errors = await watch(page);

@@ -626,6 +626,8 @@ export interface ConditionChoice {
   info: VarInfo;
   /** Варианты ответа, если их список известен. */
   options: Array<{ value: string; text: LocalText }> | null;
+  /** Не ответ клиента: метка, счётчик, время дня, день недели. */
+  as?: "tags" | "calc" | "clock" | "day";
 }
 
 /** Варианты ответа, если их список известен: у вопроса, опроса или кнопок, которые запоминают. */
@@ -642,26 +644,57 @@ function optionsOf(spec: BotSpec, info: VarInfo): ConditionChoice["options"] {
   return all.filter((o, i) => all.findIndex((x) => x.value === o.value) === i);
 }
 
+/** Имя того, о чём условие: ответ, столбец строки, метка, счётчик или время. */
+export const nameOf = (c: Condition) => (c.field ? `${c.var}.${c.field}` : c.var);
+
 /** Из чего собирают условие. now — уже стоящее: показываем, даже если до ответа не дойти. */
 function conditionChoices(spec: BotSpec, infos: VarInfo[], now?: Condition): ConditionChoice[] {
   const seen = new Set<string>();
   const out: ConditionChoice[] = [];
   for (const info of infos) {
-    const name = info.ref.split(".")[0]!;
-    if (name === "user" || seen.has(name)) continue;
+    const [name0, field] = info.ref.split(".");
+    // Место на карте целиком: по ссылке на карту сравнивать нечего.
+    const name = info.kind === "place" ? name0! : info.ref;
+    if (name0 === "user" || name0 === "calc" || (field && info.kind === "photo")) continue;
+    if (seen.has(name)) continue;
     seen.add(name);
     out.push({ name, info, options: optionsOf(spec, info) });
   }
-  if (now && !seen.has(now.var) && now.var !== "user")
-    out.unshift({
-      name: now.var,
-      info: { ref: now.var, kind: "text", from: null, label: null, key: null },
-      options: null,
-    });
+  out.push(...worldChoices(spec));
+  if (now && !out.some((v) => v.name === nameOf(now)) && now.var !== "user")
+    out.unshift({ name: nameOf(now), info: known(nameOf(now), "text", null), options: null });
   return out;
 }
 
-/** О чём может спросить развилка: ответы клиента до неё. Поля строк и блоков условию не видны. */
+const known = (
+  ref: string,
+  kind: VarInfo["kind"],
+  label: LocalText | null,
+  key: VarInfo["key"] = null,
+): VarInfo => ({ ref, kind, from: null, label, key });
+
+/** Метки, счётчики и время: известны на любом шаге. */
+function worldChoices(spec: BotSpec): ConditionChoice[] {
+  const named = (part: "tags" | "calc", list: Record<string, string> | undefined) =>
+    Object.entries(list ?? {}).map(([key, name]) => ({
+      name: `${part}.${key}`,
+      info: known(`${part}.${key}`, "number", everyLang(spec, name)),
+      options: null,
+      as: part,
+    }));
+  return [
+    ...named("tags", spec.tags),
+    ...named("calc", spec.counters),
+    ...(["clock", "day"] as const).map((as) => ({
+      name: `now.${as}`,
+      info: known(`now.${as}`, "number", null, `now.${as}`),
+      options: null,
+      as,
+    })),
+  ];
+}
+
+/** О чём может спросить развилка: ответы клиента до неё, метки, счётчики и время. */
 export function conditionVars(spec: BotSpec, id: string): ConditionChoice[] {
   const step = spec.steps[id];
   return conditionChoices(
@@ -670,6 +703,14 @@ export function conditionVars(spec: BotSpec, id: string): ConditionChoice[] {
     step?.type === "branch" ? step.if : undefined,
   );
 }
+
+/** Для ветки с несколькими условиями: now — то, что правят сейчас. */
+export const caseVars = (spec: BotSpec, id: string, now?: Condition): ConditionChoice[] =>
+  conditionChoices(
+    spec,
+    varsBefore(spec, id).filter((v) => !v.ref.startsWith("now.")),
+    now,
+  );
 
 /**
  * О чём может спросить кнопка: любой ответ в боте. В меню возвращаются, и к этому времени клиент
@@ -682,7 +723,7 @@ export const buttonVars = (spec: BotSpec, now?: Condition): ConditionChoice[] =>
     now,
   );
 
-export type ConditionOp = "eq" | "ne" | "gte" | "lte" | "set" | "unset";
+export type ConditionOp = "eq" | "ne" | "gte" | "lte" | "lt" | "has" | "set" | "unset";
 export interface ConditionChange {
   var?: string;
   op?: ConditionOp;
@@ -691,10 +732,12 @@ export interface ConditionChange {
 
 /** Какие сравнения имеют смысл для такого ответа. */
 export function conditionOps(v: ConditionChoice): ConditionOp[] {
-  if (v.info.ref.includes(".")) return ["set", "unset"];
+  if (v.as === "tags" || v.info.kind === "place") return ["set", "unset"];
+  if (v.as === "clock") return ["gte", "lt"];
+  if (v.as === "day") return ["eq", "ne", "gte", "lte"];
   if (v.options) return ["eq", "ne", "set", "unset"];
   if (v.info.kind === "number") return ["gte", "lte", "eq"];
-  return v.info.kind === "photo" ? ["set", "unset"] : ["eq", "ne", "set", "unset"];
+  return v.info.kind === "photo" ? ["set", "unset"] : ["eq", "ne", "has", "set", "unset"];
 }
 
 /** Новое условие из старого и правки; чего не хватает, берём первое подходящее. */
@@ -703,24 +746,26 @@ export function nextCondition(
   now: Condition | undefined,
   change: ConditionChange,
 ): Condition | null {
-  const name = change.var ?? now?.var;
+  const was = now && nameOf(now);
+  const name = change.var ?? was;
   const about = name === undefined ? vars[0] : vars.find((v) => v.name === name);
   if (!about) return null;
-  const at = about.name;
+  const [part, field] = about.name.split(".");
+  const at = { var: part!, ...(field ? { field } : {}) };
   const ops = conditionOps(about);
   // Сменили ответ — сравнение начинаем с самого обычного для него.
-  const want = change.op ?? (now?.var === at ? (now.op as ConditionOp) : undefined);
+  const want = change.op ?? (was === about.name ? (now!.op as ConditionOp) : undefined);
   const op = want && ops.includes(want) ? want : ops[0]!;
-  if (op === "set" || op === "unset") return { var: at, op };
-  const same = now?.var === at;
-  const raw = change.value ?? (same && now.value !== undefined ? String(now.value) : "");
+  if (op === "set" || op === "unset") return { ...at, op };
+  const same = was === about.name;
+  const raw = change.value ?? (same && now?.value !== undefined ? String(now.value) : "");
   if (about.options) {
     const value = about.options.some((o) => o.value === raw) ? raw : about.options[0]?.value;
-    return value === undefined ? null : { var: at, op, value };
+    return value === undefined ? null : { ...at, op, value };
   }
-  if (about.info.kind !== "number") return { var: at, op, value: raw };
-  const n = raw.trim() === "" ? 1 : Number(raw.replace(",", "."));
-  return Number.isFinite(n) ? { var: at, op, value: n } : null;
+  if (about.info.kind !== "number") return { ...at, op, value: raw };
+  const n = raw.trim() === "" ? (about.as === "clock" ? 900 : 1) : Number(raw.replace(",", "."));
+  return Number.isFinite(n) ? { ...at, op, value: n } : null;
 }
 
 export function setCondition(spec: BotSpec, id: string, change: ConditionChange): BotSpec | null {

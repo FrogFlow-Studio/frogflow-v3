@@ -4,6 +4,7 @@ import {
   canUseBooking,
   conditionOps,
   conditionVars,
+  nameOf,
   MAX_CHOICES,
   newQuestion,
   readQuiz,
@@ -472,8 +473,10 @@ export function StepSettings(p: Edit) {
 }
 
 function When({ s, spec, id, onChange }: Edit) {
-  const when = readWhen(spec.steps[id]);
-  if (!when) return null;
+  const step = spec.steps[id];
+  const when = readWhen(step);
+  // Повтор от «сейчас» начинается с ближайшего часа: срок ему не нужен.
+  if (!when || (step?.type === "schedule" && step.repeat && when.base === "now")) return null;
   const booking = when.base === "booking" || canUseBooking(spec, id);
   const base = when.base === "now" ? "now" : when.before ? "before" : "after";
   return (
@@ -600,6 +603,8 @@ export function Condition({ s, spec, id, onChange }: Edit) {
   );
 }
 
+const CONDITION_GROUPS = ["answers", "tags", "calc", "time"] as const;
+
 /** Ответ, сравнение, значение: одинаково у развилки и у кнопки с условием. */
 export function ConditionFields({
   s,
@@ -614,22 +619,32 @@ export function ConditionFields({
   now: ConditionRule;
   onChange: (next: ConditionChange) => void;
 }) {
-  const about = vars.find((v) => v.name === now.var);
+  const about = vars.find((v) => v.name === nameOf(now));
   const needs = now.op !== "set" && now.op !== "unset";
   const value = String(now.value ?? "");
+  const groups = CONDITION_GROUPS.map((g) => ({
+    g,
+    list: vars.filter((v) =>
+      g === "time" ? v.as === "clock" || v.as === "day" : g === (v.as ?? "answers"),
+    ),
+  })).filter((x) => x.list.length);
   return (
     <div className="space-y-2">
       <select
         className="input"
         aria-label={s.t("builder.condition")}
-        value={about ? now.var : ""}
+        value={about?.name ?? ""}
         onChange={(e) => onChange({ var: e.target.value })}
       >
         {about ? null : <option value="">{s.t("builder.pickAnswer")}</option>}
-        {vars.map((v) => (
-          <option key={v.name} value={v.name}>
-            {varTitle(s.t, spec, v.info, s.locale)}
-          </option>
+        {groups.map(({ g, list }) => (
+          <optgroup key={g} label={s.t(`builder.from.${g}` as AdminKey)}>
+            {list.map((v) => (
+              <option key={v.name} value={v.name}>
+                {varTitle(s.t, spec, v.info, s.locale)}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
       {about ? (
@@ -641,7 +656,9 @@ export function ConditionFields({
         >
           {conditionOps(about).map((op) => (
             <option key={op} value={op}>
-              {s.t(`builder.op.${op}` as AdminKey)}
+              {s.t(
+                `builder.op.${about.as === "clock" || about.as === "day" ? `${about.as}.` : ""}${op}` as AdminKey,
+              )}
             </option>
           ))}
         </select>
@@ -660,7 +677,32 @@ export function ConditionFields({
           ))}
         </select>
       ) : null}
-      {about && needs && !about.options ? (
+      {about && needs && about.as === "clock" ? (
+        <input
+          type="time"
+          className="input"
+          aria-label={s.t("builder.opValue")}
+          value={`${value.padStart(4, "0").slice(0, 2)}:${value.padStart(4, "0").slice(2)}`}
+          onChange={(e) =>
+            e.target.value ? onChange({ value: e.target.value.replace(":", "") }) : undefined
+          }
+        />
+      ) : null}
+      {about && needs && about.as === "day" ? (
+        <select
+          className="input"
+          aria-label={s.t("builder.opValue")}
+          value={value}
+          onChange={(e) => onChange({ value: e.target.value })}
+        >
+          {DAYS.map((d) => (
+            <option key={d} value={d}>
+              {s.t(`builder.day.${d}` as AdminKey)}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {about && needs && !about.options && about.as !== "clock" && about.as !== "day" ? (
         <input
           className="input"
           type={about.info.kind === "number" ? "number" : "text"}

@@ -32,6 +32,8 @@ export const SYS_VARS = [
   "now.tomorrow",
   "now.weekday",
   "now.time",
+  "now.clock",
+  "now.day",
   "booking.date",
   "booking.time",
   "order.items",
@@ -142,6 +144,13 @@ export function varsBefore(spec: BotSpec, id: string): VarInfo[] {
       from: null,
       label: null,
       key: `now.${f}` as const,
+    })),
+    ...Object.entries(spec.counters ?? {}).map(([key, name]) => ({
+      ref: `calc.${key}`,
+      kind: "number" as const,
+      from: null,
+      label: Object.fromEntries(spec.bot.languages.map((l) => [l, name])),
+      key: null,
     })),
     // Текст карточки видит столбцы своей строки.
     ...(spec.steps[id]?.type === "cards" && !spec.steps[id].items ? stepVars(spec, id) : []),

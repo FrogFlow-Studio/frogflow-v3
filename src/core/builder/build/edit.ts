@@ -8,7 +8,10 @@ import { LANGUAGES } from "../spec/schema";
  * null — так изменить нельзя.
  */
 
-/** Выход из шага. slot: next, then, else, empty, onPaid, onFail, onExpire, run или button:N. */
+/**
+ * Выход из шага. slot: next, then, else, empty, onPaid, onFail, onExpire, run, nudge (клиент
+ * замолчал), button:N, case:N (ветка развилки) или option:N (случайная ветка).
+ */
 export interface Link {
   slot: string;
   /** Куда ведёт; null — выход есть, но никуда не ведёт. */
@@ -17,7 +20,12 @@ export interface Link {
   optional: boolean;
 }
 
-export function stepLinks(step: Step): Link[] {
+export const stepLinks = (step: Step): Link[] => [
+  ...ways(step),
+  ...("nudge" in step && step.nudge ? [{ slot: "nudge", to: step.nudge.run, optional: true }] : []),
+];
+
+function ways(step: Step): Link[] {
   const need = (slot: string, to: string): Link => ({ slot, to, optional: false });
   const may = (slot: string, to: unknown): Link => ({
     slot,
@@ -35,7 +43,15 @@ export function stepLinks(step: Step): Link[] {
     case "save":
     case "notify_owner":
     case "unschedule":
+    case "tag":
+    case "calc":
       return [need("next", step.next)];
+    case "choose":
+      return [...step.cases.map((c, i) => need(`case:${i}`, c.go)), need("else", step.else)];
+    case "random":
+      return step.options.map((o, i) => need(`option:${i}`, o.go));
+    case "call":
+      return [need("run", step.run), need("next", step.next)];
     case "pick":
       return [need("next", step.next), may("empty", step.empty)];
     case "place":
@@ -77,6 +93,18 @@ export function setLink(step: Step, slot: string, to: string | null): Step {
         n === i && to ? { ...bareButton(b), go: to } : b,
       ),
     };
+  }
+  const at = Number(slot.split(":")[1]);
+  if (slot.startsWith("case:") && step.type === "choose")
+    return { ...step, cases: step.cases.map((c, n) => (n === at && to ? { ...c, go: to } : c)) };
+  if (slot.startsWith("option:") && step.type === "random")
+    return {
+      ...step,
+      options: step.options.map((o, n) => (n === at && to ? { ...o, go: to } : o)),
+    };
+  if (slot === "nudge" && "nudge" in step && step.nudge) {
+    const { nudge, ...bare } = step;
+    return to ? { ...step, nudge: { ...nudge, run: to } } : bare;
   }
   // Эти два выхода блок держит среди своих настроек: их запускает не разговор, а срок и оплата.
   if ((slot === "onExpire" || slot === "onPaid") && step.type === "block") {
@@ -124,6 +152,15 @@ export function retarget(spec: BotSpec, from: string, to: string, skip: string[]
       : {}),
     ...(spec.payments
       ? { payments: { ...spec.payments, onPaid: swap(spec.payments.onPaid) } }
+      : {}),
+    ...(spec.words ? { words: spec.words.map((w) => ({ ...w, go: swap(w.go) })) } : {}),
+    ...(spec.fallback ? { fallback: swap(spec.fallback) } : {}),
+    ...(spec.links
+      ? {
+          links: Object.fromEntries(
+            Object.entries(spec.links).map(([code, l]) => [code, { ...l, go: swap(l.go) }]),
+          ),
+        }
       : {}),
   };
 }
@@ -201,12 +238,15 @@ export function prune(spec: BotSpec, from: string): BotSpec {
   return out;
 }
 
-/** Шаги, куда клиент попадает не из другого шага: начало, команды, постоянное меню, оплата. */
+/** Шаги, куда клиент попадает не из другого шага: начало, команды, меню, оплата, слова, ссылки. */
 const entries = (spec: BotSpec): string[] => [
   spec.start,
   ...Object.values(spec.commands ?? {}),
   ...(spec.menu?.buttons ?? []).map((b) => b.go),
   ...(spec.payments ? [spec.payments.onPaid] : []),
+  ...(spec.words ?? []).map((w) => w.go),
+  ...(spec.fallback ? [spec.fallback] : []),
+  ...Object.values(spec.links ?? {}).map((l) => l.go),
 ];
 
 /** Раздел оплат нужен, пока в боте есть счёт или перевод; без них он держал бы лишний шаг. */
@@ -411,6 +451,20 @@ export function filledByBot(spec: BotSpec): Set<string> {
   return out;
 }
 
+/** Разделы, которые правка присылает целиком. */
+const TOP = [
+  "bot",
+  "start",
+  "commands",
+  "menu",
+  "payments",
+  "tags",
+  "counters",
+  "words",
+  "fallback",
+  "links",
+] as const;
+
 /** Разница двух описаний в том же виде, что и правка ИИ (applyPatch). */
 export function diffSpec(before: BotSpec, after: BotSpec): Record<string, unknown> {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -422,7 +476,6 @@ export function diffSpec(before: BotSpec, after: BotSpec): Record<string, unknow
     for (const id of Object.keys(a)) if (!Object.hasOwn(b, id)) part[id] = null;
     if (Object.keys(part).length) out[key] = part;
   }
-  for (const key of ["bot", "start", "commands", "menu", "payments"] as const)
-    if (!same(before[key], after[key])) out[key] = after[key] ?? null;
+  for (const key of TOP) if (!same(before[key], after[key])) out[key] = after[key] ?? null;
   return out;
 }

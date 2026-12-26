@@ -15,6 +15,7 @@ import type { BotSpec, Lang } from "@/core/builder/spec";
 import { Badge, Card } from "@/app/ui";
 import { Choices, Condition, LangTabs, QuizEditor, StepSettings, VarText } from "./fields";
 import { ButtonsEditor, StepSelect } from "./buttons";
+import { StepLogic } from "./logic";
 import { pickText, slotLabel, stepKind, stepTitle } from "./labels";
 import { usualPlace, type Place } from "./palette";
 import type { Screen } from "./shared";
@@ -43,6 +44,8 @@ export function StepList({
         {order.map(({ id, depth }) => {
           const step = spec.steps[id]!;
           const on = id === selected;
+          const kind = stepKind(s.t, step);
+          const title = stepTitle(s.t, spec, id, s.locale);
           return (
             <li key={id}>
               <button
@@ -53,14 +56,14 @@ export function StepList({
                 style={{ paddingLeft: `${0.5 + Math.min(depth ?? 0, 6) * 0.5}rem` }}
               >
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                  <span>{stepKind(s.t, step)}</span>
+                  <span className={title === kind ? "text-sm text-fg" : ""}>{kind}</span>
                   {id === spec.start ? (
                     <Badge tone="accent">{s.t("builder.startMark")}</Badge>
                   ) : null}
                   {unfilled.has(id) ? <Badge tone="warn">{s.t("builder.blank")}</Badge> : null}
                   {depth === null ? <Badge tone="danger">{s.t("builder.lostMark")}</Badge> : null}
                 </span>
-                <span className="block truncate">{stepTitle(s.t, spec, id, s.locale)}</span>
+                {title === kind ? null : <span className="block truncate">{title}</span>}
               </button>
             </li>
           );
@@ -75,6 +78,21 @@ export function StepList({
 
 /** Где работает оформление слов; вопрос опроса Telegram показывает простым текстом. */
 const RICH = ["message", "ask", "pick", "cards", "handoff", "end"];
+
+/** Клиент этих шагов не видит: переводить в них нечего. */
+const NO_TEXT = new Set([
+  "branch",
+  "choose",
+  "random",
+  "tag",
+  "calc",
+  "call",
+  "schedule",
+  "unschedule",
+]);
+
+/** Эти выходы показаны там же, где их настраивают: у кнопки, у ветки, у напоминания. */
+const OWN_SLOT = /^(button:|case:|option:|nudge$)/;
 
 interface PanelProps {
   s: Screen;
@@ -98,7 +116,7 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
       </Card>
     );
   const main = spec.bot.defaultLanguage;
-  const plain = stepLinks(step).filter((l) => !l.slot.startsWith("button:"));
+  const plain = stepLinks(step).filter((l) => !OWN_SLOT.test(l.slot));
   const text = "text" in step && step.text ? (step.text[lang] ?? "") : null;
   const edit = { s, spec, id, lang, onChange };
   const choices =
@@ -107,7 +125,9 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
   return (
     <Card title={stepKind(s.t, step)}>
       <div className="space-y-4">
-        <LangTabs spec={spec} lang={lang} setLang={setLang} blank={blankLangs(step)} />
+        {NO_TEXT.has(step.type) ? null : (
+          <LangTabs spec={spec} lang={lang} setLang={setLang} blank={blankLangs(step)} />
+        )}
         {text !== null ? (
           <VarText
             s={s}
@@ -127,6 +147,7 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
         <Condition {...edit} />
         <QuizEditor {...edit} />
         <StepSettings {...edit} />
+        <StepLogic {...edit} onNew={(slot) => onAdd({ after: id, slot })} />
         {plain.length ? (
           <div>
             <span className="label">{s.t("builder.links")}</span>

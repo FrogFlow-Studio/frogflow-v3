@@ -12,6 +12,51 @@ export function offsetMinutes(offset: string = DEFAULT_OFFSET): number {
 const pad = (n: number) => String(n).padStart(2, "0");
 const day = (d: Date) => `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
 
+/** Местное время «10:00» в этот день, а с weekday — в ближайший такой день недели, не раньше from. */
+export function clockAfter(
+  from: Date,
+  offset: string | undefined,
+  time: string | undefined,
+  weekday?: number,
+): Date {
+  if (!time) return from;
+  const shift = offsetMinutes(offset) * 60_000;
+  const [h, m] = time.split(":").map(Number);
+  const at = new Date(from.getTime() + shift);
+  at.setUTCHours(h!, m, 0, 0);
+  while (at.getTime() - shift < from.getTime() || (weekday && (at.getUTCDay() || 7) !== weekday))
+    at.setUTCDate(at.getUTCDate() + 1);
+  return new Date(at.getTime() - shift);
+}
+
+/** Число месяца по времени владельца. */
+export const localDay = (at: Date, offset: string | undefined) =>
+  new Date(at.getTime() + offsetMinutes(offset) * 60_000).getUTCDate();
+
+/** Следующий раз строго после now. Пропущенные разы не копятся. dayOfMonth 31 в феврале — последний день. */
+export function nextRepeat(
+  at: Date,
+  every: "day" | "week" | "month",
+  now: Date,
+  offset: string | undefined,
+  dayOfMonth: number,
+): Date {
+  if (every !== "month") {
+    const step = (every === "day" ? 1 : 7) * 24 * 3600_000;
+    const missed = Math.max(0, Math.floor((now.getTime() - at.getTime()) / step));
+    return new Date(at.getTime() + (missed + 1) * step);
+  }
+  const shift = offsetMinutes(offset) * 60_000;
+  const local = new Date(at.getTime() + shift);
+  do {
+    local.setUTCDate(1);
+    local.setUTCMonth(local.getUTCMonth() + 1);
+    const last = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 0));
+    local.setUTCDate(Math.min(dayOfMonth, last.getUTCDate()));
+  } while (local.getTime() - shift <= now.getTime());
+  return new Date(local.getTime() - shift);
+}
+
 /** Дни недели словами: свои, потому что набор языков в среде исполнения бывает разный. */
 const WEEKDAYS: Record<Lang, string[]> = {
   ru: ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"],

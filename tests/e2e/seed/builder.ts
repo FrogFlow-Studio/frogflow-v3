@@ -9,6 +9,7 @@ export function seedBuilder(db: StubDb, now: string) {
     ...Object.values(F.BUILDER_SHOPS),
     F.BUILDER_OFF,
     ...Object.values(F.BUILDER_BLANK),
+    ...Object.values(F.BUILDER_LOGIC),
   ];
   shops.forEach((s, i) => {
     add(db, "bots", [

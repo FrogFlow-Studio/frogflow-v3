@@ -12,5 +12,10 @@ export const BUILDER_BLANK = {
   desktop: shop(4, "blank-desktop"),
   phone: shop(5, "blank-phone"),
 } as const;
+/** С пустого листа собирается логика: ветки, слова, метки. */
+export const BUILDER_LOGIC = {
+  desktop: shop(6, "logic-desktop"),
+  phone: shop(7, "logic-phone"),
+} as const;
 /** Магазин без открытого раздела: страница уводит на обзор. */
 export const BUILDER_OFF = shop(3, "off");

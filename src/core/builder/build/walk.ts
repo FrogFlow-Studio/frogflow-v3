@@ -79,7 +79,12 @@ export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenari
   const found: Scenario[] = [];
   while (todo.length && found.length < MAX_SCENARIOS) {
     const { open, plan } = todo.shift()!;
-    const chat = simChat(spec, { userName: "Тест", languageCode: lang, now: () => new Date(now) });
+    const chat = simChat(spec, {
+      userName: "Тест",
+      languageCode: lang,
+      now: () => new Date(now),
+      random: () => 0,
+    });
     const steps: TestStep[] = [];
     const path: string[] = [];
     const pressed = new Set<string>();

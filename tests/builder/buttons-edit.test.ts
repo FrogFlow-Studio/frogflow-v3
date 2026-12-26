@@ -179,7 +179,7 @@ describe("кнопка запоминает и показывается по у�
 
   it("клиент нажал — в меню появилась кнопка по условию", async () => {
     const { spec, id } = sizes();
-    const vars = buttonVars(spec);
+    const vars = buttonVars(spec).filter((v) => !v.as);
     expect(vars).toMatchObject([
       { options: [{ text: { ru: "Большой" } }, { text: { ru: "Малый" } }] },
     ]);
@@ -210,7 +210,7 @@ describe("кнопка запоминает и показывается по у�
     const { spec, id } = sizes();
     const as = msg(spec, id).buttons![0]!.set!.as;
     const next = addStep(spec, id, "button:0", "message", { utcOffset: "+05:00" })!;
-    expect(conditionVars(next.spec, next.id).map((v) => v.name)).toEqual([as]);
+    expect(conditionVars(next.spec, next.id).flatMap((v) => (v.as ? [] : v.name))).toEqual([as]);
     const s: BotSpec = {
       ...next.spec,
       steps: {

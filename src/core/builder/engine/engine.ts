@@ -5,14 +5,17 @@ import { money } from "./money";
 import { OWNER } from "./owner-texts";
 import { parseDate, parseNumber, parsePhone } from "./input";
 import { render } from "./template";
-import { nowVar } from "./clock";
+import { clockAfter, localDay, nextRepeat, nowVar } from "./clock";
+import { findWord } from "./words";
+import { FRIEND_LINK, stepTargets } from "@/core/builder/spec";
+import { runFormula } from "@/core/builder/spec/formula";
 import { parseMarkup, shield } from "@/core/builder/spec/markup";
 import { builtinBlocks } from "./blocks/index";
 import { BOOKED, cancelBooking } from "./blocks/booking";
 import { INVITED_BY } from "./blocks/invite";
 import { INVOICES, transferButton } from "./blocks/pay";
 import { seatsBack, seatsReported } from "./blocks/seats";
-import { jobsOf, noteJobs, overlay, savedVar, takeLater } from "./snapshot";
+import { jobsOf, keepLater, noteJobs, overlay, savedVar, takeLater } from "./snapshot";
 import type {
   Block,
   BotStore,
@@ -48,6 +51,13 @@ const MENU = "_menu";
 /** Где клиент был: сообщения с кнопками по порядку, для кнопки «Назад». */
 const TRAIL = "_trail";
 const TRAIL_MAX = 10;
+/** Шаги call, из которых клиент сейчас в общем куске: куда вернуться, когда кусок кончится. */
+const RETURN = "_ret";
+const RETURN_MAX = 10;
+/** Шаг, на котором клиента ждёт напоминание «вы ещё здесь?». */
+const NUDGE = "_nudge";
+/** Код ссылки, по которой клиент пришёл впервые. */
+export const SOURCE = "_src";
 /** Столько знаков Telegram принимает в кнопку «Скопировать» и в подсказку поля ввода. */
 const COPY_MAX = 256;
 const HINT_MAX = 64;
@@ -69,6 +79,10 @@ const KEEP_ON_START = [
   MENU,
   BOOKED,
   INVITED_BY,
+  NUDGE,
+  SOURCE,
+  "tags",
+  "calc",
 ];
 
 /** Сколько шагов подряд можно пройти за одно событие: защита от зацикливания. */
@@ -84,6 +98,8 @@ export interface EngineOptions {
   ownerLang?: Lang;
   /** Пауза перед повтором, если разговор менялся параллельно (подменяется в тестах). */
   sleep?: (ms: number) => Promise<void>;
+  /** Случайная ветка: число от 0 до 1 (подменяется в тестах). */
+  random?: () => number;
   /** Отправка не удалась. Разговор уже сохранён, остальное отправляется дальше. */
   onSendError?: (e: unknown) => unknown;
   /** Адрес приложений бота внутри чата: места в зале и другие страницы. */
@@ -162,6 +178,12 @@ export function createEngine(opts: EngineOptions) {
   }
   function worded(vars: Vars, lang: Lang): Vars {
     const out: Vars = { now: nowVar(now(), opts.utcOffset, lang), ...vars };
+    // Счётчик, который ещё не трогали, это ноль, а не пустое место в тексте.
+    if (spec.counters)
+      out.calc = {
+        ...Object.fromEntries(Object.keys(spec.counters).map((k) => [k, 0])),
+        ...rowOf(vars, "calc"),
+      };
     for (const [name, list] of options) {
       const found = list.find((o) => o.value === vars[name]);
       if (found) out[name] = translate(found.text, lang);
@@ -212,8 +234,20 @@ export function createEngine(opts: EngineOptions) {
     )?.go;
   }
 
+  const rowOf = (vars: Vars, name: string): Row => {
+    const v = vars[name];
+    return typeof v === "object" && v !== null ? v : {};
+  };
+
+  function conditionValue(c: Condition, conv: Conversation): Value | Row | undefined {
+    if (!c.field) return conv.vars[c.var];
+    const row =
+      c.var === "now" ? nowVar(now(), opts.utcOffset, conv.lang) : rowOf(conv.vars, c.var);
+    return row[c.field] ?? (c.var === "calc" ? 0 : undefined);
+  }
+
   function evalCondition(c: Condition, conv: Conversation): boolean {
-    const v = conv.vars[c.var];
+    const v = conditionValue(c, conv);
     const scalar = v !== null && typeof v === "object" ? null : (v ?? null);
     switch (c.op) {
       case "set":
@@ -224,14 +258,42 @@ export function createEngine(opts: EngineOptions) {
         return scalar === c.value;
       case "ne":
         return scalar !== c.value;
+      case "has":
+        return (
+          scalar !== null &&
+          !!c.value &&
+          String(scalar).toLowerCase().includes(String(c.value).toLowerCase())
+        );
       default: {
-        if (typeof scalar !== "number" || typeof c.value !== "number") return false;
-        if (c.op === "gt") return scalar > c.value;
-        if (c.op === "gte") return scalar >= c.value;
-        if (c.op === "lt") return scalar < c.value;
-        return scalar <= c.value;
+        // Даты храним как 2026-12-31: такие строки сравниваются по порядку.
+        const [a, b] =
+          typeof c.value === "number"
+            ? [typeof scalar === "string" ? parseNumber(scalar) : scalar, c.value]
+            : [parseDate(String(scalar ?? "")), parseDate(String(c.value ?? ""))];
+        if (a === null || b === null || typeof a !== typeof b) return false;
+        if (c.op === "gt") return a > b;
+        if (c.op === "gte") return a >= b;
+        if (c.op === "lt") return a < b;
+        return a <= b;
       }
     }
+  }
+
+  /** Шаги общего куска, который начинается с run. */
+  const pieces = new Map<string, Set<string>>();
+  function piece(run: string): Set<string> {
+    const known = pieces.get(run);
+    if (known) return known;
+    const seen = new Set<string>();
+    const queue = [run];
+    while (queue.length) {
+      const id = queue.pop()!;
+      if (seen.has(id) || !Object.hasOwn(spec.steps, id)) continue;
+      seen.add(id);
+      queue.push(...stepTargets(spec.steps[id]!));
+    }
+    pieces.set(run, seen);
+    return seen;
   }
 
   async function handle(event: Inbound): Promise<HandleResult> {
@@ -248,6 +310,7 @@ export function createEngine(opts: EngineOptions) {
         };
     if (event.userName) conv.vars.user = { name: event.userName };
 
+    const nudgeKey = `${event.chatId}:nudge`;
     const fx: Effects = {
       messages: [],
       ownerNotes: [],
@@ -287,6 +350,33 @@ export function createEngine(opts: EngineOptions) {
     const say = (text: string, buttons?: OutButton[]) =>
       fx.messages.push({ chatId: conv.chatId, text, ...(buttons?.length ? { buttons } : {}) });
 
+    const returns = () =>
+      (typeof conv.vars[RETURN] === "string" ? conv.vars[RETURN].split(",") : []).filter(
+        (id) => spec.steps[id]?.type === "call",
+      );
+    function setReturns(list: string[]): void {
+      if (list.length) conv.vars[RETURN] = list.slice(-RETURN_MAX).join(",");
+      else delete conv.vars[RETURN];
+    }
+    /** Клиент ушёл из общего куска (в меню, по старой кнопке): возвращать его уже некуда. */
+    function leavePieces(id: string): void {
+      if (conv.vars[RETURN] === undefined) return;
+      const list = id === spec.start ? [] : returns();
+      while (list.length) {
+        const call = spec.steps[list.at(-1)!];
+        if (call?.type === "call" && piece(call.run).has(id)) break;
+        list.pop();
+      }
+      setReturns(list);
+    }
+    /** Кусок кончился: следующий шаг того, кто его позвал. */
+    function comeBack(): string | undefined {
+      const list = returns();
+      const call = spec.steps[list.pop() ?? ""];
+      setReturns(list);
+      return call?.type === "call" ? call.next : undefined;
+    }
+
     async function advance(from: string): Promise<void> {
       let id: string | undefined = from;
       for (let n = 0; id !== undefined; n++) {
@@ -295,6 +385,7 @@ export function createEngine(opts: EngineOptions) {
         const step: Step | undefined = spec.steps[id];
         if (!step) throw new EngineError(`Нет шага «${id}»`);
         conv.waiting = null;
+        leavePieces(id);
         id = await runStep(id, step);
         note();
       }
@@ -306,6 +397,8 @@ export function createEngine(opts: EngineOptions) {
      */
     async function runApart(from: string, saved: unknown): Promise<void> {
       const before = conv.waiting;
+      const ret = conv.vars[RETURN];
+      delete conv.vars[RETURN];
       const back = overlay(conv, saved);
       await advance(from);
       const stopped = conv.waiting ? spec.steps[conv.waiting] : undefined;
@@ -313,6 +406,8 @@ export function createEngine(opts: EngineOptions) {
       if (stopped && stopped.type !== "message") return;
       if (before === null) return;
       conv.waiting = before;
+      if (ret === undefined) delete conv.vars[RETURN];
+      else conv.vars[RETURN] = ret;
       back();
     }
 
@@ -473,6 +568,38 @@ export function createEngine(opts: EngineOptions) {
         }
         case "branch":
           return evalCondition(step.if, conv) ? step.then : step.else;
+        case "choose": {
+          const hit = step.cases.find((c) =>
+            c.mode === "any"
+              ? c.if.some((x) => evalCondition(x, conv))
+              : c.if.every((x) => evalCondition(x, conv)),
+          );
+          return hit?.go ?? step.else;
+        }
+        case "random": {
+          let at = (opts.random ?? Math.random)() * step.options.reduce((n, o) => n + o.share, 0);
+          return (step.options.find((o) => (at -= o.share) < 0) ?? step.options.at(-1)!).go;
+        }
+        case "tag": {
+          const tags = { ...rowOf(conv.vars, "tags") };
+          for (const x of step.remove ?? []) delete tags[x];
+          for (const x of step.add ?? []) tags[x] = true;
+          conv.vars.tags = tags;
+          return step.next;
+        }
+        case "calc": {
+          const value = runFormula(step.expr, worded(conv.vars, conv.lang));
+          if (value === null) throw new EngineError(`Шаг «${id}»: формула не читается`);
+          conv.vars.calc = { ...rowOf(conv.vars, "calc"), [step.set]: value };
+          return step.next;
+        }
+        case "call": {
+          const list = returns();
+          // Кусок, позвавший сам себя, не копит возвраты.
+          const seen = list.indexOf(id);
+          setReturns([...(seen < 0 ? list : list.slice(0, seen)), id]);
+          return step.run;
+        }
         case "save": {
           const row: Row = {};
           for (const [field, tpl] of Object.entries(step.values)) row[field] = stored(tpl);
@@ -506,10 +633,30 @@ export function createEngine(opts: EngineOptions) {
           // Без своего ключа у каждой даты своё напоминание: вторая запись не снимает первое.
           const own = step.at === "now" ? id : `${id}:${base / 60_000}`;
           const key = `${conv.chatId}:${step.key ? render(step.key, conv.vars) : own}`;
-          const at = new Date(base + step.offsetMinutes * 60_000).toISOString();
+          const first = clockAfter(
+            new Date(base + step.offsetMinutes * 60_000),
+            opts.utcOffset,
+            step.time,
+            step.weekday,
+          );
+          const day = localDay(first, opts.utcOffset);
+          const soon = first.getTime() > now().getTime();
+          const at =
+            soon || !step.repeat
+              ? first
+              : nextRepeat(first, step.repeat, now(), opts.utcOffset, day);
           // Время уже прошло: напоминание за сутки до записи на сегодня не шлём.
-          if (Date.parse(at) > now().getTime())
-            fx.jobs.push({ op: "put", job: { key, chatId: conv.chatId, step: step.run, at } });
+          if (at.getTime() <= now().getTime()) return step.next;
+          fx.jobs.push({
+            op: "put",
+            job: { key, chatId: conv.chatId, step: step.run, at: at.toISOString() },
+          });
+          if (step.repeat) {
+            note();
+            keepLater(conv, key, {
+              every: { id, day, ...(step.times ? { left: step.times - 1 } : {}) },
+            });
+          }
           return step.next;
         }
         case "unschedule":
@@ -518,7 +665,7 @@ export function createEngine(opts: EngineOptions) {
           return step.next;
         case "end":
           if (step.text) fx.messages.push({ chatId: conv.chatId, ...rich(step.text) });
-          return undefined;
+          return comeBack();
       }
     }
 
@@ -585,16 +732,45 @@ export function createEngine(opts: EngineOptions) {
       if (next) await advance(next);
     }
 
+    /**
+     * Ответ не по вопросу: на слово клиента или «не понял». Вопрос, на котором он остановился,
+     * остаётся в силе, если сам ответ не задал новый.
+     */
+    async function aside(id: string): Promise<void> {
+      const before = conv.waiting;
+      const ret = conv.vars[RETURN];
+      await advance(id);
+      const stopped = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      if (!before || (stopped && stopped.type !== "message")) return;
+      if (stopped && spec.steps[before]?.type === "message") return;
+      conv.waiting = before;
+      if (ret === undefined) delete conv.vars[RETURN];
+      else conv.vars[RETURN] = ret;
+    }
+
+    /** Шаг, которым владелец отвечает на такие слова. */
+    const wordStep = (text: string) =>
+      spec.words && text.trim() ? findWord(text, spec.words)?.go : undefined;
+
     async function onText(text: string): Promise<void> {
       const waiting = conv.waiting ? spec.steps[conv.waiting] : undefined;
-      if (!waiting) return advance(spec.start);
-      if (waiting.type === "ask") {
-        if (waiting.input === "phone" && waiting.own) return void askAgain(waiting);
-        const parsed = parseAnswer(waiting.input, text);
-        if (!parsed.ok) return void say(translate(parsed.error, conv.lang));
+      if (waiting?.type === "ask") {
+        const own = waiting.input === "phone" && waiting.own;
+        const parsed = own ? null : parseAnswer(waiting.input, text);
+        if (!parsed?.ok) {
+          const word = wordStep(text);
+          if (word) return aside(word);
+          return void (parsed ? say(translate(parsed.error, conv.lang)) : askAgain(waiting));
+        }
         const value: Value = parsed.value;
         conv.vars[waiting.saveAs] = value;
         return advance(waiting.next);
+      }
+      const word = wordStep(text);
+      if (word) return aside(word);
+      if (!waiting) {
+        // Кто пишет впервые, видит начало, а не «не понял».
+        return loaded && spec.fallback ? aside(spec.fallback) : advance(spec.start);
       }
       if (waiting.type === "block") {
         const next = await runBlock(conv.waiting!, waiting, {
@@ -604,6 +780,8 @@ export function createEngine(opts: EngineOptions) {
         });
         return next ? advance(next) : undefined;
       }
+      if (spec.fallback && (waiting.type === "message" || waiting.type === "cards"))
+        return aside(spec.fallback);
       say(translate(waiting.type === "poll" ? SYSTEM.needPoll : SYSTEM.pressButton, conv.lang));
     }
 
@@ -655,8 +833,7 @@ export function createEngine(opts: EngineOptions) {
       if (typeof pending === "string") return reportTransfer(pending, file);
       // Остальные фото альбома приходят отдельными событиями: на каждое не отвечаем.
       if (file.grouped) return;
-      if (step) return onText("");
-      return advance(spec.start);
+      return onText("");
     }
 
     async function onPoll(pollId: string, options: number[]): Promise<void> {
@@ -969,6 +1146,27 @@ export function createEngine(opts: EngineOptions) {
       delete conv.vars._kb;
     }
 
+    /** Клиент что-то сделал: прошлое «вы ещё здесь?» снимаем, а где он остановился, ставим новое. */
+    function nudge(): void {
+      const moved = conv.waiting !== (loaded?.waiting ?? null);
+      const own = ["timer", "payment", "transfer_missing", "booking_cancel"].includes(event.kind);
+      // Напоминание не заводит следующее: иначе два вопроса торопили бы клиента вечно.
+      if (own && (!moved || (event.kind === "timer" && event.jobKey === nudgeKey))) return;
+      const step = conv.waiting && conv.mode === "bot" ? spec.steps[conv.waiting] : undefined;
+      const plan = step && "nudge" in step ? step.nudge : undefined;
+      if (plan && conv.waiting) {
+        const at = new Date(now().getTime() + plan.minutes * 60_000).toISOString();
+        fx.jobs.push({
+          op: "put",
+          job: { key: nudgeKey, chatId: conv.chatId, step: plan.run, at },
+        });
+        conv.vars[NUDGE] = conv.waiting;
+      } else if (conv.vars[NUDGE] !== undefined) {
+        fx.jobs.push({ op: "cancel", key: nudgeKey });
+        delete conv.vars[NUDGE];
+      }
+    }
+
     /** Нажал живую кнопку, ответил в опросе или в приложении: это разговор с ботом, а не с человеком. */
     function forBot(ev: Inbound): boolean {
       const live =
@@ -985,6 +1183,7 @@ export function createEngine(opts: EngineOptions) {
     if (pressed) {
       // Как команда: важнее вопроса, на котором остановились, и возвращает клиента от человека.
       conv.mode = "bot";
+      setReturns([]);
       await advance(pressed);
     } else if (event.kind === "payment") {
       const recorded = await recordPayment(event);
@@ -1005,18 +1204,52 @@ export function createEngine(opts: EngineOptions) {
       if (conv.mode === "operator") await resume();
     } else if (event.kind === "timer") {
       if (!spec.steps[event.step]) return { status: "ok", sent: 0, failed: 0 };
-      await runApart(event.step, event.jobKey ? takeLater(conv, event.jobKey) : null);
+      if (event.jobKey === nudgeKey) {
+        // Клиент ушёл с этого шага или говорит с человеком: торопить его незачем.
+        const still = conv.waiting !== null && conv.vars[NUDGE] === conv.waiting;
+        if (!still || conv.mode !== "bot") return { status: "ok", sent: 0, failed: 0 };
+        delete conv.vars[NUDGE];
+        await runApart(event.step, null);
+      } else {
+        const later = event.jobKey ? takeLater(conv, event.jobKey) : null;
+        // Следующий раз ставим до самой цепочки: она вправе повтор отменить.
+        const plan = later?.every ? spec.steps[later.every.id] : undefined;
+        if (later?.every && plan?.type === "schedule" && plan.repeat && later.every.left !== 0) {
+          const { left, ...every } = later.every;
+          const planned = new Date(later.at);
+          const next = nextRepeat(planned, plan.repeat, now(), opts.utcOffset, every.day);
+          const at = next.toISOString();
+          fx.jobs.push({
+            op: "put",
+            job: { key: event.jobKey!, chatId: conv.chatId, step: plan.run, at },
+          });
+          noted = fx.jobs.length;
+          keepLater(conv, event.jobKey!, {
+            at,
+            vars: later.vars,
+            every: { ...every, ...(left === undefined ? {} : { left: left - 1 }) },
+          });
+        }
+        await runApart(event.step, later?.vars ?? null);
+      }
     } else if (event.kind === "command") {
+      const code = event.command === "start" ? (event.arg ?? "") : "";
+      const link = Object.hasOwn(spec.links ?? {}, code) ? spec.links![code] : undefined;
       const target =
-        spec.commands?.[event.command] ?? (event.command === "start" ? spec.start : undefined);
+        link?.go ??
+        spec.commands?.[event.command] ??
+        (event.command === "start" ? spec.start : undefined);
       if (target) {
         conv.mode = "bot";
+        setReturns([]);
         if (event.command === "start") {
           conv.vars = Object.fromEntries(
             Object.entries(conv.vars).filter(([k]) => KEEP_ON_START.includes(k)),
           );
           // Пришёл по ссылке друга: запоминаем, кто позвал. Только новый гость и не сам себя.
-          const ref = /^r_(\d{1,20})$/.exec(event.arg ?? "")?.[1];
+          const ref = FRIEND_LINK.test(code) ? code.slice(2) : undefined;
+          if (!loaded && code && !ref) conv.vars[SOURCE] = code;
+          if (link?.tag) conv.vars.tags = { ...rowOf(conv.vars, "tags"), [link.tag]: true };
           if (!loaded && ref && ref !== conv.chatId) conv.vars[INVITED_BY] = ref;
         }
         await advance(target);
@@ -1059,6 +1292,9 @@ export function createEngine(opts: EngineOptions) {
     else await onCallback(event.data);
 
     keyboard();
+    nudge();
+    // Цепочка могла поставить задачу и тут же отменить: в силе последнее решение.
+    const jobs = [...new Map(fx.jobs.map((j) => [j.op === "put" ? j.job.key : j.key, j])).values()];
 
     // Сначала условно сохраняем разговор, и только выигравший делает внешние действия.
     const saved = await store.commit({
@@ -1066,7 +1302,7 @@ export function createEngine(opts: EngineOptions) {
       expectedRev: loaded ? loaded.rev : null,
       rows: fx.rows,
       updates: fx.updates,
-      jobs: fx.jobs,
+      jobs,
     });
     if (!saved) return { status: "conflict" };
     // Время освобождаем только после сохранения: сорвавшаяся отмена не должна отдать его другому.
