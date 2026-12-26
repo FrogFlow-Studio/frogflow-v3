@@ -71,6 +71,8 @@ export async function builderState(ctx: TenantContext) {
     liveVersion: ctx.tenant.settings.builder?.live_version ?? null,
     /** Имя подключённого бота; без него запускать негде. */
     telegram: ctx.tenant.telegramTokenEnc ? (ctx.tenant.settings.telegram?.username ?? "") : null,
+    /** Часовой пояс магазина: в нём записывают блоки, добавленные руками. */
+    utcOffset: utcOffset(ctx.timezone),
     draft: d && {
       id: d.id,
       phase: d.phase,

@@ -158,7 +158,7 @@ async function showCatalog(
   const n = count(readCart(ctx));
   say(ctx, (prefix ? prefix + "\n" : "") + ctx.t(T.catalog), [
     ...items.map((x) => ({
-      text: `${x.r.name} · ${money(x.price!, p.currency)}`,
+      text: `${x.r.name}, ${money(x.price!, p.currency)}`,
       data: ctx.callback(`p:${x.i}`),
     })),
     ...(more ? [{ text: ctx.t(SYSTEM.more), data: ctx.callback(`l:${offset + PAGE}`) }] : []),
@@ -260,6 +260,9 @@ function showCart(ctx: BlockContext, p: ReturnType<typeof params>, prefix?: stri
 const showCatalogSync = (ctx: BlockContext, p: ReturnType<typeof params>, prefix?: string) =>
   showCatalog(ctx, p, prefix);
 
+/** Номер строки заказа: по нему оплата находит заказ, за который пришла. */
+const orderId = (number: number) => `o${number}`;
+
 async function checkout(ctx: BlockContext, p: ReturnType<typeof params>) {
   const items = readCart(ctx);
   if (!items.length) return showCatalog(ctx, p, ctx.t(T.empty));
@@ -283,11 +286,14 @@ async function checkout(ctx: BlockContext, p: ReturnType<typeof params>) {
   const number = await ctx.store.nextSeq("order");
   const total = fresh.reduce((s, it) => s + it.price * it.qty, 0);
   const itemsText = fresh.map((it) => `${it.name} × ${it.qty}`).join(", ");
-  const order: Row = { number, items: itemsText, total, currency: p.currency, status: "new" };
+  const user = ctx.conv.vars.user;
+  const client = user && typeof user === "object" ? (user.name ?? null) : null;
+  const id = orderId(number);
+  const order: Row = { id, number, items: itemsText, total, currency: p.currency, status: "new" };
   ctx.conv.vars[p.saveAs] = order;
   ctx.effects.rows.push({
     table: p.ordersTable,
-    row: { ...order, items_json: JSON.stringify(fresh), chat_id: ctx.conv.chatId },
+    row: { ...order, client, items_json: JSON.stringify(fresh), chat_id: ctx.conv.chatId },
   });
   writeCart(ctx, []);
   return "next" as const;

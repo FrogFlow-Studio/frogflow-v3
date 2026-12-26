@@ -1,0 +1,260 @@
+import type { BotSpec, Lang, LocalText } from "../spec";
+
+/**
+ * Тексты, с которыми появляется новый шаг. В ‹кавычках› то, что знает только владелец: такой
+ * бот не запустится, пока текст не заменят (blanks). Языков пять: столько умеет говорить бот.
+ */
+type Five = Record<Lang, string>;
+const t = (ru: string, kk: string, uz: string, en: string, ky: string): Five => ({
+  ru,
+  kk,
+  uz,
+  en,
+  ky,
+});
+
+export const STARTER = {
+  message: t("‹Ваш текст›", "‹Мәтініңіз›", "‹Matningiz›", "‹Your text›", "‹Текстиңиз›"),
+  question: t("‹Ваш вопрос›", "‹Сұрағыңыз›", "‹Savolingiz›", "‹Your question›", "‹Сурооңуз›"),
+  optionA: t("‹Вариант 1›", "‹1-нұсқа›", "‹1-variant›", "‹Option 1›", "‹1-вариант›"),
+  optionB: t("‹Вариант 2›", "‹2-нұсқа›", "‹2-variant›", "‹Option 2›", "‹2-вариант›"),
+  option: t(
+    "‹Ещё вариант›",
+    "‹Тағы нұсқа›",
+    "‹Yana variant›",
+    "‹Another option›",
+    "‹Дагы вариант›",
+  ),
+  phone: t(
+    "Ваш телефон? Нажмите кнопку или напишите номер.",
+    "Телефоныңыз? Батырманы басыңыз немесе нөмірді жазыңыз.",
+    "Telefoningiz? Tugmani bosing yoki raqamni yozing.",
+    "Your phone number? Press the button or type it.",
+    "Телефонуңуз? Баскычты басыңыз же номерди жазыңыз.",
+  ),
+  date: t(
+    "На какую дату? Например, 25.01.2027.",
+    "Қай күнге? Мысалы, 25.01.2027.",
+    "Qaysi sanaga? Masalan, 25.01.2027.",
+    "What date? For example, 25.01.2027.",
+    "Кайсы күнгө? Мисалы, 25.01.2027.",
+  ),
+  photo: t(
+    "Пришлите одно фото.",
+    "Бір фото жіберіңіз.",
+    "Bitta surat yuboring.",
+    "Send one photo.",
+    "Бир сүрөт жөнөтүңүз.",
+  ),
+  location: t(
+    "Отправьте место: нажмите кнопку внизу.",
+    "Орынды жіберіңіз: төмендегі батырманы басыңыз.",
+    "Joylashuvni yuboring: pastdagi tugmani bosing.",
+    "Send your location: press the button below.",
+    "Жайгашкан жериңизди жөнөтүңүз: төмөнкү баскычты басыңыз.",
+  ),
+  human: t(
+    "Напишите вопрос, вам ответит человек.",
+    "Сұрағыңызды жазыңыз, сізге адам жауап береді.",
+    "Savolingizni yozing, sizga odam javob beradi.",
+    "Type your question, a person will reply.",
+    "Сурооңузду жазыңыз, сизге адам жооп берет.",
+  ),
+  thanks: t("Спасибо!", "Рахмет!", "Rahmat!", "Thank you!", "Рахмат!"),
+  newRequest: t("Новая заявка", "Жаңа өтінім", "Yangi ariza", "New request", "Жаңы арыз"),
+  newBooking: t("Новая запись", "Жаңа жазылу", "Yangi yozuv", "New booking", "Жаңы жазылуу"),
+  newOrder: t(
+    "Новый заказ №{order.number}: {order.items}. Сумма {order.total}.",
+    "№{order.number} жаңа тапсырыс: {order.items}. Сомасы {order.total}.",
+    "№{order.number} yangi buyurtma: {order.items}. Summa {order.total}.",
+    "New order #{order.number}: {order.items}. Total {order.total}.",
+    "№{order.number} жаңы буйрутма: {order.items}. Суммасы {order.total}.",
+  ),
+  orderDone: t(
+    "Заказ №{order.number} принят, мы свяжемся с вами.",
+    "№{order.number} тапсырыс қабылданды, сізбен хабарласамыз.",
+    "№{order.number} buyurtma qabul qilindi, siz bilan bog'lanamiz.",
+    "We have your order #{order.number} and will contact you.",
+    "№{order.number} буйрутма кабыл алынды, сиз менен байланышабыз.",
+  ),
+  whatService: t(
+    "Что вас интересует?",
+    "Сізге не қызық?",
+    "Sizni nima qiziqtiradi?",
+    "What would you like?",
+    "Сизди эмне кызыктырат?",
+  ),
+  booked: t(
+    "Вы записаны: {0}, {booking.date} в {booking.time}.",
+    "Сіз жазылдыңыз: {0}, {booking.date}, {booking.time}.",
+    "Siz yozildingiz: {0}, {booking.date}, {booking.time}.",
+    "You are booked: {0}, {booking.date} at {booking.time}.",
+    "Сиз жазылдыңыз: {0}, {booking.date}, {booking.time}.",
+  ),
+  remindBooking: t(
+    "Напоминаем: {booking.date} в {booking.time} ждём вас.",
+    "Еске саламыз: {booking.date}, {booking.time} сізді күтеміз.",
+    "Eslatamiz: {booking.date}, {booking.time} da sizni kutamiz.",
+    "A reminder: we expect you on {booking.date} at {booking.time}.",
+    "Эскертебиз: {booking.date}, {booking.time} сизди күтөбүз.",
+  ),
+  remindLater: t(
+    "‹Текст напоминания›",
+    "‹Еске салу мәтіні›",
+    "‹Eslatma matni›",
+    "‹Reminder text›",
+    "‹Эскертүү тексти›",
+  ),
+  chooseOne: t(
+    "Выберите из списка",
+    "Тізімнен таңдаңыз",
+    "Ro'yxatdan tanlang",
+    "Choose from the list",
+    "Тизмеден тандаңыз",
+  ),
+  paid: t(
+    "Оплата получена, спасибо!",
+    "Төлем қабылданды, рахмет!",
+    "To'lov qabul qilindi, rahmat!",
+    "Payment received, thank you!",
+    "Төлөм кабыл алынды, рахмат!",
+  ),
+  payTitle: t("Оплата", "Төлем", "To'lov", "Payment", "Төлөм"),
+  payTo: t(
+    "Kaspi: ‹номер телефона, имя получателя›",
+    "Kaspi: ‹телефон нөмірі, алушының аты›",
+    "Kaspi: ‹telefon raqami, oluvchi ismi›",
+    "Kaspi: ‹phone number, recipient name›",
+    "Kaspi: ‹телефон номери, алуучунун аты›",
+  ),
+  eventName: t(
+    "‹Название события›",
+    "‹Іс-шара атауы›",
+    "‹Tadbir nomi›",
+    "‹Event name›",
+    "‹Иш-чаранын аталышы›",
+  ),
+  channel: t(
+    "‹@имя или номер канала›",
+    "‹@аты немесе арна нөмірі›",
+    "‹@nomi yoki kanal raqami›",
+    "‹@name or channel id›",
+    "‹@аты же каналдын номери›",
+  ),
+  accessEnded: t(
+    "Срок доступа закончился. Продлить можно здесь же.",
+    "Қолжетімділік мерзімі аяқталды. Осы жерде ұзартуға болады.",
+    "Kirish muddati tugadi. Shu yerning o'zida uzaytirish mumkin.",
+    "Your access has ended. You can renew it right here.",
+    "Кирүү мөөнөтү бүттү. Ушул жерден узартса болот.",
+  ),
+  quizLow: t(
+    "‹Итог, если баллов мало›",
+    "‹Ұпай аз болғандағы нәтиже›",
+    "‹Ball kam bo'lgandagi natija›",
+    "‹Result for a low score›",
+    "‹Упай аз болгондогу жыйынтык›",
+  ),
+  quizHigh: t(
+    "‹Итог, если баллов много›",
+    "‹Ұпай көп болғандағы нәтиже›",
+    "‹Ball ko'p bo'lgandagi natija›",
+    "‹Result for a high score›",
+    "‹Упай көп болгондогу жыйынтык›",
+  ),
+  // Названия новых таблиц, их столбцов и первая строка.
+  services: t("Услуги", "Қызметтер", "Xizmatlar", "Services", "Кызматтар"),
+  service: t("‹Услуга›", "‹Қызмет›", "‹Xizmat›", "‹Service›", "‹Кызмат›"),
+  products: t("Товары", "Тауарлар", "Mahsulotlar", "Products", "Товарлар"),
+  product: t("‹Товар›", "‹Тауар›", "‹Mahsulot›", "‹Product›", "‹Товар›"),
+  list: t("Список", "Тізім", "Ro'yxat", "List", "Тизме"),
+  item: t(
+    "‹Пункт списка›",
+    "‹Тізім тармағы›",
+    "‹Ro'yxat bandi›",
+    "‹List item›",
+    "‹Тизменин пункту›",
+  ),
+  seats: t("Места", "Орындар", "Joylar", "Seats", "Орундар"),
+  bookings: t("Записи", "Жазылулар", "Yozuvlar", "Bookings", "Жазылуулар"),
+  orders: t("Заказы", "Тапсырыстар", "Buyurtmalar", "Orders", "Буйрутмалар"),
+  answers: t("Ответы", "Жауаптар", "Javoblar", "Answers", "Жооптор"),
+  results: t("Результаты", "Нәтижелер", "Natijalar", "Results", "Жыйынтыктар"),
+  name: t("Название", "Атауы", "Nomi", "Title", "Аталышы"),
+  client: t("Имя", "Аты", "Ism", "Name", "Аты"),
+  price: t("Цена", "Бағасы", "Narxi", "Price", "Баасы"),
+  minutes: t("Минут", "Минут", "Daqiqa", "Minutes", "Мүнөт"),
+  description: t("Описание", "Сипаттама", "Tavsif", "Description", "Сүрөттөмө"),
+  photoField: t("Фото", "Фото", "Rasm", "Photo", "Сүрөт"),
+  seat: t("Место", "Орын", "Joy", "Seat", "Орун"),
+  row: t("Ряд", "Қатар", "Qator", "Row", "Катар"),
+  number: t("Номер", "Нөмірі", "Raqam", "Number", "Номери"),
+  items: t("Состав", "Құрамы", "Tarkibi", "Items", "Курамы"),
+  total: t("Сумма", "Сомасы", "Summa", "Total", "Суммасы"),
+  day: t("День", "Күні", "Kun", "Day", "Күнү"),
+  time: t("Время", "Уақыты", "Vaqt", "Time", "Убактысы"),
+  score: t("Баллы", "Ұпай", "Ball", "Score", "Упай"),
+  result: t("Итог", "Нәтиже", "Natija", "Result", "Жыйынтык"),
+  // Подписи кнопок, которые ведут в новый шаг.
+  goMore: t("Подробнее", "Толығырақ", "Batafsil", "Learn more", "Кененирээк"),
+  goAsk: t(
+    "Оставить заявку",
+    "Өтінім қалдыру",
+    "Ariza qoldirish",
+    "Leave a request",
+    "Арыз калтыруу",
+  ),
+  goBook: t("Записаться", "Жазылу", "Yozilish", "Book a visit", "Жазылуу"),
+  goBookings: t(
+    "Мои записи",
+    "Менің жазылуларым",
+    "Mening yozuvlarim",
+    "My bookings",
+    "Менин жазылууларым",
+  ),
+  goShop: t("Каталог", "Каталог", "Katalog", "Catalog", "Каталог"),
+  goPay: t("Оплатить", "Төлеу", "To'lash", "Pay", "Төлөө"),
+  goTicket: t("Получить билет", "Билет алу", "Chipta olish", "Get a ticket", "Билет алуу"),
+  goSeats: t("Выбрать места", "Орын таңдау", "Joy tanlash", "Choose seats", "Орун тандоо"),
+  goAccess: t(
+    "Купить доступ",
+    "Қолжетімділік алу",
+    "Kirish olish",
+    "Buy access",
+    "Кирүү сатып алуу",
+  ),
+  goQuiz: t("Пройти тест", "Тест тапсыру", "Testdan o'tish", "Take the quiz", "Тесттен өтүү"),
+  goInvite: t("Позвать друга", "Дос шақыру", "Do'st chaqirish", "Invite a friend", "Дос чакыруу"),
+  goList: t(
+    "Посмотреть список",
+    "Тізімді көру",
+    "Ro'yxatni ko'rish",
+    "See the list",
+    "Тизмени көрүү",
+  ),
+  goHuman: t(
+    "Написать человеку",
+    "Адамға жазу",
+    "Odamga yozish",
+    "Message a person",
+    "Адамга жазуу",
+  ),
+  goPoll: t(
+    "Пройти опрос",
+    "Сауалнамаға қатысу",
+    "So'rovdan o'tish",
+    "Take the poll",
+    "Сурамжылоодон өтүү",
+  ),
+  goRemind: t("Напомнить мне", "Маған еске салу", "Menga eslatish", "Remind me", "Мага эскертүү"),
+} as const satisfies Record<string, Five>;
+
+export type StarterKey = keyof typeof STARTER;
+
+/** Текст на языках этого бота. */
+export const starter = (spec: BotSpec, key: StarterKey): LocalText =>
+  Object.fromEntries(spec.bot.languages.map((l) => [l, STARTER[key][l]]));
+
+/** Одной строкой, на основном языке бота: название строки таблицы, номер канала. */
+export const starterOne = (spec: BotSpec, key: StarterKey): string =>
+  STARTER[key][spec.bot.defaultLanguage];

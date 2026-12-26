@@ -1,7 +1,7 @@
 import type { Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/engine";
 import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
 import { escapeHtml } from "../copy";
-import { invoicePayload } from "./update";
+import { clientRef, invoicePayload } from "./update";
 import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
 import { qrPng } from "@/core/builder/qr.server";
 
@@ -90,7 +90,14 @@ const MEDIA_METHOD = { photo: "sendPhoto", video: "sendVideo", document: "sendDo
  * Отправка ответов движка через Bot API. Тексты уходят без разметки: их пишут владелец бота
  * и его клиенты. Повторов нет, 429 ждёт сам telegramApi.
  */
-export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbox {
+export function builderOutbox(opts: {
+  api: TelegramApi;
+  notify: Notify;
+  /** Как ответить клиенту: строка в конце записки продавцу. */
+  replyHint: string;
+  /** Показать продавцам сообщение клиента как есть (голос, видео, фото с подписью). */
+  forward: (chat: string, messageId: number) => Promise<unknown>;
+}): Outbox {
   const { api } = opts;
   async function call<T>(method: string, params: Record<string, unknown>): Promise<T> {
     const r = await api.call<T>(method, params);
@@ -201,7 +208,12 @@ export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbo
   return {
     send,
     async notifyOwner(note: OwnerNote) {
-      await opts.notify(escapeHtml(note.text), {
+      if (note.chat && note.forward) await opts.forward(note.chat, note.forward);
+      const media = note.forward ? undefined : note.media;
+      const text = note.chat
+        ? `${note.text}\n\n${opts.replyHint} ${clientRef(note.chat)}`
+        : note.text;
+      await opts.notify(escapeHtml(text), {
         kind:
           note.about === "chat"
             ? "question"
@@ -210,8 +222,8 @@ export function builderOutbox(opts: { api: TelegramApi; notify: Notify }): Outbo
               : note.about === "money"
                 ? "proof"
                 : "new_order",
-        ...(note.media?.kind === "photo" ? { photos: [note.media.url] } : {}),
-        ...(note.media?.kind === "document" ? { documents: [note.media.url] } : {}),
+        ...(media?.kind === "photo" ? { photos: [media.url] } : {}),
+        ...(media?.kind === "document" ? { documents: [media.url] } : {}),
         ...(note.buttons?.length ? { replyMarkup: inline(note.buttons, 2) } : {}),
       });
     },

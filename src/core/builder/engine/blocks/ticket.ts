@@ -1,5 +1,4 @@
 import type { Lang } from "@/core/builder/spec";
-import { render } from "../template";
 import type { Block, BlockContext } from "../types";
 
 /**
@@ -65,7 +64,7 @@ export const ticketIssue: Block = {
     const paid = typeof pay === "object" && pay !== null && pay.status === "paid";
     if (!free && !paid) return "fail";
     // Бесплатный билет — один на разговор и событие; платный — один на оплату.
-    const event = render(typeof p.event === "string" ? p.event : "", ctx.conv.vars).slice(0, 200);
+    const event = ctx.stored(typeof p.event === "string" ? p.event : "").slice(0, 200);
     const why = paid ? `pay:${String((pay as { id: unknown }).id)}` : `free:${event}`;
     const issued =
       typeof ctx.conv.vars[TICKETS] === "string" ? ctx.conv.vars[TICKETS].split(",") : [];
@@ -73,10 +72,7 @@ export const ticketIssue: Block = {
     const claim = await ctx.store.claim(`ticket:${why}`, ctx.conv.chatId);
     if (claim === "taken") return "fail";
     const table = typeof p.table === "string" ? p.table : "tickets";
-    const holder = render(typeof p.holder === "string" ? p.holder : "{name}", ctx.conv.vars).slice(
-      0,
-      120,
-    );
+    const holder = ctx.stored(typeof p.holder === "string" ? p.holder : "{name}").slice(0, 120);
     const number = `A-${String(await ctx.store.nextSeq(`ticket:${table}`)).padStart(4, "0")}`;
     const code = ticketCode();
     ctx.effects.rows.push({

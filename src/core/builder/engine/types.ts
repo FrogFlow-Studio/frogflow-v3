@@ -22,18 +22,25 @@ export type Inbound =
       languageCode?: string;
       userName?: string;
     }
-  | { kind: "text"; chatId: string; text: string; languageCode?: string; userName?: string }
+  /** Пустой text — голос, видео и прочее, чего бот не читает. */
+  | ({ kind: "text"; text: string; messageId?: number } & Who)
   | { kind: "callback"; chatId: string; data: string; languageCode?: string; userName?: string }
   /** Клиент поделился контактом; own — это его собственный номер (подтвердил Telegram). */
   | ({ kind: "contact"; phone: string; own: boolean } & Who)
   | ({ kind: "location"; lat: number; lng: number } & Who)
   /** Ответ приложения внутри чата: строка, которую страница передала через sendData. */
   | ({ kind: "web_app"; data: string } & Who)
-  | ({ kind: "file"; file: InFile } & Who)
+  | ({ kind: "file"; file: InFile; messageId?: number } & Who)
   /** Ответ в родном опросе; options пуст, если клиент отозвал голос. */
   | ({ kind: "poll"; pollId: string; options: number[] } & Who)
   /** Продавец нажал «Не пришли» под переводом. */
   | ({ kind: "transfer_missing"; invoiceId: string } & Who)
+  /** Продавец ответил клиенту сам: дальше клиент пишет ему, а не боту. */
+  | ({ kind: "seller_reply" } & Who)
+  /** Продавец отменил запись клиента. */
+  | ({ kind: "booking_cancel"; booking: string } & Who)
+  /** Продавец вернул клиента боту. */
+  | ({ kind: "release" } & Who)
   /** Сработала отложенная задача: запустить шаг для пользователя. */
   | {
       kind: "timer";
@@ -108,6 +115,10 @@ export interface OwnerNote {
   media?: { kind: "photo" | "document"; url: string };
   /** О чём записка: money и trouble приходят сразу, chat ждёт конца тихих часов продавца. */
   about?: "money" | "chat" | "trouble";
+  /** Чат клиента, о котором записка: ответ продавца на неё уходит туда. */
+  chat?: string;
+  /** Номер сообщения клиента, которое нужно показать продавцу как есть: голос, видео, фото с подписью. */
+  forward?: number;
 }
 
 export type Value = string | number | boolean | null;
@@ -225,6 +236,8 @@ export interface Effects {
   invites: Invite[];
   invoices: Invoice[];
   kicks: Array<{ channel: string; userId: string; failNote: string }>;
+  /** Ключи клиента, которые освободятся: время отменённой записи. */
+  free: string[];
 }
 
 export interface BlockContext {
@@ -243,6 +256,8 @@ export interface BlockContext {
   effects: Effects;
   params: Record<string, unknown>;
   t: (text: Partial<Record<Lang, string>>) => string;
+  /** Подстановка для таблиц: ответы кнопкой словами, на основном языке бота. */
+  stored: (template: string) => string;
   /** Адрес приложений этого бота внутри чата (без «/» в конце); null — приложений нет. */
   appBase: string | null;
   /** Ссылка на бота https://t.me/<имя>; null — имя бота неизвестно. */

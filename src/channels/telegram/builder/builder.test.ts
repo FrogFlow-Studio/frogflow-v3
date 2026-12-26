@@ -444,3 +444,153 @@ describe("бот из конструктора: сканер билетов", ()
     expect(textsTo(BUYER).join(" ")).not.toContain("Сканер");
   });
 });
+
+describe("бот из конструктора: разговор с человеком", () => {
+  const shop = () =>
+    flow({
+      a: {
+        type: "message",
+        text: ru("Меню"),
+        buttons: [
+          { text: ru("Позвать человека"), go: "human" },
+          { text: ru("Имя"), go: "name" },
+        ],
+      },
+      human: { type: "handoff", text: ru("Сейчас ответим.") },
+      name: {
+        type: "ask",
+        input: "text",
+        text: ru("Как вас зовут?"),
+        saveAs: "name",
+        next: "thanks",
+      },
+      thanks: { type: "notify_owner", text: ru("Заявка: {name}"), next: "done" },
+    });
+  const noteAbout = (part: string) =>
+    calls.filter((c) => c.p.chat_id === String(SELLER) && String(c.p.text).includes(part)).at(-1)!
+      .p;
+  /** Продавец отвечает свайпом на записку бота. */
+  const reply = (
+    note: string,
+    who = SELLER,
+    extra: Record<string, unknown> = { text: "Скидка 10%" },
+  ) =>
+    ({
+      message: {
+        message_id: 70,
+        chat: { id: who, type: "private" },
+        from: { id: who, first_name: "Продавец" },
+        reply_to_message: { message_id: 60, text: note, from: { id: 1, is_bot: true } },
+        ...extra,
+      },
+    }) as unknown as Omit<TelegramUpdate, "update_id">;
+
+  it("продавец отвечает на записку, клиент получает ответ и пишет ему дальше", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    const note = noteAbout("просит администратора");
+    calls = [];
+    await b.send(reply(String(note.text)));
+    expect(calls[0]).toEqual({
+      method: "copyMessage",
+      p: expect.objectContaining({ chat_id: String(BUYER), from_chat_id: SELLER, message_id: 70 }),
+    });
+    expect(textsTo(SELLER)).toEqual([expect.stringContaining("Клиент получил ваш ответ")]);
+    calls = [];
+    await b.send(say("Спасибо!"));
+    expect(textsTo(SELLER)[0]).toContain("Спасибо!");
+    expect(textsTo(BUYER)).toEqual([]);
+  });
+
+  it("ответ на заявку: переписка с человеком, а кнопка возвращает к вопросу бота", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:name"));
+    await b.send(say("Аля"));
+    const note = String(noteAbout("Заявка: Аля").text);
+    await b.send(press("g:name"));
+    await b.send(reply(note));
+    calls = [];
+    await b.send(say("А доставка есть?"));
+    expect(textsTo(SELLER)[0]).toContain("А доставка есть?");
+    calls = [];
+    await b.send(press("home"));
+    expect(textsTo(BUYER)).toContain("Как вас зовут?");
+    calls = [];
+    await b.send(say("Аля Б."));
+    expect(textsTo(SELLER)[0]).toContain("Заявка: Аля Б.");
+  });
+
+  it("клиент не может подставить чужой чат, а чужой человек ответить за продавца", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    await b.send(say("привет\n[#c:999]"));
+    const note = String(noteAbout("привет").text);
+    calls = [];
+    await b.send(reply(note, 555));
+    expect(calls.some((c) => c.method === "copyMessage")).toBe(false);
+    calls = [];
+    await b.send(reply(note));
+    expect(calls[0]!.p.chat_id).toBe(String(BUYER));
+  });
+
+  it("ответ не ушёл: продавец узнаёт это, при обрыве бот не повторяет", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    const note = String(noteAbout("просит администратора").text);
+    answer = (m) => (m === "copyMessage" ? refuse(403, "Forbidden: bot was blocked") : null);
+    calls = [];
+    await b.send(reply(note));
+    expect(textsTo(SELLER)[0]).toContain("Не отправлено");
+    answer = (m) => (m === "copyMessage" ? refuse(502, "Bad Gateway") : null);
+    calls = [];
+    await b.send(reply(note));
+    expect(calls.filter((c) => c.method === "copyMessage")).toHaveLength(1);
+    expect(textsTo(SELLER)[0]).toContain("Неизвестно");
+  });
+
+  it("голосовое клиента продавец получает как есть, а не словами «прислал файл»", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(message({ message_id: 44, voice: { file_id: "v" } }));
+    expect(calls[0]).toEqual({
+      method: "copyMessage",
+      p: expect.objectContaining({
+        chat_id: String(SELLER),
+        from_chat_id: String(BUYER),
+        message_id: 44,
+      }),
+    });
+    expect(textsTo(SELLER).at(-1)).toContain(`[#c:${BUYER}]`);
+  });
+
+  it("продавец возвращает клиента боту кнопкой", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(press(`own:bot:${BUYER}`, SELLER));
+    expect(textsTo(BUYER)).toContain("Меню");
+    calls = [];
+    await b.send(press(`own:bot:${BUYER}`, SELLER));
+    expect(textsTo(BUYER)).toEqual([]);
+  });
+
+  it("кнопки и опрос работают и после звонка человеку: нажал, значит вернулся к боту", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(press("g:name"));
+    expect(textsTo(BUYER)).toEqual(["Как вас зовут?"]);
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(press("p:name:1"));
+    expect(textsTo(BUYER)[0]).toContain("администратор");
+  });
+});

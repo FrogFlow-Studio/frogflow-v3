@@ -33,6 +33,13 @@ export type ParsedUpdate =
       messageId?: number;
     };
 
+/**
+ * Метка клиента в конце записки продавцу. Берётся только последняя строка: текст клиента
+ * тоже попадает в записку, и чужую метку он дописать не может.
+ */
+export const clientRef = (chat: string) => `[#c:${chat}]`;
+export const clientOf = (note: string | undefined) => /\[#c:(\d{1,20})\]\s*$/.exec(note ?? "")?.[1];
+
 /** payload счёта Stars: по нему оплата находит наш счёт. */
 export const invoicePayload = (id: string) => `inv:${id}`;
 const invoiceIdOf = (payload: string) => /^inv:(\w{1,40})$/.exec(payload)?.[1];
@@ -157,17 +164,25 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
   if (m.location)
     return { kind: "location", ...base, lat: m.location.latitude, lng: m.location.longitude };
   if (m.web_app_data) return { kind: "web_app", ...base, data: m.web_app_data.data };
+  const own = m.message_id === undefined ? {} : { messageId: m.message_id };
   const grouped = m.media_group_id ? { grouped: true } : {};
   const photo = m.photo?.at(-1);
   if (photo)
-    return { kind: "file", ...base, file: { id: photo.file_id, kind: "photo", ...grouped } };
+    return {
+      kind: "file",
+      ...base,
+      ...own,
+      file: { id: photo.file_id, kind: "photo", ...grouped },
+    };
   if (m.document)
     return {
       kind: "file",
       ...base,
+      ...own,
       file: { id: m.document.file_id, kind: "document", ...grouped },
     };
   // Голос, видео и прочее бот не читает: пустой текст, и движок повторит, чего он ждёт.
-  if (m.voice || m.video_note || m.video || m.audio) return { kind: "text", ...base, text: "" };
+  if (m.voice || m.video_note || m.video || m.audio)
+    return { kind: "text", ...base, ...own, text: "" };
   return null;
 }

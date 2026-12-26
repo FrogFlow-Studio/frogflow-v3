@@ -157,17 +157,21 @@ export const Route = createFileRoute("/api/admin/export/$kind")({
           const table = url.searchParams.get("table") ?? "";
           if (!/^[a-z][a-z0-9_]{0,39}$/.test(table))
             return new Response("not found", { status: 404 });
-          const [{ builderCsv }, { columnTitle }, { adminT }, { sellerLocale }] = await Promise.all(
-            [
+          const [{ builderCsv }, { cellText, columnTitle }, { adminT }, { sellerLocale }] =
+            await Promise.all([
               import("@/app/admin/builder-tables.server"),
               import("@/app/admin/builder/labels"),
               import("@/app/i18n/admin"),
               import("@/core/catalog/low-stock"),
-            ],
-          );
+            ]);
           const locale = await sellerLocale(ctx);
           const t = adminT(locale);
-          result = await builderCsv(ctx, table, (key, label) => columnTitle(t, key, label, locale));
+          result = await builderCsv(
+            ctx,
+            table,
+            (key, label) => columnTitle(t, key, label, locale),
+            (key, label, value) => cellText(t, key, label, value),
+          );
           name = `bot-${table}.csv`;
         } else if (params.kind === "customers") {
           result = await customersCsv(ctx);

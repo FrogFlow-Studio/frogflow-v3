@@ -1,5 +1,5 @@
 import type { BotSpec } from "../spec";
-import { setLink, stepLinks, stepOrder } from "./edit";
+import { setLink, stepLinks, stepOrder, tidyPayments } from "./edit";
 
 /**
  * Схема бота картой: шаги колонками по удалённости от начала, стрелки — выходы шагов. Положение
@@ -57,7 +57,10 @@ export function connect(spec: BotSpec, from: string, slot: string, to: string): 
   const step = spec.steps[from];
   if (!step || !Object.hasOwn(spec.steps, to) || from === to) return null;
   if (!stepLinks(step).some((l) => l.slot === slot)) return null;
-  return { ...spec, steps: { ...spec.steps, [from]: setLink(step, slot, to) } };
+  return tidyPayments({
+    ...spec,
+    steps: { ...spec.steps, [from]: setLink(step, slot, to) },
+  });
 }
 
 /** Шаг под точкой карты: куда отпустили стрелку. */

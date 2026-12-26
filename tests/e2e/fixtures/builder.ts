@@ -7,5 +7,10 @@ const shop = (n: number, project: string) => ({
 });
 export const BUILDER_PASSWORD = "e2e-builder-pass-123";
 export const BUILDER_SHOPS = { desktop: shop(1, "desktop"), phone: shop(2, "phone") } as const;
+/** Те же условия, бот собирается с пустого листа. */
+export const BUILDER_BLANK = {
+  desktop: shop(4, "blank-desktop"),
+  phone: shop(5, "blank-phone"),
+} as const;
 /** Магазин без открытого раздела: страница уводит на обзор. */
 export const BUILDER_OFF = shop(3, "off");

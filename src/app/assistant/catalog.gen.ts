@@ -412,6 +412,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ invoice: z.string().regex(/^\\w{1,40}$/), came: z.boolean() })"
  },
  {
+  "name": "cancelBookingFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Отменить запись клиента своего бота. Клиент получит сообщение, время снова станет свободным.",
+  "hint": "Зовёт app/admin/builder-tables.server (cancelBookingRow)",
+  "input": "z.object({ booking: z.string().regex(/^\\w{1,40}$/) })"
+ },
+ {
   "name": "productBundleFn",
   "file": "admin/bundle.functions",
   "method": "GET",

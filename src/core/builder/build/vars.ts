@@ -1,0 +1,149 @@
+import type { BotSpec, LocalText, Step } from "../spec";
+import { stepLinks } from "./edit";
+
+/** Что бот уже знает о клиенте к этому шагу: ответы, выбранная строка, запись, заказ, оплата. */
+export interface VarInfo {
+  /** Как вставить в текст: name_1 или service.price, без скобок. */
+  ref: string;
+  kind: "text" | "number" | "choice" | "photo" | "place";
+  /** Шаг, который её задаёт; null — известно всегда (имя в Telegram). */
+  from: string | null;
+  /** Понятное имя из описания: вопрос или столбец таблицы. */
+  label: LocalText | null;
+  /** Имя из словаря экрана, если в описании его нет. */
+  key: SysVar | null;
+}
+
+/** Поля, которые готовые блоки кладут в разговор. */
+const OUTPUT = {
+  "booking.slots": ["booking", ["date", "time"], []],
+  "shop.cart": ["order", ["items"], ["number", "total"]],
+  "quiz.run": ["quiz", ["result_text"], ["score"]],
+  "seats.pick": ["seats", ["list"], ["count", "total"]],
+  "ticket.issue": ["ticket", ["number"], []],
+  "invite.link": ["invite", [], ["count"]],
+  "pay.transfer": ["invoice", ["currency"], ["amount"]],
+  "pay.invoice": ["invoice", ["currency"], ["amount"]],
+} as const;
+
+export const SYS_VARS = [
+  "user.name",
+  "booking.date",
+  "booking.time",
+  "order.items",
+  "order.number",
+  "order.total",
+  "quiz.result_text",
+  "quiz.score",
+  "seats.list",
+  "seats.count",
+  "seats.total",
+  "ticket.number",
+  "invite.count",
+  "invoice.currency",
+  "invoice.amount",
+] as const;
+export type SysVar = (typeof SYS_VARS)[number];
+
+/** Шаги, через которые клиент мог прийти к этому. Возврат в начало прошлым не считается. */
+export function stepsBefore(spec: BotSpec, id: string): Set<string> {
+  const into = new Map<string, string[]>();
+  for (const [from, step] of Object.entries(spec.steps))
+    for (const { to } of stepLinks(step))
+      if (to && to !== spec.start) into.set(to, [...(into.get(to) ?? []), from]);
+  // Бот без своего «после оплаты» у шага: туда ведёт любой его счёт.
+  const paid = spec.payments?.onPaid;
+  if (paid)
+    for (const [from, step] of Object.entries(spec.steps))
+      if (step.type === "block" && step.block.startsWith("pay.") && !step.params?.onPaid)
+        into.set(paid, [...(into.get(paid) ?? []), from]);
+  const seen = new Set<string>();
+  const queue = [...(into.get(id) ?? [])];
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    if (seen.has(at)) continue;
+    seen.add(at);
+    queue.push(...(into.get(at) ?? []));
+  }
+  return seen;
+}
+
+/** Клиент попадает в шаг только после подтверждённой оплаты. */
+export function paidBefore(spec: BotSpec, id: string): boolean {
+  const before = new Set([id, ...stepsBefore(spec, id)]);
+  const after = (s: Step) =>
+    s.type === "block" && s.block.startsWith("pay.")
+      ? ((s.params?.onPaid as string | undefined) ?? spec.payments?.onPaid)
+      : undefined;
+  return [...before].some((b) => {
+    const s = spec.steps[b];
+    const paid = s && after(s);
+    return paid !== undefined && before.has(paid);
+  });
+}
+
+export function stepVars(spec: BotSpec, id: string): VarInfo[] {
+  const step = spec.steps[id];
+  if (!step) return [];
+  if (step.type === "ask") {
+    const kind = (
+      { number: "number", choice: "choice", photo: "photo", location: "place" } as const
+    )[step.input as "number"];
+    return [
+      {
+        ref: step.input === "location" ? `${step.saveAs}.map` : step.saveAs,
+        kind: kind ?? "text",
+        from: id,
+        label: step.text,
+        key: null,
+      },
+    ];
+  }
+  if (step.type === "poll")
+    return [{ ref: step.saveAs, kind: "choice", from: id, label: step.text, key: null }];
+  if (step.type === "pick")
+    return Object.entries(spec.tables[step.from]?.fields ?? {}).map(([field, f]) => ({
+      ref: `${step.saveAs}.${field}`,
+      kind: f.type === "number" || f.type === "money" ? ("number" as const) : ("text" as const),
+      from: id,
+      label: f.label,
+      key: null,
+    }));
+  if (step.type !== "block" || !Object.hasOwn(OUTPUT, step.block)) return [];
+  const [def, texts, numbers] = OUTPUT[step.block as keyof typeof OUTPUT];
+  const name = typeof step.params?.saveAs === "string" ? step.params.saveAs : def;
+  const info = (kind: "text" | "number") => (field: string) => ({
+    ref: `${name}.${field}`,
+    kind,
+    from: id,
+    label: null,
+    key: `${def}.${field}` as SysVar,
+  });
+  return [...texts.map(info("text")), ...numbers.map(info("number"))];
+}
+
+/** Всё, что можно вставить в текст этого шага, в порядке разговора. */
+export function varsBefore(spec: BotSpec, id: string): VarInfo[] {
+  const before = stepsBefore(spec, id);
+  const out: VarInfo[] = [
+    { ref: "user.name", kind: "text", from: null, label: null, key: "user.name" },
+  ];
+  const seen = new Set(["user.name"]);
+  // Порядок описания случаен: идём от начала вглубь.
+  const order: string[] = [];
+  const queue = [spec.start, ...before];
+  const visited = new Set<string>();
+  while (queue.length) {
+    const at = queue.shift()!;
+    if (visited.has(at) || !spec.steps[at]) continue;
+    visited.add(at);
+    if (before.has(at)) order.push(at);
+    queue.unshift(...stepLinks(spec.steps[at]).flatMap((l) => (l.to ? [l.to] : [])));
+  }
+  for (const at of order)
+    for (const v of stepVars(spec, at))
+      if (!seen.has(v.ref)) {
+        seen.add(v.ref);
+        out.push(v);
+      }
+  return out;
+}

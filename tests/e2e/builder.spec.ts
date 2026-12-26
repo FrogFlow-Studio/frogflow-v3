@@ -21,7 +21,7 @@ test("готовый бот «Заявки»: правка текста, про�
   await expect(page.getByRole("heading", { name: "Свой бот", exact: true })).toBeVisible();
   // Бесплатная неделя: ИИ закрыт, готовые боты открыты.
   await expect(page.getByText(/ИИ в конструкторе откроется сразу после перехода/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Собрать бота", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Собрать с ИИ", exact: true })).toBeDisabled();
   await page.screenshot({ path: info.outputPath("builder-start.png"), fullPage: true });
 
   const card = page.locator("div.rounded-lg", { hasText: "Что случилось, фото, адрес" });
@@ -73,6 +73,50 @@ test("готовый бот «Заявки»: правка текста, про�
   await expect(page.getByText("Работает, версия 1", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("builder-launch.png"), fullPage: true });
 
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("бот с пустого листа: шаги руками, проба в телефоне, таблица и запуск", async ({
+  page,
+}, info) => {
+  const errors = await watch(page);
+  const mine = F.BUILDER_BLANK[info.project.name as keyof typeof F.BUILDER_BLANK];
+  const shot = (name: string) =>
+    page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await login(page, mine.login);
+  await page.goto("/admin/builder");
+  await button("Собрать самому").click();
+  await expect(page.getByRole("heading", { name: "Шаги", exact: true })).toBeVisible();
+  // Пустой лист сразу предлагает первый шаг.
+  await shot("own-1-palette");
+  await page.getByRole("button", { name: /^Запись на время/ }).click();
+  await shot("own-2-booking");
+  await page.getByRole("button", { name: /^Сообщение начало/ }).click();
+  await page
+    .getByRole("textbox", { name: "Текст", exact: true })
+    .fill("Здравствуйте! Это студия растяжки.");
+  await shot("own-3-hello");
+
+  await button("Начать разговор").click();
+  await expect(
+    page.locator("div.whitespace-pre-wrap", { hasText: "Здравствуйте! Это студия растяжки." }),
+  ).toBeVisible();
+  // Клиент нажимает кнопку, которую поставили руками.
+  await page.getByRole("button", { name: "Записаться", exact: true }).last().click();
+  await expect(page.getByText("Что вас интересует?", { exact: true }).last()).toBeVisible();
+  await shot("own-4-phone");
+  await button("Сохранить").click();
+  await expect(
+    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Данные", exact: true }).click();
+  await shot("own-5-data");
+  await page.getByRole("tab", { name: "Запуск и версии", exact: true }).click();
+  await shot("own-6-launch");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);

@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   blanks,
   diffSpec,
-  insertStep,
   moveDown,
   moveUp,
-  NEW_STEP_KINDS,
   removeStep,
   stepOrder,
 } from "@/core/builder/build/edit";
@@ -49,16 +47,6 @@ const edit = async (d: Draft, change: (s: BotSpec) => BotSpec) => {
 const allOk = (d: Draft) => d.results.every((r) => r.ok);
 
 describe("схема руками", () => {
-  it("новый шаг любого вида встаёт на место, бот остаётся рабочим", async () => {
-    for (const kind of NEW_STEP_KINDS) {
-      const r = insertStep(salonSpec(), "ask_name", "next", kind, two("Новый"))!;
-      expect(r.spec.steps.ask_name).toMatchObject({ next: r.id });
-      expect(hardIssues(r.spec), kind).toEqual([]);
-      const ends = kind === "handoff" || kind === "end";
-      expect(checkSpec(r.spec).ok, kind).toBe(!ends);
-    }
-  });
-
   it("убранный шаг заменяет его продолжение, а кнопка в конец разговора уходит с ним", () => {
     const mid = removeStep(salonSpec(), "ask_name")!;
     expect(mid.steps.choose_service).toMatchObject({ next: "ask_phone" });

@@ -112,10 +112,15 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
         ),
         buttons: [
           { text: t("Записаться", "Жазылу", "Book a visit", "Yozilish"), go: "service" },
+          {
+            text: t("Мои записи", "Менің жазылуларым", "My bookings", "Mening yozuvlarim"),
+            go: "mine",
+          },
           { text: t("Адрес", "Мекенжай", "Address", "Manzil"), go: "address" },
           { text: HUMAN, go: "human" },
         ],
       },
+      mine: { type: "block", block: "booking.mine", next: "hello" },
       service: {
         type: "pick",
         text: t(
@@ -503,6 +508,7 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
         type: "block",
         block: "pay.transfer",
         params: {
+          onPaid: "paid",
           product: "ticket",
           title: t("Билет", "Билет", "Ticket", "Chipta"),
           amount: "{event.price}",
@@ -607,6 +613,7 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
         type: "block",
         block: "pay.transfer",
         params: {
+          onPaid: "paid",
           product: "order",
           title: t(
             "Заказ №{order.number}",
@@ -718,6 +725,7 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
         type: "block",
         block: "pay.transfer",
         params: {
+          onPaid: "paid",
           product: "seats",
           title: t(
             "Места {seats.list}",

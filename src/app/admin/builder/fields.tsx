@@ -1,0 +1,756 @@
+import { useRef } from "react";
+import {
+  addChoice,
+  canUseBooking,
+  conditionOps,
+  conditionVars,
+  MAX_CHOICES,
+  newQuestion,
+  readQuiz,
+  readWhen,
+  removeChoice,
+  setCondition,
+  setQuiz,
+  setSetting,
+  setWhen,
+  stepSettings,
+  UNITS,
+  type ConditionOp,
+  type Quiz,
+  type Setting,
+  type SettingValue,
+  type Unit,
+} from "@/core/builder/build/settings";
+import { everyLang, setChoiceText } from "@/core/builder/build/screen";
+import type { VarInfo } from "@/core/builder/build/vars";
+import type { BotSpec, Lang, LocalText } from "@/core/builder/spec";
+import type { AdminKey } from "@/app/i18n/admin";
+import { columnTitle, pickText, tableTitle, varTitle } from "./labels";
+import type { Screen } from "./shared";
+
+const BLANK = /‹[^›]*›/;
+
+interface Edit {
+  s: Screen;
+  spec: BotSpec;
+  id: string;
+  lang: Lang;
+  onChange: (next: BotSpec | null, problem?: string) => void;
+}
+
+/** На каком языке бота правим тексты. */
+export function LangTabs({
+  spec,
+  lang,
+  setLang,
+  blank,
+}: {
+  spec: BotSpec;
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  /** Языки, на которых в шаге осталось незаполненное место. */
+  blank?: ReadonlySet<Lang>;
+}) {
+  if (spec.bot.languages.length < 2) return null;
+  return (
+    <div className="flex gap-1">
+      {spec.bot.languages.map((l) => (
+        <button
+          key={l}
+          type="button"
+          aria-pressed={l === lang}
+          className={`rounded-full border px-2.5 py-0.5 text-xs ${l === lang ? "border-accent bg-accent/10" : "border-line"} ${blank?.has(l) ? "ring-1 ring-warn" : ""}`}
+          onClick={() => setLang(l)}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Строка или абзац, куда можно вставить ответ клиента: кнопка ставит его на место курсора. */
+export function VarText({
+  s,
+  spec,
+  label,
+  value,
+  placeholder,
+  vars,
+  long,
+  hint,
+  onChange,
+}: {
+  s: Screen;
+  spec: BotSpec;
+  label: string;
+  value: string;
+  placeholder?: string;
+  vars: VarInfo[];
+  long?: boolean;
+  hint?: string;
+  onChange: (value: string) => void;
+}) {
+  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const blank = BLANK.test(value);
+  const insert = (ref: string) => {
+    const el = field.current;
+    const from = el?.selectionStart ?? value.length;
+    const to = el?.selectionEnd ?? from;
+    const put = `{${ref}}`;
+    onChange(value.slice(0, from) + put + value.slice(to));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(from + put.length, from + put.length);
+    });
+  };
+  const common = {
+    ref: field,
+    value,
+    placeholder,
+    "aria-label": label,
+    onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+  };
+  return (
+    <div>
+      <span className="label">{label}</span>
+      {long ? (
+        <textarea className={`input min-h-24 ${blank ? "ring-1 ring-warn" : ""}`} {...common} />
+      ) : (
+        <input className={`input ${blank ? "ring-1 ring-warn" : ""}`} {...common} />
+      )}
+      {blank ? (
+        <span className="mt-1 block text-xs text-warn">{s.t("builder.blankHint")}</span>
+      ) : null}
+      {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
+      {vars.length ? (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-xs text-muted">{s.t("builder.vars")}</summary>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {vars.map((v) => (
+              <button
+                key={v.ref}
+                type="button"
+                title={`{${v.ref}}`}
+                className="max-w-full truncate rounded-full border border-line px-2 py-0.5 text-xs hover:border-accent"
+                onClick={() => insert(v.ref)}
+              >
+                {varTitle(s.t, spec, v, s.locale)}
+              </button>
+            ))}
+          </div>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: string): string {
+  if (set.kind !== "select") return value;
+  const main = spec.bot.defaultLanguage;
+  switch (set.of) {
+    case "input":
+      return s.t(`builder.kind.${value === "text" ? "ask" : value}` as AdminKey);
+    case "table":
+      return tableTitle(s.t, value, spec.tables[value]?.label ?? null, s.locale);
+    case "column":
+      return columnTitle(
+        s.t,
+        value,
+        spec.tables[set.table ?? ""]?.fields[value]?.label ?? null,
+        s.locale,
+      );
+    case "option": {
+      const step = spec.steps[id];
+      const option = step?.type === "poll" && value ? step.options[Number(value)] : null;
+      return option ? pickText(option.text, s.locale, main) : s.t("builder.noCorrect");
+    }
+    case "var": {
+      if (!value) return s.t("builder.noPhoto");
+      const from = Object.values(spec.steps).find((x) => "saveAs" in x && x.saveAs === value);
+      return from && "text" in from ? pickText(from.text, s.locale, main) : value;
+    }
+    case "currency":
+      return value;
+  }
+}
+
+const DAYS = [1, 2, 3, 4, 5, 6, 7];
+
+function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Setting }) {
+  const label = set.label
+    ? pickText(set.label, s.locale, spec.bot.defaultLanguage)
+    : s.t(`builder.set.${set.key}` as AdminKey);
+  const put = (value: SettingValue) => onChange(setSetting(spec, id, set.key, value));
+  switch (set.kind) {
+    case "bool":
+      return (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={set.value}
+            onChange={(e) => put(e.target.checked)}
+          />
+          {label}
+        </label>
+      );
+    case "number":
+      return (
+        <label className="block">
+          <span className="label">{label}</span>
+          <input
+            type="number"
+            className="input"
+            min={set.min}
+            max={set.max}
+            value={set.value ?? ""}
+            placeholder={
+              set.fallback === undefined ? s.t("builder.unlimited") : String(set.fallback)
+            }
+            onChange={(e) => {
+              if (e.target.value === "") return put(null);
+              const n = Number(e.target.value);
+              // Пока число набирают, оно может быть ещё мало: ждём допустимое, не ругаясь.
+              if (Number.isInteger(n) && n >= set.min && n <= set.max) put(n);
+            }}
+          />
+        </label>
+      );
+    case "time":
+      return (
+        <label className="block">
+          <span className="label">{label}</span>
+          <input
+            type="time"
+            className="input"
+            value={set.value.padStart(5, "0")}
+            onChange={(e) => (e.target.value ? put(e.target.value) : undefined)}
+          />
+        </label>
+      );
+    case "days":
+      return (
+        <fieldset>
+          <legend className="label">{label}</legend>
+          <div className="flex flex-wrap gap-1">
+            {DAYS.map((d) => {
+              const on = set.value.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  className={`rounded-md border px-2.5 py-1 text-xs ${on ? "border-accent bg-accent/10 font-medium" : "border-line text-muted"}`}
+                  onClick={() => put(on ? set.value.filter((x) => x !== d) : [...set.value, d])}
+                >
+                  {s.t(`builder.day.${d}` as AdminKey)}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      );
+    case "select":
+      return (
+        <label className="block">
+          <span className="label">{label}</span>
+          <select className="input" value={set.value} onChange={(e) => put(e.target.value)}>
+            {set.options.includes(set.value) ? null : <option value={set.value}>…</option>}
+            {set.options.map((v) => (
+              <option key={v} value={v}>
+                {optionTitle(s, spec, id, set, v)}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    case "columns": {
+      const fields = Object.entries(spec.tables[set.table]?.fields ?? {});
+      return (
+        <fieldset>
+          <legend className="label">{label}</legend>
+          <div className="space-y-1">
+            {fields.map(([k, f]) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={set.value.includes(k)}
+                  onChange={(e) =>
+                    put(e.target.checked ? [...set.value, k] : set.value.filter((x) => x !== k))
+                  }
+                />
+                {columnTitle(s.t, k, f.label, s.locale)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
+    case "amount": {
+      const fixed = typeof set.value === "number";
+      return (
+        <div>
+          <span className="label">{label}</span>
+          <div className="space-y-2">
+            {set.vars.length ? (
+              <select
+                className="input"
+                aria-label={label}
+                value={fixed ? "" : set.value}
+                onChange={(e) => put(e.target.value || 1000)}
+              >
+                <option value="">{s.t("builder.fixedAmount")}</option>
+                {set.vars.map((v) => (
+                  <option key={v.ref} value={`{${v.ref}}`}>
+                    {varTitle(s.t, spec, v, s.locale)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {fixed ? (
+              <input
+                type="number"
+                className="input"
+                aria-label={s.t("builder.fixedAmount")}
+                min={1}
+                value={set.value}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (n > 0) put(n);
+                }}
+              />
+            ) : null}
+          </div>
+        </div>
+      );
+    }
+    case "line":
+      return (
+        <VarText
+          s={s}
+          spec={spec}
+          label={label}
+          value={set.value}
+          vars={set.vars}
+          onChange={put}
+          hint={set.key === "channel" ? s.t("builder.channelHint") : undefined}
+        />
+      );
+    case "text":
+      return (
+        <VarText
+          s={s}
+          spec={spec}
+          label={label}
+          long={set.key === "text" || set.key === "to"}
+          value={set.value[lang] ?? ""}
+          placeholder={set.usual ? s.t("builder.usualText") : undefined}
+          vars={set.vars}
+          onChange={(v) =>
+            // Своё вместо обычного: на остальных языках сразу тот же текст, а не пустота.
+            put(
+              Object.values(set.value).some((x) => x?.trim())
+                ? { ...set.value, [lang]: v }
+                : everyLang(spec, v),
+            )
+          }
+        />
+      );
+    case "url":
+      return (
+        <label className="block">
+          <span className="label">{label}</span>
+          <input
+            key={set.value}
+            className="input"
+            inputMode="url"
+            placeholder="https://"
+            defaultValue={set.value}
+            onBlur={(e) =>
+              e.target.value.trim() === set.value
+                ? undefined
+                : onChange(
+                    setSetting(spec, id, set.key, e.target.value),
+                    s.t("builder.buttonUrlHint"),
+                  )
+            }
+          />
+        </label>
+      );
+  }
+}
+
+/** Всё, что настраивается у этого шага. */
+export function StepSettings(p: Edit) {
+  const list = stepSettings(p.spec, p.id);
+  const step = p.spec.steps[p.id];
+  if (!list.length && step?.type !== "schedule") return null;
+  return (
+    <div className="space-y-3">
+      <When {...p} />
+      {list.map((set) => (
+        <SettingField key={set.key} {...p} set={set} />
+      ))}
+    </div>
+  );
+}
+
+function When({ s, spec, id, onChange }: Edit) {
+  const when = readWhen(spec.steps[id]);
+  if (!when) return null;
+  const booking = when.base === "booking" || canUseBooking(spec, id);
+  const base = when.base === "now" ? "now" : when.before ? "before" : "after";
+  return (
+    <div>
+      <span className="label">{s.t("builder.when")}</span>
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          type="number"
+          className="input"
+          min={0}
+          aria-label={s.t("builder.when")}
+          value={when.amount}
+          onChange={(e) => {
+            const amount = Number(e.target.value);
+            if (e.target.value !== "" && Number.isInteger(amount) && amount > 0)
+              onChange(setWhen(spec, id, { amount }));
+          }}
+        />
+        <select
+          className="input"
+          aria-label={s.t("builder.unit")}
+          value={when.unit}
+          onChange={(e) => onChange(setWhen(spec, id, { unit: e.target.value as Unit }))}
+        >
+          {Object.keys(UNITS).map((u) => (
+            <option key={u} value={u}>
+              {s.t(`builder.unit.${u}` as AdminKey)}
+            </option>
+          ))}
+        </select>
+        <select
+          className="input col-span-2"
+          aria-label={s.t("builder.base")}
+          value={base}
+          onChange={(e) =>
+            onChange(
+              setWhen(
+                spec,
+                id,
+                e.target.value === "now"
+                  ? { base: "now" }
+                  : { base: "booking", before: e.target.value === "before" },
+              ),
+            )
+          }
+        >
+          <option value="now">{s.t("builder.base.now")}</option>
+          {booking ? (
+            <>
+              <option value="before">{s.t("builder.base.before")}</option>
+              <option value="after">{s.t("builder.base.after")}</option>
+            </>
+          ) : null}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+/** Варианты ответа: подпись, убрать, добавить. */
+export function Choices({
+  s,
+  spec,
+  id,
+  lang,
+  onChange,
+  list,
+}: Edit & { list: Array<{ value: string; text: LocalText }> }) {
+  return (
+    <div>
+      <span className="label">{s.t("builder.choices")}</span>
+      <div className="space-y-2">
+        {list.map((c, i) => (
+          <div key={c.value} className="flex gap-2">
+            <input
+              className={`input ${BLANK.test(c.text[lang] ?? "") ? "ring-1 ring-warn" : ""}`}
+              aria-label={s.t("builder.choice", { n: i + 1 })}
+              value={c.text[lang] ?? ""}
+              placeholder={pickText(c.text, s.locale, spec.bot.defaultLanguage)}
+              onChange={(e) => onChange(setChoiceText(spec, id, i, lang, e.target.value))}
+            />
+            <button
+              type="button"
+              className="btn-ghost shrink-0 text-xs"
+              aria-label={s.t("builder.removeChoice")}
+              disabled={list.length <= 2}
+              onClick={() => onChange(removeChoice(spec, id, i))}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        {list.length < MAX_CHOICES ? (
+          <button
+            type="button"
+            className="btn-secondary text-xs"
+            onClick={() => onChange(addChoice(spec, id))}
+          >
+            {s.t("builder.addChoice")}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Развилка словами: ответ, сравнение, значение. */
+export function Condition({ s, spec, id, onChange }: Edit) {
+  const step = spec.steps[id];
+  if (step?.type !== "branch") return null;
+  const vars = conditionVars(spec, id);
+  const now = vars.find((v) => v.name === step.if.var);
+  const needs = step.if.op !== "set" && step.if.op !== "unset";
+  if (!vars.length) return <p className="text-sm text-muted">{s.t("builder.noAnswers")}</p>;
+  return (
+    <div>
+      <span className="label">{s.t("builder.condition")}</span>
+      <div className="space-y-2">
+        <select
+          className="input"
+          aria-label={s.t("builder.condition")}
+          value={now ? step.if.var : ""}
+          onChange={(e) => onChange(setCondition(spec, id, { var: e.target.value }))}
+        >
+          {now ? null : <option value="">{s.t("builder.pickAnswer")}</option>}
+          {vars.map((v) => (
+            <option key={v.name} value={v.name}>
+              {varTitle(s.t, spec, v.info, s.locale)}
+            </option>
+          ))}
+        </select>
+        {now ? (
+          <select
+            className="input"
+            aria-label={s.t("builder.op")}
+            value={step.if.op}
+            onChange={(e) =>
+              onChange(setCondition(spec, id, { op: e.target.value as ConditionOp }))
+            }
+          >
+            {conditionOps(now).map((op) => (
+              <option key={op} value={op}>
+                {s.t(`builder.op.${op}` as AdminKey)}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {now && needs && now.options ? (
+          <select
+            className="input"
+            aria-label={s.t("builder.opValue")}
+            value={String(step.if.value ?? "")}
+            onChange={(e) => onChange(setCondition(spec, id, { value: e.target.value }))}
+          >
+            {now.options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {pickText(o.text, s.locale, spec.bot.defaultLanguage)}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {now && needs && !now.options ? (
+          <input
+            className="input"
+            type={now.info.kind === "number" ? "number" : "text"}
+            aria-label={s.t("builder.opValue")}
+            value={String(step.if.value ?? "")}
+            onChange={(e) =>
+              e.target.value === "" && now.info.kind === "number"
+                ? undefined
+                : onChange(setCondition(spec, id, { value: e.target.value }))
+            }
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const at = <T,>(xs: T[], i: number, fn: (x: T) => T): T[] =>
+  xs.map((x, n) => (n === i ? fn(x) : x));
+
+/** Вопросы викторины с баллами и итоги по сумме баллов. */
+export function QuizEditor({ s, spec, id, lang, onChange }: Edit) {
+  const quiz = readQuiz(spec.steps[id]);
+  if (!quiz) return null;
+  const put = (next: Quiz) => onChange(setQuiz(spec, id, next));
+  const ask = (i: number, fn: (q: Quiz["questions"][number]) => Quiz["questions"][number]) =>
+    put({ ...quiz, questions: at(quiz.questions, i, fn) });
+  const say = (t: LocalText | undefined, v: string) => ({ ...t, [lang]: v });
+  return (
+    <div className="space-y-4">
+      {quiz.questions.map((q, i) => (
+        <fieldset key={i} className="space-y-2 border-t border-line pt-3">
+          <legend className="sr-only">{s.t("builder.quizQuestion", { n: i + 1 })}</legend>
+          <div className="flex items-end gap-2">
+            <label className="block flex-1">
+              <span className="label">{s.t("builder.quizQuestion", { n: i + 1 })}</span>
+              <input
+                className="input"
+                value={q.text[lang] ?? ""}
+                onChange={(e) => ask(i, (x) => ({ ...x, text: say(x.text, e.target.value) }))}
+              />
+            </label>
+            {quiz.questions.length > 1 ? (
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                aria-label={s.t("builder.quizRemove")}
+                onClick={() =>
+                  put({ ...quiz, questions: quiz.questions.filter((_, n) => n !== i) })
+                }
+              >
+                ✕
+              </button>
+            ) : null}
+          </div>
+          {q.options.map((o, j) => (
+            <div key={j} className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-2">
+              <input
+                className="input"
+                aria-label={s.t("builder.choice", { n: j + 1 })}
+                value={o.text[lang] ?? ""}
+                onChange={(e) =>
+                  ask(i, (x) => ({
+                    ...x,
+                    options: at(x.options, j, (y) => ({ ...y, text: say(y.text, e.target.value) })),
+                  }))
+                }
+              />
+              <input
+                type="number"
+                className="input"
+                aria-label={s.t("builder.quizScore")}
+                title={s.t("builder.quizScore")}
+                value={o.score ?? 0}
+                onChange={(e) =>
+                  ask(i, (x) => ({
+                    ...x,
+                    options: at(x.options, j, (y) => ({ ...y, score: Number(e.target.value) })),
+                  }))
+                }
+              />
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                aria-label={s.t("builder.removeChoice")}
+                disabled={q.options.length <= 2}
+                onClick={() =>
+                  ask(i, (x) => ({ ...x, options: x.options.filter((_, n) => n !== j) }))
+                }
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          {q.options.length < MAX_CHOICES ? (
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              onClick={() =>
+                ask(i, (x) => ({
+                  ...x,
+                  options: [...x.options, { ...newQuestion(spec).options[1]!, score: 0 }],
+                }))
+              }
+            >
+              {s.t("builder.addChoice")}
+            </button>
+          ) : null}
+        </fieldset>
+      ))}
+      <button
+        type="button"
+        className="btn-secondary text-xs"
+        onClick={() => put({ ...quiz, questions: [...quiz.questions, newQuestion(spec)] })}
+      >
+        {s.t("builder.quizAdd")}
+      </button>
+      <div>
+        <span className="label">{s.t("builder.quizResults")}</span>
+        <p className="mb-2 text-xs text-muted">{s.t("builder.quizResultsHint")}</p>
+        <div className="space-y-2">
+          {quiz.results.map((r, i) => (
+            <div key={r.key} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] gap-2">
+              <input
+                type="number"
+                className="input"
+                aria-label={s.t("builder.quizMin")}
+                key={r.min}
+                defaultValue={r.min}
+                onBlur={(e) =>
+                  Number(e.target.value) === r.min
+                    ? undefined
+                    : put({
+                        ...quiz,
+                        results: at(quiz.results, i, (x) => ({
+                          ...x,
+                          min: Number(e.target.value),
+                        })),
+                      })
+                }
+              />
+              <input
+                className="input"
+                aria-label={s.t("builder.quizResult", { n: i + 1 })}
+                value={r.text?.[lang] ?? ""}
+                onChange={(e) =>
+                  put({
+                    ...quiz,
+                    results: at(quiz.results, i, (x) => ({
+                      ...x,
+                      text: say(x.text, e.target.value),
+                    })),
+                  })
+                }
+              />
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                aria-label={s.t("builder.quizRemoveResult")}
+                disabled={quiz.results.length < 2}
+                onClick={() => put({ ...quiz, results: quiz.results.filter((_, n) => n !== i) })}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            onClick={() => {
+              const taken = new Set(quiz.results.map((r) => r.key));
+              let n = quiz.results.length + 1;
+              while (taken.has(`result_${n}`)) n++;
+              put({
+                ...quiz,
+                results: [
+                  ...quiz.results,
+                  {
+                    min: Math.max(...quiz.results.map((r) => r.min)) + 1,
+                    key: `result_${n}`,
+                    text: newQuestion(spec).options[0]!.text,
+                  },
+                ],
+              });
+            }}
+          >
+            {s.t("builder.quizAddResult")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

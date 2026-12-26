@@ -1,6 +1,6 @@
 import { INVOICES, type OutButton, type OutMessage, type OwnerNote } from "../engine";
 import { bookingFreeDays } from "../engine/blocks/booking";
-import { seatKey } from "../engine/blocks/seats";
+import { pickedSeats, seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
 import { simChat, type SimChat } from "./chat";
 
@@ -131,13 +131,7 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       const ns = q.get("ns") ?? "";
       const label = q.get("label") ?? "seat";
       const conv = await chat.store.getConversation("1001");
-      let mine: string[] = [];
-      try {
-        const hold = JSON.parse(String(conv?.vars._hold ?? "null")) as { seats?: string[] } | null;
-        mine = hold?.seats ?? [];
-      } catch {
-        mine = [];
-      }
+      const mine = pickedSeats(conv?.vars._hold, ns);
       const taken = await chat.store.claimedKeys(`seat:${ns}:`);
       const rows = await chat.store.listRows(q.get("table") ?? "seats");
       const free = rows

@@ -1,0 +1,687 @@
+import type { BotSpec, Button, Field, FieldType, LocalText, Step, Table } from "../spec";
+import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments, usedVars } from "./edit";
+import { MAX_BUTTONS } from "./screen";
+import { starter, starterOne, type StarterKey } from "./starter";
+import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
+
+/**
+ * Всё, что владелец добавляет в бота сам, без ИИ. Каждый вид приносит с собой нужное: таблицу,
+ * запасной выход, шаг после оплаты, — поэтому бот остаётся рабочим сразу после добавления.
+ */
+export const PALETTE = {
+  talk: ["message", "ask", "choice", "number", "phone", "date", "photo", "location", "poll"],
+  sell: ["booking", "bookings", "shop", "transfer", "stars", "seats", "ticket", "access"],
+  grow: ["quiz", "invite", "remind"],
+  data: ["pick", "show", "save", "branch", "unremind"],
+  owner: ["notify_owner", "handoff", "end"],
+} as const;
+export type PaletteGroup = keyof typeof PALETTE;
+export type StepKind = (typeof PALETTE)[PaletteGroup][number];
+export const STEP_KINDS: StepKind[] = Object.values(PALETTE).flat();
+
+export interface AddOptions {
+  /** Часовой пояс владельца вида "+05:00": в нём бот показывает время записи. */
+  utcOffset: string;
+}
+
+export interface Added {
+  spec: BotSpec;
+  /** Новый шаг: его владелец сейчас настраивает. */
+  id: string;
+  /** Последний шаг новой цепочки и его выход: сюда встанет следующий, если добавлять подряд. */
+  last: string;
+  lastSlot: string;
+}
+
+/** Подпись новой кнопки, которая ведёт в новый шаг. */
+const BUTTON: Record<StepKind, StarterKey> = {
+  message: "goMore",
+  ask: "goAsk",
+  choice: "goAsk",
+  number: "goAsk",
+  phone: "goAsk",
+  date: "goAsk",
+  photo: "goAsk",
+  location: "goAsk",
+  poll: "goPoll",
+  booking: "goBook",
+  bookings: "goBookings",
+  shop: "goShop",
+  transfer: "goPay",
+  stars: "goPay",
+  seats: "goSeats",
+  ticket: "goTicket",
+  access: "goAccess",
+  quiz: "goQuiz",
+  invite: "goInvite",
+  remind: "goRemind",
+  pick: "goList",
+  show: "goList",
+  save: "goAsk",
+  branch: "goMore",
+  unremind: "goMore",
+  notify_owner: "goAsk",
+  handoff: "goHuman",
+  end: "goMore",
+};
+
+/** Выход «новая кнопка» есть у сообщения, пока Telegram принимает ещё одну. */
+export const NEW_BUTTON = "button:new";
+export const hasRoomForButton = (step: Step | undefined): boolean =>
+  step?.type === "message" && (step.buttons?.length ?? 0) < MAX_BUTTONS;
+
+const answerKind = (v: VarInfo) => v.from !== null && v.kind !== "photo";
+
+/** Описание, которое достраивают по частям. Старое не меняется: каждое действие берёт копию. */
+class Sheet {
+  constructor(
+    public spec: BotSpec,
+    /** Куда разговор идёт после новой цепочки. */
+    readonly cont: string,
+    /** Шаги, которые уже позади, и что о клиенте известно. */
+    readonly before: Set<string>,
+    readonly vars: VarInfo[],
+    readonly paid: boolean,
+  ) {}
+
+  text = (key: StarterKey) => starter(this.spec, key);
+
+  step(step: Step): string {
+    const id = freeId(this.spec.steps, "step");
+    this.spec = { ...this.spec, steps: { ...this.spec.steps, [id]: step } };
+    return id;
+  }
+
+  table(prefix: string, table: Table): string {
+    const id = Object.hasOwn(this.spec.tables, prefix) ? freeId(this.spec.tables, prefix) : prefix;
+    this.spec = { ...this.spec, tables: { ...this.spec.tables, [id]: table } };
+    return id;
+  }
+
+  field = (type: Exclude<FieldType, "ref">, label: StarterKey, required?: boolean): Field => ({
+    type,
+    label: this.text(label),
+    ...(required ? { required } : {}),
+  });
+
+  saveAs = (prefix: string) => freeId(usedVars(this.spec), prefix);
+
+  /** Запасной выход блока: если не вышло, клиенту отвечает человек. */
+  human(): string {
+    const found = Object.entries(this.spec.steps).find(([, s]) => s.type === "handoff");
+    return found?.[0] ?? this.step({ type: "handoff", text: this.text("human") });
+  }
+
+  hasBefore = (block: string) =>
+    [...this.before].some((id) => {
+      const s = this.spec.steps[id];
+      return s?.type === "block" && s.block === block;
+    });
+
+  /** Одинаковая строка на всех языках: она из одних переменных. */
+  same = (value: string): LocalText =>
+    Object.fromEntries(this.spec.bot.languages.map((l) => [l, value]));
+
+  /** Заголовок и строки под ним: записка продавцу. */
+  withLines = (key: StarterKey, lines: string[]): LocalText =>
+    Object.fromEntries(
+      Object.entries(this.text(key)).map(([l, v]) => [l, [v, ...lines].join("\n")]),
+    );
+
+  fill = (key: StarterKey, value: string): LocalText =>
+    Object.fromEntries(
+      Object.entries(this.text(key)).map(([l, v]) => [l, v!.replace("{0}", value)]),
+    );
+}
+
+interface Chain {
+  id: string;
+  last?: string;
+  lastSlot?: string;
+}
+
+/** Сумма счёта: итог мест или заказа, цена выбранной строки, иначе число, которое впишут. */
+function amount(b: Sheet): string | number {
+  const has = (ref: string) => b.vars.find((v) => v.ref === ref);
+  const total = has("seats.total") ?? has("order.total");
+  if (total) return `{${total.ref}}`;
+  for (const v of [...b.vars].reverse()) {
+    const step = v.from ? b.spec.steps[v.from] : undefined;
+    const [, field] = v.ref.split(".");
+    if (step?.type === "pick" && field && b.spec.tables[step.from]?.fields[field]?.type === "money")
+      return `{${v.ref}}`;
+  }
+  return 5000;
+}
+
+/** Места, которые клиент выбрал раньше, закрепляет оплата: иначе бронь снимется сама. */
+function confirmSeats(b: Sheet, next: string): string {
+  if (!b.hasBefore("seats.pick") || b.hasBefore("seats.confirm")) return next;
+  return b.step({ type: "block", block: "seats.confirm", next, onFail: b.human() });
+}
+
+function transfer(b: Sheet, to: string, title = b.text("payTitle"), sum = amount(b)): Chain {
+  const onFail = b.human();
+  const thanks = b.step({ type: "message", text: b.text("paid"), next: to });
+  const id = b.step({
+    type: "block",
+    block: "pay.transfer",
+    params: {
+      product: "item",
+      title,
+      amount: sum,
+      currency: "KZT",
+      to: b.text("payTo"),
+      onPaid: confirmSeats(b, thanks),
+    },
+    onFail,
+  });
+  return { id, last: thanks };
+}
+
+function owned(b: Sheet): { table: string; label: string } {
+  const filled = filledByBot(b.spec);
+  for (const [key, t] of Object.entries(b.spec.tables)) {
+    const label = Object.entries(t.fields).find(([, f]) => f.type === "text")?.[0];
+    if (label && t.rows?.length && !filled.has(key)) return { table: key, label };
+  }
+  const table = b.table("list", {
+    label: b.text("list"),
+    fields: { name: b.field("text", "name", true), price: b.field("money", "price") },
+    rows: [{ name: starterOne(b.spec, "item"), price: null }],
+  });
+  return { table, label: "name" };
+}
+
+/** Имя клиента и его ответы. */
+const answers = (vars: VarInfo[]) => ["user.name", ...picked(vars).map((v) => v.ref)];
+
+/** Из выбранной строки таблицы в записку и таблицу идёт её название, а не все столбцы. */
+function picked(vars: VarInfo[]): VarInfo[] {
+  const rows = new Set<string>();
+  return vars.filter(answerKind).filter((v) => {
+    if (v.key) return !["invoice.currency", "invoice.amount", "invite.count"].includes(v.key);
+    const [name, field] = v.ref.split(".");
+    if (!field || field === "map") return true;
+    if (rows.has(name!)) return false;
+    rows.add(name!);
+    return true;
+  });
+}
+
+const FIELD: Record<VarInfo["kind"], Exclude<FieldType, "ref">> = {
+  text: "text",
+  number: "number",
+  choice: "text",
+  photo: "text",
+  place: "text",
+};
+
+const SYS_LABEL: Record<string, StarterKey> = {
+  "user.name": "client",
+  "booking.date": "day",
+  "booking.time": "time",
+  "order.items": "items",
+  "order.number": "number",
+  "order.total": "total",
+  "quiz.result_text": "result",
+  "quiz.score": "score",
+  "seats.list": "seats",
+  "seats.total": "total",
+  "seats.count": "number",
+  "ticket.number": "number",
+};
+
+const ask = (input: Extract<Step, { type: "ask" }>["input"], text: StarterKey, name: string) =>
+  function build(b: Sheet): Chain {
+    const choices = [
+      { value: "option_1", text: b.text("optionA") },
+      { value: "option_2", text: b.text("optionB") },
+    ];
+    return {
+      id: b.step({
+        type: "ask",
+        text: b.text(text),
+        input,
+        ...(input === "choice" ? { choices } : {}),
+        saveAs: b.saveAs(name),
+        next: b.cont,
+      }),
+    };
+  };
+
+/** null — здесь такому шагу нечего делать (нет ответа для развилки, нет напоминания). */
+const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
+  message: (b) => ({ id: b.step({ type: "message", text: b.text("message"), next: b.cont }) }),
+  ask: ask("text", "question", "answer"),
+  choice: ask("choice", "question", "choice"),
+  number: ask("number", "question", "number"),
+  phone: ask("phone", "phone", "phone"),
+  date: ask("date", "date", "date"),
+  photo: ask("photo", "photo", "photo"),
+  location: ask("location", "location", "place"),
+  poll: (b) => ({
+    id: b.step({
+      type: "poll",
+      text: b.text("question"),
+      options: [
+        { value: "option_1", text: b.text("optionA") },
+        { value: "option_2", text: b.text("optionB") },
+      ],
+      saveAs: b.saveAs("poll"),
+      next: b.cont,
+    }),
+  }),
+
+  booking: (b, o) => {
+    const services = b.table("services", {
+      label: b.text("services"),
+      fields: {
+        name: b.field("text", "name", true),
+        price: b.field("money", "price"),
+        minutes: b.field("number", "minutes"),
+      },
+      rows: [{ name: starterOne(b.spec, "service"), price: 5000, minutes: 60 }],
+    });
+    const bookings = b.table("bookings", {
+      label: b.text("bookings"),
+      fields: {
+        date: b.field("text", "day"),
+        time: b.field("text", "time"),
+        service: b.field("text", "services"),
+      },
+    });
+    const service = b.saveAs("service");
+    const onFail = b.human();
+    const done = b.step({
+      type: "message",
+      text: b.fill("booked", `{${service}.name}`),
+      next: b.cont,
+    });
+    const notify = b.step({
+      type: "notify_owner",
+      text: b.withLines("newBooking", [
+        `{${service}.name}, {booking.date} {booking.time}`,
+        ...answers(b.vars).map((r) => `{${r}}`),
+      ]),
+      next: done,
+    });
+    const slot = b.step({
+      type: "block",
+      block: "booking.slots",
+      params: {
+        table: bookings,
+        service,
+        durationField: "minutes",
+        durationMinutes: 60,
+        stepMinutes: 30,
+        workDays: [1, 2, 3, 4, 5, 6],
+        open: "10:00",
+        close: "19:00",
+        daysAhead: 7,
+        utcOffset: o.utcOffset,
+      },
+      next: notify,
+      onFail,
+    });
+    const id = b.step({
+      type: "pick",
+      text: b.text("whatService"),
+      from: services,
+      label: "name",
+      saveAs: service,
+      next: slot,
+    });
+    return { id, last: done };
+  },
+
+  shop: (b) => {
+    const products = b.table("products", {
+      label: b.text("products"),
+      fields: {
+        name: b.field("text", "name", true),
+        price: b.field("money", "price", true),
+        description: b.field("text", "description"),
+        photo: b.field("text", "photoField"),
+      },
+      rows: [{ name: starterOne(b.spec, "product"), price: 5000, description: "", photo: "" }],
+    });
+    const orders = b.table("orders", {
+      label: b.text("orders"),
+      fields: {
+        number: b.field("number", "number"),
+        items: b.field("text", "items"),
+        total: b.field("money", "total"),
+      },
+    });
+    const onFail = b.human();
+    const phone = b.saveAs("phone");
+    const done = b.step({ type: "message", text: b.text("orderDone"), next: b.cont });
+    const notify = b.step({
+      type: "notify_owner",
+      text: b.withLines("newOrder", ["{user.name}", `{${phone}}`]),
+      next: done,
+    });
+    const contact = b.step({
+      type: "ask",
+      text: b.text("phone"),
+      input: "phone",
+      saveAs: phone,
+      next: notify,
+    });
+    const id = b.step({
+      type: "block",
+      block: "shop.cart",
+      params: { table: products, ordersTable: orders, currency: "KZT", storefront: true },
+      next: contact,
+      onFail,
+    });
+    return { id, last: done };
+  },
+
+  transfer: (b) => transfer(b, b.cont),
+
+  stars: (b) => {
+    const onFail = b.human();
+    const thanks = b.step({ type: "message", text: b.text("paid"), next: b.cont });
+    const id = b.step({
+      type: "block",
+      block: "pay.invoice",
+      params: {
+        product: "item",
+        title: b.text("payTitle"),
+        amount: 100,
+        currency: "XTR",
+        onPaid: confirmSeats(b, thanks),
+      },
+      onFail,
+    });
+    return { id, last: thanks };
+  },
+
+  seats: (b) => {
+    const seats = b.table("seats", {
+      label: b.text("seats"),
+      fields: {
+        seat: b.field("text", "seat", true),
+        row: b.field("text", "row"),
+        price: b.field("money", "price", true),
+      },
+      rows: [1, 2].flatMap((row) =>
+        [1, 2, 3].map((n) => ({ seat: `${row}-${n}`, row: String(row), price: 5000 })),
+      ),
+    });
+    const onFail = b.human();
+    const quiet = b.step({ type: "end" });
+    const release = b.step({ type: "block", block: "seats.release", next: quiet });
+    const thanks = b.step({ type: "message", text: b.text("paid"), next: b.cont });
+    const confirm = b.step({ type: "block", block: "seats.confirm", next: thanks, onFail });
+    const pay = b.step({
+      type: "block",
+      block: "pay.transfer",
+      params: {
+        product: "seats",
+        title: b.same("{seats.list}"),
+        amount: "{seats.total}",
+        currency: "KZT",
+        to: b.text("payTo"),
+        onPaid: confirm,
+      },
+      onFail,
+    });
+    const id = b.step({
+      type: "block",
+      block: "seats.pick",
+      params: { table: seats, price: "price", group: "row", max: 4, onExpire: release },
+      next: pay,
+      onFail,
+    });
+    return { id, last: thanks };
+  },
+
+  ticket: (b) => {
+    const seats = b.vars.find((v) => v.key === "seats.list");
+    const row = picked(b.vars).find((v) => v.from && b.spec.steps[v.from]?.type === "pick");
+    const event = seats ?? row;
+    return {
+      id: b.step({
+        type: "block",
+        block: "ticket.issue",
+        params: {
+          event: event ? `{${event.ref}}` : starterOne(b.spec, "eventName"),
+          holder: "{user.name}",
+          ...(b.paid ? {} : { free: true }),
+        },
+        next: b.cont,
+        onFail: b.human(),
+      }),
+    };
+  },
+
+  access: (b) => {
+    const onFail = b.human();
+    const access = b.step({
+      type: "block",
+      block: "access.invite",
+      params: { channel: starterOne(b.spec, "channel") },
+      next: b.cont,
+      onFail,
+    });
+    // Доступ выдаётся только после оплаты: без неё сначала встаёт перевод.
+    if (b.paid) return { id: access };
+    return { id: transfer(b, access).id, last: access };
+  },
+
+  quiz: (b) => {
+    const results = b.table("results", {
+      label: b.text("results"),
+      fields: { result_text: b.field("text", "result"), score: b.field("number", "score") },
+    });
+    const show = b.step({ type: "message", text: b.same("{quiz.result_text}"), next: b.cont });
+    const id = b.step({
+      type: "block",
+      block: "quiz.run",
+      params: {
+        questions: [
+          {
+            text: b.text("question"),
+            options: [
+              { text: b.text("optionA"), score: 0 },
+              { text: b.text("optionB"), score: 1 },
+            ],
+          },
+        ],
+        results: [
+          { min: 0, key: "low", text: b.text("quizLow") },
+          { min: 1, key: "high", text: b.text("quizHigh") },
+        ],
+        table: results,
+      },
+      next: show,
+      onFail: b.human(),
+    });
+    return { id, last: show };
+  },
+
+  bookings: (b) => ({ id: b.step({ type: "block", block: "booking.mine", next: b.cont }) }),
+
+  invite: (b) => ({
+    id: b.step({ type: "block", block: "invite.link", next: b.cont, onFail: b.human() }),
+  }),
+
+  remind: (b) => {
+    const booking = b.vars.some((v) => v.key === "booking.date");
+    const run = b.step({
+      type: "end",
+      text: b.text(booking ? "remindBooking" : "remindLater"),
+    });
+    return {
+      id: b.step({
+        type: "schedule",
+        at: booking ? "{booking.starts_at}" : "now",
+        offsetMinutes: booking ? -120 : 1440,
+        run,
+        next: b.cont,
+      }),
+    };
+  },
+
+  unremind: (b) => {
+    const found = Object.entries(b.spec.steps).find(([, s]) => s.type === "schedule");
+    if (!found || found[1].type !== "schedule") return null;
+    return {
+      id: b.step({ type: "unschedule", key: found[1].key ?? found[0], next: b.cont }),
+    };
+  },
+
+  pick: (b) => {
+    const { table, label } = owned(b);
+    return {
+      id: b.step({
+        type: "pick",
+        text: b.text("chooseOne"),
+        from: table,
+        label,
+        saveAs: b.saveAs("item"),
+        next: b.cont,
+      }),
+    };
+  },
+
+  show: (b) => {
+    const { table } = owned(b);
+    const columns = Object.keys(b.spec.tables[table]!.fields).slice(0, 3);
+    return {
+      id: b.step({
+        type: "block",
+        block: "table.show",
+        params: {
+          table,
+          columns,
+          headers: columns.map((c) => b.spec.tables[table]!.fields[c]!.label),
+          text: b.spec.tables[table]!.label,
+        },
+        next: b.cont,
+        onFail: b.human(),
+      }),
+    };
+  },
+
+  save: (b) => {
+    const fields: Record<string, Field> = { name: b.field("text", "client") };
+    const values: Record<string, string> = { name: "{user.name}" };
+    for (const v of picked(b.vars)) {
+      const key = freeId(fields, "col");
+      const label = v.key ? b.text(SYS_LABEL[v.key] ?? "result") : v.label!;
+      fields[key] = { type: FIELD[v.kind], label: short(label) };
+      values[key] = `{${v.ref}}`;
+    }
+    const table = b.table("answers", { label: b.text("answers"), fields });
+    return { id: b.step({ type: "save", table, values, next: b.cont }) };
+  },
+
+  branch: (b) => {
+    const at = b.vars.filter(answerKind).at(-1) ?? null;
+    const [name] = at?.ref.split(".") ?? ["user"];
+    const step = at?.from ? b.spec.steps[at.from] : undefined;
+    const options =
+      step?.type === "ask" ? step.choices : step?.type === "poll" ? step.options : undefined;
+    const then = b.step({ type: "message", text: b.text("message"), next: b.cont });
+    const id = b.step({
+      type: "branch",
+      if: options?.[0]
+        ? { var: name!, op: "eq", value: options[0].value }
+        : step?.type === "ask" && step.input === "number"
+          ? { var: name!, op: "gte", value: 1 }
+          : { var: name!, op: "set" },
+      then,
+      else: b.cont,
+    });
+    return { id, last: then };
+  },
+
+  notify_owner: (b) => {
+    const photo = b.vars.filter((v) => v.kind === "photo").at(-1);
+    return {
+      id: b.step({
+        type: "notify_owner",
+        text: b.withLines(
+          "newRequest",
+          answers(b.vars).map((r) => `{${r}}`),
+        ),
+        ...(photo ? { photo: photo.ref } : {}),
+        next: b.cont,
+      }),
+    };
+  },
+  handoff: (b) => ({ id: b.step({ type: "handoff", text: b.text("human") }) }),
+  end: (b) => ({ id: b.step({ type: "end", text: b.text("thanks") }) }),
+};
+
+/** Название столбца из вопроса: без знака вопроса и ‹кавычек›, которые заполняют в самом вопросе. */
+const short = (label: LocalText): LocalText =>
+  Object.fromEntries(
+    Object.entries(label).map(([l, v]) => [
+      l,
+      (v ?? "").replace(/[‹›]/g, "").split(/[?\n]/)[0]!.trim().slice(0, 40),
+    ]),
+  );
+
+/** Новая кнопка встаёт над «Написать человеку»: разговор с человеком остаётся последним в меню. */
+function withButton(spec: BotSpec, buttons: Button[], button: Button): Button[] {
+  const last = buttons.at(-1);
+  const human = last?.go !== undefined && spec.steps[last.go]?.type === "handoff";
+  return human ? [...buttons.slice(0, -1), button, last] : [...buttons, button];
+}
+
+/**
+ * Добавить шаг на выход slot шага after; прежнее продолжение идёт за новой цепочкой.
+ * slot "button:new" заводит под сообщением новую кнопку. null — сюда такой шаг не ставится.
+ */
+export function addStep(
+  spec: BotSpec,
+  after: string,
+  slot: string,
+  kind: StepKind,
+  o: AddOptions,
+): Added | null {
+  const from = spec.steps[after];
+  if (!from) return null;
+  const fresh = slot === NEW_BUTTON;
+  const link = stepLinks(from).find((l) => l.slot === slot);
+  if (fresh ? !hasRoomForButton(from) : !link) return null;
+  const back = link?.to ? { spec, id: link.to } : home(spec, ...(fresh ? [] : [after]));
+  const before = new Set([after, ...stepsBefore(spec, after)]);
+  // Что известно после шага after: всё, что было до него, и его собственный ответ.
+  const probe = "\0";
+  const seen = {
+    ...spec,
+    steps: {
+      ...spec.steps,
+      [probe]: { type: "end" as const },
+      [after]: link ? setLink(from, slot, probe) : from,
+    },
+  };
+  const vars = link ? varsBefore(seen, probe) : varsBefore(spec, after);
+  const b = new Sheet(
+    back.spec,
+    back.id,
+    before,
+    vars,
+    paidBefore(link ? seen : spec, link ? probe : after),
+  );
+  const made = BUILD[kind](b, o);
+  if (!made) return null;
+  const button: Button = { text: b.text(BUTTON[kind]), go: made.id };
+  const wired =
+    fresh && from.type === "message"
+      ? { ...from, buttons: withButton(spec, from.buttons ?? [], button) }
+      : setLink(from, slot, made.id);
+  const last = made.last ?? made.id;
+  return {
+    id: made.id,
+    last,
+    lastSlot: stepLinks(b.spec.steps[last]!)[0]?.slot ?? "next",
+    spec: tidyPayments({ ...b.spec, steps: { ...b.spec.steps, [after]: wired } }),
+  };
+}

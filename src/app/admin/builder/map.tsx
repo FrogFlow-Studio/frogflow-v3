@@ -3,8 +3,7 @@ import { stepLinks } from "@/core/builder/build/edit";
 import { connect, mapLayout, NODE_H, NODE_W, nodeAt } from "@/core/builder/build/map";
 import type { BotSpec } from "@/core/builder/spec";
 import { Card } from "@/app/ui";
-import { stepKind, stepTitle } from "./labels";
-import { slotLabel } from "./scheme";
+import { slotLabel, stepKind, stepTitle } from "./labels";
 import type { Screen } from "./shared";
 
 type Drag =
@@ -145,17 +144,17 @@ export function SchemeMap({
                 <text
                   x={n.x + 10}
                   y={n.y + 18}
-                  className="pointer-events-none fill-muted text-[10px] uppercase"
+                  className="pointer-events-none fill-muted text-[11px]"
                 >
                   {stepKind(s.t, step)}
-                  {n.id === spec.start ? ` · ${s.t("builder.startMark")}` : ""}
+                  {n.id === spec.start ? ` (${s.t("builder.startMark")})` : ""}
                 </text>
                 <text
                   x={n.x + 10}
                   y={n.y + 36}
                   className="pointer-events-none fill-current text-xs"
                 >
-                  {cut(stepTitle(s.t, spec, n.id, s.locale), 24)}
+                  {cut(stepTitle(s.t, spec, n.id, s.locale), 21)}
                 </text>
                 {links.map((l, i) => (
                   <circle
@@ -171,7 +170,7 @@ export function SchemeMap({
                       setDrag({ kind: "link", from: n.id, slot: l.slot, x: p.x, y: p.y });
                     }}
                   >
-                    <title>{slotLabel(s, spec, step, l.slot)}</title>
+                    <title>{slotLabel(s.t, spec, step, l.slot, s.locale)}</title>
                   </circle>
                 ))}
               </g>

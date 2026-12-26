@@ -1,0 +1,924 @@
+import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
+import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments } from "./edit";
+import { everyLang } from "./screen";
+import { starter } from "./starter";
+import { varsBefore, type VarInfo } from "./vars";
+
+/**
+ * Настройки шага, которые владелец меняет руками. Описание настройки — данные: экран рисует поле
+ * по её виду, а не знает про каждый блок. Чистые функции, как в screen.ts: null — так нельзя.
+ */
+export type Setting = {
+  /** Что меняем: ключ для setSetting и для подписи на экране. */
+  key: string;
+  /** Подпись из описания бота (столбец таблицы); иначе словарь экрана по key. */
+  label?: LocalText;
+} & (
+  | { kind: "number"; value: number | null; min: number; max: number; fallback?: number }
+  | { kind: "bool"; value: boolean }
+  | { kind: "time"; value: string }
+  | { kind: "days"; value: number[] }
+  /** Строка, куда можно вставить ответы клиента. */
+  | { kind: "line"; value: string; vars: VarInfo[] }
+  /** Текст на языках бота. usual — его можно не писать, тогда блок скажет своё. */
+  | { kind: "text"; value: LocalText; vars: VarInfo[]; usual: boolean }
+  | { kind: "amount"; value: string | number; vars: VarInfo[] }
+  | { kind: "select"; value: string; options: string[]; of: SelectOf; table?: string }
+  | { kind: "columns"; value: string[]; table: string }
+  | { kind: "url"; value: string }
+);
+/** Из чего выбирают: экран подписывает варианты по-своему. */
+export type SelectOf = "input" | "table" | "column" | "currency" | "var" | "option";
+
+type Params = Record<string, unknown>;
+
+const put = (spec: BotSpec, id: string, step: Step): BotSpec => ({
+  ...spec,
+  steps: { ...spec.steps, [id]: step },
+});
+
+const CURRENCIES = ["KZT", "KGS", "UZS", "RUB", "USD"];
+const INPUTS = ["text", "number", "phone", "date", "photo", "location"];
+
+/** Таблицы, которые ведёт владелец: из них бот показывает и продаёт. */
+export function ownerTables(spec: BotSpec): string[] {
+  const filled = filledByBot(spec);
+  return Object.keys(spec.tables).filter((k) => !filled.has(k));
+}
+const having = (spec: BotSpec, keys: string[], ...fields: string[]) =>
+  keys.filter((k) => fields.every((f) => Object.hasOwn(spec.tables[k]!.fields, f)));
+
+const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+const local = (v: unknown): LocalText =>
+  typeof v === "object" && v !== null ? (v as LocalText) : {};
+
+/** Текст, куда вписывают: и строка на все языки, и отдельный на каждый. */
+const localOf = (spec: BotSpec, v: unknown): LocalText =>
+  typeof v === "string" ? everyLang(spec, v) : local(v);
+
+export function stepSettings(spec: BotSpec, id: string): Setting[] {
+  const step = spec.steps[id];
+  if (!step) return [];
+  const vars = varsBefore(spec, id);
+  const texts = vars.filter((v) => v.kind !== "photo");
+  const numbers = vars.filter((v) => v.kind === "number");
+  switch (step.type) {
+    case "message":
+      return [
+        { key: "photo", kind: "url", value: step.media?.url ?? "" },
+        ...((step.buttons?.length ?? 0) > 1
+          ? [{ key: "rowSize", kind: "number" as const, value: step.columns ?? 1, min: 1, max: 4 }]
+          : []),
+      ];
+    case "ask":
+      return [
+        ...(step.input === "choice"
+          ? []
+          : [
+              {
+                key: "input",
+                kind: "select" as const,
+                value: step.input,
+                options: INPUTS,
+                of: "input" as const,
+              },
+            ]),
+        ...(step.input === "phone"
+          ? [{ key: "own", kind: "bool" as const, value: step.own === true }]
+          : []),
+      ];
+    case "poll":
+      return [
+        {
+          key: "correct",
+          kind: "select",
+          value: step.correct === undefined ? "" : String(step.correct),
+          options: ["", ...step.options.map((_, i) => String(i))],
+          of: "option",
+        },
+        ...(step.correct === undefined
+          ? []
+          : [
+              {
+                key: "explanation",
+                kind: "text" as const,
+                value: step.explanation ?? {},
+                vars: [],
+                usual: true,
+              },
+            ]),
+      ];
+    case "pick":
+      return [
+        {
+          key: "from",
+          kind: "select",
+          value: step.from,
+          options: tablesWith(spec, step.from, ownerTables(spec)),
+          of: "table",
+        },
+        {
+          key: "label",
+          kind: "select",
+          value: step.label,
+          options: Object.keys(spec.tables[step.from]?.fields ?? {}),
+          of: "column",
+          table: step.from,
+        },
+      ];
+    case "save":
+      return [
+        {
+          key: "saveTo",
+          kind: "select",
+          value: step.table,
+          options: tablesWith(
+            spec,
+            step.table,
+            Object.keys(spec.tables).filter((k) => !spec.tables[k]!.rows?.length),
+          ),
+          of: "table",
+        },
+        ...Object.entries(spec.tables[step.table]?.fields ?? {}).map(([k, f]) => ({
+          key: `value.${k}`,
+          label: f.label,
+          kind: "line" as const,
+          value: step.values[k] ?? "",
+          vars,
+        })),
+      ];
+    case "notify_owner": {
+      const photos = vars.filter((v) => v.kind === "photo").map((v) => v.ref);
+      return photos.length
+        ? [
+            {
+              key: "notePhoto",
+              kind: "select",
+              value: step.photo ?? "",
+              options: ["", ...photos],
+              of: "var",
+            },
+          ]
+        : [];
+    }
+    case "block":
+      return blockSettings(spec, step.block, step.params ?? {}, texts, numbers);
+    default:
+      return [];
+  }
+}
+
+const tablesWith = (spec: BotSpec, now: string, keys: string[]) =>
+  Object.hasOwn(spec.tables, now) && !keys.includes(now) ? [now, ...keys] : keys;
+
+function blockSettings(
+  spec: BotSpec,
+  block: string,
+  p: Params,
+  vars: VarInfo[],
+  numbers: VarInfo[],
+): Setting[] {
+  const text = (key: string, usual = true): Setting => ({
+    key,
+    kind: "text",
+    value: localOf(spec, p[key]),
+    vars,
+    usual,
+  });
+  const line = (key: string): Setting => ({ key, kind: "line", value: str(p[key]), vars });
+  const number = (key: string, min: number, max: number, fallback?: number): Setting => ({
+    key,
+    kind: "number",
+    value: num(p[key]),
+    min,
+    max,
+    ...(fallback === undefined ? {} : { fallback }),
+  });
+  const bool = (key: string): Setting => ({ key, kind: "bool", value: p[key] === true });
+  const table = (fallback: string, ...fields: string[]): Setting => {
+    const value = str(p.table, fallback);
+    return {
+      key: "table",
+      kind: "select",
+      value,
+      options: tablesWith(spec, value, having(spec, ownerTables(spec), ...fields)),
+      of: "table",
+    };
+  };
+  const currency: Setting = {
+    key: "currency",
+    kind: "select",
+    value: str(p.currency, "KZT"),
+    options: CURRENCIES,
+    of: "currency",
+  };
+  const amount: Setting = {
+    key: "amount",
+    kind: "amount",
+    value: typeof p.amount === "number" || typeof p.amount === "string" ? p.amount : "",
+    vars: numbers,
+  };
+  switch (block) {
+    case "booking.slots":
+      return [
+        {
+          key: "workDays",
+          kind: "days",
+          value: Array.isArray(p.workDays) ? (p.workDays as number[]) : [1, 2, 3, 4, 5, 6],
+        },
+        { key: "open", kind: "time", value: str(p.open, "10:00") },
+        { key: "close", kind: "time", value: str(p.close, "19:00") },
+        number("durationMinutes", 5, 1440, 60),
+        number("stepMinutes", 5, 1440, 30),
+        number("daysAhead", 1, 60, 7),
+        number("leadMinutes", 0, 10080, 60),
+        bool("calendar"),
+      ];
+    case "shop.cart":
+      return [table("products", "name", "price"), currency, bool("storefront")];
+    case "pay.transfer":
+      return [text("title", false), amount, currency, text("to", false), text("text")];
+    case "pay.invoice":
+      return [text("title", false), amount, text("description")];
+    case "access.invite":
+      return [line("channel"), number("days", 1, 3650), text("text")];
+    case "access.revoke":
+      return [line("channel")];
+    case "invite.link":
+      return [text("text"), text("share"), text("button")];
+    case "invite.credit":
+      return [text("notify")];
+    case "table.show": {
+      const key = str(p.table);
+      return [
+        {
+          key: "table",
+          kind: "select",
+          value: key,
+          options: Object.keys(spec.tables),
+          of: "table",
+        },
+        {
+          key: "columns",
+          kind: "columns",
+          value: Array.isArray(p.columns) ? (p.columns as string[]) : [],
+          table: key,
+        },
+        ...(filledByBot(spec).has(key) ? [bool("mine")] : []),
+        number("limit", 1, 30, 15),
+        text("text"),
+        text("empty"),
+      ];
+    }
+    case "ticket.issue":
+      return [line("event"), line("holder"), text("text")];
+    case "seats.pick":
+      return [
+        table("seats", str(p.label, "seat")),
+        number("max", 1, 20, 4),
+        number("holdMinutes", 5, 1440, 60),
+        text("text"),
+      ];
+    case "seats.release":
+      return [text("text")];
+    default:
+      return [];
+  }
+}
+
+export type SettingValue = string | number | boolean | number[] | string[] | LocalText | null;
+
+/** Пустой текст на всех языках — владелец его убрал: блок скажет обычное. */
+const emptyText = (v: LocalText) => Object.values(v).every((x) => !x?.trim());
+
+const HTTPS = /^https:\/\/\S+$/;
+
+export function setSetting(
+  spec: BotSpec,
+  id: string,
+  key: string,
+  value: SettingValue,
+): BotSpec | null {
+  const step = spec.steps[id];
+  const setting = stepSettings(spec, id).find((s) => s.key === key);
+  if (!step || !setting) return null;
+  if (setting.kind === "select" && !setting.options.includes(String(value ?? ""))) return null;
+  if (setting.kind === "number" && value !== null) {
+    if (typeof value !== "number" || !Number.isInteger(value)) return null;
+    if (value < setting.min || value > setting.max) return null;
+  }
+  if (step.type === "block") return setParam(spec, id, step, setting, value);
+  switch (key) {
+    case "photo": {
+      if (step.type !== "message") return null;
+      const { media: _, ...bare } = step;
+      const url = str(value).trim();
+      if (!url) return put(spec, id, bare);
+      return HTTPS.test(url) && URL.canParse(url)
+        ? put(spec, id, { ...bare, media: { kind: "photo", url } })
+        : null;
+    }
+    case "rowSize":
+      return put(spec, id, { ...step, columns: value ?? 1 } as Step);
+    case "input": {
+      if (step.type !== "ask") return null;
+      const { own: _, ...bare } = step;
+      return put(spec, id, { ...bare, input: value } as Step);
+    }
+    case "own":
+      return put(spec, id, { ...step, own: value === true } as Step);
+    case "correct": {
+      if (step.type !== "poll") return null;
+      const { correct: _, explanation: __, ...bare } = step;
+      return put(spec, id, value === "" ? bare : { ...step, correct: Number(value) });
+    }
+    case "explanation": {
+      if (step.type !== "poll") return null;
+      const { explanation: _, ...bare } = step;
+      return put(spec, id, emptyText(local(value)) ? bare : { ...step, explanation: local(value) });
+    }
+    case "from": {
+      if (step.type !== "pick") return null;
+      const fields = Object.entries(spec.tables[String(value)]!.fields);
+      const label = (fields.find(([, f]) => f.type === "text") ?? fields[0])?.[0];
+      return label ? put(spec, id, { ...step, from: String(value), label }) : null;
+    }
+    case "label":
+      return put(spec, id, { ...step, label: value } as Step);
+    case "saveTo": {
+      if (step.type !== "save") return null;
+      // Столбцы другой таблицы другие: одноимённые остаются, остальное владелец заполнит.
+      const fields = spec.tables[String(value)]!.fields;
+      const values = Object.fromEntries(
+        Object.entries(step.values).filter(([k]) => Object.hasOwn(fields, k)),
+      );
+      return put(spec, id, { ...step, table: String(value), values });
+    }
+    case "notePhoto": {
+      if (step.type !== "notify_owner") return null;
+      const { photo: _, ...bare } = step;
+      return put(spec, id, value ? { ...bare, photo: String(value) } : bare);
+    }
+  }
+  if (key.startsWith("value.") && step.type === "save") {
+    const { [key.slice(6)]: _, ...values } = step.values;
+    const line = str(value);
+    return put(spec, id, {
+      ...step,
+      values: line ? { ...step.values, [key.slice(6)]: line } : values,
+    });
+  }
+  return null;
+}
+
+function setParam(
+  spec: BotSpec,
+  id: string,
+  step: Extract<Step, { type: "block" }>,
+  setting: Setting,
+  value: SettingValue,
+): BotSpec | null {
+  const { key } = setting;
+  const { [key]: _, ...rest } = step.params ?? {};
+  const wrote = (v: unknown, more: Params = {}) =>
+    put(spec, id, {
+      ...step,
+      params: { ...rest, ...more, ...(v === undefined ? {} : { [key]: v }) },
+    });
+  switch (setting.kind) {
+    case "text": {
+      const v = local(value);
+      return setting.usual && emptyText(v) ? wrote(undefined) : wrote(v);
+    }
+    case "line": {
+      const out = wrote(str(value) || undefined);
+      const end = key === "channel" ? step.params?.onExpire : undefined;
+      const close = typeof end === "string" ? spec.steps[end] : undefined;
+      // Закрывать в конце срока надо тот же канал, куда пустили.
+      return typeof end === "string" && close?.type === "block" && close.block === "access.revoke"
+        ? put(out, end, { ...close, params: { ...close.params, channel: str(value) } })
+        : out;
+    }
+    case "amount": {
+      if (typeof value === "number") return value > 0 ? wrote(value) : null;
+      return setting.vars.some((v) => `{${v.ref}}` === value) ? wrote(value) : null;
+    }
+    case "bool":
+      return wrote(value === true ? true : undefined);
+    case "days": {
+      const days = Array.isArray(value) ? [...new Set(value as number[])].sort() : [];
+      return days.length ? wrote(days) : null;
+    }
+    case "time": {
+      const next = { open: str(rest.open, "10:00"), close: str(rest.close, "19:00"), [key]: value };
+      const at = (v: unknown) => {
+        const [h, m] = String(v).split(":").map(Number);
+        return h! * 60 + m!;
+      };
+      return at(next.close) > at(next.open) ? wrote(value) : null;
+    }
+    case "columns": {
+      const fields = spec.tables[setting.table]?.fields ?? {};
+      const cols = Array.isArray(value) ? (value as string[]).filter((c) => fields[c]) : [];
+      if (!cols.length || cols.length > 4) return null;
+      return wrote(cols, { headers: cols.map((c) => fields[c]!.label) });
+    }
+    case "number":
+      if (key === "days" && step.block === "access.invite")
+        return setAccessDays(spec, id, step, value as number | null);
+      return wrote(value ?? undefined);
+    case "select": {
+      if (step.block === "table.show" && key === "table") {
+        const { where: _w, sort: _s, desc: _d, mine: _m, ...plain } = rest;
+        const fields = spec.tables[String(value)]!.fields;
+        const columns = Object.keys(fields).slice(0, 3);
+        return put(spec, id, {
+          ...step,
+          params: {
+            ...plain,
+            table: value,
+            columns,
+            headers: columns.map((c) => fields[c]!.label),
+          },
+        });
+      }
+      return wrote(value);
+    }
+    default:
+      return null;
+  }
+}
+
+/** Срок доступа: без него доступ навсегда, а с ним нужен шаг, который его закроет. */
+function setAccessDays(
+  spec: BotSpec,
+  id: string,
+  step: Extract<Step, { type: "block" }>,
+  days: number | null,
+): BotSpec {
+  const { days: _, ...params } = step.params ?? {};
+  if (days === null) {
+    const { onExpire: old, ...bare } = params;
+    const out = put(spec, id, { ...step, params: bare });
+    return typeof old === "string" ? prune(out, old) : out;
+  }
+  if (typeof params.onExpire === "string")
+    return put(spec, id, { ...step, params: { ...params, days } });
+  const bye = freeId(spec.steps, "step");
+  let out = put(spec, bye, { type: "end", text: starter(spec, "accessEnded") });
+  // Продлил до срока: закрывать нечего, разговор заканчивается молча.
+  let quiet = Object.entries(out.steps).find(([, s]) => s.type === "end" && !s.text)?.[0];
+  if (!quiet) {
+    quiet = freeId(out.steps, "step");
+    out = put(out, quiet, { type: "end" });
+  }
+  const revoke = freeId(out.steps, "step");
+  out = put(out, revoke, {
+    type: "block",
+    block: "access.revoke",
+    params: { channel: params.channel },
+    next: bye,
+    onFail: quiet,
+  });
+  return put(out, id, { ...step, params: { ...params, days, onExpire: revoke } });
+}
+
+/** Убирает цепочку, в которую больше никто не ведёт. */
+function prune(spec: BotSpec, from: string): BotSpec {
+  const used = (s: BotSpec, id: string) =>
+    s.start === id ||
+    s.payments?.onPaid === id ||
+    Object.values(s.commands ?? {}).includes(id) ||
+    Object.values(s.steps).some((x) => stepLinks(x).some((l) => l.to === id));
+  let out = spec;
+  const queue = [from];
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    const step = out.steps[id];
+    if (!step || used(out, id)) continue;
+    queue.push(...stepLinks(step).flatMap((l) => (l.to ? [l.to] : [])));
+    const { [id]: _, ...steps } = out.steps;
+    out = { ...out, steps };
+  }
+  return out;
+}
+
+/* ─── Варианты ответа ─────────────────────────────────────────────────────────────────── */
+
+/** Кнопок под вопросом и строк в опросе Telegram принимает не больше 12. */
+export const MAX_CHOICES = 12;
+
+const choicesOf = (step: Step | undefined) =>
+  step?.type === "ask" && step.input === "choice"
+    ? (step.choices ?? [])
+    : step?.type === "poll"
+      ? step.options
+      : null;
+
+const withChoices = (step: Step, list: Array<{ value: string; text: LocalText }>): Step =>
+  step.type === "poll" ? { ...step, options: list } : ({ ...step, choices: list } as Step);
+
+export function addChoice(spec: BotSpec, id: string): BotSpec | null {
+  const list = choicesOf(spec.steps[id]);
+  if (!list || list.length >= MAX_CHOICES) return null;
+  const taken = Object.fromEntries(list.map((c) => [c.value, true]));
+  const text = starter(spec, "option");
+  return put(
+    spec,
+    id,
+    withChoices(spec.steps[id]!, [...list, { value: freeId(taken, "option"), text }]),
+  );
+}
+
+/** null — вариантов и так два: выбирать стало бы не из чего. */
+export function removeChoice(spec: BotSpec, id: string, index: number): BotSpec | null {
+  const step = spec.steps[id];
+  const list = choicesOf(step);
+  if (!step || !list?.[index] || list.length <= 2) return null;
+  const next = withChoices(
+    step,
+    list.filter((_, i) => i !== index),
+  );
+  if (next.type === "poll" && next.correct !== undefined) {
+    const { correct, explanation, ...bare } = next;
+    // Убрали правильный ответ: викторина снова просто опрос.
+    if (correct === index) return put(spec, id, bare);
+    return put(spec, id, {
+      ...bare,
+      correct: correct > index ? correct - 1 : correct,
+      ...(explanation ? { explanation } : {}),
+    });
+  }
+  return put(spec, id, next);
+}
+
+/* ─── Развилка ────────────────────────────────────────────────────────────────────────── */
+
+export interface ConditionChoice {
+  /** Имя переменной условия. */
+  name: string;
+  info: VarInfo;
+  /** Варианты ответа, если их список известен. */
+  options: Array<{ value: string; text: LocalText }> | null;
+}
+
+/** О чём может спросить развилка: ответы клиента до неё. Поля строк и блоков условию не видны. */
+export function conditionVars(spec: BotSpec, id: string): ConditionChoice[] {
+  const step = spec.steps[id];
+  const seen = new Set<string>();
+  const out: ConditionChoice[] = [];
+  for (const info of varsBefore(spec, id)) {
+    const name = info.ref.split(".")[0]!;
+    if (name === "user" || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, info, options: info.from ? choicesOf(spec.steps[info.from]) : null });
+  }
+  // Условие, которое уже стоит, показываем, даже если до него пока не дойти.
+  if (step?.type === "branch" && !seen.has(step.if.var) && step.if.var !== "user")
+    out.unshift({
+      name: step.if.var,
+      info: { ref: step.if.var, kind: "text", from: null, label: null, key: null },
+      options: null,
+    });
+  return out;
+}
+
+export type ConditionOp = "eq" | "ne" | "gte" | "lte" | "set" | "unset";
+
+/** Какие сравнения имеют смысл для такого ответа. */
+export function conditionOps(v: ConditionChoice): ConditionOp[] {
+  if (v.info.ref.includes(".")) return ["set", "unset"];
+  if (v.options) return ["eq", "ne"];
+  if (v.info.kind === "number") return ["gte", "lte", "eq"];
+  return v.info.kind === "photo" ? ["set", "unset"] : ["eq", "ne", "set", "unset"];
+}
+
+export function setCondition(
+  spec: BotSpec,
+  id: string,
+  next: { var?: string; op?: ConditionOp; value?: string },
+): BotSpec | null {
+  const step = spec.steps[id];
+  if (step?.type !== "branch") return null;
+  const name = next.var ?? step.if.var;
+  const about = conditionVars(spec, id).find((v) => v.name === name);
+  if (!about) return null;
+  const ops = conditionOps(about);
+  const now = next.op ?? (step.if.op as ConditionOp);
+  const op = ops.includes(now) ? now : ops[0]!;
+  if (op === "set" || op === "unset") return put(spec, id, { ...step, if: { var: name, op } });
+  const same = next.var === undefined || next.var === step.if.var;
+  const raw = next.value ?? (same && step.if.value !== undefined ? String(step.if.value) : "");
+  if (about.options) {
+    const value = about.options.some((o) => o.value === raw) ? raw : about.options[0]!.value;
+    return put(spec, id, { ...step, if: { var: name, op, value } });
+  }
+  if (about.info.kind !== "number")
+    return put(spec, id, { ...step, if: { var: name, op, value: raw } });
+  const n = raw.trim() === "" ? 1 : Number(raw.replace(",", "."));
+  return Number.isFinite(n) ? put(spec, id, { ...step, if: { var: name, op, value: n } }) : null;
+}
+
+/* ─── Время ───────────────────────────────────────────────────────────────────────────── */
+
+export const UNITS = { minutes: 1, hours: 60, days: 1440 } as const;
+export type Unit = keyof typeof UNITS;
+
+export interface When {
+  /** now — от этой минуты; booking — от времени записи. */
+  base: "now" | "booking";
+  amount: number;
+  unit: Unit;
+  before: boolean;
+}
+
+const bookingRef = (spec: BotSpec, id: string) =>
+  varsBefore(spec, id)
+    .find((v) => v.key === "booking.date")
+    ?.ref.split(".")[0];
+
+export const canUseBooking = (spec: BotSpec, id: string): boolean =>
+  bookingRef(spec, id) !== undefined;
+
+export function readWhen(step: Step | undefined): When | null {
+  if (step?.type !== "schedule") return null;
+  const min = Math.abs(step.offsetMinutes);
+  const unit: Unit = min && min % 1440 === 0 ? "days" : min && min % 60 === 0 ? "hours" : "minutes";
+  return {
+    base: step.at === "now" ? "now" : "booking",
+    amount: min / UNITS[unit],
+    unit,
+    before: step.offsetMinutes < 0,
+  };
+}
+
+/** Дальше года отложить нельзя: за это время бота перепишут не раз. */
+const YEAR = 366 * 1440;
+
+export function setWhen(spec: BotSpec, id: string, change: Partial<When>): BotSpec | null {
+  const step = spec.steps[id];
+  const now = readWhen(step);
+  if (step?.type !== "schedule" || !now) return null;
+  const next = { ...now, ...change };
+  if (!Number.isInteger(next.amount) || next.amount < 0) return null;
+  const ref = bookingRef(spec, id);
+  if (next.base === "booking" && !ref && step.at === "now") return null;
+  // «До этой минуты» не бывает: от «сейчас» можно только вперёд.
+  const before = next.base === "booking" && next.before;
+  const min = next.amount * UNITS[next.unit];
+  if (min > YEAR || (next.base === "now" && min < 1)) return null;
+  return put(spec, id, {
+    ...step,
+    at: next.base === "now" ? "now" : ref ? `{${ref}.starts_at}` : step.at,
+    offsetMinutes: before ? -min : min,
+  });
+}
+
+/* ─── Кнопка-ссылка и команда меню ────────────────────────────────────────────────────── */
+
+export function addUrlButton(
+  spec: BotSpec,
+  id: string,
+  text: LocalText,
+  url: string,
+): BotSpec | null {
+  const step = spec.steps[id];
+  if (step?.type !== "message" || (step.buttons?.length ?? 0) >= 12) return null;
+  const at = url.trim();
+  if (!HTTPS.test(at) || !URL.canParse(at)) return null;
+  const buttons = [...(step.buttons ?? []), { text, url: at }];
+  // Кнопка-ссылка разговор не продолжает: без другого выхода ведём дальше сами.
+  if (step.next || buttons.some((b) => "go" in b && b.go))
+    return put(spec, id, { ...step, buttons });
+  const to = home(spec, id);
+  return put(to.spec, id, { ...step, buttons, next: to.id });
+}
+
+export const stepCommand = (spec: BotSpec, id: string): string =>
+  Object.entries(spec.commands ?? {}).find(([c, to]) => to === id && c !== "start")?.[0] ?? "";
+
+/** Команды, которые бот понимает сам. */
+const OWN_COMMANDS = ["start", "scan"];
+
+export function setCommand(spec: BotSpec, id: string, raw: string): BotSpec | null {
+  const name = raw.trim().replace(/^\//, "").toLowerCase();
+  const rest = Object.fromEntries(
+    Object.entries(spec.commands ?? {}).filter(([c, to]) => to !== id || c === "start"),
+  );
+  if (name) {
+    if (!/^[a-z0-9_]{1,32}$/.test(name) || OWN_COMMANDS.includes(name)) return null;
+    if (Object.hasOwn(rest, name)) return null;
+    rest[name] = id;
+  }
+  const { commands: _, ...bare } = spec;
+  return Object.keys(rest).length ? { ...bare, commands: rest } : bare;
+}
+
+/* ─── Викторина ───────────────────────────────────────────────────────────────────────── */
+
+export interface Quiz {
+  questions: Array<{ text: LocalText; options: Array<{ text: LocalText; score?: number }> }>;
+  results: Array<{ min: number; key: string; text?: LocalText }>;
+}
+
+export function readQuiz(step: Step | undefined): Quiz | null {
+  if (step?.type !== "block" || step.block !== "quiz.run") return null;
+  const p = step.params as Partial<Quiz> | undefined;
+  return { questions: p?.questions ?? [], results: p?.results ?? [] };
+}
+
+export function setQuiz(spec: BotSpec, id: string, quiz: Quiz): BotSpec | null {
+  const step = spec.steps[id];
+  if (!readQuiz(step) || step?.type !== "block") return null;
+  if (!quiz.questions.length || quiz.questions.length > 50) return null;
+  if (quiz.questions.some((q) => q.options.length < 2 || q.options.length > MAX_CHOICES))
+    return null;
+  if (!quiz.results.length) return null;
+  // Итог ищут сверху вниз по баллам, а самый низкий обязан подойти всем.
+  const results = [...quiz.results].sort((a, b) => a.min - b.min);
+  return put(spec, id, { ...step, params: { ...step.params, questions: quiz.questions, results } });
+}
+
+export const newQuestion = (spec: BotSpec): Quiz["questions"][number] => ({
+  text: starter(spec, "question"),
+  options: [
+    { text: starter(spec, "optionA"), score: 0 },
+    { text: starter(spec, "optionB"), score: 1 },
+  ],
+});
+
+/* ─── Таблицы ─────────────────────────────────────────────────────────────────────────── */
+
+export type ColumnType = Exclude<FieldType, "ref">;
+
+/** Своя таблица с нуля: первая строка пустая, её владелец заполнит. */
+export function addTable(
+  spec: BotSpec,
+  label: string,
+  columns: Array<{ label: string; type: ColumnType }>,
+): { spec: BotSpec; key: string } | null {
+  const cols = columns.filter((c) => c.label.trim());
+  if (!label.trim() || !cols.length || Object.keys(spec.tables).length >= 30) return null;
+  const key = freeId(spec.tables, "table");
+  const fields = Object.fromEntries(
+    cols.map((c, i) => [`col_${i + 1}`, { type: c.type, label: everyLang(spec, c.label.trim()) }]),
+  );
+  const row = Object.fromEntries(Object.keys(fields).map((f) => [f, null]));
+  return {
+    key,
+    spec: {
+      ...spec,
+      tables: {
+        ...spec.tables,
+        [key]: { label: everyLang(spec, label.trim()), fields, rows: [row] },
+      },
+    },
+  };
+}
+
+/** Шаги, которым нужна таблица: пока они есть, убрать её нельзя. */
+export function tableUsers(spec: BotSpec, key: string): string[] {
+  const usual: Record<string, string> = {
+    "shop.cart": "products",
+    "seats.pick": "seats",
+    "booking.slots": "bookings",
+    "ticket.issue": "tickets",
+    "invite.link": "invites",
+    "invite.credit": "invites",
+  };
+  return Object.entries(spec.steps).flatMap(([id, s]) => {
+    const uses =
+      s.type === "pick"
+        ? s.from === key
+        : s.type === "save"
+          ? s.table === key
+          : s.type === "block"
+            ? str(s.params?.table, usual[s.block]) === key ||
+              (s.block === "shop.cart" && str(s.params?.ordersTable, "orders") === key)
+            : false;
+    return uses ? [id] : [];
+  });
+}
+
+export function removeTable(spec: BotSpec, key: string): BotSpec | null {
+  if (!spec.tables[key] || tableUsers(spec, key).length || spec.payments?.table === key)
+    return null;
+  if (Object.values(spec.tables).some((t) => Object.values(t.fields).some((f) => f.ref === key)))
+    return null;
+  const { [key]: _, ...tables } = spec.tables;
+  return { ...spec, tables };
+}
+
+export function renameTable(spec: BotSpec, key: string, lang: Lang, value: string): BotSpec | null {
+  const t = spec.tables[key];
+  if (!t || !value.trim()) return null;
+  const label = { ...t.label, [lang]: value.trim() };
+  return { ...spec, tables: { ...spec.tables, [key]: { ...t, label } } };
+}
+
+export function renameColumn(
+  spec: BotSpec,
+  key: string,
+  field: string,
+  lang: Lang,
+  value: string,
+): BotSpec | null {
+  const t = spec.tables[key];
+  const f = t?.fields[field];
+  if (!t || !f || !value.trim()) return null;
+  const fields = { ...t.fields, [field]: { ...f, label: { ...f.label, [lang]: value.trim() } } };
+  return { ...spec, tables: { ...spec.tables, [key]: { ...t, fields } } };
+}
+
+/** Убрать столбец таблицы владельца. null — на него ссылается шаг, или он последний. */
+export function removeColumn(spec: BotSpec, key: string, field: string): BotSpec | null {
+  const t = spec.tables[key];
+  if (!t?.fields[field] || filledByBot(spec).has(key) || Object.keys(t.fields).length < 2)
+    return null;
+  for (const id of tableUsers(spec, key)) {
+    const s = spec.steps[id]!;
+    if (s.type === "pick") {
+      const ref = `{${s.saveAs}.${field}}`;
+      const service = Object.values(spec.steps).some(
+        (x) =>
+          x.type === "block" && x.params?.service === s.saveAs && x.params.durationField === field,
+      );
+      if (s.label === field || service || JSON.stringify(spec.steps).includes(ref)) return null;
+    }
+    if (s.type !== "block") continue;
+    // Готовые блоки знают свои столбцы по имени.
+    if (s.block === "shop.cart" && ["name", "price", "description", "photo"].includes(field))
+      return null;
+    if (s.block === "seats.pick") {
+      const named = [str(s.params?.label, "seat"), s.params?.price, s.params?.group];
+      if (named.includes(field)) return null;
+    }
+    if (s.block === "table.show" && JSON.stringify(s.params).includes(`"${field}"`)) return null;
+  }
+  const { [field]: _, ...fields } = t.fields;
+  const rows = t.rows?.map(({ [field]: _r, ...r }) => r);
+  return {
+    ...spec,
+    tables: { ...spec.tables, [key]: { ...t, fields, ...(rows ? { rows } : {}) } },
+  };
+}
+
+/* ─── Сам бот ─────────────────────────────────────────────────────────────────────────── */
+
+export function renameBot(spec: BotSpec, name: string): BotSpec | null {
+  const v = name.trim();
+  return v && v.length <= 64 ? { ...spec, bot: { ...spec.bot, name: v } } : null;
+}
+
+/** Любой текст описания: объект, где все ключи — языки, а значения — строки. */
+function mapTexts(v: unknown, langs: Set<string>, fn: (t: LocalText) => LocalText): unknown {
+  if (Array.isArray(v)) return v.map((x) => mapTexts(x, langs, fn));
+  if (typeof v !== "object" || v === null) return v;
+  const entries = Object.entries(v);
+  if (entries.length && entries.every(([k, x]) => langs.has(k) && typeof x === "string"))
+    return fn(v as LocalText);
+  return Object.fromEntries(entries.map(([k, x]) => [k, mapTexts(x, langs, fn)]));
+}
+
+/**
+ * Языки бота. Новому языку тексты достаются с основного: бот работает сразу, а перевод владелец
+ * вписывает потом. Убранный язык уходит из всех текстов.
+ */
+export function setLanguages(spec: BotSpec, languages: Lang[], main?: Lang): BotSpec | null {
+  const defaultLanguage = main ?? spec.bot.defaultLanguage;
+  if (!languages.length || !languages.includes(defaultLanguage)) return null;
+  const known = new Set<string>(["ru", "kk", "uz", "en", "ky"]);
+  const old = spec.bot.defaultLanguage;
+  const fix = (t: LocalText): LocalText => {
+    const spare = t[old] ?? Object.values(t)[0] ?? "";
+    return Object.fromEntries(languages.map((l) => [l, t[l] ?? spare]));
+  };
+  return {
+    ...spec,
+    bot: { ...spec.bot, languages, defaultLanguage },
+    steps: mapTexts(spec.steps, known, fix) as BotSpec["steps"],
+    tables: Object.fromEntries(
+      Object.entries(spec.tables).map(([k, t]) => [
+        k,
+        {
+          ...t,
+          label: fix(t.label),
+          fields: Object.fromEntries(
+            Object.entries(t.fields).map(([f, x]) => [f, { ...x, label: fix(x.label) }]),
+          ),
+        },
+      ]),
+    ),
+  };
+}
+
+/** Выход шага ведёт в другой шаг; у оплаты заодно обновляется общее «после оплаты». */
+export const linkTo = (
+  spec: BotSpec,
+  id: string,
+  slot: string,
+  to: string | null,
+): BotSpec | null => {
+  const step = spec.steps[id];
+  return step ? tidyPayments(put(spec, id, setLink(step, slot, to))) : null;
+};

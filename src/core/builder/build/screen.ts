@@ -1,5 +1,5 @@
 import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
-import { filledByBot, freeId, retarget } from "./edit";
+import { filledByBot, freeId, retarget, usedVars, withoutButtons } from "./edit";
 
 /**
  * Правки, которые экран конструктора делает руками: тексты, кнопки, строки и столбцы таблиц.
@@ -72,9 +72,7 @@ export function removeButton(spec: BotSpec, id: string, index: number): BotSpec 
   const step = spec.steps[id];
   if (step?.type !== "message" || !step.buttons?.[index]) return null;
   const buttons = step.buttons.filter((_, i) => i !== index);
-  const { buttons: _, ...bare } = step;
-  // Без кнопок и без продолжения клиент упёрся бы в тупик: ведём его в начало.
-  if (!buttons.length) return put(spec, id, bare.next ? bare : { ...bare, next: spec.start });
+  if (!buttons.length) return withoutButtons(spec, id);
   return put(spec, id, { ...step, buttons });
 }
 
@@ -137,13 +135,6 @@ export function removeRow(spec: BotSpec, key: string, row: number): BotSpec | nu
     table.rows.filter((_, i) => i !== row),
   );
 }
-
-const usedVars = (spec: BotSpec): Record<string, true> =>
-  Object.fromEntries(
-    Object.values(spec.steps).flatMap((s) =>
-      "saveAs" in s && s.saveAs ? [[s.saveAs, true as const]] : [],
-    ),
-  );
 
 /**
  * Новый столбец. В таблицу владельца — пустой у каждой строки. В таблицу, которую пишет бот,

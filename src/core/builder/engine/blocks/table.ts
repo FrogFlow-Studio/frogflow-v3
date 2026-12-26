@@ -1,5 +1,4 @@
 import type { Lang } from "@/core/builder/spec";
-import { render } from "../template";
 import type { Block, BlockContext, Row, Value } from "../types";
 
 /**
@@ -89,7 +88,7 @@ export const tableShow: Block = {
     let rows = await allRows(ctx, table);
     if (p.where && typeof p.where === "object") {
       const where = Object.entries(p.where as Record<string, unknown>).map(
-        ([k, v]) => [k, render(String(v ?? ""), ctx.conv.vars)] as const,
+        ([k, v]) => [k, ctx.stored(String(v ?? ""))] as const,
       );
       rows = rows.filter((r) => where.every(([k, v]) => String(r[k] ?? "") === v));
     }

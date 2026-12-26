@@ -67,7 +67,7 @@ describe("схема мест «Своего бота»", () => {
         lang: "ru",
         waiting: "pick",
         mode: "bot",
-        vars: { _hold: JSON.stringify({ ns: "суббота", seats: ["А2"] }) },
+        vars: { _hold: JSON.stringify([{ ns: "суббота", seats: ["А2"], state: "pick" }]) },
         rev: 1,
       },
       expectedRev: null,

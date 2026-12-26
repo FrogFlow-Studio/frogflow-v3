@@ -5,8 +5,11 @@ import { OWNER } from "./owner-texts";
 import { parseDate, parseNumber, parsePhone } from "./input";
 import { render } from "./template";
 import { builtinBlocks } from "./blocks/index";
+import { BOOKED, cancelBooking } from "./blocks/booking";
 import { INVITED_BY } from "./blocks/invite";
 import { INVOICES, transferButton } from "./blocks/pay";
+import { seatsBack, seatsReported } from "./blocks/seats";
+import { jobsOf, noteJobs, overlay, savedVar, takeLater } from "./snapshot";
 import type {
   Block,
   BotStore,
@@ -21,6 +24,7 @@ import type {
   Outbox,
   Row,
   Value,
+  Vars,
 } from "./types";
 
 export { INVOICES };
@@ -29,10 +33,22 @@ export { INVOICES };
 const PICK_PAGE = 20;
 
 /**
- * Что переживает /start: сроки доступа, выданные ссылки и перевод, который ждёт продавца.
- * Без этого клиент, начавший заново, терял бы оплаченное.
+ * Что переживает /start: сроки доступа, выданные ссылки и билеты, брони мест, отложенные
+ * задачи и перевод, который ждёт продавца. Без этого клиент, начавший заново, терял бы
+ * оплаченное, а его неоплаченная бронь держала бы места вечно.
  */
-const KEEP_ON_START = ["user", "_acc", "_granted", "_transfer", "_kb", INVITED_BY];
+const KEEP_ON_START = [
+  "user",
+  "_acc",
+  "_granted",
+  "_tickets",
+  "_hold",
+  "_later",
+  "_transfer",
+  "_kb",
+  BOOKED,
+  INVITED_BY,
+];
 
 /** Сколько шагов подряд можно пройти за одно событие: защита от зацикливания. */
 export const MAX_STEPS_PER_EVENT = 50;
@@ -61,6 +77,8 @@ export type HandleResult =
       sent: number;
       failed: number;
       transfer?: "paid" | "already" | "asked" | "unknown";
+      /** Отменила ли запись кнопка продавца. */
+      cancelled?: boolean;
     }
   /** Разговор успел измениться параллельно (повтор события, двойное нажатие): ничего не отправлено. */
   | { status: "conflict" };
@@ -97,10 +115,41 @@ export function createEngine(opts: EngineOptions) {
   for (const step of Object.values(spec.steps))
     if (step.type === "message") step.buttons?.forEach((b) => b.go && buttonTargets.add(b.go));
 
+  // Ответ кнопкой хранится кодом: его сравнивают развилки. Люди видят вариант словами.
+  const options = new Map<string, Array<{ value: string; text: LocalText }>>();
+  for (const step of Object.values(spec.steps)) {
+    const list = step.type === "poll" ? step.options : step.type === "ask" ? step.choices : null;
+    if (list && "saveAs" in step)
+      options.set(step.saveAs, [...(options.get(step.saveAs) ?? []), ...list]);
+  }
+  function worded(vars: Vars, lang: Lang): Vars {
+    const out = { ...vars };
+    for (const [name, list] of options) {
+      const found = list.find((o) => o.value === vars[name]);
+      if (found) out[name] = translate(found.text, lang);
+    }
+    return out;
+  }
+  /** Записка продавцу: на его языке, если бот на нём говорит. */
+  const noteLang =
+    opts.ownerLang && spec.bot.languages.includes(opts.ownerLang)
+      ? opts.ownerLang
+      : spec.bot.defaultLanguage;
+
   function pickLang(code?: string): Lang {
     const short = code?.slice(0, 2) as Lang | undefined;
     return short && spec.bot.languages.includes(short) ? short : spec.bot.defaultLanguage;
   }
+
+  /** Таблицы, в которые пишет готовый блок. */
+  const tablesOf = (block: string, param: string, usual: string): Set<string> =>
+    new Set(
+      Object.values(spec.steps).flatMap((s) => {
+        if (s.type !== "block" || s.block !== block) return [];
+        const own = s.params?.[param];
+        return [typeof own === "string" ? own : usual];
+      }),
+    );
 
   function translate(text: LocalText, lang: Lang): string {
     return text[lang] ?? text[spec.bot.defaultLanguage] ?? Object.values(text)[0] ?? "";
@@ -151,12 +200,26 @@ export function createEngine(opts: EngineOptions) {
       invites: [],
       invoices: [],
       kicks: [],
+      free: [],
     };
-    const t = (text: LocalText) => render(translate(text, conv.lang), conv.vars);
-    const tell = (text: string, about: OwnerNote["about"]) => fx.ownerNotes.push({ text, about });
+    const t = (text: LocalText) => render(translate(text, conv.lang), worded(conv.vars, conv.lang));
+    /** Значение для таблицы: одно и то же, на каком бы языке ни говорил клиент. */
+    const stored = (tpl: string) => render(tpl, worded(conv.vars, spec.bot.defaultLanguage));
+    let noted = 0;
+    /** Новым задачам — переменные, какими они были в момент постановки. */
+    const note = () => {
+      noteJobs(conv, fx.jobs.slice(noted), now());
+      noted = fx.jobs.length;
+    };
+    /** О разговоре с человеком продавцу нужна и кнопка, которая вернёт клиента боту. */
+    const toBot = () => ({ buttons: [{ text: owner.toBot, data: `own:bot:${conv.chatId}` }] });
+    const tell = (text: string, about: OwnerNote["about"]) =>
+      fx.ownerNotes.push({ text, about, ...(about === "chat" ? toBot() : {}) });
+    const backToBot = (): OutButton => ({ text: t(SYSTEM.backToBot), data: "home" });
     const user = conv.vars.user;
     const name = user && typeof user === "object" ? user.name : null;
     const who = name ? `${name} (${conv.chatId})` : conv.chatId;
+    let cancelled: boolean | undefined;
     let transfer: "paid" | "already" | "asked" | "unknown" | undefined;
     const say = (text: string, buttons?: OutButton[]) =>
       fx.messages.push({ chatId: conv.chatId, text, ...(buttons?.length ? { buttons } : {}) });
@@ -170,7 +233,24 @@ export function createEngine(opts: EngineOptions) {
         if (!step) throw new EngineError(`Нет шага «${id}»`);
         conv.waiting = null;
         id = await runStep(id, step);
+        note();
       }
+    }
+
+    /**
+     * Цепочка со стороны: пришла оплата или подошло время. Идёт с теми данными, с которыми её
+     * поставили, и не ломает разговор, который клиент ведёт сейчас.
+     */
+    async function runApart(from: string, saved: unknown): Promise<void> {
+      const before = conv.waiting;
+      const back = overlay(conv, saved);
+      await advance(from);
+      const stopped = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      // Вопрос цепочки важнее: клиент ответит на него с данными этого заказа.
+      if (stopped && stopped.type !== "message") return;
+      if (before === null) return;
+      conv.waiting = before;
+      back();
     }
 
     /** Выполняет шаг. Возвращает следующий шаг или undefined, если надо остановиться. */
@@ -238,8 +318,7 @@ export function createEngine(opts: EngineOptions) {
           return evalCondition(step.if, conv) ? step.then : step.else;
         case "save": {
           const row: Row = {};
-          for (const [field, tpl] of Object.entries(step.values))
-            row[field] = render(tpl, conv.vars);
+          for (const [field, tpl] of Object.entries(step.values)) row[field] = stored(tpl);
           fx.rows.push({ table: step.table, row });
           return step.next;
         }
@@ -247,13 +326,13 @@ export function createEngine(opts: EngineOptions) {
           const photo = step.photo ? conv.vars[step.photo] : undefined;
           const file = photo && typeof photo === "object" ? photo.file_id : null;
           fx.ownerNotes.push({
-            text: t(step.text),
+            text: render(translate(step.text, noteLang), worded(conv.vars, noteLang)),
             ...(typeof file === "string" ? { media: { kind: "photo" as const, url: file } } : {}),
           });
           return step.next;
         }
         case "handoff":
-          say(t(step.text));
+          say(t(step.text), [backToBot()]);
           conv.mode = "operator";
           tell(owner.handoff(who), "chat");
           return undefined;
@@ -263,7 +342,9 @@ export function createEngine(opts: EngineOptions) {
           const base = step.at === "now" ? now().getTime() : Date.parse(render(step.at, conv.vars));
           if (Number.isNaN(base))
             throw new EngineError(`Шаг «${id}»: не удалось понять время «${step.at}»`);
-          const key = `${conv.chatId}:${render(step.key ?? id, conv.vars)}`;
+          // Без своего ключа у каждой даты своё напоминание: вторая запись не снимает первое.
+          const own = step.at === "now" ? id : `${id}:${base / 60_000}`;
+          const key = `${conv.chatId}:${step.key ? render(step.key, conv.vars) : own}`;
           const at = new Date(base + step.offsetMinutes * 60_000).toISOString();
           // Время уже прошло: напоминание за сутки до записи на сегодня не шлём.
           if (Date.parse(at) > now().getTime())
@@ -271,7 +352,8 @@ export function createEngine(opts: EngineOptions) {
           return step.next;
         }
         case "unschedule":
-          fx.jobs.push({ op: "cancel", key: `${conv.chatId}:${render(step.key, conv.vars)}` });
+          for (const key of jobsOf(conv, `${conv.chatId}:${render(step.key, conv.vars)}`))
+            fx.jobs.push({ op: "cancel", key });
           return step.next;
         case "end":
           if (step.text) say(t(step.text));
@@ -313,6 +395,7 @@ export function createEngine(opts: EngineOptions) {
           owner,
           params: step.params ?? {},
           t: (x) => t(x),
+          stored,
           now: now(),
           callback: (payload) => `b:${id}:${payload}`,
           appBase: opts.appBase ?? null,
@@ -320,6 +403,7 @@ export function createEngine(opts: EngineOptions) {
         },
         input,
       );
+      note();
       if (outcome === "wait") {
         conv.waiting = id;
         return undefined;
@@ -453,6 +537,9 @@ export function createEngine(opts: EngineOptions) {
       });
       if (again) return;
       fx.updates.push({ table: INVOICES, id, set: { status: "reported" } });
+      // Дальше ждём продавца, а не клиента: бронь мест по сроку не снимаем.
+      await seatsReported(conv, store, fx, savedVar(inv, "_picked"));
+      note();
       say(t(SYSTEM.transferReported));
       const step = conv.waiting ? spec.steps[conv.waiting] : undefined;
       if (step?.type === "block" && step.block === "pay.transfer" && conv.vars._transfer === id) {
@@ -467,11 +554,23 @@ export function createEngine(opts: EngineOptions) {
       transfer = !inv ? "unknown" : inv.status === "paid" ? "already" : "asked";
       if (inv?.status !== "reported") return;
       fx.updates.push({ table: INVOICES, id, set: { status: "missing" } });
+      const back = overlay(conv, inv.vars);
+      seatsBack(conv, fx, savedVar(inv, "_picked"), now());
+      note();
+      back();
       conv.vars._transfer = id;
       say(t(SYSTEM.transferMissing), [transferButton(t, id)]);
     }
 
+    /** Клиент снова с ботом: бот повторяет вопрос, на котором его прервали, или начинает сначала. */
+    async function resume(): Promise<void> {
+      conv.mode = "bot";
+      const at = conv.waiting;
+      await advance(at && spec.steps[at] ? at : (spec.commands?.start ?? spec.start));
+    }
+
     async function onCallback(data: string): Promise<void> {
+      if (data === "home") return resume();
       const [kind, stepId, index] = data.split(":");
       if (kind === "g" && stepId && buttonTargets.has(stepId)) return advance(stepId);
       if (kind === "k" && stepId) return reportTransfer(stepId);
@@ -515,6 +614,8 @@ export function createEngine(opts: EngineOptions) {
       // Сверка со счётом: сумма, валюта, и что этот счёт ещё не оплачен другим платежом.
       let status: "paid" | "mismatch" | "duplicate" = "paid";
       let product = ev.product ?? null;
+      let onPaid = spec.payments.onPaid;
+      let saved: unknown = null;
       if (ev.invoiceId) {
         const inv = (await store.findRows(INVOICES, ev.invoiceId))[0];
         if (
@@ -526,11 +627,19 @@ export function createEngine(opts: EngineOptions) {
           status = "mismatch";
         else {
           product = typeof inv.product === "string" ? inv.product : product;
+          saved = inv.vars;
+          // Шаг могли убрать уже после счёта: тогда общий.
+          if (typeof inv.on_paid === "string" && Object.hasOwn(spec.steps, inv.on_paid))
+            onPaid = inv.on_paid;
           const owner = `${conv.chatId}:${tag}`;
           if ((await store.claim(`invoice:${ev.invoiceId}`, owner)) === "taken")
             status = "duplicate";
           else fx.updates.push({ table: INVOICES, id: ev.invoiceId, set: { status: "paid" } });
           if (conv.vars._transfer === ev.invoiceId) delete conv.vars._transfer;
+          if (status === "paid" && typeof inv.order_id === "string")
+            for (const table of tablesOf("shop.cart", "ordersTable", "orders"))
+              if ((await store.findRows(table, inv.order_id)).length)
+                fx.updates.push({ table, id: inv.order_id, set: { status: "paid" } });
         }
       }
       const payment: Row = {
@@ -560,12 +669,19 @@ export function createEngine(opts: EngineOptions) {
         return true;
       }
       tell(owner.paid(sum, who, ev.provider, ev.paymentId), "money");
-      // Как и напоминание, оплата не должна ломать текущий разговор.
       // Оплаченное выдаём и тогда, когда клиент переписывается с человеком.
-      const before = conv.waiting;
-      await advance(spec.payments.onPaid);
-      if (conv.waiting === null) conv.waiting = before;
+      await runApart(onPaid, saved);
       return true;
+    }
+
+    /** Нажал живую кнопку, ответил в опросе или в приложении: это разговор с ботом, а не с человеком. */
+    function forBot(ev: Inbound): boolean {
+      const live =
+        ev.kind === "callback"
+          ? ev.data === "home" || /^g:/.test(ev.data) || ev.data.split(":")[1] === conv.waiting
+          : (ev.kind === "poll" || ev.kind === "web_app") && conv.waiting !== null;
+      if (live) conv.mode = "bot";
+      return live;
     }
 
     if (event.kind === "payment") {
@@ -576,12 +692,18 @@ export function createEngine(opts: EngineOptions) {
     else if (event.kind === "callback" && event.data.startsWith("k:")) {
       // «Перевод сделан» работает и во время разговора с человеком.
       await onCallback(event.data);
+    } else if (event.kind === "booking_cancel") {
+      const what = cancelBooking(conv, fx, event.booking, "seller", now());
+      if (what) say(`${t(SYSTEM.bookingCancelled)}: ${what}.`);
+      note();
+      cancelled = what !== null;
+    } else if (event.kind === "seller_reply") conv.mode = "operator";
+    else if (event.kind === "release") {
+      // Второе нажатие не начинает разговор клиента заново.
+      if (conv.mode === "operator") await resume();
     } else if (event.kind === "timer") {
       if (!spec.steps[event.step]) return { status: "ok", sent: 0, failed: 0 };
-      // Напоминание не должно ломать текущий разговор: если цепочка ничего не ждёт, ожидание прежнее.
-      const before = conv.waiting;
-      await advance(event.step);
-      if (conv.waiting === null) conv.waiting = before;
+      await runApart(event.step, event.jobKey ? takeLater(conv, event.jobKey) : null);
     } else if (event.kind === "command") {
       const target =
         spec.commands?.[event.command] ?? (event.command === "start" ? spec.start : undefined);
@@ -597,9 +719,19 @@ export function createEngine(opts: EngineOptions) {
         }
         await advance(target);
       } else if (!loaded) await advance(spec.start);
-    } else if (conv.mode === "operator") {
-      if (event.kind === "text")
-        tell(event.text ? owner.clientWrote(who, event.text) : owner.clientSentFile(who), "chat");
+    } else if (conv.mode === "operator" && !forBot(event)) {
+      if (event.kind === "callback")
+        // Кнопка от прошлого вопроса: бот молчать не должен, но и отвечать за человека тоже.
+        say(t(SYSTEM.operatorMode), [backToBot()]);
+      else if (event.kind === "text")
+        if (event.text) tell(owner.clientWrote(who, event.text), "chat");
+        else
+          fx.ownerNotes.push({
+            text: owner.clientSentFile(who),
+            about: "chat",
+            ...toBot(),
+            ...(event.messageId ? { forward: event.messageId } : {}),
+          });
       else if (event.kind === "contact") tell(owner.clientWrote(who, event.phone), "chat");
       else if (event.kind === "location")
         tell(
@@ -612,7 +744,9 @@ export function createEngine(opts: EngineOptions) {
           fx.ownerNotes.push({
             text: owner.clientSentFile(who),
             about: "chat",
+            ...toBot(),
             media: { kind: event.file.kind, url: event.file.id },
+            ...(event.messageId ? { forward: event.messageId } : {}),
           });
     } else if (event.kind === "text") await onText(event.text);
     else if (event.kind === "contact") await onContact(event.phone, event.own);
@@ -640,6 +774,8 @@ export function createEngine(opts: EngineOptions) {
       jobs: fx.jobs,
     });
     if (!saved) return { status: "conflict" };
+    // Время освобождаем только после сохранения: сорвавшаяся отмена не должна отдать его другому.
+    for (const key of fx.free) await store.release(key, conv.chatId);
     // Разговор уже сохранён: упавшая отправка не отменяет остальные и не повторяется вслепую
     // (сообщение могло дойти). Сколько не ушло, видно в результате.
     let sent = 0;
@@ -691,13 +827,19 @@ export function createEngine(opts: EngineOptions) {
     }
     for (const note of fx.ownerNotes) {
       try {
-        await outbox.notifyOwner(note);
+        await outbox.notifyOwner({ ...note, chat: conv.chatId });
       } catch (e) {
         failed++;
         await opts.onSendError?.(e);
       }
     }
-    return { status: "ok", sent, failed, ...(transfer ? { transfer } : {}) };
+    return {
+      status: "ok",
+      sent,
+      failed,
+      ...(transfer ? { transfer } : {}),
+      ...(cancelled === undefined ? {} : { cancelled }),
+    };
   }
 
   /**
@@ -713,11 +855,35 @@ export function createEngine(opts: EngineOptions) {
     }
   }
 
+  /** «Отменить запись» в таблице записей: клиент получает сообщение, время снова свободно. */
+  async function cancelBySeller(id: string): Promise<string> {
+    for (const table of tablesOf("booking.slots", "table", "bookings")) {
+      const row = (await store.findRows(table, id))[0];
+      if (!row || typeof row.chat_id !== "string") continue;
+      if (row.status !== "booked") return owner.cancelAlready;
+      if (Date.parse(String(row.starts_at)) <= now().getTime()) return owner.cancelPast;
+      const r = await process({ kind: "booking_cancel", chatId: row.chat_id, booking: id });
+      if (r.status === "conflict") return owner.tryAgain;
+      return r.cancelled ? owner.cancelDone : owner.cancelAlready;
+    }
+    return owner.cancelUnknown;
+  }
+
   /**
    * Кнопка продавца под сообщением о переводе («own:paid:<счёт>», «own:no:<счёт>»). Что нажал
    * именно продавец, проверяет адаптер. Возвращает ответ продавцу или null, если кнопка не наша.
    */
   async function ownerAction(data: string, by: string): Promise<string | null> {
+    const booking = /^own:cancel:(\w{1,40})$/.exec(data)?.[1];
+    if (booking) return cancelBySeller(booking);
+    const back = /^own:bot:(-?\w{1,40})$/.exec(data)?.[1];
+    if (back) {
+      const conv = await store.getConversation(back);
+      if (!conv) return owner.noClient;
+      if (conv.mode !== "operator") return owner.alreadyWithBot;
+      const r = await process({ kind: "release", chatId: back });
+      return r.status === "conflict" ? owner.tryAgain : owner.returned;
+    }
     const m = /^own:(paid|no):(\w{1,40})$/.exec(data);
     if (!m) return null;
     const id = m[2]!;

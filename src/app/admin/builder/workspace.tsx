@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { editBuilderFn, saveBuilderFn, undoBuilderFn } from "@/app/admin/builder.functions";
 import { blanks, diffSpec } from "@/core/builder/build/edit";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, useAction } from "@/app/ui";
+import { BotSettings } from "./bot";
 import { DataTab } from "./data";
-import { issueText } from "./labels";
+import { issueText, stepTitle } from "./labels";
 import { LaunchTab } from "./launch";
 import { Phone } from "./phone";
 import { SchemeMap } from "./map";
+import { AddStep, placesOf, usualPlace, type Place } from "./palette";
 import { StepList, StepPanel } from "./scheme";
 import type { BuilderView, DraftView, Screen } from "./shared";
 import { AiLocked, OutcomeNote } from "./start";
@@ -20,6 +22,11 @@ type Saved =
   | { kind: "stale" }
   | { kind: "invalid"; issues: Array<{ code: string; path: string }> }
   | { kind: "cant"; text: string };
+
+/** Бот, в котором кроме приветствия и связи с человеком ничего нет. */
+const isBlank = (spec: BotSpec) =>
+  Object.values(spec.steps).every((x) => x.type === "message" || x.type === "handoff") &&
+  Object.keys(spec.steps).length <= 2;
 
 /**
  * Собранный бот: схема, данные, запуск. Правки руками копятся на странице и уходят на сервер
@@ -43,6 +50,10 @@ export function Workspace({
   const base = useMemo(() => JSON.parse(draft.spec!) as BotSpec, [draft.spec]);
   const [local, setLocal] = useState<BotSpec>(base);
   const [selected, setSelected] = useState<string | null>(base.start);
+  // Пустой лист: первым делом список шагов, из которых собирают бота.
+  const [adding, setAdding] = useState(() => isBlank(base));
+  const [place, setPlace] = useState<Place | null>(null);
+  const middle = useRef<HTMLDivElement>(null);
   const [lang, setLang] = useState<Lang>(
     base.bot.languages.includes(s.locale as Lang) ? (s.locale as Lang) : base.bot.defaultLanguage,
   );
@@ -57,6 +68,7 @@ export function Workspace({
 
   const diff = useMemo(() => diffSpec(base, local), [base, local]);
   const dirty = Object.keys(diff).length > 0;
+  const shownLang = local.bot.languages.includes(lang) ? lang : local.bot.defaultLanguage;
   const change = (next: BotSpec | null, problem?: string) => {
     if (next) {
       setLocal(next);
@@ -85,6 +97,30 @@ export function Workspace({
     await undoBuilderFn({ data: { draftId: draft.id } });
     await s.refresh();
   });
+
+  // Место могло исчезнуть вместе с шагом: тогда обычное место у выбранного шага или у начала.
+  const at =
+    place && placesOf(local, place.after).includes(place.slot)
+      ? place
+      : ((selected ? usualPlace(local, selected) : null) ?? usualPlace(local, local.start));
+  // На телефоне шаг открывается под списком: показываем его, а не оставляем за краем.
+  const show = () =>
+    requestAnimationFrame(() => {
+      const top = middle.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0 || top > window.innerHeight * 0.6)
+        middle.current?.scrollIntoView({ block: "start" });
+    });
+  const select = (id: string | null) => {
+    setSelected(id);
+    setAdding(false);
+    setPlace(null);
+    show();
+  };
+  const add = (p: Place | null) => {
+    setPlace(p);
+    setAdding(true);
+    show();
+  };
 
   const gaps = blanks(local);
   const live = view.liveVersion;
@@ -159,11 +195,25 @@ export function Workspace({
             <div className="w-full text-sm text-danger">
               {s.t("builder.invalid")}
               <ul className="mt-1 list-disc pl-5">
-                {saved.issues.map((i, n) => (
-                  <li key={n}>
-                    {s.t("builder.issue", { path: i.path })}: {issueText(s.t, i.code)}
-                  </li>
-                ))}
+                {saved.issues.map((i, n) => {
+                  const id = /^steps\.([^.]+)/.exec(i.path)?.[1];
+                  const known = id !== undefined && local.steps[id] !== undefined;
+                  const where = s.t("builder.issue", {
+                    path: known ? stepTitle(s.t, local, id, s.locale) : i.path,
+                  });
+                  return (
+                    <li key={n}>
+                      {known ? (
+                        <button type="button" className="underline" onClick={() => select(id)}>
+                          {where}
+                        </button>
+                      ) : (
+                        where
+                      )}
+                      : {issueText(s.t, i.code)}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -173,35 +223,54 @@ export function Workspace({
 
       {tab === "scheme" && (
         <>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[18rem_minmax(0,1fr)_22rem]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_19rem] 2xl:grid-cols-[18rem_minmax(0,1fr)_22rem]">
             <StepList
               s={s}
               spec={local}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={select}
+              onAdd={() => add(place)}
               blankSteps={gaps.steps}
             />
-            <StepPanel
-              s={s}
-              spec={local}
-              id={selected}
-              lang={lang}
-              setLang={setLang}
-              onChange={change}
-              onSelect={setSelected}
-            />
-            <div className="xl:sticky xl:top-4 xl:self-start">
+            <div ref={middle} className="min-w-0 scroll-mt-16">
+              {adding ? (
+                <AddStep
+                  s={s}
+                  spec={local}
+                  place={at}
+                  utcOffset={view.utcOffset}
+                  onPlace={setPlace}
+                  onClose={() => setAdding(false)}
+                  onAdded={(next, id, then) => {
+                    change(next);
+                    setSelected(id);
+                    // Следующий шаг по умолчанию встанет за всей новой цепочкой.
+                    setPlace(then);
+                    setAdding(false);
+                    show();
+                  }}
+                />
+              ) : (
+                <StepPanel
+                  key={selected}
+                  s={s}
+                  spec={local}
+                  id={selected}
+                  lang={shownLang}
+                  setLang={setLang}
+                  onChange={change}
+                  onSelect={select}
+                  onAdd={add}
+                />
+              )}
+            </div>
+            <div className="w-full max-w-md lg:col-start-2 xl:sticky xl:top-16 xl:col-start-3 xl:self-start">
               <div className="mb-1 text-sm font-semibold">{s.t("builder.phone")}</div>
               <Phone s={s} spec={local} />
             </div>
           </div>
-          <SchemeMap
-            s={s}
-            spec={local}
-            selected={selected}
-            onSelect={setSelected}
-            onChange={change}
-          />
+          <SchemeMap s={s} spec={local} selected={selected} onSelect={select} onChange={change} />
+          <BotSettings s={s} spec={local} onChange={change} />
           <Card title={s.t("builder.aiEdit")}>
             {draft.error && (
               <p className="mb-2 text-sm text-danger">
@@ -236,7 +305,10 @@ export function Workspace({
                 disabled={undo.busy || dirty}
                 onClick={() => void undo.run().catch(() => {})}
               >
-                ↶ {s.t("builder.undo", { text: draft.undo.at(-1)!.slice(0, 80) })}
+                ↶{" "}
+                {draft.undo.at(-1)
+                  ? s.t("builder.undo", { text: draft.undo.at(-1)!.slice(0, 80) })
+                  : s.t("builder.undoPlain")}
               </button>
             )}
           </Card>
@@ -251,7 +323,7 @@ export function Workspace({
           spec={base}
           dirty={dirty}
           onFixStep={(id) => {
-            setSelected(id);
+            select(id);
             setTab("scheme");
           }}
           onFixTable={() => setTab("data")}

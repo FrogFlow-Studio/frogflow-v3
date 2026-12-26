@@ -11,6 +11,8 @@ const schema = (s: z.ZodType) =>
 const ABOUT: Record<BlockName, string> = {
   "booking.slots":
     'запись на день и время. Слот занимается один раз, двойной записи не будет. resource — чей график, например "{master.name}"; service — переменная выбранной услуги, durationField — её поле с длительностью в минутах. utcOffset: Казахстан "+05:00", Кыргызстан "+06:00". Итог в booking: date, time, starts_at, resource, service. calendar: true — день и время в календаре внутри чата вместо кнопок (удобно, когда дней много). Нет свободного времени — onFail',
+  "booking.mine":
+    "предстоящие записи клиента и кнопка отмены: время снова свободно, напоминания снимаются, владелец получает записку. Ставь за кнопку «Мои записи» в меню, если есть booking.slots",
   "shop.cart":
     "каталог, корзина и заказ. Товары берёт из table (по умолчанию products) с полями name, price и, если есть, description, photo; заказ пишет в ordersTable (по умолчанию orders). storefront: true — каталог с фото открывается витриной внутри чата, оформление всё равно в чате. Итог в order: number, items, total",
   "quiz.run":

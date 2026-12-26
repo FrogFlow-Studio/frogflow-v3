@@ -159,11 +159,11 @@ describe("места в зале: seats.pick", () => {
     const store = new MemoryStore({ seats: spec().tables.seats!.rows! });
     const a = await atPick(store, "1");
     await a.chat.event(pick(["Б1"]));
-    await a.chat.press("Перевод сделан");
     a.later(61);
     await a.chat.runJobs();
     const b = await atPick(store, "2");
     await b.chat.event(pick(["Б1"]));
+    await a.chat.press("Перевод сделан");
     await a.chat.owner("own:paid:1");
     expect(a.chat.outbox.ownerNotes.join("\n")).toContain("места Б1 уже занял другой");
   });

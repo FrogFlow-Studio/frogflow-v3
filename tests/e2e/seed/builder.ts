@@ -5,7 +5,11 @@ import { add, encrypt, hash } from "./util.ts";
 
 export function seedBuilder(db: StubDb, now: string) {
   const trialUntil = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-  const shops = [...Object.values(F.BUILDER_SHOPS), F.BUILDER_OFF];
+  const shops = [
+    ...Object.values(F.BUILDER_SHOPS),
+    F.BUILDER_OFF,
+    ...Object.values(F.BUILDER_BLANK),
+  ];
   shops.forEach((s, i) => {
     add(db, "bots", [
       {

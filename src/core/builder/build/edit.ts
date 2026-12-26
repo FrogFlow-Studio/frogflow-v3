@@ -1,4 +1,5 @@
-import type { BotSpec, LocalText, Step } from "../spec";
+import type { BotSpec, Lang, Step } from "../spec";
+import { LANGUAGES } from "../spec/schema";
 
 /**
  * Правка схемы руками, без ИИ. Чистые функции: берут описание и отдают новое, старое не
@@ -6,7 +7,7 @@ import type { BotSpec, LocalText, Step } from "../spec";
  * null — так изменить нельзя.
  */
 
-/** Выход из шага. slot: next, then, else, empty, onFail, onExpire, run или button:N. */
+/** Выход из шага. slot: next, then, else, empty, onPaid, onFail, onExpire, run или button:N. */
 export interface Link {
   slot: string;
   /** Куда ведёт; null — выход есть, но никуда не ведёт. */
@@ -41,6 +42,7 @@ export function stepLinks(step: Step): Link[] {
     case "block":
       return [
         may("next", step.next),
+        ...(step.block.startsWith("pay.") ? [may("onPaid", step.params?.onPaid)] : []),
         may("onFail", step.onFail),
         ...(step.block === "access.invite" || step.block === "seats.pick"
           ? [may("onExpire", step.params?.onExpire)]
@@ -62,9 +64,10 @@ export function setLink(step: Step, slot: string, to: string | null): Step {
       buttons: (step.buttons ?? []).map((b, n) => (n === i && to ? { ...b, go: to } : b)),
     };
   }
-  if (slot === "onExpire" && step.type === "block") {
-    const { onExpire: _, ...params } = step.params ?? {};
-    return { ...step, params: to ? { ...params, onExpire: to } : params };
+  // Эти два выхода блок держит среди своих настроек: их запускает не разговор, а срок и оплата.
+  if ((slot === "onExpire" || slot === "onPaid") && step.type === "block") {
+    const { [slot]: _, ...params } = step.params ?? {};
+    return { ...step, params: to ? { ...params, [slot]: to } : params };
   }
   const out: Record<string, unknown> = { ...step, [slot]: to };
   if (to === null) delete out[slot];
@@ -110,43 +113,50 @@ export function freeId(taken: Record<string, unknown>, prefix: string): string {
   for (let n = 1; ; n++) if (!Object.hasOwn(taken, `${prefix}_${n}`)) return `${prefix}_${n}`;
 }
 
-export type NewStepKind = "message" | "ask" | "phone" | "notify_owner" | "handoff" | "end";
-export const NEW_STEP_KINDS: NewStepKind[] = [
-  "message",
-  "ask",
-  "phone",
-  "notify_owner",
-  "handoff",
-  "end",
-];
+/** Шаг показывает что-то и сам останавливается: вернуться в него можно без зацикливания. */
+const stops = (step: Step | undefined) =>
+  step?.type === "message" && !!step.buttons?.length && !step.next;
 
-/** Новый шаг на выходе slot шага after; прежнее продолжение идёт за ним. */
-export function insertStep(
-  spec: BotSpec,
-  after: string,
-  slot: string,
-  kind: NewStepKind,
-  text: LocalText,
-): { spec: BotSpec; id: string } | null {
-  const from = spec.steps[after];
-  const link = from && stepLinks(from).find((l) => l.slot === slot);
-  if (!from || !link) return null;
+/**
+ * Куда вести, когда продолжения нет: в начало, если там меню, иначе в тихий конец разговора.
+ * avoid — шаги, куда нельзя: сам в себя шаг вести не может, а убираемый сейчас исчезнет.
+ */
+export function home(spec: BotSpec, ...avoid: string[]): { spec: BotSpec; id: string } {
+  if (!avoid.includes(spec.start) && stops(spec.steps[spec.start])) return { spec, id: spec.start };
+  const quiet = Object.entries(spec.steps).find(
+    ([id, s]) => s.type === "end" && !s.text && !avoid.includes(id),
+  );
+  if (quiet) return { spec, id: quiet[0] };
   const id = freeId(spec.steps, "step");
-  // Продолжения не было: после нового шага клиент возвращается в начало, а не в тупик.
-  const next = link.to ?? spec.start;
-  const saveAs = freeId(usedVars(spec), kind === "phone" ? "phone" : "answer");
-  const step: Step = {
-    message: { type: "message" as const, text, next },
-    ask: { type: "ask" as const, text, input: "text" as const, saveAs, next },
-    phone: { type: "ask" as const, text, input: "phone" as const, saveAs, next },
-    notify_owner: { type: "notify_owner" as const, text, next },
-    handoff: { type: "handoff" as const, text },
-    end: { type: "end" as const, text },
-  }[kind];
-  return { id, spec: put(put(spec, id, step), after, setLink(from, slot, id)) };
+  return { spec: put(spec, id, { type: "end" }), id };
 }
 
-function usedVars(spec: BotSpec): Record<string, true> {
+/** Сообщение осталось без кнопок: если идти некуда, ведём клиента в меню или заканчиваем разговор. */
+export function withoutButtons(spec: BotSpec, id: string, ...avoid: string[]): BotSpec {
+  const step = spec.steps[id];
+  if (step?.type !== "message") return spec;
+  const { buttons: _, ...bare } = step;
+  if (bare.next) return put(spec, id, bare);
+  const to = home(spec, id, ...avoid);
+  return put(to.spec, id, { ...bare, next: to.id });
+}
+
+/** Раздел оплат нужен, пока в боте есть счёт или перевод; без них он держал бы лишний шаг. */
+export function tidyPayments(spec: BotSpec): BotSpec {
+  const paid = Object.values(spec.steps).flatMap((s) =>
+    s.type === "block" && s.block.startsWith("pay.") ? [s.params?.onPaid] : [],
+  );
+  if (!paid.length) {
+    const { payments: _, ...rest } = spec;
+    return rest;
+  }
+  // У каждого счёта своё «после оплаты»: общее повторяет первое, чтобы не держать чужой шаг.
+  const first = paid.every((x) => typeof x === "string") ? paid[0] : undefined;
+  if (typeof first !== "string" || spec.payments?.onPaid === first) return spec;
+  return { ...spec, payments: { table: spec.payments?.table ?? "payments", onPaid: first } };
+}
+
+export function usedVars(spec: BotSpec): Record<string, true> {
   return Object.fromEntries(
     Object.values(spec.steps).flatMap((s) =>
       "saveAs" in s && s.saveAs ? [[s.saveAs, true as const]] : [],
@@ -163,26 +173,25 @@ export function removeStep(spec: BotSpec, id: string): BotSpec | null {
   const entry = spec.start === id || spec.payments?.onPaid === id;
   if (entry && !on) return null;
   let out = spec;
-  if (!on)
+  let to = on;
+  if (!to) {
     // Конец разговора: кнопки, которые вели только сюда, больше ни к чему.
-    out = {
-      ...spec,
-      steps: Object.fromEntries(
-        Object.entries(spec.steps).map(([k, s]) => {
-          if (s.type !== "message" || !s.buttons?.some((b) => b.go === id)) return [k, s];
-          const buttons = s.buttons.filter((b) => b.go !== id);
-          const { buttons: _, ...bare } = s;
-          if (buttons.length) return [k, { ...s, buttons }];
-          return [k, s.next || k === spec.start ? bare : { ...bare, next: spec.start }];
-        }),
-      ),
-    };
-  out = retarget(out, id, on ?? spec.start, [id]);
+    for (const [k, s] of Object.entries(spec.steps)) {
+      if (s.type !== "message" || !s.buttons?.some((b) => b.go === id)) continue;
+      const buttons = s.buttons.filter((b) => b.go !== id);
+      out = buttons.length ? put(out, k, { ...s, buttons }) : withoutButtons(out, k, id);
+    }
+    const back = home(out, id);
+    // Тихий конец заводим, только если кто-то ещё ведёт сюда.
+    if (Object.values(out.steps).some((s) => stepLinks(s).some((l) => l.to === id)))
+      out = back.spec;
+    to = back.id;
+  }
+  out = retarget(out, id, to, [id]);
   const { [id]: _, ...steps } = out.steps;
   const gone = "saveAs" in step ? step.saveAs : undefined;
-  return gone && !Object.hasOwn(usedVars({ ...out, steps }), gone)
-    ? forget({ ...out, steps }, gone)
-    : { ...out, steps };
+  out = tidyPayments({ ...out, steps });
+  return gone && !Object.hasOwn(usedVars(out), gone) ? forget(out, gone) : out;
 }
 
 /** Вопрос убрали: его ответа больше нет, и ссылки на него уходят из текстов и записей в таблицу. */
@@ -263,6 +272,20 @@ const hasBlank = (v: unknown): boolean =>
   typeof v === "string"
     ? BLANK.test(v)
     : typeof v === "object" && v !== null && Object.values(v).some(hasBlank);
+
+/** На каких языках в шаге осталось незаполненное место: русский текст готов, а казахский ещё нет. */
+export function blankLangs(step: Step): Set<Lang> {
+  const out = new Set<Lang>();
+  const look = (v: unknown): void => {
+    if (typeof v !== "object" || v === null) return;
+    for (const [k, x] of Object.entries(v)) {
+      if (typeof x !== "string") look(x);
+      else if (BLANK.test(x) && (LANGUAGES as readonly string[]).includes(k)) out.add(k as Lang);
+    }
+  };
+  look(step);
+  return out;
+}
 
 export function blanks(spec: BotSpec): { steps: string[]; tables: string[] } {
   const keys = (part: Record<string, unknown>) =>

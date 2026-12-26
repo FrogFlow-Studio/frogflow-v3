@@ -179,3 +179,13 @@ export const confirmTransferFn = createServerFn({ method: "POST" })
     const { confirmTransfer } = await import("./builder-tables.server");
     return { text: await confirmTransfer(ctx, data.invoice, data.came, await adminActor()) };
   });
+
+/** Отменить запись клиента своего бота. Клиент получит сообщение, время снова станет свободным. */
+export const cancelBookingFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ booking: z.string().regex(/^\w{1,40}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { adminActor } = await import("@/app/auth/guards.server");
+    const { cancelBookingRow } = await import("./builder-tables.server");
+    return { text: await cancelBookingRow(ctx, data.booking, await adminActor()) };
+  });

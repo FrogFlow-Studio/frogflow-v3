@@ -1,4 +1,4 @@
-import { seatKey } from "@/core/builder/engine/blocks/seats";
+import { pickedSeats, seatKey } from "@/core/builder/engine/blocks/seats";
 import type { Row } from "@/core/builder/engine";
 import { loadSpec } from "@/core/builder/live.server";
 import type { BotSpec } from "@/core/builder/spec";
@@ -67,16 +67,7 @@ export async function seatsLayout(
     store.claimedKeys(`seat:${q.ns}:`),
     store.getConversation(String(v.user.id)),
   ]);
-  let mine: string[] = [];
-  try {
-    const hold = JSON.parse(String(conv?.vars._hold ?? "null")) as {
-      ns?: string;
-      seats?: string[];
-    } | null;
-    if (hold?.ns === q.ns && Array.isArray(hold.seats)) mine = hold.seats;
-  } catch {
-    // нет своей брони
-  }
+  const mine = pickedSeats(conv?.vars._hold, q.ns);
   const seats = rows.flatMap((r) => {
     const label = r[q.label];
     if (typeof label !== "string" && typeof label !== "number") return [];

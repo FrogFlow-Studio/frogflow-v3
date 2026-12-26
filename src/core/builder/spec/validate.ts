@@ -57,6 +57,7 @@ export function stepTargets(step: Step): string[] {
         ...(step.onFail ? [step.onFail] : []),
         // Шаг, который блок запустит позже сам (конец подписки у access.invite).
         ...(typeof step.params?.onExpire === "string" ? [step.params.onExpire] : []),
+        ...(typeof step.params?.onPaid === "string" ? [step.params.onPaid] : []),
       ];
     case "schedule":
       return [step.next, step.run];

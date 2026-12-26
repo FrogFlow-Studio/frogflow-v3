@@ -1,7 +1,7 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { sellerLocale } from "@/core/catalog/low-stock";
 import { isBlocked } from "@/core/customers/customers";
-import { shopAdminIds } from "@/core/notify/recipients";
+import { adminRecipients, shopAdminIds } from "@/core/notify/recipients";
 import { createEngine, type Inbound } from "@/core/builder/engine";
 import { SYSTEM } from "@/core/builder/engine/i18n";
 import { money } from "@/core/builder/engine/money";
@@ -10,13 +10,13 @@ import { loadSpec } from "@/core/builder/live.server";
 import type { Lang } from "@/core/builder/spec";
 import { builderStore } from "@/core/builder/store.server";
 import { reportError } from "@/lib/errors";
-import type { TelegramApi } from "../api";
+import { rejectedForSure, type TelegramApi } from "../api";
 import { escapeHtml } from "../copy";
 import { notifyAdminsHtml } from "../notify";
 import { DEFAULT_PAUSED } from "../update/bot";
-import type { TelegramUpdate } from "../types";
+import type { TelegramMessage, TelegramUpdate } from "../types";
 import { builderOutbox, TelegramSendError } from "./outbox";
-import { parseBuilderUpdate, type PreCheckout } from "./update";
+import { clientOf, parseBuilderUpdate, type PreCheckout } from "./update";
 
 /** Сколько секунд минутный крон тратит на задачи одного бота; остальные — в следующий раз. */
 const JOBS_BUDGET_MS = 20_000;
@@ -26,12 +26,27 @@ const ownerLang = (ctx: TenantContext) =>
   sellerLocale(ctx).catch(() => ctx.tenant.settings.default_locale ?? "ru");
 
 async function engineFor(ctx: TenantContext, api: TelegramApi, version: number) {
-  const outbox = builderOutbox({ api, notify: (html, o) => notifyAdminsHtml(ctx, html, o) });
+  const lang = await ownerLang(ctx);
+  const outbox = builderOutbox({
+    api,
+    notify: (html, o) => notifyAdminsHtml(ctx, html, o),
+    replyHint: OWNER[lang].replyHint,
+    forward: async (chat, messageId) => {
+      // Без звука: сразу следом идёт сама записка, она и подчиняется тихим часам.
+      for (const to of await adminRecipients(ctx))
+        await api.call("copyMessage", {
+          chat_id: to,
+          from_chat_id: chat,
+          message_id: messageId,
+          disable_notification: true,
+        });
+    },
+  });
   return createEngine({
     spec: await loadSpec(ctx, version),
     store: builderStore(ctx),
     outbox,
-    ownerLang: await ownerLang(ctx),
+    ownerLang: lang,
     appBase: `${(await import("@/config/env")).env().APP_URL}/app/${ctx.tenant.id}`,
     ...(ctx.tenant.settings.telegram?.username
       ? { botUsername: ctx.tenant.settings.telegram.username.replace(/^@/, "") }
@@ -51,6 +66,7 @@ export async function handleBuilderUpdate(
   update: TelegramUpdate,
   version: number,
 ): Promise<void> {
+  if (update.message && (await sellerReply(ctx, api, update.message, version))) return;
   const parsed = parseBuilderUpdate(update);
   if (!parsed) return;
   const active = ctx.tenant.status === "active";
@@ -117,6 +133,45 @@ export async function handleBuilderUpdate(
   const engine = await engineFor(ctx, api, version);
   const r = await engine.process(inbound);
   if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
+}
+
+/**
+ * Продавец ответил свайпом на записку о клиенте: ответ (текст, фото, голос) уходит клиенту
+ * копией, а дальше клиент пишет продавцу, пока один из них не вернёт бота. true — это был
+ * ответ клиенту.
+ */
+async function sellerReply(
+  ctx: TenantContext,
+  api: TelegramApi,
+  msg: TelegramMessage,
+  version: number,
+): Promise<boolean> {
+  const note = msg.reply_to_message;
+  const chat = note?.from?.is_bot ? clientOf(note.text ?? note.caption) : undefined;
+  if (!chat || !msg.from || msg.message_id === undefined) return false;
+  if (!(await shopAdminIds(ctx)).includes(String(msg.from.id))) return false;
+  const texts = OWNER[await ownerLang(ctx)];
+  const tell = (text: string) => api.call("sendMessage", { chat_id: msg.chat.id, text });
+  // Номер из записки сверяем со своими клиентами: бот пишет только тем, кто уже писал ему.
+  if (!(await builderStore(ctx).getConversation(chat))) return (await tell(texts.noClient), true);
+  // Сначала разговор переходит к человеку: ответ клиента не должен попасть в прежний вопрос бота.
+  const engine = await engineFor(ctx, api, version);
+  const r = await engine.process({ kind: "seller_reply", chatId: chat });
+  if (r.status === "conflict") return (await tell(texts.tryAgain), true);
+  const sent = await api.call("copyMessage", {
+    chat_id: chat,
+    from_chat_id: msg.chat.id,
+    message_id: msg.message_id,
+  });
+  await tell(
+    sent.ok
+      ? texts.replySent
+      : rejectedForSure(sent)
+        ? texts.replyNotSent
+        : // Могло дойти: второй экземпляр хуже, пусть решает продавец.
+          texts.replyUnknown,
+  );
+  return true;
 }
 
 /** Кнопка сканера билетов: только администраторам магазина и только при билетах в боте. */

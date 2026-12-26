@@ -26,10 +26,38 @@ export interface OwnerTexts {
   /** Оплата пришла, а места за это время занял другой клиент. */
   seatsLost(seats: string, who: string): string;
   scanButton: string;
+  bookingCancelled(what: string, who: string): string;
+  cancelDone: string;
+  cancelAlready: string;
+  cancelPast: string;
+  cancelUnknown: string;
+  /** Последняя строка записки о клиенте: как ему ответить. */
+  replyHint: string;
+  toBot: string;
+  returned: string;
+  alreadyWithBot: string;
+  replySent: string;
+  replyNotSent: string;
+  replyUnknown: string;
+  noClient: string;
 }
 
 export const OWNER: Record<Lang, OwnerTexts> = {
   ru: {
+    bookingCancelled: (what, who) => `Клиент ${who} отменил запись ${what}. Время снова свободно.`,
+    cancelDone: "Запись отменена, время свободно, клиент получил сообщение.",
+    cancelAlready: "Эта запись уже отменена.",
+    cancelPast: "Эта запись уже прошла.",
+    cancelUnknown: "Такой записи нет.",
+    replyHint: "Ответьте на это сообщение в Telegram, и клиент получит ваш ответ.",
+    toBot: "Вернуть клиента боту",
+    returned: "Клиент снова разговаривает с ботом.",
+    alreadyWithBot: "С этим клиентом уже разговаривает бот.",
+    replySent: "Клиент получил ваш ответ. Теперь он пишет вам, бот молчит.",
+    replyNotSent: "Не отправлено: Telegram не принял сообщение. Возможно, клиент остановил бота.",
+    replyUnknown:
+      "Неизвестно, дошёл ли ответ: связь с Telegram прервалась. Повторно бот не отправлял.",
+    noClient: "Такого клиента у бота нет.",
     handoff: (who) => `Клиент ${who} просит администратора`,
     clientWrote: (who, text) => `Сообщение от клиента ${who}: ${text}`,
     clientSentFile: (who) => `Клиент ${who} прислал файл`,
@@ -61,6 +89,22 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} оплатил, но места ${seats} уже занял другой: бронь истекла до оплаты. Свяжитесь с клиентом.`,
   },
   kk: {
+    bookingCancelled: (what, who) =>
+      `${who} клиенті жазылудан бас тартты: ${what}. Уақыт қайтадан бос.`,
+    cancelDone: "Жазылу тоқтатылды, уақыт бос, клиентке хабар жіберілді.",
+    cancelAlready: "Бұл жазылу бұрын тоқтатылған.",
+    cancelPast: "Бұл жазылудың уақыты өтіп кеткен.",
+    cancelUnknown: "Мұндай жазылу жоқ.",
+    replyHint: "Telegram-да осы хабарламаға жауап беріңіз, клиент жауабыңызды алады.",
+    toBot: "Клиентті ботқа қайтару",
+    returned: "Клиент қайтадан ботпен сөйлесіп жатыр.",
+    alreadyWithBot: "Бұл клиентпен бот сөйлесіп жатыр.",
+    replySent: "Клиент жауабыңызды алды. Енді ол сізге жазады, бот үндемейді.",
+    replyNotSent:
+      "Жіберілмеді: Telegram хабарламаны қабылдамады. Клиент ботты тоқтатқан болуы мүмкін.",
+    replyUnknown:
+      "Жауаптың жеткені белгісіз: Telegram-мен байланыс үзілді. Бот қайта жіберген жоқ.",
+    noClient: "Ботта мұндай клиент жоқ.",
     handoff: (who) => `${who} клиенті әкімшіні сұрап жатыр`,
     clientWrote: (who, text) => `${who} клиентінен хабарлама: ${text}`,
     clientSentFile: (who) => `${who} клиенті файл жіберді`,
@@ -92,6 +136,19 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} төледі, бірақ ${seats} орындарын басқа біреу алып қойды: бронь төлемге дейін бітті. Клиентпен байланысыңыз.`,
   },
   uz: {
+    bookingCancelled: (what, who) => `Mijoz ${who} yozuvni bekor qildi: ${what}. Vaqt yana bo'sh.`,
+    cancelDone: "Yozuv bekor qilindi, vaqt bo'sh, mijozga xabar yuborildi.",
+    cancelAlready: "Bu yozuv allaqachon bekor qilingan.",
+    cancelPast: "Bu yozuvning vaqti o'tib ketgan.",
+    cancelUnknown: "Bunday yozuv yo'q.",
+    replyHint: "Telegram'da shu xabarga javob yozing, mijoz javobingizni oladi.",
+    toBot: "Mijozni botga qaytarish",
+    returned: "Mijoz yana bot bilan gaplashmoqda.",
+    alreadyWithBot: "Bu mijoz bilan bot gaplashmoqda.",
+    replySent: "Mijoz javobingizni oldi. Endi u sizga yozadi, bot jim turadi.",
+    replyNotSent: "Yuborilmadi: Telegram xabarni qabul qilmadi. Ehtimol, mijoz botni to'xtatgan.",
+    replyUnknown: "Javob yetgani noma'lum: Telegram bilan aloqa uzildi. Bot qayta yubormadi.",
+    noClient: "Botda bunday mijoz yo'q.",
     handoff: (who) => `Mijoz ${who} administratorni so'rayapti`,
     clientWrote: (who, text) => `Mijoz ${who} yozdi: ${text}`,
     clientSentFile: (who) => `Mijoz ${who} fayl yubordi`,
@@ -125,6 +182,22 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Mijoz ${who} to'ladi, lekin ${seats} joylarni boshqa kishi band qildi: bron to'lovdan oldin tugadi. Mijoz bilan bog'laning.`,
   },
   en: {
+    bookingCancelled: (what, who) =>
+      `Customer ${who} cancelled the booking ${what}. The time is free again.`,
+    cancelDone: "The booking is cancelled, the time is free, and the customer got a message.",
+    cancelAlready: "This booking is already cancelled.",
+    cancelPast: "This booking is already in the past.",
+    cancelUnknown: "There is no such booking.",
+    replyHint: "Reply to this message in Telegram and the customer will get your answer.",
+    toBot: "Hand back to the bot",
+    returned: "The customer is talking to the bot again.",
+    alreadyWithBot: "The bot is already talking to this customer.",
+    replySent: "The customer got your answer. They now write to you, and the bot stays quiet.",
+    replyNotSent:
+      "Not sent: Telegram did not accept the message. The customer may have stopped the bot.",
+    replyUnknown:
+      "It is unclear whether the answer arrived: the connection to Telegram broke. The bot did not send it again.",
+    noClient: "The bot has no such customer.",
     handoff: (who) => `Customer ${who} asks for a person`,
     clientWrote: (who, text) => `Message from customer ${who}: ${text}`,
     clientSentFile: (who) => `Customer ${who} sent a file`,
@@ -158,6 +231,22 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Customer ${who} paid, but seats ${seats} were taken by someone else: the hold expired before payment. Please contact the customer.`,
   },
   ky: {
+    bookingCancelled: (what, who) =>
+      `${who} кардары жазылууну жокко чыгарды: ${what}. Убакыт кайра бош.`,
+    cancelDone: "Жазылуу жокко чыгарылды, убакыт бош, кардарга билдирүү жөнөтүлдү.",
+    cancelAlready: "Бул жазылуу мурун эле жокко чыгарылган.",
+    cancelPast: "Бул жазылуунун убактысы өтүп кеткен.",
+    cancelUnknown: "Мындай жазылуу жок.",
+    replyHint: "Telegram'да ушул билдирүүгө жооп жазыңыз, кардар жообуңузду алат.",
+    toBot: "Кардарды ботко кайтаруу",
+    returned: "Кардар кайра бот менен сүйлөшүп жатат.",
+    alreadyWithBot: "Бул кардар менен бот сүйлөшүп жатат.",
+    replySent: "Кардар жообуңузду алды. Эми ал сизге жазат, бот унчукпайт.",
+    replyNotSent:
+      "Жөнөтүлгөн жок: Telegram билдирүүнү кабыл алган жок. Кардар ботту токтоткон болушу мүмкүн.",
+    replyUnknown:
+      "Жооптун жеткени белгисиз: Telegram менен байланыш үзүлдү. Бот кайра жөнөткөн жок.",
+    noClient: "Ботто мындай кардар жок.",
     handoff: (who) => `${who} кардары администраторду сурап жатат`,
     clientWrote: (who, text) => `${who} кардарынан билдирүү: ${text}`,
     clientSentFile: (who) => `${who} кардары файл жөнөттү`,

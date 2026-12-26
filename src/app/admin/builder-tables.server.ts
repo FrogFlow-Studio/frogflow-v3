@@ -18,8 +18,8 @@ import { assertBuilderOn } from "./builder.server";
 
 /** Столбцы таблиц, которые заводят готовые блоки. Остальные поля служебные. */
 const SYSTEM: Record<string, string[]> = {
-  bookings: ["date", "time", "service", "resource", "duration_min"],
-  orders: ["number", "items", "total", "currency"],
+  bookings: ["date", "time", "service", "client", "status"],
+  orders: ["number", "items", "total", "currency", "client", "status"],
   invoices: ["id", "title", "amount", "currency", "status"],
   tickets: ["number", "event", "holder", "status", "used_at"],
   invites: ["referrer", "invitee_name", "at"],
@@ -46,12 +46,29 @@ async function specs(ctx: TenantContext): Promise<BotSpec[]> {
   return [...(draft ? [draft] : []), ...(live ? [live] : [])];
 }
 
+const bookingTables = (all: BotSpec[]) =>
+  new Set(
+    all
+      .flatMap((s) => Object.values(s.steps))
+      .flatMap((s) =>
+        s.type === "block" && s.block === "booking.slots"
+          ? [typeof s.params?.table === "string" ? s.params.table : "bookings"]
+          : [],
+      ),
+  );
+
 function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
   const own = all.map((s) => s.tables[key]).find(Boolean);
   // Таблица платежей может называться иначе, столбцы у неё те же.
   const system = all.some((s) => s.payments?.table === key) ? SYSTEM.payments! : SYSTEM[key];
   const columns = own
-    ? Object.entries(own.fields).map(([k, f]) => ({ key: k, label: f.label }))
+    ? [
+        ...Object.entries(own.fields).map(([k, f]) => ({ key: k, label: f.label })),
+        // Кто записан и не отменил ли: это бот пишет всегда, даже если столбца в описании нет.
+        ...(bookingTables(all).has(key) ? ["client", "status"] : [])
+          .filter((k) => !own.fields[k])
+          .map((k) => ({ key: k, label: null })),
+      ]
     : (system ?? []).map((k) => ({ key: k, label: null }));
   return { key, label: own?.label ?? null, columns };
 }
@@ -96,7 +113,9 @@ const cellOf = (row: Row, key: string) => {
 /** Страница строк: только показанные столбцы, служебные поля наружу не идут. */
 export async function builderRows(ctx: TenantContext, key: string, before?: number) {
   assertBuilderOn(ctx);
-  const { columns } = describe(await specs(ctx), key);
+  const all = await specs(ctx);
+  const { columns } = describe(all, key);
+  const bookings = bookingTables(all).has(key);
   let q = builderDb(ctx.db)
     .from("records")
     .select("id, data, created_at")
@@ -117,6 +136,14 @@ export async function builderRows(ctx: TenantContext, key: string, before?: numb
         key === INVOICES && r.data.method === "transfer" && r.data.status === "reported"
           ? String(r.data.id)
           : null,
+      /** Предстоящая запись: её можно отменить. */
+      booking:
+        bookings &&
+        r.data.status === "booked" &&
+        typeof r.data.id === "string" &&
+        Date.parse(String(r.data.starts_at)) > Date.now()
+          ? r.data.id
+          : null,
     })),
     more: data.length > PAGE,
   };
@@ -127,6 +154,7 @@ export async function builderCsv(
   ctx: TenantContext,
   key: string,
   title: (column: string, label: LocalText | null) => string,
+  word: (column: string, label: LocalText | null, value: string) => string = (_c, _l, v) => v,
 ): Promise<{ csv: string; count: number }> {
   assertBuilderOn(ctx);
   const { columns } = describe(await specs(ctx), key);
@@ -148,7 +176,7 @@ export async function builderCsv(
       head,
       rows.map((r) => [
         shopDateTime(r.created_at, ctx.timezone),
-        ...columns.map((c) => cellOf(r.data, c.key)),
+        ...columns.map((c) => word(c.key, c.label, cellOf(r.data, c.key))),
       ]),
     ),
     count: rows.length,
@@ -156,10 +184,21 @@ export async function builderCsv(
 }
 
 /** Ответ продавца о переводе. Возвращает фразу движка: что вышло. */
-export async function confirmTransfer(
+export const confirmTransfer = (
   ctx: TenantContext,
   invoice: string,
   came: boolean,
+  actor: string,
+) => sellerAction(ctx, `own:${came ? "paid" : "no"}:${invoice}`, actor);
+
+/** Отмена записи продавцом: клиент получает сообщение, время снова свободно. */
+export const cancelBookingRow = (ctx: TenantContext, booking: string, actor: string) =>
+  sellerAction(ctx, `own:cancel:${booking}`, actor);
+
+/** То же действие, что кнопкой в Telegram. */
+async function sellerAction(
+  ctx: TenantContext,
+  data: string,
   actor: string,
 ): Promise<string | null> {
   assertBuilderOn(ctx);
@@ -171,11 +210,5 @@ export async function confirmTransfer(
     );
   const { api } = await import("./customer-notify.server");
   const { builderOwnerAction } = await import("@/channels/telegram/builder/handle.server");
-  return builderOwnerAction(
-    ctx,
-    api(ctx),
-    version,
-    `own:${came ? "paid" : "no"}:${invoice}`,
-    actor,
-  );
+  return builderOwnerAction(ctx, api(ctx), version, data, actor);
 }

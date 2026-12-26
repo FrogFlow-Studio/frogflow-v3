@@ -40,7 +40,12 @@ function fakeApi(withUpload = true) {
 describe("отправка своего бота: QR билета", () => {
   it("QR уходит картинкой PNG одной попыткой, с подписью, без ссылки на код", async () => {
     const { api, calls, uploads } = fakeApi();
-    const outbox = builderOutbox({ api, notify: async () => {} });
+    const outbox = builderOutbox({
+      api,
+      notify: async () => {},
+      replyHint: "",
+      forward: async () => {},
+    });
     await outbox.send({
       chatId: "42",
       text: "Ваш билет A-0001",
@@ -59,7 +64,12 @@ describe("отправка своего бота: QR билета", () => {
 
   it("без загрузки файлов текст билета всё равно уходит", async () => {
     const { api, calls } = fakeApi(false);
-    const outbox = builderOutbox({ api, notify: async () => {} });
+    const outbox = builderOutbox({
+      api,
+      notify: async () => {},
+      replyHint: "",
+      forward: async () => {},
+    });
     await outbox.send({
       chatId: "42",
       text: "Ваш билет A-0001",
@@ -72,7 +82,12 @@ describe("отправка своего бота: QR билета", () => {
 describe("отправка своего бота: таблица в сообщении", () => {
   it("таблица уходит моноширинным блоком через entities, со строкой под ней", async () => {
     const { api, calls } = fakeApi();
-    const outbox = builderOutbox({ api, notify: async () => {} });
+    const outbox = builderOutbox({
+      api,
+      notify: async () => {},
+      replyHint: "",
+      forward: async () => {},
+    });
     await outbox.send({ chatId: "42", text: "Цены", mono: "A  1\nБ  2", after: "И ещё 3." });
     expect(calls).toEqual([
       {
