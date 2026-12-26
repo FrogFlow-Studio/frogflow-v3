@@ -18,7 +18,7 @@ function shop() {
   db.tables.manager_chat_state = [];
   db.tables.manager_chat_messages = [];
   db.tables.zernio_logs = [];
-  const ctx = { tenant: { id: "bot-1" }, db } as unknown as TenantContext;
+  const ctx = { tenant: { id: "bot-1", settings: {} }, db } as unknown as TenantContext;
   let seq = 0;
   const dialog = (
     telegramId: number,
@@ -73,6 +73,28 @@ describe("напоминание о диалоге без ответа", () => {
     expect(first.got[0]).toMatchObject({ telegramId: 1, waitingSince: ago(40), lastText: "ау" });
     // Следующий запуск крона — тишина: отметка уже стоит.
     expect((await run(ctx)).got).toHaveLength(0);
+  });
+
+  it("консультант позвал менеджера и отвечает дальше сам — о ждущем покупателе всё равно напоминаем", async () => {
+    const { ctx, db, dialog } = shop();
+    const talk: Array<["customer" | "bot", number]> = [
+      ["customer", 40],
+      ["bot", 39],
+    ];
+    dialog(1, false, talk);
+    dialog(2, false, talk);
+    const open = { reason: "photo", at: ago(39) };
+    db.tables.bot_users = [
+      {
+        bot_id: "bot-1",
+        user_key: "ig:1",
+        telegram_id: 1,
+        state: { consultant: { handoff_open: open } },
+      },
+      { bot_id: "bot-1", user_key: "ig:2", telegram_id: 2, state: { consultant: {} } },
+    ];
+    (ctx.tenant as { settings?: unknown }).settings = { consultant_pricelist: { enabled: true } };
+    expect((await run(ctx)).got.map((d) => d.telegramId)).toEqual([1]);
   });
 
   it("два крона одновременно — одно напоминание", async () => {

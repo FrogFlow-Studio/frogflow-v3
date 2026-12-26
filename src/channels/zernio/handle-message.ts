@@ -493,7 +493,10 @@ export async function handleZernioMessage(
       ["awaiting_proof", "awaiting_payment", "choose_pay"].includes(customer.state.mode ?? "") &&
       m.attachments.length > 0;
     const toShop = isShopStartWord(m.text) && (await sells());
-    if (!toShop && !proofStep) return processed("менеджер ведёт диалог в панели");
+    if (!toShop && !proofStep) {
+      await keepForManager(ctx, customer, m, text);
+      return processed("менеджер ведёт диалог в панели");
+    }
   }
   // Магазин на паузе (неоплата, удаление по запросу владельца): переписка
   // сохранена в «Чате», автоответы молчат — как бот Telegram на паузе.
@@ -616,16 +619,7 @@ export async function handleZernioMessage(
       customerNow = await consultant.resumeConsultant(ctx, customerNow);
       waiting = null;
     } else {
-      // Телефон после передачи заказа (заказ ушёл без него) — в задачу менеджеру.
-      const { phoneIn } = await import("@/core/consultant/memory");
-      const phone = m.text ? phoneIn(m.text) : undefined;
-      if (phone) {
-        const { addContactToOpenTask } = await import("@/core/consultant/tasks");
-        await addContactToOpenTask(ctx, customerNow.userKey, phone);
-      }
-      // Слова покупателя — туда же: задача закрывается ответом менеджера, значит, он их ещё не видел.
-      const { addWordsToOpenTask } = await import("@/core/consultant/tasks");
-      kept = await addWordsToOpenTask(ctx, customerNow.userKey, text);
+      kept = await keepForManager(ctx, customerNow, m, text);
       if (!waiting) {
         // В журнал ответов: сводка качества считает, сколько раз бот молчал при менеджере.
         await recordSilentRun(ctx, customerNow, m, text, "paused");
@@ -1248,6 +1242,23 @@ async function executeConsultantOrder(
 }
 
 /**
+ * Диалог ждёт менеджера: телефон (заказ ушёл без него) и слова покупателя — в
+ * открытую задачу. Задача закрывается ответом менеджера, значит, он их ещё не видел.
+ */
+async function keepForManager(
+  ctx: TenantContext,
+  customer: Customer,
+  m: ParsedMessage,
+  text: string,
+) {
+  const { phoneIn } = await import("@/core/consultant/memory");
+  const { addContactToOpenTask, addWordsToOpenTask } = await import("@/core/consultant/tasks");
+  const phone = m.text ? phoneIn(m.text) : undefined;
+  if (phone) await addContactToOpenTask(ctx, customer.userKey, phone);
+  return addWordsToOpenTask(ctx, customer.userKey, text);
+}
+
+/**
  * Передача менеджеру: «Чат», воронка, обращение и карточка продавцу.
  * `replyNotSent` — фраза покупателю не подтверждена каналом: в карточке пометка.
  */
@@ -1258,7 +1269,9 @@ async function notifyHandoff(
   handoff: import("@/core/consultant/engine.server").Handoff,
   opts: { replyNotSent?: boolean; open?: boolean } = {},
 ) {
-  if (ctx.tenant.modules.manager_chat) {
+  // Бот до ответа менеджера отвечает сам — «у менеджера» в «Чате» не ставим: перехват
+  // молчал бы раньше консультанта (BOVI 17–19.12). Подключиться продавец может сам.
+  if (ctx.tenant.modules.manager_chat && !opts.open) {
     const { connect } = await import("@/core/chat/chat");
     await connect(ctx, customer.telegramId).catch(() => {});
   }

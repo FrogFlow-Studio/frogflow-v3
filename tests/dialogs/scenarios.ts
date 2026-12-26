@@ -4061,7 +4061,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [
@@ -4114,7 +4114,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [
@@ -4146,7 +4146,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [
@@ -4190,7 +4190,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [
@@ -4226,7 +4226,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [
@@ -4262,7 +4262,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     tenantSettings: { consultant_pause_hours: 0 },
     pricelist: {
       catalog: PL_CATALOG,
@@ -4295,7 +4295,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [
@@ -4336,7 +4336,7 @@ export const SCENARIOS: Scenario[] = [
     locale: "ru",
     full: true,
     vertical: "consultant",
-    modules: { shop: true },
+    modules: { shop: true, manager_chat: true }, // как у BOVI: «Чат» включён
     pricelist: {
       catalog: PL_CATALOG,
       rounds: [

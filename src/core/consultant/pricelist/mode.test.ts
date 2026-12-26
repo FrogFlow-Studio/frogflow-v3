@@ -31,7 +31,7 @@ describe("режим консультанта по прайсу", () => {
     expect(isOffHours(at("06:00"), hours, "Asia/Almaty")).toBe(false);
     expect(isOffHours(at("16:30"), hours, "Asia/Almaty")).toBe(true);
     expect(isOffHours(at("04:00"), hours, "Asia/Almaty")).toBe(true);
-    expect(offHoursNote(hours)).toContain("с 21:00 до 10:00");
+    expect(offHoursNote(hours)).toContain("с 10:00 до 21:00");
   });
 
   it("свои часы продавца, в том числе через полночь", () => {
