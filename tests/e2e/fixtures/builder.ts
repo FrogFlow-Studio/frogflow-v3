@@ -22,6 +22,11 @@ export const BUILDER_FORM = {
   desktop: shop(8, "form-desktop"),
   phone: shop(9, "form-phone"),
 } as const;
+/** Удобство сборки: двадцать шагов, отмена, копии, карта, проверочная ссылка. */
+export const BUILDER_COMFORT = {
+  desktop: shop("b", "comfort-desktop"),
+  phone: shop("c", "comfort-phone"),
+} as const;
 /** Запущенный бот: гость стоит на анкете, страница открывается внутри чата. */
 export const BUILDER_LIVE = shop("a", "live");
 export const BUILDER_LIVE_TOKEN = "700000970:E2E-builder-live-token";

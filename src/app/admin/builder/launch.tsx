@@ -1,11 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
+  builderVersionSpecFn,
   builderVersionsFn,
+  closeBuilderTestFn,
+  openBuilderTestFn,
   publishBuilderFn,
   renewChecksFn,
   rollbackBuilderFn,
 } from "@/app/admin/builder.functions";
+import { compareSpecs, isSame } from "@/core/builder/build/compare";
 import type { BotSpec } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, useAction } from "@/app/ui";
@@ -46,6 +50,12 @@ export function LaunchTab({
     void loadVersions.run().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [against, setAgainst] = useState<{ version: number; spec: BotSpec } | null>(null);
+  const compare = useAction(async (version: number) => {
+    if (against?.version === version) return setAgainst(null);
+    const r = await builderVersionSpecFn({ data: { version } });
+    if (r.spec) setAgainst({ version, spec: JSON.parse(r.spec) as BotSpec });
+  });
   const launch = useAction(async () => {
     if (!window.confirm(s.t("builder.launch.warn", { bot: view.telegram ?? "" }))) return;
     const r = await publishBuilderFn({ data: { draftId: draft.id } });
@@ -203,59 +213,202 @@ export function LaunchTab({
           <ErrorBox error={launch.error ?? restore.error} />
         </Card>
       </div>
-      <Card title={s.t("builder.versions")} className="self-start">
-        <p className="mb-3 text-sm text-muted">{s.t("builder.versionsHint")}</p>
-        <ErrorBox error={loadVersions.error} />
-        {!versions.length && !loadVersions.busy && <Empty>{s.t("builder.noVersions")}</Empty>}
-        <ul className="space-y-2 text-sm">
-          {versions.map((v) => (
-            <li key={v.version} className="flex items-center justify-between gap-2">
-              <span>
-                {s.t("builder.version", { n: v.version })}
-                <span className="block text-xs text-muted">
-                  {new Date(v.at).toLocaleString(s.locale)}
-                </span>
-              </span>
-              {v.version === view.liveVersion ? (
-                <Badge tone="ok">{s.t("builder.current")}</Badge>
-              ) : (
-                view.canLaunch && (
+      <div className="space-y-4">
+        <TestLink s={s} view={view} />
+        <Card title={s.t("builder.versions")}>
+          <p className="mb-3 text-sm text-muted">{s.t("builder.versionsHint")}</p>
+          <ErrorBox error={loadVersions.error ?? compare.error} />
+          {!versions.length && !loadVersions.busy && <Empty>{s.t("builder.noVersions")}</Empty>}
+          <ul className="space-y-2 text-sm">
+            {versions.map((v) => (
+              <li key={v.version} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1">
+                    {s.t("builder.version", { n: v.version })}
+                    <span className="block text-xs text-muted">
+                      {new Date(v.at).toLocaleString(s.locale)}
+                    </span>
+                  </span>
                   <button
                     type="button"
                     className="btn-ghost text-xs"
-                    disabled={restore.busy}
-                    onClick={() => void restore.run(v.version).catch(() => {})}
+                    aria-expanded={against?.version === v.version}
+                    disabled={compare.busy}
+                    onClick={() => void compare.run(v.version).catch(() => {})}
                   >
-                    {s.t("builder.restore")}
+                    {s.t("builder.compare")}
                   </button>
-                )
-              )}
-            </li>
-          ))}
-          {view.liveVersion !== null && view.canLaunch && (
-            <li className="flex items-center justify-between gap-2 border-t border-line pt-2">
-              <span>{s.t("builder.shopBot")}</span>
+                  {v.version === view.liveVersion ? (
+                    <Badge tone="ok">{s.t("builder.current")}</Badge>
+                  ) : (
+                    view.canLaunch && (
+                      <button
+                        type="button"
+                        className="btn-ghost text-xs"
+                        disabled={restore.busy}
+                        onClick={() => void restore.run(v.version).catch(() => {})}
+                      >
+                        {s.t("builder.restore")}
+                      </button>
+                    )
+                  )}
+                </div>
+                {against?.version === v.version && (
+                  <Changes s={s} before={against.spec} after={spec} />
+                )}
+              </li>
+            ))}
+            {view.liveVersion !== null && view.canLaunch && (
+              <li className="flex items-center justify-between gap-2 border-t border-line pt-2">
+                <span>{s.t("builder.shopBot")}</span>
+                <button
+                  type="button"
+                  className="btn-ghost text-xs"
+                  disabled={restore.busy}
+                  onClick={() => void restore.run(null).catch(() => {})}
+                >
+                  {s.t("builder.restore")}
+                </button>
+              </li>
+            )}
+          </ul>
+          {more && (
+            <button
+              type="button"
+              className="btn-ghost mt-2 text-xs"
+              onClick={() => void loadVersions.run(versions.at(-1)?.version).catch(() => {})}
+            >
+              {s.t("builder.more")}
+            </button>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** Черновик в настоящем Telegram: ссылка для себя и команды, клиенты говорят с прежним ботом. */
+function TestLink({ s, view }: { s: Screen; view: BuilderView }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const open = useAction(async () => {
+    const r = await openBuilderTestFn();
+    setCopied(false);
+    setNote(
+      !r.ok
+        ? s.t(`builder.test.${r.reason}` as AdminKey)
+        : r.telegram
+          ? null
+          : s.t("builder.test.later"),
+    );
+    await s.refresh();
+  });
+  const close = useAction(async () => {
+    await closeBuilderTestFn();
+    setNote(null);
+    await s.refresh();
+  });
+  const { test } = view;
+  return (
+    <Card title={s.t("builder.test.title")}>
+      <p className="mb-3 text-sm text-muted">{s.t("builder.test.lead")}</p>
+      {view.telegram === null ? (
+        <p className="text-sm">{s.t("builder.launch.noTelegram")}</p>
+      ) : (
+        <>
+          {test && (
+            <div className="mb-3 space-y-1">
+              <a
+                href={test.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block break-all text-sm underline"
+              >
+                {test.url}
+              </a>
+              <p className="text-xs text-muted">
+                {s.t("builder.test.until", { at: new Date(test.until).toLocaleString(s.locale) })}
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {test && (
               <button
                 type="button"
-                className="btn-ghost text-xs"
-                disabled={restore.busy}
-                onClick={() => void restore.run(null).catch(() => {})}
+                className="btn-secondary text-sm"
+                onClick={() =>
+                  void navigator.clipboard
+                    .writeText(test.url)
+                    .then(() => setCopied(true))
+                    .catch(() => {})
+                }
               >
-                {s.t("builder.restore")}
+                {s.t(copied ? "builder.test.copied" : "builder.test.copy")}
               </button>
-            </li>
-          )}
-        </ul>
-        {more && (
-          <button
-            type="button"
-            className="btn-ghost mt-2 text-xs"
-            onClick={() => void loadVersions.run(versions.at(-1)?.version).catch(() => {})}
-          >
-            {s.t("builder.more")}
-          </button>
-        )}
-      </Card>
-    </div>
+            )}
+            <button
+              type="button"
+              className={test ? "btn-ghost text-sm" : "btn-secondary text-sm"}
+              disabled={open.busy || close.busy}
+              onClick={() => void open.run().catch(() => {})}
+            >
+              {s.t(test ? "builder.test.renew" : "builder.test.open")}
+            </button>
+            {test && (
+              <button
+                type="button"
+                className="btn-ghost text-sm text-danger"
+                disabled={open.busy || close.busy}
+                onClick={() => void close.run().catch(() => {})}
+              >
+                {s.t("builder.test.close")}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {note && <p className="mt-2 text-sm text-warn">{note}</p>}
+      <ErrorBox error={open.error ?? close.error} />
+    </Card>
+  );
+}
+
+/** Чем черновик отличается от прежней версии: что появилось, пропало и изменилось. */
+function Changes({ s, before, after }: { s: Screen; before: BotSpec; after: BotSpec }) {
+  const d = compareSpecs(before, after);
+  if (isSame(d)) return <p className="text-xs text-muted">{s.t("builder.compare.same")}</p>;
+  const step = (spec: BotSpec) => (id: string) => stepTitle(s.t, spec, id, s.locale);
+  const table = (spec: BotSpec) => (k: string) =>
+    tableTitle(s.t, k, spec.tables[k]?.label ?? null, s.locale);
+  const groups: Array<[AdminKey, string[]]> = [
+    ["builder.compare.added", d.added.map(step(after))],
+    ["builder.compare.removed", d.removed.map(step(before))],
+    [
+      "builder.compare.changed",
+      d.changed.map(
+        ({ id, what }) =>
+          `${step(after)(id)} (${what.map((w) => s.t(`builder.compare.${w}` as AdminKey)).join(", ")})`,
+      ),
+    ],
+    ["builder.compare.tablesAdded", d.tables.added.map(table(after))],
+    ["builder.compare.tablesRemoved", d.tables.removed.map(table(before))],
+    ["builder.compare.tablesChanged", d.tables.changed.map(table(after))],
+    ["builder.compare.parts", d.parts.map((p) => s.t(`builder.compare.part.${p}` as AdminKey))],
+  ];
+  return (
+    <dl className="space-y-2 rounded-md bg-surface-2 p-3 text-xs">
+      {groups.map(([key, list]) =>
+        list.length ? (
+          <div key={key}>
+            <dt className="font-medium">{s.t(key)}</dt>
+            {list.map((x, i) => (
+              <dd key={i} className="break-words text-muted">
+                {x}
+              </dd>
+            ))}
+          </div>
+        ) : null,
+      )}
+    </dl>
   );
 }

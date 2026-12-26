@@ -120,7 +120,12 @@ function speak(text: LocalText, bot: BotSpec["bot"]): LocalText {
 const VAR_KEYS = new Set(["var", "saveAs", "as", "service"]);
 
 /** Переписывает имена ответов и языки во всём шаге. */
-function rewrite(v: unknown, key: string, names: Map<string, string>, bot: BotSpec["bot"]): unknown {
+function rewrite(
+  v: unknown,
+  key: string,
+  names: Map<string, string>,
+  bot: BotSpec["bot"],
+): unknown {
   if (typeof v === "string") {
     if (VAR_KEYS.has(key)) {
       const [name, ...rest] = v.split(".");
@@ -132,9 +137,7 @@ function rewrite(v: unknown, key: string, names: Map<string, string>, bot: BotSp
   }
   if (Array.isArray(v)) return v.map((x) => rewrite(x, "", names, bot));
   if (typeof v !== "object" || v === null) return v;
-  const out = Object.fromEntries(
-    Object.entries(v).map(([k, x]) => [k, rewrite(x, k, names, bot)]),
-  );
+  const out = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rewrite(x, k, names, bot)]));
   return isLocal(out) ? speak(out, bot) : out;
 }
 
@@ -161,10 +164,10 @@ function withoutUploads(step: Step): Step {
 /** Убирает из текстов ответы, которых в этом боте никто не спрашивает. */
 function dropUnknown(v: unknown, known: (name: string) => boolean): unknown {
   if (typeof v === "string")
-    return v
-      .replace(/[ \t]?\{([a-z][a-z0-9_]*)(?:\.[a-z0-9_]+)?(?:\|[^{}]*)?\}/g, (all, name: string) =>
-        known(name) ? all : "",
-      );
+    return v.replace(
+      /[ \t]?\{([a-z][a-z0-9_]*)(?:\.[a-z0-9_]+)?(?:\|[^{}]*)?\}/g,
+      (all, name: string) => (known(name) ? all : ""),
+    );
   if (Array.isArray(v)) return v.map((x) => dropUnknown(x, known));
   if (typeof v !== "object" || v === null) return v;
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dropUnknown(x, known)]));
@@ -252,7 +255,11 @@ export function pasteClip(
   const short = Object.fromEntries(
     Object.entries(label).map(([l, v]) => [
       l,
-      (v ?? "").replace(/\{[^}]*\}|[*_~`]/g, "").split("\n")[0]!.trim().slice(0, 30) || clip.title,
+      (v ?? "")
+        .replace(/\{[^}]*\}|[*_~`]/g, "")
+        .split("\n")[0]!
+        .trim()
+        .slice(0, 30) || clip.title,
     ]),
   );
   steps[after] =

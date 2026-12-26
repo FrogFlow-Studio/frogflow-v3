@@ -503,10 +503,7 @@ export const BotSpec = z.object({
     .optional(),
   /** Где шаг стоит на карте, если его сдвинули. */
   map: z
-    .record(
-      Id,
-      z.object({ x: z.number().min(0).max(20_000), y: z.number().min(0).max(20_000) }),
-    )
+    .record(Id, z.object({ x: z.number().min(0).max(20_000), y: z.number().min(0).max(20_000) }))
     .optional(),
 });
 export type BotSpec = z.infer<typeof BotSpec>;

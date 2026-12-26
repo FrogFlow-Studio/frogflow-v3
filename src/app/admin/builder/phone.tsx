@@ -10,6 +10,9 @@ import {
   type PhoneSeats,
   type PhoneSession,
 } from "@/core/builder/sim/phone";
+import { bareSpec } from "@/core/builder/build/notes";
+import type { Persona } from "@/core/builder/sim/preset";
+import { stepTitle } from "./labels";
 import { Thumb } from "./media";
 import { Rich } from "./rich";
 import type { AdminKey } from "@/app/i18n/admin";
@@ -19,14 +22,18 @@ import type { Screen } from "./shared";
  * Проба бота в телефоне: тот же движок, что отвечает клиентам, но в памяти страницы. Идёт по
  * схеме, которую владелец видит сейчас, даже несохранённой. В базу ничего не пишет.
  */
-export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
+export function Phone({ s, spec, step }: { s: Screen; spec: BotSpec; step?: string | null }) {
   const langs = spec.bot.languages;
   const [lang, setLang] = useState<Lang>(
     langs.includes(s.locale as Lang) ? (s.locale as Lang) : spec.bot.defaultLanguage,
   );
-  const key = JSON.stringify(spec);
+  const [who, setWho] = useState<Persona>({});
+  const [from, setFrom] = useState<string | null>(null);
+  const start = from && spec.steps[from] ? from : undefined;
+  // Название шага или его место на карте разговора не меняют: проба идёт дальше.
+  const key = JSON.stringify([bareSpec(spec), who, start]);
   const session = useMemo<PhoneSession>(
-    () => phoneSession(spec, { lang }),
+    () => phoneSession(spec, { lang, who, ...(start ? { from: start } : {}) }),
     // Новая схема или язык — разговор с начала.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, lang],
@@ -83,310 +90,385 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
   const pollLine = [...lines].reverse().find((l) => l.from === "bot");
   const openPoll = pollLine?.from === "bot" && pollLine.msg.poll && waits === "poll";
 
+  const others = spec.tags || spec.links;
   return (
-    <div className="flex h-[36rem] flex-col overflow-hidden rounded-[1.75rem] border-4 border-fg/80 bg-surface-2">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{spec.bot.name}</div>
-          <div className="text-[11px] text-muted">{s.t("builder.phoneHint")}</div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {langs.length > 1 && (
-            <select
-              className="input h-7 w-auto py-0 text-xs"
-              value={lang}
-              aria-label={s.t("nav.language")}
-              onChange={(e) => setLang(e.target.value as Lang)}
-            >
-              {langs.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            className="btn-ghost text-xs"
-            onClick={() => {
-              session.restart();
-              setLines([]);
-              setFailed(null);
-              setPay(false);
-            }}
-          >
-            {s.t("builder.phoneRestart")}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {start ? (
+          <>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted">
+              {s.t("builder.phoneFromNow", { step: stepTitle(s.t, spec, start, s.locale) })}
+            </span>
+            <button type="button" className="btn-ghost text-xs" onClick={() => setFrom(null)}>
+              {s.t("builder.phoneFromStart")}
+            </button>
+          </>
+        ) : step && step !== spec.start && spec.steps[step] ? (
+          <button type="button" className="btn-ghost text-xs" onClick={() => setFrom(step)}>
+            {s.t("builder.phoneFrom")}
           </button>
-        </div>
+        ) : null}
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        {lines.length === 0 && (
-          <div className="flex h-full items-center justify-center">
-            <button type="button" className="btn-primary" onClick={() => void act(session.start)}>
-              {s.t("builder.phoneStart")}
-            </button>
-          </div>
-        )}
-        {lines.map((l, i) => (
-          <Line
-            key={i}
-            line={l}
-            s={s}
-            active={l.from === "bot" && l.msg.buttons === last}
-            onPress={(b) => void act(() => session.press(b))}
-            onOwner={(data) => void act(() => session.owner(data))}
-          />
-        ))}
-        {failed && (
-          <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
-            {s.t("builder.phoneFailed", { error: failed })}
-          </div>
-        )}
-        <div ref={end} />
-      </div>
-      {lines.length > 0 && (
-        <div className="space-y-2 border-t border-line bg-surface p-2">
-          {openPoll && pollLine.msg.poll && (
-            <div className="grid gap-1">
-              {pollLine.msg.poll.options.map((o, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className="btn-secondary text-sm"
-                  onClick={() => void act(() => session.vote(i))}
-                >
-                  {o}
-                </button>
-              ))}
-            </div>
-          )}
-          {waits === "phone" && (
-            <button
-              type="button"
-              className="btn-secondary w-full text-sm"
-              onClick={() => void act(() => session.contact())}
-            >
-              {s.t("builder.phoneContact")}
-            </button>
-          )}
-          {waits === "location" && (
-            <button
-              type="button"
-              className="btn-secondary w-full text-sm"
-              onClick={() => void act(session.location)}
-            >
-              {s.t("builder.phoneLocation")}
-            </button>
-          )}
-          {request?.more?.length ? (
-            <div className="flex gap-1">
-              {request.more.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="btn-ghost flex-1 text-xs"
-                  onClick={() => void act(() => session.say(label))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {waits && FILES[waits] ? (
-            <button
-              type="button"
-              className="btn-secondary w-full text-sm"
-              onClick={() => void act(() => session.file(FILES[waits]!))}
-            >
-              {s.t(`builder.phoneSend.${waits}` as AdminKey)}
-            </button>
-          ) : null}
-          {sheet ? (
-            <PhoneForm
-              s={s}
-              lang={lang}
-              questions={sheet}
-              onSend={(answers) => void act(() => session.sendForm(answers))}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-xs text-muted">{s.t("builder.persona")}</summary>
+        <div className="mt-2 space-y-2 rounded-md border border-line p-3">
+          <label className="block">
+            <span className="label">{s.t("builder.personaName")}</span>
+            <input
+              className="input"
+              maxLength={60}
+              value={who.name ?? ""}
+              onChange={(e) => setWho({ ...who, name: e.target.value })}
             />
-          ) : null}
-          {(waits === "photo" || waits === "photos") && (
+          </label>
+          {spec.links && (
+            <label className="block">
+              <span className="label">{s.t("builder.personaSource")}</span>
+              <select
+                className="input"
+                value={who.source ?? ""}
+                onChange={(e) => setWho({ ...who, source: e.target.value })}
+              >
+                <option value="">{s.t("builder.personaNoSource")}</option>
+                {Object.keys(spec.links).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {spec.tags && (
+            <fieldset>
+              <legend className="label">{s.t("builder.personaTags")}</legend>
+              <div className="flex flex-wrap gap-3">
+                {Object.entries(spec.tags).map(([k, name]) => (
+                  <label key={k} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={who.tags?.includes(k) ?? false}
+                      onChange={(e) =>
+                        setWho({
+                          ...who,
+                          tags: e.target.checked
+                            ? [...(who.tags ?? []), k]
+                            : (who.tags ?? []).filter((t) => t !== k),
+                        })
+                      }
+                    />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {!others && <p className="text-xs text-muted">{s.t("builder.personaMore")}</p>}
+        </div>
+      </details>
+      <div className="flex h-[36rem] flex-col overflow-hidden rounded-[1.75rem] border-4 border-fg/80 bg-surface-2">
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">{spec.bot.name}</div>
+            <div className="text-[11px] text-muted">{s.t("builder.phoneHint")}</div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {langs.length > 1 && (
+              <select
+                className="input h-7 w-auto py-0 text-xs"
+                value={lang}
+                aria-label={s.t("nav.language")}
+                onChange={(e) => setLang(e.target.value as Lang)}
+              >
+                {langs.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
-              className="btn-secondary w-full text-sm"
-              onClick={() => void act(session.photo)}
+              className="btn-ghost text-xs"
+              onClick={() => {
+                session.restart();
+                setLines([]);
+                setFailed(null);
+                setPay(false);
+              }}
             >
-              {s.t("builder.phonePhoto")}
+              {s.t("builder.phoneRestart")}
             </button>
-          )}
-          {goods && (
-            <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
-              <div className="text-[11px] text-muted">{s.t("builder.phoneStore")}</div>
-              {goods.map((g) => (
-                <div key={g.id} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate">
-                    {g.name} · {g.price}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      className="rounded border border-line px-1.5"
-                      onClick={() =>
-                        setBasket((b) => ({ ...b, [g.id]: Math.max(0, (b[g.id] ?? 0) - 1) }))
-                      }
-                    >
-                      −
-                    </button>
-                    <span className="w-4 text-center">{basket[g.id] ?? 0}</span>
-                    <button
-                      type="button"
-                      className="rounded border border-line px-1.5"
-                      onClick={() =>
-                        setBasket((b) => ({ ...b, [g.id]: Math.min(99, (b[g.id] ?? 0) + 1) }))
-                      }
-                    >
-                      +
-                    </button>
-                  </span>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="btn-secondary w-full text-sm"
-                disabled={!Object.values(basket).some((n) => n > 0)}
-                onClick={() =>
-                  void act(() =>
-                    session.pickItems(
-                      Object.entries(basket)
-                        .filter(([, qty]) => qty > 0)
-                        .map(([i, qty]) => ({ i, qty })),
-                    ),
-                  )
-                }
-              >
-                {s.t("builder.phoneSeatsDone")}
+          </div>
+        </div>
+        <div className="flex-1 space-y-2 overflow-y-auto p-3">
+          {lines.length === 0 && (
+            <div className="flex h-full items-center justify-center">
+              <button type="button" className="btn-primary" onClick={() => void act(session.start)}>
+                {s.t("builder.phoneStart")}
               </button>
             </div>
           )}
-          {slots && (
-            <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
-              <div className="text-[11px] text-muted">{s.t("builder.phoneCalendar")}</div>
-              {slots.map((d) => (
-                <div key={d.date} className="flex flex-wrap items-center gap-1">
-                  <span className="w-10 text-[11px] text-muted">
-                    {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
-                  </span>
-                  {d.times.map((tm) => (
-                    <button
-                      key={tm}
-                      type="button"
-                      className="rounded border border-line px-1.5 py-0.5 text-xs"
-                      onClick={() => void act(() => session.pickSlot(d.date, tm))}
-                    >
-                      {tm}
-                    </button>
-                  ))}
-                </div>
-              ))}
+          {lines.map((l, i) => (
+            <Line
+              key={i}
+              line={l}
+              s={s}
+              active={l.from === "bot" && l.msg.buttons === last}
+              onPress={(b) => void act(() => session.press(b))}
+              onOwner={(data) => void act(() => session.owner(data))}
+            />
+          ))}
+          {failed && (
+            <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+              {s.t("builder.phoneFailed", { error: failed })}
             </div>
           )}
-          {hall && (
-            <div className="space-y-1.5 rounded-lg border border-line bg-surface p-2">
-              <div className="text-[11px] text-muted">{s.t("builder.phoneSeats")}</div>
-              <div className="flex flex-wrap gap-1">
-                {hall.general
-                  ? Array.from({ length: Math.min(hall.max, hall.free.length) }, (_, i) => (
+          <div ref={end} />
+        </div>
+        {lines.length > 0 && (
+          <div className="space-y-2 border-t border-line bg-surface p-2">
+            {openPoll && pollLine.msg.poll && (
+              <div className="grid gap-1">
+                {pollLine.msg.poll.options.map((o, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className="btn-secondary text-sm"
+                    onClick={() => void act(() => session.vote(i))}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            )}
+            {waits === "phone" && (
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                onClick={() => void act(() => session.contact())}
+              >
+                {s.t("builder.phoneContact")}
+              </button>
+            )}
+            {waits === "location" && (
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                onClick={() => void act(session.location)}
+              >
+                {s.t("builder.phoneLocation")}
+              </button>
+            )}
+            {request?.more?.length ? (
+              <div className="flex gap-1">
+                {request.more.map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="btn-ghost flex-1 text-xs"
+                    onClick={() => void act(() => session.say(label))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {waits && FILES[waits] ? (
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                onClick={() => void act(() => session.file(FILES[waits]!))}
+              >
+                {s.t(`builder.phoneSend.${waits}` as AdminKey)}
+              </button>
+            ) : null}
+            {sheet ? (
+              <PhoneForm
+                s={s}
+                lang={lang}
+                questions={sheet}
+                onSend={(answers) => void act(() => session.sendForm(answers))}
+              />
+            ) : null}
+            {(waits === "photo" || waits === "photos") && (
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                onClick={() => void act(session.photo)}
+              >
+                {s.t("builder.phonePhoto")}
+              </button>
+            )}
+            {goods && (
+              <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+                <div className="text-[11px] text-muted">{s.t("builder.phoneStore")}</div>
+                {goods.map((g) => (
+                  <div key={g.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate">
+                      {g.name} · {g.price}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1">
                       <button
-                        key={i}
                         type="button"
-                        className="btn-secondary px-2 text-xs"
-                        onClick={() => void act(() => session.pickSeats(i + 1))}
+                        className="rounded border border-line px-1.5"
+                        onClick={() =>
+                          setBasket((b) => ({ ...b, [g.id]: Math.max(0, (b[g.id] ?? 0) - 1) }))
+                        }
                       >
-                        {i + 1}
+                        −
                       </button>
-                    ))
-                  : hall.free.map((label) => (
+                      <span className="w-4 text-center">{basket[g.id] ?? 0}</span>
+                      <button
+                        type="button"
+                        className="rounded border border-line px-1.5"
+                        onClick={() =>
+                          setBasket((b) => ({ ...b, [g.id]: Math.min(99, (b[g.id] ?? 0) + 1) }))
+                        }
+                      >
+                        +
+                      </button>
+                    </span>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="btn-secondary w-full text-sm"
+                  disabled={!Object.values(basket).some((n) => n > 0)}
+                  onClick={() =>
+                    void act(() =>
+                      session.pickItems(
+                        Object.entries(basket)
+                          .filter(([, qty]) => qty > 0)
+                          .map(([i, qty]) => ({ i, qty })),
+                      ),
+                    )
+                  }
+                >
+                  {s.t("builder.phoneSeatsDone")}
+                </button>
+              </div>
+            )}
+            {slots && (
+              <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+                <div className="text-[11px] text-muted">{s.t("builder.phoneCalendar")}</div>
+                {slots.map((d) => (
+                  <div key={d.date} className="flex flex-wrap items-center gap-1">
+                    <span className="w-10 text-[11px] text-muted">
+                      {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
+                    </span>
+                    {d.times.map((tm) => (
+                      <button
+                        key={tm}
+                        type="button"
+                        className="rounded border border-line px-1.5 py-0.5 text-xs"
+                        onClick={() => void act(() => session.pickSlot(d.date, tm))}
+                      >
+                        {tm}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+            {hall && (
+              <div className="space-y-1.5 rounded-lg border border-line bg-surface p-2">
+                <div className="text-[11px] text-muted">{s.t("builder.phoneSeats")}</div>
+                <div className="flex flex-wrap gap-1">
+                  {hall.general
+                    ? Array.from({ length: Math.min(hall.max, hall.free.length) }, (_, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          className="btn-secondary px-2 text-xs"
+                          onClick={() => void act(() => session.pickSeats(i + 1))}
+                        >
+                          {i + 1}
+                        </button>
+                      ))
+                    : hall.free.map((label) => (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={chosen.includes(label)}
+                          className={`rounded px-2 py-1 text-xs ${
+                            chosen.includes(label) ? "bg-accent text-white" : "border border-line"
+                          }`}
+                          onClick={() =>
+                            setChosen((c) =>
+                              c.includes(label)
+                                ? c.filter((x) => x !== label)
+                                : c.length < hall.max
+                                  ? [...c, label]
+                                  : c,
+                            )
+                          }
+                        >
+                          {label}
+                        </button>
+                      ))}
+                </div>
+                {!hall.general && (
+                  <button
+                    type="button"
+                    className="btn-secondary w-full text-sm"
+                    disabled={!chosen.length}
+                    onClick={() => void act(() => session.pickSeats(chosen))}
+                  >
+                    {s.t("builder.phoneSeatsDone")}
+                  </button>
+                )}
+              </div>
+            )}
+            {pay && (
+              <button
+                type="button"
+                className="btn-secondary w-full text-sm"
+                onClick={() => void act(session.payInvoice)}
+              >
+                ⭐ {s.t("builder.phonePay")}
+              </button>
+            )}
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const v = text.trim();
+                if (!v) return;
+                setText("");
+                void act(() => (v.startsWith("/") ? session.start() : session.say(v)));
+              }}
+            >
+              <input
+                className="input flex-1"
+                value={text}
+                placeholder={menu?.hint ?? s.t("builder.phoneInput")}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <button type="submit" className="btn-primary">
+                {s.t("builder.phoneSend")}
+              </button>
+            </form>
+            {menu ? (
+              <div className="space-y-1" role="group" aria-label={s.t("builder.menu")}>
+                {menu.rows.map((row, r) => (
+                  <div key={r} className="flex gap-1">
+                    {row.map((label) => (
                       <button
                         key={label}
                         type="button"
-                        aria-pressed={chosen.includes(label)}
-                        className={`rounded px-2 py-1 text-xs ${
-                          chosen.includes(label) ? "bg-accent text-white" : "border border-line"
-                        }`}
-                        onClick={() =>
-                          setChosen((c) =>
-                            c.includes(label)
-                              ? c.filter((x) => x !== label)
-                              : c.length < hall.max
-                                ? [...c, label]
-                                : c,
-                          )
-                        }
+                        className="min-w-0 flex-1 truncate rounded-md border border-line bg-surface-2 px-2 py-1.5 text-xs"
+                        onClick={() => void act(() => session.say(label))}
                       >
                         {label}
                       </button>
                     ))}
+                  </div>
+                ))}
               </div>
-              {!hall.general && (
-                <button
-                  type="button"
-                  className="btn-secondary w-full text-sm"
-                  disabled={!chosen.length}
-                  onClick={() => void act(() => session.pickSeats(chosen))}
-                >
-                  {s.t("builder.phoneSeatsDone")}
-                </button>
-              )}
-            </div>
-          )}
-          {pay && (
-            <button
-              type="button"
-              className="btn-secondary w-full text-sm"
-              onClick={() => void act(session.payInvoice)}
-            >
-              ⭐ {s.t("builder.phonePay")}
-            </button>
-          )}
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = text.trim();
-              if (!v) return;
-              setText("");
-              void act(() => (v.startsWith("/") ? session.start() : session.say(v)));
-            }}
-          >
-            <input
-              className="input flex-1"
-              value={text}
-              placeholder={menu?.hint ?? s.t("builder.phoneInput")}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <button type="submit" className="btn-primary">
-              {s.t("builder.phoneSend")}
-            </button>
-          </form>
-          {menu ? (
-            <div className="space-y-1" role="group" aria-label={s.t("builder.menu")}>
-              {menu.rows.map((row, r) => (
-                <div key={r} className="flex gap-1">
-                  {row.map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className="min-w-0 flex-1 truncate rounded-md border border-line bg-surface-2 px-2 py-1.5 text-xs"
-                      onClick={() => void act(() => session.say(label))}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      )}
+            ) : null}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

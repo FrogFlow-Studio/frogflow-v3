@@ -5,7 +5,8 @@ import { compareSpecs, isSame } from "@/core/builder/build/compare";
 import { diffSpec, removeStep, stepLinks } from "@/core/builder/build/edit";
 import { record, redo, startHistory, undo } from "@/core/builder/build/history";
 import { newDraft, type Draft } from "@/core/builder/build/machine";
-import { hardIssues, manualEdit } from "@/core/builder/build/manual";
+import { hardIssues } from "@/core/builder/build/issues";
+import { manualEdit } from "@/core/builder/build/manual";
 import { bareSpec, dropOrphans, searchSteps, setNote, setSpot } from "@/core/builder/build/notes";
 import { addStep } from "@/core/builder/build/palette";
 import { setText } from "@/core/builder/build/screen";
@@ -108,6 +109,8 @@ describe("копия шага и ветки", () => {
       const s = make(t);
       for (const id of Object.keys(s.steps)) {
         if (id === s.start || s.steps[id]!.type === "end") continue;
+        // Итог анкеты без вопросов перед ним схема не примет: это скажет строка сохранения.
+        if (s.steps[id]!.type === "review") continue;
         const c = clip(s, id, true);
         expect(Clip.safeParse(JSON.parse(JSON.stringify(c))).success).toBe(true);
         const out = pasteClip(s, c, s.start, "button:new", HERE);
@@ -175,9 +178,14 @@ describe("сравнение версий", () => {
   it("сменился только переход", () => {
     const s = make("tickets");
     const id = Object.keys(s.steps).find(
-      (x) => s.steps[x]!.type === "message" && stepLinks(s.steps[x]!).some((l) => l.slot === "next" && l.to),
+      (x) =>
+        s.steps[x]!.type === "message" &&
+        stepLinks(s.steps[x]!).some((l) => l.slot === "next" && l.to),
     )!;
-    const next = { ...s, steps: { ...s.steps, [id]: { ...s.steps[id]!, next: s.start } } } as BotSpec;
+    const next = {
+      ...s,
+      steps: { ...s.steps, [id]: { ...s.steps[id]!, next: s.start } },
+    } as BotSpec;
     expect(compareSpecs(s, next).changed).toEqual([{ id, what: ["links"] }]);
   });
 });
@@ -192,7 +200,11 @@ describe("правки руками подряд", () => {
       built: { spec: s, scenarios: [], auto: true },
     };
     const edit = async (text: string, at: string) => {
-      const r = await manualEdit(d, diffSpec(d.built!.spec, type(d.built!.spec, text)), new Date(at));
+      const r = await manualEdit(
+        d,
+        diffSpec(d.built!.spec, type(d.built!.spec, text)),
+        new Date(at),
+      );
       if (!r.ok) throw new Error("не сохранилось");
       d = r.draft;
     };
@@ -220,7 +232,10 @@ describe("проба с выбранного шага", () => {
       ...setText(make("blank"), "hello", "ru", "Здравствуйте, {user.name}!")!,
       tags: { vip: "ВИП" },
     };
-    const p = phoneSession(s, { lang: "ru", who: { name: "Айгерим", tags: ["vip"], source: "insta" } });
+    const p = phoneSession(s, {
+      lang: "ru",
+      who: { name: "Айгерим", tags: ["vip"], source: "insta" },
+    });
     const lines = await p.start();
     expect(JSON.stringify(lines)).toContain("Здравствуйте, Айгерим!");
     expect(await p.known()).toMatchObject({ tags: { vip: true }, _src: "insta" });

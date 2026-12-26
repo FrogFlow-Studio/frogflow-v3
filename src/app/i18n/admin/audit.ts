@@ -232,6 +232,10 @@ export const ru = {
   "audit.action.saveStoreAboutFn": "изменил страницу «О магазине»",
   "audit.action.attachModelMediaFn": "прикрепил фото/видео к товару в прайсе",
   "audit.action.deleteModelMediaFn": "удалил фото/видео товара из прайса",
+  "audit.action.openBuilderTestFn": "открыл проверочную ссылку на бота",
+  "audit.action.closeBuilderTestFn": "закрыл проверочную ссылку на бота",
+  "audit.action.saveBuilderClipFn": "сохранил кусок бота в библиотеку",
+  "audit.action.deleteBuilderClipFn": "удалил кусок бота из библиотеки",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -465,6 +469,10 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.saveStoreAboutFn": "«Дүкен туралы» бетін өзгертті",
   "audit.action.attachModelMediaFn": "прайстегі тауарға фото/бейне бекітті",
   "audit.action.deleteModelMediaFn": "прайстен тауар фото/бейнесін өшірді",
+  "audit.action.openBuilderTestFn": "ботты тексеру сілтемесін ашты",
+  "audit.action.closeBuilderTestFn": "ботты тексеру сілтемесін жапты",
+  "audit.action.saveBuilderClipFn": "бот бөлігін кітапханаға сақтады",
+  "audit.action.deleteBuilderClipFn": "бот бөлігін кітапханадан өшірді",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -699,6 +707,10 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.saveStoreAboutFn": "changed the “About the shop” page",
   "audit.action.attachModelMediaFn": "attached photo/video to product in price list",
   "audit.action.deleteModelMediaFn": "deleted product photo/video from price list",
+  "audit.action.openBuilderTestFn": "opened a test link to the bot",
+  "audit.action.closeBuilderTestFn": "closed the bot's test link",
+  "audit.action.saveBuilderClipFn": "saved a bot piece to the library",
+  "audit.action.deleteBuilderClipFn": "deleted a bot piece from the library",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -934,4 +946,8 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.saveStoreAboutFn": "«Do‘kon haqida» sahifasini o‘zgartirdi",
   "audit.action.attachModelMediaFn": "narxnomadagi tovarga foto/video biriktirdi",
   "audit.action.deleteModelMediaFn": "narxnomadagi tovar foto/videosini oʻchirdi",
+  "audit.action.openBuilderTestFn": "bot uchun sinov havolasini ochdi",
+  "audit.action.closeBuilderTestFn": "botning sinov havolasini yopdi",
+  "audit.action.saveBuilderClipFn": "bot qismini kutubxonaga saqladi",
+  "audit.action.deleteBuilderClipFn": "bot qismini kutubxonadan oʻchirdi",
 };

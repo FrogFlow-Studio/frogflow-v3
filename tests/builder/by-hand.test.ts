@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blanks, removeStep } from "@/core/builder/build/edit";
-import { hardIssues } from "@/core/builder/build/manual";
+import { hardIssues } from "@/core/builder/build/issues";
 import { addStep, PALETTE, STEP_KINDS, type StepKind } from "@/core/builder/build/palette";
 import { runChecks } from "@/core/builder/build/scenarios";
 import { removeButton } from "@/core/builder/build/buttons";

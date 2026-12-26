@@ -41,19 +41,16 @@ test("готовый бот «Заявки»: правка текста, про�
   await page.getByRole("button", { name: "Оставить заявку", exact: true }).first().click();
   await expect(page.getByText("Что случилось?", { exact: true }).last()).toBeVisible();
 
-  // Правка приветствия: телефон сразу говорит новым текстом, после «Сохранить» — сервер.
+  // Правка приветствия: телефон сразу говорит новым текстом, сервер получает правку сам.
   const text = page.getByRole("textbox", { name: "Текст", exact: true });
   await text.fill("Добрый день! Опишите поломку.");
-  await expect(page.getByText("Есть несохранённые изменения", { exact: true })).toBeVisible();
+  await expect(page.getByText("Сохраняем…", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Сначала", exact: true }).click();
   await page.getByRole("button", { name: "Начать разговор", exact: true }).click();
   await expect(
     page.locator("div.whitespace-pre-wrap", { hasText: "Добрый день! Опишите поломку." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await expect(
-    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Текст", exact: true })).toHaveValue(
     "Добрый день! Опишите поломку.",
@@ -187,10 +184,7 @@ test("бот с пустого листа: шаги руками, проба в 
   await page.getByRole("button", { name: "›", exact: true }).last().click();
   await expect(page.locator("strong", { hasText: "Здоровая спина" }).last()).toBeVisible();
   await shot("own-4b-cards");
-  await button("Сохранить").click();
-  await expect(
-    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Данные", exact: true }).click();
   await shot("own-5-data");
   await page.getByRole("tab", { name: "Запуск и версии", exact: true }).click();
@@ -260,10 +254,7 @@ test("логика руками: ветки по ответу, напомина�
   await page.getByPlaceholder("Сообщение").last().press("Enter");
   await expect(said("Занятие стоит 3000 ₸").last()).toBeVisible();
   await shot("logic-4-phone");
-  await button("Сохранить").click();
-  await expect(
-    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
@@ -357,10 +348,7 @@ test("анкета руками: десять вопросов, проверка
   await expect(said("Проверьте ответы").last()).toContainText("new@mail.kz");
   await expect(said("Проверьте ответы").last()).toContainText("Асель");
   await page.getByRole("button", { name: "Всё верно", exact: true }).last().click();
-  await button("Сохранить").click();
-  await expect(
-    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);

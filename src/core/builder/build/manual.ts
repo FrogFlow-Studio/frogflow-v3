@@ -1,5 +1,5 @@
 import { dropOrphans } from "./notes";
-import { checkSpec } from "../check";
+import { hardIssues } from "./issues";
 import type { BotSpec, Issue, LocalText } from "../spec";
 import { MAX_UNDO, type Built, type Draft } from "./machine";
 import { applyPatch } from "./patch";
@@ -12,16 +12,7 @@ import { walkScenarios } from "./walk";
  * не вернёт как было или не составит проверки заново.
  */
 
-/** Не мешает работать дальше: шаг, до которого пока нельзя дойти. Запуск такое не пропустит. */
-const SOFT: ReadonlySet<Issue["code"]> = new Set(["unreachable_step"]);
-
 export type ManualResult = { ok: true; draft: Draft } | { ok: false; issues: Issue[] };
-
-/** Ошибки, с которыми бота нельзя даже сохранить. */
-export const hardIssues = (spec: unknown): Issue[] => {
-  const r = checkSpec(spec);
-  return r.ok ? [] : r.issues.filter((i) => !SOFT.has(i.code));
-};
 
 /** Правки руками подряд отменяются вместе: экран сохраняет их сам, по нескольку раз в минуту. */
 export const MANUAL_MS = 10 * 60_000;

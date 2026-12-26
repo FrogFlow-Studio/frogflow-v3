@@ -20,7 +20,7 @@ import {
   setRemember,
 } from "@/core/builder/build/buttons";
 import { blanks, diffSpec, removeStep, stepOrder } from "@/core/builder/build/edit";
-import { hardIssues } from "@/core/builder/build/manual";
+import { hardIssues } from "@/core/builder/build/issues";
 import { applyPatch } from "@/core/builder/build/patch";
 import { addStep } from "@/core/builder/build/palette";
 import { runChecks } from "@/core/builder/build/scenarios";

@@ -11,6 +11,8 @@ import { linkTo, setCommand, stepCommand } from "@/core/builder/build/settings";
 import { setText } from "@/core/builder/build/screen";
 import { hasRoomForButton } from "@/core/builder/build/palette";
 import { varsBefore } from "@/core/builder/build/vars";
+import { useState } from "react";
+import { searchSteps, setNote } from "@/core/builder/build/notes";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import { Badge, Card } from "@/app/ui";
 import { Choices, Condition, LangTabs, QuizEditor, StepSettings, VarText } from "./fields";
@@ -18,6 +20,8 @@ import { ButtonsEditor, StepSelect } from "./buttons";
 import { StepLogic } from "./logic";
 import { pickText, slotLabel, stepKind, stepTitle } from "./labels";
 import { usualPlace, type Place } from "./palette";
+import { CopyStep, type Here } from "./clips";
+import { issueText } from "./labels";
 import type { Screen } from "./shared";
 
 /** Шаги так, как идёт клиент: от начала вглубь, недостижимые в конце. */
@@ -28,6 +32,7 @@ export function StepList({
   onSelect,
   onAdd,
   blankSteps,
+  wrong,
 }: {
   s: Screen;
   spec: BotSpec;
@@ -35,11 +40,29 @@ export function StepList({
   onSelect: (id: string) => void;
   onAdd: () => void;
   blankSteps: string[];
+  /** Ошибки по шагам: с ними бота не сохранить. */
+  wrong: Map<string, string[]>;
 }) {
-  const order = stepOrder(spec);
+  const [query, setQuery] = useState("");
+  const found = query.trim() ? new Map(searchSteps(spec, query).map((f) => [f.id, f.part])) : null;
+  const all = stepOrder(spec);
+  const order = found ? all.filter(({ id }) => found.has(id)) : all;
   const unfilled = new Set(blankSteps);
   return (
     <Card title={s.t("builder.steps")} className="self-start">
+      {all.length > 5 || query ? (
+        <input
+          type="search"
+          className="input mb-2"
+          value={query}
+          placeholder={s.t("builder.search")}
+          aria-label={s.t("builder.search")}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      ) : null}
+      {found && !order.length ? (
+        <p className="mb-2 text-sm text-muted">{s.t("builder.searchNone")}</p>
+      ) : null}
       <ol className="-mx-2 space-y-0.5">
         {order.map(({ id, depth }) => {
           const step = spec.steps[id]!;
@@ -53,17 +76,21 @@ export function StepList({
                 aria-current={on ? "step" : undefined}
                 onClick={() => onSelect(id)}
                 className={`w-full rounded-md px-2 py-1.5 text-left text-sm ${on ? "bg-accent/10 ring-1 ring-accent/40" : "hover:bg-surface-2"}`}
-                style={{ paddingLeft: `${0.5 + Math.min(depth ?? 0, 6) * 0.5}rem` }}
+                style={{ paddingLeft: `${0.5 + (found ? 0 : Math.min(depth ?? 0, 6) * 0.5)}rem` }}
               >
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                   <span className={title === kind ? "text-sm text-fg" : ""}>{kind}</span>
                   {id === spec.start ? (
                     <Badge tone="accent">{s.t("builder.startMark")}</Badge>
                   ) : null}
+                  {wrong.has(id) ? <Badge tone="danger">{s.t("builder.wrong")}</Badge> : null}
                   {unfilled.has(id) ? <Badge tone="warn">{s.t("builder.blank")}</Badge> : null}
                   {depth === null ? <Badge tone="danger">{s.t("builder.lostMark")}</Badge> : null}
                 </span>
                 {title === kind ? null : <span className="block truncate">{title}</span>}
+                {found && found.get(id) !== title ? (
+                  <span className="block truncate text-xs text-muted">{found.get(id)}</span>
+                ) : null}
               </button>
             </li>
           );
@@ -104,10 +131,14 @@ interface PanelProps {
   onSelect: (id: string | null) => void;
   /** Открыть список шагов, которые можно поставить сюда. */
   onAdd: (place: Place | null) => void;
+  here: Here;
+  /** Что в этом шаге не так. */
+  wrong: string[];
 }
 
 /** Всё, что владелец меняет в шаге сам: текст, кнопки, варианты, настройки блока, куда дальше. */
-export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAdd }: PanelProps) {
+export function StepPanel(props: PanelProps) {
+  const { s, spec, id, lang, setLang, onChange, onSelect, onAdd, here, wrong } = props;
   const step = id ? spec.steps[id] : undefined;
   if (!id || !step)
     return (
@@ -125,6 +156,13 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
   return (
     <Card title={stepKind(s.t, step)}>
       <div className="space-y-4">
+        {wrong.length ? (
+          <ul className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
+            {wrong.map((code) => (
+              <li key={code}>{issueText(s.t, code)}</li>
+            ))}
+          </ul>
+        ) : null}
         {NO_TEXT.has(step.type) ? null : (
           <LangTabs spec={spec} lang={lang} setLang={setLang} blank={blankLangs(step)} />
         )}
@@ -207,6 +245,30 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
             <span className="mt-1 block text-xs text-muted">{s.t("builder.commandHint")}</span>
           </label>
         ) : null}
+        <details open={Boolean(spec.notes?.[id])}>
+          <summary className="cursor-pointer text-sm">{s.t("builder.note")}</summary>
+          <div className="mt-2 space-y-2">
+            <label className="block">
+              <span className="label">{s.t("builder.noteName")}</span>
+              <input
+                className="input"
+                maxLength={60}
+                value={spec.notes?.[id]?.name ?? ""}
+                onChange={(e) => onChange(setNote(spec, id, { name: e.target.value }))}
+              />
+            </label>
+            <label className="block">
+              <span className="label">{s.t("builder.noteText")}</span>
+              <textarea
+                className="input min-h-16"
+                maxLength={500}
+                value={spec.notes?.[id]?.text ?? ""}
+                onChange={(e) => onChange(setNote(spec, id, { text: e.target.value }))}
+              />
+            </label>
+            <p className="text-xs text-muted">{s.t("builder.noteHint")}</p>
+          </div>
+        </details>
         <div className="flex flex-wrap gap-2 border-t border-line pt-3">
           {below || hasRoomForButton(step) ? (
             <button type="button" className="btn-primary" onClick={() => onAdd(below)}>
@@ -240,6 +302,7 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
             {s.t("builder.remove")}
           </button>
         </div>
+        <CopyStep s={s} spec={spec} id={id} here={here} onPaste={() => onAdd(below)} />
       </div>
     </Card>
   );

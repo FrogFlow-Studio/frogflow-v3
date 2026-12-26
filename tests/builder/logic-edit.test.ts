@@ -31,7 +31,7 @@ import {
   setWords,
   splitPhrases,
 } from "@/core/builder/build/logic";
-import { hardIssues } from "@/core/builder/build/manual";
+import { hardIssues } from "@/core/builder/build/issues";
 import { addStep, type StepKind } from "@/core/builder/build/palette";
 import { applyPatch } from "@/core/builder/build/patch";
 import { caseVars, conditionVars } from "@/core/builder/build/settings";

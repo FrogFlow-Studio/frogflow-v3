@@ -11,6 +11,7 @@ import type { BotSpec } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Card } from "@/app/ui";
 import { slotLabel, stepKind, stepTitle } from "./labels";
+import { PasteList, type Here } from "./clips";
 import type { Screen } from "./shared";
 
 /** Куда встанет следующий шаг. */
@@ -42,6 +43,7 @@ export function AddStep({
   spec,
   place,
   utcOffset,
+  here,
   onPlace,
   onAdded,
   onClose,
@@ -50,6 +52,7 @@ export function AddStep({
   spec: BotSpec;
   place: Place | null;
   utcOffset: string;
+  here: Here;
   onPlace: (p: Place) => void;
   onAdded: (spec: BotSpec, id: string, next: Place) => void;
   onClose: () => void;
@@ -104,6 +107,15 @@ export function AddStep({
               </label>
             ) : null}
           </div>
+          <PasteList
+            s={s}
+            spec={spec}
+            place={place}
+            here={here}
+            onAdded={(made) =>
+              onAdded(made.spec, made.id, { after: made.last, slot: made.lastSlot })
+            }
+          />
           {(Object.keys(PALETTE) as PaletteGroup[]).map((g) => (
             <section key={g}>
               <h3 className="mb-1.5 text-sm font-semibold">

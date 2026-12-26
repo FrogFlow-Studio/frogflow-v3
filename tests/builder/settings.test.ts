@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hardIssues } from "@/core/builder/build/manual";
+import { hardIssues } from "@/core/builder/build/issues";
 import { addStep, STEP_KINDS, type StepKind } from "@/core/builder/build/palette";
 import {
   addChoice,

@@ -148,6 +148,8 @@ export function slotLabel(t: T, spec: BotSpec, step: Step, slot: string, locale:
 export function stepTitle(t: T, spec: BotSpec, id: string, locale: Locale): string {
   const step = spec.steps[id];
   if (!step) return id;
+  const named = spec.notes?.[id]?.name;
+  if (named) return named;
   const main = spec.bot.defaultLanguage;
   const names =
     step.type === "tag"

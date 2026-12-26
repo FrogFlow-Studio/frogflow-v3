@@ -1,4 +1,18 @@
-import type { BotSpec, Lang } from "../spec";
+import type { BotSpec } from "../spec";
+import {
+  HANDOFF,
+  HUMAN,
+  L,
+  NAME,
+  PAIR,
+  PHONE,
+  pick,
+  t,
+  type TemplateOptions,
+} from "./template-parts";
+import { MORE } from "./templates-more";
+
+export type { TemplateOptions };
 
 /**
  * Готовые боты: с них начинают без ИИ, в том числе на бесплатной неделе. Места, которые знает
@@ -11,54 +25,17 @@ export const TEMPLATE_IDS = [
   "tickets",
   "shop",
   "hall",
+  "cafe",
+  "delivery",
+  "courses",
+  "club",
+  "rent",
+  "realty",
   "blank",
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
-type Locale = "ru" | "kk" | "en" | "uz";
-
-export interface TemplateOptions {
-  /** Язык панели владельца: бот говорит на нём и на втором языке из пары. */
-  locale: Locale;
-  name: string;
-  /** Часовой пояс магазина вида "+05:00": по нему бот показывает время записи. */
-  utcOffset: string;
-}
-
-const PAIR: Record<Locale, Lang[]> = {
-  ru: ["ru", "kk"],
-  kk: ["kk", "ru"],
-  uz: ["uz", "ru"],
-  en: ["en", "ru"],
-};
-
-type Four = Record<Locale, string>;
-const t = (ru: string, kk: string, en: string, uz: string): Four => ({ ru, kk, en, uz });
-
-const PHONE = t(
-  "Ваш телефон? Нажмите кнопку или напишите номер.",
-  "Телефоныңыз? Батырманы басыңыз немесе нөмірді жазыңыз.",
-  "Your phone number? Press the button or type it.",
-  "Telefoningiz? Tugmani bosing yoki raqamni yozing.",
-);
-const NAME = t("Как вас зовут?", "Атыңыз кім?", "What is your name?", "Ismingiz nima?");
-const HUMAN = t("Написать человеку", "Адамға жазу", "Message a person", "Odamga yozish");
-const HANDOFF = {
-  type: "handoff",
-  text: t(
-    "Напишите вопрос, вам ответит человек.",
-    "Сұрағыңызды жазыңыз, сізге адам жауап береді.",
-    "Type your question, a person will reply.",
-    "Savolingizni yozing, sizga odam javob beradi.",
-  ),
-};
-const L = {
-  name: t("Имя", "Аты", "Name", "Ism"),
-  phone: t("Телефон", "Телефон", "Phone", "Telefon"),
-  title: t("Название", "Атауы", "Title", "Nomi"),
-  price: t("Цена", "Бағасы", "Price", "Narxi"),
-};
-
 const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>> = {
+  ...MORE,
   booking: (o) => ({
     tables: {
       services: {
@@ -774,8 +751,6 @@ const SPECS: Record<TemplateId, (o: TemplateOptions) => Record<string, unknown>>
     payments: { onPaid: "paid", table: "payments" },
   }),
 };
-
-const pick = (o: TemplateOptions, text: Four) => text[o.locale];
 
 export function templateSpec(id: TemplateId, o: TemplateOptions): BotSpec {
   const languages = PAIR[o.locale];

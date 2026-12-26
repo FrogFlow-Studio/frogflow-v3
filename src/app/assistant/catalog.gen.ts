@@ -312,7 +312,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "POST",
   "doc": "Служебная: сохранить правку схемы своего бота, сделанную на экране. Помощнику не нужна.",
-  "hint": "Страница: /admin/builder «Свой бот». Зовёт app/admin/builder.server (editByHand)",
+  "hint": "Зовёт app/admin/builder.server (editByHand)",
   "input": "z .object({ draftId, base: z.string().max(64), /** Разница описаний строкой JSON: серверная функция не пропускает поля типа unknown. */ patch: z.string().max(400_000), }); где draftId = z.string().min(1).max(60)"
  },
  {
@@ -418,6 +418,54 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "doc": "Отменить запись клиента своего бота. Клиент получит сообщение, время снова станет свободным.",
   "hint": "Зовёт app/admin/builder-tables.server (cancelBookingRow)",
   "input": "z.object({ booking: z.string().regex(/^\\w{1,40}$/) })"
+ },
+ {
+  "name": "openBuilderTestFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Открыть проверочную ссылку: черновик своего бота в настоящем Telegram, клиенты его не видят.",
+  "hint": "Зовёт app/admin/builder-comfort.server (openTest)",
+  "input": ""
+ },
+ {
+  "name": "closeBuilderTestFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Закрыть проверочную ссылку своего бота и стереть записи пробы.",
+  "hint": "Зовёт app/admin/builder-comfort.server (closeTest)",
+  "input": ""
+ },
+ {
+  "name": "builderVersionSpecFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Служебная: описание прежней версии своего бота для сравнения на экране. Помощнику не нужна.",
+  "hint": "Зовёт app/admin/builder-comfort.server (versionSpec)",
+  "input": "z.object({ version: z.number().int().positive() })"
+ },
+ {
+  "name": "builderLibraryFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Своя библиотека кусков бота: шаги и ветки, сохранённые, чтобы вставлять их в других ботов.",
+  "hint": "Зовёт app/admin/builder-comfort.server (readLibrary)",
+  "input": ""
+ },
+ {
+  "name": "saveBuilderClipFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Служебная: сохранить скопированный шаг или ветку в библиотеку. Помощнику не нужна.",
+  "hint": "Зовёт app/admin/builder-comfort.server (saveClip)",
+  "input": "z.object({ title: z.string().trim().min(1).max(80), clip: z.string().max(400_000) })"
+ },
+ {
+  "name": "deleteBuilderClipFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Удалить кусок из своей библиотеки конструктора. Собранных ботов это не меняет.",
+  "hint": "Зовёт app/admin/builder-comfort.server (deleteClip)",
+  "input": "z.object({ id: z.string().min(1).max(60) })"
  },
  {
   "name": "productBundleFn",
