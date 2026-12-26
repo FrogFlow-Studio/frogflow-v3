@@ -220,6 +220,10 @@ const productInput = z.object({
         language: z.enum(["ru", "kk", "en", "uz"]),
         filePath: z.string().min(1),
         fileName: z.string().nullable(),
+        /** Вариант, которому достаётся файл (название); null — для всех (core/catalog/material-meta). */
+        variant: z.string().max(80).nullable().default(null),
+        /** Короткое описание файла — подпись при выдаче. */
+        note: z.string().max(120).nullable().default(null),
       }),
     )
     .max(50)
@@ -301,7 +305,7 @@ export const saveProductFn = createServerFn({ method: "POST" })
     const m = await import("@/core/catalog/admin");
     const {
       images,
-      materials,
+      materials: formMaterials,
       variants,
       isCourse,
       lowStockAt,
@@ -316,25 +320,58 @@ export const saveProductFn = createServerFn({ method: "POST" })
     // Курс продаётся, когда у него появятся уроки: без них товар не попадёт
     // на витрину (core/courses/course.server syncCourseMarker).
     const course = isCourse && ctx.tenant.modules.courses;
-    const hasVariantFiles = variants.some((v) => Boolean(v.filePath));
-    if (
-      fields.fulfillmentKind === "digital" &&
-      materials.length === 0 &&
-      !hasVariantFiles &&
-      !course
-    )
+    // Файл у самого варианта (старая форма, открытая до обновления) — в общий список
+    // файлов, русским и привязанным к этому варианту: файл не теряется при сохранении.
+    const materials = [...formMaterials];
+    for (const v of variants)
+      if (v.filePath && !materials.some((f) => f.filePath === v.filePath))
+        materials.push({
+          language: "ru",
+          filePath: v.filePath,
+          fileName: v.fileName ?? null,
+          variant: v.name,
+          note: null,
+        });
+    if (fields.fulfillmentKind === "digital" && materials.length === 0 && !course)
       throw new UserError(
         "err.admin.digitalNeedsFile",
         "Цифровому товару нужен хотя бы один файл — иначе покупатель заплатит и ничего не получит.",
+      );
+    const { checkVariantFiles } = await import("@/core/catalog/material-meta");
+    const fileProblem = checkVariantFiles(
+      materials,
+      variants,
+      fields.fulfillmentKind === "digital" && !course,
+    );
+    if (fileProblem?.kind === "gone")
+      throw new UserError(
+        "err.admin.fileVariantGone",
+        "Файл привязан к варианту «{name}», которого нет в списке вариантов. Выберите другой вариант.",
+        { name: fileProblem.name },
+      );
+    if (fileProblem?.kind === "empty")
+      throw new UserError(
+        "err.admin.variantNeedsFile",
+        "У варианта «{name}» нет файлов: добавьте файл для него или файл «для всех вариантов».",
+        { name: fileProblem.name },
       );
     let id = data.id;
     const before = id ? await stockState(ctx, id) : null;
     if (id) await m.updateProduct(ctx, id, fields);
     else id = await m.createProduct(ctx, fields);
+    // Файлы — до вариантов: старый файл варианта (variant_materials) переезжает в файлы
+    // товара, и проверка ключа должна видеть его до того, как варианты перепишут запись.
+    await m.setProductMaterials(ctx, id, materials);
+    const { saveMaterialMeta } = await import("@/core/catalog/material-meta.server");
+    await saveMaterialMeta(ctx, id, materials);
     await Promise.all([
       m.setProductImages(ctx, id, images),
-      m.setProductMaterials(ctx, id, materials),
-      m.setProductVariants(ctx, id, variants),
+      m.setProductVariants(
+        ctx,
+        id,
+        // Файлы вариантов теперь среди файлов товара (material_meta): старая запись очищается.
+        variants.map((v) => ({ name: v.name, price: v.price })),
+      ),
     ]);
     if (ctx.tenant.modules.stock) {
       const { saveProductThreshold } = await import("@/core/catalog/low-stock");

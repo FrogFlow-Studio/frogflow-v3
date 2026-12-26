@@ -19,6 +19,7 @@ import { canEdit } from "@/core/auth/roles";
 import { Badge, Card, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import { imagePath } from "@/core/catalog/image-url";
 import { editableMaterials, MATERIAL_LANGUAGES } from "@/core/catalog/materials";
+import { checkVariantFiles, MATERIAL_NOTE_MAX, sameVariant } from "@/core/catalog/material-meta";
 import { isCourseProduct } from "@/core/courses/marker";
 import { localeNames, type Locale } from "@/core/i18n/locale";
 import { TopicField } from "@/app/admin/topic-field";
@@ -100,12 +101,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     (p?.product_variants ?? [])
       .slice()
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map((v) => ({
-        name: v.name,
-        price: Number(v.price),
-        filePath: v.file_path ?? null,
-        fileName: v.file_name ?? null,
-      })),
+      .map((v) => ({ name: v.name, price: Number(v.price) })),
   );
   const [kind, setKind] = useState<"digital" | "physical">(
     (p?.fulfillment_kind as "digital" | "physical") ?? defaultFulfillment,
@@ -114,6 +110,12 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
   const [isCourse, setIsCourse] = useState<boolean>(
     p ? isCourseProduct(p) : shop.modules.courses && shop.vertical === "courses",
   );
+  // Курс включается только с модулем «Курсы» и только у цифрового товара.
+  const course = shop.modules.courses && kind === "digital" && isCourse;
+  const namedVariants = variants.filter((v) => v.name.trim());
+  // Файл привязан к варианту, которого нет, или у варианта нечего выдать.
+  const variantProblem =
+    kind === "digital" && !course ? checkVariantFiles(materials, namedVariants, true) : null;
   const [uploading, setUploading] = useState<Progress | null>(null);
   const [uploadError, setUploadError] = useState<unknown>(null);
 
@@ -158,21 +160,17 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
           preorderOn: f.get("preorderOn") === "on",
           preorderFrom: /^\d{4}-\d{2}-\d{2}$/.test(preorderFrom) ? preorderFrom : null,
           images: images.map((i) => i.key),
-          materials,
-          variants: variants
-            .filter((v) => v.name.trim() || v.filePath)
-            .map((v, i) => {
-              const fallbackName = v.fileName
-                ? v.fileName.replace(/\.[^/.]+$/, "")
-                : `Вариант ${i + 1}`;
-              return {
-                name: (v.name.trim() || fallbackName).slice(0, 80),
-                price: Number(v.price) || 0,
-                filePath: v.filePath ?? null,
-                fileName: v.fileName ?? null,
-              };
-            }),
-          isCourse: shop.modules.courses && kind === "digital" && isCourse,
+          materials: materials.map((m) => ({
+            ...m,
+            // Без вариантов привязка не нужна: файл получают все.
+            variant: namedVariants.length > 0 ? m.variant : null,
+            note: m.note?.trim() || null,
+          })),
+          variants: namedVariants.map((v) => ({
+            name: v.name.trim().slice(0, 80),
+            price: Number(v.price) || 0,
+          })),
+          isCourse: course,
         },
       },
     });
@@ -204,7 +202,13 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
         else
           setMaterials((x) => [
             ...x,
-            { language: lang ?? "ru", filePath: r.key, fileName: r.name },
+            {
+              language: lang ?? "ru",
+              filePath: r.key,
+              fileName: r.name,
+              variant: null,
+              note: null,
+            },
           ]);
       } catch (e) {
         setUploadError(e);
@@ -261,7 +265,6 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
       categories: f.getAll("categoryIds").length,
     });
   };
-  const variantFilesCount = variants.filter((v) => Boolean(v.filePath)).length;
   const readiness = productReadiness({
     name: live.name,
     description: live.description,
@@ -270,7 +273,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     variants: variants.length,
     photos: images.length,
     kind,
-    files: materials.length + variantFilesCount,
+    files: materials.length,
     isCourse,
   });
   const targetCountries = useMemo(() => {
@@ -517,10 +520,10 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                 </Field>
               </div>
             </Card>
-            {school && shop.modules.courses && p?.id && kind === "digital" && (
+            {school && course && p?.id && (
               <CourseCard productId={p.id} t={t} flushRef={courseFlush} />
             )}
-            {school && shop.modules.courses && p?.id && kind === "digital" && (
+            {school && course && p?.id && (
               <CourseLandingCard
                 productId={p.id}
                 productName={String(p.name ?? "")}
@@ -539,11 +542,29 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                   <input
                     type="radio"
                     name="kind"
-                    checked={kind === "digital"}
-                    onChange={() => setKind("digital")}
+                    checked={kind === "digital" && !course}
+                    onChange={() => {
+                      setKind("digital");
+                      setIsCourse(false);
+                    }}
                   />{" "}
                   {t("product.kindDigital")}
                 </label>
+                {shop.modules.courses && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="kind"
+                      checked={course}
+                      onChange={() => {
+                        setKind("digital");
+                        setIsCourse(true);
+                      }}
+                    />{" "}
+                    {t("product.kindCourse")}
+                    <HelpTip article="products" anchor="is-course" />
+                  </label>
+                )}
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="radio"
@@ -554,84 +575,86 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                   {t("product.kindPhysical")}
                 </label>
               </div>
+              {course && <p className="mt-2 text-xs text-muted">{t("product.isCourseHint")}</p>}
             </Card>
 
-            {shop.modules.courses && kind === "digital" && (
-              <label className="card flex items-start gap-2 p-4 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={isCourse}
-                  onChange={(e) => setIsCourse(e.target.checked)}
-                />
-                <span>
-                  <span className="inline-flex items-center gap-1.5">
-                    {t("product.isCourse")}
-                    <HelpTip article="products" anchor="is-course" />
-                  </span>
-                  <span className="block text-xs text-muted">{t("product.isCourseHint")}</span>
-                </span>
-              </label>
-            )}
-            {kind === "digital" && (
+            {/* Курс выдаёт уроки: блок файлов у него только если файлы уже есть. */}
+            {kind === "digital" && (!course || materials.length > 0) && (
               <Card
                 title={t("product.card.files")}
                 help={<HelpTip article="products" anchor="files" />}
                 actions={
-                  materials.length === 0 && variants.some((v) => Boolean(v.filePath)) ? (
-                    <Badge tone="ok">
-                      {variants.filter((v) => Boolean(v.filePath)).length} в вариантах
-                    </Badge>
-                  ) : materials.length === 0 && isCourse && shop.modules.courses ? (
+                  materials.length === 0 && course ? (
                     <Badge>{t("product.filesOptional")}</Badge>
                   ) : materials.length === 0 ? (
                     <Badge tone="danger">{t("product.needFile")}</Badge>
                   ) : (
-                    <Badge tone="ok">
-                      {materials.length + variants.filter((v) => Boolean(v.filePath)).length}
-                    </Badge>
+                    <Badge tone="ok">{materials.length}</Badge>
                   )
                 }
               >
-                {materials.length === 0 && variants.some((v) => Boolean(v.filePath)) && (
-                  <div className="mb-3 rounded-md border border-ok/30 bg-ok/10 p-2.5 text-xs text-ok">
-                    📎 Файлы привязаны к вариантам ниже (
-                    {variants.filter((v) => Boolean(v.filePath)).length} шт.). Покупатель получит
-                    только файл выбранного им варианта (например, конкретного класса).
-                  </div>
-                )}
-                <ul className="space-y-2 text-sm">
-                  {materials.map((m, i) => (
-                    <li key={m.filePath} className="flex items-center gap-2">
-                      <select
-                        className="input w-24"
-                        value={m.language}
-                        onChange={(e) =>
-                          setMaterials((x) =>
-                            x.map((y, j) =>
-                              j === i ? { ...y, language: e.target.value as Locale } : y,
-                            ),
-                          )
-                        }
-                      >
-                        {MATERIAL_LANGUAGES.map((l) => (
-                          <option key={l} value={l}>
-                            {l.toUpperCase()}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="min-w-0 flex-1 truncate">
-                        {m.fileName ?? m.filePath.split("/").pop()}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => setMaterials((x) => x.filter((_, j) => j !== i))}
-                      >
-                        ✕
-                      </button>
-                    </li>
-                  ))}
+                <ul className="space-y-3 text-sm">
+                  {materials.map((m, i) => {
+                    const setMat = (patch: Partial<Mat>) =>
+                      setMaterials((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+                    return (
+                      <li key={m.filePath} className="space-y-2 rounded-lg border border-line p-2">
+                        <div className="flex items-center gap-2">
+                          <select
+                            className="input w-24"
+                            value={m.language}
+                            onChange={(e) => setMat({ language: e.target.value as Locale })}
+                          >
+                            {MATERIAL_LANGUAGES.map((l) => (
+                              <option key={l} value={l}>
+                                {l.toUpperCase()}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="min-w-0 flex-1 truncate">
+                            {m.fileName ?? m.filePath.split("/").pop()}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() => setMaterials((x) => x.filter((_, j) => j !== i))}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        {namedVariants.length > 0 && !course && (
+                          <select
+                            className="input"
+                            aria-label={t("product.fileVariantLabel")}
+                            value={
+                              namedVariants
+                                .find((v) => sameVariant(v.name, m.variant))
+                                ?.name.trim() ?? (m.variant ? m.variant : "")
+                            }
+                            onChange={(e) => setMat({ variant: e.target.value || null })}
+                          >
+                            <option value="">{t("product.fileVariantAll")}</option>
+                            {namedVariants.map((v) => (
+                              <option key={v.name} value={v.name.trim()}>
+                                {v.name.trim()}
+                              </option>
+                            ))}
+                            {m.variant &&
+                              !namedVariants.some((v) => sameVariant(v.name, m.variant)) && (
+                                <option value={m.variant}>{m.variant} ⚠</option>
+                              )}
+                          </select>
+                        )}
+                        <input
+                          className="input"
+                          placeholder={t("product.fileNote")}
+                          maxLength={MATERIAL_NOTE_MAX}
+                          value={m.note ?? ""}
+                          onChange={(e) => setMat({ note: e.target.value })}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   {MATERIAL_LANGUAGES.filter(
@@ -654,16 +677,24 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                     {String((uploadError as { message?: string })?.message ?? uploadError)}
                   </div>
                 )}
-                <p className="mt-2 text-xs text-muted">{t("product.filesHint")}</p>
+                {variantProblem && (
+                  <p className="mt-2 text-xs text-danger">
+                    {t("product.variantNoFiles", { names: variantProblem.name })}
+                  </p>
+                )}
+                <p className="mt-2 text-xs text-muted">
+                  {t("product.filesHint")}
+                  {namedVariants.length > 0 && !course ? ` ${t("product.filesVariantsHint")}` : ""}
+                </p>
               </Card>
             )}
             {p?.id && kind === "digital" && (
               <PreviewCard productId={p.id} t={t} botId={shop.botId} />
             )}
-            {!school && shop.modules.courses && p?.id && kind === "digital" && (
+            {!school && course && p?.id && (
               <CourseCard productId={p.id} t={t} flushRef={courseFlush} />
             )}
-            {!school && shop.modules.courses && p?.id && kind === "digital" && (
+            {!school && course && p?.id && (
               <CourseLandingCard
                 productId={p.id}
                 productName={String(p.name ?? "")}
@@ -983,12 +1014,12 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
               <SectionHeading id="variants">{t("product.tab.variants")}</SectionHeading>
             )}
             <Card
-              title={t(school ? "product.variantsCourse" : "product.card.variants")}
+              title={t(course ? "product.variantsCourse" : "product.card.variants")}
               help={<HelpTip article="products" anchor="variants" />}
             >
               <div>
                 <p className="mb-2 text-sm text-muted">
-                  {t(school ? "product.variantsCourse" : "product.variants")}
+                  {t(course ? "product.variantsCourse" : "product.variants")}
                 </p>
                 <div className="space-y-2">
                   {variants.map((v, i) => (
@@ -1000,11 +1031,16 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                         className="input flex-1"
                         placeholder={t("product.variantName")}
                         value={v.name}
-                        onChange={(e) =>
-                          setVariants((x) =>
-                            x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)),
-                          )
-                        }
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          // Файлы варианта идут за ним при переименовании.
+                          setMaterials((x) =>
+                            x.map((m) =>
+                              sameVariant(m.variant, v.name) ? { ...m, variant: next } : m,
+                            ),
+                          );
+                          setVariants((x) => x.map((y, j) => (j === i ? { ...y, name: next } : y)));
+                        }}
                       />
                       <div className="flex items-center gap-2">
                         <input
@@ -1022,67 +1058,23 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                             )
                           }
                         />
-                        {kind === "digital" && (
-                          <div className="flex items-center gap-1">
-                            {v.filePath ? (
-                              <div
-                                className="flex max-w-[160px] sm:max-w-[200px] items-center gap-1 rounded bg-surface-2 px-2 py-1 text-xs"
-                                title={v.fileName ?? v.filePath}
-                              >
-                                <span className="truncate">
-                                  📎 {v.fileName ?? v.filePath.split("/").pop()}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="text-muted hover:text-danger ml-0.5"
-                                  onClick={() => {
-                                    setVariants((x) =>
-                                      x.map((y, j) =>
-                                        j === i ? { ...y, filePath: null, fileName: null } : y,
-                                      ),
-                                    );
-                                    setDirty(true);
-                                  }}
-                                >
-                                  ✕
-                                </button>
-                              </div>
-                            ) : (
-                              <label className="btn-secondary cursor-pointer whitespace-nowrap px-2 py-1 text-xs">
-                                + файл
-                                <input
-                                  type="file"
-                                  className="hidden"
-                                  onChange={async (e) => {
-                                    const file = e.target.files?.[0];
-                                    if (!file) return;
-                                    setUploadError(null);
-                                    setUploading({ name: file.name, sent: 0, total: file.size });
-                                    try {
-                                      const r = await upload("file", file, t, (sent, total) =>
-                                        setUploading({ name: file.name, sent, total }),
-                                      );
-                                      setVariants((x) =>
-                                        x.map((y, j) =>
-                                          j === i ? { ...y, filePath: r.key, fileName: r.name } : y,
-                                        ),
-                                      );
-                                      setDirty(true);
-                                    } catch (err) {
-                                      setUploadError(err);
-                                    } finally {
-                                      setUploading(null);
-                                    }
-                                  }}
-                                />
-                              </label>
-                            )}
-                          </div>
-                        )}
                         <button
                           type="button"
                           className="btn-ghost"
                           onClick={() => {
+                            const own = materials.filter((m) => sameVariant(m.variant, v.name));
+                            if (
+                              own.length > 0 &&
+                              !confirm(
+                                t("product.variantDeleteFiles", {
+                                  name: v.name.trim(),
+                                  n: own.length,
+                                }),
+                              )
+                            )
+                              return;
+                            if (own.length > 0)
+                              setMaterials((x) => x.filter((m) => !sameVariant(m.variant, v.name)));
                             setVariants((x) => x.filter((_, j) => j !== i));
                             setDirty(true);
                           }}
@@ -1096,10 +1088,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                     type="button"
                     className="btn-secondary"
                     onClick={() => {
-                      setVariants((x) => [
-                        ...x,
-                        { name: "", price: 0, filePath: null, fileName: null },
-                      ]);
+                      setVariants((x) => [...x, { name: "", price: 0 }]);
                       setDirty(true);
                     }}
                   >

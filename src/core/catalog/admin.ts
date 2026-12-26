@@ -378,6 +378,9 @@ export async function getProductForAdmin(ctx: TenantContext, id: string): Promis
   if (dataError) throw serverFailure(`Каталог: ${dataError.message}`);
   if (!data) return null;
   const prod = data as Product;
+  // Привязка файлов к вариантам и описания — без них форма сохранила бы файлы «для всех».
+  const { getMaterialMeta } = await import("./material-meta.server");
+  prod.material_meta = await getMaterialMeta(ctx, id);
   if (prod.product_variants?.length) {
     const { getVariantMaterials, resolveVariantMaterial } = await import("./variant-materials");
     const vm = await getVariantMaterials(ctx, id);
@@ -568,11 +571,20 @@ async function setProductMaterialsImpl(
   ]);
   if (hadError) throw serverFailure(`Каталог: ${hadError.message}`);
   if (legacyError) throw serverFailure(`Каталог: ${legacyError.message}`);
+  // Старый файл варианта (variant_materials) переезжает в файлы товара — он тоже «уже записан».
+  const { variantMaterialsKey, parseVariantMaterials } = await import("./variant-materials");
+  const { getSettingStrict } = await import("@/core/settings/settings");
+  const variantFiles = Object.values(
+    parseVariantMaterials(await getSettingStrict(ctx, variantMaterialsKey(productId))),
+  ).map((v) => v.filePath);
   // Старый файл v1 из полей товара (editableMaterials) — тоже «уже записан у строки».
   const stored = new Set(
-    [...(had ?? []).map((r) => r.file_path), legacy?.file_path, legacy?.file_path_kz].filter(
-      (k): k is string => Boolean(k),
-    ),
+    [
+      ...(had ?? []).map((r) => r.file_path),
+      legacy?.file_path,
+      legacy?.file_path_kz,
+      ...variantFiles,
+    ].filter((k): k is string => Boolean(k)),
   );
   for (const f of files)
     if (!isAdminInputStorageKey(ctx.tenant.id, f.filePath, stored))

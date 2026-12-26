@@ -116,17 +116,30 @@ async function copyProductImpl(
     }
     if (materials.length) {
       const rows = [];
-      for (const [i, f] of materials.entries())
+      const newPath = new Map<string, string>();
+      for (const [i, f] of materials.entries()) {
+        const path = await duplicate("product-files", f.file_path!);
+        newPath.set(f.file_path!, path);
         rows.push({
           bot_id: ctx.tenant.id,
           product_id: newId,
           language: f.language ?? undefined,
-          file_path: await duplicate("product-files", f.file_path!),
+          file_path: path,
           file_name: f.file_name,
           sort_order: i,
         });
+      }
       const { error } = await ctx.db.from("product_material_files").insert(rows);
       if (error) throw serverFailure(`Копия товара: файлы: ${error.message}`);
+      // Привязка файлов к вариантам и описания (app_settings material_meta:<id>) — по новым путям.
+      const { getMaterialMeta, saveMaterialMeta } =
+        await import("@/core/catalog/material-meta.server");
+      const meta = await getMaterialMeta(ctx, productId);
+      const linked = Object.entries(meta.files).flatMap(([path, f]) => {
+        const to = newPath.get(path);
+        return to ? [{ filePath: to, variant: f.variant, note: f.note }] : [];
+      });
+      if (linked.length) await saveMaterialMeta(ctx, newId, linked);
     }
     // id задаём сами: тарифы курса привязаны к id варианта и переезжают вместе с ним.
     const variantIds = new Map(variants.map((v) => [v.id, crypto.randomUUID()]));

@@ -82,4 +82,41 @@ describe("addToCart: товар с вариантами", () => {
     expect(await addToCart(ctx, customer, "digital-vars", "dv-2")).toBe("ok");
     expect(db.tables.cart_items!.map((r) => r.product_variant_id)).toEqual(["dv-1", "dv-2"]);
   });
+
+  it("файлы привязаны к вариантам (material_meta): вариант без файлов не продаётся", async () => {
+    const { db, ctx, customer } = setup();
+    db.tables.products!.push({
+      id: "grades",
+      bot_id: BOT,
+      is_active: true,
+      stock_quantity: null,
+      fulfillment_kind: "digital",
+      file_path: null,
+      file_url: null,
+      product_material_files: [
+        { language: "ru", file_path: "g1-ru.pdf", file_name: "1.pdf", sort_order: 0 },
+        { language: "kk", file_path: "g1-kk.pdf", file_name: "1kk.pdf", sort_order: 1 },
+      ],
+    });
+    db.tables.product_variants!.push(
+      { id: "g-1", product_id: "grades", name: "1 класс", price: 100 },
+      { id: "g-2", product_id: "grades", name: "2 класс", price: 100 },
+    );
+    db.tables.app_settings = [
+      {
+        bot_id: BOT,
+        key: "material_meta:grades",
+        value: JSON.stringify({
+          files: {
+            "g1-ru.pdf": { variant: "1 класс", note: null },
+            "g1-kk.pdf": { variant: "1 класс", note: null },
+          },
+        }),
+      },
+    ];
+    expect(await addToCart(ctx, customer, "grades", "g-1")).toBe("ok");
+    // У «2 класса» нет ни своего файла, ни файла «для всех» — оплата без выдачи.
+    expect(await addToCart(ctx, customer, "grades", "g-2")).toBe("unavailable");
+    expect(db.tables.cart_items!.map((r) => r.product_variant_id)).toEqual(["g-1"]);
+  });
 });

@@ -106,15 +106,16 @@ Ro‘yxatdagi nomi orqali yoki «+ Mahsulot» tugmasi bilan ochiladi. Bo‘limla
 ## Mahsulot turi {#kind}
 
 - «Raqamli: to‘lovdan keyin fayllar» — to‘lov tasdiqlangandan keyin bot xaridorga fayllarni o‘zi yuboradi.
+- «Kurs: to‘lovdan keyin darslar» — o‘qitish ulangan bo‘lsa bor: to‘lovdan keyin xaridor darslarga havola oladi (batafsil pastda).
 - «Jismoniy: yetkazib berish yoki olib ketish» — buyurtma «qabul qilingan», «tayyorlanmoqda», «tayyor», «berilgan» qadamlaridan o‘tadi, xaridordan olish sanasi va yetkazib berish so‘raladi.
 
 ## Bu kurs — fayllar o‘rniga darslar {#is-course}
 
-O‘qitish ulangan bo‘lsa, belgi raqamli mahsulotda bor. Yoqilgan — fayl majburiy emas: to‘lovdan keyin xaridor darslarga havola oladi. Darslar va topshiriqlar saqlagandan keyin pastda qo‘shiladi; darslarsiz kurs katalogda paydo bo‘lmaydi.
+O‘qitish ulangan bo‘lsa, «Mahsulot turi»da tanlanadi. Kursga fayl majburiy emas: to‘lovdan keyin xaridor darslarga havola oladi. Darslar va topshiriqlar saqlagandan keyin pastda qo‘shiladi; darslarsiz kurs katalogda paydo bo‘lmaydi. Darslar va kurs sahifasi kartochkalari faqat kursda, fayllar bloki faqat mahsulotda ko‘rinadi (kursda — fayllar yuklangan bo‘lsa).
 
 ## Material fayllari {#files}
 
-«+ Русский», «+ Қазақша» tugmalari (ko‘ptillilik ulangan bo‘lsa, ingliz va o‘zbek tillari ham) shu tildagi fayllarni yuklaydi: PDF, ZIP, 200 MB gacha video. Har bir faylning tilini o‘zgartirish yoki uni «✕» bilan o‘chirish mumkin. Xaridor o‘z tilidagi barcha fayllarni oladi.
+«+ Русский», «+ Қазақша» tugmalari (ko‘ptillilik ulangan bo‘lsa, ingliz va o‘zbek tillari ham) shu tildagi fayllarni yuklaydi: PDF, ZIP, 200 MB gacha video. Har bir faylning tilini o‘zgartirish yoki uni «✕» bilan o‘chirish mumkin. Xaridor o‘z tilidagi barcha fayllarni oladi. Har bir fayl ostiga qisqa tavsif yozish mumkin — xaridor uni topshirishda fayl yonida ko‘radi. Mahsulotning variantlari bo‘lsa, har bir faylga kimga berilishi tanlanadi: «Barcha variantlar uchun» (istalgan variant xaridori oladi) yoki aniq variant (faqat uni sotib olgan, o‘z tilida). Har bir variantda o‘z fayli yoki «barcha variantlar uchun» fayl bo‘lishi kerak, aks holda kartochka saqlanmaydi.
 
 Faylsiz raqamli mahsulot saqlanmaydi: «aks holda xaridor to‘laydi va hech narsa olmaydi». Istisno — kurs.
 
@@ -167,7 +168,7 @@ Qoldiq hisobi bor jismoniy mahsulotdagi belgi. Yoqilgan — qoldiq yetmasa ham m
 
 ## Variantlar {#variants}
 
-O‘z narxiga ega «1 kg», «2 kg» kabi variantlar — u asosiy narx o‘rniga ishlaydi. Kursda bular tariflar («Mustaqil», «Uy vazifasini tekshirish bilan»). «+ Variant» qator qo‘shadi, «✕» o‘chiradi.
+O‘z narxiga ega «1 kg», «2 kg» kabi variantlar — u asosiy narx o‘rniga ishlaydi. Kursda bular tariflar («Mustaqil», «Uy vazifasini tekshirish bilan»). «+ Variant» qator qo‘shadi, «✕» o‘chiradi; variantga bog‘langan fayllar u bilan birga o‘chadi (kartochka so‘raydi). Fayllar variantlarga «Material fayllari»da biriktiriladi.
 
 ## To‘plam {#bundle}
 

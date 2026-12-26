@@ -6,6 +6,7 @@ import {
   itemLanguages,
   itemMaterials,
   materialDownloadName,
+  materialLabel,
   paymentMethodFor,
   signedFileUrl,
   type OrderWithItems,
@@ -47,7 +48,7 @@ export async function webOrderMaterials(
         if (url)
           out.push({
             item: item.name_snapshot,
-            name: mat.name ?? item.name_snapshot,
+            name: materialLabel(mat, item.name_snapshot),
             url,
             lang: l,
           });

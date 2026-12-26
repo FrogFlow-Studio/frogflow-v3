@@ -6,14 +6,16 @@ import { type Locale } from "@/core/i18n/locale";
 
 export type Img = { key: string };
 
-export type Mat = { language: Locale; filePath: string; fileName: string | null };
-
-export type Variant = {
-  name: string;
-  price: number;
-  filePath?: string | null;
-  fileName?: string | null;
+/** Файл материала: язык; вариант, которому он достаётся (null — всем), и описание. */
+export type Mat = {
+  language: Locale;
+  filePath: string;
+  fileName: string | null;
+  variant: string | null;
+  note: string | null;
 };
+
+export type Variant = { name: string; price: number };
 
 export async function upload(
   kind: "image" | "file",
