@@ -2,7 +2,6 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { getSettingsStrict, getSettingStrict, setSetting } from "@/core/settings/settings";
 import { chunksOf } from "@/lib/in-chunks";
 import {
-  EMPTY_MATERIAL_META,
   materialMetaKey,
   parseMaterialMeta,
   serializeMaterialMeta,
@@ -35,18 +34,6 @@ export async function loadMaterialMeta(
     }
   }
   return out;
-}
-
-/** Товары с подгруженной записью: `material_meta` у каждого (пустая — если записи нет). */
-export async function withMaterialMeta<T extends { id: string }>(
-  ctx: TenantContext,
-  products: readonly T[],
-): Promise<Array<T & { material_meta: MaterialMeta }>> {
-  const metas = await loadMaterialMeta(
-    ctx,
-    products.map((p) => p.id),
-  );
-  return products.map((p) => ({ ...p, material_meta: metas.get(p.id) ?? EMPTY_MATERIAL_META }));
 }
 
 export async function saveMaterialMeta(
