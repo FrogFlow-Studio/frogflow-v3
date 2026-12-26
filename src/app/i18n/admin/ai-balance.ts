@@ -37,6 +37,7 @@ export const ru = {
   "aiBalance.use.inbox_triage": "Разбор сообщений в чате",
   "aiBalance.use.country_ai": "Страна покупателя",
   "aiBalance.use.postpay": "Ответы после оплаты",
+  "aiBalance.use.builder": "Конструктор бота",
 };
 
 export const kk: SectionDict<typeof ru> = {
@@ -75,6 +76,7 @@ export const kk: SectionDict<typeof ru> = {
   "aiBalance.use.inbox_triage": "Чаттағы хабарламаларды талдау",
   "aiBalance.use.country_ai": "Сатып алушының елі",
   "aiBalance.use.postpay": "Төлемнен кейінгі жауаптар",
+  "aiBalance.use.builder": "Бот конструкторы",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -113,6 +115,7 @@ export const en: SectionDict<typeof ru> = {
   "aiBalance.use.inbox_triage": "Chat message triage",
   "aiBalance.use.country_ai": "Buyer’s country",
   "aiBalance.use.postpay": "After-payment replies",
+  "aiBalance.use.builder": "Bot builder",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -151,4 +154,5 @@ export const uz: SectionDict<typeof ru> = {
   "aiBalance.use.inbox_triage": "Chatdagi xabarlarni saralash",
   "aiBalance.use.country_ai": "Xaridor mamlakati",
   "aiBalance.use.postpay": "To‘lovdan keyingi javoblar",
+  "aiBalance.use.builder": "Bot konstruktori",
 };

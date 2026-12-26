@@ -96,7 +96,7 @@ describe("тег Google Рекламы", () => {
     const src = readFileSync(join(routes, "signup.tsx"), "utf8");
     const call = src.indexOf("await signupFn(");
     const report = src.indexOf("await reportSignupConversion()");
-    const go = src.indexOf('await navigate({ to: "/admin" })');
+    const go = src.indexOf("await navigate({ to: ");
     expect(call).toBeGreaterThan(-1);
     expect(report).toBeGreaterThan(call);
     expect(go).toBeGreaterThan(report);

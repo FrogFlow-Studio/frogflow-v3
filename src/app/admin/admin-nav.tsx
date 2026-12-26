@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { AdminT } from "@/app/i18n/admin";
 import { Badge } from "@/app/ui";
-import type { AdminNav, NavItem } from "./nav-model";
+import { navKey, type AdminNav, type NavItem } from "./nav-model";
 
 type T = AdminT;
 
@@ -13,6 +13,10 @@ function useActive() {
     if (item.exact) return path === item.to;
     const inside = path === item.to || path.startsWith(`${item.to}/`);
     if (!inside) return false;
+    // «Свой бот» и «Данные бота» — одна страница: подсвечивается вкладка из адреса.
+    const tab = (loc.search as { tab?: unknown }).tab;
+    if (item.tab || item.to === "/admin/builder")
+      return (item.tab ?? null) === (tab === "data" ? "data" : null);
     // «Розыгрыши» живут на странице «Рассылок»: подсвечивается ровно один из двух.
     const hash = loc.hash.replace(/^#/, "");
     if (item.hash) return hash === item.hash;
@@ -35,6 +39,7 @@ function ItemLink({
     <Link
       to={item.to}
       hash={item.hash}
+      search={tabSearch(item)}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={`block rounded-md px-3 py-2 text-sm hover:bg-surface-2 ${
@@ -48,6 +53,9 @@ function ItemLink({
     </Link>
   );
 }
+
+/** Вкладка пункта в адресе; без вкладки — адрес как есть. */
+const tabSearch = (item: NavItem) => (item.tab ? { tab: item.tab } : undefined) as never;
 
 /** Закреплённые сверху: самые частые пункты, в группах их нет. */
 const PINNED = ["/admin/orders", "/admin/chat"];
@@ -67,11 +75,11 @@ export function AdminNavLinks({
 }) {
   const isActive = useActive();
   const order = nav.pinned ?? PINNED;
-  const isPinned = (i: NavItem) => !i.hash && order.includes(i.to);
+  const isPinned = (i: NavItem) => !i.hash && order.includes(navKey(i));
   const pinned = nav.groups
     .flatMap((g) => g.items)
     .filter(isPinned)
-    .sort((a, b) => order.indexOf(a.to) - order.indexOf(b.to));
+    .sort((a, b) => order.indexOf(navKey(a)) - order.indexOf(navKey(b)));
   const groups = nav.groups
     .map((g) => ({ ...g, items: g.items.filter((i) => !isPinned(i)) }))
     .filter((g) => g.items.length > 0);
@@ -93,7 +101,13 @@ export function AdminNavLinks({
       )}
       <ItemLink item={nav.overview} t={t} active={isActive(nav.overview)} onNavigate={onNavigate} />
       {pinned.map((item) => (
-        <ItemLink key={item.to} item={item} t={t} active={isActive(item)} onNavigate={onNavigate} />
+        <ItemLink
+          key={navKey(item)}
+          item={item}
+          t={t}
+          active={isActive(item)}
+          onNavigate={onNavigate}
+        />
       ))}
       <div className="my-1 border-t border-line" />
       {groups.map((g) => {
@@ -119,7 +133,7 @@ export function AdminNavLinks({
             {expanded &&
               g.items.map((item) => (
                 <ItemLink
-                  key={`${item.to}#${item.hash ?? ""}`}
+                  key={`${navKey(item)}#${item.hash ?? ""}`}
                   item={item}
                   t={t}
                   active={isActive(item)}
@@ -173,8 +187,9 @@ export function AdminBottomBar({ nav, t }: { nav: AdminNav; t: T }) {
       >
         {nav.primary.map((item) => (
           <Link
-            key={item.to}
+            key={navKey(item)}
             to={item.to}
+            search={tabSearch(item)}
             aria-current={isActive(item) ? "page" : undefined}
             className={`${tab} ${isActive(item) ? "font-semibold text-fg" : "text-muted"}`}
           >

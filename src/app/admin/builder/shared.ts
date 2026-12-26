@@ -1,0 +1,20 @@
+import type { AdminT } from "@/app/i18n/admin";
+import type { builderStateFn } from "@/app/admin/builder.functions";
+import type { Locale } from "@/core/i18n/locale";
+
+/** Что страница «Свой бот» получает с сервера. */
+export type BuilderView = Awaited<ReturnType<typeof builderStateFn>>;
+export type DraftView = NonNullable<BuilderView["draft"]>;
+
+/** Общее для всех частей экрана. */
+export interface Screen {
+  t: AdminT;
+  locale: Locale;
+  /** Перечитать состояние с сервера. */
+  refresh: () => Promise<void>;
+}
+
+/** Ответы сервера о работе ИИ, которые надо показать владельцу словами. */
+export type Outcome = string;
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

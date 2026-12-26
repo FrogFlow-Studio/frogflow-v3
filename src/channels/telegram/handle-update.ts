@@ -23,6 +23,11 @@ export async function handleTelegramUpdate(
   update: TelegramUpdate,
 ): Promise<void> {
   try {
+    if (ctx.tenant.settings.builder) {
+      // Бот из конструктора «Свой бот»: сценарии магазина к нему не относятся.
+      const { handleBuilderUpdate } = await import("./builder/handle.server");
+      return await handleBuilderUpdate(ctx, api, update, ctx.tenant.settings.builder.live_version);
+    }
     if (update.callback_query) return await handleCallback(ctx, api, update.callback_query);
     if (update.pre_checkout_query)
       return await handlePreCheckout(ctx, api, update.pre_checkout_query);

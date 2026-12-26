@@ -70,6 +70,9 @@ const ALLOWED: Record<string, string[]> = {
   ],
   "src/core/upsell/upsell.ts": ["подборка: берём самые популярные, остальные не нужны"],
   "src/core/ai/balance.ts": [`${SHOWN} (журнал ИИ-баланса)`],
+  "src/core/builder/store.server.ts": [
+    `${BATCH} (созревшие задачи бота из конструктора, по сроку; взятая задача удаляется)`,
+  ],
   "src/core/similar/similar.ts": [`${BATCH} (курсор по id: следующий запуск продолжает)`],
   "src/core/consultant/engine.server.ts": [
     "потолок каталога в подсказке модели: больше не помещается в запрос",
@@ -141,6 +144,15 @@ const ALLOWED: Record<string, string[]> = {
   "src/routes/api/v1.$.ts": [
     "заказы по курсору `before` и `limit` из запроса: клиент API листает сам",
     "покупатели по курсору `after` (уникальный user_key) и `limit` из запроса: клиент API листает сам",
+  ],
+  "src/app/admin/builder-tables.server.ts": [
+    "строки таблицы бота страницами: на одну больше, чтобы узнать, есть ли ещё (остальные по before)",
+  ],
+  "src/app/admin/builder.server.ts": [
+    "версии бота страницами: на одну больше, чтобы узнать, есть ли ещё (остальные по before)",
+  ],
+  "src/app/builder-scan/scan.server.ts": [
+    "билет по коду: двух не бывает, второй найденный значит «не пускать вслепую»",
   ],
 };
 

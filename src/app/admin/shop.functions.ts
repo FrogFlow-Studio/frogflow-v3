@@ -97,6 +97,10 @@ export const adminShopFn = createServerFn({ method: "GET" }).handler(async () =>
             .toISOString()
         : null,
       telegram: ctx.tenant.settings.telegram?.username ?? null,
+      /** Раздел «Свой бот» открыт служебно (settings.builder_on). */
+      builder: Boolean(ctx.tenant.settings.builder_on),
+      /** Заведён регистрацией «Свой бот»: в панели рабочее место конструктора, не магазин. */
+      builderOnly: Boolean(ctx.tenant.settings.builder_on && ctx.tenant.settings.builder_only),
       slug: ctx.tenant.settings.slug ?? null,
     };
   } catch {

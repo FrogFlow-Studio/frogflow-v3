@@ -36,6 +36,7 @@ import * as productList from "./admin/product-list";
 import * as audit from "./admin/audit";
 import * as posts from "./admin/posts";
 import * as quiz from "./admin/quiz";
+import * as builder from "./admin/builder";
 import * as reviews from "./admin/reviews";
 import * as botPreview from "./admin/bot-preview";
 import * as botTexts from "./admin/bot-texts";
@@ -523,6 +524,7 @@ const ru = {
   ...audit.ru,
   ...posts.ru,
   ...quiz.ru,
+  ...builder.ru,
   ...reviews.ru,
   ...botPreview.ru,
   ...botTexts.ru,
@@ -1767,6 +1769,7 @@ const kk: Dict = {
   ...audit.kk,
   ...posts.kk,
   ...quiz.kk,
+  ...builder.kk,
   ...reviews.kk,
   ...botPreview.kk,
   ...botTexts.kk,
@@ -1867,6 +1870,7 @@ const en: Dict = {
   ...audit.en,
   ...posts.en,
   ...quiz.en,
+  ...builder.en,
   ...reviews.en,
   ...botPreview.en,
   ...botTexts.en,
@@ -1967,6 +1971,7 @@ const uz: Dict = {
   ...audit.uz,
   ...posts.uz,
   ...quiz.uz,
+  ...builder.uz,
   ...reviews.uz,
   ...botPreview.uz,
   ...botTexts.uz,

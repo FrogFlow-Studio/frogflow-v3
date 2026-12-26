@@ -115,6 +115,9 @@ export function settingsFromJson(json: unknown): TenantSettings {
       // Без отпечатка крон вебхука ставил меню команд заново на каждом проходе.
       commands_v: str(tg.commands_v),
     },
+    builder: parseBuilder(obj(s.builder)),
+    builder_on: s.builder_on === true,
+    builder_only: s.builder_only === true,
     zernio: {
       profile_id: str(zr.profile_id),
       account_ids: strList(zr.account_ids),
@@ -434,6 +437,12 @@ function billingFromJson(json: unknown): BillingSettings | undefined {
     plan_version: typeof b.plan_version === "number" ? b.plan_version : undefined,
     trial_until: str(b.trial_until),
   };
+}
+
+/** Конструктор «Свой бот»: номер версии — целое от 1, иначе бот обычный. */
+function parseBuilder(v: Record<string, unknown>): { live_version: number } | undefined {
+  const n = v.live_version;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? { live_version: n } : undefined;
 }
 
 /**

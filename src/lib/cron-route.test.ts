@@ -83,6 +83,7 @@ vi.mock("@/channels/telegram/jobs", () => ({
   runUnansweredChats: hit("unanswered"),
   runOverdueTickets: hit("overdueTickets"),
   runPrint3dReady: hit("print3dReady"),
+  runBuilderJobs: hit("builderJobs"),
   runCartReminders: hit("cartReminder"),
   runFulfillmentReminders: hit("fulfillment"),
   runWinbackFor: hit("winback"),
@@ -177,6 +178,7 @@ const JOBS: Record<string, string[]> = {
     "unanswered",
     "overdueTickets",
     "print3dReady",
+    "builderJobs",
   ],
   "cart-reminder": ["cartReminder"],
   "fulfillment-reminder": [

@@ -1,0 +1,223 @@
+import { z } from "zod/v4";
+
+/** Языки, на которых может говорить бот. */
+export const LANGUAGES = ["ru", "kk", "uz", "en", "ky"] as const;
+export const Lang = z.enum(LANGUAGES);
+export type Lang = z.infer<typeof Lang>;
+
+/** Текст на нескольких языках. Какие языки обязательны, проверяет validateSpec. */
+export const LocalText = z.partialRecord(Lang, z.string());
+export type LocalText = z.infer<typeof LocalText>;
+
+const Id = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "id: латиница в нижнем регистре, цифры, _");
+
+export const FieldType = z.enum([
+  "text",
+  "number",
+  "money",
+  "phone",
+  "date",
+  "datetime",
+  "bool",
+  "ref",
+]);
+export type FieldType = z.infer<typeof FieldType>;
+
+export const Field = z.object({
+  type: FieldType,
+  label: LocalText,
+  required: z.boolean().optional(),
+  /** Для type = "ref": на какую таблицу ссылается поле. */
+  ref: Id.optional(),
+});
+export type Field = z.infer<typeof Field>;
+
+export const Table = z.object({
+  label: LocalText,
+  fields: z.record(Id, Field),
+  /** Начальные строки, например услуги и цены из описания владельца. */
+  rows: z.array(z.record(Id, z.union([z.string(), z.number(), z.boolean(), z.null()]))).optional(),
+});
+export type Table = z.infer<typeof Table>;
+
+export const Button = z.object({
+  text: LocalText,
+  go: Id.optional(),
+  url: z.url().optional(),
+  /** Цвет кнопки в Telegram: синяя, зелёная, красная. */
+  style: z.enum(["primary", "success", "danger"]).optional(),
+});
+export type Button = z.infer<typeof Button>;
+
+/** Простое условие над переменными разговора: {var} op value. */
+export const Condition = z.object({
+  var: Id,
+  op: z.enum(["eq", "ne", "gt", "gte", "lt", "lte", "set", "unset"]),
+  value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+});
+export type Condition = z.infer<typeof Condition>;
+
+const MessageStep = z.object({
+  type: z.literal("message"),
+  text: LocalText,
+  media: z.object({ kind: z.enum(["photo", "video", "document"]), url: z.url() }).optional(),
+  /** Альбом: от 2 до 10 фото и видео одним сообщением. */
+  album: z
+    .array(z.object({ kind: z.enum(["photo", "video"]), url: z.url() }))
+    .min(2)
+    .max(10)
+    .optional(),
+  buttons: z.array(Button).max(12).optional(),
+  /** Сколько кнопок в ряд. */
+  columns: z.number().int().min(1).max(4).optional(),
+  next: Id.optional(),
+});
+
+const AskStep = z.object({
+  type: z.literal("ask"),
+  text: LocalText,
+  /**
+   * phone показывает кнопку «Поделиться номером» (написать номер тоже можно),
+   * location — кнопку «Отправить место», photo ждёт фото.
+   */
+  input: z.enum(["text", "number", "phone", "date", "choice", "location", "photo"]),
+  /** Для phone: принимать только собственный номер клиента, подтверждённый Telegram. */
+  own: z.boolean().optional(),
+  choices: z.array(z.object({ value: z.string(), text: LocalText })).optional(),
+  saveAs: Id,
+  next: Id,
+});
+
+/** Родной опрос Telegram; с correct это викторина с правильным ответом. */
+const PollStep = z.object({
+  type: z.literal("poll"),
+  text: LocalText,
+  options: z
+    .array(z.object({ value: z.string(), text: LocalText }))
+    .min(2)
+    .max(12),
+  /** Номер правильного ответа, с нуля. */
+  correct: z.number().int().min(0).optional(),
+  explanation: LocalText.optional(),
+  saveAs: Id,
+  next: Id,
+});
+
+const PickStep = z.object({
+  type: z.literal("pick"),
+  text: LocalText,
+  from: Id,
+  label: Id,
+  saveAs: Id,
+  next: Id,
+  empty: Id.optional(),
+});
+
+const BranchStep = z.object({
+  type: z.literal("branch"),
+  if: Condition,
+  then: Id,
+  else: Id,
+});
+
+const SaveStep = z.object({
+  type: z.literal("save"),
+  table: Id,
+  /** Значения полей: шаблон со ссылками на переменные, например "{name}". */
+  values: z.record(Id, z.string()),
+  next: Id,
+});
+
+const NotifyOwnerStep = z.object({
+  type: z.literal("notify_owner"),
+  text: LocalText,
+  /** Переменная с фото от клиента (ask, input: photo): приложить к записке. */
+  photo: Id.optional(),
+  next: Id,
+});
+
+const HandoffStep = z.object({
+  type: z.literal("handoff"),
+  text: LocalText,
+});
+
+const BlockStep = z.object({
+  type: z.literal("block"),
+  block: z.string().regex(/^[a-z_]+\.[a-z_]+$/),
+  params: z.record(z.string(), z.unknown()).optional(),
+  next: Id.optional(),
+  onFail: Id.optional(),
+});
+
+/**
+ * Отложенный запуск шага для этого же пользователя: напоминание за сутки до записи,
+ * сообщение через 3 дня после покупки. at — шаблон с датой ISO ("{booking.starts_at}") или "now".
+ */
+const ScheduleStep = z.object({
+  type: z.literal("schedule"),
+  at: z.string(),
+  /** Сдвиг от at в минутах: -1440 = за сутки до. */
+  offsetMinutes: z.number().int().default(0),
+  run: Id,
+  /** Ключ задачи у этого пользователя; повторное планирование с тем же ключом заменяет задачу. */
+  key: z
+    .string()
+    .regex(/^[a-z0-9_{}.:-]{1,80}$/)
+    .optional(),
+  next: Id,
+});
+
+const UnscheduleStep = z.object({
+  type: z.literal("unschedule"),
+  key: z.string().regex(/^[a-z0-9_{}.:-]{1,80}$/),
+  next: Id,
+});
+
+const EndStep = z.object({
+  type: z.literal("end"),
+  text: LocalText.optional(),
+});
+
+export const Step = z.discriminatedUnion("type", [
+  MessageStep,
+  AskStep,
+  PollStep,
+  PickStep,
+  BranchStep,
+  SaveStep,
+  NotifyOwnerStep,
+  HandoffStep,
+  BlockStep,
+  ScheduleStep,
+  UnscheduleStep,
+  EndStep,
+]);
+export type Step = z.infer<typeof Step>;
+export type StepType = Step["type"];
+
+export const Schedule = z.object({
+  block: z.string().regex(/^[a-z_]+\.[a-z_]+$/),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+export type Schedule = z.infer<typeof Schedule>;
+
+export const BotSpec = z.object({
+  specVersion: z.literal(1),
+  bot: z.object({
+    name: z.string().min(1).max(64),
+    languages: z.array(Lang).min(1),
+    defaultLanguage: Lang,
+  }),
+  tables: z.record(Id, Table).default({}),
+  start: Id,
+  steps: z.record(Id, Step),
+  /** Команды меню Telegram: команда → шаг. */
+  commands: z.record(z.string().regex(/^[a-z0-9_]{1,32}$/), Id).optional(),
+  schedules: z.array(Schedule).optional(),
+  /**
+   * Оплаты. Событие оплаты приходит от адаптера эквайера только после подтверждения
+   * (проверенная подпись вебхука); движок записывает его в журнал и запускает onPaid.
+   */
+  payments: z.object({ onPaid: Id, table: Id.default("payments") }).optional(),
+});
+export type BotSpec = z.infer<typeof BotSpec>;

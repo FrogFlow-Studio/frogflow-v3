@@ -1,0 +1,258 @@
+import type { Lang } from "@/core/builder/spec";
+import type { OwnerTexts } from "./owner-texts";
+
+/** Файл от клиента: идентификатор канала, по нему файл можно переслать. */
+export interface InFile {
+  id: string;
+  kind: "photo" | "document";
+  /** Файл пришёл в составе альбома. */
+  grouped?: boolean;
+}
+
+type Who = { chatId: string; languageCode?: string; userName?: string };
+
+/** Входящее событие, уже разобранное адаптером канала. */
+export type Inbound =
+  | {
+      kind: "command";
+      chatId: string;
+      command: string;
+      /** Хвост ссылки t.me/<бот>?start=…: латиница, цифры, _ и -. */
+      arg?: string;
+      languageCode?: string;
+      userName?: string;
+    }
+  | { kind: "text"; chatId: string; text: string; languageCode?: string; userName?: string }
+  | { kind: "callback"; chatId: string; data: string; languageCode?: string; userName?: string }
+  /** Клиент поделился контактом; own — это его собственный номер (подтвердил Telegram). */
+  | ({ kind: "contact"; phone: string; own: boolean } & Who)
+  | ({ kind: "location"; lat: number; lng: number } & Who)
+  /** Ответ приложения внутри чата: строка, которую страница передала через sendData. */
+  | ({ kind: "web_app"; data: string } & Who)
+  | ({ kind: "file"; file: InFile } & Who)
+  /** Ответ в родном опросе; options пуст, если клиент отозвал голос. */
+  | ({ kind: "poll"; pollId: string; options: number[] } & Who)
+  /** Продавец нажал «Не пришли» под переводом. */
+  | ({ kind: "transfer_missing"; invoiceId: string } & Who)
+  /** Сработала отложенная задача: запустить шаг для пользователя. */
+  | {
+      kind: "timer";
+      chatId: string;
+      step: string;
+      jobKey: string;
+      languageCode?: string;
+      userName?: string;
+    }
+  /**
+   * Подтверждённая эквайером оплата. Адаптер шлёт её только после проверки подписи вебхука
+   * и статуса платежа; paymentId уникален у эквайера (повтор вебхука несёт тот же id).
+   */
+  | {
+      kind: "payment";
+      chatId: string;
+      paymentId: string;
+      amount: number;
+      currency: string;
+      provider: string;
+      /** Что оплачено: код товара или тарифа из счёта. */
+      product?: string;
+      /** Номер нашего счёта (из payload или заказа у эквайера): сумма сверяется со счётом. */
+      invoiceId?: string;
+      /** Кто из продавцов подтвердил перевод (для журнала). */
+      confirmedBy?: string;
+      languageCode?: string;
+      userName?: string;
+    };
+
+/** Отложенная задача бота. Ключ уникален в пределах бота: `${chatId}:${key}`. */
+export interface Job {
+  key: string;
+  chatId: string;
+  step: string;
+  /** Момент запуска, ISO UTC. */
+  at: string;
+}
+
+export interface OutButton {
+  text: string;
+  /** Либо data для нажатия, либо ссылка. */
+  data?: string;
+  url?: string;
+  style?: "primary" | "success" | "danger";
+}
+
+export interface OutMessage {
+  chatId: string;
+  text: string;
+  buttons?: OutButton[];
+  /** Сколько кнопок в ряд, по умолчанию одна. */
+  columns?: number;
+  /** url — адрес или идентификатор файла канала. */
+  media?: { kind: "photo" | "video" | "document"; url: string };
+  album?: Array<{ kind: "photo" | "video"; url: string }>;
+  /** Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url). */
+  request?: { kind: "contact" | "location" | "web_app"; text: string; url?: string };
+  /** Таблица моноширинным шрифтом после text; after — строка под ней. */
+  mono?: string;
+  after?: string;
+  /** Убрать кнопку под полем ввода. */
+  removeKeyboard?: boolean;
+  /** Опрос; text — вопрос. step нужен, чтобы ответ нашёл свой шаг. */
+  poll?: { step: string; options: string[]; correct?: number; explanation?: string };
+}
+
+/** Сообщение продавцу. Кнопки обрабатывает engine.ownerAction. */
+export interface OwnerNote {
+  text: string;
+  buttons?: OutButton[];
+  media?: { kind: "photo" | "document"; url: string };
+  /** О чём записка: money и trouble приходят сразу, chat ждёт конца тихих часов продавца. */
+  about?: "money" | "chat" | "trouble";
+}
+
+export type Value = string | number | boolean | null;
+export type Row = Record<string, Value>;
+export type Vars = Record<string, Value | Row>;
+
+export interface Conversation {
+  chatId: string;
+  lang: Lang;
+  /** Шаг, который ждёт ответа пользователя, или null, если разговор не начат или закончен. */
+  waiting: string | null;
+  /** "bot" — отвечает бот, "operator" — разговор передан человеку. */
+  mode: "bot" | "operator";
+  vars: Vars;
+  /** Версия записи для условного обновления. */
+  rev: number;
+}
+
+/** Строка таблицы с её номером в хранилище: по номеру строку находят кнопки. */
+export interface StoredRow {
+  id: string;
+  row: Row;
+}
+
+/** Всё, что событие меняет в хранилище. Записывается целиком или не записывается совсем. */
+export interface Commit {
+  conv: Conversation;
+  /** Версия, которую прочитали; null — разговора ещё не было. */
+  expectedRev: number | null;
+  rows: Array<{ table: string; row: Row }>;
+  /** Дописать поля строкам, у которых поле id равно указанному. */
+  updates: Array<{ table: string; id: string; set: Row }>;
+  jobs: Array<{ op: "put"; job: Job } | { op: "cancel"; key: string }>;
+}
+
+/** Хранилище данных одного бота. */
+export interface BotStore {
+  getConversation(chatId: string): Promise<Conversation | null>;
+  /** false — разговор успел изменить кто-то другой, ничего не записано. */
+  commit(c: Commit): Promise<boolean>;
+  /** Страница строк в порядке добавления. */
+  listRecords(table: string, page: { offset: number; limit: number }): Promise<StoredRow[]>;
+  getRecord(table: string, recordId: string): Promise<Row | null>;
+  /** Строки, у которых поле id равно указанному (счёт, оплата). */
+  findRows(table: string, id: string): Promise<Row[]>;
+  /**
+   * Атомарно занимает ключ (слот записи, остаток товара) за владельцем.
+   * "mine" — ключ уже занят этим же владельцем (повтор события), считать успехом.
+   */
+  claim(key: string, owner: string): Promise<"claimed" | "mine" | "taken">;
+  /** Освобождает ключ, только если он занят этим владельцем. */
+  release(key: string, owner: string): Promise<void>;
+  /** Занятые ключи с префиксом: для показа свободных слотов. */
+  claimedKeys(prefix: string): Promise<Set<string>>;
+  /** Кем занят ключ; null — свободен. */
+  ownerOf(key: string): Promise<string | null>;
+  /** Следующее значение счётчика (номера заказов): атомарно, без повторов. */
+  nextSeq(name: string): Promise<number>;
+  /** Вернуть взятую, но не выполненную задачу; новую с тем же ключом не затирает. */
+  restoreJob(job: Job): Promise<void>;
+  /** Задачи со сроком не позже now, по возрастанию at и ключа. */
+  dueJobs(now: string, limit: number): Promise<Job[]>;
+  /** Атомарно забирает задачу на выполнение. false — её уже забрал другой исполнитель или отменили. */
+  takeJob(key: string, at: string): Promise<boolean>;
+}
+
+/** Куда отправлять сообщения. Реализация отвечает за тайм-ауты и не повторяет отправку вслепую. */
+export interface Outbox {
+  /** Для опроса возвращает его номер в канале: по нему придёт ответ. */
+  send(msg: OutMessage): Promise<{ pollId?: string } | void>;
+  notifyOwner(note: OwnerNote): Promise<void>;
+  /**
+   * Одноразовая ссылка-приглашение в закрытый канал или группу (createChatInviteLink,
+   * member_limit 1). Бросает ошибку, если бот не админ канала или Telegram отказал.
+   */
+  createInvite(channel: string, opts: { name: string; expireAt?: string }): Promise<string>;
+  /** Убрать участника из канала или группы, оставив возможность вернуться по новой ссылке. */
+  removeMember(channel: string, userId: string): Promise<void>;
+  /** Отправить счёт: Stars — сообщением-счётом Telegram, эквайер — ссылкой на оплату. */
+  sendInvoice(invoice: Invoice): Promise<void>;
+}
+
+/** Счёт на оплату. id уникален в боте; оплата засчитывается, только если сумма и валюта совпали. */
+export interface Invoice {
+  id: string;
+  chatId: string;
+  product: string;
+  title: string;
+  description: string;
+  /** В единицах валюты: тенге, звёзды Telegram (XTR). */
+  amount: number;
+  currency: string;
+  /** "stars" — Telegram Stars; иначе имя адаптера эквайера. */
+  provider: string;
+}
+
+/** Выдать ссылку-приглашение и отправить её сообщением; {link} в тексте заменяется ссылкой. */
+export interface Invite {
+  chatId: string;
+  channel: string;
+  name: string;
+  text: string;
+  expireAt?: string;
+  /** Записка владельцу, если ссылку выдать не удалось. */
+  failNote: string;
+}
+
+/** Всё, что шаг хочет сделать снаружи. Применяется только после успешного сохранения разговора. */
+export interface Effects {
+  messages: OutMessage[];
+  ownerNotes: OwnerNote[];
+  rows: Commit["rows"];
+  updates: Commit["updates"];
+  jobs: Commit["jobs"];
+  invites: Invite[];
+  invoices: Invoice[];
+  kicks: Array<{ channel: string; userId: string; failNote: string }>;
+}
+
+export interface BlockContext {
+  conv: Conversation;
+  /** Чтение и атомарные заявки на ключи; обычные записи — через effects. */
+  store: Pick<
+    BotStore,
+    "listRecords" | "getRecord" | "claim" | "release" | "claimedKeys" | "nextSeq"
+  >;
+  /** Фразы для продавца на его языке. */
+  owner: OwnerTexts;
+  /** Текущее время (подменяется в тестах). */
+  now: Date;
+  /** data для кнопки, которую обработает этот же блок. */
+  callback: (payload: string) => string;
+  effects: Effects;
+  params: Record<string, unknown>;
+  t: (text: Partial<Record<Lang, string>>) => string;
+  /** Адрес приложений этого бота внутри чата (без «/» в конце); null — приложений нет. */
+  appBase: string | null;
+  /** Ссылка на бота https://t.me/<имя>; null — имя бота неизвестно. */
+  botLink: string | null;
+}
+
+/**
+ * Готовый блок движка. Возвращает, куда идти дальше: "next", "fail" или "wait"
+ * (блок сам отправил сообщение и ждёт ответа; повторный вызов придёт с input).
+ */
+export interface Block {
+  run(ctx: BlockContext, input?: Inbound): Promise<"next" | "fail" | "wait">;
+}

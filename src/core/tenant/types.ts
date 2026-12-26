@@ -33,6 +33,21 @@ export type TenantSettings = {
     /** Отпечаток поставленного меню команд (channels/telegram/commands). */
     commands_v?: string;
   };
+  /**
+   * Бот из конструктора «Свой бот» (core/builder): какая версия описания отвечает
+   * клиентам. Нет — бот обычный, магазинный. Пишут запуск и возврат на странице «Свой бот».
+   */
+  builder?: { live_version: number };
+  /**
+   * Раздел «Свой бот» открыт магазину. Ставится служебно или регистрацией с пунктом «Свой бот»
+   * (при BUILDER_SIGNUP=1).
+   */
+  builder_on?: boolean;
+  /**
+   * Магазин заведён регистрацией «Свой бот»: товаров и заказов у него нет, в панели — рабочее
+   * место конструктора (core: app/admin/nav-model). Без builder_on ничего не значит.
+   */
+  builder_only?: boolean;
   zernio?: {
     /** Профиль Zernio клиента; аккаунты Instagram/WhatsApp внутри него. */
     profile_id?: string;

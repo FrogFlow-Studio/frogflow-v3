@@ -1,0 +1,158 @@
+import { z } from "zod/v4";
+import { LocalText } from "./schema";
+
+/**
+ * Параметры готовых блоков. Блок прощает пропуски (берёт значение по умолчанию), поэтому
+ * опечатка в имени молча дала бы не тот график или не ту цену: лишний ключ здесь ошибка.
+ * По этим же схемам ИИ узнаёт, что умеет блок, так что подсказка не отстаёт от кода.
+ */
+const Id = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
+const Hm = z.string().regex(/^([01]?\d|2[0-4]):[0-5]\d$/);
+const Minutes = z
+  .number()
+  .int()
+  .positive()
+  .max(24 * 60);
+const Amount = z.union([
+  z.number().positive(),
+  z.string().regex(/^\{[a-z0-9_]+(\.[a-z0-9_]+)?\}$/),
+]);
+const Channel = z
+  .string()
+  .regex(/^(-100\d{3,}|@[A-Za-z][A-Za-z0-9_]{3,})$/, "id канала вида -100… или @имя");
+
+const invoice = {
+  product: z.string().min(1).max(60),
+  title: LocalText,
+  amount: Amount,
+  saveAs: Id.optional(),
+};
+
+export const BLOCK_PARAMS = {
+  "booking.slots": z.strictObject({
+    table: Id.optional(),
+    resource: z.string().max(200).optional(),
+    service: z.string().max(80).optional(),
+    durationField: Id.optional(),
+    durationMinutes: Minutes.optional(),
+    stepMinutes: Minutes.min(5).optional(),
+    workDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+    open: Hm.optional(),
+    close: Hm.optional(),
+    daysAhead: z.number().int().min(1).max(60).optional(),
+    leadMinutes: z.number().int().min(0).optional(),
+    utcOffset: z
+      .string()
+      .regex(/^[+-]\d{2}:\d{2}$/)
+      .optional(),
+    saveAs: Id.optional(),
+    calendar: z.boolean().optional(),
+    button: LocalText.optional(),
+  }),
+  "shop.cart": z.strictObject({
+    table: Id.optional(),
+    ordersTable: Id.optional(),
+    currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
+    saveAs: Id.optional(),
+    storefront: z.boolean().optional(),
+    button: LocalText.optional(),
+  }),
+  "quiz.run": z.strictObject({
+    questions: z
+      .array(
+        z.strictObject({
+          text: LocalText,
+          options: z
+            .array(z.strictObject({ text: LocalText, score: z.number().optional() }))
+            .min(2)
+            .max(12),
+        }),
+      )
+      .min(1)
+      .max(50),
+    results: z
+      .array(
+        z.strictObject({ min: z.number(), key: z.string().min(1), text: LocalText.optional() }),
+      )
+      .optional(),
+    table: Id.optional(),
+    saveAs: Id.optional(),
+  }),
+  "access.invite": z.strictObject({
+    channel: Channel,
+    product: z.string().max(60).optional(),
+    text: LocalText.optional(),
+    expireHours: z.number().positive().optional(),
+    days: z.number().positive().optional(),
+    onExpire: Id.optional(),
+  }),
+  "access.revoke": z.strictObject({ channel: Channel }),
+  "pay.invoice": z.strictObject({
+    ...invoice,
+    description: LocalText.optional(),
+    currency: z.string(),
+    provider: z.string().optional(),
+  }),
+  "pay.transfer": z.strictObject({
+    ...invoice,
+    currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
+    to: z.union([z.string().min(3).max(300), LocalText]),
+    provider: z
+      .string()
+      .regex(/^[a-z0-9_]{1,20}$/)
+      .optional(),
+    text: LocalText.optional(),
+  }),
+  "invite.link": z.strictObject({
+    table: Id.optional(),
+    text: LocalText.optional(),
+    share: LocalText.optional(),
+    button: LocalText.optional(),
+  }),
+  "invite.credit": z.strictObject({
+    table: Id.optional(),
+    notify: LocalText.optional(),
+  }),
+  "table.show": z.strictObject({
+    table: Id,
+    columns: z.array(Id).min(1).max(4),
+    headers: z.array(LocalText).max(4).optional(),
+    where: z.record(Id, z.string().max(200)).optional(),
+    mine: z.boolean().optional(),
+    sort: Id.optional(),
+    desc: z.boolean().optional(),
+    limit: z.number().int().min(1).max(30).optional(),
+    text: LocalText.optional(),
+    empty: LocalText.optional(),
+  }),
+  "ticket.issue": z.strictObject({
+    table: Id.optional(),
+    event: z.string().max(200).optional(),
+    holder: z.string().max(120).optional(),
+    text: LocalText.optional(),
+    free: z.boolean().optional(),
+  }),
+  "seats.pick": z.strictObject({
+    table: Id.optional(),
+    label: Id.optional(),
+    price: Id.optional(),
+    group: Id.optional(),
+    event: z.string().max(200).optional(),
+    max: z.number().int().min(1).max(20).optional(),
+    general: z.boolean().optional(),
+    holdMinutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60)
+      .optional(),
+    onExpire: Id.optional(),
+    text: LocalText.optional(),
+    button: LocalText.optional(),
+    saveAs: Id.optional(),
+  }),
+  "seats.confirm": z.strictObject({}),
+  "seats.release": z.strictObject({ text: LocalText.optional() }),
+} as const;
+
+export type BlockName = keyof typeof BLOCK_PARAMS;

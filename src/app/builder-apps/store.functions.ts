@@ -1,0 +1,32 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+/**
+ * Витрина «Своего бота» для гостя в приложении внутри чата. Публичная: входит гость Telegram,
+ * его подпись (initData) и то, что разговор стоит на шаге витрины, проверяет store.server.
+ */
+export const storeLayoutFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ bot: z.string().uuid(), initData: z.string().min(1).max(8000) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { requireTenant, tenantContext, TenantNotFound } =
+      await import("@/core/tenant/resolve.server");
+    let ctx;
+    try {
+      ctx = tenantContext(await requireTenant({ by: "id", value: data.bot }));
+    } catch (e) {
+      if (e instanceof TenantNotFound) return { ok: false as const, reason: "off" as const };
+      throw e;
+    }
+    if (!ctx.tenant.telegramTokenEnc) return { ok: false as const, reason: "off" as const };
+    const { validateInitData } = await import("@/core/storefront/init-data");
+    const v = validateInitData(data.initData, ctx.secrets.telegramToken());
+    if (v.ok) {
+      const { takeMiniApp } = await import("@/core/storefront/rate-limit");
+      if (!(await takeMiniApp(ctx, v.user.id, "store")))
+        return { ok: false as const, reason: "busy" as const };
+    }
+    const { storeLayout } = await import("./store.server");
+    return storeLayout(ctx, data.initData);
+  });
