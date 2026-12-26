@@ -293,6 +293,8 @@ export type DraftContext = {
   askedBefore?: boolean;
   /** Покупатель прислал фото в этот ход. */
   photo?: boolean;
+  /** Менеджер уже вызван и ещё не ответил (state.handoff_open). */
+  waiting?: boolean;
   /** Суммы в тенге из статей базы знаний (ориентир доставки) — не цены позиций. */
   knowledgeAmounts?: ReadonlySet<number>;
 };
@@ -330,7 +332,8 @@ export function draftProblems(
   if (questions > 1) problems.push({ kind: "questions", detail: String(questions) });
   if (INFORMAL_RE.test(text)) problems.push({ kind: "address", detail: "" });
   if (BERU_RE.test(text)) problems.push({ kind: "persona", detail: "" });
-  if (PROMISE_RE.test(text)) problems.push({ kind: "promise", detail: "" });
+  if (PROMISE_RE.test(text))
+    problems.push({ kind: "promise", detail: ctx.waiting ? "waiting" : "" });
   if (/бюджет[^.?]*\?/i.test(text)) problems.push({ kind: "budget", detail: "" });
   const ads = [...new Set((text.match(AD_WORDS_RE) ?? []).map((w) => w.toLowerCase()))];
   if (ads.length) problems.push({ kind: "ads", detail: ads.join(", ") });
@@ -397,6 +400,8 @@ export function draftFixNote(problems: DraftProblem[]): string {
           ? "• Покупатель прислал фото, а вы только переспрашиваете. Если речь о товаре — поймите по фото вид вещи, цвет и узор, найдите похожее поиском (search_products) и назовите 1–3 варианта с ценами; уточнить можно одним вопросом после. Не нашлось — так и скажите."
           : "• Вы уже задавали уточняющий вопрос, это было бы второе подряд. Если речь о товаре — найдите поиском (search_products) по тому, что уже известно (вид вещи, цвет, размер), и назовите 1–3 варианта с ценами; уточнить можно одним вопросом после. Не нашлось — так и скажите. Если вопрос не о товаре (оплата, доставка) — оставьте свой ответ как есть.";
       case "promise":
+        if (p.detail === "waiting")
+          return "• Менеджер уже вызван (причина — в пометке). Речь о том же — не обещайте его снова; покупатель сам спросил, когда ответят, — оставьте свой ответ как есть. Появилась новая причина (решил купить, жалоба) — вызовите handoff_to_manager.";
         return "• Вы обещаете покупателю менеджера, но не вызвали handoff_to_manager. Нужен менеджер — вызовите его с причиной; не нужен — не обещайте.";
       case "photo_stall":
         return `• ${p.detail}`;

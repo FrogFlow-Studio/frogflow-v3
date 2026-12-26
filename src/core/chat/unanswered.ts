@@ -1,3 +1,4 @@
+import { pricelistMode } from "@/core/consultant/pricelist/mode";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { INBOX_EVENT_TYPE, rowToMeta } from "@/core/inbox/inbox";
 import { OPEN_TICKET_DB_STATUSES, TICKET_PREFIX } from "@/core/helpdesk/tickets";
@@ -50,12 +51,13 @@ function must<T>(r: Row<T>, what: string): T | null {
 }
 
 /**
- * Диалоги, где ждут человека: подключён продавец, есть ответственный или
- * открытое обращение; решённые — нет. Всё постранично, с уникальным ключом
+ * Диалоги, где ждут человека: подключён продавец, есть ответственный,
+ * открытое обращение или консультант позвал менеджера, а сам отвечает дальше
+ * (consultant openHandoff); решённые — нет. Всё постранично, с уникальным ключом
  * в сортировке: у большого магазина строк больше тысячи.
  */
 async function humanDialogs(ctx: TenantContext): Promise<Map<number, string | null>> {
-  const [active, inbox, tickets] = await Promise.all([
+  const [active, inbox, tickets, called] = await Promise.all([
     pageAll(
       (from, to) =>
         ctx.db
@@ -87,6 +89,18 @@ async function humanDialogs(ctx: TenantContext): Promise<Map<number, string | nu
           .range(from, to),
       "напоминание о диалогах: обращения",
     ),
+    pricelistMode(ctx.tenant)
+      ? pageAll(
+          (from, to) =>
+            ctx.db
+              .from("bot_users")
+              .select("telegram_id, user_key")
+              .not("state->consultant->handoff_open->>reason", "is", null)
+              .order("user_key")
+              .range(from, to),
+          "напоминание о диалогах: консультант ждёт менеджера",
+        )
+      : [],
   ]);
   const closed = new Set<number>();
   const assignee = new Map<number, string>();
@@ -101,6 +115,7 @@ async function humanDialogs(ctx: TenantContext): Promise<Map<number, string | nu
     if (id && !closed.has(id)) out.set(id, assignee.get(id) ?? null);
   };
   for (const r of active) add(Number(r.telegram_id));
+  for (const r of called) add(Number(r.telegram_id));
   for (const id of assignee.keys()) add(id);
   for (const r of tickets)
     add(Number((r.payload as { telegram_id?: number } | null)?.telegram_id ?? 0));

@@ -5,6 +5,8 @@ import type { Customer } from "@/core/customers/customers";
 import { settingsFromJson } from "@/core/tenant/directory";
 import {
   addContactToOpenTask,
+  addWordsToOpenTask,
+  withAddition,
   addTask,
   capTasks,
   clearTasks,
@@ -340,6 +342,38 @@ describe("задачи консультанта", () => {
     expect(byId(open!.id).contact).toBe("+7 916 123 45 67 · @fokkiuo77");
     // Открытой задачи нет — ничего не пишем.
     expect(await addContactToOpenTask(ctx, "ig:99", "+7 700 111 22 33")).toBe(false);
+  });
+
+  it("слова покупателя после передачи — в открытую задачу, повтор события не задваивает (BOVI 18.12)", async () => {
+    const { ctx, db } = ctxOf();
+    await addTask(ctx, { userKey: "ig:42", reason: "wholesale", text: "Опт" });
+    expect(await addWordsToOpenTask(ctx, "ig:42", "Набор в розовом")).toBe("added");
+    expect(await addWordsToOpenTask(ctx, "ig:42", "Набор в розовом")).toBe("same");
+    expect(stored(db)[0]!.text).toBe("Опт\n✏️ «Набор в розовом»");
+    expect(await addWordsToOpenTask(ctx, "ig:99", "Цена?")).toBe("none");
+  });
+
+  it("два сообщения разом — в задаче оба", async () => {
+    const { ctx, db } = ctxOf();
+    await addTask(ctx, { userKey: "ig:42", reason: "wholesale", text: "Опт" });
+    await Promise.all([
+      addWordsToOpenTask(ctx, "ig:42", "Розовый"),
+      addWordsToOpenTask(ctx, "ig:42", "Синий"),
+    ]);
+    expect(stored(db)[0]!.text).toContain("«Розовый»");
+    expect(stored(db)[0]!.text).toContain("«Синий»");
+  });
+
+  it("много приписок — уходят старые, суть и последняя остаются, предел не превышен", () => {
+    let text = "Опт для гостиницы";
+    for (let i = 1; i <= 12; i++) text = withAddition(text, `${i} ${"а".repeat(200)}`);
+    expect(text.length).toBeLessThanOrEqual(1200);
+    expect(text).toMatch(/^Опт для гостиницы\n/);
+    expect(text).toContain("«12 ");
+    expect(text).not.toContain("«1 а");
+    const long = withAddition("б".repeat(1200), "новое");
+    expect(long.length).toBeLessThanOrEqual(1200);
+    expect(long).toContain("«новое»");
   });
 
   it("телефон без консультанта по прайсу — задачи не трогаются", async () => {

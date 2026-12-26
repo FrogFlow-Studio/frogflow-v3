@@ -73,6 +73,7 @@ vi.mock("@/core/consultant/relay", () => ({
 
 const engine = {
   paused: false,
+  open: null as string | null,
   result: null as unknown,
 };
 const pauseConsultant = vi.fn(async () => {});
@@ -82,6 +83,7 @@ vi.mock("@/core/consultant/engine.server", () => ({
   consultantEnabled: async () => true,
   guardShopOrderReply: (reply: string) => reply,
   isPaused: () => engine.paused,
+  openHandoff: () => engine.open,
   pauseConsultant,
   replaceLastConsultantReply,
   runConsultant,
@@ -107,6 +109,7 @@ beforeEach(() => {
     timezone: "Asia/Almaty",
   } as unknown as TenantContext;
   engine.paused = false;
+  engine.open = null;
   engine.result = null;
   customer.state = { consultant: {} };
   notifyAdminsHtml.mockClear();
@@ -273,6 +276,35 @@ describe("журнал ответов: ход без ответа", () => {
     await handleZernioMessage(ctx, payload("а размер?"), transport(true, tail).t);
     expect(pauseConsultant).toHaveBeenCalled();
     expect(runs()[0]).toMatchObject({ status: "cancelled", reply_kind: "manager" });
+  });
+
+  it("ждём менеджера, а переписку не прочитать — молчим: вдруг он уже ответил", async () => {
+    engine.paused = true;
+    engine.open = "wholesale";
+    engine.result = { reply: "Лишнее", handoff: null, usage };
+    const send = vi.fn(async () => ({ ok: true }));
+    const tail = async () => {
+      throw new Error("timeout");
+    };
+    await handleZernioMessage(ctx, payload("Сколько?"), {
+      send,
+      tail,
+    } as unknown as ZernioTransport);
+    expect(send).not.toHaveBeenCalled();
+    expect(runs()[0]).toMatchObject({ status: "cancelled", reply_kind: "paused" });
+  });
+
+  it("задача уже закрыта продавцом, а покупатель снова просит то же — менеджера зовём опять", async () => {
+    engine.paused = true;
+    engine.open = "photo";
+    engine.result = {
+      reply: "Фото пришлёт менеджер.",
+      handoff: { kind: "handoff", reason: "photo", summary: "Просит фото" },
+      openHandoff: "photo",
+      usage,
+    };
+    await handleZernioMessage(ctx, payload("А фото?"), transport(true).t);
+    expect(notifyAdminsHtml).toHaveBeenCalledOnce();
   });
 
   it("повтор доставки того же сообщения не плодит строк", async () => {
