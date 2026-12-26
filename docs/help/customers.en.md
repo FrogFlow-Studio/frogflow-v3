@@ -51,6 +51,10 @@ Opens from the name in the list or from "Inbox". At the top — "Open conversati
 - "Referrals": who invited this buyer and whom they invited.
 - "Reviews", "Orders", "Requests", "Pipeline leads", "Recent messages" — with links.
 
+## Country {#country}
+
+If the buyer picked the wrong country in the bot by mistake, change it in the card: the list holds the countries of the shop's payment methods. The bot shows prices and payment for the new country right away. Orders already placed do not change.
+
 ## Birthday {#birthday}
 
 The "Birthday" field in the profile, for example 15.03. Press "Save". If birthday greetings are switched on in [broadcasts](/admin/broadcasts), the bot greets the buyer on that day, once a year. There is no need to enter the year. The buyer can also set the date themselves — through a link from the bot.

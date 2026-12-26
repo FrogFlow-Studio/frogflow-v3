@@ -261,10 +261,19 @@ export async function deliverHere(s: Shop, orderId: number, no: number): Promise
       pageUrl: await orderPageUrl(s.ctx, orderId),
       locale: s.locale,
     }),
-    // Direct не умеет спросить язык после оплаты — при нескольких языках отдаём все.
-    { lang: s.locale, allWhenAmbiguous: true },
+    // Кнопок языка в Direct нет: выбор — на странице заказа, сюда — ссылка на неё.
+    {
+      lang: s.locale,
+      ask: (await import("@/core/storefront/language-pick")).orderPageLanguageAsker(
+        s.ctx,
+        orderId,
+        s.locale,
+        (text) => reply(s, text, { force: true }),
+      ),
+    },
   );
-  if (r.failed === 0 && !r.alreadyDelivered) {
+  // Ждём выбора языка на странице заказа — «выдан» скажем, когда он выбран.
+  if (r.failed === 0 && !r.alreadyDelivered && r.pending === 0) {
     const { deliveredMessage } = await import("@/core/delivery/note.server");
     await reply(s, await deliveredMessage(s.ctx, s.platform, s.m.orderDelivered(no)), {
       force: true,

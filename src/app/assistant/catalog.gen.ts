@@ -1420,6 +1420,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ key: z.string().min(1).max(200), birthday: z.string().max(20) })"
  },
  {
+  "name": "customerCountriesFn",
+  "file": "admin/customers.functions",
+  "method": "GET",
+  "doc": "Страны оплаты магазина — для смены страны покупателя в карточке.",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/order-model (listActivePaymentMethods)",
+  "input": ""
+ },
+ {
+  "name": "saveCustomerCountryFn",
+  "file": "admin/customers.functions",
+  "method": "POST",
+  "doc": "Сменить страну покупателя (выбрал не ту в боте): цены и оплата пойдут по новой.",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/order-model (listActivePaymentMethods); core/customers/customers (getCustomer, setCustomerCountry)",
+  "input": "z.object({ key: z.string().min(1).max(200), code: z.string().min(1).max(10) })"
+ },
+ {
   "name": "setBlockedFn",
   "file": "admin/customers.functions",
   "method": "POST",
@@ -2393,7 +2409,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "GET",
   "doc": "Список товаров магазина: поиск q по названию и ключевым словам, категория, скрытые, сортировка; страницы по offset.",
   "hint": "Страница: /admin/products. Зовёт core/settings/payment-methods (listPaymentMethods); core/stock/forecast (forecastFor); core/catalog/topics.server (listShopTopics)",
-  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
+  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), type: z.enum([\"goods\", \"courses\"]).optional(), offset: z.number().int().min(0).max(1_000_000).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },
  {
   "name": "productPickerFn",
@@ -2489,7 +2505,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "GET",
   "doc": "id товаров по фильтру (поиск, категория, скрытые) — для массовых действий.",
   "hint": "Страница: /admin/products. Зовёт core/catalog/admin (listProductIdsForAdmin)",
-  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
+  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), type: z.enum([\"goods\", \"courses\"]).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },
  {
   "name": "bulkProductsFn",

@@ -14,6 +14,8 @@ The list of all the shop's products and the card where you set the price, files,
 
 Columns: "Name" (type, number of variants, stock), "Categories", "Price", "Stock", "Readiness", "Lasts for", "Files", "Languages", "Added", "On sale". "Show more" loads the next products.
 
+If learning is on, tabs "All", "Products" and "Courses" above the list show only products or only courses.
+
 "Lasts for" is the stock divided by average sales over 30 days (cancelled orders are not counted). "—" means there were no sales.
 
 ## On sale {#on-sale}
@@ -89,7 +91,7 @@ If upselling is connected and the rules contain hidden or deleted products, a ca
 
 ## Product card {#editor}
 
-Opens from the name in the list or with the "+ Product" button. The sections go in a row: "Basics", "Photos", "Price", "Stock", "Variants", "Bundle", "Promotion"; on the left are the contents and "Card readiness" — what is missing for the card to be easy to buy from. At the bottom is the "Discard" and "Save" bar. The panel will not let you leave with unsaved edits without confirmation.
+Opens from the name in the list or with the "+ Product" button. The sections depend on the product type: a product with files has "Basics", "Photos", "Price", "What the buyer gets", "Promotion"; a course has "Basics", "Photos", "Price", "Plans", "Course lessons"; a physical product has "Basics", "Photos", "Price", "Variants", "Stock", "Bundle". "Stock" shows on a digital product only if a stock is already set; on the left are the contents and "Card readiness" — what is missing for the card to be easy to buy from. At the bottom is the "Discard" and "Save" bar. The panel will not let you leave with unsaved edits without confirmation.
 
 - "Duplicate" creates a copy of the product marked "— copy" and opens it.
 - "Delete" deletes the product together with its files. Orders with it are kept.
@@ -115,11 +117,16 @@ Chosen in "Product type" if learning is connected. A course does not need a file
 
 ## Material files {#files}
 
-The "+ Русский", "+ Қазақша" buttons (and English and Uzbek when multilingual mode is connected) upload files in that language: PDF, ZIP, video up to 200 MB. You can change the language of each file or delete it with "✕". The buyer gets all files in their language. Under each file you can write a short description — the buyer sees it next to the file on delivery. If the product has variants, each file gets who receives it: "For all options" (buyers of any variant) or a specific variant (only its buyers, in their language). Each variant needs its own file or a file "for all options", otherwise the card won't save.
+The "What the buyer gets" section is on a product with files. It keeps variants and languages in one place.
 
-A digital product without a file will not be saved: "otherwise the buyer pays and gets nothing". The exception is a course.
+- Without variants — one table of languages: Russian and Kazakh (English and Uzbek with multi-language on). "+ File" in a language row uploads files in that language: PDF, ZIP, video up to 200 MB. The buyer gets all files in their language.
+- With variants — a "For all variants" block and a block for each variant with its name and price. Each block has the same language rows. A buyer of a variant gets, in their language, the files for all variants plus the files of their variant. For example, "Grade 1" and "Grade 2", each in Russian and Kazakh.
+- "No file" in a row means the variant has nothing in that language. A variant with no files of its own and no common files is marked red, and the card won't save.
+- Next to a file you can write a short description — the buyer sees it on delivery. "✕" removes the file.
 
-"Product preview" — up to 5 pictures (workbook pages, lesson covers): the buyer sees them on the storefront and via the «👀 Пример» button in the bot.
+A digital product without a file won't save: "otherwise the buyer pays and gets nothing". The exception is a course.
+
+"Product sample" — up to 5 pictures (workbook pages, lesson covers): the buyer sees them in the storefront and via the "👀 Sample" button in the bot.
 
 ## Base price, currency, position {#price}
 
@@ -168,7 +175,7 @@ A tick on a physical product with stock tracking. On — while there is not enou
 
 ## Variants {#variants}
 
-Variants like "1 kg", "2 kg" with their own price — it replaces the base one. For a course these are tariffs ("Self-study", "With homework review"). "+ Variant" adds a line, "✕" deletes it; files linked to the variant are deleted with it (the card asks first). Files are assigned to variants in "Material files".
+Variants like "1 kg", "2 kg" with their own price — it replaces the base price. A physical product and a course have a separate section: for a course it is called "Plans" ("Self-paced", "With homework review"), and what a plan includes is set in "Course lessons". "+ Variant" adds a row, "✕" deletes it. On a product with files, variants are set in "What the buyer gets": when you delete a variant, the card asks about its files.
 
 ## Bundle {#bundle}
 

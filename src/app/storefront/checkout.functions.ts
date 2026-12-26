@@ -342,6 +342,55 @@ export const webOrderFn = createServerFn({ method: "POST" })
   });
 
 /**
+ * Покупатель выбрал на странице заказа язык файлов позиции (выдача вне
+ * Telegram): файлы этого языка — на страницу, в Direct/WhatsApp — копией в
+ * переписку, письмо — когда выбраны все позиции. Один язык на позицию.
+ */
+export const webPickLanguageFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        ...orderRef,
+        itemId: z.string().min(1).max(64),
+        lang: z.enum(["ru", "kk", "en", "uz"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await orderCtx(data, "order");
+    const { getOrder } = await import("@/core/orders/orders");
+    const { orderChannel } = await import("@/core/orders/pure");
+    const order = await getOrder(ctx, data.id);
+    if (!order) throw notFound();
+    const { completeLanguageDelivery } = await import("@/core/orders/deliver-order");
+    const { webMaterialSender } = await import("@/core/storefront/web-order");
+    let send = webMaterialSender;
+    if (orderChannel(order.platform) === "zernio") {
+      const { isInvoiceLink } = await import("@/core/orders/invoice-link");
+      if (await isInvoiceLink(ctx, order.id)) {
+        const { invoiceLinkSender } = await import("@/channels/web/order.server");
+        send = (await invoiceLinkSender(ctx, order)).send;
+      } else {
+        const { zernioDeliverySender, zernioTargetForOrder } =
+          await import("@/channels/zernio/outbound.server");
+        const target = await zernioTargetForOrder(ctx, order);
+        // Переписки нет — файлы всё равно на странице заказа.
+        if (target) send = (await zernioDeliverySender(ctx, target, order)).send;
+      }
+    }
+    const r = await completeLanguageDelivery(
+      ctx,
+      { orderId: data.id, itemId: data.itemId, lang: data.lang, viaOrderPage: true },
+      send,
+    );
+    if (r.status === "sent" && r.completed && r.referral) {
+      const { notifyReferralReward } = await import("@/channels/telegram/referral-notify");
+      await notifyReferralReward(ctx, r.referral).catch(() => {});
+    }
+    return { status: r.status };
+  });
+
+/**
  * «Повторить заказ» со страницы заказа: владение доказано подписанной ссылкой,
  * вход через Telegram не нужен. Состав берётся из самого заказа, цены — сегодняшние.
  */
