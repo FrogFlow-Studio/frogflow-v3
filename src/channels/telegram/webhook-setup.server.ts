@@ -21,7 +21,7 @@ export function allowedUpdatesFor(tenant: Tenant): string[] {
     ...ALLOWED_UPDATES,
     ...(tenant.modules.courses ? ["chat_member"] : []),
     // Голоса в опросах бота из конструктора.
-    ...(tenant.settings.builder ? ["poll_answer"] : []),
+    ...(tenant.settings.builder || tenant.settings.builder_test ? ["poll_answer"] : []),
   ];
 }
 

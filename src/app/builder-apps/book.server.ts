@@ -1,6 +1,5 @@
 import { bookingFreeDays } from "@/core/builder/engine/blocks/booking";
-import { loadSpec } from "@/core/builder/live.server";
-import { builderStore } from "@/core/builder/store.server";
+import { botFor } from "@/core/builder/test-chat.server";
 import { validateInitData } from "@/core/storefront/init-data";
 import { servedByV2 } from "@/core/tenant/directory";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -19,15 +18,15 @@ export async function bookLayout(
   initData: string,
   now: Date = new Date(),
 ): Promise<BookLayout> {
-  const version = ctx.tenant.settings.builder?.live_version;
-  if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on || !version)
+  if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on)
     return { ok: false, reason: "off" };
   const v = validateInitData(initData, ctx.secrets.telegramToken());
   if (!v.ok) return { ok: false, reason: v.reason === "expired" ? "expired" : "auth" };
-  const store = builderStore(ctx);
+  const bot = await botFor(ctx, String(v.user.id));
+  if (!bot) return { ok: false, reason: "off" };
+  const { spec, store } = bot;
   const conv = await store.getConversation(String(v.user.id));
   if (!conv?.waiting) return { ok: false, reason: "unknown" };
-  const spec = await loadSpec(ctx, version);
   const step = spec.steps[conv.waiting];
   if (step?.type !== "block" || step.block !== "booking.slots" || step.params?.calendar !== true)
     return { ok: false, reason: "unknown" };

@@ -3,7 +3,9 @@ import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
 import { marksWithin, type Mark } from "@/core/builder/spec/markup";
 import { buttonRows } from "@/core/builder/spec/buttons";
 import { escapeHtml } from "../copy";
+import { money } from "@/core/builder/engine/money";
 import { clientRef, invoicePayload } from "./update";
+import type { OwnerTexts } from "@/core/builder/engine/owner-texts";
 import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
 import { qrPng } from "@/core/builder/qr.server";
 
@@ -156,6 +158,8 @@ export function builderOutbox(opts: {
   /** Показать продавцам сообщение клиента как есть (голос, видео, фото с подписью). */
   forward: (chat: string, messageId: number) => Promise<unknown>;
   files?: OwnFiles;
+  /** Проба черновика: ни настоящих счетов, ни приглашений, записки продавцу помечены. */
+  test?: Pick<OwnerTexts, "testNote" | "testInvoice" | "testPay" | "testInvite">;
   sleep?: (ms: number) => Promise<unknown>;
 }): Outbox {
   const sleep = opts.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
@@ -458,9 +462,13 @@ export function builderOutbox(opts: {
     async notifyOwner(note: OwnerNote) {
       if (note.chat && note.forward) await opts.forward(note.chat, note.forward);
       const media = note.forward ? undefined : note.media;
+      const head = opts.test ? `${opts.test.testNote}\n${note.text}` : note.text;
       const text = note.chat
-        ? `${note.text}\n\n${opts.replyHint} ${clientRef(note.chat)}`
-        : note.text;
+        ? `${head}\n\n${opts.replyHint} ${clientRef(note.chat, Boolean(opts.test))}`
+        : head;
+      const buttons = opts.test
+        ? note.buttons?.map((b) => ({ ...b, data: b.data?.replace(/^own:/, "own:t:") }))
+        : note.buttons;
       await opts.notify(escapeHtml(text), {
         kind:
           note.about === "chat"
@@ -476,9 +484,9 @@ export function builderOutbox(opts: {
             ? { photos: [media.url] }
             : {}),
         ...(media?.kind === "document" ? { documents: [media.url] } : {}),
-        ...(note.buttons?.length
+        ...(buttons?.length
           ? {
-              replyMarkup: inline(note.buttons, 2) as {
+              replyMarkup: inline(buttons, 2) as {
                 inline_keyboard: Array<Array<Record<string, string>>>;
               },
             }
@@ -486,6 +494,7 @@ export function builderOutbox(opts: {
       });
     },
     async createInvite(channel, { name, expireAt }) {
+      if (opts.test) return opts.test.testInvite;
       const r = await call<{ invite_link: string }>("createChatInviteLink", {
         chat_id: channel,
         name: name.slice(0, 32),
@@ -495,6 +504,7 @@ export function builderOutbox(opts: {
       return r.invite_link;
     },
     async removeMember(channel, userId) {
+      if (opts.test) return;
       // Бан и сразу разбан: человек выходит из канала, но может вернуться по новой ссылке.
       await call("banChatMember", { chat_id: channel, user_id: Number(userId) });
       await call("unbanChatMember", {
@@ -504,6 +514,16 @@ export function builderOutbox(opts: {
       });
     },
     async sendInvoice(inv) {
+      if (opts.test) {
+        await call("sendMessage", {
+          chat_id: inv.chatId,
+          text: `${inv.title}\n${opts.test.testInvoice(money(inv.amount, inv.currency))}`,
+          reply_markup: inline([
+            { text: opts.test.testPay, data: `tpay:${inv.id}:${inv.amount}:${inv.currency}` },
+          ]),
+        });
+        return;
+      }
       if (inv.currency !== "XTR") throw new Error(`Нет приёма оплаты в ${inv.currency}`);
       await call("sendInvoice", {
         chat_id: inv.chatId,

@@ -46,9 +46,7 @@ export interface PhoneOptions {
 
 export function phoneSession(given: BotSpec, o: PhoneOptions) {
   const from = o.from && Object.hasOwn(given.steps, o.from) ? o.from : undefined;
-  const spec: BotSpec = from
-    ? { ...given, commands: { ...given.commands, [HERE]: from } }
-    : given;
+  const spec: BotSpec = from ? { ...given, commands: { ...given.commands, [HERE]: from } } : given;
   let chat: SimChat;
   let lines: PhoneLine[] = [];
   let owners = 0;

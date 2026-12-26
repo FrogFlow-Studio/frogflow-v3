@@ -37,8 +37,9 @@ export type ParsedUpdate =
  * Метка клиента в конце записки продавцу. Берётся только последняя строка: текст клиента
  * тоже попадает в записку, и чужую метку он дописать не может.
  */
-export const clientRef = (chat: string) => `[#c:${chat}]`;
-export const clientOf = (note: string | undefined) => /\[#c:(\d{1,20})\]\s*$/.exec(note ?? "")?.[1];
+export const clientRef = (chat: string, test = false) => `[#${test ? "t" : "c"}:${chat}]`;
+export const clientOf = (note: string | undefined, test = false) =>
+  (test ? /\[#t:(\d{1,20})\]\s*$/ : /\[#c:(\d{1,20})\]\s*$/).exec(note ?? "")?.[1];
 
 /** payload счёта Stars: по нему оплата находит наш счёт. */
 export const invoicePayload = (id: string) => `inv:${id}`;

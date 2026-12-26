@@ -44,7 +44,13 @@ export function answersBefore(spec: BotSpec, id: string, today: string): Vars {
 
 export function presetConversation(
   spec: BotSpec,
-  o: { chatId: string; lang: Lang; from?: string | undefined; who?: Persona | undefined; today: string },
+  o: {
+    chatId: string;
+    lang: Lang;
+    from?: string | undefined;
+    who?: Persona | undefined;
+    today: string;
+  },
 ): Conversation | null {
   const { who, from } = o;
   if (!from && !who?.tags?.length && !who?.source) return null;

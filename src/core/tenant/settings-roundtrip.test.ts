@@ -285,6 +285,7 @@ const ALL = {
   catalog_skus: { "ab-1": UUID },
   apipay: { org_id: "123" },
   builder: { live_version: 3 },
+  builder_test: { token: "abc", until: AT },
   builder_on: true,
   builder_only: true,
 } satisfies Record<keyof TenantSettings, unknown>;

@@ -1,10 +1,9 @@
 import { isoToday, utcOffset } from "@/core/builder/engine/clock";
 import { render } from "@/core/builder/engine/template";
-import { loadSpec } from "@/core/builder/live.server";
 import type { Lang, LocalText } from "@/core/builder/spec";
 import { formSteps, type AskStep } from "@/core/builder/spec/answers";
 import { parseMarkup } from "@/core/builder/spec/markup";
-import { builderStore } from "@/core/builder/store.server";
+import { botFor } from "@/core/builder/test-chat.server";
 import { validateInitData } from "@/core/storefront/init-data";
 import { servedByV2 } from "@/core/tenant/directory";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -31,14 +30,15 @@ export async function formLayout(
   initData: string,
   now: Date = new Date(),
 ): Promise<FormLayout> {
-  const version = ctx.tenant.settings.builder?.live_version;
-  if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on || !version)
+  if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on)
     return { ok: false, reason: "off" };
   const v = validateInitData(initData, ctx.secrets.telegramToken());
   if (!v.ok) return { ok: false, reason: v.reason === "expired" ? "expired" : "auth" };
-  const conv = await builderStore(ctx).getConversation(String(v.user.id));
+  const bot = await botFor(ctx, String(v.user.id));
+  if (!bot) return { ok: false, reason: "off" };
+  const { spec, store } = bot;
+  const conv = await store.getConversation(String(v.user.id));
   if (!conv?.waiting) return { ok: false, reason: "unknown" };
-  const spec = await loadSpec(ctx, version);
   if (spec.steps[conv.waiting]?.type !== "form") return { ok: false, reason: "unknown" };
   const say = (text: LocalText) =>
     parseMarkup(render(text[conv.lang] ?? text[spec.bot.defaultLanguage] ?? "", conv.vars)).text;

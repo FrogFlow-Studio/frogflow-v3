@@ -217,8 +217,11 @@ export interface BotStore {
   nextSeq(name: string): Promise<number>;
   /** Вернуть взятую, но не выполненную задачу; новую с тем же ключом не затирает. */
   restoreJob(job: Job): Promise<void>;
-  /** Задачи со сроком не позже now, по возрастанию at и ключа. */
-  dueJobs(now: string, limit: number): Promise<Job[]>;
+  /**
+   * Задачи со сроком не позже now, по возрастанию at и ключа. Без prefix — задачи клиентов,
+   * с ним — только задачи пробы (test-chat.server.ts).
+   */
+  dueJobs(now: string, limit: number, prefix?: string): Promise<Job[]>;
   /** Атомарно забирает задачу на выполнение. false — её уже забрал другой исполнитель или отменили. */
   takeJob(key: string, at: string): Promise<boolean>;
 }

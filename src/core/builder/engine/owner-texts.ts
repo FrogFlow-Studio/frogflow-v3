@@ -33,6 +33,12 @@ export interface OwnerTexts {
   cancelUnknown: string;
   /** Последняя строка записки о клиенте: как ему ответить. */
   replyHint: string;
+  /** Проба черновика по проверочной ссылке. */
+  testNote: string;
+  testInvoice: (amount: string) => string;
+  testPay: string;
+  testInvite: string;
+  testOver: string;
   toBot: string;
   returned: string;
   alreadyWithBot: string;
@@ -50,6 +56,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     cancelPast: "Эта запись уже прошла.",
     cancelUnknown: "Такой записи нет.",
     replyHint: "Ответьте на это сообщение в Telegram, и клиент получит ваш ответ.",
+    testNote: "Проба черновика, это не настоящий клиент.",
+    testInvoice: (a) => `Счёт на ${a}. Это проба, деньги не списываются.`,
+    testPay: "Оплатить понарошку",
+    testInvite: "(здесь будет личная ссылка в канал)",
+    testOver: "Эта проба уже закончена.",
     toBot: "Вернуть клиента боту",
     returned: "Клиент снова разговаривает с ботом.",
     alreadyWithBot: "С этим клиентом уже разговаривает бот.",
@@ -96,6 +107,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     cancelPast: "Бұл жазылудың уақыты өтіп кеткен.",
     cancelUnknown: "Мұндай жазылу жоқ.",
     replyHint: "Telegram-да осы хабарламаға жауап беріңіз, клиент жауабыңызды алады.",
+    testNote: "Жобаны сынау, бұл нағыз клиент емес.",
+    testInvoice: (a) => `${a} шоты. Бұл сынау, ақша алынбайды.`,
+    testPay: "Сынап төлеу",
+    testInvite: "(мұнда арнаға жеке сілтеме болады)",
+    testOver: "Бұл сынау аяқталған.",
     toBot: "Клиентті ботқа қайтару",
     returned: "Клиент қайтадан ботпен сөйлесіп жатыр.",
     alreadyWithBot: "Бұл клиентпен бот сөйлесіп жатыр.",
@@ -142,6 +158,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     cancelPast: "Bu yozuvning vaqti o'tib ketgan.",
     cancelUnknown: "Bunday yozuv yo'q.",
     replyHint: "Telegram'da shu xabarga javob yozing, mijoz javobingizni oladi.",
+    testNote: "Qoralama sinovi, bu haqiqiy mijoz emas.",
+    testInvoice: (a) => `${a} uchun hisob. Bu sinov, pul yechilmaydi.`,
+    testPay: "Sinov uchun to'lash",
+    testInvite: "(bu yerda kanalga shaxsiy havola bo'ladi)",
+    testOver: "Bu sinov allaqachon tugagan.",
     toBot: "Mijozni botga qaytarish",
     returned: "Mijoz yana bot bilan gaplashmoqda.",
     alreadyWithBot: "Bu mijoz bilan bot gaplashmoqda.",
@@ -189,6 +210,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     cancelPast: "This booking is already in the past.",
     cancelUnknown: "There is no such booking.",
     replyHint: "Reply to this message in Telegram and the customer will get your answer.",
+    testNote: "Draft trial, this is not a real customer.",
+    testInvoice: (a) => `Invoice for ${a}. This is a trial, no money is charged.`,
+    testPay: "Pretend to pay",
+    testInvite: "(a personal channel link goes here)",
+    testOver: "This trial is already over.",
     toBot: "Hand back to the bot",
     returned: "The customer is talking to the bot again.",
     alreadyWithBot: "The bot is already talking to this customer.",
@@ -238,6 +264,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     cancelPast: "Бул жазылуунун убактысы өтүп кеткен.",
     cancelUnknown: "Мындай жазылуу жок.",
     replyHint: "Telegram'да ушул билдирүүгө жооп жазыңыз, кардар жообуңузду алат.",
+    testNote: "Долбоорду сынап көрүү, бул чыныгы кардар эмес.",
+    testInvoice: (a) => `${a} эсеби. Бул сынак, акча алынбайт.`,
+    testPay: "Сынап төлөө",
+    testInvite: "(бул жерде каналга жеке шилтеме болот)",
+    testOver: "Бул сынак бүткөн.",
     toBot: "Кардарды ботко кайтаруу",
     returned: "Кардар кайра бот менен сүйлөшүп жатат.",
     alreadyWithBot: "Бул кардар менен бот сүйлөшүп жатат.",

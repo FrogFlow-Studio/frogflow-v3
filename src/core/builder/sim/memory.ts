@@ -107,9 +107,11 @@ export class MemoryStore implements BotStore {
     this.jobs.delete(key);
   }
 
-  async dueJobs(now: string, limit: number) {
+  async dueJobs(now: string, limit: number, prefix?: string) {
     return [...this.jobs.values()]
-      .filter((j) => j.at <= now)
+      .filter(
+        (j) => j.at <= now && (prefix ? j.key.startsWith(prefix) : !j.key.startsWith("test:")),
+      )
       .sort((a, b) => (a.at === b.at ? a.key.localeCompare(b.key) : a.at.localeCompare(b.at)))
       .slice(0, limit)
       .map((j) => ({ ...j }));

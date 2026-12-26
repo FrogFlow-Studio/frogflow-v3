@@ -22,7 +22,7 @@ vi.mock("@/lib/errors", async (orig) => ({
     void reported.push({ message: e instanceof Error ? e.message : String(e), where: o.where }),
 }));
 const { handleTelegramUpdate } = await import("../handle-update");
-const { runBuilderJobsFor } = await import("./handle.server");
+const { runBuilderJobsFor, runTestJobsFor } = await import("./handle.server");
 
 const SELLER = 777;
 const BUYER = 5;
@@ -592,5 +592,110 @@ describe("бот из конструктора: разговор с челове
     calls = [];
     await b.send(press("p:name:1"));
     expect(textsTo(BUYER)[0]).toContain("администратор");
+  });
+});
+
+describe("проба черновика по проверочной ссылке", () => {
+  const live = () => flow({ a: { type: "message", text: ru("Запущенный"), next: "done" } });
+  const trial = (draft: BotSpec, over: { published?: boolean; until?: string } = {}) => {
+    const b = bot(live());
+    const s = b.ctx.tenant.settings as Record<string, unknown>;
+    s.builder_test = { token: "abc", until: over.until ?? "2099-01-01T00:00:00Z" };
+    if (over.published === false) delete s.builder;
+    (b.ctx.db as unknown as ReturnType<typeof fakeDb>).tables.app_settings!.push({
+      bot_id: b.ctx.tenant.id,
+      key: "builder_draft",
+      value: JSON.stringify({ rev: 1, draft: { built: { spec: draft } } }),
+    });
+    return b;
+  };
+  const draft = () => flow({ a: { type: "message", text: ru("Черновик"), next: "done" } });
+
+  it("вошедший говорит с черновиком, остальные с запущенным, /exit возвращает обратно", async () => {
+    const b = trial(draft());
+    await b.send(say("/start test_abc"));
+    expect(textsTo(BUYER)[0]).toContain("проба черновика");
+    expect(textsTo(BUYER)).toContain("Черновик");
+    await b.send({
+      message: { message_id: 2, chat: { id: 6, type: "private" }, from: { id: 6 }, text: "/start" },
+    } as never);
+    expect(textsTo(6)).toContain("Запущенный");
+    calls = [];
+    await b.send(say("/start"));
+    expect(textsTo(BUYER)).toContain("Черновик");
+    await b.send(say("/exit"));
+    calls = [];
+    await b.send(say("/start"));
+    expect(textsTo(BUYER)).toContain("Запущенный");
+  });
+
+  it("работает и до первого запуска", async () => {
+    await trial(draft(), { published: false }).send(say("/start test_abc"));
+    expect(textsTo(BUYER)).toContain("Черновик");
+    expect(reported).toEqual([]);
+  });
+
+  it("чужой код и просроченная ссылка черновик не открывают", async () => {
+    await trial(draft()).send(say("/start test_other"));
+    expect(textsTo(BUYER)).toEqual([expect.stringContaining("больше не действует")]);
+    calls = [];
+    await trial(draft(), { until: "2020-01-01T00:00:00Z" }).send(say("/start test_abc"));
+    expect(textsTo(BUYER)).not.toContain("Черновик");
+  });
+
+  it("оплата понарошку: настоящего счёта и приглашения в канал нет, повтор не удваивает", async () => {
+    const b = trial(clubSpec());
+    await b.send(say("/start test_abc"));
+    await b.send(press("g:bill"));
+    const markup = to(BUYER)
+      .map(
+        (c) => c.p.reply_markup as { inline_keyboard?: Array<Array<{ callback_data?: string }>> },
+      )
+      .flatMap((m) => m?.inline_keyboard?.flat() ?? []);
+    const pay = markup.find((x) => x.callback_data?.startsWith("tpay:"))?.callback_data;
+    expect(pay).toBe("tpay:1:250:XTR");
+    await b.send(press(pay!));
+    await b.send(press(pay!));
+    expect(calls.map((c) => c.method)).not.toContain("sendInvoice");
+    expect(calls.map((c) => c.method)).not.toContain("createChatInviteLink");
+    expect(textsTo(BUYER).filter((t) => t === "Добро пожаловать!")).toHaveLength(1);
+    expect(await store.listRecords("payments", { offset: 0, limit: 9 })).toEqual([]);
+    expect(await store.listRecords("test:payments", { offset: 0, limit: 9 })).toHaveLength(1);
+  });
+
+  it("записка продавцу помечена, кнопка под ней не трогает живого клиента", async () => {
+    const b = trial(
+      flow({
+        a: { type: "message", text: ru("Меню"), buttons: [{ text: ru("Человек"), go: "h" }] },
+        h: { type: "handoff", text: ru("Зову человека") },
+      }),
+    );
+    await b.send(say("/start test_abc"));
+    await b.send(press("g:h"));
+    const note = to(SELLER).at(-1)!;
+    expect(note.p.text).toContain("Проба черновика");
+    expect(note.p.text).toContain(`[#t:${BUYER}]`);
+    const data = (
+      note.p.reply_markup as { inline_keyboard: Array<Array<{ callback_data: string }>> }
+    ).inline_keyboard[0]![0]!.callback_data;
+    expect(data).toBe(`own:t:bot:${BUYER}`);
+    await b.send(press(data, SELLER));
+    expect((await store.getConversation(`test:${BUYER}`))!.mode).toBe("bot");
+  });
+
+  it("напоминание черновика уходит один раз и запущенным ботом не разбирается", async () => {
+    const b = trial(flow({ a: { type: "message", text: ru("Напоминаем"), next: "done" } }));
+    await b.send(say("/start test_abc"));
+    calls = [];
+    await store.putJob({
+      key: "test:k",
+      chatId: "test:5",
+      step: "a",
+      at: "2026-01-01T00:00:00.000Z",
+    });
+    await runBuilderJobsFor(b.ctx, b.api, 1);
+    expect(calls).toEqual([]);
+    await Promise.all([1, 2].map(() => runTestJobsFor(b.ctx, b.api)));
+    expect(textsTo(BUYER)).toEqual(["Напоминаем", "Готово"]);
   });
 });

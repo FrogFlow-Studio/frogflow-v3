@@ -101,6 +101,27 @@ export const SYSTEM = {
     en: "Please choose an answer in the poll above.",
     ky: "Жогорудагы сурамжылоодон жооп тандаңыз.",
   },
+  testOn: {
+    ru: "Это проба черновика. Клиенты этого не видят, деньги не списываются. Выйти: /exit",
+    kk: "Бұл жобаны сынап көру. Клиенттер мұны көрмейді, ақша алынбайды. Шығу: /exit",
+    uz: "Bu qoralamani sinash. Mijozlar buni ko'rmaydi, pul yechilmaydi. Chiqish: /exit",
+    en: "This is a trial of the draft. Customers don't see it and no money is charged. Leave: /exit",
+    ky: "Бул долбоорду сынап көрүү. Кардарлар муну көрбөйт, акча алынбайт. Чыгуу: /exit",
+  },
+  testOff: {
+    ru: "Проба закончена. Чтобы вернуться, откройте проверочную ссылку ещё раз.",
+    kk: "Сынау аяқталды. Қайту үшін тексеру сілтемесін қайта ашыңыз.",
+    uz: "Sinov tugadi. Qaytish uchun sinov havolasini yana oching.",
+    en: "The trial is over. Open the test link again to come back.",
+    ky: "Сынак бүттү. Кайтуу үчүн текшерүү шилтемесин кайра ачыңыз.",
+  },
+  testOld: {
+    ru: "Эта проверочная ссылка больше не действует. Попросите новую у владельца бота.",
+    kk: "Бұл тексеру сілтемесі енді жарамсыз. Бот иесінен жаңасын сұраңыз.",
+    uz: "Bu sinov havolasi endi ishlamaydi. Bot egasidan yangisini so'rang.",
+    en: "This test link no longer works. Ask the bot's owner for a new one.",
+    ky: "Бул текшерүү шилтемеси иштебейт. Бот ээсинен жаңысын сураңыз.",
+  },
   invoiceStale: {
     ru: "Счёт устарел, запросите новый",
     kk: "Шот ескірді, жаңасын сұраңыз",
