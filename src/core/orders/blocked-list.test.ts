@@ -83,4 +83,20 @@ describe("чёрный список в «Покупателях»", () => {
     const rows = await listCustomers(ctx, "@anna");
     expect(rows.map((r) => r.telegram_id)).toEqual([1]);
   });
+
+  it("ник с подчёркиванием «@Frog1f_1» находится (символ не заменяется пробелом)", async () => {
+    const { ctx, db } = setup();
+    db.tables.bot_users!.push({
+      bot_id: BOT,
+      user_key: "tg:5",
+      platform: "telegram",
+      telegram_id: 5,
+      username: "Frog1f_1",
+      first_name: "Яков",
+      loyalty_points: 0,
+      created_at: "2026-10-02T00:00:00Z",
+    });
+    expect((await listCustomers(ctx, "@Frog1f_1")).map((r) => r.telegram_id)).toEqual([5]);
+    expect((await listCustomers(ctx, "frog1f_")).map((r) => r.telegram_id)).toEqual([5]);
+  });
 });

@@ -112,7 +112,7 @@ async function filteredOrders(
   }
   q = q.order("created_at", { ascending: false }).order("id", { ascending: false });
   if (f.q?.trim()) {
-    const s = f.q.trim().replace(/[%_,()]/g, " ");
+    const s = likeTerm(f.q);
     const asNo = Number(s);
     q =
       // До 6 цифр — номер заказа; длиннее — телефон покупателя (номер заказа так не бывает).
@@ -315,6 +315,16 @@ export async function proofSignedUrl(ctx: TenantContext, path: string): Promise<
   return null;
 }
 
+/**
+ * Строка поиска для ilike внутри or(...). Запятая и скобки ломают фильтр
+ * PostgREST, «%» — подстановка; их меняем на «_» (один любой символ), а сам «_»
+ * оставляем: он совпадает и с собой. Пробелом их не заменять: ник «Frog1f_1»
+ * превращался в «Frog1f 1» и не находился.
+ */
+export function likeTerm(q: string): string {
+  return q.trim().replace(/[%,()]/g, "_");
+}
+
 export type CustomerRow = {
   user_key: string;
   platform: string;
@@ -343,10 +353,7 @@ export async function listCustomers(
     .limit(limit);
   if (q?.trim()) {
     // «@ник» — ник в базе без собачки.
-    const s = q
-      .trim()
-      .replace(/^@+/, "")
-      .replace(/[%_,()]/g, " ");
+    const s = likeTerm(q.trim().replace(/^@+/, ""));
     query = query.or(
       `username.ilike.%${s}%,first_name.ilike.%${s}%,last_name.ilike.%${s}%,contact_phone.ilike.%${s}%`,
     );
