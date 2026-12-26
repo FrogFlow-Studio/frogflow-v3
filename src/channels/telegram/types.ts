@@ -61,6 +61,10 @@ export type TelegramCallbackQuery = {
   message?: {
     chat?: { id: number };
     message_id?: number;
+    /** Что в самом сообщении: от этого зависит, как его можно поправить на месте. */
+    photo?: unknown[];
+    video?: unknown;
+    document?: unknown;
     reply_markup?: InlineKeyboard;
     /** Сообщение, на которое бот ответил этим (урок из бота: исходная ссылка продавца). */
     reply_to_message?: {

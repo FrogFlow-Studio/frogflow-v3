@@ -56,13 +56,12 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
   }
 
   /** Последнее сообщение бота с кнопками. */
-  function lastButtons() {
-    for (let i = outbox.sent.length - 1; i >= 0; i--) {
-      const m = outbox.sent[i]!;
-      if (m.buttons?.length) return m.buttons;
-    }
-    return [];
-  }
+  const lastButtons = () => [...outbox.sent].reverse().find((m) => m.buttons?.length);
+  const pressIn = (msg: OutMessage | undefined, data: string) => {
+    const id = msg && outbox.idOf(msg);
+    const message = id ? { message: { id, media: !!(msg.media ?? msg.album) } } : {};
+    return run(() => engine.handle({ kind: "callback", data, ...message, ...base }));
+  };
 
   return {
     store,
@@ -76,15 +75,17 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     send: (text: string) => run(() => engine.handle({ kind: "text", text, ...base })),
     /** Нажимает кнопку по её тексту в последнем сообщении с кнопками. */
     press: (text: string) => {
-      const button = lastButtons().find((b) => b.text === text);
+      const msg = lastButtons();
+      const button = msg?.buttons!.find((b) => b.text === text);
       if (!button?.data) throw new Error(`Нет кнопки «${text}»`);
-      return run(() => engine.handle({ kind: "callback", data: button.data!, ...base }));
+      return pressIn(msg, button.data);
     },
     /** Нажимает первую кнопку последнего сообщения с кнопками, которая ведёт в бота. */
     pressFirst: () => {
-      const button = lastButtons().find((b) => b.data);
-      if (!button) throw new Error("Нет ни одной кнопки");
-      return run(() => engine.handle({ kind: "callback", data: button.data!, ...base }));
+      const msg = lastButtons();
+      const button = msg?.buttons!.find((b) => b.data);
+      if (!button?.data) throw new Error("Нет ни одной кнопки");
+      return pressIn(msg, button.data);
     },
     /** Нажатие продавца под записью о переводе; возвращает, что пришло клиенту. */
     owner: async (data: string) => {
@@ -96,6 +97,8 @@ export function simChat(spec: BotSpec, opts: SimChatOptions = {}) {
     /** Что гость выберет в приложении внутри чата, если взять первый доступный вариант. */
     appPick: () => firstAppPick(spec, store, chatId, opts.now ? opts.now() : new Date()),
     event: (e: WithoutChat<Inbound>) => run(() => engine.handle({ ...e, ...base } as Inbound)),
+    /** Нажимает кнопку именно этого сообщения. */
+    pressIn,
     pressData: (data: string) => run(() => engine.handle({ kind: "callback", data, ...base })),
     /** Подтверждённая оплата от эквайера (как её отдаст адаптер после проверки подписи). */
     pay: (p: {

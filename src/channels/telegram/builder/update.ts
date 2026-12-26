@@ -84,7 +84,20 @@ export function parseBuilderUpdate(u: TelegramUpdate): ParsedUpdate | null {
     return {
       type: "event",
       from: q.from.id,
-      inbound: { kind: "callback", chatId: String(q.from.id), data: q.data, ...who(q.from) },
+      inbound: {
+        kind: "callback",
+        chatId: String(q.from.id),
+        data: q.data,
+        ...(q.message.message_id
+          ? {
+              message: {
+                id: q.message.message_id,
+                media: !!(q.message.photo ?? q.message.video ?? q.message.document),
+              },
+            }
+          : {}),
+        ...who(q.from),
+      },
       callbackQueryId: q.id,
     };
   }

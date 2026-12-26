@@ -1,5 +1,5 @@
 import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
-import { filledByBot, freeId, retarget, usedVars, withoutButtons } from "./edit";
+import { filledByBot, freeId, retarget, usedVars } from "./edit";
 
 /**
  * Правки, которые экран конструктора делает руками: тексты, кнопки, строки и столбцы таблиц.
@@ -23,22 +23,6 @@ export function setText(spec: BotSpec, id: string, lang: Lang, value: string): B
   return put(spec, id, { ...step, text: { ...step.text, [lang]: value } } as Step);
 }
 
-export function setButtonText(
-  spec: BotSpec,
-  id: string,
-  index: number,
-  lang: Lang,
-  value: string,
-): BotSpec | null {
-  const step = spec.steps[id];
-  const button = step?.type === "message" ? step.buttons?.[index] : undefined;
-  if (step?.type !== "message" || !button) return null;
-  const buttons = step.buttons!.map((b, i) =>
-    i === index ? { ...b, text: { ...b.text, [lang]: value } } : b,
-  );
-  return put(spec, id, { ...step, buttons });
-}
-
 /** Вариант ответа: кнопка вопроса с выбором или строка опроса. */
 export function setChoiceText(
   spec: BotSpec,
@@ -55,25 +39,6 @@ export function setChoiceText(
   if (step?.type === "poll" && step.options[index])
     return put(spec, id, { ...step, options: rename(step.options) });
   return null;
-}
-
-/** В Telegram под сообщением не больше 12 кнопок (так и в описании). */
-export const MAX_BUTTONS = 12;
-
-export function addButton(spec: BotSpec, id: string, text: LocalText, go: string): BotSpec | null {
-  const step = spec.steps[id];
-  if (step?.type !== "message" || !Object.hasOwn(spec.steps, go)) return null;
-  const buttons = step.buttons ?? [];
-  if (buttons.length >= MAX_BUTTONS) return null;
-  return put(spec, id, { ...step, buttons: [...buttons, { text, go }] });
-}
-
-export function removeButton(spec: BotSpec, id: string, index: number): BotSpec | null {
-  const step = spec.steps[id];
-  if (step?.type !== "message" || !step.buttons?.[index]) return null;
-  const buttons = step.buttons.filter((_, i) => i !== index);
-  if (!buttons.length) return withoutButtons(spec, id);
-  return put(spec, id, { ...step, buttons });
 }
 
 type Cell = string | number | boolean | null;

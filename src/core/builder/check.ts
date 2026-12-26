@@ -4,6 +4,8 @@ import { BLOCK_PARAMS, type BlockName } from "./spec/block-params";
 
 /** Предел Telegram: длиннее сообщение не уйдёт, и клиент останется без ответа. */
 const TEXT_MAX = 4096;
+/** Сколько знаков копирует кнопка «Скопировать». */
+const COPY_MAX = 256;
 
 /**
  * Описание годится для работы: верно само по себе, все его блоки есть в движке и настроены
@@ -25,6 +27,16 @@ export function checkSpec(
             path: `${path}.text.${lang}`,
             message: `Telegram принимает до ${TEXT_MAX} знаков`,
           });
+    if (step.type === "message")
+      step.buttons?.forEach((b, i) => {
+        for (const [lang, value] of Object.entries(b.copy ?? {}))
+          if (value.length > COPY_MAX)
+            issues.push({
+              code: "text_too_long",
+              path: `${path}.buttons.${i}.copy.${lang}`,
+              message: `Кнопка копирует до ${COPY_MAX} знаков`,
+            });
+      });
     if (step.type === "block") issues.push(...blockIssues(r.spec, path, step));
   }
   return issues.length ? { ok: false, issues } : { ok: true, spec: r.spec };

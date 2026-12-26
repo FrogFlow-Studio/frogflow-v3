@@ -40,15 +40,6 @@ export const Table = z.object({
 });
 export type Table = z.infer<typeof Table>;
 
-export const Button = z.object({
-  text: LocalText,
-  go: Id.optional(),
-  url: z.url().optional(),
-  /** Цвет кнопки в Telegram: синяя, зелёная, красная. */
-  style: z.enum(["primary", "success", "danger"]).optional(),
-});
-export type Button = z.infer<typeof Button>;
-
 /** Простое условие над переменными разговора: {var} op value. */
 export const Condition = z.object({
   var: Id,
@@ -56,6 +47,48 @@ export const Condition = z.object({
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
 });
 export type Condition = z.infer<typeof Condition>;
+
+/** Кнопка под сообщением. Действие одно: go, back, url, app, copy или share. */
+export const Button = z.object({
+  text: LocalText,
+  go: Id.optional(),
+  /** Туда, откуда клиент пришёл: к прошлому сообщению с кнопками. */
+  back: z.literal(true).optional(),
+  url: z.url().optional(),
+  /** Страница внутри Telegram. Только https: другого Telegram не откроет. */
+  app: z.url({ protocol: /^https$/ }).optional(),
+  /** Этот текст Telegram скопирует клиенту в буфер. */
+  copy: LocalText.optional(),
+  /** Поделиться ботом: клиент выбирает чат, туда уйдёт этот текст со ссылкой на бота. */
+  share: LocalText.optional(),
+  /** Вместе с go: запомнить, что клиент нажал. value — код для условий, клиент его не видит. */
+  set: z.object({ as: Id, value: z.string().regex(/^[a-z0-9_]{1,16}$/) }).optional(),
+  /** Показывать, только когда условие верно. */
+  when: Condition.optional(),
+  /** В одном ряду с прошлой кнопкой. Если есть хоть у одной, columns не действует. */
+  join: z.boolean().optional(),
+  /** Цвет кнопки в Telegram: синяя, зелёная, красная. */
+  style: z.enum(["primary", "success", "danger"]).optional(),
+  /** Номер эмодзи Telegram Premium перед подписью; нужен Premium у владельца бота. */
+  icon: z
+    .string()
+    .regex(/^\d{5,30}$/)
+    .optional(),
+});
+export type Button = z.infer<typeof Button>;
+
+/** Постоянное меню под полем ввода: доступно на любом шаге. */
+export const Menu = z.object({
+  /** Строка, с которой меню приходит, когда сесть на обычное сообщение ему нельзя. */
+  text: LocalText,
+  buttons: z
+    .array(z.object({ text: LocalText, go: Id, join: z.boolean().optional() }))
+    .min(1)
+    .max(12),
+  /** Подсказка в пустом поле ввода. */
+  hint: LocalText.optional(),
+});
+export type Menu = z.infer<typeof Menu>;
 
 const MessageStep = z.object({
   type: z.literal("message"),
@@ -70,6 +103,8 @@ const MessageStep = z.object({
   buttons: z.array(Button).max(12).optional(),
   /** Сколько кнопок в ряд. */
   columns: z.number().int().min(1).max(4).optional(),
+  /** Пришли по кнопке: открыть на месте нажатого сообщения, а не слать новое. */
+  replace: z.boolean().optional(),
   next: Id.optional(),
 });
 
@@ -213,6 +248,7 @@ export const BotSpec = z.object({
   steps: z.record(Id, Step),
   /** Команды меню Telegram: команда → шаг. */
   commands: z.record(z.string().regex(/^[a-z0-9_]{1,32}$/), Id).optional(),
+  menu: Menu.optional(),
   schedules: z.array(Schedule).optional(),
   /**
    * Оплаты. Событие оплаты приходит от адаптера эквайера только после подтверждения

@@ -1,4 +1,4 @@
-import { INVOICES, type OutButton, type OutMessage, type OwnerNote } from "../engine";
+import { INVOICES, type OutButton, type OutMenu, type OutMessage, type OwnerNote } from "../engine";
 import { bookingFreeDays } from "../engine/blocks/booking";
 import { pickedSeats, seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
@@ -51,8 +51,19 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
   fresh();
 
   async function run(said: string | null, fn: () => Promise<OutMessage[]>) {
-    if (said !== null) lines = [...lines, { from: "me", text: said }];
-    const out = await fn();
+    const me: PhoneLine[] = said === null ? [] : [{ from: "me", text: said }];
+    lines = [...lines, ...me];
+    const all = await fn();
+    // Правка на месте: сообщение меняется там, где стоит, и нажатие следа не оставляет.
+    const out = all.filter((msg) => {
+      const id = msg.edit?.id;
+      const at = lines.findIndex((l) => l.from === "bot" && chat.outbox.idOf(l.msg) === id);
+      if (id === undefined || at < 0) return true;
+      lines = lines
+        .filter((l) => !me.includes(l))
+        .map((l, i) => (i === at ? { from: "bot", msg } : l));
+      return false;
+    });
     const notes = chat.outbox.ownerMessages.slice(owners);
     owners = chat.outbox.ownerMessages.length;
     lines = [
@@ -95,14 +106,24 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       }
       return [];
     },
+    /** Постоянное меню, которое сейчас стоит под полем ввода. */
+    menu: (): OutMenu | null => {
+      const last = [...lines]
+        .reverse()
+        .find((l) => l.from === "bot" && (l.msg.menu ?? l.msg.request ?? l.msg.removeKeyboard));
+      return last?.from === "bot" ? (last.msg.menu ?? null) : null;
+    },
     restart: () => {
       fresh();
       waiting = null;
     },
     start: () => after(run("/start", () => chat.command("start"))),
     say: (text: string) => after(run(text, () => chat.send(text))),
-    press: (b: OutButton) =>
-      b.data ? after(run(b.text, () => chat.pressData(b.data!))) : Promise.resolve(lines),
+    press: (b: OutButton) => {
+      const line = [...lines].reverse().find((l) => l.from === "bot" && l.msg.buttons?.includes(b));
+      const msg = line?.from === "bot" ? line.msg : undefined;
+      return b.data ? after(run(b.text, () => chat.pressIn(msg, b.data!))) : Promise.resolve(lines);
+    },
     contact: (phone = "+77010000000") =>
       after(run(phone, () => chat.event({ kind: "contact", phone, own: true }))),
     location: () =>

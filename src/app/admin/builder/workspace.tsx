@@ -5,6 +5,7 @@ import type { BotSpec, Lang } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, useAction } from "@/app/ui";
 import { BotSettings } from "./bot";
+import { MenuEditor } from "./buttons";
 import { DataTab } from "./data";
 import { issueText, stepTitle } from "./labels";
 import { LaunchTab } from "./launch";
@@ -199,7 +200,11 @@ export function Workspace({
                   const id = /^steps\.([^.]+)/.exec(i.path)?.[1];
                   const known = id !== undefined && local.steps[id] !== undefined;
                   const where = s.t("builder.issue", {
-                    path: known ? stepTitle(s.t, local, id, s.locale) : i.path,
+                    path: known
+                      ? stepTitle(s.t, local, id, s.locale)
+                      : i.path.startsWith("menu")
+                        ? s.t("builder.menu")
+                        : i.path,
                   });
                   return (
                     <li key={n}>
@@ -270,6 +275,7 @@ export function Workspace({
             </div>
           </div>
           <SchemeMap s={s} spec={local} selected={selected} onSelect={select} onChange={change} />
+          <MenuEditor s={s} spec={local} lang={shownLang} setLang={setLang} onChange={change} />
           <BotSettings s={s} spec={local} onChange={change} />
           <Card title={s.t("builder.aiEdit")}>
             {draft.error && (

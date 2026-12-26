@@ -15,6 +15,8 @@ import {
   setWhen,
   stepSettings,
   UNITS,
+  type ConditionChange,
+  type ConditionChoice,
   type ConditionOp,
   type Quiz,
   type Setting,
@@ -23,7 +25,7 @@ import {
 } from "@/core/builder/build/settings";
 import { everyLang, setChoiceText } from "@/core/builder/build/screen";
 import type { VarInfo } from "@/core/builder/build/vars";
-import type { BotSpec, Lang, LocalText } from "@/core/builder/spec";
+import type { BotSpec, Condition as ConditionRule, Lang, LocalText } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { columnTitle, pickText, tableTitle, varTitle } from "./labels";
 import type { Screen } from "./shared";
@@ -510,70 +512,94 @@ export function Condition({ s, spec, id, onChange }: Edit) {
   const step = spec.steps[id];
   if (step?.type !== "branch") return null;
   const vars = conditionVars(spec, id);
-  const now = vars.find((v) => v.name === step.if.var);
-  const needs = step.if.op !== "set" && step.if.op !== "unset";
   if (!vars.length) return <p className="text-sm text-muted">{s.t("builder.noAnswers")}</p>;
   return (
     <div>
       <span className="label">{s.t("builder.condition")}</span>
-      <div className="space-y-2">
+      <ConditionFields
+        s={s}
+        spec={spec}
+        vars={vars}
+        now={step.if}
+        onChange={(next) => onChange(setCondition(spec, id, next))}
+      />
+    </div>
+  );
+}
+
+/** Ответ, сравнение, значение: одинаково у развилки и у кнопки с условием. */
+export function ConditionFields({
+  s,
+  spec,
+  vars,
+  now,
+  onChange,
+}: {
+  s: Screen;
+  spec: BotSpec;
+  vars: ConditionChoice[];
+  now: ConditionRule;
+  onChange: (next: ConditionChange) => void;
+}) {
+  const about = vars.find((v) => v.name === now.var);
+  const needs = now.op !== "set" && now.op !== "unset";
+  const value = String(now.value ?? "");
+  return (
+    <div className="space-y-2">
+      <select
+        className="input"
+        aria-label={s.t("builder.condition")}
+        value={about ? now.var : ""}
+        onChange={(e) => onChange({ var: e.target.value })}
+      >
+        {about ? null : <option value="">{s.t("builder.pickAnswer")}</option>}
+        {vars.map((v) => (
+          <option key={v.name} value={v.name}>
+            {varTitle(s.t, spec, v.info, s.locale)}
+          </option>
+        ))}
+      </select>
+      {about ? (
         <select
           className="input"
-          aria-label={s.t("builder.condition")}
-          value={now ? step.if.var : ""}
-          onChange={(e) => onChange(setCondition(spec, id, { var: e.target.value }))}
+          aria-label={s.t("builder.op")}
+          value={now.op}
+          onChange={(e) => onChange({ op: e.target.value as ConditionOp })}
         >
-          {now ? null : <option value="">{s.t("builder.pickAnswer")}</option>}
-          {vars.map((v) => (
-            <option key={v.name} value={v.name}>
-              {varTitle(s.t, spec, v.info, s.locale)}
+          {conditionOps(about).map((op) => (
+            <option key={op} value={op}>
+              {s.t(`builder.op.${op}` as AdminKey)}
             </option>
           ))}
         </select>
-        {now ? (
-          <select
-            className="input"
-            aria-label={s.t("builder.op")}
-            value={step.if.op}
-            onChange={(e) =>
-              onChange(setCondition(spec, id, { op: e.target.value as ConditionOp }))
-            }
-          >
-            {conditionOps(now).map((op) => (
-              <option key={op} value={op}>
-                {s.t(`builder.op.${op}` as AdminKey)}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {now && needs && now.options ? (
-          <select
-            className="input"
-            aria-label={s.t("builder.opValue")}
-            value={String(step.if.value ?? "")}
-            onChange={(e) => onChange(setCondition(spec, id, { value: e.target.value }))}
-          >
-            {now.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {pickText(o.text, s.locale, spec.bot.defaultLanguage)}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {now && needs && !now.options ? (
-          <input
-            className="input"
-            type={now.info.kind === "number" ? "number" : "text"}
-            aria-label={s.t("builder.opValue")}
-            value={String(step.if.value ?? "")}
-            onChange={(e) =>
-              e.target.value === "" && now.info.kind === "number"
-                ? undefined
-                : onChange(setCondition(spec, id, { value: e.target.value }))
-            }
-          />
-        ) : null}
-      </div>
+      ) : null}
+      {about && needs && about.options ? (
+        <select
+          className="input"
+          aria-label={s.t("builder.opValue")}
+          value={value}
+          onChange={(e) => onChange({ value: e.target.value })}
+        >
+          {about.options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {pickText(o.text, s.locale, spec.bot.defaultLanguage)}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {about && needs && !about.options ? (
+        <input
+          className="input"
+          type={about.info.kind === "number" ? "number" : "text"}
+          aria-label={s.t("builder.opValue")}
+          value={value}
+          onChange={(e) =>
+            e.target.value === "" && about.info.kind === "number"
+              ? undefined
+              : onChange({ value: e.target.value })
+          }
+        />
+      ) : null}
     </div>
   );
 }

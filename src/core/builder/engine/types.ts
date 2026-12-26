@@ -24,7 +24,8 @@ export type Inbound =
     }
   /** Пустой text — голос, видео и прочее, чего бот не читает. */
   | ({ kind: "text"; text: string; messageId?: number } & Who)
-  | { kind: "callback"; chatId: string; data: string; languageCode?: string; userName?: string }
+  /** Нажата кнопка. message — под каким сообщением: его бот может поправить на месте. */
+  | ({ kind: "callback"; data: string; message?: { id: number; media: boolean } } & Who)
   /** Клиент поделился контактом; own — это его собственный номер (подтвердил Telegram). */
   | ({ kind: "contact"; phone: string; own: boolean } & Who)
   | ({ kind: "location"; lat: number; lng: number } & Who)
@@ -82,10 +83,21 @@ export interface Job {
 
 export interface OutButton {
   text: string;
-  /** Либо data для нажатия, либо ссылка. */
+  /** Что-то одно: data для нажатия, ссылка, страница внутри Telegram или текст в буфер. */
   data?: string;
   url?: string;
+  app?: string;
+  copy?: string;
+  /** В одном ряду с прошлой кнопкой (spec/buttons.ts). */
+  join?: boolean;
+  /** Номер эмодзи Premium перед подписью. */
+  icon?: string;
   style?: "primary" | "success" | "danger";
+}
+
+export interface OutMenu {
+  rows: string[][];
+  hint?: string;
 }
 
 export interface OutMessage {
@@ -102,6 +114,10 @@ export interface OutMessage {
   /** Таблица моноширинным шрифтом после text; after — строка под ней. */
   mono?: string;
   after?: string;
+  /** Поправить это сообщение вместо отправки нового. */
+  edit?: { id: number };
+  /** Постоянное меню под полем ввода: подписи по рядам. */
+  menu?: OutMenu;
   /** Убрать кнопку под полем ввода. */
   removeKeyboard?: boolean;
   /** Опрос; text — вопрос. step нужен, чтобы ответ нашёл свой шаг. */

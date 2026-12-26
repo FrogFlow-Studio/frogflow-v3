@@ -84,6 +84,10 @@ export function paidBefore(spec: BotSpec, id: string): boolean {
 export function stepVars(spec: BotSpec, id: string): VarInfo[] {
   const step = spec.steps[id];
   if (!step) return [];
+  if (step.type === "message")
+    return [...new Set((step.buttons ?? []).flatMap((b) => (b.set ? [b.set.as] : [])))].map(
+      (ref) => ({ ref, kind: "choice" as const, from: id, label: step.text, key: null }),
+    );
   if (step.type === "ask") {
     const kind = (
       { number: "number", choice: "choice", photo: "photo", location: "place" } as const

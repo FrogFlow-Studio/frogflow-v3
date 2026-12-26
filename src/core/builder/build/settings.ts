@@ -1,8 +1,8 @@
-import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
-import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments } from "./edit";
+import type { BotSpec, Condition, FieldType, Lang, LocalText, Menu, Step } from "../spec";
+import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./edit";
 import { everyLang } from "./screen";
 import { starter } from "./starter";
-import { varsBefore, type VarInfo } from "./vars";
+import { stepVars, varsBefore, type VarInfo } from "./vars";
 
 /**
  * Настройки шага, которые владелец меняет руками. Описание настройки — данные: экран рисует поле
@@ -67,8 +67,8 @@ export function stepSettings(spec: BotSpec, id: string): Setting[] {
     case "message":
       return [
         { key: "photo", kind: "url", value: step.media?.url ?? "" },
-        ...((step.buttons?.length ?? 0) > 1
-          ? [{ key: "rowSize", kind: "number" as const, value: step.columns ?? 1, min: 1, max: 4 }]
+        ...(step.buttons?.length
+          ? [{ key: "replace", kind: "bool" as const, value: step.replace === true }]
           : []),
       ];
     case "ask":
@@ -319,8 +319,11 @@ export function setSetting(
         ? put(spec, id, { ...bare, media: { kind: "photo", url } })
         : null;
     }
-    case "rowSize":
-      return put(spec, id, { ...step, columns: value ?? 1 } as Step);
+    case "replace": {
+      if (step.type !== "message") return null;
+      const { replace: _, ...bare } = step;
+      return put(spec, id, value === true ? { ...bare, replace: true } : bare);
+    }
     case "input": {
       if (step.type !== "ask") return null;
       const { own: _, ...bare } = step;
@@ -484,25 +487,6 @@ function setAccessDays(
   return put(out, id, { ...step, params: { ...params, days, onExpire: revoke } });
 }
 
-/** Убирает цепочку, в которую больше никто не ведёт. */
-function prune(spec: BotSpec, from: string): BotSpec {
-  const used = (s: BotSpec, id: string) =>
-    s.start === id ||
-    s.payments?.onPaid === id ||
-    Object.values(s.commands ?? {}).includes(id) ||
-    Object.values(s.steps).some((x) => stepLinks(x).some((l) => l.to === id));
-  let out = spec;
-  const queue = [from];
-  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
-    const step = out.steps[id];
-    if (!step || used(out, id)) continue;
-    queue.push(...stepLinks(step).flatMap((l) => (l.to ? [l.to] : [])));
-    const { [id]: _, ...steps } = out.steps;
-    out = { ...out, steps };
-  }
-  return out;
-}
-
 /* ─── Варианты ответа ─────────────────────────────────────────────────────────────────── */
 
 /** Кнопок под вопросом и строк в опросе Telegram принимает не больше 12. */
@@ -562,61 +546,106 @@ export interface ConditionChoice {
   options: Array<{ value: string; text: LocalText }> | null;
 }
 
-/** О чём может спросить развилка: ответы клиента до неё. Поля строк и блоков условию не видны. */
-export function conditionVars(spec: BotSpec, id: string): ConditionChoice[] {
-  const step = spec.steps[id];
+/** Варианты ответа, если их список известен: у вопроса, опроса или кнопок, которые запоминают. */
+function optionsOf(spec: BotSpec, info: VarInfo): ConditionChoice["options"] {
+  const step = info.from ? spec.steps[info.from] : undefined;
+  if (step?.type !== "message") return choicesOf(step);
+  const all = Object.values(spec.steps).flatMap((x) =>
+    x.type === "message"
+      ? (x.buttons ?? []).flatMap((b) =>
+          b.set?.as === info.ref ? [{ value: b.set.value, text: b.text }] : [],
+        )
+      : [],
+  );
+  return all.filter((o, i) => all.findIndex((x) => x.value === o.value) === i);
+}
+
+/** Из чего собирают условие. now — уже стоящее: показываем, даже если до ответа не дойти. */
+function conditionChoices(spec: BotSpec, infos: VarInfo[], now?: Condition): ConditionChoice[] {
   const seen = new Set<string>();
   const out: ConditionChoice[] = [];
-  for (const info of varsBefore(spec, id)) {
+  for (const info of infos) {
     const name = info.ref.split(".")[0]!;
     if (name === "user" || seen.has(name)) continue;
     seen.add(name);
-    out.push({ name, info, options: info.from ? choicesOf(spec.steps[info.from]) : null });
+    out.push({ name, info, options: optionsOf(spec, info) });
   }
-  // Условие, которое уже стоит, показываем, даже если до него пока не дойти.
-  if (step?.type === "branch" && !seen.has(step.if.var) && step.if.var !== "user")
+  if (now && !seen.has(now.var) && now.var !== "user")
     out.unshift({
-      name: step.if.var,
-      info: { ref: step.if.var, kind: "text", from: null, label: null, key: null },
+      name: now.var,
+      info: { ref: now.var, kind: "text", from: null, label: null, key: null },
       options: null,
     });
   return out;
 }
 
+/** О чём может спросить развилка: ответы клиента до неё. Поля строк и блоков условию не видны. */
+export function conditionVars(spec: BotSpec, id: string): ConditionChoice[] {
+  const step = spec.steps[id];
+  return conditionChoices(
+    spec,
+    varsBefore(spec, id),
+    step?.type === "branch" ? step.if : undefined,
+  );
+}
+
+/**
+ * О чём может спросить кнопка: любой ответ в боте. В меню возвращаются, и к этому времени клиент
+ * уже мог ответить на вопросы, которые идут после него.
+ */
+export const buttonVars = (spec: BotSpec, now?: Condition): ConditionChoice[] =>
+  conditionChoices(
+    spec,
+    stepOrder(spec).flatMap(({ id }) => stepVars(spec, id)),
+    now,
+  );
+
 export type ConditionOp = "eq" | "ne" | "gte" | "lte" | "set" | "unset";
+export interface ConditionChange {
+  var?: string;
+  op?: ConditionOp;
+  value?: string;
+}
 
 /** Какие сравнения имеют смысл для такого ответа. */
 export function conditionOps(v: ConditionChoice): ConditionOp[] {
   if (v.info.ref.includes(".")) return ["set", "unset"];
-  if (v.options) return ["eq", "ne"];
+  if (v.options) return ["eq", "ne", "set", "unset"];
   if (v.info.kind === "number") return ["gte", "lte", "eq"];
   return v.info.kind === "photo" ? ["set", "unset"] : ["eq", "ne", "set", "unset"];
 }
 
-export function setCondition(
-  spec: BotSpec,
-  id: string,
-  next: { var?: string; op?: ConditionOp; value?: string },
-): BotSpec | null {
+/** Новое условие из старого и правки; чего не хватает, берём первое подходящее. */
+export function nextCondition(
+  vars: ConditionChoice[],
+  now: Condition | undefined,
+  change: ConditionChange,
+): Condition | null {
+  const name = change.var ?? now?.var;
+  const about = name === undefined ? vars[0] : vars.find((v) => v.name === name);
+  if (!about) return null;
+  const at = about.name;
+  const ops = conditionOps(about);
+  // Сменили ответ — сравнение начинаем с самого обычного для него.
+  const want = change.op ?? (now?.var === at ? (now.op as ConditionOp) : undefined);
+  const op = want && ops.includes(want) ? want : ops[0]!;
+  if (op === "set" || op === "unset") return { var: at, op };
+  const same = now?.var === at;
+  const raw = change.value ?? (same && now.value !== undefined ? String(now.value) : "");
+  if (about.options) {
+    const value = about.options.some((o) => o.value === raw) ? raw : about.options[0]?.value;
+    return value === undefined ? null : { var: at, op, value };
+  }
+  if (about.info.kind !== "number") return { var: at, op, value: raw };
+  const n = raw.trim() === "" ? 1 : Number(raw.replace(",", "."));
+  return Number.isFinite(n) ? { var: at, op, value: n } : null;
+}
+
+export function setCondition(spec: BotSpec, id: string, change: ConditionChange): BotSpec | null {
   const step = spec.steps[id];
   if (step?.type !== "branch") return null;
-  const name = next.var ?? step.if.var;
-  const about = conditionVars(spec, id).find((v) => v.name === name);
-  if (!about) return null;
-  const ops = conditionOps(about);
-  const now = next.op ?? (step.if.op as ConditionOp);
-  const op = ops.includes(now) ? now : ops[0]!;
-  if (op === "set" || op === "unset") return put(spec, id, { ...step, if: { var: name, op } });
-  const same = next.var === undefined || next.var === step.if.var;
-  const raw = next.value ?? (same && step.if.value !== undefined ? String(step.if.value) : "");
-  if (about.options) {
-    const value = about.options.some((o) => o.value === raw) ? raw : about.options[0]!.value;
-    return put(spec, id, { ...step, if: { var: name, op, value } });
-  }
-  if (about.info.kind !== "number")
-    return put(spec, id, { ...step, if: { var: name, op, value: raw } });
-  const n = raw.trim() === "" ? 1 : Number(raw.replace(",", "."));
-  return Number.isFinite(n) ? put(spec, id, { ...step, if: { var: name, op, value: n } }) : null;
+  const next = nextCondition(conditionVars(spec, id), step.if, change);
+  return next && put(spec, id, { ...step, if: next });
 }
 
 /* ─── Время ───────────────────────────────────────────────────────────────────────────── */
@@ -674,25 +703,7 @@ export function setWhen(spec: BotSpec, id: string, change: Partial<When>): BotSp
   });
 }
 
-/* ─── Кнопка-ссылка и команда меню ────────────────────────────────────────────────────── */
-
-export function addUrlButton(
-  spec: BotSpec,
-  id: string,
-  text: LocalText,
-  url: string,
-): BotSpec | null {
-  const step = spec.steps[id];
-  if (step?.type !== "message" || (step.buttons?.length ?? 0) >= 12) return null;
-  const at = url.trim();
-  if (!HTTPS.test(at) || !URL.canParse(at)) return null;
-  const buttons = [...(step.buttons ?? []), { text, url: at }];
-  // Кнопка-ссылка разговор не продолжает: без другого выхода ведём дальше сами.
-  if (step.next || buttons.some((b) => "go" in b && b.go))
-    return put(spec, id, { ...step, buttons });
-  const to = home(spec, id);
-  return put(to.spec, id, { ...step, buttons, next: to.id });
-}
+/* ─── Команда меню ────────────────────────────────────────────────────────────────────── */
 
 export const stepCommand = (spec: BotSpec, id: string): string =>
   Object.entries(spec.commands ?? {}).find(([c, to]) => to === id && c !== "start")?.[0] ?? "";
@@ -897,6 +908,7 @@ export function setLanguages(spec: BotSpec, languages: Lang[], main?: Lang): Bot
     ...spec,
     bot: { ...spec.bot, languages, defaultLanguage },
     steps: mapTexts(spec.steps, known, fix) as BotSpec["steps"],
+    ...(spec.menu ? { menu: mapTexts(spec.menu, known, fix) as Menu } : {}),
     tables: Object.fromEntries(
       Object.entries(spec.tables).map(([k, t]) => [
         k,

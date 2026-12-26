@@ -1,4 +1,4 @@
-import { BotSpec, type LocalText, type Step } from "./schema";
+import { BotSpec, type Button, type LocalText, type Step } from "./schema";
 
 export type IssueCode =
   | "schema"
@@ -11,6 +11,9 @@ export type IssueCode =
   | "empty_text"
   | "default_language_not_listed"
   | "button_without_target"
+  | "button_two_actions"
+  | "button_values"
+  | "menu_duplicate"
   | "choices_required"
   | "unknown_variable"
   | "poll_limits"
@@ -73,7 +76,11 @@ function texts(step: Step): Array<[string, LocalText]> {
   const out: Array<[string, LocalText]> = [];
   if ("text" in step && step.text) out.push(["text", step.text]);
   if (step.type === "message")
-    step.buttons?.forEach((b, i) => out.push([`buttons.${i}.text`, b.text]));
+    step.buttons?.forEach((b, i) => {
+      out.push([`buttons.${i}.text`, b.text]);
+      if (b.copy) out.push([`buttons.${i}.copy`, b.copy]);
+      if (b.share) out.push([`buttons.${i}.share`, b.share]);
+    });
   if (step.type === "ask") step.choices?.forEach((c, i) => out.push([`choices.${i}.text`, c.text]));
   if (step.type === "poll") {
     step.options.forEach((o, i) => out.push([`options.${i}.text`, o.text]));
@@ -102,8 +109,14 @@ const BLOCK_OUTPUT: Record<string, string> = {
   "invite.link": "invite",
 };
 
+/** Что делает кнопка. Старые описания держали go вместе с url: это по-прежнему можно. */
+const actions = (b: Button) =>
+  [b.go ?? b.url, b.back, b.app, b.copy, b.share].filter((x) => x !== undefined).length;
+
 /** Переменные, которые шаг кладёт в разговор. */
 function produces(step: Step): string[] {
+  if (step.type === "message")
+    return (step.buttons ?? []).flatMap((b) => (b.set ? [b.set.as] : []));
   if (step.type === "ask" || step.type === "poll" || step.type === "pick") return [step.saveAs];
   if (step.type === "block") {
     const saveAs = step.params?.saveAs;
@@ -169,14 +182,25 @@ export function validateSpec(input: unknown): ValidationResult {
     for (const target of stepTargets(step))
       if (!stepIds.has(target)) add("unknown_step", at, `Переход в несуществующий шаг «${target}»`);
 
-    if (!TERMINAL.has(step.type) && stepTargets(step).length === 0)
+    const back = step.type === "message" && step.buttons?.some((b) => b.back);
+    if (!TERMINAL.has(step.type) && stepTargets(step).length === 0 && !back)
       add("dead_end", at, "У шага нет продолжения: добавьте next, кнопку или сделайте его концом");
 
-    if (step.type === "message")
+    if (step.type === "message") {
+      const values = new Set<string>();
       step.buttons?.forEach((b, i) => {
-        if (!b.go && !b.url)
-          add("button_without_target", `${at}.buttons.${i}`, "Кнопка никуда не ведёт");
+        const path = `${at}.buttons.${i}`;
+        const n = actions(b);
+        if (!n) add("button_without_target", path, "Кнопка никуда не ведёт");
+        if (n > 1 || (n && b.set && !b.go))
+          add("button_two_actions", path, "Действие у кнопки одно; запоминает только кнопка с go");
+        if (b.set && values.has(b.set.value))
+          add("button_values", path, `Код «${b.set.value}» уже у другой кнопки этого сообщения`);
+        if (b.set) values.add(b.set.value);
+        if (b.when && !knownVars.has(b.when.var))
+          add("unknown_variable", `${path}.when`, `Переменная {${b.when.var}} нигде не задаётся`);
       });
+    }
 
     if (step.type === "ask" && step.input === "choice" && !step.choices?.length)
       add("choices_required", at, "Для выбора нужны варианты ответа");
@@ -247,6 +271,33 @@ export function validateSpec(input: unknown): ValidationResult {
             );
   }
 
+  if (spec.menu) {
+    const { text, hint, buttons } = spec.menu;
+    buttons.forEach((b, i) => {
+      if (!stepIds.has(b.go)) add("unknown_step", `menu.buttons.${i}`, `Нет шага «${b.go}»`);
+    });
+    const parts: Array<[string, LocalText]> = [
+      ["text", text],
+      ...(hint ? [["hint", hint] as [string, LocalText]] : []),
+      ...buttons.map((b, i): [string, LocalText] => [`buttons.${i}.text`, b.text]),
+    ];
+    for (const lang of spec.bot.languages) {
+      const labels = new Set<string>();
+      for (const [path, t] of parts) {
+        const value = t[lang]?.trim();
+        if (value === undefined)
+          add("missing_translation", `menu.${path}`, `Нет текста на языке ${lang}`);
+        else if (!value) add("empty_text", `menu.${path}.${lang}`, "Пустой текст");
+        else if (path.startsWith("buttons.")) {
+          // Нажатие приходит текстом: по одинаковой подписи раздел не узнать.
+          if (labels.has(value))
+            add("menu_duplicate", `menu.${path}`, `«${value}» уже есть в меню`);
+          labels.add(value);
+        }
+      }
+    }
+  }
+
   for (const [tableId, table] of Object.entries(spec.tables))
     for (const [fieldId, field] of Object.entries(table.fields))
       if (field.type === "ref" && (!field.ref || !spec.tables[field.ref]))
@@ -261,6 +312,7 @@ export function validateSpec(input: unknown): ValidationResult {
   const queue = [
     spec.start,
     ...Object.values(spec.commands ?? {}),
+    ...(spec.menu?.buttons ?? []).map((b) => b.go),
     ...(spec.payments ? [spec.payments.onPaid] : []),
   ].filter((s) => stepIds.has(s));
   while (queue.length) {

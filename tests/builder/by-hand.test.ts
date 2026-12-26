@@ -3,7 +3,7 @@ import { blanks, removeStep } from "@/core/builder/build/edit";
 import { hardIssues } from "@/core/builder/build/manual";
 import { addStep, PALETTE, STEP_KINDS, type StepKind } from "@/core/builder/build/palette";
 import { runChecks } from "@/core/builder/build/scenarios";
-import { removeButton } from "@/core/builder/build/screen";
+import { removeButton } from "@/core/builder/build/buttons";
 import { templateSpec } from "@/core/builder/build/templates";
 import { varsBefore } from "@/core/builder/build/vars";
 import { walkScenarios } from "@/core/builder/build/walk";

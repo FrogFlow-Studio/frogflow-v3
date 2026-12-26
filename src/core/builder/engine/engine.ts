@@ -1,4 +1,5 @@
-import type { BotSpec, Condition, Lang, LocalText, Step } from "@/core/builder/spec";
+import type { BotSpec, Button, Condition, Lang, LocalText, Step } from "@/core/builder/spec";
+import { buttonRows, flatRows } from "@/core/builder/spec/buttons";
 import { SYSTEM } from "./i18n";
 import { money } from "./money";
 import { OWNER } from "./owner-texts";
@@ -19,6 +20,7 @@ import type {
   Inbound,
   InFile,
   OutButton,
+  OutMenu,
   OutMessage,
   OwnerNote,
   Outbox,
@@ -31,6 +33,15 @@ export { INVOICES };
 
 /** Сколько строк показывает выбор из таблицы за раз: у клавиатуры Telegram есть предел. */
 const PICK_PAGE = 20;
+
+/** Какое меню стоит у клиента под полем ввода. */
+const MENU = "_menu";
+/** Где клиент был: сообщения с кнопками по порядку, для кнопки «Назад». */
+const TRAIL = "_trail";
+const TRAIL_MAX = 10;
+/** Столько знаков Telegram принимает в кнопку «Скопировать» и в подсказку поля ввода. */
+const COPY_MAX = 256;
+const HINT_MAX = 64;
 
 /**
  * Что переживает /start: сроки доступа, выданные ссылки и билеты, брони мест, отложенные
@@ -46,6 +57,7 @@ const KEEP_ON_START = [
   "_later",
   "_transfer",
   "_kb",
+  MENU,
   BOOKED,
   INVITED_BY,
 ];
@@ -117,10 +129,14 @@ export function createEngine(opts: EngineOptions) {
 
   // Ответ кнопкой хранится кодом: его сравнивают развилки. Люди видят вариант словами.
   const options = new Map<string, Array<{ value: string; text: LocalText }>>();
+  const option = (name: string, ...list: Array<{ value: string; text: LocalText }>) =>
+    options.set(name, [...(options.get(name) ?? []), ...list]);
   for (const step of Object.values(spec.steps)) {
     const list = step.type === "poll" ? step.options : step.type === "ask" ? step.choices : null;
-    if (list && "saveAs" in step)
-      options.set(step.saveAs, [...(options.get(step.saveAs) ?? []), ...list]);
+    if (list && "saveAs" in step) option(step.saveAs, ...list);
+    if (step.type === "message")
+      for (const b of step.buttons ?? [])
+        if (b.set) option(b.set.as, { value: b.set.value, text: b.text });
   }
   function worded(vars: Vars, lang: Lang): Vars {
     const out = { ...vars };
@@ -153,6 +169,25 @@ export function createEngine(opts: EngineOptions) {
 
   function translate(text: LocalText, lang: Lang): string {
     return text[lang] ?? text[spec.bot.defaultLanguage] ?? Object.values(text)[0] ?? "";
+  }
+
+  function menuFor(lang: Lang): OutMenu | null {
+    if (!spec.menu) return null;
+    const { buttons, hint } = spec.menu;
+    return {
+      rows: buttonRows(buttons).map((row) => row.map((b) => translate(b.text, lang))),
+      ...(hint ? { hint: translate(hint, lang).slice(0, HINT_MAX) } : {}),
+    };
+  }
+
+  /** Кнопка постоянного меню приходит обычным текстом. Язык клиент мог сменить: ищем во всех. */
+  function menuTarget(text: string, lang: Lang): string | undefined {
+    const said = text.trim();
+    const buttons = spec.menu?.buttons ?? [];
+    return (
+      buttons.find((b) => translate(b.text, lang).trim() === said) ??
+      buttons.find((b) => Object.values(b.text).some((x) => x.trim() === said))
+    )?.go;
   }
 
   function evalCondition(c: Condition, conv: Conversation): boolean {
@@ -253,16 +288,68 @@ export function createEngine(opts: EngineOptions) {
       back();
     }
 
+    /** Кнопка сообщения для этого клиента. null — делать ей сейчас нечего. */
+    function outButton(id: string, b: Button): OutButton | null {
+      const copy = b.copy && t(b.copy).trim().slice(0, COPY_MAX);
+      if (b.copy && !copy) return null;
+      if (b.share && !opts.botUsername) return null;
+      const url = b.share
+        ? `https://t.me/share/url?${new URLSearchParams({ url: `https://t.me/${opts.botUsername}`, text: t(b.share) })}`
+        : b.url;
+      const data = b.back ? `back:${id}` : b.set ? `s:${id}:${b.set.value}` : b.go && `g:${b.go}`;
+      return {
+        text: t(b.text),
+        ...(data ? { data } : {}),
+        ...(url ? { url } : {}),
+        ...(b.app ? { app: b.app } : {}),
+        ...(copy ? { copy } : {}),
+        ...(b.style ? { style: b.style } : {}),
+        ...(b.icon ? { icon: b.icon } : {}),
+        ...(b.join === undefined ? {} : { join: b.join }),
+      };
+    }
+
+    function shownButtons(id: string, step: Extract<Step, { type: "message" }>): OutButton[] {
+      const show = (list: Button[]) =>
+        list.flatMap((b) => {
+          const out = !b.when || evalCondition(b.when, conv) ? outButton(id, b) : null;
+          return out ? [out] : [];
+        });
+      const all = step.buttons ?? [];
+      // Ряды считаем по всем кнопкам: скрытая не должна перекинуть соседей в чужой ряд.
+      return all.some((b) => b.join !== undefined)
+        ? flatRows(buttonRows(all).map(show))
+        : show(all);
+    }
+
+    const trail = () => (typeof conv.vars[TRAIL] === "string" ? conv.vars[TRAIL].split(",") : []);
+    /** Клиент остановился у сообщения с кнопками. Вернулся в пройденное — дальнейший путь забыт. */
+    function visit(id: string): void {
+      const past = trail();
+      const seen = past.indexOf(id);
+      const next = seen < 0 ? [...past, id].slice(-TRAIL_MAX) : past.slice(0, seen + 1);
+      conv.vars[TRAIL] = next.join(",");
+    }
+    function goBack(from: string): Promise<void> {
+      const past = trail().filter((id) => Object.hasOwn(spec.steps, id));
+      const at = past.indexOf(from);
+      return advance((at < 0 ? past.at(-1) : past[at - 1]) ?? spec.start);
+    }
+
+    /** Поправить нажатое сообщение можно, если ответ на нажатие первый и той же природы. */
+    function editing(step: Extract<Step, { type: "message" }>): OutMessage["edit"] {
+      const from = event.kind === "callback" ? event.message : undefined;
+      if (!step.replace || !from || fx.messages.length || step.album) return undefined;
+      // Фото в текст Telegram не превращает.
+      return from.media && !step.media ? undefined : { id: from.id };
+    }
+
     /** Выполняет шаг. Возвращает следующий шаг или undefined, если надо остановиться. */
     async function runStep(id: string, step: Step): Promise<string | undefined> {
       switch (step.type) {
         case "message": {
-          const buttons = (step.buttons ?? []).map((b) => ({
-            text: t(b.text),
-            ...(b.go ? { data: `g:${b.go}` } : {}),
-            ...(b.url ? { url: b.url } : {}),
-            ...(b.style ? { style: b.style } : {}),
-          }));
+          const buttons = shownButtons(id, step);
+          const edit = editing(step);
           fx.messages.push({
             chatId: conv.chatId,
             text: t(step.text),
@@ -270,9 +357,13 @@ export function createEngine(opts: EngineOptions) {
             ...(step.columns ? { columns: step.columns } : {}),
             ...(step.media ? { media: step.media } : {}),
             ...(step.album ? { album: step.album } : {}),
+            ...(edit ? { edit } : {}),
           });
           if (step.next) return step.next;
-          if (buttons.length) conv.waiting = id;
+          if (buttons.some((b) => b.data)) {
+            conv.waiting = id;
+            visit(id);
+          }
           return undefined;
         }
         case "ask": {
@@ -573,6 +664,16 @@ export function createEngine(opts: EngineOptions) {
       if (data === "home") return resume();
       const [kind, stepId, index] = data.split(":");
       if (kind === "g" && stepId && buttonTargets.has(stepId)) return advance(stepId);
+      if (kind === "back" && stepId) return goBack(stepId);
+      if (kind === "s" && stepId) {
+        const from = Object.hasOwn(spec.steps, stepId) ? spec.steps[stepId] : undefined;
+        const b =
+          from?.type === "message" ? from.buttons?.find((x) => x.set?.value === index) : undefined;
+        // Кнопку убрали, а сообщение с ней осталось: молча ничего не меняем.
+        if (!b?.set || !b.go) return;
+        conv.vars[b.set.as] = b.set.value;
+        return advance(b.go);
+      }
       if (kind === "k" && stepId) return reportTransfer(stepId);
       // Выбор строки или варианта принимается только у шага, который сейчас ждёт ответа.
       if (!stepId || stepId !== conv.waiting) return;
@@ -674,17 +775,66 @@ export function createEngine(opts: EngineOptions) {
       return true;
     }
 
+    /**
+     * Что под полем ввода. С кнопками под сообщением вместе Telegram не принимает, поэтому меню
+     * (или уборка прошлой кнопки) садится на первое обычное сообщение. Нет такого — меню приходит
+     * своей строкой, но только в ответ клиенту: напоминание и оплата лишнего не шлют.
+     */
+    function keyboard(): void {
+      const menu = menuFor(conv.lang);
+      const sign = menu ? JSON.stringify(menu) : null;
+      // Клиент мог очистить переписку вместе с меню: по /start оно приходит снова.
+      let stale = event.kind === "command" && event.command === "start";
+      const plain = (m: OutMessage) => !m.buttons?.length && !m.poll && !m.edit;
+      for (const m of fx.messages) {
+        if (m.request) {
+          conv.vars._kb = true;
+          continue;
+        }
+        if (!plain(m)) continue;
+        if (menu && (stale || conv.vars._kb || conv.vars[MENU] !== sign)) {
+          m.menu = menu;
+          conv.vars[MENU] = sign;
+          stale = false;
+        } else if (!menu && (conv.vars._kb || conv.vars[MENU])) {
+          m.removeKeyboard = true;
+          delete conv.vars[MENU];
+        } else continue;
+        delete conv.vars._kb;
+      }
+      const fromClient = !["timer", "payment", "transfer_missing", "booking_cancel"].includes(
+        event.kind,
+      );
+      const asked = fx.messages.some((m) => m.request);
+      if (!menu || !fromClient || conv.mode !== "bot" || !fx.messages.length || asked) return;
+      if (!stale && !conv.vars._kb && conv.vars[MENU] === sign) return;
+      fx.messages.unshift({
+        chatId: conv.chatId,
+        text: translate(spec.menu!.text, conv.lang),
+        menu,
+      });
+      conv.vars[MENU] = sign;
+      delete conv.vars._kb;
+    }
+
     /** Нажал живую кнопку, ответил в опросе или в приложении: это разговор с ботом, а не с человеком. */
     function forBot(ev: Inbound): boolean {
       const live =
         ev.kind === "callback"
-          ? ev.data === "home" || /^g:/.test(ev.data) || ev.data.split(":")[1] === conv.waiting
+          ? ev.data === "home" ||
+            /^(g|s|back):/.test(ev.data) ||
+            ev.data.split(":")[1] === conv.waiting
           : (ev.kind === "poll" || ev.kind === "web_app") && conv.waiting !== null;
       if (live) conv.mode = "bot";
       return live;
     }
 
-    if (event.kind === "payment") {
+    const pressed = event.kind === "text" ? menuTarget(event.text, conv.lang) : undefined;
+    if (pressed) {
+      // Как команда: важнее вопроса, на котором остановились, и возвращает клиента от человека.
+      conv.mode = "bot";
+      await advance(pressed);
+    } else if (event.kind === "payment") {
       const recorded = await recordPayment(event);
       if (event.invoiceId) transfer = recorded ? "paid" : "already";
       if (!recorded) return { status: "ok", sent: 0, failed: 0, ...(transfer ? { transfer } : {}) };
@@ -756,14 +906,7 @@ export function createEngine(opts: EngineOptions) {
     else if (event.kind === "web_app") await onWebApp(event.data);
     else await onCallback(event.data);
 
-    // Кнопку под полем ввода убирает следующее сообщение без кнопок: вместе их Telegram не принимает.
-    for (const m of fx.messages) {
-      if (m.request) conv.vars._kb = true;
-      else if (conv.vars._kb && !m.buttons?.length && !m.poll) {
-        m.removeKeyboard = true;
-        delete conv.vars._kb;
-      }
-    }
+    keyboard();
 
     // Сначала условно сохраняем разговор, и только выигравший делает внешние действия.
     const saved = await store.commit({

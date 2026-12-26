@@ -4,7 +4,6 @@ import { addStep, STEP_KINDS, type StepKind } from "@/core/builder/build/palette
 import {
   addChoice,
   addTable,
-  addUrlButton,
   conditionVars,
   newQuestion,
   readQuiz,
@@ -23,6 +22,7 @@ import {
   type Setting,
   type SettingValue,
 } from "@/core/builder/build/settings";
+import { addButton } from "@/core/builder/build/buttons";
 import { templateSpec } from "@/core/builder/build/templates";
 import { checkSpec } from "@/core/builder/check";
 import type { BotSpec } from "@/core/builder/spec";
@@ -198,9 +198,14 @@ describe("варианты, развилка, время", () => {
 
 describe("кнопка-ссылка, команда, языки", () => {
   it("кнопка-ссылка и команда меню", () => {
-    const s = addUrlButton(blank(), "hello", { ru: "Сайт", kk: "Сайт" }, "https://example.com")!;
+    const s = addButton(
+      blank(),
+      "hello",
+      { ru: "Сайт", kk: "Сайт" },
+      { kind: "url", url: "https://example.com" },
+    )!.spec;
     expect(hardIssues(s)).toEqual([]);
-    expect(addUrlButton(s, "hello", { ru: "x", kk: "x" }, "example")).toBeNull();
+    expect(addButton(s, "hello", { ru: "x", kk: "x" }, { kind: "url", url: "example" })).toBeNull();
     const m = add(s, "message");
     const c = setCommand(m.spec, m.id, "/Price")!;
     expect(c.commands).toEqual({ start: "hello", price: m.id });

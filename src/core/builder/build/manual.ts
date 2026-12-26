@@ -87,6 +87,12 @@ function renames(before: BotSpec, after: BotSpec): Array<[string, string]> {
     // Вариант убрали или добавили: по месту их уже не сопоставить.
     if (x.length === y.length) x.forEach((o, i) => local(o.text, y[i]!.text));
   }
+  const [m, n] = [before.menu, after.menu];
+  if (m && n) {
+    local(m.text, n.text);
+    if (m.buttons.length === n.buttons.length)
+      m.buttons.forEach((b, i) => local(b.text, n.buttons[i]!.text));
+  }
   for (const [id, a] of Object.entries(before.tables)) {
     const [x, y] = [a.rows ?? [], after.tables[id]?.rows ?? []];
     if (x.length === y.length)

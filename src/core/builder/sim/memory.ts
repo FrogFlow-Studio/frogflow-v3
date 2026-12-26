@@ -131,11 +131,19 @@ export class MemoryStore implements BotStore {
 
 export class MemoryOutbox implements Outbox {
   sent: OutMessage[] = [];
+  /** Номера сообщений, как их раздал бы Telegram; правка номера не меняет. */
+  private ids = new Map<OutMessage, number>();
+  private lastId = 0;
+  idOf(msg: OutMessage): number | undefined {
+    return this.ids.get(msg);
+  }
+
   ownerNotes: string[] = [];
 
   polls = 0;
   async send(msg: OutMessage) {
     this.sent.push(msg);
+    this.ids.set(msg, msg.edit?.id ?? ++this.lastId);
     return msg.poll ? { pollId: `poll${++this.polls}` } : {};
   }
 

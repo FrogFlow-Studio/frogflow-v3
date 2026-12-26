@@ -4,16 +4,14 @@ import { manualEdit } from "@/core/builder/build/manual";
 import { newDraft, type Draft } from "@/core/builder/build/machine";
 import { runChecks } from "@/core/builder/build/scenarios";
 import {
-  addButton,
   addColumn,
   addRow,
-  removeButton,
   removeRow,
-  setButtonText,
   setCell,
   setChoiceText,
   setText,
 } from "@/core/builder/build/screen";
+import { addButton, removeButton, setButtonText } from "@/core/builder/build/buttons";
 import { TEMPLATE_IDS, templateSpec } from "@/core/builder/build/templates";
 import { walkScenarios } from "@/core/builder/build/walk";
 import { checkSpec } from "@/core/builder/check";
@@ -67,7 +65,12 @@ describe("тексты и кнопки руками", () => {
     expect(
       (renamed.steps[id] as { buttons: Array<{ text: object }> }).buttons[0]!.text,
     ).toMatchObject({ ru: "Записаться сейчас" });
-    const added = addButton(renamed, id, { ru: "Ещё", kk: "Тағы" }, spec.start)!;
+    const added = addButton(
+      renamed,
+      id,
+      { ru: "Ещё", kk: "Тағы" },
+      { kind: "go", to: spec.start },
+    )!.spec;
     const n = (spec.steps[id] as { buttons: unknown[] }).buttons.length;
     expect((added.steps[id] as { buttons: unknown[] }).buttons).toHaveLength(n + 1);
     expect(checkSpec(added).ok).toBe(true);

@@ -101,6 +101,50 @@ test("бот с пустого листа: шаги руками, проба в 
     .fill("Здравствуйте! Это студия растяжки.");
   await shot("own-3-hello");
 
+  // Кнопки: новая со ссылкой, цвет, место в ряду, готовое «Скопировать».
+  await page.getByText("Добавить кнопку", { exact: true }).first().click();
+  await page.getByRole("combobox", { name: "Что делает кнопка", exact: true }).selectOption({
+    label: "Открыть сайт",
+  });
+  await page.getByRole("textbox", { name: "Подпись кнопки", exact: true }).first().fill("Наш сайт");
+  await page
+    .getByRole("textbox", { name: "Адрес страницы", exact: true })
+    .fill("https://example.com");
+  await button("Добавить").click();
+  await button("Зелёная").click();
+  await expect(button("Зелёная")).toHaveAttribute("aria-pressed", "true");
+  await button("Выше").click();
+  await expect(button("Наш сайт ↗")).toHaveAttribute("aria-pressed", "true");
+  // «Синяя» действительно синяя, а не цвета панели.
+  await button("Синяя").click();
+  await expect(button("Наш сайт ↗")).toHaveCSS("background-color", "rgb(36, 129, 204)");
+  await shot("own-3b-buttons");
+  // На компьютере кнопку переставляют мышкой: первая уходит в конец второго ряда.
+  if (info.project.name === "desktop") {
+    const last = button("Написать человеку").first();
+    const box = (await last.boundingBox())!;
+    await button("Записаться")
+      .first()
+      .dragTo(last, { targetPosition: { x: box.width - 8, y: box.height / 2 } });
+    const y = async (name: string) => Math.round((await button(name).first().boundingBox())!.y);
+    expect(await y("Записаться")).toBe(await y("Написать человеку"));
+    expect(await y("Наш сайт ↗")).toBeLessThan(await y("Записаться"));
+    await button("Наш сайт ↗").click();
+  }
+  // Любую кнопку можно переделать: ссылка становится «Скопировать».
+  await page
+    .getByRole("combobox", { name: "Что делает кнопка", exact: true })
+    .first()
+    .selectOption({ label: "Скопировать текст" });
+  await page.getByRole("textbox", { name: "Что скопировать", exact: true }).fill("+77010000000");
+  await expect(button("Наш сайт ⧉").first()).toBeVisible();
+  // Постоянное меню под полем ввода.
+  await page.getByText("Меню под полем ввода", { exact: true }).first().click();
+  await page.getByRole("textbox", { name: "Подпись кнопки", exact: true }).last().fill("Главная");
+  await button("Добавить кнопку").click();
+  await expect(button("Главная").first()).toBeVisible();
+  await shot("own-3c-menu");
+
   await button("Начать разговор").click();
   await expect(
     page.locator("div.whitespace-pre-wrap", { hasText: "Здравствуйте! Это студия растяжки." }),

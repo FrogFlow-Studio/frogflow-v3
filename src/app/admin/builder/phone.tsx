@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import qrcode from "qrcode-generator";
 import type { OutButton, OutMessage } from "@/core/builder/engine";
+import { buttonRows } from "@/core/builder/spec/buttons";
 import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
 import {
   phoneSession,
@@ -70,6 +71,7 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
   };
   const waits = session.waits();
   const last = session.buttons();
+  const menu = session.menu();
   const pollLine = [...lines].reverse().find((l) => l.from === "bot");
   const openPoll = pollLine?.from === "bot" && pollLine.msg.poll && waits === "poll";
 
@@ -319,13 +321,31 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
             <input
               className="input flex-1"
               value={text}
-              placeholder={s.t("builder.phoneInput")}
+              placeholder={menu?.hint ?? s.t("builder.phoneInput")}
               onChange={(e) => setText(e.target.value)}
             />
             <button type="submit" className="btn-primary">
               {s.t("builder.phoneSend")}
             </button>
           </form>
+          {menu ? (
+            <div className="space-y-1" role="group" aria-label={s.t("builder.menu")}>
+              {menu.rows.map((row, r) => (
+                <div key={r} className="flex gap-1">
+                  {row.map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="min-w-0 flex-1 truncate rounded-md border border-line bg-surface-2 px-2 py-1.5 text-xs"
+                      onClick={() => void act(() => session.say(label))}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
     </div>
@@ -333,50 +353,74 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
 }
 
 const STYLE: Record<NonNullable<OutButton["style"]>, string> = {
-  primary: "bg-accent text-white",
+  primary: "bg-[#2481cc] text-white",
   success: "bg-ok text-white",
   danger: "bg-danger text-white",
 };
 
+const CHIP = "block w-full truncate rounded-lg px-2 py-1.5 text-center text-xs";
+
+/** Кнопка «Скопировать»: в Telegram текст уходит в буфер, в пробе тоже. */
+function CopyButton({ b, s, look }: { b: OutButton; s: Screen; look: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      title={b.copy}
+      className={`${CHIP} ${look}`}
+      onClick={() => {
+        navigator.clipboard?.writeText(b.copy ?? "").catch(() => {});
+        setDone(true);
+      }}
+    >
+      {done ? s.t("builder.phoneCopied") : `${b.text} ⧉`}
+    </button>
+  );
+}
+
 function Buttons({
+  s,
   buttons,
   columns,
   active,
   onPress,
 }: {
+  s: Screen;
   buttons: OutButton[];
   columns?: number | undefined;
   active: boolean;
   onPress: (b: OutButton) => void;
 }) {
   return (
-    <div
-      className="mt-1 grid gap-1"
-      style={{ gridTemplateColumns: `repeat(${Math.max(1, columns ?? 1)}, minmax(0, 1fr))` }}
-    >
-      {buttons.map((b, i) =>
-        b.url ? (
-          <a
-            key={i}
-            href={b.url}
-            target="_blank"
-            rel="noreferrer"
-            className="truncate rounded-lg bg-surface px-2 py-1.5 text-center text-xs"
-          >
-            {b.text} ↗
-          </a>
-        ) : (
-          <button
-            key={i}
-            type="button"
-            disabled={!active}
-            className={`truncate rounded-lg px-2 py-1.5 text-center text-xs ${b.style ? STYLE[b.style] : "bg-surface"} disabled:opacity-60`}
-            onClick={() => onPress(b)}
-          >
-            {b.text}
-          </button>
-        ),
-      )}
+    <div className="mt-1 space-y-1">
+      {buttonRows(buttons, columns).map((row, r) => (
+        <div key={r} className="flex gap-1">
+          {row.map((b, i) => {
+            const look = b.style ? STYLE[b.style] : "bg-surface";
+            const link = b.url ?? b.app;
+            return (
+              <div key={i} className="min-w-0 flex-1">
+                {link ? (
+                  <a href={link} target="_blank" rel="noreferrer" className={`${CHIP} ${look}`}>
+                    {b.text} {b.app ? "▣" : "↗"}
+                  </a>
+                ) : b.copy ? (
+                  <CopyButton b={b} s={s} look={look} />
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!active}
+                    className={`${CHIP} ${look} disabled:opacity-60`}
+                    onClick={() => onPress(b)}
+                  >
+                    {b.text}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -442,6 +486,7 @@ function Line({
         <div className="whitespace-pre-wrap">{line.note.text}</div>
         {line.note.buttons?.length ? (
           <Buttons
+            s={s}
             buttons={line.note.buttons}
             columns={line.note.buttons.length}
             active
@@ -470,7 +515,7 @@ function Line({
         )}
       </div>
       {m.buttons?.length ? (
-        <Buttons buttons={m.buttons} columns={m.columns} active={active} onPress={onPress} />
+        <Buttons s={s} buttons={m.buttons} columns={m.columns} active={active} onPress={onPress} />
       ) : null}
       {m.request && (
         <div className="mt-1 text-center text-[11px] text-muted">⌨ {m.request.text}</div>

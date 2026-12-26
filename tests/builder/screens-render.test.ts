@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { MenuEditor } from "@/app/admin/builder/buttons";
 import { DataTab } from "@/app/admin/builder/data";
 import { AddStep, usualPlace } from "@/app/admin/builder/palette";
 import { SchemeMap } from "@/app/admin/builder/map";
@@ -63,6 +64,9 @@ describe("экраны «Своего бота» рисуются", () => {
             ),
           ),
           renderToString(createElement(Phone, { s, spec })),
+          renderToString(
+            createElement(MenuEditor, { s, spec, lang, setLang: noop, onChange: noop }),
+          ),
           renderToString(
             createElement(SchemeMap, {
               s,

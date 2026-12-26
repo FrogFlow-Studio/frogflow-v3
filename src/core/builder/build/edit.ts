@@ -1,4 +1,5 @@
-import type { BotSpec, Lang, Step } from "../spec";
+import type { BotSpec, Button, Lang, LocalText, Step } from "../spec";
+import { keepButtons } from "../spec/buttons";
 import { LANGUAGES } from "../spec/schema";
 
 /**
@@ -56,12 +57,20 @@ export function stepLinks(step: Step): Link[] {
   }
 }
 
+/** Кнопка без действия: подпись, вид, место и условие остаются. */
+export function bareButton(b: Button): Button {
+  const { go: _go, back: _back, url: _url, app: _app, copy: _copy, share: _share, ...bare } = b;
+  return bare;
+}
+
 export function setLink(step: Step, slot: string, to: string | null): Step {
   if (slot.startsWith("button:") && step.type === "message") {
     const i = Number(slot.slice(7));
     return {
       ...step,
-      buttons: (step.buttons ?? []).map((b, n) => (n === i && to ? { ...b, go: to } : b)),
+      buttons: (step.buttons ?? []).map((b, n) =>
+        n === i && to ? { ...bareButton(b), go: to } : b,
+      ),
     };
   }
   // Эти два выхода блок держит среди своих настроек: их запускает не разговор, а срок и оплата.
@@ -96,6 +105,11 @@ export function retarget(spec: BotSpec, from: string, to: string, skip: string[]
     ...spec,
     steps,
     start: swap(spec.start),
+    ...(spec.menu
+      ? {
+          menu: { ...spec.menu, buttons: spec.menu.buttons.map((b) => ({ ...b, go: swap(b.go) })) },
+        }
+      : {}),
     ...(spec.commands
       ? {
           commands: Object.fromEntries(
@@ -141,6 +155,55 @@ export function withoutButtons(spec: BotSpec, id: string, ...avoid: string[]): B
   return put(to.spec, id, { ...bare, next: to.id });
 }
 
+const leads = (step: Step | undefined) =>
+  step?.type === "message" && !!step.buttons?.some((b) => b.go || b.back);
+
+/**
+ * После правки кнопок. Ссылка и копирование разговор не продолжают: без другого выхода ведём
+ * дальше сами. Появилась первая кнопка, которая ведёт, — шаг ждёт нажатия, и запасное «дальше»
+ * в меню или в тихий конец снимаем: иначе бот слал бы меню, не дожидаясь клиента.
+ */
+export function settleButtons(before: BotSpec, spec: BotSpec, id: string): BotSpec {
+  const step = spec.steps[id];
+  if (step?.type !== "message") return spec;
+  if (!leads(step)) {
+    if (step.next) return spec;
+    const to = home(spec, id);
+    return put(to.spec, id, { ...step, next: to.id });
+  }
+  if (!step.next || leads(before.steps[id])) return spec;
+  const on = spec.steps[step.next];
+  const spare = (step.next === spec.start && stops(on)) || (on?.type === "end" && !on.text);
+  if (!spare) return spec;
+  const { next, ...bare } = step;
+  return prune(put(spec, id, bare), next!);
+}
+
+/** Убирает цепочку, в которую больше никто не ведёт. */
+export function prune(spec: BotSpec, from: string): BotSpec {
+  const used = (s: BotSpec, id: string) =>
+    entries(s).includes(id) ||
+    Object.values(s.steps).some((x) => stepLinks(x).some((l) => l.to === id));
+  let out = spec;
+  const queue = [from];
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    const step = out.steps[id];
+    if (!step || used(out, id)) continue;
+    queue.push(...stepLinks(step).flatMap((l) => (l.to ? [l.to] : [])));
+    const { [id]: _, ...steps } = out.steps;
+    out = { ...out, steps };
+  }
+  return out;
+}
+
+/** Шаги, куда клиент попадает не из другого шага: начало, команды, постоянное меню, оплата. */
+const entries = (spec: BotSpec): string[] => [
+  spec.start,
+  ...Object.values(spec.commands ?? {}),
+  ...(spec.menu?.buttons ?? []).map((b) => b.go),
+  ...(spec.payments ? [spec.payments.onPaid] : []),
+];
+
 /** Раздел оплат нужен, пока в боте есть счёт или перевод; без них он держал бы лишний шаг. */
 export function tidyPayments(spec: BotSpec): BotSpec {
   const paid = Object.values(spec.steps).flatMap((s) =>
@@ -156,11 +219,17 @@ export function tidyPayments(spec: BotSpec): BotSpec {
   return { ...spec, payments: { table: spec.payments?.table ?? "payments", onPaid: first } };
 }
 
+/** Имена, под которыми шаг запоминает ответ клиента. */
+const savedVars = (s: Step): string[] =>
+  s.type === "message"
+    ? (s.buttons ?? []).flatMap((b) => (b.set ? [b.set.as] : []))
+    : "saveAs" in s && s.saveAs
+      ? [s.saveAs]
+      : [];
+
 export function usedVars(spec: BotSpec): Record<string, true> {
   return Object.fromEntries(
-    Object.values(spec.steps).flatMap((s) =>
-      "saveAs" in s && s.saveAs ? [[s.saveAs, true as const]] : [],
-    ),
+    Object.values(spec.steps).flatMap((s) => savedVars(s).map((v) => [v, true as const])),
   );
 }
 
@@ -178,8 +247,15 @@ export function removeStep(spec: BotSpec, id: string): BotSpec | null {
     // Конец разговора: кнопки, которые вели только сюда, больше ни к чему.
     for (const [k, s] of Object.entries(spec.steps)) {
       if (s.type !== "message" || !s.buttons?.some((b) => b.go === id)) continue;
-      const buttons = s.buttons.filter((b) => b.go !== id);
-      out = buttons.length ? put(out, k, { ...s, buttons }) : withoutButtons(out, k, id);
+      const buttons = keepButtons(s.buttons, (b) => b.go !== id);
+      out = !buttons.length
+        ? withoutButtons(out, k, id)
+        : settleButtons(out, put(out, k, { ...s, buttons }), k);
+    }
+    if (out.menu) {
+      const buttons = keepButtons(out.menu.buttons, (b) => b.go !== id);
+      const { menu, ...bare } = out;
+      out = buttons.length ? { ...bare, menu: { ...menu, buttons } } : bare;
     }
     const back = home(out, id);
     // Тихий конец заводим, только если кто-то ещё ведёт сюда.
@@ -189,12 +265,16 @@ export function removeStep(spec: BotSpec, id: string): BotSpec | null {
   }
   out = retarget(out, id, to, [id]);
   const { [id]: _, ...steps } = out.steps;
-  const gone = "saveAs" in step ? step.saveAs : undefined;
-  out = tidyPayments({ ...out, steps });
-  return gone && !Object.hasOwn(usedVars(out), gone) ? forget(out, gone) : out;
+  return forgetUnused(tidyPayments({ ...out, steps }), step);
 }
 
-/** Вопрос убрали: его ответа больше нет, и ссылки на него уходят из текстов и записей в таблицу. */
+/** Шаг убрали или поменяли: что он запоминал и больше не запоминает никто, уходит из бота. */
+export function forgetUnused(spec: BotSpec, was: Step): BotSpec {
+  const left = usedVars(spec);
+  return [...new Set(savedVars(was))].filter((v) => !Object.hasOwn(left, v)).reduce(forget, spec);
+}
+
+/** Ответа больше нет: ссылки на него уходят из текстов, записей в таблицу и условий кнопок. */
 function forget(spec: BotSpec, name: string): BotSpec {
   const ref = new RegExp(`\\{${name}(\\.[a-z0-9_]+)?\\}[,;]?\\s*`, "g");
   const clean = (s: string) => {
@@ -205,14 +285,25 @@ function forget(spec: BotSpec, name: string): BotSpec {
       .replace(/[,;:\s]+$/, "");
     return s.startsWith("{") ? cut.charAt(0).toUpperCase() + cut.slice(1) : cut;
   };
+  const local = (t: LocalText): LocalText =>
+    Object.fromEntries(Object.entries(t).map(([lang, v]) => [lang, clean(v) || v]));
   const steps = Object.entries(spec.steps).map(([id, step]) => {
     if (step.type === "save") {
       const values = Object.entries(step.values).map(([k, v]) => [k, clean(v)]);
       return [id, { ...step, values: Object.fromEntries(values.filter(([, v]) => v)) }];
     }
     if (!("text" in step) || !step.text) return [id, step];
-    const text = Object.entries(step.text).map(([lang, v]) => [lang, clean(v) || v]);
-    return [id, { ...step, text: Object.fromEntries(text) }];
+    const text = local(step.text);
+    if (step.type !== "message" || !step.buttons) return [id, { ...step, text }];
+    const buttons = step.buttons.map(({ when, copy, share, ...b }) => ({
+      ...b,
+      text: local(b.text),
+      ...(copy ? { copy: local(copy) } : {}),
+      ...(share ? { share: local(share) } : {}),
+      // Условие на забытый ответ никогда бы не сбылось: кнопка снова видна всем.
+      ...(when && when.var !== name ? { when } : {}),
+    }));
+    return [id, { ...step, text, buttons }];
   });
   return { ...spec, steps: Object.fromEntries(steps) };
 }
@@ -246,11 +337,7 @@ export function moveUp(spec: BotSpec, id: string): BotSpec | null {
 /** Порядок показа: от начала вглубь, как идёт клиент; недостижимые в конце. */
 export function stepOrder(spec: BotSpec): Array<{ id: string; depth: number | null }> {
   const depth = new Map<string, number>();
-  const queue = [
-    spec.start,
-    ...Object.values(spec.commands ?? {}),
-    ...(spec.payments ? [spec.payments.onPaid] : []),
-  ].filter((id) => Object.hasOwn(spec.steps, id));
+  const queue = [...new Set(entries(spec))].filter((id) => Object.hasOwn(spec.steps, id));
   queue.forEach((id) => depth.set(id, 0));
   for (let id = queue.shift(); id !== undefined; id = queue.shift())
     for (const { to } of stepLinks(spec.steps[id]!)) {
@@ -330,7 +417,7 @@ export function diffSpec(before: BotSpec, after: BotSpec): Record<string, unknow
     for (const id of Object.keys(a)) if (!Object.hasOwn(b, id)) part[id] = null;
     if (Object.keys(part).length) out[key] = part;
   }
-  for (const key of ["bot", "start", "commands", "payments"] as const)
+  for (const key of ["bot", "start", "commands", "menu", "payments"] as const)
     if (!same(before[key], after[key])) out[key] = after[key] ?? null;
   return out;
 }

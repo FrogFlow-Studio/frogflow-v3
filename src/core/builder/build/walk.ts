@@ -60,15 +60,21 @@ const lastWithButtons = (sent: OutMessage[]) => sent.filter((m) => m.buttons?.le
 
 /** Кнопки-развилки последнего ответа: ведут в шаги, а не принадлежат ждущему блоку. */
 const choices = (out: OutMessage[]) =>
-  (lastWithButtons(out)?.buttons ?? []).filter((b) => b.data?.startsWith("g:"));
+  (lastWithButtons(out)?.buttons ?? []).filter((b) => /^[gs]:/.test(b.data ?? ""));
 
 export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenario[]> {
   const lang = spec.bot.defaultLanguage;
   const seen = new Set<string>();
-  const todo: string[][] = [[]];
+  // Каждый раздел постоянного меню открываем сразу после начала: туда может не быть другого пути.
+  const todo: Array<{ open?: string; plan: string[] }> = [
+    { plan: [] },
+    ...(spec.menu?.buttons ?? [])
+      .filter((b) => b.go !== spec.start)
+      .map((b) => ({ open: b.text[lang] ?? "", plan: [] })),
+  ];
   const found: Scenario[] = [];
   while (todo.length && found.length < MAX_SCENARIOS) {
-    const plan = todo.shift()!;
+    const { open, plan } = todo.shift()!;
     const chat = simChat(spec, { userName: "Тест", languageCode: lang, now: () => new Date(now) });
     const steps: TestStep[] = [];
     const path: string[] = [];
@@ -86,6 +92,10 @@ export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenari
         break;
       }
       next = null;
+      if (open && steps.length === 1) {
+        next = { do: "send", value: open };
+        continue;
+      }
       const invoices = await chat.store.listRows(INVOICES);
       if (chat.outbox.invoices.length > paid) {
         paid = chat.outbox.invoices.length;
@@ -112,12 +122,12 @@ export async function walkScenarios(spec: BotSpec, now: string): Promise<Scenari
       if (!go) break;
       for (const b of planned ? [go] : fresh) {
         seen.add(`${b.text}|${b.data}`);
-        if (b !== go) todo.push([...path, b.text]);
+        if (b !== go) todo.push({ ...(open ? { open } : {}), plan: [...path, b.text] });
       }
       path.push(go.text);
       next = { do: "press", value: go.text };
     }
-    const base = (path.join(", ") || "/start").slice(0, 100);
+    const base = ([...(open ? [open] : []), ...path].join(", ") || "/start").slice(0, 100);
     const twins = found.filter((s) => s.name === base || s.name.startsWith(`${base} (`)).length;
     found.push({ name: twins ? `${base} (${twins + 1})` : base, lang, steps });
   }

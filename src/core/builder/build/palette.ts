@@ -1,6 +1,6 @@
 import type { BotSpec, Button, Field, FieldType, LocalText, Step, Table } from "../spec";
 import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments, usedVars } from "./edit";
-import { MAX_BUTTONS } from "./screen";
+import { insertButton, MAX_BUTTONS, settleStep } from "./buttons";
 import { starter, starterOne, type StarterKey } from "./starter";
 import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
 
@@ -627,13 +627,6 @@ const short = (label: LocalText): LocalText =>
     ]),
   );
 
-/** Новая кнопка встаёт над «Написать человеку»: разговор с человеком остаётся последним в меню. */
-function withButton(spec: BotSpec, buttons: Button[], button: Button): Button[] {
-  const last = buttons.at(-1);
-  const human = last?.go !== undefined && spec.steps[last.go]?.type === "handoff";
-  return human ? [...buttons.slice(0, -1), button, last] : [...buttons, button];
-}
-
 /**
  * Добавить шаг на выход slot шага after; прежнее продолжение идёт за новой цепочкой.
  * slot "button:new" заводит под сообщением новую кнопку. null — сюда такой шаг не ставится.
@@ -675,13 +668,17 @@ export function addStep(
   const button: Button = { text: b.text(BUTTON[kind]), go: made.id };
   const wired =
     fresh && from.type === "message"
-      ? { ...from, buttons: withButton(spec, from.buttons ?? [], button) }
+      ? { ...from, buttons: insertButton(spec, from, button) }
       : setLink(from, slot, made.id);
   const last = made.last ?? made.id;
   return {
     id: made.id,
     last,
     lastSlot: stepLinks(b.spec.steps[last]!)[0]?.slot ?? "next",
-    spec: tidyPayments({ ...b.spec, steps: { ...b.spec.steps, [after]: wired } }),
+    spec: tidyPayments(
+      slot.startsWith("button:")
+        ? settleStep(spec, { ...b.spec, steps: { ...b.spec.steps, [after]: wired } }, after)
+        : { ...b.spec, steps: { ...b.spec.steps, [after]: wired } },
+    ),
   };
 }

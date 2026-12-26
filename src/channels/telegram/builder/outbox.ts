@@ -1,5 +1,6 @@
 import type { Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/engine";
 import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
+import { buttonRows } from "@/core/builder/spec/buttons";
 import { escapeHtml } from "../copy";
 import { clientRef, invoicePayload } from "./update";
 import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
@@ -7,6 +8,8 @@ import { qrPng } from "@/core/builder/qr.server";
 
 const TEXT_LIMIT = 4096;
 const CAPTION_LIMIT = 1024;
+
+type InlineButton = Record<string, string | Record<string, string>>;
 
 type Notify = (
   html: string,
@@ -51,14 +54,29 @@ export function splitText(text: string, limit = TEXT_LIMIT): string[] {
 }
 
 function inline(buttons: OutButton[], columns = 1) {
-  const cells = buttons.map((b): Record<string, string> => ({
+  const cell = (b: OutButton): InlineButton => ({
     text: b.text,
-    ...(b.url ? { url: b.url } : { callback_data: b.data ?? "noop" }),
+    ...(b.url
+      ? { url: b.url }
+      : b.app
+        ? { web_app: { url: b.app } }
+        : b.copy
+          ? { copy_text: { text: b.copy } }
+          : { callback_data: b.data ?? "noop" }),
     ...(b.style ? { style: b.style } : {}),
-  }));
-  const rows: Array<typeof cells> = [];
-  for (let i = 0; i < cells.length; i += columns) rows.push(cells.slice(i, i + columns));
-  return { inline_keyboard: rows };
+    ...(b.icon ? { icon_custom_emoji_id: b.icon } : {}),
+  });
+  return { inline_keyboard: buttonRows(buttons, columns).map((row) => row.map(cell)) };
+}
+
+/** Те же кнопки без эмодзи Premium; null — их и не было. */
+function withoutIcons(markup: unknown) {
+  if (typeof markup !== "object" || !markup || !("inline_keyboard" in markup)) return null;
+  const rows = markup.inline_keyboard as InlineButton[][];
+  if (!rows.flat().some((b) => b.icon_custom_emoji_id)) return null;
+  return {
+    inline_keyboard: rows.map((row) => row.map(({ icon_custom_emoji_id: _, ...b }) => b)),
+  };
 }
 
 function markupOf(msg: OutMessage) {
@@ -80,6 +98,13 @@ function markupOf(msg: OutMessage) {
       resize_keyboard: true,
       one_time_keyboard: true,
     };
+  if (msg.menu)
+    return {
+      keyboard: msg.menu.rows.map((row) => row.map((text) => ({ text }))),
+      resize_keyboard: true,
+      is_persistent: true,
+      ...(msg.menu.hint ? { input_field_placeholder: msg.menu.hint } : {}),
+    };
   if (msg.removeKeyboard) return { remove_keyboard: true };
   return undefined;
 }
@@ -98,7 +123,19 @@ export function builderOutbox(opts: {
   /** Показать продавцам сообщение клиента как есть (голос, видео, фото с подписью). */
   forward: (chat: string, messageId: number) => Promise<unknown>;
 }): Outbox {
-  const { api } = opts;
+  /**
+   * Эмодзи на кнопке требует Premium у владельца бота. Telegram точно отказал — то же самое
+   * сообщение без эмодзи: клиент не должен остаться без ответа из-за украшения.
+   */
+  const api: TelegramApi = {
+    ...opts.api,
+    call: async <T>(method: string, payload?: unknown) => {
+      const r = await opts.api.call<T>(method, payload);
+      const params = payload as Record<string, unknown> | undefined;
+      const bare = r.error_code === 400 && withoutIcons(params?.reply_markup);
+      return bare ? opts.api.call<T>(method, { ...params, reply_markup: bare }) : r;
+    },
+  };
   async function call<T>(method: string, params: Record<string, unknown>): Promise<T> {
     const r = await api.call<T>(method, params);
     if (!r.ok) throw new TelegramSendError(method, r);
@@ -113,9 +150,35 @@ export function builderOutbox(opts: {
     return false;
   }
 
+  /**
+   * Правка нажатого сообщения. false — Telegram точно отказал (сообщение удалили), тогда шлём
+   * новое. Обрыв и тайм-аут — неизвестно, дошла ли правка: второе сообщение не шлём.
+   */
+  async function edited(msg: OutMessage, reply_markup: unknown): Promise<boolean> {
+    const { media, text } = msg;
+    if (!msg.edit || msg.album || msg.mono || msg.poll || media?.url.startsWith(QR_MEDIA))
+      return false;
+    if (text.length > (media ? CAPTION_LIMIT : TEXT_LIMIT)) return false;
+    const [method, body] = media
+      ? ["editMessageMedia", { media: { type: media.kind, media: media.url, caption: text } }]
+      : ["editMessageText", { text, link_preview_options: { is_disabled: true } }];
+    const r = await api.call(method as string, {
+      chat_id: msg.chatId,
+      message_id: msg.edit.id,
+      ...(body as object),
+      ...(reply_markup ? { reply_markup } : {}),
+    });
+    // Клиент нажал ту же кнопку ещё раз: на экране уже то, что нужно.
+    if (r.ok || /message is not modified/i.test(r.description ?? "")) return true;
+    if (!rejectedForSure(r) || r.error_code === 403)
+      throw new TelegramSendError(method as string, r);
+    return false;
+  }
+
   async function send(msg: OutMessage): Promise<{ pollId?: string }> {
     const chat_id = msg.chatId;
     const markup = markupOf(msg);
+    if (await edited(msg, markup)) return {};
     if (msg.poll) {
       const { options, correct, explanation } = msg.poll;
       const sent = await call<{ poll?: { id?: string } }>("sendPoll", {
@@ -224,7 +287,13 @@ export function builderOutbox(opts: {
                 : "new_order",
         ...(media?.kind === "photo" ? { photos: [media.url] } : {}),
         ...(media?.kind === "document" ? { documents: [media.url] } : {}),
-        ...(note.buttons?.length ? { replyMarkup: inline(note.buttons, 2) } : {}),
+        ...(note.buttons?.length
+          ? {
+              replyMarkup: inline(note.buttons, 2) as {
+                inline_keyboard: Array<Array<Record<string, string>>>;
+              },
+            }
+          : {}),
       });
     },
     async createInvite(channel, { name, expireAt }) {

@@ -61,3 +61,25 @@ describe("свой бот в группе", () => {
     expect(parseBuilderUpdate(group("/start", true))).toBeNull();
   });
 });
+
+describe("нажатие кнопки", () => {
+  const press = (message: object) =>
+    ({
+      update_id: 3,
+      callback_query: {
+        id: "q",
+        from: { id: 222, is_bot: false, first_name: "Дана" },
+        data: "g:price",
+        message: { message_id: 7, date: 0, chat: { id: 222, type: "private" }, ...message },
+      },
+    }) as unknown as TelegramUpdate;
+
+  it("движок узнаёт, под каким сообщением нажали и есть ли в нём фото", () => {
+    expect(parseBuilderUpdate(press({ text: "x" }))).toMatchObject({
+      inbound: { kind: "callback", data: "g:price", message: { id: 7, media: false } },
+    });
+    expect(parseBuilderUpdate(press({ photo: [{ file_id: "a" }] }))).toMatchObject({
+      inbound: { message: { id: 7, media: true } },
+    });
+  });
+});
