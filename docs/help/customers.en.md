@@ -14,7 +14,7 @@ The section is not available to the accountant. A manager and above can change t
 
 ## Customer list {#list}
 
-Columns: "Customer", "Channel", "Contacts", "Points", "Since". Without a search the 200 newest are shown; find the rest with the "Name, @username, phone" search. The name opens the customer card.
+Columns: "Customer", "Channel", "Contacts", "Points", "Since". Without a search the 200 newest are shown; find the rest with the "Name, @username, phone" search. Search understands first and last name in any order, a username with or without "@", email, a phone in any format (+7 777…, 8 777…, the last digits), Telegram ID and a key like "tg:…". If more than 200 match, the total is shown above the list. The name opens the customer card.
 
 ## Export to Excel {#export}
 

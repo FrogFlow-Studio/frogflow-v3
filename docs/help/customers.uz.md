@@ -14,7 +14,7 @@ Bo‘lim buxgalterga mavjud emas. Biror narsani o‘zgartirishni menejer va unda
 
 ## Xaridorlar ro‘yxati {#list}
 
-Ustunlar: «Xaridor», «Kanal», «Aloqa», «Ballar», «Biz bilan». Qidiruvsiz eng yangi 200 kishi ko‘rsatiladi; qolganlarini «Ism, @username, telefon» qidiruvi orqali topasiz. Ism xaridor kartasini ochadi.
+Ustunlar: «Xaridor», «Kanal», «Aloqa», «Ballar», «Biz bilan». Qidiruvsiz eng yangi 200 kishi ko‘rsatiladi; qolganlarini «Ism, @username, telefon» qidiruvi orqali topasiz. Qidiruv ism va familiyani istalgan tartibda, nikni «@» bilan yoki usiz, pochtani, istalgan yozuvdagi telefonni (+7 777…, 8 777…, oxirgi raqamlar), Telegram ID va «tg:…» ko‘rinishidagi kalitni tushunadi. 200 dan ko‘p mos kelsa, ro‘yxat ustida jami nechta ekani yoziladi. Ism xaridor kartasini ochadi.
 
 ## Excel’ga yuklab olish {#export}
 

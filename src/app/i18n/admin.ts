@@ -435,6 +435,8 @@ const baseRu = {
   // покупатели
   "customers.title": "Покупатели",
   "customers.shown": "{n} показано",
+  "customers.shownOf":
+    "Показаны {n} самых новых из {total}. Уточните поиск, чтобы найти остальных.",
   "customers.searchPlaceholder": "Имя, @username, телефон",
   "customers.empty": "Никого не найдено.",
   "customers.col.customer": "Покупатель",
@@ -924,6 +926,8 @@ const baseKk: Dict = {
   "products.import.doneCategories": ", жаңа санаттар {n}",
   "customers.title": "Сатып алушылар",
   "customers.shown": "{n} көрсетілді",
+  "customers.shownOf":
+    "{total} ішінен ең жаңа {n} көрсетілді. Қалғандарын табу үшін іздеуді нақтылаңыз.",
   "customers.searchPlaceholder": "Аты, @username, телефон",
   "customers.empty": "Ешкім табылмады.",
   "customers.col.customer": "Сатып алушы",
@@ -1306,6 +1310,7 @@ const baseEn: Dict = {
   "products.import.doneCategories": ", new categories {n}",
   "customers.title": "Customers",
   "customers.shown": "{n} shown",
+  "customers.shownOf": "Showing the {n} newest of {total}. Refine the search to find the rest.",
   "customers.searchPlaceholder": "Name, @username, phone",
   "customers.empty": "Nobody found.",
   "customers.col.customer": "Customer",
@@ -1694,6 +1699,8 @@ const baseUz: Dict = {
   "products.import.doneCategories": ", yangi kategoriyalar {n}",
   "customers.title": "Xaridorlar",
   "customers.shown": "{n} ko‘rsatildi",
+  "customers.shownOf":
+    "{total} tadan eng yangi {n} tasi ko‘rsatildi. Qolganlarini topish uchun qidiruvni aniqlashtiring.",
   "customers.searchPlaceholder": "Ism, @username, telefon",
   "customers.empty": "Hech kim topilmadi.",
   "customers.col.customer": "Xaridor",
