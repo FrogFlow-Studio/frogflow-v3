@@ -36,6 +36,14 @@ export const customersFn = createServerFn({ method: "GET" })
     return (await import("@/core/orders/admin")).listCustomers(ctx, data.q);
   });
 
+/** Страница «Покупатели»: до 200 самых новых под поиск и сколько подошло всего. */
+export const customersPageFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ q: z.string().max(200).optional() }).parse(d ?? {}))
+  .handler(async ({ data }) => {
+    const ctx = await admin();
+    return (await import("@/core/orders/admin")).searchCustomers(ctx, data.q);
+  });
+
 /**
  * Чёрный список целиком — и те, кого нет среди покупателей (блок из v1).
  * Модуль выключен — пусто: тогда блок и не действует (customers.isBlocked).

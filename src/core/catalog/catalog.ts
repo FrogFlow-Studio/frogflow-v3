@@ -124,11 +124,14 @@ export async function getProduct(ctx: TenantContext, id: string): Promise<Produc
   return product;
 }
 
-/** Поисковая фраза → ilike-шаблон; спецсимволы PostgREST-фильтра гасятся. */
+/**
+ * Поисковая фраза → ilike-шаблон. Спецсимволы фильтра PostgREST становятся «_»
+ * (один любой символ), сам «_» остаётся: «товар_1» ищется как написан.
+ */
 export function searchPattern(query: string): string | null {
   const q = query
     .trim()
-    .replace(/[%_,()]/g, " ")
+    .replace(/[%*,()"\\]/g, "_")
     .slice(0, 80);
   return q ? `%${q}%` : null;
 }

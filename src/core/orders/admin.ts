@@ -316,13 +316,13 @@ export async function proofSignedUrl(ctx: TenantContext, path: string): Promise<
 }
 
 /**
- * Строка поиска для ilike внутри or(...). Запятая и скобки ломают фильтр
- * PostgREST, «%» — подстановка; их меняем на «_» (один любой символ), а сам «_»
- * оставляем: он совпадает и с собой. Пробелом их не заменять: ник «Frog1f_1»
- * превращался в «Frog1f 1» и не находился.
+ * Строка поиска для ilike внутри or(...). Запятая, скобки, кавычки и «\\» ломают
+ * фильтр PostgREST, «%» и «*» — подстановки; их меняем на «_» (один любой
+ * символ), а сам «_» оставляем: он совпадает и с собой. Пробелом их не
+ * заменять: ник «Frog1f_1» превращался в «Frog1f 1» и не находился.
  */
 export function likeTerm(q: string): string {
-  return q.trim().replace(/[%,()]/g, "_");
+  return q.trim().replace(/[%*,()"\\]/g, "_");
 }
 
 export type CustomerRow = {
@@ -339,33 +339,80 @@ export type CustomerRow = {
   blocked: boolean;
 };
 
+const CUSTOMER_COLS =
+  "user_key, platform, telegram_id, username, first_name, last_name, contact_phone, email, loyalty_points, created_at";
+
+/**
+ * Условия поиска покупателя: каждое — одна строка для .or(...), все вместе
+ * через «и». Строка из одних цифр и знаков телефона — телефон в любой записи
+ * (+7 777 123-45-67, 8777…, хвост номера) или номер Telegram; «tg:…»/«ig:…» —
+ * ключ покупателя; иначе каждое слово ищется в нике, имени, фамилии, почте и
+ * телефоне, поэтому «Анна Иванова» и «Иванова Анна» находят одного человека.
+ */
+export function customerSearchFilters(raw: string): string[] {
+  const q = raw.trim();
+  if (!q) return [];
+  if (/^[a-z]{2,3}:\S+$/i.test(q)) {
+    return [`user_key.eq.${likeTerm(q)}`];
+  }
+  if (/^[+\d\s()-]+$/.test(q)) {
+    const digits = q.replace(/\D/g, "");
+    if (digits.length >= 3) {
+      // Последние 10 цифр: «8 777…» и «+7 777…» — один номер. Между цифрами
+      // «%»: в базе номер записан с пробелами, скобками или дефисами.
+      const tail = digits.length > 10 ? digits.slice(-10) : digits;
+      const terms = [
+        `contact_phone.ilike.%${tail.split("").join("%")}%`,
+        `username.ilike.%${digits}%`,
+      ];
+      if (digits.length <= 15) terms.push(`telegram_id.eq.${digits}`);
+      return [terms.join(",")];
+    }
+  }
+  return q
+    .split(/\s+/)
+    .map((w) => likeTerm(w.replace(/^@+/, "")))
+    .filter(Boolean)
+    .map((w) =>
+      ["username", "first_name", "last_name", "email", "contact_phone"]
+        .map((c) => `${c}.ilike.%${w}%`)
+        .join(","),
+    );
+}
+
+/**
+ * Покупатели: самые новые сначала, не больше `limit`, и сколько подошло всего —
+ * чтобы страница честно писала «показано 200 из 1 534», а не молча обрезала.
+ */
+export async function searchCustomers(
+  ctx: TenantContext,
+  q?: string,
+  limit = 200,
+): Promise<{ rows: CustomerRow[]; total: number }> {
+  let query = ctx.db
+    .from("bot_users")
+    .select(CUSTOMER_COLS, { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("user_key")
+    .limit(limit);
+  for (const f of customerSearchFilters(q ?? "")) query = query.or(f);
+  const [{ data, error, count }, blocked] = await Promise.all([query, listBlocked(ctx)]);
+  if (error) throw serverFailure(error.message);
+  const b = new Set(blocked.map((r) => r.telegram_id));
+  const rows = (data ?? []).map((r) => ({
+    ...r,
+    telegram_id: Number(r.telegram_id),
+    blocked: b.has(Number(r.telegram_id)),
+  }));
+  return { rows, total: Math.max(count ?? rows.length, rows.length) };
+}
+
 export async function listCustomers(
   ctx: TenantContext,
   q?: string,
   limit = 200,
 ): Promise<CustomerRow[]> {
-  let query = ctx.db
-    .from("bot_users")
-    .select(
-      "user_key, platform, telegram_id, username, first_name, last_name, contact_phone, email, loyalty_points, created_at",
-    )
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (q?.trim()) {
-    // «@ник» — ник в базе без собачки.
-    const s = likeTerm(q.trim().replace(/^@+/, ""));
-    query = query.or(
-      `username.ilike.%${s}%,first_name.ilike.%${s}%,last_name.ilike.%${s}%,contact_phone.ilike.%${s}%`,
-    );
-  }
-  const [{ data, error }, blocked] = await Promise.all([query, listBlocked(ctx)]);
-  if (error) throw serverFailure(error.message);
-  const b = new Set(blocked.map((r) => r.telegram_id));
-  return (data ?? []).map((r) => ({
-    ...r,
-    telegram_id: Number(r.telegram_id),
-    blocked: b.has(Number(r.telegram_id)),
-  }));
+  return (await searchCustomers(ctx, q, limit)).rows;
 }
 
 export type BlockedRow = {

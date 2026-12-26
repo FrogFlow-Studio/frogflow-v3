@@ -1368,8 +1368,16 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/customers.functions",
   "method": "GET",
   "doc": "Покупатели магазина с поиском (имя, телефон, username).",
-  "hint": "Страница: /admin/customers «Покупатели»; /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/admin (listCustomers)",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/admin (listCustomers)",
   "input": "z.object({ q: z.string().optional() }).parse(d ?? {})"
+ },
+ {
+  "name": "customersPageFn",
+  "file": "admin/customers.functions",
+  "method": "GET",
+  "doc": "Страница «Покупатели»: до 200 самых новых под поиск и сколько подошло всего.",
+  "hint": "Страница: /admin/customers «Покупатели». Зовёт core/orders/admin (searchCustomers)",
+  "input": "z.object({ q: z.string().max(200).optional() }).parse(d ?? {})"
  },
  {
   "name": "blockedListFn",
