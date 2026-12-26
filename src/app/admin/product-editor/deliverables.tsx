@@ -145,6 +145,7 @@ export function DeliverablesCard({
           return (
             <section
               key={i}
+              data-testid="deliver-variant"
               className={`rounded-lg border p-3 ${empty ? "border-danger/60" : "border-line"}`}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

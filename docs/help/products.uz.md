@@ -119,7 +119,7 @@ O‘qitish ulangan bo‘lsa, «Mahsulot turi»da tanlanadi. Kursga fayl majburiy
 
 «Xaridor nima oladi» bo‘limi fayllik mahsulotda bo‘ladi. U variantlar va tillarni bir joyga yig‘adi.
 
-- Variantsiz — tillarning bitta jadvali: rus va qozoq (ko‘p tillilik ulansa, ingliz va o‘zbek). Til qatoridagi «+ Fayl» shu tildagi fayllarni yuklaydi: PDF, ZIP, 500 MB gacha video. Xaridor o‘z tilidagi barcha fayllarni oladi.
+- Variantsiz — tillarning bitta jadvali: rus va qozoq (ko‘p tillilik ulansa, ingliz va o‘zbek). Til qatoridagi «+ Fayl» shu tildagi fayllarni yuklaydi: PDF, ZIP, 200 MB gacha video. Xaridor o‘z tilidagi barcha fayllarni oladi.
 - Variantlar bilan — «Barcha variantlar uchun» bloki va nomi hamda narxi bor har bir variant uchun blok. Har bir blokda o‘sha til qatorlari. Variant xaridori o‘z tilida «barcha variantlar uchun» fayllarni va o‘z variantining fayllarini oladi. Masalan, «1-sinf» va «2-sinf», har biri rus va qozoq tilida.
 - Qatordagi «Fayl yo‘q» — variantda bu tilda hech narsa yo‘q. O‘z fayli ham, umumiy fayli ham yo‘q variant qizil bilan belgilanadi va karta saqlanmaydi.
 - Fayl yoniga qisqa tavsif yozish mumkin — xaridor uni berishda ko‘radi. «✕» faylni olib tashlaydi.

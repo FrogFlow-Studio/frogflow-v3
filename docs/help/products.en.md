@@ -119,7 +119,7 @@ Chosen in "Product type" if learning is connected. A course does not need a file
 
 The "What the buyer gets" section is on a product with files. It keeps variants and languages in one place.
 
-- Without variants — one table of languages: Russian and Kazakh (English and Uzbek with multi-language on). "+ File" in a language row uploads files in that language: PDF, ZIP, video up to 500 MB. The buyer gets all files in their language.
+- Without variants — one table of languages: Russian and Kazakh (English and Uzbek with multi-language on). "+ File" in a language row uploads files in that language: PDF, ZIP, video up to 200 MB. The buyer gets all files in their language.
 - With variants — a "For all variants" block and a block for each variant with its name and price. Each block has the same language rows. A buyer of a variant gets, in their language, the files for all variants plus the files of their variant. For example, "Grade 1" and "Grade 2", each in Russian and Kazakh.
 - "No file" in a row means the variant has nothing in that language. A variant with no files of its own and no common files is marked red, and the card won't save.
 - Next to a file you can write a short description — the buyer sees it on delivery. "✕" removes the file.
