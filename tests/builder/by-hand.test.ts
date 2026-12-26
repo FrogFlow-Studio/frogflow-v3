@@ -144,7 +144,10 @@ describe("собрать бота с нуля руками", () => {
 
   it("ответы доступны только дальше по разговору", () => {
     const { spec, ids } = chain(blank(), ["ask", "booking", "message"]);
-    const refs = (id: string) => varsBefore(spec, id).map((v) => v.ref);
+    const refs = (id: string) =>
+      varsBefore(spec, id)
+        .map((v) => v.ref)
+        .filter((r) => !r.startsWith("now."));
     expect(refs("hello")).toEqual(["user.name"]);
     expect(refs(ids[0]!)).toEqual(["user.name"]);
     expect(refs(ids[2]!)).toEqual(

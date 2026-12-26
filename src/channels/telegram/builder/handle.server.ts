@@ -1,3 +1,4 @@
+import { utcOffset } from "@/core/builder/engine/clock";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { sellerLocale } from "@/core/catalog/low-stock";
 import { isBlocked } from "@/core/customers/customers";
@@ -29,6 +30,7 @@ async function engineFor(ctx: TenantContext, api: TelegramApi, version: number) 
   const lang = await ownerLang(ctx);
   const outbox = builderOutbox({
     api,
+    files: (await import("./files.server")).ownFiles(ctx),
     notify: (html, o) => notifyAdminsHtml(ctx, html, o),
     replyHint: OWNER[lang].replyHint,
     forward: async (chat, messageId) => {
@@ -47,6 +49,7 @@ async function engineFor(ctx: TenantContext, api: TelegramApi, version: number) 
     store: builderStore(ctx),
     outbox,
     ownerLang: lang,
+    utcOffset: utcOffset(ctx.timezone),
     appBase: `${(await import("@/config/env")).env().APP_URL}/app/${ctx.tenant.id}`,
     ...(ctx.tenant.settings.telegram?.username
       ? { botUsername: ctx.tenant.settings.telegram.username.replace(/^@/, "") }

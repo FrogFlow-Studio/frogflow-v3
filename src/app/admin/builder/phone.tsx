@@ -10,6 +10,8 @@ import {
   type PhoneSeats,
   type PhoneSession,
 } from "@/core/builder/sim/phone";
+import { Thumb } from "./media";
+import { Rich } from "./rich";
 import type { Screen } from "./shared";
 
 /**
@@ -447,15 +449,28 @@ function Media({ msg }: { msg: OutMessage }) {
   if (!items.length) return null;
   return (
     <div className={`mb-1 grid gap-1 ${items.length > 1 ? "grid-cols-2" : ""}`}>
-      {items.map((m, i) =>
-        m.kind === "photo" && /^https:\/\//.test(m.url) ? (
-          <img key={i} src={m.url} alt="" className="max-h-40 w-full rounded-lg object-cover" />
-        ) : (
-          <div key={i} className="rounded-lg bg-surface-2 px-2 py-6 text-center text-xs text-muted">
-            {m.kind === "video" ? "🎬" : m.kind === "document" ? "📄" : "🖼"}
-          </div>
-        ),
-      )}
+      {items.map((m, i) => (
+        <figure key={i} className="min-w-0">
+          <Thumb
+            media={m}
+            className={
+              m.kind === "video_note"
+                ? "size-32 !rounded-full"
+                : m.kind === "photo"
+                  ? "h-40 w-full"
+                  : "h-16 w-full"
+            }
+          />
+          {"name" in m && m.name && m.kind !== "photo" ? (
+            <figcaption className="truncate text-[11px] text-muted">{m.name}</figcaption>
+          ) : null}
+          {"text" in m && m.text ? (
+            <figcaption className="text-xs">
+              <Rich text={m.text} marks={m.marks} />
+            </figcaption>
+          ) : null}
+        </figure>
+      ))}
     </div>
   );
 }
@@ -501,7 +516,33 @@ function Line({
       <div className="rounded-2xl rounded-bl-sm border border-line bg-surface px-3 py-2 text-sm">
         <Media msg={m} />
         {m.poll && <div className="mb-1 text-[11px] uppercase text-muted">📊</div>}
-        {m.text && <div className="whitespace-pre-wrap">{m.text}</div>}
+        {m.place ? (
+          <a
+            href={`https://www.google.com/maps?q=${m.place.lat},${m.place.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            className="block rounded-lg bg-surface-2 px-3 py-4 text-center"
+          >
+            <span className="block text-xl">📍</span>
+            <span className="block font-medium">
+              {m.place.title ?? `${m.place.lat}, ${m.place.lng}`}
+            </span>
+            {m.place.address ? (
+              <span className="block text-xs text-muted">{m.place.address}</span>
+            ) : null}
+          </a>
+        ) : null}
+        {m.contact ? (
+          <a href={`tel:${m.contact.phone.replace(/[^+\d]/g, "")}`} className="block">
+            <span className="block font-medium">👤 {m.contact.name}</span>
+            <span className="block text-xs text-muted">{m.contact.phone}</span>
+          </a>
+        ) : null}
+        {m.text && (
+          <div className="whitespace-pre-wrap">
+            <Rich text={m.text} marks={m.marks} />
+          </div>
+        )}
         {m.mono && (
           <pre className="mt-1 overflow-x-auto font-mono text-[10px] leading-tight">{m.mono}</pre>
         )}
@@ -516,6 +557,17 @@ function Line({
       </div>
       {m.buttons?.length ? (
         <Buttons s={s} buttons={m.buttons} columns={m.columns} active={active} onPress={onPress} />
+      ) : null}
+      {m.typing || m.pin || m.deleteAt ? (
+        <div className="mt-0.5 text-[11px] text-muted">
+          {[
+            m.typing ? s.t("builder.phoneTyping", { n: m.typing }) : "",
+            m.pin ? s.t("builder.phonePinned") : "",
+            m.deleteAt ? s.t("builder.phoneGone") : "",
+          ]
+            .filter(Boolean)
+            .join(". ")}
+        </div>
       ) : null}
       {m.request && (
         <div className="mt-1 text-center text-[11px] text-muted">⌨ {m.request.text}</div>

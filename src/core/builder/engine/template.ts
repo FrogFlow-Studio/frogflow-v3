@@ -1,17 +1,22 @@
 import type { Vars } from "./types";
 
-const VAR_RE = /\{([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?\}/g;
+/** {var}, {var.поле} и {var|если пусто}. */
+export const TEMPLATE_RE = /\{([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?(?:\|([^{}]*))?\}/g;
 
-/** Подставляет {var} и {var.field} из переменных разговора. Неизвестное оставляет пустым. */
-export function render(template: string, vars: Vars): string {
-  return template.replace(VAR_RE, (_m, name: string, field?: string) => {
+/**
+ * Подставляет переменные разговора. Неизвестное и пустое заменяет запасным текстом после «|»,
+ * а без него оставляет пустым. safe обрабатывает подставленное значение (но не запасной текст).
+ */
+export function render(
+  template: string,
+  vars: Vars,
+  safe: (value: string) => string = (v) => v,
+): string {
+  return template.replace(TEMPLATE_RE, (_m, name: string, field?: string, spare?: string) => {
     const v = vars[name];
-    if (v === undefined || v === null) return "";
-    if (typeof v === "object") {
-      if (!field) return "";
-      const f = v[field];
-      return f === undefined || f === null ? "" : String(f);
-    }
-    return field ? "" : String(v);
+    const value =
+      typeof v === "object" && v !== null ? (field ? v[field] : undefined) : field ? undefined : v;
+    const said = value === undefined || value === null ? "" : String(value);
+    return said.trim() ? safe(said) : (spare ?? said);
   });
 }

@@ -1,4 +1,5 @@
-import type { BotSpec, Condition, FieldType, Lang, LocalText, Menu, Step } from "../spec";
+import type { BotSpec, Condition, FieldType, Lang, LocalText, Media, Menu, Step } from "../spec";
+import { setMedia, setPlaceName, type CardItem } from "./media";
 import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./edit";
 import { everyLang } from "./screen";
 import { starter } from "./starter";
@@ -26,6 +27,12 @@ export type Setting = {
   | { kind: "select"; value: string; options: string[]; of: SelectOf; table?: string }
   | { kind: "columns"; value: string[]; table: string }
   | { kind: "url"; value: string }
+  /** Файл, альбом, свои карточки, точка на карте: у каждого своё поле (build/media.ts). */
+  | { kind: "media"; value: Media | null }
+  | { kind: "cards"; value: CardItem[] }
+  | { kind: "place"; value: { lat: number; lng: number } }
+  /** Обычная строка без ответов клиента. */
+  | { kind: "plain"; value: string; mode?: "tel" }
 );
 /** Из чего выбирают: экран подписывает варианты по-своему. */
 export type SelectOf = "input" | "table" | "column" | "currency" | "var" | "option";
@@ -66,11 +73,51 @@ export function stepSettings(spec: BotSpec, id: string): Setting[] {
   switch (step.type) {
     case "message":
       return [
-        { key: "photo", kind: "url", value: step.media?.url ?? "" },
+        { key: "media", kind: "media", value: step.media ?? null },
         ...(step.buttons?.length
           ? [{ key: "replace", kind: "bool" as const, value: step.replace === true }]
           : []),
+        { key: "typing", kind: "number", value: step.typing ?? null, min: 1, max: 5 },
+        { key: "pin", kind: "bool", value: step.pin === true },
+        { key: "deleteAfter", kind: "number", value: step.deleteAfter ?? null, min: 1, max: 2820 },
       ];
+    case "place":
+      return [
+        { key: "place", kind: "place", value: { lat: step.lat, lng: step.lng } },
+        { key: "title", kind: "text", value: step.title ?? {}, vars: [], usual: true },
+        { key: "address", kind: "text", value: step.address ?? {}, vars: [], usual: true },
+      ];
+    case "contact":
+      return [
+        { key: "phone", kind: "plain", value: step.phone, mode: "tel" },
+        { key: "contactName", kind: "plain", value: step.name },
+      ];
+    case "cards": {
+      const fields = Object.entries(spec.tables[step.from ?? ""]?.fields ?? {});
+      return [
+        ...(step.items ? [{ key: "items", kind: "cards" as const, value: step.items }] : []),
+        ...(step.from
+          ? [
+              {
+                key: "from",
+                kind: "select" as const,
+                value: step.from,
+                options: tablesWith(spec, step.from, ownerTables(spec)),
+                of: "table" as const,
+              },
+              {
+                key: "photoColumn",
+                kind: "select" as const,
+                value: step.photo ?? "",
+                options: ["", ...fields.filter(([, f]) => f.type === "text").map(([k]) => k)],
+                of: "column" as const,
+                table: step.from,
+              },
+            ]
+          : []),
+        { key: "choose", kind: "text", value: step.choose ?? {}, vars: [], usual: true },
+      ];
+    }
     case "ask":
       return [
         ...(step.input === "choice"
@@ -287,12 +334,11 @@ function blockSettings(
   }
 }
 
-export type SettingValue = string | number | boolean | number[] | string[] | LocalText | null;
+export type SettingValue =
+  string | number | boolean | number[] | string[] | LocalText | Media | null;
 
 /** Пустой текст на всех языках — владелец его убрал: блок скажет обычное. */
 const emptyText = (v: LocalText) => Object.values(v).every((x) => !x?.trim());
-
-const HTTPS = /^https:\/\/\S+$/;
 
 export function setSetting(
   spec: BotSpec,
@@ -310,14 +356,46 @@ export function setSetting(
   }
   if (step.type === "block") return setParam(spec, id, step, setting, value);
   switch (key) {
-    case "photo": {
+    case "media":
+      return setMedia(spec, id, value as Media | null);
+    case "typing":
+    case "deleteAfter": {
       if (step.type !== "message") return null;
-      const { media: _, ...bare } = step;
-      const url = str(value).trim();
-      if (!url) return put(spec, id, bare);
-      return HTTPS.test(url) && URL.canParse(url)
-        ? put(spec, id, { ...bare, media: { kind: "photo", url } })
+      const { [key]: _, ...bare } = step;
+      return put(spec, id, value === null ? bare : { ...bare, [key]: value as number });
+    }
+    case "pin": {
+      if (step.type !== "message") return null;
+      const { pin: _, ...bare } = step;
+      return put(spec, id, value === true ? { ...bare, pin: true } : bare);
+    }
+    case "title":
+    case "address":
+      return setPlaceName(spec, id, { [key]: local(value) });
+    case "phone": {
+      const phone = str(value).trim();
+      return step.type === "contact" && /^\+?[0-9][0-9 ()-]{5,24}$/.test(phone)
+        ? put(spec, id, { ...step, phone })
         : null;
+    }
+    case "contactName": {
+      const name = str(value).trim();
+      return step.type === "contact" && name && name.length <= 64
+        ? put(spec, id, { ...step, name })
+        : null;
+    }
+    case "photoColumn": {
+      if (step.type !== "cards") return null;
+      const { photo: _, ...bare } = step;
+      return put(spec, id, value ? { ...bare, photo: String(value) } : bare);
+    }
+    case "choose": {
+      if (step.type !== "cards") return null;
+      const { choose: _, ...bare } = step;
+      // Без кнопки карточки только листают: дальше вести нечему.
+      if (!emptyText(local(value))) return put(spec, id, { ...step, choose: local(value) });
+      const { next, ...stay } = bare;
+      return next ? prune(put(spec, id, stay), next) : put(spec, id, stay);
     }
     case "replace": {
       if (step.type !== "message") return null;
@@ -342,6 +420,10 @@ export function setSetting(
       return put(spec, id, emptyText(local(value)) ? bare : { ...step, explanation: local(value) });
     }
     case "from": {
+      if (step.type === "cards") {
+        const { photo: _, ...bare } = step;
+        return put(spec, id, { ...bare, from: String(value) });
+      }
       if (step.type !== "pick") return null;
       const fields = Object.entries(spec.tables[String(value)]!.fields);
       const label = (fields.find(([, f]) => f.type === "text") ?? fields[0])?.[0];
@@ -584,7 +666,7 @@ export function conditionVars(spec: BotSpec, id: string): ConditionChoice[] {
   const step = spec.steps[id];
   return conditionChoices(
     spec,
-    varsBefore(spec, id),
+    varsBefore(spec, id).filter((v) => !v.ref.startsWith("now.")),
     step?.type === "branch" ? step.if : undefined,
   );
 }

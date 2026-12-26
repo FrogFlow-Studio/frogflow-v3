@@ -38,6 +38,11 @@ export function stepLinks(step: Step): Link[] {
       return [need("next", step.next)];
     case "pick":
       return [need("next", step.next), may("empty", step.empty)];
+    case "place":
+    case "contact":
+      return [may("next", step.next)];
+    case "cards":
+      return [may("next", step.next), ...(step.from ? [may("empty", step.empty)] : [])];
     case "branch":
       return [need("then", step.then), need("else", step.else)];
     case "block":

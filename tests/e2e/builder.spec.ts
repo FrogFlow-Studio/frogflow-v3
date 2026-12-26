@@ -122,6 +122,8 @@ test("бот с пустого листа: шаги руками, проба в 
   // На компьютере кнопку переставляют мышкой: первая уходит в конец второго ряда.
   if (info.project.name === "desktop") {
     const last = button("Написать человеку").first();
+    // Плашка «Сохранить» прилипает к низу: тянем кнопки посреди экрана.
+    await last.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const box = (await last.boundingBox())!;
     await button("Записаться")
       .first()
@@ -145,6 +147,28 @@ test("бот с пустого листа: шаги руками, проба в 
   await expect(button("Главная").first()).toBeVisible();
   await shot("own-3c-menu");
 
+  // Оформление слов: выделил и нажал, знаки ставит редактор.
+  const words = page.getByRole("textbox", { name: "Текст", exact: true });
+  await words.fill("Здравствуйте! Это студия растяжки.");
+  await words.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(18, 24));
+  await button("Жирный").first().click();
+  await expect(words).toHaveValue("Здравствуйте! Это **студия** растяжки.");
+  // Файл к сообщению: ссылка на фото встаёт с картинкой.
+  await page.route("https://pics.test/**", (r) =>
+    r.fulfill({ path: "public/icon-512.png", contentType: "image/png" }),
+  );
+  await page.getByPlaceholder("Или ссылка на файл").first().fill("https://pics.test/hall.png");
+  await page.getByPlaceholder("Или ссылка на файл").first().blur();
+  await expect(page.locator('img[src="https://pics.test/hall.png"]').first()).toBeVisible();
+  await shot("own-3d-media");
+
+  // Карточки с листанием.
+  await button("Добавить шаг").click();
+  await page.getByRole("button", { name: /^Карточки Клиент листает/ }).click();
+  await page.getByRole("textbox", { name: "Карточка 1", exact: true }).fill("**Шпагат за месяц**");
+  await page.getByRole("textbox", { name: "Карточка 2", exact: true }).fill("**Здоровая спина**");
+  await shot("own-3e-cards");
+
   await button("Начать разговор").click();
   await expect(
     page.locator("div.whitespace-pre-wrap", { hasText: "Здравствуйте! Это студия растяжки." }),
@@ -153,6 +177,15 @@ test("бот с пустого листа: шаги руками, проба в 
   await page.getByRole("button", { name: "Записаться", exact: true }).last().click();
   await expect(page.getByText("Что вас интересует?", { exact: true }).last()).toBeVisible();
   await shot("own-4-phone");
+  // Жирное слово видно жирным, карточки листаются на месте.
+  await expect(page.locator("strong", { hasText: "студия" }).first()).toBeVisible();
+  await button("Сначала").click();
+  await button("Начать разговор").click();
+  await page.getByRole("button", { name: "Посмотреть список", exact: true }).last().click();
+  await expect(page.locator("strong", { hasText: "Шпагат за месяц" }).last()).toBeVisible();
+  await page.getByRole("button", { name: "›", exact: true }).last().click();
+  await expect(page.locator("strong", { hasText: "Здоровая спина" }).last()).toBeVisible();
+  await shot("own-4b-cards");
   await button("Сохранить").click();
   await expect(
     page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),

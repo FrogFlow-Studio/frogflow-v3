@@ -18,6 +18,9 @@ export type IssueCode =
   | "unknown_variable"
   | "poll_limits"
   | "media_and_album"
+  | "place_name"
+  | "cards_source"
+  | "cards_choose"
   | "payments_required"
   | "transfer_details_required"
   | "unknown_block"
@@ -62,6 +65,11 @@ export function stepTargets(step: Step): string[] {
         ...(typeof step.params?.onExpire === "string" ? [step.params.onExpire] : []),
         ...(typeof step.params?.onPaid === "string" ? [step.params.onPaid] : []),
       ];
+    case "place":
+    case "contact":
+      return step.next ? [step.next] : [];
+    case "cards":
+      return [step.next, step.empty].filter((x) => x !== undefined);
     case "schedule":
       return [step.next, step.run];
     case "unschedule":
@@ -81,6 +89,18 @@ function texts(step: Step): Array<[string, LocalText]> {
       if (b.copy) out.push([`buttons.${i}.copy`, b.copy]);
       if (b.share) out.push([`buttons.${i}.share`, b.share]);
     });
+  if (step.type === "message")
+    step.album?.forEach((m, i) => {
+      if (m.caption) out.push([`album.${i}.caption`, m.caption]);
+    });
+  if (step.type === "place") {
+    if (step.title) out.push(["title", step.title]);
+    if (step.address) out.push(["address", step.address]);
+  }
+  if (step.type === "cards") {
+    step.items?.forEach((c, i) => out.push([`items.${i}.text`, c.text]));
+    if (step.choose) out.push(["choose", step.choose]);
+  }
   if (step.type === "ask") step.choices?.forEach((c, i) => out.push([`choices.${i}.text`, c.text]));
   if (step.type === "poll") {
     step.options.forEach((o, i) => out.push([`options.${i}.text`, o.text]));
@@ -117,7 +137,8 @@ const actions = (b: Button) =>
 function produces(step: Step): string[] {
   if (step.type === "message")
     return (step.buttons ?? []).flatMap((b) => (b.set ? [b.set.as] : []));
-  if (step.type === "ask" || step.type === "poll" || step.type === "pick") return [step.saveAs];
+  if (step.type === "ask" || step.type === "poll" || step.type === "pick" || step.type === "cards")
+    return [step.saveAs];
   if (step.type === "block") {
     const saveAs = step.params?.saveAs;
     if (typeof saveAs === "string") return [saveAs];
@@ -127,11 +148,12 @@ function produces(step: Step): string[] {
   return [];
 }
 
-const VAR_RE = /\{([a-z][a-z0-9_]*)(?:\.[a-z][a-z0-9_]*)?\}/g;
+const VAR_RE = /\{([a-z][a-z0-9_]*)(?:\.[a-z][a-z0-9_]*)?(?:\|[^{}]*)?\}/g;
 
 /** Встроенные переменные, доступные в любом шаге. */
 export const BUILTIN_VARS: ReadonlySet<string> = new Set([
   "user",
+  "now",
   "bot",
   "order",
   "payment",
@@ -183,7 +205,9 @@ export function validateSpec(input: unknown): ValidationResult {
       if (!stepIds.has(target)) add("unknown_step", at, `Переход в несуществующий шаг «${target}»`);
 
     const back = step.type === "message" && step.buttons?.some((b) => b.back);
-    if (!TERMINAL.has(step.type) && stepTargets(step).length === 0 && !back)
+    // Карточки без кнопки «Выбрать» только листают: дальше клиент идёт по меню.
+    const gallery = step.type === "cards" && !step.choose;
+    if (!TERMINAL.has(step.type) && stepTargets(step).length === 0 && !back && !gallery)
       add("dead_end", at, "У шага нет продолжения: добавьте next, кнопку или сделайте его концом");
 
     if (step.type === "message") {
@@ -204,6 +228,24 @@ export function validateSpec(input: unknown): ValidationResult {
 
     if (step.type === "ask" && step.input === "choice" && !step.choices?.length)
       add("choices_required", at, "Для выбора нужны варианты ответа");
+
+    if (step.type === "place" && !step.title !== !step.address)
+      add("place_name", at, "Название места и адрес нужны вместе или не нужны совсем");
+
+    if (step.type === "cards") {
+      if (!step.items === !step.from)
+        add("cards_source", at, "Карточки берутся из списка или из таблицы, что-то одно");
+      if (step.from && !step.text) add("empty_text", `${at}.text`, "Нет текста карточки");
+      if (step.next && !step.choose)
+        add("cards_choose", at, "Дальше ведёт кнопка под карточкой: напишите её подпись");
+      const codes = step.items?.map((c) => c.value) ?? [];
+      if (new Set(codes).size < codes.length)
+        add("button_values", at, "Коды карточек должны различаться");
+      const table = step.from ? spec.tables[step.from] : undefined;
+      if (step.from && !table) add("unknown_table", at, `Нет таблицы «${step.from}»`);
+      if (table && step.photo && !table.fields[step.photo])
+        add("unknown_field", at, `В таблице «${step.from}» нет поля «${step.photo}»`);
+    }
 
     if (step.type === "message" && step.media && step.album)
       add("media_and_album", at, "Выберите что-то одно: файл или альбом");
@@ -240,7 +282,13 @@ export function validateSpec(input: unknown): ValidationResult {
       }
     }
 
+    // Файл без слов — обычное сообщение. Кнопкам под альбомом нужна строка: их держит она.
+    const wordless =
+      step.type === "message" &&
+      !!(step.media ?? (step.album && !step.buttons?.length)) &&
+      Object.values(step.text).every((v) => !v?.trim());
     for (const [path, text] of texts(step)) {
+      if (wordless && path === "text") continue;
       for (const lang of spec.bot.languages) {
         const value = text[lang];
         if (value === undefined)

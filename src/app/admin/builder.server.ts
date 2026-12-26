@@ -1,3 +1,4 @@
+import { utcOffset } from "@/core/builder/engine/clock";
 import { randomUUID } from "node:crypto";
 import { subscriptionExpiresAt } from "@/app/operator/billing-payments.server";
 import { platformAiKey } from "@/core/ai/client.server";
@@ -145,14 +146,6 @@ export async function advanceBuilder(ctx: TenantContext, ask?: AskModel): Promis
     const { liveBuilderModel } = await import("@/core/builder/build/model.server");
     return advanceDraft(ctx, await liveBuilderModel(platformAiKey()!));
   });
-}
-
-/** Смещение часового пояса вида "+05:00". */
-export function utcOffset(tz: string, at = new Date()): string {
-  const name = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "longOffset" })
-    .formatToParts(at)
-    .find((p) => p.type === "timeZoneName")?.value;
-  return /[+-]\d{2}:\d{2}/.exec(name ?? "")?.[0] ?? "+00:00";
 }
 
 /** Начать с готового бота. ИИ не нужен, поэтому доступно и на бесплатной неделе. */

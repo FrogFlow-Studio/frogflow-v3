@@ -41,6 +41,10 @@ function reply(
   if (step.type === "poll")
     return { do: "vote", value: step.options[step.correct ?? 0]?.text[lang] ?? "" };
   if (step.type === "pick") return { do: "press_first" };
+  if (step.type === "cards") {
+    const pick = lastWithButtons(chat.outbox.sent)?.buttons?.find((b) => b.data?.startsWith("y:"));
+    return pick ? { do: "press", value: pick.text } : null;
+  }
   if (step.type !== "block") return null;
   // Шаг ждёт выбора в приложении внутри чата: схема зала, календарь, витрина.
   const last = chat.outbox.sent.at(-1);

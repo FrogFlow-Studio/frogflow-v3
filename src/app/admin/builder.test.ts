@@ -1,3 +1,4 @@
+import { utcOffset } from "@/core/builder/engine/clock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import { salonSpec } from "@/core/builder/build/example";
@@ -47,7 +48,6 @@ const {
   rollbackBuilder,
   startTemplate,
   undoBuilder,
-  utcOffset,
 } = await import("./builder.server");
 const { builderCsv, builderRows, builderTables, confirmTransfer } =
   await import("./builder-tables.server");

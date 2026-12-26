@@ -28,7 +28,9 @@ import type { VarInfo } from "@/core/builder/build/vars";
 import type { BotSpec, Condition as ConditionRule, Lang, LocalText } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { columnTitle, pickText, tableTitle, varTitle } from "./labels";
+import { CardsField, MediaField, PlaceField } from "./media";
 import type { Screen } from "./shared";
+import { TextTools } from "./text-tools";
 
 const BLANK = /‹[^›]*›/;
 
@@ -81,6 +83,8 @@ export function VarText({
   vars,
   long,
   hint,
+  rich,
+  size,
   onChange,
 }: {
   s: Screen;
@@ -91,6 +95,10 @@ export function VarText({
   vars: VarInfo[];
   long?: boolean;
   hint?: string;
+  /** Можно оформлять слова: жирный, курсив, цитата, ссылка. */
+  rich?: boolean;
+  /** Сколько знаков уже занято и сколько берёт Telegram. */
+  size?: { used: number; max: number; caption?: boolean };
   onChange: (value: string) => void;
 }) {
   const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
@@ -116,6 +124,7 @@ export function VarText({
   return (
     <div>
       <span className="label">{label}</span>
+      {rich ? <TextTools s={s} field={field} value={value} onChange={onChange} /> : null}
       {long ? (
         <textarea className={`input min-h-24 ${blank ? "ring-1 ring-warn" : ""}`} {...common} />
       ) : (
@@ -125,6 +134,7 @@ export function VarText({
         <span className="mt-1 block text-xs text-warn">{s.t("builder.blankHint")}</span>
       ) : null}
       {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
+      {size ? <TextSize s={s} {...size} /> : null}
       {vars.length ? (
         <details className="mt-1">
           <summary className="cursor-pointer text-xs text-muted">{s.t("builder.vars")}</summary>
@@ -141,9 +151,32 @@ export function VarText({
               </button>
             ))}
           </div>
+          <span className="mt-1 block text-xs text-muted">{s.t("builder.spare")}</span>
         </details>
       ) : null}
     </div>
+  );
+}
+
+function TextSize({
+  s,
+  used,
+  max,
+  caption,
+}: {
+  s: Screen;
+  used: number;
+  max: number;
+  caption?: boolean;
+}) {
+  // Пока до предела далеко, счётчик только мешает.
+  if (used < max * 0.7) return null;
+  const over = used > max;
+  return (
+    <span className={`mt-1 block text-xs ${over && !caption ? "text-danger" : "text-muted"}`}>
+      {s.t("builder.textLeft", { n: used, max })}
+      {over ? ` ${s.t(caption ? "builder.captionLong" : "builder.textTooLong")}` : ""}
+    </span>
   );
 }
 
@@ -156,6 +189,7 @@ function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: 
     case "table":
       return tableTitle(s.t, value, spec.tables[value]?.label ?? null, s.locale);
     case "column":
+      if (!value) return s.t("builder.noPhotoColumn");
       return columnTitle(
         s.t,
         value,
@@ -208,7 +242,9 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
             max={set.max}
             value={set.value ?? ""}
             placeholder={
-              set.fallback === undefined ? s.t("builder.unlimited") : String(set.fallback)
+              set.fallback !== undefined
+                ? String(set.fallback)
+                : s.t(EXTRA.has(set.key) ? "builder.notSet" : "builder.unlimited")
             }
             onChange={(e) => {
               if (e.target.value === "") return put(null);
@@ -359,6 +395,25 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
           }
         />
       );
+    case "media":
+      return <MediaField s={s} spec={spec} id={id} lang={lang} onChange={onChange} />;
+    case "cards":
+      return <CardsField s={s} spec={spec} id={id} lang={lang} onChange={onChange} />;
+    case "place":
+      return <PlaceField s={s} spec={spec} id={id} onChange={onChange} value={set.value} />;
+    case "plain":
+      return (
+        <label className="block">
+          <span className="label">{label}</span>
+          <input
+            key={set.value}
+            className="input"
+            inputMode={set.mode}
+            defaultValue={set.value}
+            onBlur={(e) => (e.target.value.trim() === set.value ? undefined : put(e.target.value))}
+          />
+        </label>
+      );
     case "url":
       return (
         <label className="block">
@@ -383,17 +438,35 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
   }
 }
 
+/** Редкие настройки сообщения. */
+const EXTRA = new Set(["replace", "typing", "pin", "deleteAfter"]);
+
 /** Всё, что настраивается у этого шага. */
 export function StepSettings(p: Edit) {
+  const { s } = p;
   const list = stepSettings(p.spec, p.id);
   const step = p.spec.steps[p.id];
   if (!list.length && step?.type !== "schedule") return null;
+  // У сообщения редкое спрятано: рядом с текстом остаются файл и кнопки.
+  const extra = step?.type === "message" ? list.filter((set) => EXTRA.has(set.key)) : [];
   return (
     <div className="space-y-3">
       <When {...p} />
-      {list.map((set) => (
-        <SettingField key={set.key} {...p} set={set} />
-      ))}
+      {list
+        .filter((set) => !extra.includes(set))
+        .map((set) => (
+          <SettingField key={set.key} {...p} set={set} />
+        ))}
+      {extra.length ? (
+        <details open={extra.some((x) => x.value !== null && x.value !== false)}>
+          <summary className="cursor-pointer text-sm">{s.t("builder.extra")}</summary>
+          <div className="mt-2 space-y-3">
+            {extra.map((set) => (
+              <SettingField key={set.key} {...p} set={set} />
+            ))}
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }

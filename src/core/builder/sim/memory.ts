@@ -143,8 +143,15 @@ export class MemoryOutbox implements Outbox {
   polls = 0;
   async send(msg: OutMessage) {
     this.sent.push(msg);
-    this.ids.set(msg, msg.edit?.id ?? ++this.lastId);
-    return msg.poll ? { pollId: `poll${++this.polls}` } : {};
+    const id = msg.edit?.id ?? ++this.lastId;
+    this.ids.set(msg, id);
+    return { ids: [id], ...(msg.poll ? { pollId: `poll${++this.polls}` } : {}) };
+  }
+
+  /** Сообщения, которые бот удалил сам по сроку. */
+  erased: Array<{ chatId: string; ids: number[] }> = [];
+  async erase(chatId: string, ids: number[]) {
+    this.erased.push({ chatId, ids });
   }
 
   /** Записки целиком; ownerNotes — только тексты. */

@@ -1,3 +1,4 @@
+import { textSize } from "@/core/builder/build/media";
 import {
   blankLangs,
   moveDown,
@@ -72,6 +73,9 @@ export function StepList({
   );
 }
 
+/** Где работает оформление слов; вопрос опроса Telegram показывает простым текстом. */
+const RICH = ["message", "ask", "pick", "cards", "handoff", "end"];
+
 interface PanelProps {
   s: Screen;
   spec: BotSpec;
@@ -109,6 +113,8 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
             s={s}
             spec={spec}
             long
+            rich={RICH.includes(step.type)}
+            size={{ ...textSize(step, text), caption: step.type === "message" }}
             label={s.t("builder.text")}
             value={text}
             placeholder={pickText("text" in step ? step.text : null, s.locale, main)}
@@ -148,7 +154,9 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
             </div>
           </div>
         ) : null}
-        {["message", "ask", "poll", "pick", "block"].includes(step.type) ? (
+        {["message", "ask", "poll", "pick", "cards", "place", "contact", "block"].includes(
+          step.type,
+        ) ? (
           <label className="block">
             <span className="label">{s.t("builder.command")}</span>
             <span className="flex items-center gap-1">

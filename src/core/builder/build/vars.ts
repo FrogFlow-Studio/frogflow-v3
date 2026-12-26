@@ -28,6 +28,10 @@ const OUTPUT = {
 
 export const SYS_VARS = [
   "user.name",
+  "now.date",
+  "now.tomorrow",
+  "now.weekday",
+  "now.time",
   "booking.date",
   "booking.time",
   "order.items",
@@ -104,8 +108,10 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
   }
   if (step.type === "poll")
     return [{ ref: step.saveAs, kind: "choice", from: id, label: step.text, key: null }];
-  if (step.type === "pick")
-    return Object.entries(spec.tables[step.from]?.fields ?? {}).map(([field, f]) => ({
+  if (step.type === "cards" && step.items)
+    return [{ ref: step.saveAs, kind: "choice", from: id, label: step.choose ?? null, key: null }];
+  if (step.type === "pick" || step.type === "cards")
+    return Object.entries(spec.tables[step.from ?? ""]?.fields ?? {}).map(([field, f]) => ({
       ref: `${step.saveAs}.${field}`,
       kind: f.type === "number" || f.type === "money" ? ("number" as const) : ("text" as const),
       from: id,
@@ -130,8 +136,17 @@ export function varsBefore(spec: BotSpec, id: string): VarInfo[] {
   const before = stepsBefore(spec, id);
   const out: VarInfo[] = [
     { ref: "user.name", kind: "text", from: null, label: null, key: "user.name" },
+    ...(["date", "tomorrow", "weekday", "time"] as const).map((f) => ({
+      ref: `now.${f}`,
+      kind: "text" as const,
+      from: null,
+      label: null,
+      key: `now.${f}` as const,
+    })),
+    // Текст карточки видит столбцы своей строки.
+    ...(spec.steps[id]?.type === "cards" && !spec.steps[id].items ? stepVars(spec, id) : []),
   ];
-  const seen = new Set(["user.name"]);
+  const seen = new Set(out.map((v) => v.ref));
   // Порядок описания случаен: идём от начала вглубь.
   const order: string[] = [];
   const queue = [spec.start, ...before];

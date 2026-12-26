@@ -5,6 +5,8 @@ import { money } from "./money";
 import { OWNER } from "./owner-texts";
 import { parseDate, parseNumber, parsePhone } from "./input";
 import { render } from "./template";
+import { nowVar } from "./clock";
+import { parseMarkup, shield } from "@/core/builder/spec/markup";
 import { builtinBlocks } from "./blocks/index";
 import { BOOKED, cancelBooking } from "./blocks/booking";
 import { INVITED_BY } from "./blocks/invite";
@@ -25,6 +27,7 @@ import type {
   OwnerNote,
   Outbox,
   Row,
+  StoredRow,
   Value,
   Vars,
 } from "./types";
@@ -33,6 +36,12 @@ export { INVOICES };
 
 /** Сколько строк показывает выбор из таблицы за раз: у клавиатуры Telegram есть предел. */
 const PICK_PAGE = 20;
+
+/** Задача «удалить сообщения»: вместо шага в ней номера сообщений. */
+const ERASE = "!erase:";
+
+/** По сколько строк таблицы читаем для карточек. */
+const CARDS_PAGE = 200;
 
 /** Какое меню стоит у клиента под полем ввода. */
 const MENU = "_menu";
@@ -79,6 +88,8 @@ export interface EngineOptions {
   onSendError?: (e: unknown) => unknown;
   /** Адрес приложений бота внутри чата: места в зале и другие страницы. */
   appBase?: string;
+  /** Часовой пояс владельца вида «+05:00»: дата и время в текстах и условиях. */
+  utcOffset?: string;
   /** @username бота без «@»: ссылка «позвать друга». */
   botUsername?: string;
 }
@@ -127,6 +138,12 @@ export function createEngine(opts: EngineOptions) {
   for (const step of Object.values(spec.steps))
     if (step.type === "message") step.buttons?.forEach((b) => b.go && buttonTargets.add(b.go));
 
+  /** Карточка в тексте: её первая строка, без оформления. */
+  const cardTitle = (text: LocalText): LocalText =>
+    Object.fromEntries(
+      Object.entries(text).map(([lang, v]) => [lang, parseMarkup(v).text.trim().split("\n")[0]!]),
+    );
+
   // Ответ кнопкой хранится кодом: его сравнивают развилки. Люди видят вариант словами.
   const options = new Map<string, Array<{ value: string; text: LocalText }>>();
   const option = (name: string, ...list: Array<{ value: string; text: LocalText }>) =>
@@ -134,12 +151,17 @@ export function createEngine(opts: EngineOptions) {
   for (const step of Object.values(spec.steps)) {
     const list = step.type === "poll" ? step.options : step.type === "ask" ? step.choices : null;
     if (list && "saveAs" in step) option(step.saveAs, ...list);
+    if (step.type === "cards")
+      option(
+        step.saveAs,
+        ...(step.items ?? []).map((c) => ({ value: c.value, text: cardTitle(c.text) })),
+      );
     if (step.type === "message")
       for (const b of step.buttons ?? [])
         if (b.set) option(b.set.as, { value: b.set.value, text: b.text });
   }
   function worded(vars: Vars, lang: Lang): Vars {
-    const out = { ...vars };
+    const out: Vars = { now: nowVar(now(), opts.utcOffset, lang), ...vars };
     for (const [name, list] of options) {
       const found = list.find((o) => o.value === vars[name]);
       if (found) out[name] = translate(found.text, lang);
@@ -238,6 +260,12 @@ export function createEngine(opts: EngineOptions) {
       free: [],
     };
     const t = (text: LocalText) => render(translate(text, conv.lang), worded(conv.vars, conv.lang));
+    /** Текст шага с оформлением. Ответы клиента подставляются как есть, без разметки. */
+    const rich = (text: LocalText) => {
+      const src = render(translate(text, conv.lang), worded(conv.vars, conv.lang), shield);
+      const { text: plain, marks } = parseMarkup(src);
+      return { text: plain, ...(marks.length ? { marks } : {}) };
+    };
     /** Значение для таблицы: одно и то же, на каком бы языке ни говорил клиент. */
     const stored = (tpl: string) => render(tpl, worded(conv.vars, spec.bot.defaultLanguage));
     let noted = 0;
@@ -352,18 +380,56 @@ export function createEngine(opts: EngineOptions) {
           const edit = editing(step);
           fx.messages.push({
             chatId: conv.chatId,
-            text: t(step.text),
+            ...rich(step.text),
             ...(buttons.length ? { buttons } : {}),
             ...(step.columns ? { columns: step.columns } : {}),
             ...(step.media ? { media: step.media } : {}),
-            ...(step.album ? { album: step.album } : {}),
+            ...(step.album
+              ? {
+                  album: step.album.map(({ caption, ...m }) => ({
+                    ...m,
+                    ...(caption ? rich(caption) : {}),
+                  })),
+                }
+              : {}),
             ...(edit ? { edit } : {}),
+            ...(step.typing && !edit ? { typing: step.typing } : {}),
+            ...(step.pin ? { pin: true } : {}),
+            ...(step.deleteAfter
+              ? { deleteAt: new Date(now().getTime() + step.deleteAfter * 60_000).toISOString() }
+              : {}),
           });
           if (step.next) return step.next;
           if (buttons.some((b) => b.data)) {
             conv.waiting = id;
             visit(id);
           }
+          return undefined;
+        }
+        case "place":
+          fx.messages.push({
+            chatId: conv.chatId,
+            text: "",
+            place: {
+              lat: step.lat,
+              lng: step.lng,
+              ...(step.title && step.address
+                ? { title: t(step.title), address: t(step.address) }
+                : {}),
+            },
+          });
+          return step.next;
+        case "contact":
+          fx.messages.push({
+            chatId: conv.chatId,
+            text: "",
+            contact: { phone: step.phone, name: step.name },
+          });
+          return step.next;
+        case "cards": {
+          if (await showCard(id, step, 0)) return undefined;
+          if (step.empty) return step.empty;
+          say(translate(SYSTEM.emptyList, conv.lang));
           return undefined;
         }
         case "ask": {
@@ -379,7 +445,7 @@ export function createEngine(opts: EngineOptions) {
                 : undefined;
           fx.messages.push({
             chatId: conv.chatId,
-            text: t(step.text),
+            ...rich(step.text),
             ...(buttons?.length ? { buttons } : {}),
             ...(request ? { request } : {}),
           });
@@ -423,7 +489,11 @@ export function createEngine(opts: EngineOptions) {
           return step.next;
         }
         case "handoff":
-          say(t(step.text), [backToBot()]);
+          fx.messages.push({
+            chatId: conv.chatId,
+            ...rich(step.text),
+            buttons: [backToBot()],
+          });
           conv.mode = "operator";
           tell(owner.handoff(who), "chat");
           return undefined;
@@ -447,7 +517,7 @@ export function createEngine(opts: EngineOptions) {
             fx.jobs.push({ op: "cancel", key });
           return step.next;
         case "end":
-          if (step.text) say(t(step.text));
+          if (step.text) fx.messages.push({ chatId: conv.chatId, ...rich(step.text) });
           return undefined;
       }
     }
@@ -466,7 +536,7 @@ export function createEngine(opts: EngineOptions) {
       }));
       if (found.length > PICK_PAGE)
         buttons.push({ text: t(SYSTEM.more), data: `m:${id}:${offset + PICK_PAGE}` });
-      say(t(step.text), buttons);
+      fx.messages.push({ chatId: conv.chatId, ...rich(step.text), buttons });
       conv.waiting = id;
       return true;
     }
@@ -653,6 +723,73 @@ export function createEngine(opts: EngineOptions) {
       say(t(SYSTEM.transferMissing), [transferButton(t, id)]);
     }
 
+    /** Карточка номер at: новым сообщением или на месте прошлой. false — показывать нечего. */
+    async function showCard(
+      id: string,
+      step: Extract<Step, { type: "cards" }>,
+      at: number,
+    ): Promise<boolean> {
+      let total: number;
+      let photo: string | undefined;
+      let body: ReturnType<typeof rich>;
+      let code: string;
+      if (step.items) {
+        total = step.items.length;
+        const card = step.items[at];
+        if (!card) return false;
+        photo = card.photo;
+        code = card.value;
+        body = rich(card.text);
+      } else {
+        const rows = await cardRows(step);
+        total = rows.length;
+        const found = rows[at];
+        if (!found) return false;
+        code = found.id;
+        const shown = step.photo ? found.row[step.photo] : null;
+        photo = typeof shown === "string" && /^(https?|upload):/.test(shown) ? shown : undefined;
+        // Текст карточки видит свою строку, но выбранной она станет только по кнопке.
+        const chosen = conv.vars[step.saveAs];
+        conv.vars[step.saveAs] = found.row;
+        body = rich(step.text ?? {});
+        if (chosen === undefined) delete conv.vars[step.saveAs];
+        else conv.vars[step.saveAs] = chosen;
+      }
+      const buttons: OutButton[] = [];
+      if (step.choose) buttons.push({ text: t(step.choose), data: `y:${id}:${code}` });
+      if (total > 1) {
+        const turn = (to: number) => `n:${id}:${(to + total) % total}`;
+        buttons.push(
+          { text: "‹", data: turn(at - 1), join: false },
+          { text: `${at + 1} / ${total}`, data: `n:${id}:${at}`, join: true },
+          { text: "›", data: turn(at + 1), join: true },
+        );
+      }
+      const from = event.kind === "callback" ? event.message : undefined;
+      const paging = event.kind === "callback" && event.data.startsWith(`n:${id}:`);
+      const edit = paging && from && from.media === !!photo ? { id: from.id } : undefined;
+      fx.messages.push({
+        chatId: conv.chatId,
+        ...body,
+        ...(buttons.length ? { buttons } : {}),
+        ...(photo ? { media: { kind: "photo", url: photo } } : {}),
+        ...(edit ? { edit } : {}),
+      });
+      if (step.choose) conv.waiting = id;
+      return true;
+    }
+
+    /** Строки таблицы для карточек, все страницы: молча терять товары нельзя. */
+    async function cardRows(step: Extract<Step, { type: "cards" }>) {
+      const out: StoredRow[] = [];
+      for (let offset = 0; step.from; offset += CARDS_PAGE) {
+        const page = await store.listRecords(step.from, { offset, limit: CARDS_PAGE });
+        out.push(...page);
+        if (page.length < CARDS_PAGE) break;
+      }
+      return out;
+    }
+
     /** Клиент снова с ботом: бот повторяет вопрос, на котором его прервали, или начинает сначала. */
     async function resume(): Promise<void> {
       conv.mode = "bot";
@@ -675,6 +812,21 @@ export function createEngine(opts: EngineOptions) {
         return advance(b.go);
       }
       if (kind === "k" && stepId) return reportTransfer(stepId);
+      if ((kind === "n" || kind === "y") && stepId && Object.hasOwn(spec.steps, stepId)) {
+        const step = spec.steps[stepId];
+        if (step?.type !== "cards" || !index) return;
+        if (kind === "n") return void (await showCard(stepId, step, Number(index)));
+        if (!step.choose || !step.next) return;
+        if (step.items) {
+          if (!step.items.some((c) => c.value === index)) return;
+          conv.vars[step.saveAs] = index;
+        } else {
+          const row = await store.getRecord(step.from ?? "", index);
+          if (!row) return;
+          conv.vars[step.saveAs] = row;
+        }
+        return advance(step.next);
+      }
       // Выбор строки или варианта принимается только у шага, который сейчас ждёт ответа.
       if (!stepId || stepId !== conv.waiting) return;
       const step = spec.steps[stepId];
@@ -785,7 +937,7 @@ export function createEngine(opts: EngineOptions) {
       const sign = menu ? JSON.stringify(menu) : null;
       // Клиент мог очистить переписку вместе с меню: по /start оно приходит снова.
       let stale = event.kind === "command" && event.command === "start";
-      const plain = (m: OutMessage) => !m.buttons?.length && !m.poll && !m.edit;
+      const plain = (m: OutMessage) => !m.buttons?.length && !m.poll && !m.edit && !m.deleteAt;
       for (const m of fx.messages) {
         if (m.request) {
           conv.vars._kb = true;
@@ -822,7 +974,7 @@ export function createEngine(opts: EngineOptions) {
       const live =
         ev.kind === "callback"
           ? ev.data === "home" ||
-            /^(g|s|back):/.test(ev.data) ||
+            /^(g|s|back|n|y):/.test(ev.data) ||
             ev.data.split(":")[1] === conv.waiting
           : (ev.kind === "poll" || ev.kind === "web_app") && conv.waiting !== null;
       if (live) conv.mode = "bot";
@@ -930,6 +1082,13 @@ export function createEngine(opts: EngineOptions) {
         // По номеру опроса ответ найдёт клиента и шаг.
         if (m.poll && r?.pollId)
           await store.claim(`poll:${r.pollId}`, `${m.chatId}|${m.poll.step}`);
+        if (m.deleteAt && r?.ids?.length)
+          await store.restoreJob({
+            key: `${m.chatId}:erase:${r.ids[0]}`,
+            chatId: m.chatId,
+            step: `${ERASE}${r.ids.join(",")}`,
+            at: m.deleteAt,
+          });
       } catch (e) {
         failed++;
         await opts.onSendError?.(e);
@@ -1068,6 +1227,16 @@ export function createEngine(opts: EngineOptions) {
     for (const job of due) {
       if (opts.until !== undefined && Date.now() >= opts.until) break;
       if (!(await store.takeJob(job.key, job.at))) continue;
+      if (job.step.startsWith(ERASE)) {
+        try {
+          const ids = job.step.slice(ERASE.length).split(",").map(Number);
+          await outbox.erase?.(job.chatId, ids);
+          done++;
+        } catch (e) {
+          await opts.onError?.(e, job);
+        }
+        continue;
+      }
       try {
         const r = await process({
           kind: "timer",

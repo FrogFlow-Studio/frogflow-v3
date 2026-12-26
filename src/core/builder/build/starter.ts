@@ -16,6 +16,31 @@ const t = (ru: string, kk: string, uz: string, en: string, ky: string): Five => 
 export const STARTER = {
   message: t("‹Ваш текст›", "‹Мәтініңіз›", "‹Matningiz›", "‹Your text›", "‹Текстиңиз›"),
   question: t("‹Ваш вопрос›", "‹Сұрағыңыз›", "‹Savolingiz›", "‹Your question›", "‹Сурооңуз›"),
+  cardA: t(
+    "**‹Название 1›**\n‹Описание›",
+    "**‹1-атау›**\n‹Сипаттама›",
+    "**‹1-nom›**\n‹Tavsif›",
+    "**‹Title 1›**\n‹Description›",
+    "**‹1-аталыш›**\n‹Сүрөттөмө›",
+  ),
+  cardB: t(
+    "**‹Название 2›**\n‹Описание›",
+    "**‹2-атау›**\n‹Сипаттама›",
+    "**‹2-nom›**\n‹Tavsif›",
+    "**‹Title 2›**\n‹Description›",
+    "**‹2-аталыш›**\n‹Сүрөттөмө›",
+  ),
+  choose: t("Выбрать", "Таңдау", "Tanlash", "Choose", "Тандоо"),
+  placeName: t(
+    "‹Название места›",
+    "‹Орын атауы›",
+    "‹Joy nomi›",
+    "‹Place name›",
+    "‹Жердин аталышы›",
+  ),
+  placeAddress: t("‹Адрес›", "‹Мекенжай›", "‹Manzil›", "‹Address›", "‹Дарек›"),
+  goPlace: t("Где мы", "Біз қайдамыз", "Biz qayerdamiz", "Where we are", "Биз кайдабыз"),
+  goContact: t("Позвонить", "Қоңырау шалу", "Qoʻngʻiroq qilish", "Call us", "Чалуу"),
   optionA: t("‹Вариант 1›", "‹1-нұсқа›", "‹1-variant›", "‹Option 1›", "‹1-вариант›"),
   optionB: t("‹Вариант 2›", "‹2-нұсқа›", "‹2-variant›", "‹Option 2›", "‹2-вариант›"),
   option: t(

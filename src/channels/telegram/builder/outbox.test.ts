@@ -214,3 +214,144 @@ describe("отправка своего бота: кнопки, правка н�
     expect(lost.calls).toHaveLength(1);
   });
 });
+
+describe("отправка своего бота: оформление, файлы, место", () => {
+  const box = (
+    f: ReturnType<typeof fakeApi>,
+    files?: Parameters<typeof builderOutbox>[0]["files"],
+    slept: number[] = [],
+  ) =>
+    builderOutbox({
+      api: f.api,
+      notify: async () => {},
+      replyHint: "",
+      forward: async () => {},
+      sleep: async (ms) => slept.push(ms),
+      ...(files ? { files } : {}),
+    });
+  const KEY = `upload:file/ab/${"1".repeat(24)}`;
+
+  it("пометки уходят entities, а в длинном тексте делятся по кускам", async () => {
+    const f = fakeApi();
+    const first = "а".repeat(4000);
+    await box(f).send({
+      chatId: "1",
+      text: `${first}\n${"б".repeat(200)}`,
+      marks: [{ type: "bold", offset: 3990, length: 21 }],
+    });
+    expect(f.calls.map((c) => c.payload)).toMatchObject([
+      { text: first, entities: [{ type: "bold", offset: 3990, length: 10 }] },
+      { entities: [{ type: "bold", offset: 0, length: 10 }] },
+    ]);
+  });
+
+  it("альбом: у каждого кадра своя подпись с оформлением", async () => {
+    const f = fakeApi();
+    await box(f).send({
+      chatId: "1",
+      text: "",
+      album: [
+        {
+          kind: "photo",
+          url: "https://x.kz/1.jpg",
+          text: "Раз",
+          marks: [{ type: "bold", offset: 0, length: 3 }],
+        },
+        { kind: "video", url: "https://x.kz/2.mp4" },
+      ],
+    });
+    expect(f.calls).toMatchObject([
+      {
+        method: "sendMediaGroup",
+        payload: {
+          media: [
+            { type: "photo", caption: "Раз", caption_entities: [{ type: "bold" }] },
+            { type: "video", media: "https://x.kz/2.mp4" },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("загруженный голос идёт файлом один раз, потом по номеру от Telegram", async () => {
+    const f = fakeApi();
+    f.api.upload = async (method, _f, file, o) => {
+      f.uploads.push({ method, fields: {}, type: file.name, size: 0, once: !!o?.once });
+      return { ok: true, result: { message_id: 5, voice: { file_id: "V1" } } };
+    };
+    let known: string | null = null;
+    const files = {
+      open: async () => (known ? { fileId: known } : { data: new Blob(["x"]), name: "привет.ogg" }),
+      sent: async (_u: string, _k: string, id: string) => void (known = id),
+    };
+    const msg = { chatId: "1", text: "", media: { kind: "voice" as const, url: `${KEY}.ogg` } };
+    expect(await box(f, files).send(msg)).toMatchObject({ ids: [5] });
+    await box(f, files).send(msg);
+    expect(f.uploads).toMatchObject([{ method: "sendVoice", type: "привет.ogg", once: true }]);
+    expect(f.calls).toMatchObject([{ method: "sendVoice", payload: { voice: "V1" } }]);
+  });
+
+  it("файл пропал: клиент всё равно получает текст с кнопками", async () => {
+    const f = fakeApi();
+    await box(f, { open: async () => ({ missing: true }), sent: async () => {} }).send({
+      chatId: "1",
+      text: "Прайс",
+      media: { kind: "document", url: `${KEY}.pdf` },
+      buttons: [{ text: "Дальше", data: "g:a" }],
+    });
+    expect(f.calls).toMatchObject([
+      {
+        method: "sendMessage",
+        payload: { text: "Прайс", reply_markup: { inline_keyboard: [[{}]] } },
+      },
+    ]);
+  });
+
+  it("место с адресом, просто точка, контакт", async () => {
+    const f = fakeApi();
+    const o = box(f);
+    await o.send({
+      chatId: "1",
+      text: "",
+      place: { lat: 1, lng: 2, title: "Кафе", address: "Абая" },
+    });
+    await o.send({ chatId: "1", text: "", place: { lat: 1, lng: 2 } });
+    await o.send({ chatId: "1", text: "", contact: { phone: "+7701", name: "Ая" } });
+    expect(f.calls).toMatchObject([
+      {
+        method: "sendVenue",
+        payload: { latitude: 1, longitude: 2, title: "Кафе", address: "Абая" },
+      },
+      { method: "sendLocation", payload: { latitude: 1, longitude: 2 } },
+      { method: "sendContact", payload: { phone_number: "+7701", first_name: "Ая" } },
+    ]);
+  });
+
+  it("«печатает…» до сообщения и не дольше 10 секунд за событие, закрепление после", async () => {
+    const f = fakeApi();
+    f.api.call = async (method, payload) => {
+      f.calls.push({ method, payload });
+      return { ok: true, result: { message_id: 9 } as never };
+    };
+    const slept: number[] = [];
+    const o = box(f, undefined, slept);
+    await o.send({ chatId: "1", text: "а", typing: 5, pin: true });
+    await o.send({ chatId: "1", text: "б", typing: 5 });
+    await o.send({ chatId: "1", text: "в", typing: 5 });
+    expect(slept).toEqual([5000, 5000]);
+    expect(f.calls.map((c) => c.method)).toEqual([
+      "sendChatAction",
+      "sendMessage",
+      "pinChatMessage",
+      "sendChatAction",
+      "sendMessage",
+      "sendMessage",
+    ]);
+    expect(f.calls[2]!.payload).toMatchObject({ message_id: 9, disable_notification: true });
+    await o.erase!("1", [9, 10]);
+    expect(f.calls.at(-1)).toEqual({
+      method: "deleteMessages",
+      payload: { chat_id: "1", message_ids: [9, 10] },
+    });
+  });
+});

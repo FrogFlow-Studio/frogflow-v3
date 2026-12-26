@@ -1,4 +1,5 @@
-import type { Lang } from "@/core/builder/spec";
+import type { Lang, Media } from "@/core/builder/spec";
+import type { Mark } from "@/core/builder/spec/markup";
 import type { OwnerTexts } from "./owner-texts";
 
 /** Файл от клиента: идентификатор канала, по нему файл можно переслать. */
@@ -107,8 +108,19 @@ export interface OutMessage {
   /** Сколько кнопок в ряд, по умолчанию одна. */
   columns?: number;
   /** url — адрес или идентификатор файла канала. */
-  media?: { kind: "photo" | "video" | "document"; url: string };
-  album?: Array<{ kind: "photo" | "video"; url: string }>;
+  media?: { kind: Media["kind"]; url: string; name?: string };
+  album?: Array<{ kind: "photo" | "video"; url: string; text?: string; marks?: Mark[] }>;
+  /** Оформление слов в text. */
+  marks?: Mark[];
+  /** Точка на карте; text при этом пуст. */
+  place?: { lat: number; lng: number; title?: string; address?: string };
+  /** Карточка контакта; text при этом пуст. */
+  contact?: { phone: string; name: string };
+  /** Секунд «печатает…» до отправки. */
+  typing?: number;
+  pin?: boolean;
+  /** Удалить в этот момент, ISO UTC. */
+  deleteAt?: string;
   /** Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url). */
   request?: { kind: "contact" | "location" | "web_app"; text: string; url?: string };
   /** Таблица моноширинным шрифтом после text; after — строка под ней. */
@@ -203,8 +215,10 @@ export interface BotStore {
 
 /** Куда отправлять сообщения. Реализация отвечает за тайм-ауты и не повторяет отправку вслепую. */
 export interface Outbox {
-  /** Для опроса возвращает его номер в канале: по нему придёт ответ. */
-  send(msg: OutMessage): Promise<{ pollId?: string } | void>;
+  /** Для опроса возвращает его номер в канале (по нему придёт ответ), для остального — номера сообщений. */
+  send(msg: OutMessage): Promise<{ pollId?: string; ids?: number[] } | void>;
+  /** Удалить отправленные сообщения. Уже удалённые и слишком старые — не ошибка. */
+  erase?(chatId: string, ids: number[]): Promise<void>;
   notifyOwner(note: OwnerNote): Promise<void>;
   /**
    * Одноразовая ссылка-приглашение в закрытый канал или группу (createChatInviteLink,

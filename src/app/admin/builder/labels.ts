@@ -1,3 +1,4 @@
+import { parseMarkup } from "@/core/builder/spec/markup";
 import type { AdminKey } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
 import { NEW_BUTTON } from "@/core/builder/build/palette";
@@ -114,7 +115,9 @@ export function stepKind(t: T, step: Step): string {
           ? "remind"
           : step.type === "unschedule"
             ? "unremind"
-            : step.type;
+            : step.type === "cards" && step.from
+              ? "cards_table"
+              : step.type;
   return kind ? t(`builder.kind.${kind}` as AdminKey) : step.type;
 }
 
@@ -139,11 +142,20 @@ export function slotLabel(t: T, spec: BotSpec, step: Step, slot: string, locale:
 export function stepTitle(t: T, spec: BotSpec, id: string, locale: Locale): string {
   const step = spec.steps[id];
   if (!step) return id;
-  const text = "text" in step ? pickText(step.text, locale, spec.bot.defaultLanguage) : "";
+  const main = spec.bot.defaultLanguage;
+  const own =
+    step.type === "cards"
+      ? (step.text ?? step.items?.[0]?.text)
+      : step.type === "place"
+        ? step.title
+        : "text" in step
+          ? step.text
+          : undefined;
+  const text = step.type === "contact" ? step.name : parseMarkup(pickText(own, locale, main)).text;
   // Вместо {service_1.name} владелец видит название ответа: [Услуги: Название].
   const vars = text.includes("{") ? new Map(varsBefore(spec, id).map((v) => [v.ref, v])) : null;
   const line = text
-    .replace(/\{([^{}]+)\}/g, (all, ref: string) => {
+    .replace(/\{([^{}|]+)(?:\|[^{}]*)?\}/g, (all, ref: string) => {
       const v = vars?.get(ref);
       return v ? `[${varTitle(t, spec, v, locale)}]` : all;
     })
@@ -168,6 +180,10 @@ const ISSUES = [
   "unknown_variable",
   "text_too_long",
   "poll_limits",
+  "place_name",
+  "cards_source",
+  "cards_choose",
+  "media_and_album",
   "transfer_details_required",
   "payments_required",
   "block_params",

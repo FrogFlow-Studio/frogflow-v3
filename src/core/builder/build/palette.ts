@@ -9,10 +9,23 @@ import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
  * запасной выход, шаг после оплаты, — поэтому бот остаётся рабочим сразу после добавления.
  */
 export const PALETTE = {
-  talk: ["message", "ask", "choice", "number", "phone", "date", "photo", "location", "poll"],
+  talk: [
+    "message",
+    "cards",
+    "place",
+    "contact",
+    "ask",
+    "choice",
+    "number",
+    "phone",
+    "date",
+    "photo",
+    "location",
+    "poll",
+  ],
   sell: ["booking", "bookings", "shop", "transfer", "stars", "seats", "ticket", "access"],
   grow: ["quiz", "invite", "remind"],
-  data: ["pick", "show", "save", "branch", "unremind"],
+  data: ["pick", "cards_table", "show", "save", "branch", "unremind"],
   owner: ["notify_owner", "handoff", "end"],
 } as const;
 export type PaletteGroup = keyof typeof PALETTE;
@@ -36,6 +49,10 @@ export interface Added {
 /** Подпись новой кнопки, которая ведёт в новый шаг. */
 const BUTTON: Record<StepKind, StarterKey> = {
   message: "goMore",
+  cards: "goList",
+  cards_table: "goList",
+  place: "goPlace",
+  contact: "goContact",
   ask: "goAsk",
   choice: "goAsk",
   number: "goAsk",
@@ -253,6 +270,48 @@ const ask = (input: Extract<Step, { type: "ask" }>["input"], text: StarterKey, n
 /** null — здесь такому шагу нечего делать (нет ответа для развилки, нет напоминания). */
 const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
   message: (b) => ({ id: b.step({ type: "message", text: b.text("message"), next: b.cont }) }),
+  cards: (b) => ({
+    id: b.step({
+      type: "cards",
+      items: [
+        { value: "card_1", text: b.text("cardA") },
+        { value: "card_2", text: b.text("cardB") },
+      ],
+      choose: b.text("choose"),
+      saveAs: b.saveAs("card"),
+      next: b.cont,
+    }),
+  }),
+  cards_table: (b) => {
+    const { table, label } = owned(b);
+    const saveAs = b.saveAs("item");
+    const price = Object.entries(b.spec.tables[table]!.fields).find(([, f]) => f.type === "money");
+    return {
+      id: b.step({
+        type: "cards",
+        from: table,
+        text: b.same(
+          [`**{${saveAs}.${label}}**`, ...(price ? [`{${saveAs}.${price[0]}}`] : [])].join("\n"),
+        ),
+        choose: b.text("choose"),
+        saveAs,
+        next: b.cont,
+      }),
+    };
+  },
+  place: (b) => ({
+    id: b.step({
+      type: "place",
+      lat: 43.238949,
+      lng: 76.889709,
+      title: b.text("placeName"),
+      address: b.text("placeAddress"),
+      next: b.cont,
+    }),
+  }),
+  contact: (b) => ({
+    id: b.step({ type: "contact", phone: "+7 700 000 00 00", name: "‹Имя›", next: b.cont }),
+  }),
   ask: ask("text", "question", "answer"),
   choice: ask("choice", "question", "choice"),
   number: ask("number", "question", "number"),

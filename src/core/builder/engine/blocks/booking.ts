@@ -1,5 +1,6 @@
 import type { Block, BlockContext, Conversation, Effects, Inbound, Row } from "../types";
 import { jobsAbout } from "../snapshot";
+import { render } from "../template";
 
 /**
  * Блок «booking.slots»: выбор дня и времени, бронь слота без двойной записи.
@@ -160,14 +161,7 @@ function duration(ctx: SlotContext, p: Params): number {
 }
 
 function resourceName(ctx: SlotContext, p: Params): string {
-  return p.resource.replace(
-    /\{([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?\}/g,
-    (_m, v: string, f?: string) => {
-      const val = ctx.conv.vars[v];
-      if (val && typeof val === "object") return String((f && (val as Row)[f]) ?? "");
-      return val === undefined || val === null ? "" : String(val);
-    },
-  );
+  return render(p.resource, ctx.conv.vars);
 }
 
 /** Ключи сетки, которые займёт бронь с началом start (минуты) и длительностью d. */

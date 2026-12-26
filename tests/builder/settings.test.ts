@@ -57,6 +57,13 @@ function other(s: Setting): SettingValue {
       return s.value.slice(0, 1);
     case "url":
       return "https://example.com/a.jpg";
+    case "media":
+      return { kind: "photo", url: "https://example.com/a.jpg" };
+    case "cards":
+    case "place":
+      return null;
+    case "plain":
+      return s.mode === "tel" ? "+7 701 111 22 33" : "Айгуль";
   }
 }
 
@@ -66,6 +73,8 @@ describe("настройки шага руками", () => {
     const r = add(base.spec, kind, base.last, base.lastSlot);
     for (const id of Object.keys(r.spec.steps))
       for (const s of stepSettings(r.spec, id)) {
+        // Карточки и точка на карте правятся своими действиями: tests/builder/media.test.ts.
+        if (s.kind === "cards" || s.kind === "place") continue;
         const next = setSetting(r.spec, id, s.key, other(s));
         expect(next, `${id}.${s.key}`).not.toBeNull();
         expect(hardIssues(next), `${id}.${s.key}`).toEqual([]);
@@ -84,7 +93,9 @@ describe("настройки шага руками", () => {
     expect(setSetting(b.spec, slot, "workDays", [])).toBeNull();
     expect(setSetting(b.spec, slot, "stepMinutes", 1)).toBeNull();
     expect(setSetting(b.spec, slot, "nope", 1)).toBeNull();
-    expect(setSetting(b.spec, "hello", "photo", "javascript:alert(1)")).toBeNull();
+    expect(
+      setSetting(b.spec, "hello", "media", { kind: "photo", url: "javascript:alert(1)" }),
+    ).toBeNull();
   });
 
   it("срок доступа: появляется шаг, который закроет канал, и уходит вместе со сроком", () => {

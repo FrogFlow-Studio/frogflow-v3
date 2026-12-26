@@ -90,13 +90,32 @@ export const Menu = z.object({
 });
 export type Menu = z.infer<typeof Menu>;
 
+/**
+ * Файл к сообщению: ссылка https или загруженный владельцем файл «upload:<где>/<ключ>».
+ * voice — голосовое, video_note — кружок, audio — песня или запись, animation — GIF.
+ */
+export const Media = z.object({
+  kind: z.enum(["photo", "video", "document", "voice", "video_note", "audio", "animation"]),
+  url: z.url({ protocol: /^(https?|upload)$/, hostname: /.*/ }),
+  /** Имя, под которым клиент увидит документ. */
+  name: z.string().min(1).max(100).optional(),
+});
+export type Media = z.infer<typeof Media>;
+
 const MessageStep = z.object({
   type: z.literal("message"),
   text: LocalText,
-  media: z.object({ kind: z.enum(["photo", "video", "document"]), url: z.url() }).optional(),
+  media: Media.optional(),
   /** Альбом: от 2 до 10 фото и видео одним сообщением. */
   album: z
-    .array(z.object({ kind: z.enum(["photo", "video"]), url: z.url() }))
+    .array(
+      z.object({
+        kind: z.enum(["photo", "video"]),
+        url: Media.shape.url,
+        /** Подпись под этим кадром. Без подписей текст сообщения встанет под весь альбом. */
+        caption: LocalText.optional(),
+      }),
+    )
     .min(2)
     .max(10)
     .optional(),
@@ -105,7 +124,59 @@ const MessageStep = z.object({
   columns: z.number().int().min(1).max(4).optional(),
   /** Пришли по кнопке: открыть на месте нажатого сообщения, а не слать новое. */
   replace: z.boolean().optional(),
+  /** Сколько секунд показывать «печатает…» перед сообщением. */
+  typing: z.number().int().min(1).max(5).optional(),
+  /** Закрепить сообщение вверху переписки. */
+  pin: z.boolean().optional(),
+  /** Удалить через столько минут. Telegram удаляет сообщения не старше 48 часов. */
+  deleteAfter: z.number().int().min(1).max(2820).optional(),
   next: Id.optional(),
+});
+
+/** Точка на карте отдельным сообщением; с title и address это место с названием. */
+const PlaceStep = z.object({
+  type: z.literal("place"),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  title: LocalText.optional(),
+  address: LocalText.optional(),
+  next: Id.optional(),
+});
+
+/** Карточка контакта: клиент сохраняет номер в телефон одним нажатием. */
+const ContactStep = z.object({
+  type: z.literal("contact"),
+  phone: z.string().regex(/^\+?[0-9][0-9 ()-]{5,24}$/),
+  name: z.string().min(1).max(64),
+  next: Id.optional(),
+});
+
+/**
+ * Карточки с листанием: одно сообщение, кнопки «‹ 2 из 5 ›» меняют его на месте. Карточки свои
+ * (items) или строки таблицы (from): тогда text видит строку под именем saveAs, а photo — столбец.
+ */
+const CardsStep = z.object({
+  type: z.literal("cards"),
+  /** Текст карточки для строки таблицы, например «{service.name}: {service.price} ₸». */
+  text: LocalText.optional(),
+  from: Id.optional(),
+  photo: Id.optional(),
+  items: z
+    .array(
+      z.object({
+        value: z.string().regex(/^[a-z0-9_]{1,16}$/),
+        text: LocalText,
+        photo: Media.shape.url.optional(),
+      }),
+    )
+    .min(1)
+    .max(30)
+    .optional(),
+  /** Кнопка под карточкой; нажатие запоминает карточку в saveAs и ведёт в next. */
+  choose: LocalText.optional(),
+  saveAs: Id,
+  next: Id.optional(),
+  empty: Id.optional(),
 });
 
 const AskStep = z.object({
@@ -215,6 +286,9 @@ const EndStep = z.object({
 
 export const Step = z.discriminatedUnion("type", [
   MessageStep,
+  PlaceStep,
+  ContactStep,
+  CardsStep,
   AskStep,
   PollStep,
   PickStep,
