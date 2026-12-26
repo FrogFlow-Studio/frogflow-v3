@@ -5,7 +5,7 @@ import type { OwnerTexts } from "./owner-texts";
 /** Файл от клиента: идентификатор канала, по нему файл можно переслать. */
 export interface InFile {
   id: string;
-  kind: "photo" | "document";
+  kind: "photo" | "document" | "voice" | "audio" | "video" | "video_note";
   /** Файл пришёл в составе альбома. */
   grouped?: boolean;
 }
@@ -121,8 +121,16 @@ export interface OutMessage {
   pin?: boolean;
   /** Удалить в этот момент, ISO UTC. */
   deleteAt?: string;
-  /** Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url). */
-  request?: { kind: "contact" | "location" | "web_app"; text: string; url?: string };
+  /**
+   * Кнопка под полем ввода: попросить номер или место, открыть приложение внутри чата (url).
+   * more — обычные кнопки рядом: «Назад», «Пропустить», они приходят текстом.
+   */
+  request?: {
+    kind: "contact" | "location" | "web_app";
+    text: string;
+    url?: string;
+    more?: string[];
+  };
   /** Таблица моноширинным шрифтом после text; after — строка под ней. */
   mono?: string;
   after?: string;
@@ -141,6 +149,8 @@ export interface OwnerNote {
   text: string;
   buttons?: OutButton[];
   media?: { kind: "photo" | "document"; url: string };
+  /** Несколько фото клиента. */
+  photos?: string[];
   /** О чём записка: money и trouble приходят сразу, chat ждёт конца тихих часов продавца. */
   about?: "money" | "chat" | "trouble";
   /** Чат клиента, о котором записка: ответ продавца на неё уходит туда. */

@@ -16,6 +16,9 @@ export type IssueCode =
   | "button_values"
   | "menu_duplicate"
   | "choices_required"
+  | "check_range"
+  | "review_empty"
+  | "form_empty"
   | "unknown_variable"
   | "poll_limits"
   | "media_and_album"
@@ -60,6 +63,8 @@ function ways(step: Step): string[] {
         ...(step.buttons ?? []).flatMap((b) => (b.go ? [b.go] : [])),
       ];
     case "ask":
+    case "review":
+    case "form":
     case "poll":
     case "save":
     case "notify_owner":
@@ -121,7 +126,12 @@ function texts(step: Step): Array<[string, LocalText]> {
     step.items?.forEach((c, i) => out.push([`items.${i}.text`, c.text]));
     if (step.choose) out.push(["choose", step.choose]);
   }
-  if (step.type === "ask") step.choices?.forEach((c, i) => out.push([`choices.${i}.text`, c.text]));
+  if (step.type === "ask") {
+    step.choices?.forEach((c, i) => out.push([`choices.${i}.text`, c.text]));
+    if (step.error) out.push(["error", step.error]);
+  }
+  if (step.type === "review" && step.ok) out.push(["ok", step.ok]);
+  if (step.type === "form" && step.button) out.push(["button", step.button]);
   if (step.type === "poll") {
     step.options.forEach((o, i) => out.push([`options.${i}.text`, o.text]));
     if (step.explanation) out.push(["explanation", step.explanation]);
@@ -292,7 +302,7 @@ export function validateSpec(input: unknown): ValidationResult {
           add("unknown_variable", `${at}.expr`, `Переменная {${m[1]}} нигде не задаётся`);
     }
 
-    if (step.type === "ask" && step.input === "choice" && !step.choices?.length)
+    if (step.type === "ask" && /^(choice|many)$/.test(step.input) && !step.choices?.length)
       add("choices_required", at, "Для выбора нужны варианты ответа");
 
     if (step.type === "place" && !step.title !== !step.address)

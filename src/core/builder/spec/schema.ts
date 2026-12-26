@@ -192,6 +192,27 @@ const CardsStep = z.object({
   empty: Id.optional(),
 });
 
+/** Чего ждёт вопрос. many — несколько вариантов галочками, photos — несколько фото. */
+export const ASK_INPUTS = [
+  "text",
+  "number",
+  "phone",
+  "email",
+  "iin",
+  "date",
+  "time",
+  "period",
+  "choice",
+  "many",
+  "rating",
+  "location",
+  "photo",
+  "photos",
+  "file",
+  "voice",
+  "video",
+] as const;
+
 const AskStep = z.object({
   type: z.literal("ask"),
   text: LocalText,
@@ -199,11 +220,55 @@ const AskStep = z.object({
    * phone показывает кнопку «Поделиться номером» (написать номер тоже можно),
    * location — кнопку «Отправить место», photo ждёт фото.
    */
-  input: z.enum(["text", "number", "phone", "date", "choice", "location", "photo"]),
+  input: z.enum(ASK_INPUTS),
   /** Для phone: принимать только собственный номер клиента, подтверждённый Telegram. */
   own: z.boolean().optional(),
   choices: z.array(z.object({ value: z.string(), text: LocalText })).optional(),
+  /**
+   * Границы ответа. min и max: у текста знаки, у числа само число, у даты дни от сегодня
+   * (0 — не раньше сегодня), у времени часы, у галочек и фото сколько штук.
+   * like — образец: 0 цифра, A буква, * любой знак, остальное как написано («KZ 000 AAA»).
+   */
+  check: z
+    .object({
+      min: z.number().optional(),
+      max: z.number().optional(),
+      like: z.string().min(1).max(40).optional(),
+    })
+    .optional(),
+  /** Что бот скажет, когда ответ не подошёл; без него скажет сам. */
+  error: LocalText.optional(),
+  /** Для date: календарь кнопками. Написать дату словами тоже можно. */
+  calendar: z.boolean().optional(),
+  /** Для rating: до скольких баллов, по умолчанию 5. */
+  scale: z.union([z.literal(5), z.literal(10)]).optional(),
+  /** Кнопка «Назад» к прошлому вопросу. */
+  back: z.boolean().optional(),
+  /** Кнопка «Пропустить». */
+  skip: z.boolean().optional(),
+  /** Клиент уже отвечал: не спрашивать снова. Ответ переживает и новый /start. */
+  known: z.boolean().optional(),
   saveAs: Id,
+  nudge: Nudge.optional(),
+  next: Id,
+});
+
+/** Итог анкеты: вопросы с ответами, «Всё верно» и «Изменить» любой из них. */
+const ReviewStep = z.object({
+  type: z.literal("review"),
+  text: LocalText,
+  /** Подпись кнопки согласия, по умолчанию «Всё верно». */
+  ok: LocalText.optional(),
+  nudge: Nudge.optional(),
+  next: Id,
+});
+
+/** Вопросы, которые идут следом, одной страницей внутри Telegram. Можно ответить и в чате. */
+const FormStep = z.object({
+  type: z.literal("form"),
+  text: LocalText,
+  /** Подпись кнопки, которая открывает страницу. */
+  button: LocalText.optional(),
   nudge: Nudge.optional(),
   next: Id,
 });
@@ -369,6 +434,8 @@ export const Step = z.discriminatedUnion("type", [
   ContactStep,
   CardsStep,
   AskStep,
+  ReviewStep,
+  FormStep,
   PollStep,
   PickStep,
   BranchStep,

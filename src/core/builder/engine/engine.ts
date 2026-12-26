@@ -4,8 +4,22 @@ import { SYSTEM } from "./i18n";
 import { money } from "./money";
 import { OWNER } from "./owner-texts";
 import { parseDate, parseNumber, parsePhone } from "./input";
+import {
+  acceptsFile,
+  checkMany,
+  checkPage,
+  checkPeriod,
+  checkText,
+  countLimits,
+  formSteps,
+  humanDate,
+  humanPeriod,
+  type AskStep,
+  type Checked,
+} from "@/core/builder/spec/answers";
+import { calendar, firstMonth, issueText, ratingButtons, timeButtons } from "./questions";
 import { render } from "./template";
-import { clockAfter, localDay, nextRepeat, nowVar } from "./clock";
+import { clockAfter, localDay, nextRepeat, nowVar, offsetMinutes } from "./clock";
 import { findWord } from "./words";
 import { FRIEND_LINK, stepTargets } from "@/core/builder/spec";
 import { runFormula } from "@/core/builder/spec/formula";
@@ -85,6 +99,17 @@ const KEEP_ON_START = [
   "calc",
 ];
 
+/**
+ * Анкета, которую клиент сейчас проходит: вопросы по порядку («шаг@кусок.кусок» — из каких общих
+ * кусков он задан), что отмечено в текущем вопросе, что исправляют из итога и что уже пришло
+ * со страницы.
+ */
+const ASKS = "_asks";
+const PICK = "_pick";
+const FIX = "_fix";
+const GIVEN = "_given";
+const ASKS_MAX = 60;
+
 /** Сколько шагов подряд можно пройти за одно событие: защита от зацикливания. */
 export const MAX_STEPS_PER_EVENT = 50;
 
@@ -124,23 +149,11 @@ export type HandleResult =
 
 export class EngineError extends Error {}
 
-type Parsed = { ok: true; value: Value } | { ok: false; error: LocalText };
+/** Фраза движка на любом языке бота: клиент мог сменить язык после того, как кнопка появилась. */
+const saysLabel = (text: string, label: LocalText) =>
+  Object.values(label).some((x) => x === text.trim());
 
-function parseAnswer(input: Extract<Step, { type: "ask" }>["input"], text: string): Parsed {
-  const fail = (error: LocalText): Parsed => ({ ok: false, error });
-  if (input === "text")
-    return text.trim() ? { ok: true, value: text.trim() } : fail(SYSTEM.pressButton);
-  if (input === "choice") return fail(SYSTEM.pressButton);
-  if (input === "location") return fail(SYSTEM.needLocation);
-  if (input === "photo") return fail(SYSTEM.needPhoto);
-  const value =
-    input === "number" ? parseNumber(text) : input === "phone" ? parsePhone(text) : parseDate(text);
-  if (value === null)
-    return fail(
-      input === "number" ? SYSTEM.badNumber : input === "phone" ? SYSTEM.badPhone : SYSTEM.badDate,
-    );
-  return { ok: true, value };
-}
+const isRow = (v: Value | Row | undefined): v is Row => typeof v === "object" && v !== null;
 
 export function createEngine(opts: EngineOptions) {
   const { spec, store, outbox } = opts;
@@ -162,11 +175,21 @@ export function createEngine(opts: EngineOptions) {
 
   // Ответ кнопкой хранится кодом: его сравнивают развилки. Люди видят вариант словами.
   const options = new Map<string, Array<{ value: string; text: LocalText }>>();
+  /** Ответы с датами: в базе 2026-12-31, клиенту 31.12.2026. */
+  const dates = new Set<string>();
+  const periods = new Set<string>();
+  /** Известное не спрашиваем и после нового /start. */
+  const known = new Set<string>();
   const option = (name: string, ...list: Array<{ value: string; text: LocalText }>) =>
     options.set(name, [...(options.get(name) ?? []), ...list]);
   for (const step of Object.values(spec.steps)) {
     const list = step.type === "poll" ? step.options : step.type === "ask" ? step.choices : null;
     if (list && "saveAs" in step) option(step.saveAs, ...list);
+    if (step.type === "ask") {
+      if (step.input === "date") dates.add(step.saveAs);
+      if (step.input === "period") periods.add(step.saveAs);
+      if (step.known) known.add(step.saveAs);
+    }
     if (step.type === "cards")
       option(
         step.saveAs,
@@ -176,7 +199,8 @@ export function createEngine(opts: EngineOptions) {
       for (const b of step.buttons ?? [])
         if (b.set) option(b.set.as, { value: b.set.value, text: b.text });
   }
-  function worded(vars: Vars, lang: Lang): Vars {
+  /** human — для людей: даты словами, а не так, как они лежат в таблице. */
+  function worded(vars: Vars, lang: Lang, human = false): Vars {
     const out: Vars = { now: nowVar(now(), opts.utcOffset, lang), ...vars };
     // Счётчик, который ещё не трогали, это ноль, а не пустое место в тексте.
     if (spec.counters)
@@ -185,8 +209,28 @@ export function createEngine(opts: EngineOptions) {
         ...rowOf(vars, "calc"),
       };
     for (const [name, list] of options) {
-      const found = list.find((o) => o.value === vars[name]);
+      const said = vars[name];
+      if (isRow(said)) {
+        const picked = list.filter((o) => said[o.value] === true);
+        if (picked.length) out[name] = picked.map((o) => translate(o.text, lang)).join(", ");
+        continue;
+      }
+      const found = list.find((o) => o.value === said);
       if (found) out[name] = translate(found.text, lang);
+    }
+    for (const name of periods) {
+      const p = vars[name];
+      if (!isRow(p) || typeof p.from !== "string" || typeof p.to !== "string") continue;
+      const { from, to } = p;
+      out[name] = {
+        ...p,
+        ...(human ? { from: humanDate(from), to: humanDate(to) } : {}),
+        _text: humanPeriod({ from, to }),
+      };
+    }
+    for (const name of human ? dates : []) {
+      const d = vars[name];
+      if (typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d)) out[name] = humanDate(d);
     }
     return out;
   }
@@ -322,10 +366,11 @@ export function createEngine(opts: EngineOptions) {
       kicks: [],
       free: [],
     };
-    const t = (text: LocalText) => render(translate(text, conv.lang), worded(conv.vars, conv.lang));
+    const t = (text: LocalText) =>
+      render(translate(text, conv.lang), worded(conv.vars, conv.lang, true));
     /** Текст шага с оформлением. Ответы клиента подставляются как есть, без разметки. */
     const rich = (text: LocalText) => {
-      const src = render(translate(text, conv.lang), worded(conv.vars, conv.lang), shield);
+      const src = render(translate(text, conv.lang), worded(conv.vars, conv.lang, true), shield);
       const { text: plain, marks } = parseMarkup(src);
       return { text: plain, ...(marks.length ? { marks } : {}) };
     };
@@ -467,6 +512,438 @@ export function createEngine(opts: EngineOptions) {
       return from.media && !step.media ? undefined : { id: from.id };
     }
 
+    const today = new Date(now().getTime() + offsetMinutes(opts.utcOffset) * 60_000)
+      .toISOString()
+      .slice(0, 10);
+    const pressedAt = event.kind === "callback" ? event.message : undefined;
+
+    type Asked = { id: string; ret: string[] };
+    const asks = (): Asked[] =>
+      (typeof conv.vars[ASKS] === "string" ? conv.vars[ASKS].split(",") : []).flatMap((x) => {
+        const [id = "", ret] = x.split("@");
+        return spec.steps[id]?.type === "ask" ? [{ id, ret: ret ? ret.split(".") : [] }] : [];
+      });
+    function setAsks(list: Asked[]): void {
+      if (list.length)
+        conv.vars[ASKS] = list
+          .slice(-ASKS_MAX)
+          .map((a) => (a.ret.length ? `${a.id}@${a.ret.join(".")}` : a.id))
+          .join(",");
+      else delete conv.vars[ASKS];
+    }
+    /** Клиент начал другое: прошлая анкета, её итог и отметки больше ни при чём. */
+    function leaveForm(): void {
+      for (const k of [ASKS, PICK, FIX, GIVEN]) delete conv.vars[k];
+    }
+    const fixing = (): { to: string; done: string[] } | null => {
+      const f = conv.vars[FIX];
+      return isRow(f) && typeof f.to === "string" && spec.steps[f.to]?.type === "review"
+        ? {
+            to: f.to,
+            done: String(f.done ?? "")
+              .split(",")
+              .filter(Boolean),
+          }
+        : null;
+    };
+    const askOf = (id: string): AskStep | null => {
+      const step = Object.hasOwn(spec.steps, id) ? spec.steps[id] : undefined;
+      return step?.type === "ask" ? step : null;
+    };
+
+    /** Вопрос задан или уже отвечен: встаёт в конец пути. Дошли до него снова — хвост забыт. */
+    function record(id: string): void {
+      const list = asks();
+      const seen = list.findIndex((a) => a.id === id);
+      setAsks([...(seen < 0 ? list : list.slice(0, seen)), { id, ret: returns() }]);
+    }
+
+    /** Задать вопрос, даже если ответ известен: его исправляют или вернулись к нему. */
+    let force: string | null = null;
+    function askAt(a: Asked): Promise<void> {
+      force = a.id;
+      setReturns(a.ret);
+      return advance(a.id);
+    }
+
+    const answered = (v: Value | Row | undefined) => v !== undefined && v !== null && v !== "";
+
+    async function accept(id: string, step: AskStep, value: Value | Row): Promise<void> {
+      conv.vars[step.saveAs] = value;
+      delete conv.vars[PICK];
+      const fix = fixing();
+      if (!fix) return advance(step.next);
+      const done = fix.done.includes(id) ? fix.done : [...fix.done, id];
+      conv.vars[FIX] = { to: fix.to, done: done.join(",") };
+      return catchUp(fix.to, new Set(done));
+    }
+
+    /**
+     * Ответ исправлен из итога. Идём от первого вопроса молча: отвеченное не спрашиваем, новое
+     * (исправление увело в другую ветку) спросим, а из итога пропадёт то, чего на пути больше нет.
+     */
+    async function catchUp(to: string, done: Set<string>): Promise<void> {
+      const old = asks();
+      const path: Asked[] = [];
+      const inside = [...(old[0]?.ret ?? [])];
+      let id: string | undefined = old[0]?.id;
+      for (let n = 0; id !== undefined && n < MAX_STEPS_PER_EVENT; n++) {
+        const step: Step | undefined = spec.steps[id];
+        if (!step) break;
+        if (step.type === "review") {
+          setAsks(path);
+          setReturns(inside);
+          return advance(id);
+        }
+        if (step.type === "ask") {
+          if (!done.has(id) && !(step.known && answered(conv.vars[step.saveAs]))) {
+            setAsks(path);
+            setReturns(inside);
+            return advance(id);
+          }
+          if (path.some((a) => a.id === id)) break;
+          path.push({ id, ret: [...inside] });
+          id = step.next;
+          continue;
+        }
+        id = await passBy(id, step, inside);
+      }
+      // Пути по ответам не нашлось: показываем итог с тем, что есть.
+      setAsks(old);
+      return advance(to);
+    }
+
+    /** Куда ведёт уже пройденный шаг. Ничего не отправляет и второй раз не записывает. */
+    async function passBy(id: string, step: Step, inside: string[]): Promise<string | undefined> {
+      switch (step.type) {
+        case "branch":
+        case "choose":
+        case "tag":
+          return runStep(id, step);
+        case "calc":
+          // Сумму по новым ответам пересчитываем, а счётчик «плюс один» второй раз не растёт.
+          return step.expr.includes(`calc.${step.set}`) ? step.next : runStep(id, step);
+        case "call":
+          inside.push(id);
+          return step.run;
+        case "end": {
+          const call = spec.steps[inside.pop() ?? ""];
+          return call?.type === "call" ? call.next : undefined;
+        }
+        case "message": {
+          if (step.next) return step.next;
+          return step.buttons?.find((b) => b.set && conv.vars[b.set.as] === b.set.value)?.go;
+        }
+        case "cards":
+        case "pick":
+        case "poll":
+          return answered(conv.vars[step.saveAs]) ? step.next : undefined;
+        case "random":
+          return undefined;
+        default:
+          return "next" in step ? step.next : undefined;
+      }
+    }
+
+    /** «Назад» под вопросом. */
+    async function askBack(id: string): Promise<void> {
+      delete conv.vars[PICK];
+      const list = asks();
+      const at = list.findIndex((a) => a.id === id);
+      const fix = fixing();
+      if (fix?.done.includes(id)) return advance(fix.to);
+      const prev = at < 0 ? list.at(-1) : list[at - 1];
+      if (prev) return askAt(prev);
+      if (fix) return advance(fix.to);
+      leaveForm();
+      return goBack(id);
+    }
+
+    /** Отмеченное в вопросе, который ещё не закончен. */
+    const picked = (id: string): Row => {
+      const p = conv.vars[PICK];
+      return isRow(p) && p._step === id ? p : { _step: id };
+    };
+
+    const phrase = (text: LocalText) => translate(text, conv.lang);
+    const canBack = (id: string, step: AskStep) =>
+      !!step.back && (asks()[0]?.id !== id || trail().length > 0 || !!fixing());
+    /** «Назад» и «Пропустить» под вопросом. */
+    function extras(id: string, step: AskStep): OutButton[] {
+      const list: OutButton[] = [
+        ...(canBack(id, step) ? [{ text: phrase(SYSTEM.back), data: `c:${id}:back` }] : []),
+        ...(step.skip ? [{ text: phrase(SYSTEM.skip), data: `c:${id}:skip` }] : []),
+      ];
+      return list.map((b, i) => ({ ...b, join: i > 0 }));
+    }
+
+    /** Кнопки вопроса. month — какой месяц открыт в календаре. */
+    function askButtons(id: string, step: AskStep, month?: string): OutButton[] {
+      const data = (x: string) => `c:${id}:${x}`;
+      const own = (): OutButton[] => {
+        switch (step.input) {
+          case "choice":
+            return (step.choices ?? []).map((c, i) => ({ text: t(c.text), data: data(String(i)) }));
+          case "many": {
+            const on = picked(id);
+            return [
+              ...(step.choices ?? []).map((c, i) => ({
+                text: `${on[c.value] ? "✅ " : ""}${t(c.text)}`,
+                data: data(String(i)),
+              })),
+              { text: phrase(SYSTEM.done), data: data("ok"), style: "primary" as const },
+            ];
+          }
+          case "rating":
+            return ratingButtons(step, data);
+          case "time":
+            return timeButtons(step, data);
+          case "date":
+          case "period": {
+            if (step.input === "date" && !step.calendar) return [];
+            const from = picked(id).from;
+            return calendar(step, {
+              month:
+                month ?? (typeof from === "string" ? from.slice(0, 7) : firstMonth(step, today)),
+              today,
+              lang: conv.lang,
+              data,
+              ...(typeof from === "string" ? { from } : {}),
+            });
+          }
+          default:
+            return [];
+        }
+      };
+      const main = own();
+      const more = extras(id, step);
+      // Свои ряды только там, где они нужны: обычный выбор остаётся по одной кнопке.
+      return main.some((b) => b.join !== undefined) || more.length > 1
+        ? [...main.map((b) => ({ ...b, join: b.join ?? false })), ...more]
+        : [...main, ...more.map(({ join: _, ...b }) => b)];
+    }
+
+    /** Кнопка под полем ввода у вопросов о номере и месте. */
+    function requestOf(id: string, step: AskStep): OutMessage["request"] {
+      if (step.input !== "phone" && step.input !== "location") return undefined;
+      const more = extras(id, step).map((b) => b.text);
+      return {
+        ...(step.input === "phone"
+          ? { kind: "contact", text: phrase(SYSTEM.sharePhone) }
+          : { kind: "location", text: phrase(SYSTEM.shareLocation) }),
+        ...(more.length ? { more } : {}),
+      };
+    }
+
+    function showAsk(
+      id: string,
+      step: AskStep,
+      how: { month?: string; edit?: boolean } = {},
+    ): void {
+      const request = requestOf(id, step);
+      const buttons = request ? [] : askButtons(id, step, how.month);
+      const body = rich(step.text);
+      const from = step.input === "period" ? picked(id).from : undefined;
+      fx.messages.push({
+        chatId: conv.chatId,
+        ...body,
+        ...(typeof from === "string"
+          ? { text: `${body.text}\n\n${humanDate(from)} – …\n${phrase(SYSTEM.lastDay)}` }
+          : {}),
+        ...(buttons.length ? { buttons } : {}),
+        ...(request ? { request } : {}),
+        ...(how.edit && pressedAt ? { edit: { id: pressedAt.id } } : {}),
+      });
+    }
+
+    /** Ответ не подошёл: словами владельца, а без них своими. */
+    function refuse(id: string, step: AskStep, why: Extract<Checked<unknown>, { ok: false }>) {
+      const request = requestOf(id, step);
+      const own = step.input === "phone" && step.own ? phrase(SYSTEM.ownPhoneOnly) : null;
+      fx.messages.push({
+        chatId: conv.chatId,
+        text: step.error ? t(step.error) : (own ?? issueText(why.issue, conv.lang, why.n)),
+        ...(request ? { request } : {}),
+      });
+    }
+
+    /** Нажата кнопка под вопросом, который ждёт ответа. */
+    async function onAskButton(id: string, step: AskStep, code: string): Promise<void> {
+      if (code === "back") return step.back ? askBack(id) : undefined;
+      if (code === "skip") return step.skip ? accept(id, step, null) : undefined;
+      const month = /^m(\d{4}-\d\d)$/.exec(code)?.[1];
+      const day = /^d(\d{4}-\d\d-\d\d)$/.exec(code)?.[1];
+      const time = /^t(\d\d)(\d\d)$/.exec(code);
+      const n = /^\d{1,3}$/.test(code) ? Number(code) : null;
+      if (month && (step.input === "date" || step.input === "period"))
+        return showAsk(id, step, { month, edit: true });
+      if (day && step.input === "period") {
+        const from = picked(id).from;
+        if (typeof from !== "string") {
+          const r = checkPeriod(step, day, day, today);
+          if (!r.ok) return refuse(id, step, r);
+          conv.vars[PICK] = { _step: id, from: day };
+          return showAsk(id, step, { month: day.slice(0, 7), edit: true });
+        }
+        const r = checkPeriod(step, from <= day ? from : day, from <= day ? day : from, today);
+        return r.ok ? accept(id, step, r.value) : refuse(id, step, r);
+      }
+      if (step.input === "photos" && code === "ok") {
+        const { _step, ...got } = picked(id);
+        const { min } = countLimits(step);
+        return Number(got.count ?? 0) < min
+          ? refuse(id, step, { ok: false, issue: "tooFew", n: min })
+          : accept(id, step, got);
+      }
+      if (step.input === "many") {
+        const on = picked(id);
+        if (code === "ok") {
+          const r = checkMany(step, Object.keys(on));
+          return r.ok ? accept(id, step, r.value) : refuse(id, step, r);
+        }
+        const choice = n === null ? undefined : step.choices?.[n];
+        if (!choice) return;
+        const next = { ...on };
+        if (next[choice.value]) delete next[choice.value];
+        else {
+          const { max } = countLimits(step);
+          if (Object.keys(on).length - 1 >= max)
+            return refuse(id, step, { ok: false, issue: "tooMany", n: max });
+          next[choice.value] = true;
+        }
+        conv.vars[PICK] = next;
+        return showAsk(id, step, { edit: true });
+      }
+      if (step.input === "choice") {
+        const choice = n === null ? undefined : step.choices?.[n];
+        return choice ? accept(id, step, choice.value) : undefined;
+      }
+      const said =
+        step.input === "date" && day
+          ? day
+          : step.input === "time" && time
+            ? `${time[1]}:${time[2]}`
+            : step.input === "rating" && n !== null
+              ? String(n)
+              : null;
+      if (said === null) return;
+      const r = checkText(step, said, today);
+      return r.ok ? accept(id, step, r.value) : refuse(id, step, r);
+    }
+
+    /** Как ответ выглядит в итоге анкеты. */
+    function answerText(step: AskStep, vars: Vars): string {
+      const v = vars[step.saveAs];
+      if (!answered(v)) return "—";
+      if (!isRow(v)) return String(v);
+      if (typeof v._text === "string") return v._text;
+      if (step.input === "photos")
+        return phrase(SYSTEM.photosCount).replace("{n}", String(v.count));
+      return typeof v.map === "string" ? v.map : "📎";
+    }
+    const question = (step: AskStep): string => {
+      const line = rich(step.text).text.trim().split("\n")[0]!;
+      return line.length > 60 ? `${line.slice(0, 59)}…` : line;
+    };
+
+    function showReview(id: string, step: Extract<Step, { type: "review" }>, edit = false): void {
+      const list = asks().flatMap((a) => askOf(a.id) ?? []);
+      const vars = worded(conv.vars, conv.lang, true);
+      // Всё должно войти в одно сообщение: длинные ответы укорачиваем тем сильнее, чем их больше.
+      const room = Math.max(30, Math.floor(3000 / Math.max(1, list.length)) - 65);
+      const { text, marks = [] } = rich(step.text);
+      let out = text;
+      const bold: NonNullable<OutMessage["marks"]> = [];
+      for (const q of list) {
+        const said = answerText(q, vars);
+        const title = question(q);
+        out += "\n\n";
+        bold.push({ type: "bold", offset: out.length, length: title.length });
+        out += `${title}\n${said.length > room ? `${said.slice(0, room - 1)}…` : said}`;
+      }
+      fx.messages.push({
+        chatId: conv.chatId,
+        text: out,
+        marks: [...marks, ...bold],
+        buttons: [
+          {
+            text: step.ok ? t(step.ok) : phrase(SYSTEM.allRight),
+            data: `r:${id}:ok`,
+            style: "success",
+          },
+          ...(list.length ? [{ text: phrase(SYSTEM.change), data: `r:${id}:edit` }] : []),
+        ],
+        ...(edit && pressedAt ? { edit: { id: pressedAt.id } } : {}),
+      });
+      conv.waiting = id;
+    }
+
+    async function onReview(
+      id: string,
+      step: Extract<Step, { type: "review" }>,
+      code: string,
+    ): Promise<void> {
+      const list = asks();
+      if (code === "ok") {
+        leaveForm();
+        return advance(step.next);
+      }
+      if (code === "show") return showReview(id, step, true);
+      if (code === "edit")
+        return void fx.messages.push({
+          chatId: conv.chatId,
+          text: phrase(SYSTEM.whatToChange),
+          buttons: [
+            ...list.map((a, i) => ({ text: question(askOf(a.id)!), data: `r:${id}:${i}` })),
+            { text: phrase(SYSTEM.back), data: `r:${id}:show` },
+          ],
+          ...(pressedAt ? { edit: { id: pressedAt.id } } : {}),
+        });
+      const a = /^\d{1,2}$/.test(code) ? list[Number(code)] : undefined;
+      if (!a) return;
+      conv.vars[FIX] = { to: id, done: list.map((x) => x.id).join(",") };
+      return askAt(a);
+    }
+
+    function showForm(id: string, step: Extract<Step, { type: "form" }>): void {
+      fx.messages.push({
+        chatId: conv.chatId,
+        ...rich(step.text),
+        request: {
+          kind: "web_app",
+          text: step.button ? t(step.button) : phrase(SYSTEM.openForm),
+          url: `${opts.appBase}/form?lang=${encodeURIComponent(conv.lang)}`,
+          more: [phrase(SYSTEM.answerHere)],
+        },
+      });
+      conv.waiting = id;
+    }
+
+    /** Ответы со страницы. Что не подошло, бот переспросит в чате; остальное второй раз не спросит. */
+    async function onForm(id: string, data: string): Promise<void> {
+      let said: Record<string, unknown> = {};
+      try {
+        const raw = (JSON.parse(data) as { answers?: unknown } | null)?.answers;
+        if (typeof raw === "object" && raw) said = raw as Record<string, unknown>;
+      } catch {
+        // Страница такого не пришлёт: спросим всё в чате.
+      }
+      const given: string[] = [];
+      for (const q of formSteps(spec, id)) {
+        const empty = !Object.hasOwn(said, q.id) || said[q.id] === "" || said[q.id] === null;
+        if (empty && !q.step.skip) continue;
+        const r: Checked<Value | Row> = empty
+          ? { ok: true, value: null }
+          : checkPage(q.step, said[q.id], today);
+        if (!r.ok) continue;
+        conv.vars[q.step.saveAs] = r.value;
+        given.push(q.id);
+      }
+      if (given.length) conv.vars[GIVEN] = given.join(",");
+      const step = spec.steps[id];
+      if (step?.type === "form") await advance(step.next);
+    }
+
     /** Выполняет шаг. Возвращает следующий шаг или undefined, если надо остановиться. */
     async function runStep(id: string, step: Step): Promise<string | undefined> {
       switch (step.type) {
@@ -528,25 +1005,34 @@ export function createEngine(opts: EngineOptions) {
           return undefined;
         }
         case "ask": {
-          const buttons =
-            step.input === "choice"
-              ? (step.choices ?? []).map((c, i) => ({ text: t(c.text), data: `c:${id}:${i}` }))
-              : undefined;
-          const request =
-            step.input === "phone"
-              ? { kind: "contact" as const, text: t(SYSTEM.sharePhone) }
-              : step.input === "location"
-                ? { kind: "location" as const, text: t(SYSTEM.shareLocation) }
-                : undefined;
-          fx.messages.push({
-            chatId: conv.chatId,
-            ...rich(step.text),
-            ...(buttons?.length ? { buttons } : {}),
-            ...(request ? { request } : {}),
-          });
+          const again = force === id;
+          force = null;
+          record(id);
+          const given = String(conv.vars[GIVEN] ?? "").split(",");
+          if (!again && given.includes(id)) {
+            const left = given.filter((x) => x !== id);
+            if (left.length) conv.vars[GIVEN] = left.join(",");
+            else delete conv.vars[GIVEN];
+            return step.next;
+          }
+          const was = conv.vars[step.saveAs];
+          if (!again && step.known && answered(was)) return step.next;
+          delete conv.vars[PICK];
+          // Галочки исправляют, а не ставят заново.
+          if (again && step.input === "many" && isRow(was)) conv.vars[PICK] = { ...was, _step: id };
+          showAsk(id, step);
           conv.waiting = id;
           return undefined;
         }
+        case "review":
+          delete conv.vars[FIX];
+          showReview(id, step);
+          return undefined;
+        case "form":
+          // Без страниц или когда на странице нечего спросить, спрашиваем в чате.
+          if (!opts.appBase || !formSteps(spec, id).length) return step.next;
+          showForm(id, step);
+          return undefined;
         case "poll":
           fx.messages.push({
             chatId: conv.chatId,
@@ -607,11 +1093,21 @@ export function createEngine(opts: EngineOptions) {
           return step.next;
         }
         case "notify_owner": {
-          const photo = step.photo ? conv.vars[step.photo] : undefined;
-          const file = photo && typeof photo === "object" ? photo.file_id : null;
+          const sent = step.photo ? conv.vars[step.photo] : undefined;
+          const file = isRow(sent) ? sent : {};
+          const photos = Array.from({ length: Number(file.count ?? 0) }, (_, i) =>
+            String(file[`f${i + 1}`] ?? ""),
+          ).filter(Boolean);
+          const media = file.kind === "document" ? ("document" as const) : ("photo" as const);
           fx.ownerNotes.push({
-            text: render(translate(step.text, noteLang), worded(conv.vars, noteLang)),
-            ...(typeof file === "string" ? { media: { kind: "photo" as const, url: file } } : {}),
+            text: render(translate(step.text, noteLang), worded(conv.vars, noteLang, true)),
+            ...(photos.length
+              ? { photos }
+              : typeof file.msg === "number"
+                ? { forward: file.msg }
+                : typeof file.file_id === "string"
+                  ? { media: { kind: media, url: file.file_id } }
+                  : {}),
           });
           return step.next;
         }
@@ -723,6 +1219,7 @@ export function createEngine(opts: EngineOptions) {
     /** Ответ приложения внутри чата достаётся только блоку, который его ждёт. */
     async function onWebApp(data: string): Promise<void> {
       const waiting = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      if (waiting?.type === "form") return onForm(conv.waiting!, data.slice(0, 4096));
       if (waiting?.type !== "block") return void say(translate(SYSTEM.pressButton, conv.lang));
       const next = await runBlock(conv.waiting!, waiting, {
         kind: "web_app",
@@ -739,9 +1236,12 @@ export function createEngine(opts: EngineOptions) {
     async function aside(id: string): Promise<void> {
       const before = conv.waiting;
       const ret = conv.vars[RETURN];
+      const form = [ASKS, PICK, FIX, GIVEN].map((k) => [k, conv.vars[k]] as const);
+      if (before) leaveForm();
       await advance(id);
       const stopped = conv.waiting ? spec.steps[conv.waiting] : undefined;
       if (!before || (stopped && stopped.type !== "message")) return;
+      for (const [k, v] of form) if (v !== undefined) conv.vars[k] = v;
       if (stopped && spec.steps[before]?.type === "message") return;
       conv.waiting = before;
       if (ret === undefined) delete conv.vars[RETURN];
@@ -755,19 +1255,23 @@ export function createEngine(opts: EngineOptions) {
     async function onText(text: string): Promise<void> {
       const waiting = conv.waiting ? spec.steps[conv.waiting] : undefined;
       if (waiting?.type === "ask") {
+        const id = conv.waiting!;
+        // «Назад» и «Пропустить» под полем ввода приходят текстом, иногда уже от прошлого вопроса.
+        if (saysLabel(text, SYSTEM.back))
+          return canBack(id, waiting) ? askBack(id) : showAsk(id, waiting);
+        if (waiting.skip && saysLabel(text, SYSTEM.skip)) return accept(id, waiting, null);
         const own = waiting.input === "phone" && waiting.own;
-        const parsed = own ? null : parseAnswer(waiting.input, text);
-        if (!parsed?.ok) {
-          const word = wordStep(text);
-          if (word) return aside(word);
-          return void (parsed ? say(translate(parsed.error, conv.lang)) : askAgain(waiting));
-        }
-        const value: Value = parsed.value;
-        conv.vars[waiting.saveAs] = value;
-        return advance(waiting.next);
+        const said = own ? null : checkText(waiting, text, today);
+        if (said?.ok) return accept(id, waiting, said.value);
+        const word = wordStep(text);
+        if (word) return aside(word);
+        return refuse(id, waiting, said ?? { ok: false, issue: "phone" });
       }
+      if (waiting?.type === "form" && saysLabel(text, SYSTEM.answerHere))
+        return advance(waiting.next);
       const word = wordStep(text);
       if (word) return aside(word);
+      if (waiting?.type === "form") return showForm(conv.waiting!, waiting);
       if (!waiting) {
         // Кто пишет впервые, видит начало, а не «не понял».
         return loaded && spec.fallback ? aside(spec.fallback) : advance(spec.start);
@@ -786,51 +1290,59 @@ export function createEngine(opts: EngineOptions) {
     }
 
     /** Повторить, чего бот ждёт: ответ пришёл не того вида. */
-    function askAgain(step: Extract<Step, { type: "ask" }>): void {
-      const parsed = parseAnswer(step.input, "");
-      const hint =
-        step.input === "phone" && step.own
-          ? SYSTEM.ownPhoneOnly
-          : parsed.ok
-            ? SYSTEM.pressButton
-            : parsed.error;
-      fx.messages.push({
-        chatId: conv.chatId,
-        text: t(hint),
-        ...(step.input === "phone"
-          ? { request: { kind: "contact" as const, text: t(SYSTEM.sharePhone) } }
-          : step.input === "location"
-            ? { request: { kind: "location" as const, text: t(SYSTEM.shareLocation) } }
-            : {}),
-      });
+    function askAgain(id: string, step: AskStep): void {
+      const why = checkText(step, "", today);
+      refuse(id, step, why.ok ? { ok: false, issue: "button" } : why);
     }
 
     async function onContact(phone: string, own: boolean): Promise<void> {
       const step = conv.waiting ? spec.steps[conv.waiting] : undefined;
       if (step?.type !== "ask" || step.input !== "phone") return onText(phone);
       const value = parsePhone(phone);
-      if (value === null || (step.own && !own)) return askAgain(step);
-      conv.vars[step.saveAs] = value;
-      return advance(step.next);
+      if (value === null || (step.own && !own)) return askAgain(conv.waiting!, step);
+      return accept(conv.waiting!, step, value);
     }
 
     async function onLocation(lat: number, lng: number): Promise<void> {
       const step = conv.waiting ? spec.steps[conv.waiting] : undefined;
       if (step?.type !== "ask" || step.input !== "location") return onText("");
-      conv.vars[step.saveAs] = { lat, lng, map: `https://maps.google.com/?q=${lat},${lng}` };
-      return advance(step.next);
+      const map = `https://maps.google.com/?q=${lat},${lng}`;
+      return accept(conv.waiting!, step, { lat, lng, map });
     }
 
-    async function onFile(file: InFile): Promise<void> {
-      const step = conv.waiting ? spec.steps[conv.waiting] : undefined;
-      if (step?.type === "ask" && step.input === "photo") {
-        if (file.kind !== "photo") return askAgain(step);
-        conv.vars[step.saveAs] = { file_id: file.id };
-        return advance(step.next);
+    /** Одно фото из нескольких. Отвечаем на первое, на остальные молчим, лишнего не ждём. */
+    async function onePhoto(id: string, step: AskStep, file: InFile): Promise<void> {
+      const got = picked(id);
+      const count = Number(got.count ?? 0) + 1;
+      const next: Row = { ...got, file_id: got.file_id ?? file.id, [`f${count}`]: file.id, count };
+      if (count >= countLimits(step).max) {
+        const { _step, ...all } = next;
+        return accept(id, step, all);
+      }
+      conv.vars[PICK] = next;
+      if (count === 1)
+        say(phrase(SYSTEM.gotPhoto), [
+          { text: phrase(SYSTEM.done), data: `c:${id}:ok`, style: "primary" },
+        ]);
+    }
+
+    async function onFile(file: InFile, messageId?: number): Promise<void> {
+      const id = conv.waiting ?? "";
+      const step = askOf(id);
+      if (step && ["photo", "photos", "file", "voice", "video"].includes(step.input)) {
+        if (!acceptsFile(step.input, file.kind)) return askAgain(id, step);
+        if (step.input === "photos") return onePhoto(id, step, file);
+        if (step.input === "photo") return accept(id, step, { file_id: file.id });
+        return accept(id, step, {
+          file_id: file.id,
+          kind: file.kind,
+          ...(messageId === undefined ? {} : { msg: messageId }),
+        });
       }
       // Чек к переводу: клиент мог сначала нажать «Перевод сделан», а чек прислать потом.
       const pending = conv.vars._transfer;
-      if (typeof pending === "string") return reportTransfer(pending, file);
+      const receipt = file.kind === "photo" || file.kind === "document";
+      if (typeof pending === "string" && receipt) return reportTransfer(pending, file);
       // Остальные фото альбома приходят отдельными событиями: на каждое не отвечаем.
       if (file.grouped) return;
       return onText("");
@@ -846,6 +1358,11 @@ export function createEngine(opts: EngineOptions) {
       conv.vars[step.saveAs] = option.value;
       return advance(step.next);
     }
+
+    const shown = (file: InFile) => ({
+      kind: file.kind === "photo" ? ("photo" as const) : ("document" as const),
+      url: file.id,
+    });
 
     async function transferInvoice(id: string): Promise<Row | null> {
       const inv = (await store.findRows(INVOICES, id))[0];
@@ -871,7 +1388,7 @@ export function createEngine(opts: EngineOptions) {
           { text: owner.moneyCame, data: `own:paid:${id}`, style: "success" },
           { text: owner.moneyMissing, data: `own:no:${id}`, style: "danger" },
         ],
-        ...(file ? { media: { kind: file.kind, url: file.id } } : {}),
+        ...(file ? { media: shown(file) } : {}),
       });
       if (again) return;
       fx.updates.push({ table: INVOICES, id, set: { status: "reported" } });
@@ -977,6 +1494,13 @@ export function createEngine(opts: EngineOptions) {
     async function onCallback(data: string): Promise<void> {
       if (data === "home") return resume();
       const [kind, stepId, index] = data.split(":");
+      // Кнопка не из того сообщения, на котором клиент стоит: прошлая анкета брошена.
+      const here = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      const jump =
+        kind === "g"
+          ? !(here?.type === "message" && here.buttons?.some((b) => b.go === stepId))
+          : /^(s|back|y)$/.test(kind ?? "") && stepId !== conv.waiting;
+      if (jump) leaveForm();
       if (kind === "g" && stepId && buttonTargets.has(stepId)) return advance(stepId);
       if (kind === "back" && stepId) return goBack(stepId);
       if (kind === "s" && stepId) {
@@ -1011,6 +1535,8 @@ export function createEngine(opts: EngineOptions) {
         const next = await runBlock(stepId, step, { kind: "callback", chatId: conv.chatId, data });
         return next ? advance(next) : undefined;
       }
+      if (kind === "c" && step?.type === "ask") return onAskButton(stepId, step, index ?? "");
+      if (kind === "r" && step?.type === "review") return onReview(stepId, step, index ?? "");
       const i = Number(index);
       if (!Number.isInteger(i) || i < 0) return;
       if (kind === "m" && step?.type === "pick") return void (await showPick(stepId, step, i));
@@ -1018,12 +1544,6 @@ export function createEngine(opts: EngineOptions) {
         const row = await store.getRecord(step.from, String(i));
         if (!row) return;
         conv.vars[step.saveAs] = row;
-        return advance(step.next);
-      }
-      if (kind === "c" && step?.type === "ask" && step.input === "choice") {
-        const choice = step.choices?.[i];
-        if (!choice) return;
-        conv.vars[step.saveAs] = choice.value;
         return advance(step.next);
       }
     }
@@ -1184,6 +1704,7 @@ export function createEngine(opts: EngineOptions) {
       // Как команда: важнее вопроса, на котором остановились, и возвращает клиента от человека.
       conv.mode = "bot";
       setReturns([]);
+      leaveForm();
       await advance(pressed);
     } else if (event.kind === "payment") {
       const recorded = await recordPayment(event);
@@ -1242,9 +1763,10 @@ export function createEngine(opts: EngineOptions) {
       if (target) {
         conv.mode = "bot";
         setReturns([]);
+        leaveForm();
         if (event.command === "start") {
           conv.vars = Object.fromEntries(
-            Object.entries(conv.vars).filter(([k]) => KEEP_ON_START.includes(k)),
+            Object.entries(conv.vars).filter(([k]) => KEEP_ON_START.includes(k) || known.has(k)),
           );
           // Пришёл по ссылке друга: запоминаем, кто позвал. Только новый гость и не сам себя.
           const ref = FRIEND_LINK.test(code) ? code.slice(2) : undefined;
@@ -1274,19 +1796,19 @@ export function createEngine(opts: EngineOptions) {
           "chat",
         );
       else if (event.kind === "file")
-        if (typeof conv.vars._transfer === "string") await onFile(event.file);
+        if (typeof conv.vars._transfer === "string") await onFile(event.file, event.messageId);
         else
           fx.ownerNotes.push({
             text: owner.clientSentFile(who),
             about: "chat",
             ...toBot(),
-            media: { kind: event.file.kind, url: event.file.id },
+            media: shown(event.file),
             ...(event.messageId ? { forward: event.messageId } : {}),
           });
     } else if (event.kind === "text") await onText(event.text);
     else if (event.kind === "contact") await onContact(event.phone, event.own);
     else if (event.kind === "location") await onLocation(event.lat, event.lng);
-    else if (event.kind === "file") await onFile(event.file);
+    else if (event.kind === "file") await onFile(event.file, event.messageId);
     else if (event.kind === "poll") await onPoll(event.pollId, event.options);
     else if (event.kind === "web_app") await onWebApp(event.data);
     else await onCallback(event.data);
@@ -1385,7 +1907,8 @@ export function createEngine(opts: EngineOptions) {
    * при конфликте ничего не отправлено. Оплату пробуем дольше: терять её нельзя.
    */
   async function process(event: Inbound): Promise<HandleResult> {
-    const tries = event.kind === "payment" ? 12 : 5;
+    // Альбом приходит сразу десятком событий: каждому фото нужно своё место в очереди.
+    const tries = event.kind === "payment" || event.kind === "file" ? 12 : 5;
     for (let i = 1; ; i++) {
       const r = await handle(event);
       if (r.status === "ok" || i >= tries) return r;

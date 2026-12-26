@@ -95,6 +95,7 @@ function markupOf(msg: OutMessage) {
                 : { request_location: true }),
           },
         ],
+        ...(msg.request.more?.length ? [msg.request.more.map((text) => ({ text }))] : []),
       ],
       resize_keyboard: true,
       one_time_keyboard: true,
@@ -469,7 +470,11 @@ export function builderOutbox(opts: {
               : note.about === "money"
                 ? "proof"
                 : "new_order",
-        ...(media?.kind === "photo" ? { photos: [media.url] } : {}),
+        ...(note.photos?.length
+          ? { photos: note.photos }
+          : media?.kind === "photo"
+            ? { photos: [media.url] }
+            : {}),
         ...(media?.kind === "document" ? { documents: [media.url] } : {}),
         ...(note.buttons?.length
           ? {

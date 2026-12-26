@@ -194,8 +194,11 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
       ...own,
       file: { id: m.document.file_id, kind: "document", ...grouped },
     };
-  // Голос, видео и прочее бот не читает: пустой текст, и движок повторит, чего он ждёт.
-  if (m.voice || m.video_note || m.video || m.audio)
-    return { kind: "text", ...base, ...own, text: "" };
+  for (const kind of ["voice", "video_note", "video", "audio"] as const) {
+    const id = m[kind]?.file_id;
+    if (id) return { kind: "file", ...base, ...own, file: { id, kind, ...grouped } };
+    // Файл без номера переслать нельзя: пустой текст, и движок повторит, чего он ждёт.
+    if (m[kind]) return { kind: "text", ...base, ...own, text: "" };
+  }
   return null;
 }

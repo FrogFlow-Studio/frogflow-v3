@@ -1,6 +1,7 @@
 import { INVOICES, type OutMessage } from "../engine";
 import { simChat, type SimChat } from "../sim/chat";
 import type { BotSpec, Step } from "../spec";
+import { countLimits, sampleAnswer } from "../spec/answers";
 import { act, MAX_SCENARIOS, type Scenario, type TestStep } from "./scenarios";
 
 /**
@@ -19,25 +20,43 @@ function reply(
   now: string,
 ): Exclude<TestStep, { do: "wait" }> | null {
   const lang = spec.bot.defaultLanguage;
-  if (step.type === "ask")
+  if (step.type === "ask") {
+    const shown = lastWithButtons(chat.outbox.sent)?.buttons ?? [];
+    const done = shown.find((b) => /^c:\w+:ok$/.test(b.data ?? ""));
     switch (step.input) {
-      case "text":
-        return { do: "send", value: "Тест" };
-      case "number":
-        return { do: "send", value: "2" };
       case "phone":
         return { do: "contact", value: "+77010000000" };
-      case "date": {
-        const d = new Date(Date.parse(now) + 86_400_000).toISOString();
-        return { do: "send", value: `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` };
-      }
       case "choice":
         return { do: "press", value: step.choices?.[0]?.text[lang] ?? "" };
+      case "many": {
+        const options = shown.filter((b) => /^c:\w+:\d+$/.test(b.data ?? ""));
+        const ticked = options.filter((b) => b.text.startsWith("✅")).length;
+        const next = options.find((b) => !b.text.startsWith("✅"));
+        const button = ticked < countLimits(step).min ? next : done;
+        return button ? { do: "press", value: button.text } : null;
+      }
       case "location":
         return { do: "location" };
       case "photo":
         return { do: "photo" };
+      case "photos":
+        return done
+          ? { do: "press", value: done.text }
+          : { do: "photos", count: countLimits(step).min };
+      case "voice":
+      case "video":
+        return { do: "file", value: step.input };
+      case "file":
+        return { do: "file", value: "document" };
+      default:
+        return { do: "send", value: sampleAnswer(step, new Date(now).toISOString().slice(0, 10)) };
     }
+  }
+  if (step.type === "review") {
+    const ok = lastWithButtons(chat.outbox.sent)?.buttons?.[0];
+    return ok ? { do: "press", value: ok.text } : null;
+  }
+  if (step.type === "form") return { do: "app" };
   if (step.type === "poll")
     return { do: "vote", value: step.options[step.correct ?? 0]?.text[lang] ?? "" };
   if (step.type === "pick") return { do: "press_first" };

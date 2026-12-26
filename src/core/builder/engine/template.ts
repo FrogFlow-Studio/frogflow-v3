@@ -14,8 +14,8 @@ export function render(
 ): string {
   return template.replace(TEMPLATE_RE, (_m, name: string, field?: string, spare?: string) => {
     const v = vars[name];
-    const value =
-      typeof v === "object" && v !== null ? (field ? v[field] : undefined) : field ? undefined : v;
+    // У ответа из нескольких частей (галочки, промежуток дат) слова целиком лежат в _text.
+    const value = typeof v === "object" && v !== null ? v[field ?? "_text"] : field ? undefined : v;
     const said = value === undefined || value === null ? "" : String(value);
     return said.trim() ? safe(said) : (spare ?? said);
   });

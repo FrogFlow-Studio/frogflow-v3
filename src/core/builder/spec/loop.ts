@@ -38,6 +38,8 @@ function straight(step: Step): Array<string | undefined> {
     case "block":
       return PASSING.has(step.block) ? [step.next, step.onFail] : [step.onFail];
     case "ask":
+    case "review":
+    case "form":
     case "poll":
     case "handoff":
     case "end":

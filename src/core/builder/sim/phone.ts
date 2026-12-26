@@ -2,6 +2,7 @@ import { INVOICES, type OutButton, type OutMenu, type OutMessage, type OwnerNote
 import { bookingFreeDays } from "../engine/blocks/booking";
 import { pickedSeats, seatKey } from "../engine/blocks/seats";
 import type { BotSpec, Lang } from "../spec";
+import { formSteps, samplePage, type AskInput, type AskStep } from "../spec/answers";
 import { simChat, type SimChat } from "./chat";
 
 /**
@@ -16,12 +17,8 @@ export type PhoneLine =
 
 /** Чего ждёт бот от клиента прямо сейчас. */
 export type PhoneWaits =
-  | "text"
-  | "number"
-  | "date"
-  | "phone"
-  | "location"
-  | "photo"
+  | Exclude<AskInput, "choice" | "many" | "rating">
+  | "form"
   | "poll"
   | "seats"
   | "calendar"
@@ -83,8 +80,12 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       return "calendar";
     if (step?.type === "block" && step.block === "shop.cart" && step.params?.storefront === true)
       return "store";
+    if (step?.type === "form") return "form";
     if (step?.type !== "ask") return null;
-    return step.input === "choice" ? null : step.input;
+    // Эти отвечают кнопками под самим вопросом.
+    return step.input === "choice" || step.input === "many" || step.input === "rating"
+      ? null
+      : step.input;
   }
 
   let waiting: PhoneWaits = null;
@@ -132,6 +133,24 @@ export function phoneSession(spec: BotSpec, o: { lang: Lang; now?: Date }) {
       after(
         run("🖼", () => chat.event({ kind: "file", file: { id: "phone-photo", kind: "photo" } })),
       ),
+    /** Файл, голосовое или видео: в пробе вместо настоящего — пометка. */
+    file: (kind: "document" | "voice" | "video") =>
+      after(
+        run({ document: "📎", voice: "🎤", video: "🎬" }[kind], () =>
+          chat.event({ kind: "file", file: { id: `phone-${kind}`, kind } }),
+        ),
+      ),
+    /** Вопросы анкеты на странице: в пробе их показывает сам экран. */
+    form: async (): Promise<Array<{ id: string; step: AskStep; sample: string | string[] }>> => {
+      const conv = await chat.store.getConversation("1001");
+      const today = (o.now ?? new Date()).toISOString();
+      return formSteps(spec, conv?.waiting ?? "")
+        .filter((q) => !(q.step.known && conv?.vars[q.step.saveAs] !== undefined))
+        .map((q) => ({ ...q, sample: samplePage(q.step, today) }));
+    },
+    /** Гость заполнил страницу анкеты. */
+    sendForm: (answers: Record<string, unknown>) =>
+      after(run("📝", () => chat.event({ kind: "web_app", data: JSON.stringify({ answers }) }))),
     vote: (option: number) => {
       const poll = [...lines].reverse().find((l) => l.from === "bot" && l.msg.poll);
       const text = poll?.from === "bot" ? (poll.msg.poll?.options[option] ?? "") : "";

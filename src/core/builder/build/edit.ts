@@ -39,6 +39,8 @@ function ways(step: Step): Link[] {
         may("next", step.next),
       ];
     case "ask":
+    case "review":
+    case "form":
     case "poll":
     case "save":
     case "notify_owner":
