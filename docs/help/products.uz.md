@@ -14,6 +14,8 @@ Do‘konning barcha mahsulotlari ro‘yxati va narx, fayllar, foto, qoldiq va va
 
 Ustunlar: «Nomi» (turi, variantlar soni, qoldiq), «Kategoriyalar», «Narxi», «Qoldiq», «Tayyorlik», «Yetadi», «Fayllar», «Tillar», «Qo‘shilgan», «Sotuvda». «Yana ko‘rsatish» keyingi mahsulotlarni yuklaydi.
 
+Ta’lim ulangan bo‘lsa, ro‘yxat ustida «Hammasi», «Mahsulotlar» va «Kurslar» yorliqlari bor: ular faqat mahsulotlarni yoki faqat kurslarni ko‘rsatadi.
+
 «Yetadi» — qoldiqning 30 kunlik o‘rtacha savdoga bo‘linmasi (bekor qilingan buyurtmalar hisoblanmaydi). «—» — savdo bo‘lmagan.
 
 ## Sotuvda {#on-sale}
@@ -89,7 +91,7 @@ Qo‘shimcha sotuv ulangan bo‘lsa va qoidalarda yashirin yoki o‘chirilgan ma
 
 ## Mahsulot kartasi {#editor}
 
-Ro‘yxatdagi nomi orqali yoki «+ Mahsulot» tugmasi bilan ochiladi. Bo‘limlar ketma-ket keladi: «Asosiy», «Foto», «Narx», «Ombor», «Variantlar», «To‘plam», «Ilgari surish»; chapda mundarija va «Karta tayyorligi» — kartadan xarid qilish qulay bo‘lishi uchun nima yetishmayapti. Pastda «Bekor qilish» va «Saqlash» paneli. Saqlanmagan tahrirlar bilan panel tasdiqlashsiz chiqib ketishga qo‘ymaydi.
+Ro‘yxatdagi nomi orqali yoki «+ Mahsulot» tugmasi bilan ochiladi. Bo‘limlar mahsulot turiga bog‘liq: fayllik mahsulotda — «Asosiy», «Foto», «Narx», «Xaridor nima oladi», «Ilgari surish»; kursda — «Asosiy», «Foto», «Narx», «Tariflar», «Kurs darslari»; jismoniy mahsulotda — «Asosiy», «Foto», «Narx», «Variantlar», «Ombor», «To‘plam». Raqamli mahsulotda «Ombor» qoldiq allaqachon berilgan bo‘lsagina ko‘rinadi; chapda mundarija va «Karta tayyorligi» — kartadan xarid qilish qulay bo‘lishi uchun nima yetishmayapti. Pastda «Bekor qilish» va «Saqlash» paneli. Saqlanmagan tahrirlar bilan panel tasdiqlashsiz chiqib ketishga qo‘ymaydi.
 
 - «Nusxa olish» mahsulotning «— nusxa» belgili nusxasini yaratadi va uni ochadi.
 - «O‘chirish» mahsulotni fayllari bilan birga o‘chiradi. U bilan bo‘lgan buyurtmalar saqlanadi.
@@ -115,11 +117,16 @@ O‘qitish ulangan bo‘lsa, «Mahsulot turi»da tanlanadi. Kursga fayl majburiy
 
 ## Material fayllari {#files}
 
-«+ Русский», «+ Қазақша» tugmalari (ko‘ptillilik ulangan bo‘lsa, ingliz va o‘zbek tillari ham) shu tildagi fayllarni yuklaydi: PDF, ZIP, 200 MB gacha video. Har bir faylning tilini o‘zgartirish yoki uni «✕» bilan o‘chirish mumkin. Xaridor o‘z tilidagi barcha fayllarni oladi. Har bir fayl ostiga qisqa tavsif yozish mumkin — xaridor uni topshirishda fayl yonida ko‘radi. Mahsulotning variantlari bo‘lsa, har bir faylga kimga berilishi tanlanadi: «Barcha variantlar uchun» (istalgan variant xaridori oladi) yoki aniq variant (faqat uni sotib olgan, o‘z tilida). Har bir variantda o‘z fayli yoki «barcha variantlar uchun» fayl bo‘lishi kerak, aks holda kartochka saqlanmaydi.
+«Xaridor nima oladi» bo‘limi fayllik mahsulotda bo‘ladi. U variantlar va tillarni bir joyga yig‘adi.
 
-Faylsiz raqamli mahsulot saqlanmaydi: «aks holda xaridor to‘laydi va hech narsa olmaydi». Istisno — kurs.
+- Variantsiz — tillarning bitta jadvali: rus va qozoq (ko‘p tillilik ulansa, ingliz va o‘zbek). Til qatoridagi «+ Fayl» shu tildagi fayllarni yuklaydi: PDF, ZIP, 500 MB gacha video. Xaridor o‘z tilidagi barcha fayllarni oladi.
+- Variantlar bilan — «Barcha variantlar uchun» bloki va nomi hamda narxi bor har bir variant uchun blok. Har bir blokda o‘sha til qatorlari. Variant xaridori o‘z tilida «barcha variantlar uchun» fayllarni va o‘z variantining fayllarini oladi. Masalan, «1-sinf» va «2-sinf», har biri rus va qozoq tilida.
+- Qatordagi «Fayl yo‘q» — variantda bu tilda hech narsa yo‘q. O‘z fayli ham, umumiy fayli ham yo‘q variant qizil bilan belgilanadi va karta saqlanmaydi.
+- Fayl yoniga qisqa tavsif yozish mumkin — xaridor uni berishda ko‘radi. «✕» faylni olib tashlaydi.
 
-«Tovar namunasi» — 5 tagacha rasm (qo‘llanma sahifalari, dars muqovalari): xaridor ularni vitrinada va botdagi «👀 Пример» tugmasi orqali ko‘radi.
+Faylsiz raqamli mahsulot saqlanmaydi: «aks holda xaridor to‘laydi-yu, hech narsa olmaydi». Istisno — kurs.
+
+«Mahsulot namunasi» — 5 tagacha rasm (qo‘llanma sahifalari, dars muqovalari): xaridor ularni vitrinada va botdagi «👀 Namuna» tugmasi orqali ko‘radi.
 
 ## Asosiy narx, valyuta, tartib {#price}
 
@@ -168,7 +175,7 @@ Qoldiq hisobi bor jismoniy mahsulotdagi belgi. Yoqilgan — qoldiq yetmasa ham m
 
 ## Variantlar {#variants}
 
-O‘z narxiga ega «1 kg», «2 kg» kabi variantlar — u asosiy narx o‘rniga ishlaydi. Kursda bular tariflar («Mustaqil», «Uy vazifasini tekshirish bilan»). «+ Variant» qator qo‘shadi, «✕» o‘chiradi; variantga bog‘langan fayllar u bilan birga o‘chadi (kartochka so‘raydi). Fayllar variantlarga «Material fayllari»da biriktiriladi.
+«1 kg», «2 kg» kabi o‘z narxiga ega variantlar — u asosiy narx o‘rniga o‘tadi. Alohida bo‘lim jismoniy mahsulotda va kursda bor: kursda u «Tariflar» deb ataladi («Mustaqil», «Uy vazifasi tekshiruvi bilan»), tarifga nima kirishi esa «Kurs darslari»da sozlanadi. «+ Variant» qator qo‘shadi, «✕» o‘chiradi. Fayllik mahsulotda variantlar «Xaridor nima oladi» bo‘limida beriladi: variantni o‘chirganda karta uning fayllarini so‘raydi.
 
 ## To‘plam {#bundle}
 

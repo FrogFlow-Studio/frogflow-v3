@@ -16,12 +16,12 @@ import { adminT, intlLocale } from "@/app/i18n/admin";
 import { CourseCard, type CourseFlush } from "@/app/admin/course-card";
 import { CourseLandingCard } from "@/app/admin/course-landing-card";
 import { canEdit } from "@/core/auth/roles";
-import { Badge, Card, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
+import { Card, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import { imagePath } from "@/core/catalog/image-url";
 import { editableMaterials, MATERIAL_LANGUAGES } from "@/core/catalog/materials";
-import { checkVariantFiles, MATERIAL_NOTE_MAX, sameVariant } from "@/core/catalog/material-meta";
+import { checkVariantFiles, sameVariant } from "@/core/catalog/material-meta";
 import { isCourseProduct } from "@/core/courses/marker";
-import { localeNames, type Locale } from "@/core/i18n/locale";
+import { type Locale } from "@/core/i18n/locale";
 import { TopicField } from "@/app/admin/topic-field";
 import { cleanTopics, splitKeywords } from "@/core/catalog/topics";
 import {
@@ -43,6 +43,7 @@ import {
   UpsellCard,
 } from "@/app/admin/product-editor/side-cards";
 import { StockHistoryCard } from "@/app/admin/product-editor/stock-history";
+import { DeliverablesCard } from "@/app/admin/product-editor/deliverables";
 
 /** Карточка товара: форма; загрузка, выбор категории и боковые карточки — в app/admin/product-editor/. */
 
@@ -113,6 +114,10 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
   // Курс включается только с модулем «Курсы» и только у цифрового товара.
   const course = shop.modules.courses && kind === "digital" && isCourse;
   const namedVariants = variants.filter((v) => v.name.trim());
+  // Языки файлов: ru и kk всегда, en и uz — с модулем «Языки».
+  const fileLanguages = MATERIAL_LANGUAGES.filter(
+    (l) => l === "ru" || l === "kk" || shop.modules.multi_language,
+  );
   // Файл привязан к варианту, которого нет, или у варианта нечего выдать.
   const variantProblem =
     kind === "digital" && !course ? checkVariantFiles(materials, namedVariants, true) : null;
@@ -189,7 +194,12 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     await navigate({ to: "/admin/products" });
   });
 
-  const onUpload = async (kind: "image" | "file", files: FileList | null, lang?: Locale) => {
+  const onUpload = async (
+    kind: "image" | "file",
+    files: FileList | null,
+    lang?: Locale,
+    variant: string | null = null,
+  ) => {
     if (!files?.length) return;
     setUploadError(null);
     for (const file of Array.from(files)) {
@@ -206,7 +216,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
               language: lang ?? "ru",
               filePath: r.key,
               fileName: r.name,
-              variant: null,
+              variant,
               note: null,
             },
           ]);
@@ -220,13 +230,22 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
   const imgSrc = (key: string) => imagePath(shop.botId, key);
 
   // Вкладки: все панели остаются в форме (скрытые не выпадают из FormData), поэтому поля не теряются.
+  // Разделы зависят от типа: у товара с файлами — «Что получит покупатель», у курса —
+  // тарифы и уроки, у физического — варианты, склад и набор. Склад у цифрового товара
+  // остаётся, только если в нём уже задан остаток (иначе раздел пустой и путает).
+  const physical = kind === "physical";
+  const showStock = physical || p?.stock_quantity != null;
   const tabs: ProductTab[] = [
     "main",
-    "price",
-    "stock",
+    // Онлайн-школа: уроки — главное, сразу после основного.
+    ...(school && course && p?.id ? (["course"] as const) : []),
     "photos",
-    "variants",
-    ...(shop.modules.bundles && p?.id && kind === "physical" ? (["bundle"] as const) : []),
+    "price",
+    ...(!physical && !course ? (["deliver"] as const) : []),
+    ...(physical || course ? (["variants"] as const) : []),
+    ...(course && p?.id && !school ? (["course"] as const) : []),
+    ...(showStock ? (["stock"] as const) : []),
+    ...(shop.modules.bundles && p?.id && physical ? (["bundle"] as const) : []),
     ...(shop.modules.upsell && p?.id ? (["promo"] as const) : []),
   ];
   // Поля формы для «Готовности» и предпросмотра цен: неуправляемые, поэтому читаем их из формы на каждый ввод.
@@ -365,18 +384,11 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     t,
   ]);
   // Новый вид: все разделы идут подряд в порядке работы над карточкой, вкладок нет.
-  const newOrder: ProductTab[] = [
-    "main",
-    "photos",
-    "price",
-    "stock",
-    "variants",
-    "bundle",
-    "promo",
-  ];
+  // Раздел не своего типа скрыт, но остаётся в форме: его поля не выпадают из FormData.
   const panel = (k: ProductTab) => ({
     className: "space-y-4",
-    style: { order: newOrder.indexOf(k) },
+    hidden: k !== "main" && !tabs.includes(k),
+    style: { order: tabs.includes(k) ? tabs.indexOf(k) : 99 },
   });
   const activeSection = useActiveSection(tabs);
   // Несохранённые изменения: предупреждение при уходе со страницы и из карточки.
@@ -400,6 +412,39 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     shouldBlockFn: () => (dirty && !saved.current ? !confirm(t("product.unsaved")) : false),
     enableBeforeUnload: () => dirty && !saved.current,
   });
+
+  // Старые файлы у курса: показываем в разделе курса, без вариантов.
+  const deliverCard = (
+    <DeliverablesCard
+      variants={variants}
+      setVariants={setVariants}
+      materials={materials}
+      setMaterials={setMaterials}
+      languages={fileLanguages}
+      onUpload={(files, lang, variant) => void onUpload("file", files, lang, variant)}
+      busy={uploading != null}
+      allowVariants={!course}
+      footer={
+        <>
+          {uploading && <UploadProgress p={uploading} t={t} />}
+          {uploadError != null && (
+            <div className="mt-2 text-xs text-danger">
+              {String((uploadError as { message?: string })?.message ?? uploadError)}
+            </div>
+          )}
+          {variantProblem?.kind === "gone" && (
+            <p className="mt-2 text-xs text-danger">
+              {t("product.variantNoFiles", { names: variantProblem.name })}
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted">{t("product.filesHint")}</p>
+        </>
+      }
+      t={t}
+    />
+  );
+  const tabLabel = (k: ProductTab) =>
+    t(k === "variants" && course ? "product.tab.tariffs" : `product.tab.${k}`);
 
   return (
     <form
@@ -452,7 +497,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
         <aside className="mb-4 min-w-0 lg:mb-0">
           <div className="space-y-4 lg:sticky lg:top-4">
             <ProductToc
-              sections={tabs.map((k) => ({ key: k, label: t(`product.tab.${k}`) }))}
+              sections={tabs.map((k) => ({ key: k, label: tabLabel(k) }))}
               active={activeSection}
               t={t}
             />
@@ -469,6 +514,50 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                 {t("product.courseSaveFirst")}
               </p>
             )}
+            <Card
+              title={t("product.card.kind")}
+              help={<HelpTip article="products" anchor="kind" />}
+            >
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="kind"
+                    checked={kind === "digital" && !course}
+                    onChange={() => {
+                      setKind("digital");
+                      setIsCourse(false);
+                    }}
+                  />{" "}
+                  {t("product.kindDigital")}
+                </label>
+                {shop.modules.courses && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="kind"
+                      checked={course}
+                      onChange={() => {
+                        setKind("digital");
+                        setIsCourse(true);
+                      }}
+                    />{" "}
+                    {t("product.kindCourse")}
+                    <HelpTip article="products" anchor="is-course" />
+                  </label>
+                )}
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="kind"
+                    checked={kind === "physical"}
+                    onChange={() => setKind("physical")}
+                  />{" "}
+                  {t("product.kindPhysical")}
+                </label>
+              </div>
+              {course && <p className="mt-2 text-xs text-muted">{t("product.isCourseHint")}</p>}
+            </Card>
             <Card title={t("product.card.description")}>
               <div className="space-y-3">
                 <Field
@@ -520,181 +609,24 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                 </Field>
               </div>
             </Card>
-            {school && course && p?.id && (
-              <CourseCard productId={p.id} t={t} flushRef={courseFlush} />
-            )}
-            {school && course && p?.id && (
-              <CourseLandingCard
-                productId={p.id}
-                productName={String(p.name ?? "")}
-                botId={shop.botId}
-                slug={shop.slug}
-                t={t}
-              />
-            )}
 
-            <Card
-              title={t("product.card.kind")}
-              help={<HelpTip article="products" anchor="kind" />}
-            >
-              <div className="flex flex-wrap gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="kind"
-                    checked={kind === "digital" && !course}
-                    onChange={() => {
-                      setKind("digital");
-                      setIsCourse(false);
-                    }}
-                  />{" "}
-                  {t("product.kindDigital")}
-                </label>
-                {shop.modules.courses && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name="kind"
-                      checked={course}
-                      onChange={() => {
-                        setKind("digital");
-                        setIsCourse(true);
-                      }}
-                    />{" "}
-                    {t("product.kindCourse")}
-                    <HelpTip article="products" anchor="is-course" />
-                  </label>
-                )}
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="kind"
-                    checked={kind === "physical"}
-                    onChange={() => setKind("physical")}
-                  />{" "}
-                  {t("product.kindPhysical")}
-                </label>
-              </div>
-              {course && <p className="mt-2 text-xs text-muted">{t("product.isCourseHint")}</p>}
-            </Card>
-
-            {/* Курс выдаёт уроки: блок файлов у него только если файлы уже есть. */}
-            {kind === "digital" && (!course || materials.length > 0) && (
-              <Card
-                title={t("product.card.files")}
-                help={<HelpTip article="products" anchor="files" />}
-                actions={
-                  materials.length === 0 && course ? (
-                    <Badge>{t("product.filesOptional")}</Badge>
-                  ) : materials.length === 0 ? (
-                    <Badge tone="danger">{t("product.needFile")}</Badge>
-                  ) : (
-                    <Badge tone="ok">{materials.length}</Badge>
-                  )
-                }
-              >
-                <ul className="space-y-3 text-sm">
-                  {materials.map((m, i) => {
-                    const setMat = (patch: Partial<Mat>) =>
-                      setMaterials((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
-                    return (
-                      <li key={m.filePath} className="space-y-2 rounded-lg border border-line p-2">
-                        <div className="flex items-center gap-2">
-                          <select
-                            className="input w-24"
-                            value={m.language}
-                            onChange={(e) => setMat({ language: e.target.value as Locale })}
-                          >
-                            {MATERIAL_LANGUAGES.map((l) => (
-                              <option key={l} value={l}>
-                                {l.toUpperCase()}
-                              </option>
-                            ))}
-                          </select>
-                          <span className="min-w-0 flex-1 truncate">
-                            {m.fileName ?? m.filePath.split("/").pop()}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            onClick={() => setMaterials((x) => x.filter((_, j) => j !== i))}
-                          >
-                            ✕
-                          </button>
-                        </div>
-                        {namedVariants.length > 0 && !course && (
-                          <select
-                            className="input"
-                            aria-label={t("product.fileVariantLabel")}
-                            value={
-                              namedVariants
-                                .find((v) => sameVariant(v.name, m.variant))
-                                ?.name.trim() ?? (m.variant ? m.variant : "")
-                            }
-                            onChange={(e) => setMat({ variant: e.target.value || null })}
-                          >
-                            <option value="">{t("product.fileVariantAll")}</option>
-                            {namedVariants.map((v) => (
-                              <option key={v.name} value={v.name.trim()}>
-                                {v.name.trim()}
-                              </option>
-                            ))}
-                            {m.variant &&
-                              !namedVariants.some((v) => sameVariant(v.name, m.variant)) && (
-                                <option value={m.variant}>{m.variant} ⚠</option>
-                              )}
-                          </select>
-                        )}
-                        <input
-                          className="input"
-                          placeholder={t("product.fileNote")}
-                          maxLength={MATERIAL_NOTE_MAX}
-                          value={m.note ?? ""}
-                          onChange={(e) => setMat({ note: e.target.value })}
-                        />
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {MATERIAL_LANGUAGES.filter(
-                    (l) => l === "ru" || l === "kk" || shop.modules.multi_language,
-                  ).map((l) => (
-                    <label key={l} className="btn-secondary cursor-pointer text-xs">
-                      + {localeNames[l]}
-                      <input
-                        type="file"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => void onUpload("file", e.target.files, l)}
-                      />
-                    </label>
-                  ))}
-                </div>
-                {uploading && <UploadProgress p={uploading} t={t} />}
-                {uploadError != null && (
-                  <div className="mt-2 text-xs text-danger">
-                    {String((uploadError as { message?: string })?.message ?? uploadError)}
-                  </div>
-                )}
-                {variantProblem && (
-                  <p className="mt-2 text-xs text-danger">
-                    {t("product.variantNoFiles", { names: variantProblem.name })}
-                  </p>
-                )}
-                <p className="mt-2 text-xs text-muted">
-                  {t("product.filesHint")}
-                  {namedVariants.length > 0 && !course ? ` ${t("product.filesVariantsHint")}` : ""}
-                </p>
-              </Card>
-            )}
             {p?.id && kind === "digital" && (
               <PreviewCard productId={p.id} t={t} botId={shop.botId} />
             )}
-            {!school && course && p?.id && (
-              <CourseCard productId={p.id} t={t} flushRef={courseFlush} />
+          </div>
+          <div data-tab="deliver" {...panel("deliver")}>
+            {tabs.includes("deliver") && (
+              <SectionHeading id="deliver">{t("product.tab.deliver")}</SectionHeading>
             )}
-            {!school && course && p?.id && (
+            {tabs.includes("deliver") && deliverCard}
+          </div>
+          <div data-tab="course" {...panel("course")}>
+            {tabs.includes("course") && (
+              <SectionHeading id="course">{t("product.tab.course")}</SectionHeading>
+            )}
+            {course && materials.length > 0 && deliverCard}
+            {course && p?.id && <CourseCard productId={p.id} t={t} flushRef={courseFlush} />}
+            {course && p?.id && (
               <CourseLandingCard
                 productId={p.id}
                 productName={String(p.name ?? "")}
@@ -1011,7 +943,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
           </div>
           <div data-tab="variants" {...panel("variants")}>
             {tabs.includes("variants") && (
-              <SectionHeading id="variants">{t("product.tab.variants")}</SectionHeading>
+              <SectionHeading id="variants">{tabLabel("variants")}</SectionHeading>
             )}
             <Card
               title={t(course ? "product.variantsCourse" : "product.card.variants")}

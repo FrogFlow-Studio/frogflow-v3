@@ -39,6 +39,7 @@ export const productsFn = createServerFn({ method: "GET" })
         sort: productSort,
         lang: productLang,
         noTopic: z.boolean().optional(),
+        type: z.enum(["goods", "courses"]).optional(),
         offset: z.number().int().min(0).max(1_000_000).optional(),
       })
       .parse(d ?? {}),
@@ -80,7 +81,8 @@ export const productsFn = createServerFn({ method: "GET" })
       !data.categoryId &&
       !data.onlyInactive &&
       !data.lang &&
-      !data.noTopic;
+      !data.noTopic &&
+      !data.type;
     // Темы магазина — подсказки для массового назначения темы (core/catalog/topics).
     const { listShopTopics } = await import("@/core/catalog/topics.server");
     const topics = data.offset ? [] : await listShopTopics(ctx);
@@ -522,6 +524,7 @@ export const productIdsFn = createServerFn({ method: "GET" })
         sort: productSort,
         lang: productLang,
         noTopic: z.boolean().optional(),
+        type: z.enum(["goods", "courses"]).optional(),
       })
       .parse(d ?? {}),
   )

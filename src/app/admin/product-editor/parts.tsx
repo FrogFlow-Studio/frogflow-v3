@@ -122,4 +122,5 @@ export function CategoryPicker({
   );
 }
 
-export type ProductTab = "main" | "price" | "stock" | "photos" | "variants" | "bundle" | "promo";
+export type ProductTab =
+  "main" | "price" | "stock" | "photos" | "deliver" | "variants" | "course" | "bundle" | "promo";

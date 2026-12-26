@@ -273,6 +273,21 @@ export const ru = {
   "products.col.stock": "Остаток",
   "products.col.ready": "Готовность",
   "product.tab.stock": "Склад",
+  "product.tab.deliver": "Что получит покупатель",
+  "product.tab.course": "Уроки курса",
+  "product.tab.tariffs": "Тарифы",
+  "product.card.deliver": "Что получит покупатель",
+  "product.deliverHint":
+    "Загрузите файлы на каждом языке, на котором продаёте: покупатель получит файлы своего языка.",
+  "product.deliverHintVariants":
+    "Покупатель выбирает вариант и получает на своём языке файлы «для всех вариантов» и файлы своего варианта.",
+  "product.deliverNoFile": "Нет файла",
+  "product.deliverAddFile": "+ Файл",
+  "product.deliverNameFirst": "Назовите вариант, чтобы добавить ему файлы.",
+  "product.fileNoteLabel": "Описание файла",
+  "product.fileRemove": "Убрать файл",
+  "product.variantPrice": "Цена варианта",
+  "product.variantRemove": "Убрать вариант",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -544,6 +559,21 @@ export const kk: SectionDict<typeof ru> = {
   "products.col.stock": "Қалдық",
   "products.col.ready": "Дайындық",
   "product.tab.stock": "Қойма",
+  "product.tab.deliver": "Сатып алушы не алады",
+  "product.tab.course": "Курс сабақтары",
+  "product.tab.tariffs": "Тарифтер",
+  "product.card.deliver": "Сатып алушы не алады",
+  "product.deliverHint":
+    "Сататын әр тілде файл жүктеңіз: сатып алушы өз тіліндегі файлдарды алады.",
+  "product.deliverHintVariants":
+    "Сатып алушы нұсқаны таңдайды және өз тілінде «барлық нұсқаларға» арналған файлдар мен өз нұсқасының файлдарын алады.",
+  "product.deliverNoFile": "Файл жоқ",
+  "product.deliverAddFile": "+ Файл",
+  "product.deliverNameFirst": "Файл қосу үшін нұсқаға атау беріңіз.",
+  "product.fileNoteLabel": "Файл сипаттамасы",
+  "product.fileRemove": "Файлды алып тастау",
+  "product.variantPrice": "Нұсқа бағасы",
+  "product.variantRemove": "Нұсқаны алып тастау",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -816,6 +846,21 @@ export const en: SectionDict<typeof ru> = {
   "products.col.stock": "Stock",
   "products.col.ready": "Readiness",
   "product.tab.stock": "Stock",
+  "product.tab.deliver": "What the buyer gets",
+  "product.tab.course": "Course lessons",
+  "product.tab.tariffs": "Plans",
+  "product.card.deliver": "What the buyer gets",
+  "product.deliverHint":
+    "Upload files in every language you sell in: the buyer gets the files in their language.",
+  "product.deliverHintVariants":
+    "The buyer picks a variant and gets, in their language, the files for all variants plus the files of their variant.",
+  "product.deliverNoFile": "No file",
+  "product.deliverAddFile": "+ File",
+  "product.deliverNameFirst": "Name the variant to add files to it.",
+  "product.fileNoteLabel": "File description",
+  "product.fileRemove": "Remove file",
+  "product.variantPrice": "Variant price",
+  "product.variantRemove": "Remove variant",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1087,4 +1132,19 @@ export const uz: SectionDict<typeof ru> = {
   "products.col.stock": "Qoldiq",
   "products.col.ready": "Tayyorlik",
   "product.tab.stock": "Ombor",
+  "product.tab.deliver": "Xaridor nima oladi",
+  "product.tab.course": "Kurs darslari",
+  "product.tab.tariffs": "Tariflar",
+  "product.card.deliver": "Xaridor nima oladi",
+  "product.deliverHint":
+    "Sotadigan har bir tilda fayl yuklang: xaridor o‘z tilidagi fayllarni oladi.",
+  "product.deliverHintVariants":
+    "Xaridor variantni tanlaydi va o‘z tilida «barcha variantlar uchun» fayllarni hamda o‘z variantining fayllarini oladi.",
+  "product.deliverNoFile": "Fayl yo‘q",
+  "product.deliverAddFile": "+ Fayl",
+  "product.deliverNameFirst": "Fayl qo‘shish uchun variantga nom bering.",
+  "product.fileNoteLabel": "Fayl tavsifi",
+  "product.fileRemove": "Faylni olib tashlash",
+  "product.variantPrice": "Variant narxi",
+  "product.variantRemove": "Variantni olib tashlash",
 };

@@ -279,10 +279,16 @@ class Query implements PromiseLike<Result> {
         const parts = split(and[1]!).map(term);
         return (r) => parts.every((f) => f(r));
       }
-      const m = /^([^.]+)\.(ilike|eq|lt|gt|lte|gte)\.(.*)$/.exec(t);
+      const m = /^([^.]+)\.(ilike|eq|neq|is|lt|gt|lte|gte)\.(.*)$/.exec(t);
       if (!m) throw new Error(`fakeDb: or() не понимает «${t}»`);
       const [, col, op, val] = m as unknown as [string, string, string, string];
       this.col(col);
+      if (op === "is") {
+        if (val !== "null") throw new Error(`fakeDb: or() is.${val} не поддержан`);
+        return (r) => (pick(r, col) ?? null) === null;
+      }
+      // Как в SQL: «не равно» не берёт пустые значения.
+      if (op === "neq") return (r) => pick(r, col) != null && String(pick(r, col)) !== val;
       if (op === "ilike") {
         const re = likeRegex(val, "i");
         return (r) => re.test(String(r[col] ?? ""));

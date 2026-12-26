@@ -18,7 +18,7 @@ import type { VariantMaterialsMap } from "./variant-materials";
 import type { Locale } from "@/core/i18n/locale";
 import { pickerTerm } from "./picker";
 import { toJson } from "@/core/json";
-import { isCourseProduct } from "@/core/courses/marker";
+import { COURSE_MARKER_URL, isCourseProduct } from "@/core/courses/marker";
 import { TOPIC_MARK } from "./topics";
 import { changesCatalog } from "./active-cache";
 
@@ -146,13 +146,19 @@ export type ProductListOpts = {
   lang?: ProductLangFilter | null;
   /** Только товары без темы для «Похожих» (core/catalog/topics) — что ещё не размечено. */
   noTopic?: boolean;
+  /** Только товары или только курсы (курс помечен COURSE_MARKER_URL в file_url). */
+  type?: ProductListType;
   offset?: number;
 };
+
+export const PRODUCT_LIST_TYPES = ["goods", "courses"] as const;
+export type ProductListType = (typeof PRODUCT_LIST_TYPES)[number];
 
 type Filterable<Q> = {
   or(filters: string): Q;
   contains(column: "category_ids", value: string): Q;
   eq(column: "is_active", value: boolean): Q;
+  eq(column: "file_url", value: string): Q;
   not(column: "keywords", operator: "ilike", value: string): Q;
 };
 
@@ -171,6 +177,9 @@ function productFilter(opts: ProductListOpts) {
     if (opts.categoryId) r = r.contains("category_ids", JSON.stringify([opts.categoryId]));
     if (opts.onlyInactive) r = r.eq("is_active", false);
     if (opts.noTopic) r = r.not("keywords", "ilike", `%${TOPIC_MARK}%`);
+    if (opts.type === "courses") r = r.eq("file_url", COURSE_MARKER_URL);
+    // file_url у товара обычно пуст: «не равно» в SQL пустые строки не берёт.
+    if (opts.type === "goods") r = r.or(`file_url.is.null,file_url.neq.${COURSE_MARKER_URL}`);
     return r;
   };
 }
