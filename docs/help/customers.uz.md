@@ -51,6 +51,10 @@ Ro‘yxatdagi ism orqali yoki «Kiruvchi» ichidan ochiladi. Yuqorida — «Suhb
 - «Referallar»: bu xaridorni kim taklif qilgani va u kimni taklif qilgani.
 - «Sharhlar», «Buyurtmalar», «Murojaatlar», «Voronka arizalari», «Oxirgi xabarlar» — havolalari bilan.
 
+## Davlat {#country}
+
+Agar xaridor botda tasodifan boshqa davlatni tanlagan bo‘lsa, uni kartada almashtiring: ro‘yxatda do‘kon to‘lov usullari davlatlari. Bot darhol yangi davlat narxlari va to‘lovini ko‘rsatadi. Avval yaratilgan buyurtmalar o‘zgarmaydi.
+
 ## Tug‘ilgan kun {#birthday}
 
 Profildagi «Tugʻilgan kun» maydoni, masalan 15.03. «Saqlash» ni bosing. [Xabarnomalar](/admin/broadcasts) bo‘limida tug‘ilgan kun bilan tabriklash yoqilgan bo‘lsa, bot xaridorni o‘sha kuni yiliga bir marta tabriklaydi. Yilni kiritish shart emas. Xaridor sanani o‘zi ham ko‘rsatishi mumkin — bot havolasi orqali.

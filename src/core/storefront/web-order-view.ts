@@ -12,6 +12,7 @@ import {
   type OrderWithItems,
 } from "@/core/orders/orders";
 import { parseDeliveredLanguages } from "@/core/catalog/materials";
+import { itemAvailableLanguages, itemNeedsLanguageChoice } from "@/core/orders/pure";
 import { imageUrl } from "@/core/catalog/catalog";
 import { prodamusFor, robokassaFor, stripeFor } from "@/core/payments/payment";
 import { manualHiddenFor, prodamusCharge } from "@/core/payments/prodamus";
@@ -27,11 +28,15 @@ export async function webOrderMaterials(
   ctx: TenantContext,
   order: OrderWithItems,
 ): Promise<WebMaterial[]> {
-  if (order.status !== "delivered" || order.fulfillment_kind === "physical") return [];
+  // «Выдаётся»: часть позиций ждёт выбора языка — показываем уже выбранные.
+  const partial = order.status === "delivering";
+  if ((order.status !== "delivered" && !partial) || order.fulfillment_kind === "physical")
+    return [];
   const { protectMaterials } = await import("@/core/delivery/watermark.server");
   const out: WebMaterial[] = [];
   for (const item of order.order_items ?? []) {
     const got = parseDeliveredLanguages(item.delivered_language);
+    if (partial && got.size === 0) continue;
     const langs = itemLanguages(item).filter((l) => got.size === 0 || got.has(l));
     for (const l of langs) {
       const list = await protectMaterials(ctx, order, itemMaterials(item, l));
@@ -109,6 +114,8 @@ export type WebOrderView = {
     russia: { amount: number; currency: string } | null;
   } | null;
   materials: WebMaterial[];
+  /** Позиции, по которым покупатель ещё не выбрал язык файлов (заказ «выдаётся»). */
+  languagePick: Array<{ itemId: string; name: string; langs: string[] }>;
   email: string | null;
   /** Чек загружен — заказ на проверке у продавца по чеку, а не по контактам. */
   proof: boolean;
@@ -295,6 +302,16 @@ export async function webOrderView(
           }
         : null,
     materials: await webOrderMaterials(ctx, order),
+    languagePick:
+      order.status === "delivering"
+        ? (order.order_items ?? [])
+            .filter((it) => itemNeedsLanguageChoice(it, Boolean(ctx.tenant.modules.multi_language)))
+            .map((it) => ({
+              itemId: String(it.id),
+              name: it.name_snapshot,
+              langs: itemAvailableLanguages(it, true),
+            }))
+        : [],
     email: maskEmail(order.customer_email),
     proof: Boolean(order.payment_proof_path),
     balance,

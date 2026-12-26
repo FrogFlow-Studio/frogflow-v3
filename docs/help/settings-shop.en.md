@@ -51,7 +51,7 @@ The fields are visible with the "Loyalty program" module.
 
 The field is visible with the "Multi-language" module.
 
-- "Ask on delivery": in Telegram the bot asks for the language with a button for each item on delivery; in Instagram and WhatsApp the buyer gets all languages.
+- "Ask on delivery": in Telegram the bot asks for the language with a button for each item on delivery; in Instagram, WhatsApp and on the website the buyer gets a link to the order page and picks one language there; the email goes out in the chosen language.
 - "Ask before checkout (priced for all languages)": the buyer picks the language already in the cart and can take "all languages": then the item costs as many times more as the product has languages.
 
 ## Instruction and delivery note {#shop-texts}

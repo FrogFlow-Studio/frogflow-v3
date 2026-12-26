@@ -483,6 +483,48 @@ export async function noteChatPhone(
   throw serverFailure(`Состояние ${customer.userKey} меняется параллельно, запись не удалась`);
 }
 
+/**
+ * Страна покупателя из карточки в админке (покупатель ошибся при выборе в
+ * боте). Запись точечная: условие на маленькие поля `state.mode` и
+ * `state.country_code`, чтобы не затереть то, что параллельно пишут бот и v1.
+ */
+export async function setCustomerCountry(
+  ctx: TenantContext,
+  customer: Customer,
+  country: { code: string; name: string },
+): Promise<Customer> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await ctx.db
+      .from("bot_users")
+      .select("state")
+      .eq("user_key", customer.userKey)
+      .maybeSingle();
+    if (error)
+      throw serverFailure(`Не удалось прочитать состояние ${customer.userKey}: ${error.message}`);
+    if (!data) throw serverFailure(`Покупатель ${customer.userKey} не найден`);
+    const state = (data.state ?? {}) as DialogState;
+    if (state.country_code === country.code && state.country_name === country.name)
+      return { ...customer, state };
+    const next: DialogState = { ...state, country_code: country.code, country_name: country.name };
+    const base = ctx.db
+      .from("bot_users")
+      .update({ state: next as Json })
+      .eq("user_key", customer.userKey);
+    const byCountry =
+      state.country_code == null
+        ? base.is("state->>country_code", null)
+        : base.eq("state->>country_code", state.country_code);
+    const mode = typeof state.mode === "string" && state.mode ? state.mode : null;
+    const { data: written, error: werr } = await (
+      mode == null ? byCountry.is("state->>mode", null) : byCountry.eq("state->>mode", mode)
+    ).select("user_key");
+    if (werr)
+      throw serverFailure(`Не удалось сохранить страну ${customer.userKey}: ${werr.message}`);
+    if (written?.length) return { ...customer, state: next };
+  }
+  throw serverFailure(`Состояние ${customer.userKey} меняется параллельно, запись не удалась`);
+}
+
 export async function setContactPhone(
   ctx: TenantContext,
   customer: Customer,

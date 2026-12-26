@@ -1,12 +1,14 @@
 import { HelpTip } from "@/app/admin/help-panel";
 import { canEdit } from "@/core/auth/roles";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   customerCardFn,
   customersFn,
   linkCustomerFn,
   saveCustomerBirthdayFn,
+  saveCustomerCountryFn,
+  customerCountriesFn,
   saveCustomerNoteFn,
   unlinkCustomerFn,
 } from "@/app/admin/customers.functions";
@@ -114,7 +116,7 @@ function CustomerCardPage() {
           {row("customer.phone", c.phone)}
           {row("customer.email", c.email)}
           {row("customer.language", c.language)}
-          {row("customer.country", c.country)}
+          <CountryRow />
           <BirthdayRow />
           {sells && row("customer.points", c.points)}
           {row("customer.since", date(c.createdAt))}
@@ -464,6 +466,57 @@ function LinkedCard() {
         </div>
       )}
     </Card>
+  );
+}
+
+/** Страна покупателя: менеджер и выше может сменить её, если покупатель ошибся в боте. */
+function CountryRow() {
+  const { card: c } = Route.useLoaderData();
+  const { shop } = Route.useRouteContext();
+  const t = adminT(shop.locale);
+  const router = useRouter();
+  const [countries, setCountries] = useState<Array<{ code: string; name: string }> | null>(null);
+  const editable = canEdit(shop.role);
+  useEffect(() => {
+    if (editable) void customerCountriesFn().then(setCountries, () => setCountries([]));
+  }, [editable]);
+  const save = useAction(async (code: string) => {
+    await saveCustomerCountryFn({ data: { key: c.userKey, code } });
+    await router.invalidate();
+  });
+  // Выбирать не из чего (одна страна или список не загрузился) — только показ.
+  if (!editable || !countries || countries.length < 2)
+    return (
+      <div className="flex justify-between gap-3 py-1 text-sm">
+        <span className="text-muted">{t("customer.country")}</span>
+        <span>{c.country ?? "—"}</span>
+      </div>
+    );
+  return (
+    <div className="py-1 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-muted">
+          {t("customer.country")}
+          <HelpTip article="customers" anchor="country" />
+        </span>
+        <select
+          className="input h-8 w-44"
+          aria-label={t("customer.country")}
+          value={c.countryCode ?? ""}
+          disabled={save.busy}
+          onChange={(e) => void save.run(e.target.value).catch(() => {})}
+        >
+          {!c.countryCode && <option value="">—</option>}
+          {countries.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="mt-1 text-xs text-muted">{t("customer.countryHint")}</p>
+      <ErrorBox error={save.error} />
+    </div>
   );
 }
 

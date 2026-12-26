@@ -1420,6 +1420,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ key: z.string().min(1).max(200), birthday: z.string().max(20) })"
  },
  {
+  "name": "customerCountriesFn",
+  "file": "admin/customers.functions",
+  "method": "GET",
+  "doc": "Страны оплаты магазина — для смены страны покупателя в карточке.",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/order-model (listActivePaymentMethods)",
+  "input": ""
+ },
+ {
+  "name": "saveCustomerCountryFn",
+  "file": "admin/customers.functions",
+  "method": "POST",
+  "doc": "Сменить страну покупателя (выбрал не ту в боте): цены и оплата пойдут по новой.",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/order-model (listActivePaymentMethods); core/customers/customers (getCustomer, setCustomerCountry)",
+  "input": "z.object({ key: z.string().min(1).max(200), code: z.string().min(1).max(10) })"
+ },
+ {
   "name": "setBlockedFn",
   "file": "admin/customers.functions",
   "method": "POST",

@@ -127,6 +127,34 @@ export const saveCustomerBirthdayFn = createServerFn({ method: "POST" })
     return { birthday: day };
   });
 
+/** Страны оплаты магазина — для смены страны покупателя в карточке. */
+export const customerCountriesFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await admin();
+  const { listActivePaymentMethods } = await import("@/core/orders/order-model");
+  return (await listActivePaymentMethods(ctx)).map((m) => ({
+    code: m.country_code,
+    name: m.country_name,
+  }));
+});
+
+/** Сменить страну покупателя (выбрал не ту в боте): цены и оплата пойдут по новой. */
+export const saveCustomerCountryFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ key: z.string().min(1).max(200), code: z.string().min(1).max(10) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminWrite();
+    const { listActivePaymentMethods } = await import("@/core/orders/order-model");
+    const method = (await listActivePaymentMethods(ctx)).find((m) => m.country_code === data.code);
+    if (!method)
+      throw new UserError("err.customer.badCountry", "Такой страны нет среди способов оплаты.");
+    const { getCustomer, setCustomerCountry } = await import("@/core/customers/customers");
+    const c = await getCustomer(ctx, data.key);
+    if (!c) throw new UserError("err.customer.notFound", "Покупатель не найден.");
+    await setCustomerCountry(ctx, c, { code: method.country_code, name: method.country_name });
+    return { code: method.country_code, name: method.country_name };
+  });
+
 /** Заблокировать или разблокировать покупателя в боте. */
 export const setBlockedFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>

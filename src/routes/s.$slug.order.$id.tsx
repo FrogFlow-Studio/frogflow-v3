@@ -7,13 +7,14 @@ import {
   webProofFn,
   webStripePayFn,
   webProdamusPayFn,
+  webPickLanguageFn,
 } from "@/app/storefront/checkout.functions";
 import { useStorefrontLocale } from "@/app/storefront/locale";
 import { ReorderButton } from "@/app/storefront/reorder";
 import { TgLoginBox, useTgLogin } from "@/app/storefront/tg-login";
 import { linkWebOrderFn, webOrderLinkStateFn } from "@/app/storefront/tg-login.functions";
 import { formatMoneyUi } from "@/core/money/money";
-import { intlLocale } from "@/core/i18n/locale";
+import { intlLocale, isLocale, localeNames } from "@/core/i18n/locale";
 import { isoToDisplay } from "@/core/fulfillment/pure";
 import { orderSteps } from "@/core/storefront/order-steps";
 import { ErrorBox, useAction } from "@/app/ui";
@@ -344,6 +345,9 @@ function OrderPage() {
           <p className="text-xs text-muted">{t("order.giftRest.hint")}</p>
         </section>
       )}
+      {view.languagePick.length > 0 && token && (
+        <LanguagePick view={view} ref_={{ slug, id: Number(id), t: token }} onDone={load} />
+      )}
       {view.materials.length > 0 && (
         <section className="card space-y-2 p-5">
           <h2 className="font-semibold">{t("order.materials")}</h2>
@@ -493,6 +497,47 @@ function PayBox(props: {
           <ErrorBox error={proof.error} />
         </div>
       )}
+    </section>
+  );
+}
+
+/** Выбор языка файлов: по одной кнопке на язык у каждой позиции, выбор один раз. */
+function LanguagePick({
+  view,
+  ref_,
+  onDone,
+}: {
+  view: View;
+  ref_: { slug: string; id: number; t: string };
+  onDone: () => void;
+}) {
+  const { t } = useStorefrontLocale();
+  const pick = useAction(async (itemId: string, lang: "ru" | "kk" | "en" | "uz") => {
+    await webPickLanguageFn({ data: { ...ref_, itemId, lang } });
+    onDone();
+  });
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="font-semibold">{t("order.langPick.title")}</h2>
+      <p className="text-sm text-muted">{t("order.langPick.hint")}</p>
+      {view.languagePick.map((it) => (
+        <div key={it.itemId} className="space-y-2">
+          <p className="text-sm font-medium">{it.name}</p>
+          <div className="flex flex-wrap gap-2">
+            {it.langs.filter(isLocale).map((l) => (
+              <button
+                key={l}
+                className="btn-secondary"
+                disabled={pick.busy}
+                onClick={() => void pick.run(it.itemId, l).catch(() => {})}
+              >
+                {localeNames[l]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <ErrorBox error={pick.error} />
     </section>
   );
 }
