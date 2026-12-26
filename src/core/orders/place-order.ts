@@ -702,7 +702,10 @@ function orderItemSnapshot(
     };
   }
 
-  for (const lang of materialLanguages(p)) byLang[lang] = materialsForProduct(p, lang);
+  // Файлы «для всех» и файлы выбранного варианта (core/catalog/material-meta), с описаниями.
+  const variantName = item.product_variant_id ? (item.product_variants?.name ?? null) : null;
+  for (const lang of materialLanguages(p, variantName))
+    byLang[lang] = materialsForProduct(p, lang, variantName);
   return {
     bot_id: ctx.tenant.id,
     order_id: orderId,

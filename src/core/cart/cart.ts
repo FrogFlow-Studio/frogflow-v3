@@ -83,6 +83,16 @@ export async function addToCart(
   // Цифровой товар без файла — оплата без выдачи; отказ до корзины, не после.
   if (kind === "digital") {
     let sellable = productSellable(product);
+    // Файлы привязаны к вариантам: у выбранного варианта должен быть свой файл или общий.
+    if (sellable) {
+      const { getMaterialMeta } = await import("@/core/catalog/material-meta.server");
+      const { hasVariantFiles } = await import("@/core/catalog/material-meta");
+      const meta = await getMaterialMeta(ctx, productId);
+      if (hasVariantFiles(meta))
+        sellable =
+          materialLanguages({ ...product, material_meta: meta }, variantRow?.name ?? null).length >
+          0;
+    }
     if (!sellable) {
       const { getVariantMaterials } = await import("@/core/catalog/variant-materials");
       const vm = await getVariantMaterials(ctx, productId);
@@ -191,7 +201,7 @@ export async function listCart(ctx: TenantContext, customer: Customer): Promise<
   // у товара с вариантами продалась бы по служебной цене «от». Как при
   // добавлении — «недоступна»: убираем строку, а не считаем её по цене товара.
   const bare = items.filter((it) => it.products && !it.product_variant_id);
-  if (bare.length === 0) return items;
+  if (bare.length === 0) return withCartMaterialMeta(ctx, items);
   const withVariants = new Set(
     (
       await inChunks(
@@ -202,13 +212,35 @@ export async function listCart(ctx: TenantContext, customer: Customer): Promise<
     ).map((r: { product_id: string }) => r.product_id),
   );
   const orphans = bare.filter((it) => withVariants.has(it.products!.id));
-  if (orphans.length === 0) return items;
+  if (orphans.length === 0) return withCartMaterialMeta(ctx, items);
   for (const chunk of chunksOf(orphans.map((it) => it.id))) {
     const { error: delError } = await ctx.db.from("cart_items").delete().in("id", chunk);
     if (delError) throw serverFailure(`Корзина: ${delError.message}`);
   }
   const dead = new Set(orphans);
-  return items.filter((it) => !dead.has(it));
+  return withCartMaterialMeta(
+    ctx,
+    items.filter((it) => !dead.has(it)),
+  );
+}
+
+/**
+ * Цифровым товарам корзины — привязку файлов к вариантам (core/catalog/material-meta):
+ * по ней заказ снимает файлы выбранного варианта, а «все языки» считаются по его языкам.
+ */
+async function withCartMaterialMeta(ctx: TenantContext, items: CartItem[]): Promise<CartItem[]> {
+  const ids = items
+    .filter((it) => it.products && it.products.fulfillment_kind !== "physical")
+    .map((it) => it.products!.id);
+  if (ids.length === 0) return items;
+  const { loadMaterialMeta } = await import("@/core/catalog/material-meta.server");
+  const metas = await loadMaterialMeta(ctx, ids);
+  if (metas.size === 0) return items;
+  return items.map((it) =>
+    it.products && metas.has(it.products.id)
+      ? { ...it, products: { ...it.products, material_meta: metas.get(it.products.id)! } }
+      : it,
+  );
 }
 
 export async function cartCount(ctx: TenantContext, customer: Customer): Promise<number> {
@@ -339,7 +371,10 @@ export async function priceCart(
       const copies =
         p.fulfillment_kind === "physical"
           ? 1
-          : deliveryPriceMultiplier(choice, materialLanguages(p).length);
+          : deliveryPriceMultiplier(
+              choice,
+              materialLanguages(p, item.product_variants?.name ?? null).length,
+            );
       const line = offerSplit
         ? (unit.amount * offerSplit.offerQty + offerSplit.restUnit * offerSplit.restQty) * copies
         : unit.amount * copies * qty;

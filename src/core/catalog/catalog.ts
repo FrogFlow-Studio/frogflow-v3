@@ -1,3 +1,4 @@
+import type { MaterialMeta } from "./material-meta";
 import { serverFailure } from "@/lib/server-failure";
 import { inChunks } from "@/lib/in-chunks";
 import { pageAll } from "@/core/db/page";
@@ -30,6 +31,8 @@ export type Product = ProductRow & {
   product_images: ProductImage[] | null;
   product_variants: ProductVariant[] | null;
   product_material_files: ProductMaterialFile[] | null;
+  /** Привязка файлов к вариантам и описания (core/catalog/material-meta), где подгружена. */
+  material_meta?: MaterialMeta | null;
 };
 
 /** Один select на все места, где нужен товар целиком: карточка, корзина, заказ. */

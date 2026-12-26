@@ -74,6 +74,10 @@ export const ru = {
   // товары, заказы, настройки
   "err.admin.digitalNeedsFile":
     "Цифровому товару нужен хотя бы один файл — иначе покупатель заплатит и ничего не получит.",
+  "err.admin.variantNeedsFile":
+    "У варианта «{name}» нет файлов: добавьте файл для него или файл «для всех вариантов».",
+  "err.admin.fileVariantGone":
+    "Файл привязан к варианту «{name}», которого нет в списке вариантов. Выберите другой вариант.",
   "err.admin.productGone": "Товар не найден — возможно, его уже удалили.",
   "err.admin.orderNotFound": "Заказ не найден",
   "err.admin.unknownTimezone": "Неизвестный часовой пояс",
@@ -332,6 +336,10 @@ export const kk: SectionDict<typeof ru> = {
   "err.notify.checkTooOften": "Тексеру дәл қазір іске қосылды — бірнеше секунд күте тұрыңыз.",
   "err.admin.digitalNeedsFile":
     "Цифрлық тауарға кемінде бір файл қажет — әйтпесе сатып алушы төлейді де, ештеңе алмайды.",
+  "err.admin.variantNeedsFile":
+    "«{name}» нұсқасында файл жоқ: оған файл немесе «барлық нұсқаларға» файл қосыңыз.",
+  "err.admin.fileVariantGone":
+    "Файл тізімде жоқ «{name}» нұсқасына байланған. Басқа нұсқаны таңдаңыз.",
   "err.admin.productGone": "Тауар табылмады — мүмкін, ол жойылған.",
   "err.admin.orderNotFound": "Тапсырыс табылмады",
   "err.admin.unknownTimezone": "Белгісіз уақыт белдеуі",
@@ -589,6 +597,10 @@ export const en: SectionDict<typeof ru> = {
   "err.notify.checkTooOften": "The check has just been run — wait a few seconds.",
   "err.admin.digitalNeedsFile":
     "A digital product needs at least one file — otherwise the buyer pays and gets nothing.",
+  "err.admin.variantNeedsFile":
+    "The option “{name}” has no files: add a file for it or a file “for all options”.",
+  "err.admin.fileVariantGone":
+    "A file is linked to the option “{name}”, which is not in the options list. Choose another option.",
   "err.admin.productGone": "Product not found — it may have been deleted.",
   "err.admin.orderNotFound": "Order not found",
   "err.admin.unknownTimezone": "Unknown time zone",
@@ -849,6 +861,10 @@ export const uz: SectionDict<typeof ru> = {
   "err.notify.checkTooOften": "Tekshiruv hozirgina ishga tushirilgan — bir necha soniya kuting.",
   "err.admin.digitalNeedsFile":
     "Raqamli mahsulotga kamida bitta fayl kerak — aks holda xaridor pul toʻlaydi-yu, hech narsa olmaydi.",
+  "err.admin.variantNeedsFile":
+    "«{name}» variantida fayl yoʻq: unga fayl yoki «barcha variantlar uchun» fayl qoʻshing.",
+  "err.admin.fileVariantGone":
+    "Fayl variantlar roʻyxatida yoʻq «{name}» variantiga bogʻlangan. Boshqa variantni tanlang.",
   "err.admin.productGone": "Mahsulot topilmadi — ehtimol, u o'chirilgan.",
   "err.admin.orderNotFound": "Buyurtma topilmadi",
   "err.admin.unknownTimezone": "Nomaʼlum vaqt mintaqasi",

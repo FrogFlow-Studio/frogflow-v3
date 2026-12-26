@@ -106,15 +106,16 @@ Opens from the name in the list or with the "+ Product" button. The sections go 
 ## Product type {#kind}
 
 - "Digital: files after payment" — after the payment is confirmed, the bot sends the buyer the files itself.
+- "Course: lessons after payment" — available if learning is connected: after payment the buyer gets a link to the lessons (more below).
 - "Physical: delivery or pickup" — the order goes through the "accepted", "in progress", "ready", "delivered" steps, and the buyer is asked for the date of receipt and delivery.
 
 ## This is a course — lessons instead of files {#is-course}
 
-The tick is on a digital product if learning is connected. On — a file is not required: after payment the buyer gets a link to the lessons. Lessons and assignments are added below after saving; without lessons the course does not appear in the catalog.
+Chosen in "Product type" if learning is connected. A course does not need a file: after payment the buyer gets a link to the lessons. Lessons and assignments are added below after saving; without lessons the course does not appear in the catalog. The lesson and course page cards show only for a course, the files block only for a product (for a course — if files are already uploaded).
 
 ## Material files {#files}
 
-The "+ Русский", "+ Қазақша" buttons (and English and Uzbek when multilingual mode is connected) upload files in that language: PDF, ZIP, video up to 200 MB. You can change the language of each file or delete it with "✕". The buyer gets all files in their language.
+The "+ Русский", "+ Қазақша" buttons (and English and Uzbek when multilingual mode is connected) upload files in that language: PDF, ZIP, video up to 200 MB. You can change the language of each file or delete it with "✕". The buyer gets all files in their language. Under each file you can write a short description — the buyer sees it next to the file on delivery. If the product has variants, each file gets who receives it: "For all options" (buyers of any variant) or a specific variant (only its buyers, in their language). Each variant needs its own file or a file "for all options", otherwise the card won't save.
 
 A digital product without a file will not be saved: "otherwise the buyer pays and gets nothing". The exception is a course.
 
@@ -167,7 +168,7 @@ A tick on a physical product with stock tracking. On — while there is not enou
 
 ## Variants {#variants}
 
-Variants like "1 kg", "2 kg" with their own price — it replaces the base one. For a course these are tariffs ("Self-study", "With homework review"). "+ Variant" adds a line, "✕" deletes it.
+Variants like "1 kg", "2 kg" with their own price — it replaces the base one. For a course these are tariffs ("Self-study", "With homework review"). "+ Variant" adds a line, "✕" deletes it; files linked to the variant are deleted with it (the card asks first). Files are assigned to variants in "Material files".
 
 ## Bundle {#bundle}
 

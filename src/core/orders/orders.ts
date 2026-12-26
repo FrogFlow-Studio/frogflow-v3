@@ -61,6 +61,7 @@ export {
   itemLanguages,
   itemMaterials,
   materialDownloadName,
+  materialLabel,
 } from "./pure";
 
 export { parseDeliveredLanguages } from "@/core/catalog/materials";
