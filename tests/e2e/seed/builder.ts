@@ -1,6 +1,7 @@
 /** Магазины с открытым разделом «Свой бот» на бесплатной неделе и один без раздела (builder.spec.ts). */
 import * as F from "../fixtures.ts";
 import type { Row, StubDb } from "../pg-stub.ts";
+import { builderRpc } from "../builder-rpc.ts";
 import { add, encrypt, hash } from "./util.ts";
 
 export function seedBuilder(db: StubDb, now: string) {
@@ -99,29 +100,5 @@ export function seedBuilder(db: StubDb, now: string) {
     },
   ]);
 
-  // builder.publish (migrations/27-1-builder.sql): новая версия описания, начальные строки —
-  // только в таблицы, которых у бота раньше не было.
-  db.rpc.publish = (d, args) => {
-    const bot = String(args.p_bot);
-    const spec = (args.p_spec ?? {}) as Row;
-    const versions = (d.tables.versions ??= []).filter((v) => v.bot_id === bot);
-    const version = Math.max(0, ...versions.map((v) => Number(v.version))) + 1;
-    const had = (key: string) =>
-      versions.some((v) => key in (((v.spec as Row)?.tables ?? {}) as Row));
-    const records = (d.tables.records ??= []);
-    let id = Math.max(0, ...records.map((r) => Number(r.id)));
-    for (const [key, def] of Object.entries((spec.tables ?? {}) as Record<string, Row>)) {
-      if (had(key)) continue;
-      for (const data of (def.rows ?? []) as Row[])
-        records.push({ id: ++id, bot_id: bot, table_key: key, data, created_at: now });
-    }
-    d.tables.versions.push({
-      bot_id: bot,
-      version,
-      spec,
-      created_at: new Date().toISOString(),
-      created_by: args.p_by ?? null,
-    });
-    return version;
-  };
+  builderRpc(db);
 }

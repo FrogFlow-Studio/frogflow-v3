@@ -10,6 +10,18 @@ export interface PreCheckout {
   languageCode?: string;
 }
 
+/** Подпись нажатой кнопки: она есть в самом сообщении, под которым нажали. */
+export function pressedLabel(u: TelegramUpdate): string | null {
+  const q = u.callback_query;
+  const rows = (q?.message as { reply_markup?: { inline_keyboard?: unknown } } | undefined)
+    ?.reply_markup?.inline_keyboard;
+  if (!Array.isArray(rows)) return null;
+  const hit = (rows.flat() as Array<{ text?: unknown; callback_data?: unknown }>).find(
+    (b) => b.callback_data === q?.data,
+  );
+  return typeof hit?.text === "string" ? hit.text : null;
+}
+
 export type ParsedUpdate =
   | { type: "event"; from: number; inbound: Inbound; callbackQueryId?: string }
   /** Telegram спрашивает, можно ли списать оплату: ответить за 10 секунд. */

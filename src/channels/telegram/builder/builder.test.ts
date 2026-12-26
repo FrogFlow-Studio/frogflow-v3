@@ -70,6 +70,10 @@ function bot(spec: BotSpec, over: { status?: string; blocked?: number } = {}) {
   const versions = {
     select: () => versions,
     eq: () => versions,
+    // Переписка и рассылки проверены на своей базе: tests/builder/clients-db.test.ts.
+    in: () => versions,
+    insert: async () => ({ error: null }),
+    order: async () => ({ data: [], error: null }),
     maybeSingle: async () => ({ data: { spec }, error: null }),
   };
   const ctx = {

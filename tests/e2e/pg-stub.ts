@@ -23,7 +23,8 @@ import {
 
 export type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
-export type Rpc = (db: StubDb, args: Row) => unknown;
+/** tenant — магазин из ключа арендатора: в настоящей базе это current_bot_id(). */
+export type Rpc = (db: StubDb, args: Row, tenant: string | null) => unknown;
 
 export type StubDb = {
   tables: Tables;
@@ -509,7 +510,7 @@ function rest(db: StubDb, req: IncomingMessage, url: URL, body: Buffer, res: Ser
     const args = body.length
       ? (JSON.parse(body.toString()) as Row)
       : Object.fromEntries(url.searchParams);
-    return send(res, 200, fn(db, args) ?? null);
+    return send(res, 200, fn(db, args, tenant) ?? null);
   }
 
   const missing = unknownColumn(table, url, body);

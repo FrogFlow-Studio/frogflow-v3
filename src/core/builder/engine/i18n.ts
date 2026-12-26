@@ -374,4 +374,32 @@ export const SYSTEM = {
     en: "Photos: {n}",
     ky: "Сүрөт: {n}",
   },
+  unsubscribe: {
+    ru: "Отписаться от рассылок",
+    kk: "Хабарламалардан бас тарту",
+    uz: "Xabarnomalardan voz kechish",
+    en: "Unsubscribe from updates",
+    ky: "Кабарлардан баш тартуу",
+  },
+  subscribe: {
+    ru: "Подписаться снова",
+    kk: "Қайта жазылу",
+    uz: "Qayta obuna bo'lish",
+    en: "Subscribe again",
+    ky: "Кайра жазылуу",
+  },
+  unsubscribed: {
+    ru: "Больше не будем присылать рассылки. Бот по-прежнему отвечает, а сообщения о ваших заказах и записях приходят как раньше.",
+    kk: "Енді хабарлама таратпаймыз. Бот бұрынғыдай жауап береді, тапсырыстарыңыз бен жазылуларыңыз туралы хабарлар келе береді.",
+    uz: "Endi xabarnoma yubormaymiz. Bot avvalgidek javob beradi, buyurtma va yozuvlaringiz haqidagi xabarlar kelaveradi.",
+    en: "We won't send you mailings any more. The bot still answers, and messages about your orders and bookings keep coming.",
+    ky: "Эми кабар таратпайбыз. Бот мурдагыдай жооп берет, буйрутмаларыңыз жана жазылууларыңыз тууралуу кабарлар келе берет.",
+  },
+  subscribed: {
+    ru: "Готово, вы снова получаете рассылки.",
+    kk: "Дайын, сіз қайтадан хабарлама аласыз.",
+    uz: "Tayyor, siz yana xabarnoma olasiz.",
+    en: "Done, you will receive mailings again.",
+    ky: "Даяр, сиз кайра кабар аласыз.",
+  },
 } satisfies Record<string, Record<Lang, string>>;

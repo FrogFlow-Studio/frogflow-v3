@@ -9,7 +9,9 @@ export type Lang = z.infer<typeof Lang>;
 export const LocalText = z.partialRecord(Lang, z.string());
 export type LocalText = z.infer<typeof LocalText>;
 
-const Id = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "id: латиница в нижнем регистре, цифры, _");
+export const Id = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{0,39}$/, "id: латиница в нижнем регистре, цифры, _");
 
 export const FieldType = z.enum([
   "text",

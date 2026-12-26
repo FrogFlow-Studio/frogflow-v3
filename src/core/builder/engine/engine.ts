@@ -72,6 +72,29 @@ const RETURN_MAX = 10;
 const NUDGE = "_nudge";
 /** Код ссылки, по которой клиент пришёл впервые. */
 export const SOURCE = "_src";
+/** Когда клиент пришёл впервые и когда писал в последний раз, ISO UTC. */
+export const SINCE = "_since";
+export const SEEN = "_seen";
+/** Шаги, до которых клиент доходил: по ним строится воронка. Каждый шаг один раз. */
+export const PATH = "_path";
+const PATH_MAX = 300;
+/** Отписан от рассылок; остановил бота; закреплён за сотрудником; сколько и чего заплатил. */
+export const OFF = "_off";
+export const GONE = "_gone";
+export const ASSIGNED = "_to";
+export const PAID = "_paid";
+/** Кнопки «Отписаться» и «Подписаться снова». */
+export const SUB_OFF = "sub:off";
+export const SUB_ON = "sub:on";
+/** События, которые начал не клиент: время, оплата, продавец. */
+const NOT_CLIENT = new Set<Inbound["kind"]>([
+  "timer",
+  "payment",
+  "transfer_missing",
+  "booking_cancel",
+  "seller_reply",
+  "release",
+]);
 /** Столько знаков Telegram принимает в кнопку «Скопировать» и в подсказку поля ввода. */
 const COPY_MAX = 256;
 const HINT_MAX = 64;
@@ -95,6 +118,13 @@ const KEEP_ON_START = [
   INVITED_BY,
   NUDGE,
   SOURCE,
+  SINCE,
+  SEEN,
+  PATH,
+  OFF,
+  GONE,
+  ASSIGNED,
+  PAID,
   "tags",
   "calc",
 ];
@@ -353,6 +383,12 @@ export function createEngine(opts: EngineOptions) {
           rev: 0,
         };
     if (event.userName) conv.vars.user = { name: event.userName };
+    if (!loaded) conv.vars[SINCE] = now().toISOString();
+    if (!NOT_CLIENT.has(event.kind)) {
+      conv.vars[SEEN] = now().toISOString();
+      // Раз пишет, значит, бота он не останавливал или включил снова.
+      delete conv.vars[GONE];
+    }
 
     const nudgeKey = `${event.chatId}:nudge`;
     const fx: Effects = {
@@ -369,11 +405,7 @@ export function createEngine(opts: EngineOptions) {
     const t = (text: LocalText) =>
       render(translate(text, conv.lang), worded(conv.vars, conv.lang, true));
     /** Текст шага с оформлением. Ответы клиента подставляются как есть, без разметки. */
-    const rich = (text: LocalText) => {
-      const src = render(translate(text, conv.lang), worded(conv.vars, conv.lang, true), shield);
-      const { text: plain, marks } = parseMarkup(src);
-      return { text: plain, ...(marks.length ? { marks } : {}) };
-    };
+    const rich = (text: LocalText) => compose(conv, text);
     /** Значение для таблицы: одно и то же, на каком бы языке ни говорил клиент. */
     const stored = (tpl: string) => render(tpl, worded(conv.vars, spec.bot.defaultLanguage));
     let noted = 0;
@@ -422,6 +454,13 @@ export function createEngine(opts: EngineOptions) {
       return call?.type === "call" ? call.next : undefined;
     }
 
+    /** Отметить шаг в пути клиента: воронка считает людей, а не проходы. */
+    function passed(id: string): void {
+      const path = typeof conv.vars[PATH] === "string" ? conv.vars[PATH].split(",") : [];
+      if (path.includes(id) || path.length >= PATH_MAX) return;
+      conv.vars[PATH] = [...path, id].join(",");
+    }
+
     async function advance(from: string): Promise<void> {
       let id: string | undefined = from;
       for (let n = 0; id !== undefined; n++) {
@@ -431,6 +470,7 @@ export function createEngine(opts: EngineOptions) {
         if (!step) throw new EngineError(`Нет шага «${id}»`);
         conv.waiting = null;
         leavePieces(id);
+        passed(id);
         id = await runStep(id, step);
         note();
       }
@@ -1087,6 +1127,8 @@ export function createEngine(opts: EngineOptions) {
         case "save": {
           const row: Row = {};
           for (const [field, tpl] of Object.entries(step.values)) row[field] = stored(tpl);
+          // Чья это строка: по ней её видно в карточке клиента, и ему можно написать о ней.
+          row.chat_id ??= conv.chatId;
           fx.rows.push({ table: step.table, row });
           return step.next;
         }
@@ -1482,6 +1524,17 @@ export function createEngine(opts: EngineOptions) {
       return out;
     }
 
+    /** Рассылки: отписать или вернуть. Разговор остаётся там, где был. */
+    function subscribe(on: boolean): void {
+      if (on) delete conv.vars[OFF];
+      else conv.vars[OFF] = true;
+      say(phrase(on ? SYSTEM.subscribed : SYSTEM.unsubscribed), [
+        on
+          ? { text: phrase(SYSTEM.unsubscribe), data: SUB_OFF }
+          : { text: phrase(SYSTEM.subscribe), data: SUB_ON },
+      ]);
+    }
+
     /** Клиент снова с ботом: бот повторяет вопрос, на котором его прервали, или начинает сначала. */
     async function resume(): Promise<void> {
       conv.mode = "bot";
@@ -1616,6 +1669,13 @@ export function createEngine(opts: EngineOptions) {
         tell(say(sum, who, ev.provider, ev.paymentId), "money");
         return true;
       }
+      const before = rowOf(conv.vars, PAID);
+      conv.vars[PAID] = {
+        ...before,
+        n: Number(before.n ?? 0) + 1,
+        [ev.currency]: Number(before[ev.currency] ?? 0) + ev.amount,
+        at: now().toISOString(),
+      };
       tell(owner.paid(sum, who, ev.provider, ev.paymentId), "money");
       // Оплаченное выдаём и тогда, когда клиент переписывается с человеком.
       await runApart(onPaid, saved);
@@ -1709,7 +1769,15 @@ export function createEngine(opts: EngineOptions) {
       if (event.invoiceId) transfer = recorded ? "paid" : "already";
       if (!recorded) return { status: "ok", sent: 0, failed: 0, ...(transfer ? { transfer } : {}) };
     } else if (event.kind === "transfer_missing") await transferMissing(event.invoiceId);
-    else if (event.kind === "callback" && event.data.startsWith("k:")) {
+    else if (event.kind === "callback" && (event.data === SUB_OFF || event.data === SUB_ON))
+      subscribe(event.data === SUB_ON);
+    else if (event.kind === "jump") {
+      // Кнопка рассылки: как пункт меню. Шаг могли убрать уже после отправки, тогда начало.
+      conv.mode = "bot";
+      setReturns([]);
+      leaveForm();
+      await advance(Object.hasOwn(spec.steps, event.step) ? event.step : spec.start);
+    } else if (event.kind === "callback" && event.data.startsWith("k:")) {
       // «Перевод сделан» работает и во время разговора с человеком.
       await onCallback(event.data);
     } else if (event.kind === "booking_cancel") {
@@ -1773,7 +1841,8 @@ export function createEngine(opts: EngineOptions) {
           if (!loaded && ref && ref !== conv.chatId) conv.vars[INVITED_BY] = ref;
         }
         await advance(target);
-      } else if (!loaded) await advance(spec.start);
+      } else if (event.command === "stop" && loaded) subscribe(false);
+      else if (!loaded) await advance(spec.start);
     } else if (conv.mode === "operator" && !forBot(event)) {
       if (event.kind === "callback")
         // Кнопка от прошлого вопроса: бот молчать не должен, но и отвечать за человека тоже.
@@ -2023,7 +2092,14 @@ export function createEngine(opts: EngineOptions) {
     return (await store.ownerOf(`invoice:${invoiceId}`)) === null;
   }
 
-  return { handle, process, ownerAction, runDueJobs, checkInvoice };
+  /** Готовый текст для этого клиента: язык, подстановки, оформление. Рассылка пишет им. */
+  function compose(conv: Pick<Conversation, "lang" | "vars">, text: LocalText) {
+    const src = render(translate(text, conv.lang), worded(conv.vars, conv.lang, true), shield);
+    const { text: plain, marks } = parseMarkup(src);
+    return { text: plain, ...(marks.length ? { marks } : {}) };
+  }
+
+  return { handle, process, ownerAction, runDueJobs, checkInvoice, compose, worded };
 }
 
 export type Engine = ReturnType<typeof createEngine>;

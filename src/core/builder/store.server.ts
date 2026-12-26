@@ -138,7 +138,11 @@ export function builderStore(ctx: { db: Db; tenant: { id: string } }): BotStore 
     async dueJobs(now, limit, prefix) {
       const q = db.from("jobs").select("key, chat_id, step, at").eq("bot_id", bot).lte("at", now);
       const rows = ok(
-        await (prefix ? q.like("key", `${prefix}%`) : q.not("key", "like", "test:%"))
+        await (
+          prefix
+            ? q.like("key", `${prefix}%`)
+            : q.not("key", "like", "test:%").not("key", "like", "mail:%")
+        )
           .order("at")
           .order("key")
           .limit(limit),
