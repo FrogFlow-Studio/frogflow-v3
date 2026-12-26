@@ -36,7 +36,11 @@ async function checks(spec: BotSpec) {
   return results.flatMap((r, i) => (r.ok ? [] : [`${scenarios[i]!.name}: ${JSON.stringify(r)}`]));
 }
 
-const NEEDS: Partial<Record<StepKind, StepKind[]>> = { branch: ["ask"], unremind: ["remind"] };
+const NEEDS: Partial<Record<StepKind, StepKind[]>> = {
+  branch: ["ask"],
+  review: ["ask"],
+  unremind: ["remind"],
+};
 
 describe("собрать бота с нуля руками", () => {
   it("в списке есть все виды шагов и все блоки, каждый один раз", () => {

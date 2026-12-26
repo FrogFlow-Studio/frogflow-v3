@@ -33,6 +33,10 @@ export function clockAfter(
 export const localDay = (at: Date, offset: string | undefined) =>
   new Date(at.getTime() + offsetMinutes(offset) * 60_000).getUTCDate();
 
+/** Сегодня у владельца: 2026-12-31. */
+export const isoToday = (at: Date, offset: string | undefined): string =>
+  new Date(at.getTime() + offsetMinutes(offset) * 60_000).toISOString().slice(0, 10);
+
 /** Следующий раз строго после now. Пропущенные разы не копятся. dayOfMonth 31 в феврале — последний день. */
 export function nextRepeat(
   at: Date,

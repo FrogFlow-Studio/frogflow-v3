@@ -77,7 +77,7 @@ export function StepList({
 }
 
 /** Где работает оформление слов; вопрос опроса Telegram показывает простым текстом. */
-const RICH = ["message", "ask", "pick", "cards", "handoff", "end"];
+const RICH = ["message", "ask", "review", "form", "pick", "cards", "handoff", "end"];
 
 /** Клиент этих шагов не видит: переводить в них нечего. */
 const NO_TEXT = new Set([
@@ -175,9 +175,18 @@ export function StepPanel({ s, spec, id, lang, setLang, onChange, onSelect, onAd
             </div>
           </div>
         ) : null}
-        {["message", "ask", "poll", "pick", "cards", "place", "contact", "block"].includes(
-          step.type,
-        ) ? (
+        {[
+          "message",
+          "ask",
+          "review",
+          "form",
+          "poll",
+          "pick",
+          "cards",
+          "place",
+          "contact",
+          "block",
+        ].includes(step.type) ? (
           <label className="block">
             <span className="label">{s.t("builder.command")}</span>
             <span className="flex items-center gap-1">

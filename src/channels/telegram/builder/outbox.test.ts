@@ -165,6 +165,19 @@ describe("отправка своего бота: кнопки, правка н�
     });
   });
 
+  it("под вопросом с кнопкой «Поделиться» «Назад» и «Пропустить» стоят своим рядом", async () => {
+    const { calls, outbox } = outboxFor();
+    await outbox.send({
+      chatId: "1",
+      text: "x",
+      request: { kind: "contact", text: "Поделиться номером", more: ["← Назад", "Пропустить"] },
+    });
+    expect((calls[0]!.payload.reply_markup as { keyboard: unknown }).keyboard).toEqual([
+      [{ text: "Поделиться номером", request_contact: true }],
+      [{ text: "← Назад" }, { text: "Пропустить" }],
+    ]);
+  });
+
   it("меню под полем ввода: постоянное, с подсказкой", async () => {
     const { calls, outbox } = outboxFor();
     await outbox.send({

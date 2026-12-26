@@ -102,6 +102,7 @@ import { Route as ApiTelegramBotIdRouteImport } from './routes/api/telegram.$bot
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
 import { Route as AppBotBookRouteImport } from './routes/app.$bot.book'
+import { Route as AppBotFormRouteImport } from './routes/app.$bot.form'
 import { Route as AppBotSeatsRouteImport } from './routes/app.$bot.seats'
 import { Route as AppBotStoreRouteImport } from './routes/app.$bot.store'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
@@ -637,6 +638,11 @@ const AppBotBookRoute = AppBotBookRouteImport.update({
   path: '/app/$bot/book',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBotFormRoute = AppBotFormRouteImport.update({
+  id: '/app/$bot/form',
+  path: '/app/$bot/form',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBotSeatsRoute = AppBotSeatsRouteImport.update({
   id: '/app/$bot/seats',
   path: '/app/$bot/seats',
@@ -1096,6 +1102,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
@@ -1257,6 +1264,7 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
@@ -1421,6 +1429,7 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
@@ -1586,6 +1595,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/assistant'
@@ -1747,6 +1757,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/assistant'
@@ -1910,6 +1921,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/_authed/assistant'
@@ -2018,6 +2030,7 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiZernioWebhookRoute: typeof ApiZernioWebhookRoute
   AppBotBookRoute: typeof AppBotBookRoute
+  AppBotFormRoute: typeof AppBotFormRoute
   AppBotSeatsRoute: typeof AppBotSeatsRoute
   AppBotStoreRoute: typeof AppBotStoreRoute
   SSlugManifestDotwebmanifestRoute: typeof SSlugManifestDotwebmanifestRoute
@@ -2685,6 +2698,13 @@ declare module '@tanstack/react-router' {
       path: '/app/$bot/book'
       fullPath: '/app/$bot/book'
       preLoaderRoute: typeof AppBotBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/form': {
+      id: '/app/$bot/form'
+      path: '/app/$bot/form'
+      fullPath: '/app/$bot/form'
+      preLoaderRoute: typeof AppBotFormRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/$bot/seats': {
@@ -3518,6 +3538,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiZernioWebhookRoute: ApiZernioWebhookRoute,
   AppBotBookRoute: AppBotBookRoute,
+  AppBotFormRoute: AppBotFormRoute,
   AppBotSeatsRoute: AppBotSeatsRoute,
   AppBotStoreRoute: AppBotStoreRoute,
   SSlugManifestDotwebmanifestRoute: SSlugManifestDotwebmanifestRoute,

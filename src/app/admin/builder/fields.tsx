@@ -26,6 +26,7 @@ import {
 } from "@/core/builder/build/settings";
 import { everyLang, setChoiceText } from "@/core/builder/build/screen";
 import type { VarInfo } from "@/core/builder/build/vars";
+import { formSteps } from "@/core/builder/spec/answers";
 import type { BotSpec, Condition as ConditionRule, Lang, LocalText } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { columnTitle, pickText, tableTitle, varTitle } from "./labels";
@@ -207,6 +208,8 @@ function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: 
       const from = Object.values(spec.steps).find((x) => "saveAs" in x && x.saveAs === value);
       return from && "text" in from ? pickText(from.text, s.locale, main) : value;
     }
+    case "scale":
+      return value === "5" ? "⭐ 1–5" : "1–10";
     case "currency":
       return value;
   }
@@ -245,7 +248,11 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
             placeholder={
               set.fallback !== undefined
                 ? String(set.fallback)
-                : s.t(EXTRA.has(set.key) ? "builder.notSet" : "builder.unlimited")
+                : s.t(
+                    EXTRA.has(set.key) || CHECK.test(set.key)
+                      ? "builder.notSet"
+                      : "builder.unlimited",
+                  )
             }
             onChange={(e) => {
               if (e.target.value === "") return put(null);
@@ -413,6 +420,9 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
             defaultValue={set.value}
             onBlur={(e) => (e.target.value.trim() === set.value ? undefined : put(e.target.value))}
           />
+          {set.key === "like" ? (
+            <span className="mt-1 block text-xs text-muted">{s.t("builder.likeHint")}</span>
+          ) : null}
         </label>
       );
     case "url":
@@ -441,6 +451,8 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
 
 /** Редкие настройки сообщения. */
 const EXTRA = new Set(["replace", "typing", "pin", "deleteAfter"]);
+/** Проверка ответа: нужна не каждому вопросу. */
+const CHECK = /^(min|max)[A-Z]|^(like|error|known)$/;
 
 /** Всё, что настраивается у этого шага. */
 export function StepSettings(p: Edit) {
@@ -448,19 +460,28 @@ export function StepSettings(p: Edit) {
   const list = stepSettings(p.spec, p.id);
   const step = p.spec.steps[p.id];
   if (!list.length && step?.type !== "schedule") return null;
-  // У сообщения редкое спрятано: рядом с текстом остаются файл и кнопки.
-  const extra = step?.type === "message" ? list.filter((set) => EXTRA.has(set.key)) : [];
+  // Редкое спрятано: рядом с текстом остаётся то, что меняют чаще.
+  const extra = list.filter((set) =>
+    step?.type === "message" ? EXTRA.has(set.key) : step?.type === "ask" && CHECK.test(set.key),
+  );
+  const used = (set: Setting) =>
+    set.kind === "text"
+      ? Object.values(set.value).some((x) => x?.trim())
+      : "value" in set && set.value !== null && set.value !== false && set.value !== "";
   return (
     <div className="space-y-3">
       <When {...p} />
+      {step?.type === "form" ? <FormQuestions {...p} /> : null}
       {list
         .filter((set) => !extra.includes(set))
         .map((set) => (
           <SettingField key={set.key} {...p} set={set} />
         ))}
       {extra.length ? (
-        <details open={extra.some((x) => x.value !== null && x.value !== false)}>
-          <summary className="cursor-pointer text-sm">{s.t("builder.extra")}</summary>
+        <details key={p.id} open={extra.some(used)}>
+          <summary className="cursor-pointer text-sm">
+            {s.t(step?.type === "ask" ? "builder.answerCheck" : "builder.extra")}
+          </summary>
           <div className="mt-2 space-y-3">
             {extra.map((set) => (
               <SettingField key={set.key} {...p} set={set} />
@@ -468,6 +489,24 @@ export function StepSettings(p: Edit) {
           </div>
         </details>
       ) : null}
+    </div>
+  );
+}
+
+/** Какие вопросы попадут на страницу анкеты: остальные бот задаст в чате. */
+function FormQuestions({ s, spec, id }: Edit) {
+  const list = formSteps(spec, id);
+  return (
+    <div className="text-sm">
+      <span className="label">{s.t("builder.formOnPage")}</span>
+      {list.length ? (
+        <ol className="list-decimal space-y-0.5 pl-5">
+          {list.map((q) => (
+            <li key={q.id}>{pickText(q.step.text, s.locale, spec.bot.defaultLanguage)}</li>
+          ))}
+        </ol>
+      ) : null}
+      <span className="mt-1 block text-xs text-muted">{s.t("builder.formOnPageHint")}</span>
     </div>
   );
 }
@@ -625,7 +664,9 @@ export function ConditionFields({
   const groups = CONDITION_GROUPS.map((g) => ({
     g,
     list: vars.filter((v) =>
-      g === "time" ? v.as === "clock" || v.as === "day" : g === (v.as ?? "answers"),
+      g === "time"
+        ? v.as === "clock" || v.as === "day"
+        : g === (v.as === "many" || !v.as ? "answers" : v.as),
     ),
   })).filter((x) => x.list.length);
   return (
@@ -657,7 +698,7 @@ export function ConditionFields({
           {conditionOps(about).map((op) => (
             <option key={op} value={op}>
               {s.t(
-                `builder.op.${about.as === "clock" || about.as === "day" ? `${about.as}.` : ""}${op}` as AdminKey,
+                `builder.op.${about.as === "clock" || about.as === "day" || about.as === "many" ? `${about.as}.` : ""}${op}` as AdminKey,
               )}
             </option>
           ))}

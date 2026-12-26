@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signInitData } from "../../src/core/storefront/init-data.ts";
 import * as F from "./fixtures.ts";
 import { watch } from "./helpers.ts";
 
@@ -269,11 +270,150 @@ test("логика руками: ветки по ответу, напомина�
   expect(errors).toEqual([]);
 });
 
+test("анкета руками: десять вопросов, проверка ответов, итог с исправлением и страница", async ({
+  page,
+}, info) => {
+  const errors = await watch(page);
+  const mine = F.BUILDER_FORM[info.project.name as keyof typeof F.BUILDER_FORM];
+  const shot = (name: string) =>
+    page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const text = page.getByRole("textbox", { name: "Текст", exact: true });
+  const said = (line: string) => page.locator("div.whitespace-pre-wrap", { hasText: line });
+  await login(page, mine.login);
+  await page.goto("/admin/builder");
+  await button("Собрать самому").click();
+  const questions: Array<[RegExp, string]> = [
+    [/^Вопрос(?! с)/, "Как вас зовут?"],
+    [/^Телефон/, "Ваш телефон?"],
+    [/^Почта/, "Ваша почта?"],
+    [/^ИИН/, "Ваш ИИН?"],
+    [/^Дата/, "Когда удобно прийти?"],
+    [/^Время/, "Во сколько?"],
+    [/^Число/, "Сколько вас будет?"],
+    [/^Несколько вариантов/, "Что подготовить?"],
+    [/^Вопрос с вариантами/, "Откуда узнали о нас?"],
+    [/^Оценка/, "Как вам у нас?"],
+  ];
+  for (const [i, [kind, line]] of questions.entries()) {
+    if (i) await button("Добавить шаг после этого").click();
+    await page.getByRole("button", { name: kind }).click();
+    await text.fill(line);
+    if (i === 1) await page.getByLabel("Можно пропустить", { exact: true }).check();
+    if (i === 6) {
+      await page.getByText("Проверка ответа", { exact: true }).click();
+      await page.getByRole("spinbutton", { name: "Не больше", exact: true }).fill("5");
+      await page
+        .getByRole("textbox", { name: "Что сказать, если ответ не подошёл", exact: true })
+        .fill("Больше пяти не поместится.");
+      await shot("form-1-check");
+    }
+    if (i === 7) await shot("form-2-many");
+  }
+  await button("Добавить шаг после этого").click();
+  await shot("form-3-kinds");
+  await page.getByRole("button", { name: /^Итог анкеты/ }).click();
+
+  // Проба: негодный ответ не проходит, один ответ исправляется без повтора остальных.
+  await button("Начать разговор").click();
+  const field = page.getByPlaceholder("Сообщение").last();
+  const send = async (line: string, next: string) => {
+    await field.fill(line);
+    await field.press("Enter");
+    await expect(said(next).last()).toBeVisible();
+  };
+  await button("Оставить заявку").last().click();
+  await expect(said("Как вас зовут?").last()).toBeVisible();
+  await send("Асель", "Ваш телефон?");
+  await page.getByRole("button", { name: "Пропустить", exact: true }).last().click();
+  await expect(said("Ваша почта?").last()).toBeVisible();
+  await send("asel@mail.kz", "Ваш ИИН?");
+  await send("900101300017", "Когда удобно прийти?");
+  await send("31.12.2027", "Во сколько?");
+  await send("14:30", "Сколько вас будет?");
+  await send("9", "Больше пяти не поместится.");
+  await send("4", "Что подготовить?");
+  await page
+    .getByRole("button", { name: /Вариант 1/ })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "Готово", exact: true }).last().click();
+  await expect(said("Откуда узнали о нас?").last()).toBeVisible();
+  await page
+    .getByRole("button", { name: /Вариант 2/ })
+    .last()
+    .click();
+  await expect(said("Как вам у нас?").last()).toBeVisible();
+  await page.getByRole("button", { name: /5/ }).last().click();
+  await expect(said("Проверьте ответы").last()).toContainText("31.12.2027");
+  await shot("form-4-phone");
+  await page
+    .getByRole("button", { name: "Изменить", exact: true })
+    .and(page.locator(":enabled"))
+    .last()
+    .click();
+  await page.getByRole("button", { name: "Ваша почта?", exact: true }).last().click();
+  await send("new@mail.kz", "Проверьте ответы");
+  await expect(said("Проверьте ответы").last()).toContainText("new@mail.kz");
+  await expect(said("Проверьте ответы").last()).toContainText("Асель");
+  await page.getByRole("button", { name: "Всё верно", exact: true }).last().click();
+  await button("Сохранить").click();
+  await expect(
+    page.getByText("Сохранено. Проверки пройдены заново.", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("без открытого раздела страница конструктора уводит на обзор", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "один магазин на оба проекта");
   const errors = await watch(page);
   await login(page, F.BUILDER_OFF.login);
   await page.goto("/admin/builder");
   await expect(page).toHaveURL(/\/admin$/);
+  expect(errors).toEqual([]);
+});
+
+test("анкета на странице внутри чата: проверяет ответы и отдаёт их боту", async ({
+  page,
+}, info) => {
+  const errors = await watch(page);
+  const initData = signInitData(
+    {
+      auth_date: String(Math.floor(Date.now() / 1000)),
+      user: JSON.stringify({ id: F.BUILDER_GUEST, first_name: "Асель" }),
+    },
+    F.BUILDER_LIVE_TOKEN,
+  );
+  await page.route("https://telegram.org/**", (r) =>
+    r.fulfill({ contentType: "text/javascript", body: "" }),
+  );
+  await page.addInitScript((data) => {
+    const w = globalThis as unknown as Record<string, unknown>;
+    w.Telegram = {
+      WebApp: { initData: data, ready() {}, expand() {}, sendData: (s: string) => (w.sent = s) },
+    };
+  }, initData);
+  await page.goto(`/app/${F.BUILDER_LIVE.id}/form?lang=ru`);
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  const submit = page.getByRole("button", { name: "Отправить ответы", exact: true });
+  await field("Как вас зовут?").fill("Асель");
+  await field("Ваша почта?").fill("asel");
+  await page.getByRole("checkbox", { name: "Чай", exact: true }).check();
+  await submit.click();
+  await expect(page.getByText("Почта нужна для билета.", { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("page-1-errors.png"), fullPage: true });
+  await field("Ваша почта?").fill("asel@mail.kz");
+  await page.getByRole("button", { name: "5", exact: true }).click();
+  await submit.click();
+  const sent = await page.evaluate(() => (globalThis as unknown as { sent?: string }).sent);
+  expect(JSON.parse(sent ?? "null")).toEqual({
+    answers: { name: "Асель", mail: "asel@mail.kz", many: ["tea"], rate: "5" },
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
   expect(errors).toEqual([]);
 });

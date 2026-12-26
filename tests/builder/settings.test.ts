@@ -77,7 +77,14 @@ describe("настройки шага руками", () => {
         if (s.kind === "cards" || s.kind === "place") continue;
         const next = setSetting(r.spec, id, s.key, other(s));
         expect(next, `${id}.${s.key}`).not.toBeNull();
-        expect(hardIssues(next), `${id}.${s.key}`).toEqual([]);
+        // Единственный вопрос анкеты стал таким, что страница его не покажет: об этом и говорим.
+        const form = r.spec.steps[r.id]!;
+        const only = form.type === "form" && form.next === id && s.key === "input";
+        const known = only ? ["form_empty"] : [];
+        expect(
+          hardIssues(next).map((x) => x.code),
+          `${id}.${s.key}`,
+        ).toEqual(known);
         const again = stepSettings(next!, id).find((x) => x.key === s.key);
         if (s.kind !== "select" && s.kind !== "days")
           expect(again?.value, `${id}.${s.key}`).toEqual(other(s));

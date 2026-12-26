@@ -280,7 +280,7 @@ export function setSum(spec: BotSpec, id: string, change: Partial<Sum> & { set?:
 
 const canNudge = (step: Step | undefined): step is Of<"ask"> =>
   !!step &&
-  (["ask", "poll", "pick", "cards", "block"].includes(step.type) ||
+  (["ask", "review", "form", "poll", "pick", "cards", "block"].includes(step.type) ||
     (step.type === "message" && !!step.buttons?.length && !step.next));
 
 /** Можно ли здесь ждать молчащего клиента: только на шаге, который ждёт ответа. */

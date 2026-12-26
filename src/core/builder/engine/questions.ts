@@ -55,7 +55,7 @@ export const MONTHS: Record<Lang, string[]> = {
 };
 export const WEEK: Record<Lang, string[]> = {
   ru: "Пн Вт Ср Чт Пт Сб Вс".split(" "),
-  kk: "Дс Сс Ср Бс Жм Сб Жс".split(" "),
+  kk: "Дс Сс Ср Бс Жм Сн Жс".split(" "),
   uz: "Du Se Ch Pa Ju Sh Ya".split(" "),
   en: "Mo Tu We Th Fr Sa Su".split(" "),
   ky: "Дш Шш Шр Бш Жм Иш Жш".split(" "),

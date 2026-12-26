@@ -1,4 +1,4 @@
-import type { BotSpec, LocalText, Step } from "../spec";
+import type { BotSpec, Lang, LocalText, Step } from "../spec";
 import { stepLinks } from "./edit";
 
 /** Что бот уже знает о клиенте к этому шагу: ответы, выбранная строка, запись, заказ, оплата. */
@@ -87,6 +87,31 @@ export function paidBefore(spec: BotSpec, id: string): boolean {
   });
 }
 
+const ASK_KIND: Partial<Record<Extract<Step, { type: "ask" }>["input"], VarInfo["kind"]>> = {
+  number: "number",
+  rating: "number",
+  choice: "choice",
+  many: "choice",
+  photo: "photo",
+  photos: "photo",
+  file: "photo",
+  voice: "photo",
+  video: "photo",
+  location: "place",
+};
+
+const NIGHTS: Record<Lang, string> = {
+  ru: "сколько ночей",
+  kk: "неше түн",
+  uz: "necha kecha",
+  en: "nights",
+  ky: "канча түн",
+};
+
+/** «Когда заезд: сколько ночей». */
+const withWord = (text: LocalText, word: Record<Lang, string>): LocalText =>
+  Object.fromEntries(Object.entries(text).map(([l, v]) => [l, `${v}: ${word[l as Lang]}`]));
+
 export function stepVars(spec: BotSpec, id: string): VarInfo[] {
   const step = spec.steps[id];
   if (!step) return [];
@@ -95,17 +120,25 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
       (ref) => ({ ref, kind: "choice" as const, from: id, label: step.text, key: null }),
     );
   if (step.type === "ask") {
-    const kind = (
-      { number: "number", choice: "choice", photo: "photo", location: "place" } as const
-    )[step.input as "number"];
     return [
       {
         ref: step.input === "location" ? `${step.saveAs}.map` : step.saveAs,
-        kind: kind ?? "text",
+        kind: ASK_KIND[step.input] ?? "text",
         from: id,
         label: step.text,
         key: null,
       },
+      ...(step.input === "period"
+        ? [
+            {
+              ref: `${step.saveAs}.days`,
+              kind: "number" as const,
+              from: id,
+              label: withWord(step.text, NIGHTS),
+              key: null,
+            },
+          ]
+        : []),
     ];
   }
   if (step.type === "poll")

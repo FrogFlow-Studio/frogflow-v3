@@ -83,3 +83,25 @@ describe("нажатие кнопки", () => {
     });
   });
 });
+
+describe("файлы от клиента", () => {
+  const sent = (more: object) =>
+    parseBuilderUpdate({
+      ...msg(""),
+      message: { ...msg("").message, text: undefined, ...more },
+    } as unknown as TelegramUpdate);
+
+  it("голос, кружок, видео и звук приходят файлом со своим видом", () => {
+    for (const kind of ["voice", "video_note", "video", "audio"])
+      expect(sent({ [kind]: { file_id: "f1" } })).toMatchObject({
+        inbound: { kind: "file", file: { id: "f1", kind } },
+      });
+  });
+
+  it("ответы со страницы анкеты доходят до движка строкой", () => {
+    const data = JSON.stringify({ answers: { name: "Асель" } });
+    expect(sent({ web_app_data: { data, button_text: "Открыть" } })).toMatchObject({
+      inbound: { kind: "web_app", data },
+    });
+  });
+});

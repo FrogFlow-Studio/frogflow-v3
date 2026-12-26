@@ -3,6 +3,8 @@ import { setMedia, setPlaceName, type CardItem } from "./media";
 import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./edit";
 import { everyLang } from "./screen";
 import { starter } from "./starter";
+import { ASK_INPUTS } from "../spec/schema";
+import { MAX_PHOTOS, type AskInput, type AskStep } from "../spec/answers";
 import { stepVars, varsBefore, type VarInfo } from "./vars";
 
 /**
@@ -35,7 +37,7 @@ export type Setting = {
   | { kind: "plain"; value: string; mode?: "tel" }
 );
 /** Из чего выбирают: экран подписывает варианты по-своему. */
-export type SelectOf = "input" | "table" | "column" | "currency" | "var" | "option";
+export type SelectOf = "input" | "table" | "column" | "currency" | "var" | "option" | "scale";
 
 type Params = Record<string, unknown>;
 
@@ -45,7 +47,111 @@ const put = (spec: BotSpec, id: string, step: Step): BotSpec => ({
 });
 
 const CURRENCIES = ["KZT", "KGS", "UZS", "RUB", "USD"];
-const INPUTS = ["text", "number", "phone", "date", "photo", "location"];
+/** Вопрос с вариантами меняется только на другой с вариантами: иначе пропали бы сами варианты. */
+const PICKED: readonly string[] = ["choice", "many"];
+const inputsFor = (now: string): string[] =>
+  PICKED.includes(now) ? [...PICKED] : ASK_INPUTS.filter((x) => !PICKED.includes(x));
+
+/** Границы ответа: у каждого вида свои слова и свои пределы. */
+const RANGE: Partial<Record<AskInput, { name: string; from: number; to: number }>> = {
+  text: { name: "Chars", from: 1, to: 4000 },
+  number: { name: "Number", from: -1_000_000_000, to: 1_000_000_000 },
+  date: { name: "Date", from: -36_500, to: 3650 },
+  period: { name: "Date", from: -36_500, to: 3650 },
+  time: { name: "Time", from: 0, to: 23 },
+  many: { name: "Count", from: 1, to: 12 },
+  photos: { name: "Count", from: 1, to: MAX_PHOTOS },
+};
+
+function askSettings(step: AskStep): Setting[] {
+  const range = RANGE[step.input];
+  const bool = (key: "own" | "calendar" | "back" | "skip" | "known"): Setting => ({
+    key,
+    kind: "bool",
+    value: step[key] === true,
+  });
+  const edge = (side: "min" | "max"): Setting[] =>
+    range
+      ? [
+          {
+            key: `${side}${range.name}`,
+            kind: "number",
+            value: step.check?.[side] ?? null,
+            min: range.from,
+            // Отметить можно не больше, чем вариантов в вопросе.
+            max: step.input === "many" ? (step.choices?.length ?? range.to) : range.to,
+          },
+        ]
+      : [];
+  return [
+    {
+      key: "input",
+      kind: "select",
+      value: step.input,
+      options: inputsFor(step.input),
+      of: "input",
+    },
+    ...(step.input === "phone" ? [bool("own")] : []),
+    ...(step.input === "date" ? [bool("calendar")] : []),
+    ...(step.input === "rating"
+      ? [
+          {
+            key: "scale",
+            kind: "select" as const,
+            value: String(step.scale ?? 5),
+            options: ["5", "10"],
+            of: "scale" as const,
+          },
+        ]
+      : []),
+    bool("back"),
+    bool("skip"),
+    ...edge("min"),
+    ...edge("max"),
+    ...(step.input === "text"
+      ? [{ key: "like", kind: "plain" as const, value: step.check?.like ?? "" }]
+      : []),
+    { key: "error", kind: "text", value: step.error ?? {}, vars: [], usual: true },
+    bool("known"),
+  ];
+}
+
+/** Настройка вопроса; undefined — это не она. */
+function setAsk(step: AskStep, key: string, value: SettingValue): AskStep | null | undefined {
+  const flag = ["own", "calendar", "back", "skip", "known"].find((k) => k === key) as
+    "own" | undefined;
+  if (flag) {
+    const { [flag]: _, ...bare } = step;
+    return value === true ? { ...bare, [flag]: true } : bare;
+  }
+  if (key === "scale") {
+    const { scale: _, ...bare } = step;
+    return value === "10" ? { ...bare, scale: 10 } : bare;
+  }
+  if (key === "error") {
+    const { error: _, ...bare } = step;
+    return emptyText(local(value)) ? bare : { ...bare, error: local(value) };
+  }
+  if (key === "input") {
+    // Границы, календарь и шкала у другого вида ответа значат другое.
+    const { own: _o, calendar: _c, scale: _s, check: _k, ...bare } = step;
+    return { ...bare, input: value as AskInput };
+  }
+  const side = /^(min|max)[A-Z]/.exec(key)?.[1] as "min" | "max" | undefined;
+  if (!side && key !== "like") return undefined;
+  const { check, ...bare } = step;
+  const { [side ?? "like"]: _, ...rest } = check ?? {};
+  const like = str(value).trim();
+  if (key === "like" && like.length > 40) return null;
+  const next = side
+    ? value === null
+      ? rest
+      : { ...rest, [side]: value as number }
+    : like
+      ? { ...rest, like }
+      : rest;
+  return Object.keys(next).length ? { ...bare, check: next } : bare;
+}
 
 /** Таблицы, которые ведёт владелец: из них бот показывает и продаёт. */
 export function ownerTables(spec: BotSpec): string[] {
@@ -119,22 +225,11 @@ export function stepSettings(spec: BotSpec, id: string): Setting[] {
       ];
     }
     case "ask":
-      return [
-        ...(step.input === "choice"
-          ? []
-          : [
-              {
-                key: "input",
-                kind: "select" as const,
-                value: step.input,
-                options: INPUTS,
-                of: "input" as const,
-              },
-            ]),
-        ...(step.input === "phone"
-          ? [{ key: "own", kind: "bool" as const, value: step.own === true }]
-          : []),
-      ];
+      return askSettings(step);
+    case "review":
+      return [{ key: "reviewOk", kind: "text", value: step.ok ?? {}, vars: [], usual: true }];
+    case "form":
+      return [{ key: "formButton", kind: "text", value: step.button ?? {}, vars: [], usual: true }];
     case "poll":
       return [
         {
@@ -355,6 +450,10 @@ export function setSetting(
     if (value < setting.min || value > setting.max) return null;
   }
   if (step.type === "block") return setParam(spec, id, step, setting, value);
+  if (step.type === "ask") {
+    const next = setAsk(step, key, value);
+    if (next !== undefined) return next && put(spec, id, next);
+  }
   switch (key) {
     case "media":
       return setMedia(spec, id, value as Media | null);
@@ -402,13 +501,16 @@ export function setSetting(
       const { replace: _, ...bare } = step;
       return put(spec, id, value === true ? { ...bare, replace: true } : bare);
     }
-    case "input": {
-      if (step.type !== "ask") return null;
-      const { own: _, ...bare } = step;
-      return put(spec, id, { ...bare, input: value } as Step);
+    case "reviewOk": {
+      if (step.type !== "review") return null;
+      const { ok: _, ...bare } = step;
+      return put(spec, id, emptyText(local(value)) ? bare : { ...bare, ok: local(value) });
     }
-    case "own":
-      return put(spec, id, { ...step, own: value === true } as Step);
+    case "formButton": {
+      if (step.type !== "form") return null;
+      const { button: _, ...bare } = step;
+      return put(spec, id, emptyText(local(value)) ? bare : { ...bare, button: local(value) });
+    }
     case "correct": {
       if (step.type !== "poll") return null;
       const { correct: _, explanation: __, ...bare } = step;
@@ -575,7 +677,7 @@ function setAccessDays(
 export const MAX_CHOICES = 12;
 
 const choicesOf = (step: Step | undefined) =>
-  step?.type === "ask" && step.input === "choice"
+  step?.type === "ask" && PICKED.includes(step.input)
     ? (step.choices ?? [])
     : step?.type === "poll"
       ? step.options
@@ -627,8 +729,15 @@ export interface ConditionChoice {
   /** Варианты ответа, если их список известен. */
   options: Array<{ value: string; text: LocalText }> | null;
   /** Не ответ клиента: метка, счётчик, время дня, день недели. */
-  as?: "tags" | "calc" | "clock" | "day";
+  as?: "tags" | "calc" | "clock" | "day" | "many";
 }
+
+const FIELD_NAME = /^[a-z][a-z0-9_]{0,39}$/;
+/** «Вариант: вопрос» — вариант впереди, чтобы его было видно в узком списке. */
+const pairOf = (question: LocalText, option: LocalText): LocalText =>
+  Object.fromEntries(
+    Object.entries(option).map(([l, v]) => [l, `${v}: ${question[l as Lang] ?? ""}`]),
+  );
 
 /** Варианты ответа, если их список известен: у вопроса, опроса или кнопок, которые запоминают. */
 function optionsOf(spec: BotSpec, info: VarInfo): ConditionChoice["options"] {
@@ -658,6 +767,19 @@ function conditionChoices(spec: BotSpec, infos: VarInfo[], now?: Condition): Con
     if (name0 === "user" || name0 === "calc" || (field && info.kind === "photo")) continue;
     if (seen.has(name)) continue;
     seen.add(name);
+    const step = info.from ? spec.steps[info.from] : undefined;
+    // Галочки: каждый вариант отмечен или нет сам по себе.
+    if (step?.type === "ask" && step.input === "many") {
+      for (const c of step.choices ?? [])
+        if (FIELD_NAME.test(c.value))
+          out.push({
+            name: `${name}.${c.value}`,
+            info: { ...info, ref: `${name}.${c.value}`, label: pairOf(step.text, c.text) },
+            options: null,
+            as: "many",
+          });
+      continue;
+    }
     out.push({ name, info, options: optionsOf(spec, info) });
   }
   out.push(...worldChoices(spec));
@@ -732,7 +854,7 @@ export interface ConditionChange {
 
 /** Какие сравнения имеют смысл для такого ответа. */
 export function conditionOps(v: ConditionChoice): ConditionOp[] {
-  if (v.as === "tags" || v.info.kind === "place") return ["set", "unset"];
+  if (v.as === "tags" || v.as === "many" || v.info.kind === "place") return ["set", "unset"];
   if (v.as === "clock") return ["gte", "lt"];
   if (v.as === "day") return ["eq", "ne", "gte", "lte"];
   if (v.options) return ["eq", "ne", "set", "unset"];

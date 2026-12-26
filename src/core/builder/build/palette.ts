@@ -10,19 +10,28 @@ import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
  * запасной выход, шаг после оплаты, — поэтому бот остаётся рабочим сразу после добавления.
  */
 export const PALETTE = {
-  talk: [
-    "message",
-    "cards",
-    "place",
-    "contact",
+  talk: ["message", "cards", "place", "contact"],
+  ask: [
     "ask",
     "choice",
+    "many",
     "number",
+    "rating",
     "phone",
+    "email",
+    "iin",
     "date",
+    "time",
+    "period",
     "photo",
+    "photos",
+    "file",
+    "voice",
+    "video",
     "location",
     "poll",
+    "form",
+    "review",
   ],
   sell: ["booking", "bookings", "shop", "transfer", "stars", "seats", "ticket", "access"],
   logic: ["branch", "choose", "by_time", "random", "tag", "calc", "call"],
@@ -62,6 +71,18 @@ const BUTTON: Record<StepKind, StarterKey> = {
   date: "goAsk",
   photo: "goAsk",
   location: "goAsk",
+  many: "goAsk",
+  rating: "goRate",
+  email: "goAsk",
+  iin: "goAsk",
+  time: "goAsk",
+  period: "goAsk",
+  photos: "goAsk",
+  file: "goAsk",
+  voice: "goAsk",
+  video: "goAsk",
+  form: "goAsk",
+  review: "goAsk",
   poll: "goPoll",
   booking: "goBook",
   bookings: "goBookings",
@@ -287,7 +308,9 @@ const ask = (input: Extract<Step, { type: "ask" }>["input"], text: StarterKey, n
         type: "ask",
         text: b.text(text),
         input,
-        ...(input === "choice" ? { choices } : {}),
+        ...(input === "choice" || input === "many" ? { choices } : {}),
+        ...(input === "date" ? { calendar: true, check: { min: 0 } } : {}),
+        ...(input === "period" ? { check: { min: 0 } } : {}),
         saveAs: b.saveAs(name),
         next: b.cont,
       }),
@@ -346,6 +369,42 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
   date: ask("date", "date", "date"),
   photo: ask("photo", "photo", "photo"),
   location: ask("location", "location", "place"),
+  many: ask("many", "manyText", "picked"),
+  rating: ask("rating", "ratingText", "rating"),
+  email: ask("email", "email", "email"),
+  iin: ask("iin", "iin", "iin"),
+  time: ask("time", "timeText", "time"),
+  period: ask("period", "period", "period"),
+  photos: ask("photos", "photos", "photos"),
+  file: ask("file", "file", "file"),
+  voice: ask("voice", "voice", "voice"),
+  video: ask("video", "video", "video"),
+  // Анкета приходит с двумя вопросами и итогом: остальные вопросы владелец добавит между ними.
+  form: (b) => {
+    const review = b.step({ type: "review", text: b.text("reviewText"), next: b.cont });
+    const phone = b.step({
+      type: "ask",
+      text: b.text("phoneShort"),
+      input: "phone",
+      saveAs: b.saveAs("phone"),
+      next: review,
+    });
+    const first = b.step({
+      type: "ask",
+      text: b.text("question"),
+      input: "text",
+      saveAs: b.saveAs("answer"),
+      next: phone,
+    });
+    return {
+      id: b.step({ type: "form", text: b.text("formText"), next: first }),
+      last: review,
+    };
+  },
+  review: (b) =>
+    [...b.before].some((id) => b.spec.steps[id]?.type === "ask")
+      ? { id: b.step({ type: "review", text: b.text("reviewText"), next: b.cont }) }
+      : null,
   poll: (b) => ({
     id: b.step({
       type: "poll",
@@ -788,6 +847,9 @@ function lastAnswer(b: Sheet): { rule: Condition; options: Array<{ value: string
             ? step.buttons?.flatMap((x) => (x.set && x.set.as === name ? [x.set] : []))
             : undefined;
   const about = { var: name!, ...(field && field !== "map" ? { field } : {}) };
+  // Галочки: условие про один вариант, а не про весь ответ.
+  if (step?.type === "ask" && step.input === "many" && options?.[0])
+    return { rule: { var: name!, field: options[0].value, op: "set" }, options: undefined };
   const rule: Condition = options?.[0]
     ? { ...about, op: "eq", value: options[0].value }
     : at?.kind === "number"

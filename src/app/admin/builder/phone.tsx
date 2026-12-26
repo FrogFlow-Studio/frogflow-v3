@@ -12,6 +12,7 @@ import {
 } from "@/core/builder/sim/phone";
 import { Thumb } from "./media";
 import { Rich } from "./rich";
+import type { AdminKey } from "@/app/i18n/admin";
 import type { Screen } from "./shared";
 
 /**
@@ -41,6 +42,7 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
   );
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [slots, setSlots] = useState<Array<{ date: string; times: string[] }> | null>(null);
+  const [sheet, setSheet] = useState<PhoneQuestion[] | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setLines([]);
@@ -49,6 +51,7 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
     setHall(null);
     setSlots(null);
     setGoods(null);
+    setSheet(null);
   }, [session]);
   // Фигурные скобки обязательны: в новых браузерах scrollIntoView возвращает Promise, и React
   // принял бы его за функцию уборки — страница падала с «l is not a function».
@@ -66,12 +69,15 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
       setSlots(session.waits() === "calendar" ? await session.calendar() : null);
       setGoods(session.waits() === "store" ? await session.store() : null);
       setBasket({});
+      setSheet(session.waits() === "form" ? await session.form() : null);
     } catch (e) {
       setLines([...session.lines()]);
       setFailed(e instanceof Error ? e.message : String(e));
     }
   };
   const waits = session.waits();
+  const said = [...lines].reverse().find((l) => l.from === "bot");
+  const request = said?.from === "bot" ? said.msg.request : undefined;
   const last = session.buttons();
   const menu = session.menu();
   const pollLine = [...lines].reverse().find((l) => l.from === "bot");
@@ -172,7 +178,38 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
               {s.t("builder.phoneLocation")}
             </button>
           )}
-          {waits === "photo" && (
+          {request?.more?.length ? (
+            <div className="flex gap-1">
+              {request.more.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="btn-ghost flex-1 text-xs"
+                  onClick={() => void act(() => session.say(label))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {waits && FILES[waits] ? (
+            <button
+              type="button"
+              className="btn-secondary w-full text-sm"
+              onClick={() => void act(() => session.file(FILES[waits]!))}
+            >
+              {s.t(`builder.phoneSend.${waits}` as AdminKey)}
+            </button>
+          ) : null}
+          {sheet ? (
+            <PhoneForm
+              s={s}
+              lang={lang}
+              questions={sheet}
+              onSend={(answers) => void act(() => session.sendForm(answers))}
+            />
+          ) : null}
+          {(waits === "photo" || waits === "photos") && (
             <button
               type="button"
               className="btn-secondary w-full text-sm"
@@ -350,6 +387,77 @@ export function Phone({ s, spec }: { s: Screen; spec: BotSpec }) {
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+const FILES: Partial<Record<string, "document" | "voice" | "video">> = {
+  file: "document",
+  voice: "voice",
+  video: "video",
+};
+type PhoneQuestion = Awaited<ReturnType<PhoneSession["form"]>>[number];
+
+/** Страница анкеты в пробе: ответы уже заполнены подходящими, их можно поменять. */
+function PhoneForm({
+  s,
+  lang,
+  questions,
+  onSend,
+}: {
+  s: Screen;
+  lang: Lang;
+  questions: PhoneQuestion[];
+  onSend: (answers: Record<string, string | string[]>) => void;
+}) {
+  const [said, setSaid] = useState<Record<string, string | string[]>>(() =>
+    Object.fromEntries(questions.map((q) => [q.id, q.sample])),
+  );
+  const put = (id: string, v: string | string[]) => setSaid((all) => ({ ...all, [id]: v }));
+  return (
+    <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-line p-2">
+      <div className="text-[11px] text-muted">{s.t("builder.phoneForm")}</div>
+      {questions.map((q) => {
+        const now = said[q.id] ?? "";
+        const title = q.step.text[lang] ?? "";
+        return (
+          <label key={q.id} className="block text-xs">
+            <span className="block truncate">{title}</span>
+            {q.step.choices ? (
+              <select
+                className="input h-8 py-0 text-xs"
+                multiple={q.step.input === "many"}
+                size={q.step.input === "many" ? Math.min(3, q.step.choices.length) : undefined}
+                style={q.step.input === "many" ? { height: "auto" } : undefined}
+                value={now}
+                onChange={(e) =>
+                  put(
+                    q.id,
+                    q.step.input === "many"
+                      ? [...e.target.selectedOptions].map((o) => o.value)
+                      : e.target.value,
+                  )
+                }
+              >
+                {q.step.choices.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.text[lang]}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="input h-8 text-xs"
+                value={String(now)}
+                onChange={(e) => put(q.id, e.target.value)}
+              />
+            )}
+          </label>
+        );
+      })}
+      <button type="button" className="btn-secondary w-full text-sm" onClick={() => onSend(said)}>
+        {s.t("builder.phoneSeatsDone")}
+      </button>
     </div>
   );
 }

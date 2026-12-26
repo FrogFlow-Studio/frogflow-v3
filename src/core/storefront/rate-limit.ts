@@ -20,6 +20,8 @@ export const MINI_APP_BUDGETS = {
   seats: { limit: 30, windowMs: 60_000 },
   /** Календарь записи «Своего бота»: открыть и выбрать день. */
   book: { limit: 30, windowMs: 60_000 },
+  /** Анкета «Своего бота» на одной странице. */
+  form: { limit: 30, windowMs: 60_000 },
   /** Витрина «Своего бота»: открыть и листать товары. */
   store: { limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, Budget>;

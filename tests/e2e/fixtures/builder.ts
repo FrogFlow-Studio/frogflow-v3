@@ -1,5 +1,5 @@
 /** Конструктор «Свой бот» (seed/builder.ts, builder.spec.ts): свой магазин у каждого проекта Playwright. */
-const shop = (n: number, project: string) => ({
+const shop = (n: number | string, project: string) => ({
   id: `e2e25120-0000-4000-8000-00000000000${n}`,
   name: `Свой бот ${project}`,
   slug: `e2e-builder-${project}`,
@@ -17,5 +17,14 @@ export const BUILDER_LOGIC = {
   desktop: shop(6, "logic-desktop"),
   phone: shop(7, "logic-phone"),
 } as const;
+/** С пустого листа собирается анкета из десяти вопросов. */
+export const BUILDER_FORM = {
+  desktop: shop(8, "form-desktop"),
+  phone: shop(9, "form-phone"),
+} as const;
+/** Запущенный бот: гость стоит на анкете, страница открывается внутри чата. */
+export const BUILDER_LIVE = shop("a", "live");
+export const BUILDER_LIVE_TOKEN = "700000970:E2E-builder-live-token";
+export const BUILDER_GUEST = 500000990;
 /** Магазин без открытого раздела: страница уводит на обзор. */
 export const BUILDER_OFF = shop(3, "off");

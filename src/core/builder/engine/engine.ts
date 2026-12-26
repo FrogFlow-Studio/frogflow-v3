@@ -19,7 +19,7 @@ import {
 } from "@/core/builder/spec/answers";
 import { calendar, firstMonth, issueText, ratingButtons, timeButtons } from "./questions";
 import { render } from "./template";
-import { clockAfter, localDay, nextRepeat, nowVar, offsetMinutes } from "./clock";
+import { clockAfter, isoToday, localDay, nextRepeat, nowVar } from "./clock";
 import { findWord } from "./words";
 import { FRIEND_LINK, stepTargets } from "@/core/builder/spec";
 import { runFormula } from "@/core/builder/spec/formula";
@@ -512,9 +512,7 @@ export function createEngine(opts: EngineOptions) {
       return from.media && !step.media ? undefined : { id: from.id };
     }
 
-    const today = new Date(now().getTime() + offsetMinutes(opts.utcOffset) * 60_000)
-      .toISOString()
-      .slice(0, 10);
+    const today = isoToday(now(), opts.utcOffset);
     const pressedAt = event.kind === "callback" ? event.message : undefined;
 
     type Asked = { id: string; ret: string[] };
