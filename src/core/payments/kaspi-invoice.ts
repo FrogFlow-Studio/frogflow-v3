@@ -43,7 +43,8 @@ export async function kaspiInvoiceFor(
   ctx: TenantContext,
   currency: string | null | undefined,
 ): Promise<KaspiInvoiceSettings | null> {
-  if (!servedByV2(ctx.tenant) || !kaspiInvoiceCurrency(currency)) return null;
+  if (!ctx.tenant.settings || !servedByV2(ctx.tenant) || !kaspiInvoiceCurrency(currency))
+    return null;
   const s = await kaspiInvoiceSettings(ctx);
   return s.on ? s : null;
 }
@@ -254,4 +255,40 @@ export async function noRequisitesReminder(
   );
   if (on) for (const o of orders) if (kaspiInvoiceCurrency(o.currency)) out.add(o.id);
   return out;
+}
+
+/** id строки-заглушки: её нет в базе, админка её не видит (core/settings/payment-methods). */
+export const KASPI_INVOICE_METHOD_ID = "kaspi-invoice-kz";
+
+/**
+ * Страна оплаты «Казахстан, тенге» для режима счёта, когда у магазина нет
+ * своей строки Казахстана: реквизиты такому продавцу не нужны, и без этой
+ * строки бот отвечал «Продавец ещё не настроил способы оплаты» (тест Якова
+ * 27.12, dubai_parfum). Реквизитов и QR у заглушки нет. null — режим выключен.
+ */
+export async function kaspiInvoiceMethod(ctx: TenantContext): Promise<{
+  id: string;
+  bot_id: string;
+  country_code: string;
+  country_name: string;
+  currency: string;
+  instructions: string;
+  qr_code_path: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+} | null> {
+  if (!(await kaspiInvoiceFor(ctx, "KZT"))) return null;
+  return {
+    id: KASPI_INVOICE_METHOD_ID,
+    bot_id: ctx.tenant.id,
+    country_code: "KZ",
+    country_name: "🇰🇿 Казахстан",
+    currency: "KZT",
+    instructions: "",
+    qr_code_path: null,
+    is_active: true,
+    sort_order: 0,
+    created_at: "1970-01-01T00:00:00Z",
+  };
 }

@@ -31,7 +31,12 @@ export async function listActivePaymentMethods(ctx: TenantContext): Promise<Paym
     .eq("is_active", true)
     .order("sort_order");
   if (error) throw serverFailure(`Способы оплаты не прочитаны: ${error.message}`);
-  return data ?? [];
+  const rows = data ?? [];
+  // «Счёт на Kaspi выставляю сам» без своей строки Казахстана — Казахстан в тенге без реквизитов.
+  if (rows.some((r) => r.country_code?.toUpperCase() === "KZ")) return rows;
+  const { kaspiInvoiceMethod } = await import("@/core/payments/kaspi-invoice");
+  const kz = await kaspiInvoiceMethod(ctx);
+  return kz ? [kz, ...rows] : rows;
 }
 
 export async function paymentMethodFor(
@@ -47,5 +52,7 @@ export async function paymentMethodFor(
     .limit(1)
     .maybeSingle();
   if (error) throw serverFailure(`Способ оплаты для ${countryCode} не прочитан: ${error.message}`);
-  return data ?? null;
+  if (data || countryCode?.toUpperCase() !== "KZ") return data ?? null;
+  const { kaspiInvoiceMethod } = await import("@/core/payments/kaspi-invoice");
+  return kaspiInvoiceMethod(ctx);
 }
