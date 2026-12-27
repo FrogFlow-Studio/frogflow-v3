@@ -489,6 +489,18 @@ export async function finishCheckout(b: Bot, countryCode: string) {
     await notifyAdminNewOrder(b.ctx, b.api, order, null);
     return;
   }
+  // «Счёт на Kaspi выставляю сам»: без реквизитов и чека — номер для счёта (и БИН).
+  const { kaspiInvoiceFor } = await import("@/core/payments/kaspi-invoice");
+  if (await kaspiInvoiceFor(b.ctx, order.currency)) {
+    b.customer = await setState(b.ctx, b.customer, { ...rest, mode: "idle" });
+    const { askKaspiPhone } = await import("./kaspi-invoice");
+    return askKaspiPhone(b, {
+      id: order.id,
+      no,
+      due: result.amountDue,
+      currency: order.currency,
+    });
+  }
   b.customer = await setState(b.ctx, b.customer, {
     ...rest,
     mode: "awaiting_proof",

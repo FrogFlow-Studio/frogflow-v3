@@ -13,6 +13,11 @@ import { RECEIPT_SNO, RECEIPT_TAX } from "@/core/payments/receipt";
 import { imagePath } from "@/core/catalog/image-url";
 import { settingsRoute } from "./route";
 import { HelpTip } from "@/app/admin/help-panel";
+import {
+  KASPI_INVOICE_KEY,
+  parseKaspiInvoice,
+  serializeKaspiInvoice,
+} from "@/core/payments/kaspi-invoice-pure";
 
 type Method = Awaited<ReturnType<typeof settingsFn>>["methods"][number];
 
@@ -668,6 +673,52 @@ export function KaspiCard({ settings }: { settings: Record<string, string> }) {
         </div>
         <ErrorBox error={save.error} />
       </form>
+    </Card>
+  );
+}
+
+/**
+ * «Счёт на Kaspi выставляю сам» (core/payments/kaspi-invoice): бот не
+ * показывает реквизиты и не просит чек, а собирает номер для счёта и БИН.
+ */
+export function KaspiInvoiceCard({ settings }: { settings: Record<string, string> }) {
+  const router = useRouter();
+  const { shop } = settingsRoute.useRouteContext();
+  const t = adminT(shop.locale);
+  const cur = parseKaspiInvoice(settings[KASPI_INVOICE_KEY]);
+  const save = useAction(async (next: { on: boolean; bin: boolean }) => {
+    await saveSettingsFn({ data: { [KASPI_INVOICE_KEY]: serializeKaspiInvoice(next) } });
+    await router.invalidate();
+  });
+  const readOnly = save.busy || shop.role !== "owner";
+  return (
+    <Card title={t("settings.kaspiInvoice.title")}>
+      <p className="mb-3 text-sm text-muted">{t("settings.kaspiInvoice.intro")}</p>
+      <div className="flex items-center gap-3">
+        <Switch
+          checked={cur.on}
+          disabled={readOnly}
+          onChange={(v) => void save.run({ on: v, bin: cur.on ? cur.bin : true }).catch(() => {})}
+          label={t("settings.kaspiInvoice.on")}
+        />
+        <span className="text-sm">{t("settings.kaspiInvoice.on")}</span>
+      </div>
+      {cur.on && (
+        <>
+          <div className="mt-3 flex items-center gap-3">
+            <Switch
+              checked={cur.bin}
+              disabled={readOnly}
+              onChange={(v) => void save.run({ on: true, bin: v }).catch(() => {})}
+              label={t("settings.kaspiInvoice.bin")}
+            />
+            <span className="text-sm">{t("settings.kaspiInvoice.bin")}</span>
+          </div>
+          <p className="mt-1 text-xs text-muted">{t("settings.kaspiInvoice.binHint")}</p>
+          <p className="mt-3 text-xs text-muted">{t("settings.kaspiInvoice.howPaid")}</p>
+        </>
+      )}
+      <ErrorBox error={save.error} />
     </Card>
   );
 }

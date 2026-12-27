@@ -76,6 +76,12 @@ export const webCheckoutInfoFn = createServerFn({ method: "GET" })
       giftWrap: await giftWrapInfo(ctx),
       /** Минимальная сумма заказа в валюте магазина; страница сверяет её с корзиной в той же валюте. */
       minOrder: await minOrderInfo(ctx),
+      /**
+       * «Счёт на Kaspi выставляю сам» (core/payments/kaspi-invoice): телефон
+       * обязателен как номер для счёта, БИН и название — если продавец их
+       * спрашивает. null — обычная оплата.
+       */
+      kaspiInvoice: await kaspiInvoiceInfo(ctx),
       challenge: issueChallenge(await secret(), Date.now(), "checkout"),
     };
   });
@@ -87,6 +93,14 @@ async function giftWrapInfo(ctx: TenantContext) {
   const currency = await shopCurrency(ctx);
   const amount = await giftWrapFee(ctx, currency);
   return amount && amount > 0 ? { amount, currency } : null;
+}
+
+async function kaspiInvoiceInfo(ctx: TenantContext) {
+  const { kaspiInvoiceSettings } = await import("@/core/payments/kaspi-invoice");
+  const { servedByV2 } = await import("@/core/tenant/directory");
+  if (!servedByV2(ctx.tenant)) return null;
+  const s = await kaspiInvoiceSettings(ctx);
+  return s.on ? { bin: s.bin } : null;
 }
 
 async function minOrderInfo(ctx: TenantContext) {
@@ -112,6 +126,9 @@ const checkoutInput = z.object({
   name: z.string().trim().min(1).max(64),
   email: z.string().max(254),
   phone: z.string().max(32).optional(),
+  /** Счёт на Kaspi: БИН/ИИН и название покупателя-юрлица (необязательно). */
+  bin: z.string().max(32).optional(),
+  company: z.string().max(200).optional(),
   country: z.string().regex(/^[A-Z]{2}$/),
   /** Только для физических товаров; проверяет сервер по корзине. */
   fulfillment: z
@@ -204,6 +221,22 @@ export const webCheckoutFn = createServerFn({ method: "POST" })
     const { placeWebOrder, webCustomer, orderAccessToken } =
       await import("@/core/storefront/web-order");
     const phone = data.phone?.trim() ? normalizePhone(data.phone) : null;
+    // Счёт на Kaspi: номер обязателен и казахстанский, БИН — 12 цифр, если указан.
+    // Проверяем до заказа: иначе покупатель получил бы заказ без номера для счёта.
+    const kaspi = await import("@/core/payments/kaspi-invoice");
+    const invoiceMode = await kaspiInvoiceInfo(ctx);
+    let invoiceData: { phone: string; bin: string | null; company: string | null } | null = null;
+    if (invoiceMode) {
+      const kaspiPhone = kaspi.normalizeKaspiPhone(data.phone);
+      const bin = invoiceMode.bin && data.bin?.trim() ? kaspi.normalizeBin(data.bin) : null;
+      if (!kaspiPhone) throw shownError(t("checkout.error.kaspiPhone"));
+      if (invoiceMode.bin && data.bin?.trim() && !bin) throw shownError(t("checkout.error.bin"));
+      invoiceData = {
+        phone: kaspiPhone,
+        bin,
+        company: invoiceMode.bin ? kaspi.cleanCompany(data.company) : null,
+      };
+    }
     // Вошёл через Telegram — заказ ложится на покупателя из бота (одна карточка).
     const { buyerTelegramId } = await import("./tg-login.server");
     const tgId = await buyerTelegramId(ctx);
@@ -298,8 +331,12 @@ export const webCheckoutFn = createServerFn({ method: "POST" })
     }
     const { rememberFirstSource } = await import("@/core/storefront/web-order");
     await rememberFirstSource(ctx, customer, data.source);
-    const { afterWebOrderPlaced } = await import("@/channels/web/order.server");
+    const { afterWebOrderPlaced, afterWebInvoiceOrder } =
+      await import("@/channels/web/order.server");
     await afterWebOrderPlaced(ctx, r.order, r.zeroTotal, r.amountDue);
+    // Заказ в тенге при режиме счёта: номер — в заказ, продавцу — уведомление со списком для счёта.
+    if (invoiceData && kaspi.kaspiInvoiceCurrency(r.order.currency) && r.amountDue > 0)
+      await afterWebInvoiceOrder(ctx, r.order, invoiceData);
     return { id: r.order.id, t: orderAccessToken(await secret(), ctx.tenant.id, r.order.id) };
   });
 

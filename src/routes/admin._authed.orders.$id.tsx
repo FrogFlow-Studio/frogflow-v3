@@ -3,7 +3,13 @@ import { useLiveOrder } from "@/app/admin/live-orders";
 import { canEdit } from "@/core/auth/roles";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { orderActionFn, orderFn, orderNoteFn, orderTrackingFn } from "@/app/admin/orders.functions";
+import {
+  kaspiInvoicePaidFn,
+  orderActionFn,
+  orderFn,
+  orderNoteFn,
+  orderTrackingFn,
+} from "@/app/admin/orders.functions";
 import { adminT, intlLocale, type AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, Field, useAction } from "@/app/ui";
 import { describeOrderEvent } from "@/core/orders/events";
@@ -45,6 +51,7 @@ function OrderPage() {
     courier,
     gift,
     itemPhotos,
+    kaspiInvoice,
   } = Route.useLoaderData();
   useLiveOrder(o.id);
   const [copied, setCopied] = useState(false);
@@ -65,6 +72,12 @@ function OrderPage() {
   });
   const track = useAction(async (text: string) => {
     const r = await orderTrackingFn({ data: { id: o.id, text } });
+    setMsg(r.message);
+    await router.invalidate();
+  });
+  const invoicePaid = useAction(async () => {
+    if (!confirm(t("order.kaspiInvoice.paidConfirm"))) return;
+    const r = await kaspiInvoicePaidFn({ data: { id: o.id } });
     setMsg(r.message);
     await router.invalidate();
   });
@@ -322,6 +335,60 @@ function OrderPage() {
               </p>
             )}
           </Card>
+          {kaspiInvoice && (
+            <Card title={t("order.kaspiInvoice.title")}>
+              <dl
+                className="grid grid-cols-[140px_1fr] gap-y-1 text-sm"
+                data-testid="order-kaspi-invoice"
+              >
+                {kaspiInvoice.phone && (
+                  <>
+                    <dt className="text-muted">{t("order.kaspiInvoice.phone")}</dt>
+                    <dd className="tabular-nums select-all">{kaspiInvoice.phone}</dd>
+                  </>
+                )}
+                {kaspiInvoice.bin && (
+                  <>
+                    <dt className="text-muted">{t("order.kaspiInvoice.bin")}</dt>
+                    <dd className="tabular-nums select-all">{kaspiInvoice.bin}</dd>
+                  </>
+                )}
+                {kaspiInvoice.company && (
+                  <>
+                    <dt className="text-muted">{t("order.kaspiInvoice.company")}</dt>
+                    <dd>{kaspiInvoice.company}</dd>
+                  </>
+                )}
+              </dl>
+              <ul className="mt-2 space-y-1 text-sm">
+                {kaspiInvoice.items.map((i, n) => (
+                  <li key={n}>
+                    {i.name} — {i.qty} × {formatMoneyUi(i.price, o.currency)} ·{" "}
+                    {i.ntin ? (
+                      <span className="tabular-nums select-all">
+                        {t("order.kaspiInvoice.ntin")} {i.ntin}
+                      </span>
+                    ) : (
+                      <span className="text-danger">{t("order.kaspiInvoice.noNtin")}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {editable &&
+                physical &&
+                ["awaiting_payment", "awaiting_confirmation", "accepted"].includes(o.status) &&
+                dueNow - (Number(o.paid_amount) || 0) > 0.009 && (
+                  <button
+                    className="btn-primary mt-3"
+                    disabled={invoicePaid.busy}
+                    onClick={() => void invoicePaid.run().catch(() => {})}
+                  >
+                    {t("order.kaspiInvoice.paid")}
+                  </button>
+                )}
+              <ErrorBox error={invoicePaid.error} />
+            </Card>
+          )}
           {blocks.gift && gift && (
             <Card title={t("order.gift")}>
               <dl className="grid grid-cols-[120px_1fr] gap-y-1 text-sm">

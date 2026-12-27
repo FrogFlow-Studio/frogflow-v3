@@ -1,3 +1,4 @@
+import { inChunks } from "@/lib/in-chunks";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { pageAll } from "@/core/db/page";
 import { ORDER_STATUS_RU as STATUS_RU } from "@/core/orders/pure";
@@ -21,6 +22,7 @@ export const ORDER_CONTACT_COLUMNS = [
   "Заметка",
   "Адрес",
   "Комментарий покупателя",
+  "Номер для счёта Kaspi",
 ];
 
 /** Заказы за период (границы — дни в поясе клиента, включительно). */
@@ -102,6 +104,16 @@ export async function ordersCsv(
     o.delivery_zone_name ?? "",
     o.delivery_fee ?? "",
   ]);
+  // Заказы на счёт Kaspi (core/payments/kaspi-invoice): номер для счёта, БИН,
+  // название и позиции с НТИН. Колонки — только если такие заказы есть в выгрузке.
+  const invoiceCols = await invoiceColumns(
+    ctx,
+    rows.map((o) => o.id),
+  );
+  if (invoiceCols) {
+    headers.push(...INVOICE_HEADERS);
+    rows.forEach((o, i) => table[i]!.push(...invoiceCols(o.id)));
+  }
   const keep = headers.map(
     (h) => !range.noContacts || !(ORDER_CONTACT_COLUMNS as readonly string[]).includes(h),
   );
@@ -110,6 +122,55 @@ export async function ordersCsv(
     table.map((r) => r.filter((_, i) => keep[i])),
   );
   return { csv, count: rows.length };
+}
+
+const INVOICE_HEADERS = [
+  "Номер для счёта Kaspi",
+  "БИН/ИИН",
+  "Покупатель (ИП/ТОО)",
+  "Позиции и НТИН",
+] as const;
+
+/** Значения колонок счёта Kaspi по заказу; null — в выгрузке нет заказов на счёт. */
+async function invoiceColumns(
+  ctx: TenantContext,
+  orderIds: number[],
+): Promise<((id: number) => string[]) | null> {
+  const { loadOrderInvoices, formatKaspiPhone } = await import("@/core/payments/kaspi-invoice");
+  const invoices = await loadOrderInvoices(ctx, orderIds);
+  if (invoices.size === 0) return null;
+  const items = await inChunks(
+    [...invoices.keys()],
+    (chunk) =>
+      ctx.db
+        .from("order_items")
+        .select("order_id, name_snapshot, quantity, product_id, id")
+        .in("order_id", chunk)
+        .order("order_id")
+        .order("id"),
+    "позиции заказов на счёт Kaspi",
+  );
+  const { loadNtins } = await import("@/core/catalog/ntin");
+  const ntins = await loadNtins(
+    ctx,
+    items.map((i) => i.product_id),
+  );
+  const byOrder = new Map<number, string[]>();
+  for (const it of items) {
+    const ntin = it.product_id ? ntins.get(it.product_id) : undefined;
+    const line = `${it.name_snapshot} × ${it.quantity}${ntin ? ` (НТИН ${ntin})` : ""}`;
+    byOrder.set(it.order_id, [...(byOrder.get(it.order_id) ?? []), line]);
+  }
+  return (id) => {
+    const inv = invoices.get(id);
+    if (!inv) return ["", "", "", ""];
+    return [
+      formatKaspiPhone(inv.phone),
+      inv.bin ?? "",
+      inv.company ?? "",
+      (byOrder.get(id) ?? []).join("; "),
+    ];
+  };
 }
 
 /** Клиентская база со счётчиком заказов и суммой покупок. */
@@ -295,8 +356,13 @@ export async function orderItemsCsv(ctx: TenantContext): Promise<{ csv: string; 
       )),
     );
   }
+  const { loadNtins } = await import("@/core/catalog/ntin");
+  const ntins = await loadNtins(
+    ctx,
+    items.map((it) => it.product_id),
+  );
   const csv = toCsv(
-    ["Номер заказа", "Товар", "Количество", "Цена", "Сумма", "id товара", "Язык выдачи"],
+    ["Номер заказа", "Товар", "Количество", "Цена", "Сумма", "id товара", "Язык выдачи", "НТИН"],
     items.map((it) => [
       number.get(it.order_id) ?? it.order_id,
       it.name_snapshot,
@@ -305,6 +371,7 @@ export async function orderItemsCsv(ctx: TenantContext): Promise<{ csv: string; 
       Number(it.price_snapshot) * Number(it.quantity),
       it.product_id ?? "",
       it.delivered_language ?? "",
+      (it.product_id && ntins.get(it.product_id)) || "",
     ]),
   );
   return { csv, count: items.length };

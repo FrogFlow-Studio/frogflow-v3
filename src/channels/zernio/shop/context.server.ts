@@ -175,6 +175,14 @@ export async function stepAnswerFits(s: Shop, mode: string, text: string): Promi
     }
     case "awaiting_contact":
       return normalizePhone(text) !== null;
+    case "awaiting_kaspi_phone": {
+      const { normalizeKaspiPhone } = await import("@/core/payments/kaspi-invoice-pure");
+      return normalizeKaspiPhone(text) !== null;
+    }
+    case "awaiting_kaspi_bin": {
+      const { parseBinAnswer } = await import("@/core/payments/kaspi-invoice-pure");
+      return parseBinAnswer(text) !== null;
+    }
     case "awaiting_variant_choice": {
       const list = memory(s.customer).list;
       if (matchOrdinal(text, list?.kind === "variants" ? list.ids.length : 0) !== null) return true;

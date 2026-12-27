@@ -108,6 +108,7 @@ export const SETTING_KEYS = [
   "kaspi_apipay_webhook_secret",
   "kaspi_apipay_test_mode",
   "card_all_prices",
+  "kaspi_invoice",
   "print3d_sheet_url",
   "print3d_ready_notify",
   "print3d_auto_accept",
@@ -190,6 +191,7 @@ export const PAYMENT_SETTING_KEYS: ReadonlySet<string> = new Set([
   "kaspi_apipay_test_mode",
   "stars_rate",
   "card_all_prices",
+  "kaspi_invoice",
 ]);
 
 export function settingsForRole<T extends Partial<Record<string, string>>>(

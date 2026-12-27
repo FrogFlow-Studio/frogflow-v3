@@ -88,6 +88,7 @@ import * as shop22RShare from "./admin/shop22-r-share";
 import * as shop22RTrial from "./admin/shop22-r-trial";
 import * as shop22RKinds from "./admin/shop22-r-kinds";
 import * as shop22R from "./admin/shop22-r";
+import * as kaspiInvoice from "./admin/kaspi-invoice";
 import * as shop22Growth from "./admin/shop22-growth";
 import * as shop19Segments from "./admin/shop19-segments";
 import * as shop19Orders from "./admin/shop19-orders";
@@ -553,6 +554,7 @@ const ru = {
   ...shop22RTrial.ru,
   ...shop22RKinds.ru,
   ...shop22R.ru,
+  ...kaspiInvoice.ru,
   ...shop22Growth.ru,
   ...shop19Segments.ru,
   ...shop19Orders.ru,
@@ -1815,6 +1817,7 @@ const kk: Dict = {
   ...shop22RTrial.kk,
   ...shop22RKinds.kk,
   ...shop22R.kk,
+  ...kaspiInvoice.kk,
   ...shop22Growth.kk,
   ...shop19Segments.kk,
   ...shop19Orders.kk,
@@ -1916,6 +1919,7 @@ const en: Dict = {
   ...shop22RTrial.en,
   ...shop22RKinds.en,
   ...shop22R.en,
+  ...kaspiInvoice.en,
   ...shop22Growth.en,
   ...shop19Segments.en,
   ...shop19Orders.en,
@@ -2017,6 +2021,7 @@ const uz: Dict = {
   ...shop22RTrial.uz,
   ...shop22RKinds.uz,
   ...shop22R.uz,
+  ...kaspiInvoice.uz,
   ...shop22Growth.uz,
   ...shop19Segments.uz,
   ...shop19Orders.uz,

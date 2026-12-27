@@ -238,6 +238,13 @@ const ru = {
   "checkout.name": "Имя",
   "checkout.email": "Почта — сюда придут материалы",
   "checkout.phone": "Телефон (необязательно)",
+  "checkout.kaspiPhone": "Номер для счёта Kaspi",
+  "checkout.kaspiPhoneHint":
+    "Оплата счётом в Kaspi: продавец выставит его на этот номер. Формат +7 7XX XXX XX XX.",
+  "checkout.bin": "БИН или ИИН, если покупаете на ИП или ТОО (необязательно)",
+  "checkout.company": "Название ИП или ТОО (необязательно)",
+  "checkout.error.kaspiPhone": "Укажите казахстанский номер Kaspi в формате +7 7XX XXX XX XX.",
+  "checkout.error.bin": "БИН или ИИН — это 12 цифр.",
   "checkout.country": "Страна оплаты",
   "checkout.submit": "Перейти к оплате",
   "checkout.checking": "Проверяем, что вы не робот…",
@@ -336,6 +343,8 @@ const ru = {
   "order.balancePending": "Чек на остаток у продавца на проверке.",
   "checkout.proof.balance": "Чек на остаток получен — продавец проверит его и отметит оплату.",
   "order.depositHint": "Сейчас — задаток, остальное при получении.",
+  "order.kaspiInvoice":
+    "Счёт на {sum} придёт в Kaspi на номер {phone}. Продавец выставит его в ближайшее время: оплатите счёт в приложении Kaspi.kz, и заказ пойдёт в работу.",
   "order.noLink": "Откройте заказ по ссылке, которую получили при оформлении.",
   "order.payCard": "Оплатить картой",
   "order.payCardHint":
@@ -843,6 +852,13 @@ const kk: Dict = {
   "checkout.name": "Аты",
   "checkout.email": "Пошта — материалдар осында келеді",
   "checkout.phone": "Телефон (міндетті емес)",
+  "checkout.kaspiPhone": "Kaspi шотына арналған нөмір",
+  "checkout.kaspiPhoneHint":
+    "Төлем Kaspi шотымен: сатушы оны осы нөмірге жібереді. Форматы +7 7XX XXX XX XX.",
+  "checkout.bin": "ЖК немесе ЖШС атынан алсаңыз, БСН немесе ЖСН (міндетті емес)",
+  "checkout.company": "ЖК немесе ЖШС атауы (міндетті емес)",
+  "checkout.error.kaspiPhone": "Қазақстандық Kaspi нөмірін +7 7XX XXX XX XX форматында көрсетіңіз.",
+  "checkout.error.bin": "БСН немесе ЖСН — 12 цифр.",
   "checkout.country": "Төлем елі",
   "checkout.submit": "Төлемге өту",
   "checkout.checking": "Робот емес екеніңізді тексеріп жатырмыз…",
@@ -943,6 +959,8 @@ const kk: Dict = {
   "order.balancePending": "Қалған сомаға чек сатушыда тексеруде.",
   "checkout.proof.balance": "Қалған сомаға чек алынды — сатушы оны тексеріп, төлемді белгілейді.",
   "order.depositHint": "Қазір — кепілақы, қалғаны алған кезде.",
+  "order.kaspiInvoice":
+    "{sum} сомасына шот Kaspi-ге {phone} нөміріне келеді. Сатушы оны жақын арада жібереді: шотты Kaspi.kz қосымшасында төлеңіз, тапсырыс жұмысқа өтеді.",
   "order.noLink": "Тапсырысты рәсімдеу кезінде алған сілтеме арқылы ашыңыз.",
   "order.payCard": "Картамен төлеу",
   "order.payCardHint":
@@ -1440,6 +1458,13 @@ const en: Dict = {
   "checkout.name": "Name",
   "checkout.email": "Email — your materials will be sent here",
   "checkout.phone": "Phone (optional)",
+  "checkout.kaspiPhone": "Number for the Kaspi invoice",
+  "checkout.kaspiPhoneHint":
+    "Payment is by Kaspi invoice: the seller will send it to this number. Format +7 7XX XXX XX XX.",
+  "checkout.bin": "BIN or IIN if buying for a sole proprietor or company (optional)",
+  "checkout.company": "Sole proprietor or company name (optional)",
+  "checkout.error.kaspiPhone": "Please enter a Kazakhstan Kaspi number as +7 7XX XXX XX XX.",
+  "checkout.error.bin": "A BIN or IIN is 12 digits.",
   "checkout.country": "Payment country",
   "checkout.submit": "Continue to payment",
   "checkout.checking": "Checking that you are not a robot…",
@@ -1540,6 +1565,8 @@ const en: Dict = {
   "checkout.proof.balance":
     "Balance receipt received — the seller will check it and record the payment.",
   "order.depositHint": "Pay a deposit now, the rest on receipt.",
+  "order.kaspiInvoice":
+    "An invoice for {sum} will arrive in Kaspi at {phone}. The seller will send it shortly: pay it in the Kaspi.kz app and the order goes into work.",
   "order.noLink": "Open the order using the link you received at checkout.",
   "order.payCard": "Pay by card",
   "order.payCardHint":
@@ -2038,6 +2065,14 @@ const uz: Dict = {
   "checkout.name": "Ism",
   "checkout.email": "Pochta — materiallar shu yerga keladi",
   "checkout.phone": "Telefon (ixtiyoriy)",
+  "checkout.kaspiPhone": "Kaspi hisobi uchun raqam",
+  "checkout.kaspiPhoneHint":
+    "To'lov Kaspi hisobi orqali: sotuvchi uni shu raqamga yuboradi. Ko'rinishi +7 7XX XXX XX XX.",
+  "checkout.bin": "YaTT yoki MChJ nomidan olsangiz, BSN yoki JSHSHIR (ixtiyoriy)",
+  "checkout.company": "YaTT yoki MChJ nomi (ixtiyoriy)",
+  "checkout.error.kaspiPhone":
+    "Qozog'istondagi Kaspi raqamini +7 7XX XXX XX XX ko'rinishida kiriting.",
+  "checkout.error.bin": "BSN yoki JSHSHIR — 12 ta raqam.",
   "checkout.country": "To‘lov mamlakati",
   "checkout.submit": "To‘lovga o‘tish",
   "checkout.checking": "Robot emasligingizni tekshiryapmiz…",
@@ -2140,6 +2175,8 @@ const uz: Dict = {
   "checkout.proof.balance":
     "Qolgan summa cheki qabul qilindi — sotuvchi uni tekshirib, to‘lovni belgilaydi.",
   "order.depositHint": "Hozir — zaklad, qolgani qabul qilganda.",
+  "order.kaspiInvoice":
+    "{sum} miqdoridagi hisob Kaspi'ga {phone} raqamiga keladi. Sotuvchi uni tez orada yuboradi: hisobni Kaspi.kz ilovasida to'lang, buyurtma ishga o'tadi.",
   "order.noLink": "Buyurtmani rasmiylashtirishda olgan havola orqali oching.",
   "order.payCard": "Karta bilan to‘lash",
   "order.payCardHint":

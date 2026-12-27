@@ -276,6 +276,14 @@ function OrderPage() {
         </p>
       )}
       {note && <p className="rounded-md bg-surface-2 px-3 py-2 text-sm">{t(note)}</p>}
+      {awaiting && view.kaspiInvoice && (
+        <p className="rounded-md bg-surface-2 px-3 py-2 text-sm" data-testid="order-kaspi-invoice">
+          {t("order.kaspiInvoice", {
+            sum: formatMoneyUi(view.due, view.currency),
+            phone: view.kaspiInvoice.phone,
+          })}
+        </p>
+      )}
       {awaiting && view.payment && (
         <PayBox
           title={t("order.pay")}

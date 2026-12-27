@@ -161,3 +161,15 @@ You need your organization in ApiPay with a connected cashier.
 3. Tick "Accept Kaspi payments" and press "Save".
 
 "Test mode" is the ApiPay sandbox: links are not real, and test payments count as real ones. Turn it off before working with buyers.
+
+## I send the Kaspi invoice myself {#kaspi-invoice}
+
+For shops that issue the invoice in Kaspi Pay themselves, for example to have each item's NTIN on the fiscal receipt. The owner turns it on.
+
+With this mode on, the bot, Instagram, WhatsApp and the website show no payment details and ask for no receipt on orders in tenge. The buyer gives the number to send the invoice to (the profile number is offered as a button) and, if enabled, the BIN or IIN and name of the sole proprietor or company for a tax invoice. You get a Telegram notification with the number, the BIN, the amount and the item list with quantity, price and NTIN, ready to copy into a Kaspi Pay invoice.
+
+1. Send the invoice in Kaspi Pay to the number from the notification.
+2. When the buyer pays, tap "Kaspi invoice paid" under the notification or in the order card: the payment is recorded, the order goes into work and the buyer gets a message.
+3. If the invoice is not paid, reject the order and the stock comes back.
+
+These orders are never cancelled automatically and get no reminders with payment details. Other payment methods are not offered in this mode. The NTIN is set in the physical product card.

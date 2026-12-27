@@ -178,6 +178,17 @@ export const orderFn = createServerFn({ method: "GET" })
           })()
         : [];
     const origin = await resolveOrderOrigin(ctx, order, events, { rules });
+    // «Счёт на Kaspi выставляю сам»: номер, БИН и позиции с НТИН (core/payments/kaspi-invoice).
+    const kaspi = await import("@/core/payments/kaspi-invoice");
+    const invoice = await kaspi.loadOrderInvoice(ctx, order.id);
+    const kaspiInvoice = invoice
+      ? {
+          phone: kaspi.formatKaspiPhone(invoice.phone),
+          bin: invoice.bin,
+          company: invoice.company,
+          items: await kaspi.invoiceItems(ctx, order.order_items ?? []),
+        }
+      : null;
     if (!accountant)
       return {
         order,
@@ -198,6 +209,7 @@ export const orderFn = createServerFn({ method: "GET" })
         courier,
         gift,
         itemPhotos,
+        kaspiInvoice,
       };
     // Бухгалтеру: без контактов; журнал — только события и время, без текста.
     const { redactOrder, redactEventPayload } = await import("@/core/orders/redact");
@@ -220,6 +232,8 @@ export const orderFn = createServerFn({ method: "GET" })
       courier: courier ? { ...courier, phone: null } : null,
       gift: gift ? { recipient: "", message: "", truncated: false } : null,
       itemPhotos,
+      // Бухгалтеру — БИН и название для счёт-фактуры, без номера телефона.
+      kaspiInvoice: kaspiInvoice ? { ...kaspiInvoice, phone: null } : null,
     };
   });
 
@@ -371,6 +385,32 @@ export const recordPaymentFn = createServerFn({ method: "POST" })
     const ctx = await adminWrite();
     const { recordManualPayment } = await import("@/core/orders/physical-admin");
     return recordManualPayment(ctx, data.id, data.amount, await actor());
+  });
+
+/**
+ * «Счёт Kaspi оплачен» (core/payments/kaspi-invoice): вносит положенную сейчас
+ * сумму, заказ идёт в работу, покупателю — сообщение. Повтор ничего не вносит.
+ */
+export const kaspiInvoicePaidFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.number().int().positive() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await adminWrite();
+    const { confirmKaspiInvoicePaid } = await import("./kaspi-invoice.server");
+    const r = await confirmKaspiInvoicePaid(ctx, data.id, await actor());
+    if (!r.ok && r.reason === "not_found")
+      throw new UserError("err.admin.orderNotFound", "Заказ не найден");
+    const { adminTFor } = await import("./locale.server");
+    const t = await adminTFor(ctx);
+    const no = r.no ?? data.id;
+    if (!r.ok) return { ok: false, message: t("msg.orders.kaspiInvoiceNothingDue", { no }) };
+    const { formatMoney } = await import("@/core/money/money");
+    return {
+      ok: true,
+      message: t("msg.orders.kaspiInvoicePaid", {
+        no,
+        sum: formatMoney(r.recorded, r.currency ?? ""),
+      }),
+    };
   });
 
 /** Передать заказ курьеру со ссылкой на отслеживание (модуль courier). */

@@ -32,6 +32,7 @@ export const SETTINGS_PAGE_ORDER = [
   "robokassa",
   "crypto",
   "kaspi",
+  "kaspi-invoice",
   "stripe",
   "prodamus",
   "stars",

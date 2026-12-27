@@ -43,6 +43,7 @@ import {
   TYPED_INPUT_MODES,
   typedInput,
 } from "./message-steps";
+import { KASPI_INVOICE_MODES, kaspiInvoiceText } from "./kaspi-invoice";
 
 // ── входящие сообщения ────────────────────────────────────────────────
 
@@ -219,6 +220,8 @@ export async function handleMessage(
 
   if (text && !action && CHECKOUT_TEXT_MODES.has(customer.state.mode))
     return checkoutTextStep(b, customer, text);
+  if (text && !action && KASPI_INVOICE_MODES.has(customer.state.mode))
+    return kaspiInvoiceText(b, text);
 
   if (customer.state.mode === "awaiting_ticket" && text && !action && ctx.tenant.modules.helpdesk)
     return ticketText(b, customer, text, from.id);

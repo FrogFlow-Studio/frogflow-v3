@@ -87,7 +87,13 @@ export async function remindWebOrders(
         .range(from, to),
     "web-remind",
     async (rows) => {
-      for (const o of rows) await remind(o);
+      // Счёт Kaspi выставляет продавец (core/payments/kaspi-invoice): письма «оплатите до отмены» нет.
+      const { kaspiInvoiceOrderIds } = await import("@/core/payments/kaspi-invoice");
+      const invoiced = await kaspiInvoiceOrderIds(
+        ctx,
+        rows.map((o) => o.id),
+      );
+      for (const o of rows) if (!invoiced.has(o.id)) await remind(o);
     },
     PAGE,
   );

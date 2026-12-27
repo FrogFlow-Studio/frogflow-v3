@@ -113,6 +113,11 @@ export type WebOrderView = {
     /** Сколько спишет Продамус (заказ в тенге — рубли по курсу продавца); null — нет. */
     russia: { amount: number; currency: string } | null;
   } | null;
+  /**
+   * Заказ на счёт Kaspi (core/payments/kaspi-invoice): реквизитов и чека нет,
+   * счёт выставит продавец на этот номер (на странице — только последние цифры).
+   */
+  kaspiInvoice: { phone: string } | null;
   materials: WebMaterial[];
   /** Позиции, по которым покупатель ещё не выбрал язык файлов (заказ «выдаётся»). */
   languagePick: Array<{ itemId: string; name: string; langs: string[] }>;
@@ -245,7 +250,9 @@ export async function webOrderView(
 ): Promise<WebOrderView | null> {
   const order = await getOrder(ctx, orderId);
   if (!order) return null;
-  const payable = PAYABLE.has(order.status) && (await hasOrderPage(ctx, order));
+  const { loadOrderInvoice, maskKaspiPhone } = await import("@/core/payments/kaspi-invoice");
+  const invoice = await loadOrderInvoice(ctx, order.id);
+  const payable = !invoice && PAYABLE.has(order.status) && (await hasOrderPage(ctx, order));
   const prodamus = payable
     ? await prodamusFor(ctx, order.currency, order.country_code ?? null)
     : null;
@@ -256,13 +263,16 @@ export async function webOrderView(
       : null;
   const card = payable && (await robokassaFor(ctx, order.currency)).ready;
   const abroad = payable && (await stripeFor(ctx)).ready;
-  const { balance, balancePending } = await balanceView(ctx, order);
-  const due = payable
-    ? await amountDueNow(ctx, {
-        total: Number(order.total),
-        fulfillment_kind: order.fulfillment_kind,
-      })
-    : 0;
+  const { balance, balancePending } = invoice
+    ? { balance: null, balancePending: false }
+    : await balanceView(ctx, order);
+  const due =
+    payable || (invoice && PAYABLE.has(order.status))
+      ? await amountDueNow(ctx, {
+          total: Number(order.total),
+          fulfillment_kind: order.fulfillment_kind,
+        })
+      : 0;
   return {
     id: order.id,
     no: displayNo(order),
@@ -301,6 +311,7 @@ export async function webOrderView(
             russia: prodamus?.ready ? prodamusCharge(prodamus, due, order.currency) : null,
           }
         : null,
+    kaspiInvoice: invoice ? { phone: maskKaspiPhone(invoice.phone) } : null,
     materials: await webOrderMaterials(ctx, order),
     languagePick:
       order.status === "delivering"

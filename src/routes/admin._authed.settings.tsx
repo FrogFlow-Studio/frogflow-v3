@@ -52,10 +52,12 @@ import {
   RobokassaCard,
   CryptoCard,
   KaspiCard,
+  KaspiInvoiceCard,
   StripeCard,
   ProdamusCard,
   StarsCard,
 } from "@/app/admin/settings/payments";
+import { parseKaspiInvoice } from "@/core/payments/kaspi-invoice-pure";
 import {
   LegalCard,
   PayReminderCard,
@@ -676,6 +678,17 @@ function SettingsPage() {
                       title={t("settings.kaspi.title")}
                     >
                       <KaspiCard settings={settings} />
+                    </Fold>
+                  </SettingsSection>
+                )}
+                {shop.role === "owner" && (
+                  <SettingsSection id="kaspi-invoice">
+                    <Fold
+                      id="kaspi-invoice"
+                      off={!parseKaspiInvoice(settings.kaspi_invoice).on}
+                      title={t("settings.kaspiInvoice.title")}
+                    >
+                      <KaspiInvoiceCard settings={settings} />
                     </Fold>
                   </SettingsSection>
                 )}
