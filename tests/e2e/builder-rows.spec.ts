@@ -43,6 +43,20 @@ test("данные: доска, статус с сообщением, своя �
     .toBeGreaterThan(0);
   await shot("rows-1-table");
 
+  // Розыгрыш: победитель случайный, выпавший второй раз не выпадает.
+  await button("Розыгрыш").click();
+  const draw = page.getByRole("region", { name: "Розыгрыш", exact: true });
+  await draw.getByRole("button", { name: "Выбрать победителя", exact: true }).click();
+  await expect(draw.getByRole("listitem")).toHaveCount(1);
+  await draw.getByRole("button", { name: "Выбрать ещё одного", exact: true }).click();
+  await expect(draw.getByRole("listitem")).toHaveCount(2);
+  const won = await draw.getByRole("listitem").allInnerTexts();
+  expect(won[0]!.replace(/^1\./, "")).not.toBe(won[1]!.replace(/^2\./, ""));
+  // Статус назван словом, а не кодом из базы.
+  expect(won.join(" ")).not.toMatch(/\b(new|work|done)\b/);
+  await shot("rows-1-draw");
+  await draw.getByRole("button", { name: "Закрыть", exact: true }).click();
+
   // Доска: меняем статус, бот пишет клиенту словами из статуса, один раз.
   await button("Показать доской").click();
   await expect(lane("В работе").getByText("Марат", { exact: true })).toBeVisible();

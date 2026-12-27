@@ -19,6 +19,7 @@ export function seedBuilder(db: StubDb, now: string) {
     ...Object.values(F.BUILDER_PAY),
     ...Object.values(F.BUILDER_LINKS),
     ...Object.values(F.BUILDER_AI),
+    ...Object.values(F.BUILDER_FIRST),
   ];
   const withClients = [
     ...Object.values(F.BUILDER_CLIENTS),

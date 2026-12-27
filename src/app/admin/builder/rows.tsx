@@ -13,7 +13,7 @@ import {
 import type { BuilderView as SavedView } from "@/core/tenant/types";
 import { Badge, Card, Empty, ErrorBox, useAction } from "@/app/ui";
 import { CellInput, CellView, toneOf } from "./cell-input";
-import { columnTitle, pickText, tableTitle } from "./labels";
+import { cellText, columnTitle, pickText, tableTitle } from "./labels";
 import { RefundForm, type Refundable } from "./refund";
 import type { Screen } from "./shared";
 import { formKey, SheetImport } from "./sheet-import";
@@ -330,7 +330,8 @@ function Draw({
                 <span className="mr-2 text-muted">{i + 1}.</span>
                 <span className="font-medium">
                   {table.columns
-                    .map((c) => r.cells[c.key])
+                    .filter((c) => c.type !== "photo" && c.type !== "file")
+                    .map((c) => r.cells[c.key] && cellText(s.t, c, r.cells[c.key]!, s.locale))
                     .filter(Boolean)
                     .slice(0, 3)
                     .join(", ") || s.t("builder.draw.noName", { n: r.id })}

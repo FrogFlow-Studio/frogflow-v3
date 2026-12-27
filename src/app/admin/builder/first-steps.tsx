@@ -55,7 +55,7 @@ export function FirstSteps({
   const steps = firstSteps(spec, { tried, telegram, live: false });
   const next = steps.find((x) => !x.done)!.key;
   return (
-    <section className="card" aria-label={s.t("builder.first.title")}>
+    <section className="card px-4 py-3" aria-label={s.t("builder.first.title")}>
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-semibold">{s.t("builder.first.title")}</h3>
         <button type="button" className="btn-ghost text-xs" onClick={onHide}>

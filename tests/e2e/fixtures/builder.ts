@@ -53,6 +53,11 @@ export const BUILDER_AI = {
   desktop: { ...shop("f", "ai-desktop"), id: "e2e25120-0000-4000-8000-0000000000f5" },
   phone: { ...shop("f", "ai-phone"), id: "e2e25120-0000-4000-8000-0000000000f6" },
 } as const;
+/** Первая сборка: подсказки, статья, занятое место (builder-first.spec.ts). */
+export const BUILDER_FIRST = {
+  desktop: { ...shop("f", "first-desktop"), id: "e2e25120-0000-4000-8000-0000000000f7" },
+  phone: { ...shop("f", "first-phone"), id: "e2e25120-0000-4000-8000-0000000000f8" },
+} as const;
 /** Запущенный бот с заявками: доска, правка, файл с заявками (builder-rows.spec.ts). */
 export const BUILDER_ROWS = {
   desktop: shop("f", "rows-desktop"),

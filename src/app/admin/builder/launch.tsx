@@ -36,12 +36,16 @@ function Room({ s, spec }: { s: Screen; spec: BotSpec }) {
                     : s.t("builder.room.of", { n: used[k], max: LIMITS[k] })}
                 </span>
               </div>
-              <progress
-                className="mt-1 block h-1.5 w-full accent-accent"
+              <div
+                role="meter"
+                className="mt-1 h-1.5 overflow-hidden rounded bg-surface-2"
                 aria-labelledby={`room-${k}`}
-                value={part}
-                max={100}
-              />
+                aria-valuenow={part}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full bg-accent" style={{ width: `${part}%` }} />
+              </div>
             </li>
           );
         })}

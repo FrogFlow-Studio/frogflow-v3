@@ -42,7 +42,15 @@ function BuilderPage() {
   if (!d || fresh || d.phase === "failed" || (d.phase === "ready" && !d.spec))
     body = (
       <StartScreen
-        s={{ ...s, refresh: async () => (setFresh(false), await s.refresh()) }}
+        // Новый бот начинается со схемы, даже если прежнего бросили на другой вкладке.
+        s={{
+          ...s,
+          refresh: async () => {
+            setTab("scheme");
+            setFresh(false);
+            await s.refresh();
+          },
+        }}
         view={view}
         {...(d?.spec && fresh ? { onBack: () => setFresh(false) } : {})}
       />
