@@ -1,3 +1,4 @@
+import { parseBotLook } from "@/core/bot-look/look";
 import { cleanPersona } from "@/core/consultant/pricelist/persona";
 import { cleanChecker } from "@/core/orders/proof-checker";
 import { isReservedSlug } from "./slug";
@@ -348,6 +349,8 @@ export function settingsFromJson(json: unknown): TenantSettings {
     })(),
     // Свои тексты бота и рабочие часы (страница «Тексты бота»): без разбора здесь они не доходят до бота.
     bot_texts: parseBotTexts(s.bot_texts),
+    // Языки и кнопки меню бота (страница «Внешний вид бота»).
+    bot_look: parseBotLook(s.bot_look),
     work_hours: cleanWorkHours(s.work_hours) ?? undefined,
     collections: Array.isArray(s.collections) ? parseCollections(s.collections) : undefined,
     gift_sale:

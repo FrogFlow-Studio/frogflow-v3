@@ -46,6 +46,7 @@ import { seedShop18N8Stats } from "./seed/shop18-n8-stats.ts";
 import { seedShop18Requests } from "./seed/shop18-s-requests.ts";
 import { seedShop19VMarket } from "./seed/shop19-v-market.ts";
 import { seedShop19AOrders } from "./seed/shop19-a-orders.ts";
+import { seedBotLook } from "./seed/bot-look.ts";
 import { seedKdProducts } from "./seed/kd-products.ts";
 import { seedMarketApprove } from "./seed/market-approve.ts";
 import { seedCustomersBlock } from "./seed/customers-block.ts";
@@ -152,6 +153,7 @@ export function seedDb(): StubDb {
   seedBoviLeftovers(db, now);
   seedKbImport(db, now);
   seedMiniappPhoto(db, now);
+  seedBotLook(db, now);
   seedKdProducts(db, now);
   seedBuilder(db, now);
   seedMarketApprove(db, now);

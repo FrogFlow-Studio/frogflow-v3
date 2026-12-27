@@ -1,6 +1,7 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { getSetting } from "@/core/settings/settings";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
+import { offeredLocales } from "@/core/bot-look/look";
 import { verticalDef } from "@/core/verticals/registry";
 import { COPY } from "@/channels/telegram/copy";
 import { plain } from "@/channels/zernio/flow/classify";
@@ -45,7 +46,11 @@ export type BotTextsView = {
   rows: BotTextRow[];
 };
 
-function standardOf(key: BotTextKey, shopName: string, vertical: string): Record<Locale, string> {
+export function standardOf(
+  key: BotTextKey,
+  shopName: string,
+  vertical: string,
+): Record<Locale, string> {
   const out = {} as Record<Locale, string>;
   for (const l of SUPPORTED_LOCALES) {
     if (key === "welcome") {
@@ -69,8 +74,7 @@ function standardOf(key: BotTextKey, shopName: string, vertical: string): Record
 export async function botTexts(ctx: TenantContext): Promise<BotTextsView> {
   const t = ctx.tenant;
   const shopName = (await getSetting(ctx, "shop_name")) ?? t.name;
-  const fallback = t.settings.default_locale ?? "ru";
-  const locales = t.modules.multi_language ? [...SUPPORTED_LOCALES] : [fallback];
+  const locales = offeredLocales(t);
   return {
     shopName,
     locales,
@@ -100,7 +104,7 @@ export async function botTexts(ctx: TenantContext): Promise<BotTextsView> {
 }
 
 /** Свежие настройки: страница могла быть открыта давно, а текст сохраняет другая вкладка. */
-async function freshSettings(ctx: TenantContext) {
+export async function freshSettings(ctx: TenantContext) {
   const { tenantDirectory } = await import("@/core/tenant/resolve.server");
   return ((await tenantDirectory(true)).find((x) => x.id === ctx.tenant.id) ?? ctx.tenant).settings;
 }

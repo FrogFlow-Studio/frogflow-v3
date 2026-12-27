@@ -6,6 +6,7 @@ import { TgText } from "@/app/admin/tg-html";
 import { adminT } from "@/app/i18n/admin";
 import { Card, Empty, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import { localeFlags, localeNames, SUPPORTED_LOCALES } from "@/core/i18n/locale";
+import { roleAllows } from "@/core/auth/roles";
 import { HelpTip } from "@/app/admin/help-panel";
 
 export const Route = createFileRoute("/admin/_authed/bot-preview")({
@@ -173,7 +174,14 @@ function BotPreviewPage() {
           )}
           {p && <p className="text-xs text-muted">{t("botPreview.priceNote")}</p>}
           <div className="mt-4 border-t border-line pt-3">
-            <div className="mb-2 text-xs text-muted">{t("botPreview.menu")}</div>
+            <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-muted">
+              <span>{t("botPreview.menu")}</span>
+              {roleAllows(shop.role, "admin") && (
+                <Link to="/admin/bot-look" className="text-accent hover:underline">
+                  {t("botLook.previewLink")}
+                </Link>
+              )}
+            </div>
             <div className="space-y-1">
               {data.menu.keyboard.map((row, i) => (
                 <div key={i} className="flex gap-1">

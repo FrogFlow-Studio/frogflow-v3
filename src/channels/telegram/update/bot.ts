@@ -2,7 +2,8 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { TelegramApi } from "../api";
 import { mainMenu as screenMainMenu } from "../screens";
-import { menuActionFor, type Msg } from "../copy";
+import { menuActionFor, type MenuAction, type Msg } from "../copy";
+import { lookAction, startLocale, type ButtonKey } from "@/core/bot-look/look";
 import { isLocale, type Locale, SUPPORTED_LOCALES } from "@/core/i18n/locale";
 import { verticalDef } from "@/core/verticals/registry";
 import type { Customer } from "@/core/customers/customers";
@@ -27,7 +28,7 @@ export type Bot = {
 export function localeOf(ctx: TenantContext, customer: Customer): Locale {
   const fromState = customer.state.locale;
   if (isLocale(fromState)) return fromState;
-  return ctx.tenant.settings.default_locale ?? "ru";
+  return startLocale(ctx.tenant);
 }
 
 export async function send(
@@ -49,6 +50,14 @@ export function contactLabels(ctx: TenantContext): string[] {
   return SUPPORTED_LOCALES.map((l) => def.locales[l].contactBtn);
 }
 
+/** Какую кнопку меню нажал покупатель: названную продавцом (core/bot-look) или стандартную. */
+export type Pressed = MenuAction | ButtonKey;
+export function pressedButton(ctx: TenantContext, text: string | undefined): Pressed | undefined {
+  return (
+    lookAction(ctx.tenant.settings.bot_look?.menu, text) ?? menuActionFor(text, contactLabels(ctx))
+  );
+}
+
 export function mainMenu(b: Bot) {
   return screenMainMenu(b.ctx.tenant, b.locale, b.ctx.appUrl, b.sells);
 }
@@ -58,8 +67,4 @@ export async function sendMain(b: Bot, text?: string) {
 }
 
 /** Кнопки и команды магазина: у консультанта без товаров их нет. */
-export const SHOP_ACTIONS = new Set<ReturnType<typeof menuActionFor>>([
-  "catalog",
-  "search",
-  "cart",
-]);
+export const SHOP_ACTIONS = new Set<Pressed | undefined>(["catalog", "search", "cart"]);

@@ -4,7 +4,15 @@ import { getProduct } from "@/core/catalog/catalog";
 import { languageChoice, welcomeHtml } from "../screens";
 import { showMyCourses } from "../courses";
 import type { InlineButton } from "../types";
-import { COPY, escapeHtml, menuActionFor } from "../copy";
+import { COPY, escapeHtml } from "../copy";
+import {
+  offeredLocales,
+  ownKey,
+  ownLabel,
+  ownText,
+  startLocale,
+  type OwnKey,
+} from "@/core/bot-look/look";
 import type { Locale } from "@/core/i18n/locale";
 import { verticalDef } from "@/core/verticals/registry";
 import { storefrontBase } from "@/core/tenant/custom-domain";
@@ -16,7 +24,7 @@ import type { BotCommand } from "../commands";
 import { claimHandoff, HANDOFF_PREFIX } from "@/core/storefront/handoff";
 import { nonceFromPayload } from "@/core/storefront/code-login";
 import { parseWaitlistPayload, shouldJoinWaitlist } from "@/core/waitlist/link";
-import { type Bot, send, sendMain, SHOP_ACTIONS } from "./bot";
+import { type Bot, type Pressed, send, sendMain, SHOP_ACTIONS } from "./bot";
 import { showCart } from "./cart";
 import { quizAsk, sendProductCard, showCategories } from "./catalog";
 import { showMyOrders } from "./orders";
@@ -30,13 +38,37 @@ import { showMyOrders } from "./orders";
 export async function botCommand(b: Bot, command: BotCommand) {
   if (command === "stop") return optOutReply(b, "unsubscribe");
   if (command === "language") {
-    if (!b.ctx.tenant.modules.multi_language) return sendMain(b);
-    await send(b, b.m.chooseLanguage, { reply_markup: { inline_keyboard: languageChoice() } });
-    return;
+    return askLanguage(b);
   }
   if (b.customer.state.mode && b.customer.state.mode !== "idle")
     b.customer = await setState(b.ctx, b.customer, { ...b.customer.state, mode: "idle" });
   return menuAction(b, command === "orders" ? "myOrders" : command);
+}
+
+/** Вопрос о языке: только те, что предлагает магазин; язык один — сразу меню. */
+export async function askLanguage(b: Bot) {
+  const choice = languageChoice(b.ctx.tenant);
+  if (choice.length < 2) return sendMain(b);
+  await send(b, b.m.chooseLanguage, { reply_markup: { inline_keyboard: choice } });
+}
+
+/** Своя кнопка продавца (core/bot-look): его текст и, если задана, кнопка-ссылка. */
+async function ownButton(b: Bot, key: OwnKey) {
+  const menu = b.ctx.tenant.settings.bot_look?.menu;
+  const own = menu?.own?.find((x) => ownKey(x.id) === key);
+  // Кнопку удалили, а у покупателя старая клавиатура — свежее меню.
+  if (!own) return sendMain(b);
+  await send(
+    b,
+    escapeHtml(ownText(own, b.locale)),
+    own.url
+      ? {
+          reply_markup: {
+            inline_keyboard: [[{ text: ownLabel(own, b.locale), url: own.url }]],
+          },
+        }
+      : {},
+  );
 }
 
 export async function optOutReply(b: Bot, cmd: OptOutCommand) {
@@ -99,8 +131,7 @@ export async function startFlow(b: Bot, payload = "") {
   }
   if (payload.startsWith(HANDOFF_PREFIX)) {
     const r = await claimHandoff(b.ctx, b.customer, payload.slice(HANDOFF_PREFIX.length));
-    if (!b.customer.state.locale)
-      await applyLocale(b, b.ctx.tenant.settings.default_locale ?? "ru");
+    if (!b.customer.state.locale) await applyLocale(b, startLocale(b.ctx.tenant));
     if (r === "ok" || r === "claimed") return showCart(b);
     await send(b, b.m.cartEmpty);
     return;
@@ -108,8 +139,7 @@ export async function startFlow(b: Bot, payload = "") {
   // Ссылка «Сообщить о поступлении» с сайта: товар без остатка — в лист ожидания, иначе карточка.
   const waitId = b.ctx.tenant.modules.waitlist ? parseWaitlistPayload(payload) : null;
   if (waitId) {
-    if (!b.customer.state.locale)
-      await applyLocale(b, b.ctx.tenant.settings.default_locale ?? "ru");
+    if (!b.customer.state.locale) await applyLocale(b, startLocale(b.ctx.tenant));
     const p = await getProduct(b.ctx, waitId);
     if (p && shouldJoinWaitlist(b.ctx.tenant.modules.stock, p)) {
       const { joinWaitlist } = await import("@/core/waitlist/waitlist");
@@ -122,22 +152,17 @@ export async function startFlow(b: Bot, payload = "") {
   }
   // Ссылка «Смотреть в боте» у урока на сайте (видео урока есть только в боте): «Мои курсы».
   if (payload === "courses" && b.ctx.tenant.modules.courses) {
-    if (!b.customer.state.locale)
-      await applyLocale(b, b.ctx.tenant.settings.default_locale ?? "ru");
+    if (!b.customer.state.locale) await applyLocale(b, startLocale(b.ctx.tenant));
     return menuAction(b, "myCourses");
   }
   if (payload.startsWith("p_")) {
-    if (!b.customer.state.locale)
-      await applyLocale(b, b.ctx.tenant.settings.default_locale ?? "ru");
+    if (!b.customer.state.locale) await applyLocale(b, startLocale(b.ctx.tenant));
     const p = await getProduct(b.ctx, payload.slice(2));
     if (p) return sendProductCard(b, p);
     return void (await send(b, b.m.unavailable));
   }
-  if (b.ctx.tenant.modules.multi_language) {
-    await send(b, b.m.chooseLanguage, { reply_markup: { inline_keyboard: languageChoice() } });
-    return;
-  }
-  await applyLocale(b, b.ctx.tenant.settings.default_locale ?? "ru");
+  if (offeredLocales(b.ctx.tenant).length > 1) return askLanguage(b);
+  await applyLocale(b, startLocale(b.ctx.tenant));
   await courseStartScreen(b);
 }
 
@@ -181,10 +206,14 @@ export async function applyLocale(b: Bot, locale: Locale) {
   await sendMain(b, welcomeHtml(b.ctx.tenant, shopName, locale));
 }
 
-export async function menuAction(b: Bot, action: ReturnType<typeof menuActionFor>) {
+export async function menuAction(b: Bot, action: Pressed | undefined) {
+  if (action?.startsWith("own:")) return ownButton(b, action as OwnKey);
   // Консультант без товаров: каталог, поиск и корзина — пусты; свежее меню без них.
   if (!b.sells && SHOP_ACTIONS.has(action)) return sendMain(b);
   switch (action) {
+    // Витрина открывается самой кнопкой; её название текстом — показать меню с кнопкой.
+    case "shopApp":
+      return sendMain(b);
     case "quiz":
       return b.ctx.tenant.modules.quiz ? quizAsk(b, 0, true) : showCategories(b, null, 0);
     case "catalog":

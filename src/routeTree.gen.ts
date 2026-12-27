@@ -45,6 +45,7 @@ import { Route as AdminAuthedAiBalanceRouteImport } from './routes/admin._authed
 import { Route as AdminAuthedAnalyticsRouteImport } from './routes/admin._authed.analytics'
 import { Route as AdminAuthedAssistantRouteImport } from './routes/admin._authed.assistant'
 import { Route as AdminAuthedBillingRouteImport } from './routes/admin._authed.billing'
+import { Route as AdminAuthedBotLookRouteImport } from './routes/admin._authed.bot-look'
 import { Route as AdminAuthedBotPreviewRouteImport } from './routes/admin._authed.bot-preview'
 import { Route as AdminAuthedBotTextsRouteImport } from './routes/admin._authed.bot-texts'
 import { Route as AdminAuthedBroadcastsRouteImport } from './routes/admin._authed.broadcasts'
@@ -354,6 +355,11 @@ const AdminAuthedAssistantRoute = AdminAuthedAssistantRouteImport.update({
 const AdminAuthedBillingRoute = AdminAuthedBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedBotLookRoute = AdminAuthedBotLookRouteImport.update({
+  id: '/bot-look',
+  path: '/bot-look',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedBotPreviewRoute = AdminAuthedBotPreviewRouteImport.update({
@@ -1069,6 +1075,7 @@ export interface FileRoutesByFullPath {
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
   '/admin/assistant': typeof AdminAuthedAssistantRoute
   '/admin/billing': typeof AdminAuthedBillingRoute
+  '/admin/bot-look': typeof AdminAuthedBotLookRoute
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/broadcasts': typeof AdminAuthedBroadcastsRoute
@@ -1235,6 +1242,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
   '/admin/assistant': typeof AdminAuthedAssistantRoute
   '/admin/billing': typeof AdminAuthedBillingRoute
+  '/admin/bot-look': typeof AdminAuthedBotLookRoute
   '/admin/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/broadcasts': typeof AdminAuthedBroadcastsRoute
@@ -1404,6 +1412,7 @@ export interface FileRoutesById {
   '/admin/_authed/analytics': typeof AdminAuthedAnalyticsRoute
   '/admin/_authed/assistant': typeof AdminAuthedAssistantRoute
   '/admin/_authed/billing': typeof AdminAuthedBillingRoute
+  '/admin/_authed/bot-look': typeof AdminAuthedBotLookRoute
   '/admin/_authed/bot-preview': typeof AdminAuthedBotPreviewRoute
   '/admin/_authed/bot-texts': typeof AdminAuthedBotTextsRoute
   '/admin/_authed/broadcasts': typeof AdminAuthedBroadcastsRoute
@@ -1574,6 +1583,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/assistant'
     | '/admin/billing'
+    | '/admin/bot-look'
     | '/admin/bot-preview'
     | '/admin/bot-texts'
     | '/admin/broadcasts'
@@ -1740,6 +1750,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/assistant'
     | '/admin/billing'
+    | '/admin/bot-look'
     | '/admin/bot-preview'
     | '/admin/bot-texts'
     | '/admin/broadcasts'
@@ -1908,6 +1919,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/analytics'
     | '/admin/_authed/assistant'
     | '/admin/_authed/billing'
+    | '/admin/_authed/bot-look'
     | '/admin/_authed/bot-preview'
     | '/admin/_authed/bot-texts'
     | '/admin/_authed/broadcasts'
@@ -2349,6 +2361,13 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/admin/billing'
       preLoaderRoute: typeof AdminAuthedBillingRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/bot-look': {
+      id: '/admin/_authed/bot-look'
+      path: '/bot-look'
+      fullPath: '/admin/bot-look'
+      preLoaderRoute: typeof AdminAuthedBotLookRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/bot-preview': {
@@ -3296,6 +3315,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedAnalyticsRoute: typeof AdminAuthedAnalyticsRoute
   AdminAuthedAssistantRoute: typeof AdminAuthedAssistantRoute
   AdminAuthedBillingRoute: typeof AdminAuthedBillingRoute
+  AdminAuthedBotLookRoute: typeof AdminAuthedBotLookRoute
   AdminAuthedBotPreviewRoute: typeof AdminAuthedBotPreviewRoute
   AdminAuthedBotTextsRoute: typeof AdminAuthedBotTextsRoute
   AdminAuthedBroadcastsRoute: typeof AdminAuthedBroadcastsRoute
@@ -3356,6 +3376,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedAnalyticsRoute: AdminAuthedAnalyticsRoute,
   AdminAuthedAssistantRoute: AdminAuthedAssistantRoute,
   AdminAuthedBillingRoute: AdminAuthedBillingRoute,
+  AdminAuthedBotLookRoute: AdminAuthedBotLookRoute,
   AdminAuthedBotPreviewRoute: AdminAuthedBotPreviewRoute,
   AdminAuthedBotTextsRoute: AdminAuthedBotTextsRoute,
   AdminAuthedBroadcastsRoute: AdminAuthedBroadcastsRoute,
