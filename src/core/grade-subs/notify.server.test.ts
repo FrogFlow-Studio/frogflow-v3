@@ -111,4 +111,19 @@ describe("сообщения подписок по классам", () => {
     await gradeNotices(s.ctx, s.send, MON_W2);
     expect(s.sent).toEqual([]);
   });
+
+  it("заблокировал бота: отметка, дальше не пишем; /start снимает отметку — пишем снова", async () => {
+    const s = shop();
+    let calls = 0;
+    const blocked = async () => (calls++, "blocked" as const);
+    const r = await gradeNotices(s.ctx, blocked, MON_W2);
+    expect(r).toMatchObject({ blocked: 1, sent: 0 });
+    const rows = () => s.db.tables.app_settings as Array<{ key: string }>;
+    expect(rows().some((x) => x.key === "gsub_x:501")).toBe(true);
+    await gradeNotices(s.ctx, blocked, SAT_W2);
+    expect(calls).toBe(1);
+    s.db.tables.app_settings = rows().filter((x) => x.key !== "gsub_x:501");
+    await gradeNotices(s.ctx, s.send, SAT_W2);
+    expect(kinds(s.sent)).toEqual(["warn2:2"]);
+  });
 });

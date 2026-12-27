@@ -11,6 +11,7 @@ const week = {
   day: "2027-01-18",
   startsAt: 0,
   endsAt: 0,
+  weekendAt: 0,
   holiday: false,
 };
 const cls = { id: "c1", title: "1 <класс>", subjects: [], products: {}, open: true };

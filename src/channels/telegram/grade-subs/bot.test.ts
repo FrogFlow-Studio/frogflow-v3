@@ -59,10 +59,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function shop(opts: { on?: boolean; orderStatus?: string } = {}) {
+function shop(
+  opts: {
+    on?: boolean;
+    orderStatus?: string;
+    orderAt?: string;
+    protect?: boolean;
+    extra?: Array<{ key: string; value: string }>;
+  } = {},
+) {
   const db = fakeDb({ unique: { app_settings: [["bot_id", "key"]] } });
   db.tables.app_settings = [
-    { bot_id: T, key: CONFIG_KEY, value: JSON.stringify(CONFIG) },
+    { bot_id: T, key: CONFIG_KEY, value: JSON.stringify({ ...CONFIG, protect: opts.protect }) },
+    ...(opts.extra ?? []).map((r) => ({ bot_id: T, ...r })),
     {
       bot_id: T,
       key: materialsKey("c1", "math", "q3:2"),
@@ -82,7 +91,7 @@ function shop(opts: { on?: boolean; orderStatus?: string } = {}) {
       bot_id: T,
       status: opts.orderStatus ?? "delivered",
       telegram_id: BUYER,
-      created_at: "2027-01-19T06:00:00Z",
+      created_at: opts.orderAt ?? "2027-01-19T06:00:00Z",
     },
   ];
   db.tables.order_items = [{ id: "it-1", bot_id: T, order_id: 7, product_id: P_WEEK }];
@@ -106,15 +115,21 @@ function shop(opts: { on?: boolean; orderStatus?: string } = {}) {
     timezone: "Asia/Almaty",
   } as unknown as TenantContext;
   const calls: Array<[string, Record<string, unknown>]> = [];
+  /** Ответ Telegram на отправку документа: file_id «старого» бота не принимается. */
+  let fileSeq = 0;
   const api = {
     call: vi.fn(async (method: string, payload: Record<string, unknown> = {}) => {
       calls.push([method, payload]);
+      if (method === "sendDocument" && payload.document === "FID-STALE")
+        return { ok: false, error_code: 400, description: "Bad Request: wrong file identifier" };
+      if (method === "sendDocument")
+        return { ok: true, result: { document: { file_id: `FID-${++fileSeq}` } } };
       return { ok: method !== "editMessageText", result: {} };
     }),
   } as unknown as TelegramApi;
   const sent = (method = "sendMessage") =>
     calls.filter(([m]) => m === method).map(([, p]) => p as Record<string, unknown>);
-  return { ctx, api, sent };
+  return { ctx, api, sent, db };
 }
 
 type Kb = { inline_keyboard: Array<Array<{ text: string; callback_data?: string }>> };
@@ -204,7 +219,134 @@ describe("бот подписок по классам", () => {
     expect(docs).toHaveLength(1);
     expect(String(docs[0]!.document)).toContain(FILE);
     expect(String(docs[0]!.caption)).toBe("Математика · неделя 2");
-    expect(s.sent().some((m) => String(m.text).includes("https://youtu.be/abc"))).toBe(true);
+    expect(docs[0]!.protect_content).toBeUndefined();
+    // Ссылка — кнопкой с её названием, без «скачать файл».
+    const link = s.sent().find((m) => String(m.text).includes("Математика · неделя 2"))!;
+    expect(link.text).toBe("🔗 <b>Математика · неделя 2</b>");
+    expect(link.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "Видеоразбор", url: "https://youtu.be/abc" }]],
+    });
+  });
+
+  it("второй раз файл уходит по file_id Telegram, без хранилища", async () => {
+    at(WEEK2_WED);
+    const fetchMock = vi.fn(
+      async () => new Response(null, { status: 200, headers: { "content-length": "1000" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const s = shop();
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:2", 50));
+    const firstFetches = fetchMock.mock.calls.length;
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:2", 51));
+    const docs = s.sent("sendDocument");
+    expect(docs.map((d) => d.document)).toEqual([expect.stringContaining(FILE), "FID-1"]);
+    expect(docs[1]!.caption).toBe("Математика · неделя 2");
+    expect(fetchMock.mock.calls.length).toBe(firstFetches);
+  });
+
+  it("file_id не принят (бота сменили) — забываем и шлём файл заново", async () => {
+    at(WEEK2_WED);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 200, headers: { "content-length": "1000" } })),
+    );
+    const s = shop({
+      extra: [
+        { key: `gsub_f:${FILE}`, value: JSON.stringify({ id: "FID-STALE", kind: "document" }) },
+      ],
+    });
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:2"));
+    const docs = s.sent("sendDocument");
+    expect(docs.map((d) => d.document)).toEqual(["FID-STALE", expect.stringContaining(FILE)]);
+    const cached = (s.db.tables.app_settings as Array<{ key: string; value: string }>).find(
+      (r) => r.key === `gsub_f:${FILE}`,
+    );
+    expect(JSON.parse(cached!.value)).toEqual({ id: "FID-1", kind: "document" });
+  });
+
+  it("запрет пересылки: файл и ссылки уходят с protect_content", async () => {
+    at(WEEK2_WED);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 200, headers: { "content-length": "1000" } })),
+    );
+    const s = shop({ protect: true });
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:2"));
+    expect(s.sent("sendDocument")[0]!.protect_content).toBe(true);
+    const link = s.sent().find((m) => String(m.text).startsWith("🔗"))!;
+    expect(link.protect_content).toBe(true);
+  });
+
+  it("ссылка из оплаченного заказа ?start=gs_c1 открывает сразу класс", async () => {
+    at(WEEK2_WED);
+    const s = shop();
+    const upd = start() as unknown as { message: { text: string } };
+    upd.message.text = "/start gs_c1";
+    await handleTelegramUpdate(s.ctx, s.api, upd as never);
+    expect(s.sent().at(-1)?.text).toContain("Подписка до 24 января включительно.");
+  });
+
+  it("/start снимает отметку «заблокировал бота»", async () => {
+    at(WEEK2_WED);
+    const s = shop({ extra: [{ key: `gsub_x:${BUYER}`, value: "2027-01-19T00:00:00Z" }] });
+    await handleTelegramUpdate(s.ctx, s.api, start());
+    const rows = s.db.tables.app_settings as Array<{ key: string }>;
+    expect(rows.some((r) => r.key === `gsub_x:${BUYER}`)).toBe(false);
+  });
+
+  it("неделя куплена в субботу: открыта уходящая неделя и следующая", async () => {
+    // Суббота недели 2 (23 января, 12:00 по Алматы); смотрим в понедельник недели 3.
+    at(Date.parse("2027-01-25T05:00:00Z"));
+    const s = shop({ orderAt: "2027-01-23T07:00:00Z" });
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:s:c1:math"));
+    const labels = buttons(s.sent().at(-1));
+    expect(labels[1]).toBe("Неделя 2 · 18–22 янв. · открыта");
+    expect(labels[2]).toBe("Неделя 3 · 25–29 янв. · открыта");
+    expect(labels[3]).toMatch(/· 🔒$/);
+  });
+
+  it("ручная выдача продавца открывает недели, перенос в другой класс закрывает прежний", async () => {
+    at(WEEK2_WED);
+    const grant = {
+      key: `gsub_g:${BUYER}`,
+      value: JSON.stringify({
+        grants: [
+          {
+            id: "g1",
+            classId: "c1",
+            weeks: 2,
+            at: WEEK2_WED,
+            reason: "компенсация",
+            by: "anastasia",
+          },
+        ],
+        moves: [],
+      }),
+    };
+    const s = shop({ extra: [grant] });
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:s:c1:math"));
+    // Оплачена 2, выдано ещё 2: 3 и 4.
+    expect(
+      buttons(s.sent().at(-1))
+        .slice(1, 5)
+        .map((l) => l.split(" · ").at(-1)),
+    ).toEqual(["открыта", "скоро", "скоро", "🔒"]);
+
+    const moved = shop({
+      extra: [
+        {
+          key: `gsub_g:${BUYER}`,
+          value: JSON.stringify({
+            grants: [],
+            moves: [
+              { itemId: "it-1", from: "c1", to: "c2", at: WEEK2_WED, reason: "ошиблись", by: "a" },
+            ],
+          }),
+        },
+      ],
+    });
+    await handleTelegramUpdate(moved.ctx, moved.api, press("gs:w:c1:math:q3:2"));
+    expect(moved.sent("sendDocument")).toHaveLength(0);
   });
 
   it("неоплаченная неделя не выдаётся", async () => {

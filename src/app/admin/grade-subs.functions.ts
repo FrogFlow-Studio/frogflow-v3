@@ -66,3 +66,92 @@ export const saveGradeWeekFn = createServerFn({ method: "POST" })
     const { saveGradeWeek } = await import("./grade-subs.server");
     return saveGradeWeek(ctx, data);
   });
+
+const actor = async () => (await import("@/app/auth/guards.server")).adminActor();
+const reason = z.string().trim().min(1).max(200);
+const tg = z.number().int().positive();
+
+/** Выдать подписчику недели класса вручную (подарок, компенсация, продление). */
+export const grantGradeWeeksFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        telegramId: tg,
+        classId: z.string().max(12),
+        weeks: z.number().int().min(1).max(16),
+        reason,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { grantGradeWeeks } = await import("./grade-subs.server");
+    return grantGradeWeeks(ctx, data, await actor());
+  });
+
+/** Отменить ручную выдачу недель. */
+export const revokeGradeGrantFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ telegramId: tg, grantId: z.string().max(20), reason }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { revokeGradeGrant } = await import("./grade-subs.server");
+    return revokeGradeGrant(ctx, data, await actor());
+  });
+
+/** Перенести покупку подписки в другой класс. */
+export const moveGradeItemFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({ telegramId: tg, itemId: z.string().max(40), to: z.string().max(12), reason })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { moveGradeItem } = await import("./grade-subs.server");
+    return moveGradeItem(ctx, data, await actor());
+  });
+
+const price = z.number().int().min(1).max(10_000_000).optional();
+
+/** Создать товары класса (неделя, месяц, четверть) и привязать их. */
+export const createGradeProductsFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        classId: z.string().max(12),
+        prices: z.object({ week: price, month: price, quarter: price }),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { createGradeProducts } = await import("./grade-subs.server");
+    return { ok: true, config: await createGradeProducts(ctx, data) };
+  });
+
+/** Поставить товарам подписки ссылку «вход в бота». */
+export const fixGradeLinksFn = createServerFn({ method: "POST" }).handler(async () => {
+  const ctx = await adminLevel();
+  const { fixGradeLinks } = await import("./grade-subs.server");
+  return fixGradeLinks(ctx);
+});
+
+/** Сообщение подписчикам класса (каждому один раз). */
+export const gradeBroadcastFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().regex(/^[a-z0-9]{6,24}$/),
+        classId: z.string().max(12),
+        audience: z.enum(["active", "ended", "all"]),
+        text: z.string().trim().min(1).max(2000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { gradeBroadcast } = await import("./grade-subs.server");
+    return gradeBroadcast(ctx, data);
+  });

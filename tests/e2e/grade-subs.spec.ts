@@ -23,15 +23,15 @@ test("классы и недели: сетка, правка недели, на�
   // Пустая клетка: добавить ссылку и сохранить — в сетке появляется число. База общая
   // для проектов, поэтому у компьютера и телефона — свой предмет.
   const subject = info.project.name === "phone" ? "Познание мира" : "Русский язык";
-  await page.getByRole("button", { name: `Пусто: ${subject}, неделя 2`, exact: true }).click();
+  const emptyCell = `Пусто: ${subject}, неделя 2`;
+  const filledCell = `${subject}, неделя 2: материалов 1`;
+  await page.getByRole("button", { name: emptyCell, exact: true }).click();
   await page.getByRole("button", { name: "Добавить ссылку", exact: true }).click();
   await page.getByRole("textbox", { name: "Название", exact: true }).fill("Прописи");
   await page.getByRole("textbox", { name: "Ссылка", exact: true }).fill("https://youtu.be/prop");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: `${subject}, неделя 2: материалов 1`, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: filledCell, exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Настройка", exact: true }).click();
   await expect(
@@ -39,8 +39,18 @@ test("классы и недели: сетка, правка недели, на�
   ).toHaveValue(F.GS_PRODUCT_IDS[1]);
 
   await page.getByRole("tab", { name: "Подписчики (1)", exact: true }).click();
-  const row = page.getByRole("row").filter({ hasText: F.GS_BUYER_NAME });
-  await expect(row.getByRole("cell", { name: "1 класс", exact: true })).toBeVisible();
+  await expect(page.getByText("Активны", { exact: true })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: F.GS_BUYER_NAME });
+  await expect(row.getByText("1 класс", { exact: true })).toBeVisible();
   await expect(row.getByText("активна", { exact: true })).toBeVisible();
+
+  // Ручная выдача недели с причиной: видна в истории подписчика.
+  const why = `компенсация ${info.project.name}`;
+  await row.getByRole("button", { name: "История и правки", exact: true }).click();
+  await row.getByRole("button", { name: "Выдать недели", exact: true }).click();
+  const form = row.locator("form");
+  await form.getByRole("textbox", { name: /^Причина/ }).fill(why);
+  await form.getByRole("button", { name: "Выдать недели", exact: true }).click();
+  await expect(row.getByText(`Причина: ${why}`)).toBeVisible();
   expect(errors).toEqual([]);
 });

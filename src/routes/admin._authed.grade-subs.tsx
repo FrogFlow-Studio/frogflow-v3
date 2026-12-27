@@ -1,15 +1,27 @@
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
+  createGradeProductsFn,
+  fixGradeLinksFn,
+  gradeBroadcastFn,
   gradeSubsFn,
   gradeWeekFn,
+  grantGradeWeeksFn,
+  moveGradeItemFn,
+  revokeGradeGrantFn,
   saveGradeSubsFn,
   saveGradeWeekFn,
 } from "@/app/admin/grade-subs.functions";
 import { uploadFile } from "@/app/admin/upload-client";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, Field, PageTitle, Switch, useAction } from "@/app/ui";
-import { PERIODS, type GradeClass, type GradeConfig, type Quarter } from "@/core/grade-subs/model";
+import {
+  PERIODS,
+  type GradeClass,
+  type GradeConfig,
+  type Period,
+  type Quarter,
+} from "@/core/grade-subs/model";
 
 /**
  * «Классы и недели» — персональный модуль подписок по классам (AATeach):
@@ -43,6 +55,7 @@ function GradeSubsPage() {
   return (
     <>
       <PageTitle title={t("gradeSubs.title")} subtitle={t("gradeSubs.subtitle")} />
+      <Launch data={data} t={t} />
       <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-line">
         {tabs.map(([id, label]) => (
           <button
@@ -426,6 +439,7 @@ type QuarterDraft = Omit<Quarter, "holidays"> & { holidays: string };
 function Setup({ data, t }: { data: Data; t: AdminT }) {
   const router = useRouter();
   const [openTime, setOpenTime] = useState(data.cfg.openTime);
+  const [protect, setProtect] = useState(data.cfg.protect);
   const [quarters, setQuarters] = useState<QuarterDraft[]>(
     data.cfg.quarters.map((q) => ({ ...q, holidays: q.holidays.join(", ") })),
   );
@@ -452,6 +466,7 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
           .filter((n) => Number.isInteger(n) && n > 0),
       })),
       classes,
+      protect,
     };
     await saveGradeSubsFn({ data: { config } });
     setSaved(true);
@@ -479,6 +494,17 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
               onChange={(e) => (setOpenTime(e.target.value), touch())}
             />
           </Field>
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <Switch
+              checked={protect}
+              onChange={(v) => (setProtect(v), touch())}
+              label={t("gradeSubs.protect")}
+            />
+            <span>
+              {t("gradeSubs.protect")}
+              <span className="block text-xs text-muted">{t("gradeSubs.protectHint")}</span>
+            </span>
+          </label>
         </div>
       </Card>
       <Card title={t("gradeSubs.quarters")}>
@@ -673,6 +699,17 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
                     </Field>
                   ))}
                 </div>
+                {PERIODS.some((p) => !c.products[p]) && (
+                  <CreateProducts
+                    cls={c}
+                    saved={data.cfg.classes.some((x) => x.id === c.id)}
+                    t={t}
+                    onCreated={(cfg) => {
+                      const fresh = cfg.classes.find((x) => x.id === c.id);
+                      if (fresh) setC(i, { products: fresh.products });
+                    }}
+                  />
+                )}
               </div>
               <button
                 type="button"
@@ -720,46 +757,475 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
   );
 }
 
+/** Что осталось до продаж: бот, четверть, открытый класс, товары, ссылки на бота. */
+function Launch({ data, t }: { data: Data; t: AdminT }) {
+  const router = useRouter();
+  const { setup, cfg } = data;
+  const [fixed, setFixed] = useState<number | null>(null);
+  const fix = useAction(async () => {
+    const r = await fixGradeLinksFn();
+    setFixed(r.fixed);
+    await router.invalidate();
+  });
+  const titleOf = (id: string) => cfg.classes.find((c) => c.id === id)?.title ?? id;
+  const steps: Array<{ ok: boolean; text: string; action?: React.ReactNode }> = [
+    {
+      ok: setup.tokenOk,
+      text:
+        setup.tokenOk && setup.bot
+          ? t("gradeSubs.launch.botOk", { bot: setup.bot })
+          : t("gradeSubs.launch.bot"),
+      action: setup.tokenOk ? undefined : (
+        <Link to="/admin/settings" hash="telegram" className="btn-secondary text-xs">
+          {t("gradeSubs.goChannels")}
+        </Link>
+      ),
+    },
+    { ok: setup.quarters, text: t("gradeSubs.launch.quarters") },
+    { ok: setup.classOpen, text: t("gradeSubs.launch.open") },
+    ...setup.noProducts.map((id) => ({
+      ok: false,
+      text: t("gradeSubs.launch.products", { cls: titleOf(id) }),
+    })),
+  ];
+  if (setup.badLinks.length)
+    steps.push({
+      ok: false,
+      text: t("gradeSubs.launch.links", { n: setup.badLinks.length }),
+      action: setup.tokenOk ? (
+        <button
+          type="button"
+          className="btn-primary text-xs"
+          disabled={fix.busy}
+          onClick={() => void fix.run().catch(() => {})}
+        >
+          {t("gradeSubs.launch.fixLinks")}
+        </button>
+      ) : undefined,
+    });
+  const todo = steps.filter((x) => !x.ok);
+  if (!todo.length)
+    return fixed != null ? (
+      <p className="mb-4 text-sm text-ok">{t("gradeSubs.launch.fixed", { n: fixed })}</p>
+    ) : null;
+  return (
+    <section
+      aria-label={t("gradeSubs.launch.title")}
+      className="mb-4 rounded-xl border border-warn/40 bg-warn/10 p-4"
+    >
+      <h2 className="mb-2 text-sm font-semibold">{t("gradeSubs.launch.title")}</h2>
+      <ul className="space-y-2 text-sm">
+        {steps.map((x) => (
+          <li key={x.text} className="flex flex-wrap items-center gap-2">
+            <span aria-hidden className={x.ok ? "text-ok" : "text-muted"}>
+              {x.ok ? "✓" : "○"}
+            </span>
+            <span className={x.ok ? "text-muted line-through" : ""}>{x.text}</span>
+            {!x.ok && x.action}
+          </li>
+        ))}
+      </ul>
+      <ErrorBox error={fix.error} />
+    </section>
+  );
+}
+
+/** Цены недели, месяца и четверти → три товара класса одной кнопкой. */
+function CreateProducts({
+  cls,
+  saved,
+  t,
+  onCreated,
+}: {
+  cls: GradeClass;
+  saved: boolean;
+  t: AdminT;
+  onCreated: (cfg: GradeConfig) => void;
+}) {
+  const router = useRouter();
+  const missing = PERIODS.filter((p) => !cls.products[p]);
+  const [prices, setPrices] = useState<Partial<Record<Period, string>>>({});
+  const [done, setDone] = useState(false);
+  const create = useAction(async () => {
+    const out: Partial<Record<Period, number>> = {};
+    for (const p of missing) if (prices[p]) out[p] = Number(prices[p]);
+    const r = await createGradeProductsFn({ data: { classId: cls.id, prices: out } });
+    onCreated(r.config);
+    setDone(true);
+    await router.invalidate();
+  });
+  if (!saved) return <p className="mt-2 text-xs text-muted">{t("gradeSubs.saveClassFirst")}</p>;
+  return (
+    <div className="mt-3 rounded-lg bg-surface-2 p-3">
+      <div className="flex flex-wrap items-end gap-2">
+        {missing.map((p) => (
+          <label key={p} className="text-xs">
+            <span className="mb-1 block text-muted">
+              {t("gradeSubs.price", { period: t(`gradeSubs.period.${p}`) })}
+            </span>
+            <input
+              className="input w-28"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={prices[p] ?? ""}
+              onChange={(e) => setPrices({ ...prices, [p]: e.target.value })}
+            />
+          </label>
+        ))}
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={create.busy || missing.every((p) => !prices[p])}
+          onClick={() => void create.run().catch(() => {})}
+        >
+          {t("gradeSubs.createProducts")}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-muted">{t("gradeSubs.createProductsHint")}</p>
+      {done && <p className="mt-1 text-xs text-ok">{t("gradeSubs.productsCreated")}</p>}
+      <ErrorBox error={create.error} />
+    </div>
+  );
+}
+
+type Sub = Data["subscribers"][number];
+
 function Subscribers({ data, t, locale }: { data: Data; t: AdminT; locale: string }) {
-  if (!data.subscribers.length) return <Empty>{t("gradeSubs.subscribersEmpty")}</Empty>;
+  // Один класс — сразу он (и форма сообщения его подписчикам), несколько — «все».
+  const [classId, setClassId] = useState<string>(
+    data.cfg.classes.length === 1 ? data.cfg.classes[0]!.id : "all",
+  );
   const titleOf = new Map(data.cfg.classes.map((c) => [c.id, c.title]));
   const day = (ms: number) =>
     new Intl.DateTimeFormat(locale, {
       timeZone: data.timezone,
       day: "numeric",
       month: "long",
-    }).format(new Date(ms - 86_400_000));
+    }).format(new Date(ms));
+  const list = data.subscribers.filter((s) => classId === "all" || s.classId === classId);
+  const stats = data.stats.filter((s) => classId === "all" || s.classId === classId);
+  const sum = (k: "active" | "ending" | "ended" | "blocked") => stats.reduce((a, s) => a + s[k], 0);
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-muted">
-            <th className="px-3 py-2 font-medium">{t("gradeSubs.subscriber")}</th>
-            <th className="px-3 py-2 font-medium">{t("gradeSubs.class")}</th>
-            <th className="px-3 py-2 font-medium">{t("gradeSubs.until")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.subscribers.map((s) => {
-            const active = s.until != null && s.until > data.now;
-            return (
-              <tr key={`${s.telegramId}:${s.classId}`} className="border-t border-line">
-                <td className="px-3 py-2">
-                  {s.name}
-                  {s.username && <span className="ml-1 text-muted">@{s.username}</span>}
-                </td>
-                <td className="px-3 py-2">{titleOf.get(s.classId) ?? s.classId}</td>
-                <td className="px-3 py-2">
-                  {s.until != null && day(s.until)}{" "}
-                  <Badge tone={active ? "ok" : "neutral"}>
-                    {active ? t("gradeSubs.active") : t("gradeSubs.ended")}
-                  </Badge>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="space-y-4">
+      {data.cfg.classes.length > 1 && (
+        <Chips
+          label={t("gradeSubs.class")}
+          items={[{ id: "all", title: t("gradeSubs.allClasses") }, ...data.cfg.classes]}
+          value={classId}
+          onChange={setClassId}
+        />
+      )}
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(["active", "ending", "ended", "blocked"] as const).map((k) => (
+          <div key={k} className="card px-4 py-3">
+            <dt className="text-xs text-muted">{t(`gradeSubs.stats.${k}`)}</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{sum(k)}</dd>
+          </div>
+        ))}
+      </dl>
+      {list.length === 0 ? (
+        <Empty>{t("gradeSubs.subscribersEmpty")}</Empty>
+      ) : (
+        <ul className="card divide-y divide-line">
+          {list.map((s) => (
+            <SubscriberRow
+              key={`${s.telegramId}:${s.classId}`}
+              s={s}
+              data={data}
+              t={t}
+              day={day}
+              classTitle={titleOf.get(s.classId) ?? s.classId}
+            />
+          ))}
+        </ul>
+      )}
+      {classId !== "all" && <Broadcast data={data} classId={classId} t={t} />}
     </div>
+  );
+}
+
+function SubscriberRow({
+  s,
+  data,
+  t,
+  day,
+  classTitle,
+}: {
+  s: Sub;
+  data: Data;
+  t: AdminT;
+  day: (ms: number) => string;
+  classTitle: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState<null | "grant" | "move" | { revoke: string }>(null);
+  const [weeks, setWeeks] = useState(1);
+  const [reason, setReason] = useState("");
+  const [to, setTo] = useState("");
+  const [itemId, setItemId] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const active = s.until != null && s.until > data.now;
+  const orders = s.history.filter((h) => h.kind === "order");
+  const act = useAction(async () => {
+    if (open === "grant")
+      await grantGradeWeeksFn({
+        data: { telegramId: s.telegramId, classId: s.classId, weeks, reason },
+      });
+    else if (open === "move")
+      await moveGradeItemFn({
+        data: { telegramId: s.telegramId, itemId: itemId || orders.at(-1)!.itemId, to, reason },
+      });
+    else if (open)
+      await revokeGradeGrantFn({
+        data: { telegramId: s.telegramId, grantId: open.revoke, reason },
+      });
+    setOpen(null);
+    setReason("");
+    await router.invalidate();
+  });
+  const others = data.cfg.classes.filter((c) => c.id !== s.classId);
+  const periodName = (p: string) => t(`gradeSubs.period.${p as Period}`);
+  return (
+    <li className="px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-medium">
+          {s.name}
+          {s.username && <span className="ml-1 font-normal text-muted">@{s.username}</span>}
+        </span>
+        <span className="text-muted">{classTitle}</span>
+        <span className="text-muted">{t("gradeSubs.paidWeeks", { n: s.paidWeeks })}</span>
+        <span>
+          {/* Последний день доступа — накануне открытия следующей недели. */}
+          {s.until != null && day(s.until - 86_400_000)}{" "}
+          <Badge tone={active ? "ok" : "neutral"}>
+            {active ? t("gradeSubs.active") : t("gradeSubs.ended")}
+          </Badge>
+        </span>
+        {s.blocked && <Badge tone="warn">{t("gradeSubs.blocked")}</Badge>}
+        <button
+          type="button"
+          className="btn-ghost ml-auto text-xs"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {t("gradeSubs.history")}
+        </button>
+      </div>
+      {expanded && (
+        <div className="mt-3 space-y-3 rounded-lg bg-surface-2 p-3">
+          <ul className="space-y-1.5 text-xs">
+            {s.history.map((h) =>
+              h.kind === "order" ? (
+                <li key={h.itemId}>
+                  {t("gradeSubs.entry.order", {
+                    id: h.orderId,
+                    period: periodName(h.period),
+                    date: day(h.at),
+                    n: h.weeks,
+                  })}
+                  {h.movedFrom && (
+                    <span className="text-muted">
+                      {" "}
+                      ·{" "}
+                      {t("gradeSubs.entry.moved", {
+                        cls:
+                          data.cfg.classes.find((c) => c.id === h.movedFrom)?.title ?? h.movedFrom,
+                      })}
+                      {h.reason && ` · ${t("gradeSubs.entry.reason", { reason: h.reason })}`}
+                    </span>
+                  )}
+                </li>
+              ) : (
+                <li key={h.grantId}>
+                  {t("gradeSubs.entry.grant", { date: day(h.at), n: h.weeks, by: h.by })}
+                  {h.reason && (
+                    <span className="text-muted">
+                      {" "}
+                      · {t("gradeSubs.entry.reason", { reason: h.reason })}
+                    </span>
+                  )}{" "}
+                  <button
+                    type="button"
+                    className="text-danger underline"
+                    onClick={() => setOpen({ revoke: h.grantId })}
+                  >
+                    {t("gradeSubs.revoke")}
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={() => setOpen("grant")}
+            >
+              {t("gradeSubs.grant")}
+            </button>
+            {orders.length > 0 && others.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={() => (setOpen("move"), setTo(others[0]!.id))}
+              >
+                {t("gradeSubs.move")}
+              </button>
+            )}
+          </div>
+          {open && (
+            <form
+              className="space-y-3 rounded-lg border border-line bg-surface p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run().catch(() => {});
+              }}
+            >
+              {open === "grant" && (
+                <Field label={t("gradeSubs.grantWeeks")} hint={t("gradeSubs.grantHint")}>
+                  <input
+                    className="input w-24"
+                    type="number"
+                    min={1}
+                    max={16}
+                    required
+                    value={weeks}
+                    onChange={(e) => setWeeks(Number(e.target.value))}
+                  />
+                </Field>
+              )}
+              {open === "move" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {orders.length > 1 && (
+                    <Field label={t("gradeSubs.history")}>
+                      <select
+                        className="input"
+                        value={itemId || orders.at(-1)!.itemId}
+                        onChange={(e) => setItemId(e.target.value)}
+                      >
+                        {orders.map((o) => (
+                          <option key={o.itemId} value={o.itemId}>
+                            {t("gradeSubs.entry.order", {
+                              id: o.orderId,
+                              period: periodName(o.period),
+                              date: day(o.at),
+                              n: o.weeks,
+                            })}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
+                  <Field label={t("gradeSubs.moveTo")}>
+                    <select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
+                      {others.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              )}
+              <Field label={t("gradeSubs.reason")} hint={t("gradeSubs.reasonHint")}>
+                <input
+                  className="input"
+                  required
+                  maxLength={200}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Field>
+              <ErrorBox error={act.error} />
+              <div className="flex gap-2">
+                <button className="btn-primary text-sm" disabled={act.busy}>
+                  {open === "grant"
+                    ? t("gradeSubs.grantDo")
+                    : open === "move"
+                      ? t("gradeSubs.moveDo")
+                      : t("gradeSubs.revoke")}
+                </button>
+                <button type="button" className="btn-ghost text-sm" onClick={() => setOpen(null)}>
+                  {t("gradeSubs.close")}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+const newBroadcastId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/** Сообщение подписчикам выбранного класса: каждому один раз, «продолжить» без повторов. */
+function Broadcast({ data, classId, t }: { data: Data; classId: string; t: AdminT }) {
+  const [audience, setAudience] = useState<"active" | "ended" | "all">("active");
+  const [text, setText] = useState("");
+  const [id, setId] = useState(newBroadcastId);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof gradeBroadcastFn>> | null>(null);
+  useEffect(() => {
+    setResult(null);
+    setId(newBroadcastId());
+  }, [classId, audience]);
+  const send = useAction(async () => {
+    const r = await gradeBroadcastFn({ data: { id, classId, audience, text } });
+    setResult(r);
+  });
+  if (!data.setup.tokenOk) return null;
+  return (
+    <Card title={t("gradeSubs.bc.title")}>
+      <form
+        className="space-y-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send.run().catch(() => {});
+        }}
+      >
+        <p className="text-xs text-muted">{t("gradeSubs.bc.hint")}</p>
+        <Field label={t("gradeSubs.bc.audience")}>
+          <select
+            className="input sm:w-72"
+            value={audience}
+            onChange={(e) => setAudience(e.target.value as typeof audience)}
+          >
+            <option value="active">{t("gradeSubs.bc.active")}</option>
+            <option value="ended">{t("gradeSubs.bc.ended")}</option>
+            <option value="all">{t("gradeSubs.bc.all")}</option>
+          </select>
+        </Field>
+        <Field label={t("gradeSubs.bc.text")}>
+          <textarea
+            className="input min-h-24"
+            required
+            maxLength={2000}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              // Новый текст — новое сообщение: прежняя отметка «уже получил» к нему не относится.
+              if (result) {
+                setResult(null);
+                setId(newBroadcastId());
+              }
+            }}
+          />
+        </Field>
+        <ErrorBox error={send.error} />
+        {result && (
+          <p className="text-sm" role="status">
+            {t("gradeSubs.bc.result", result)}
+            {result.left > 0 && <> {t("gradeSubs.bc.left", { n: result.left })}</>}
+          </p>
+        )}
+        <button
+          className="btn-primary"
+          disabled={send.busy || (result != null && result.left === 0)}
+        >
+          {result && result.left > 0 ? t("gradeSubs.bc.continue") : t("gradeSubs.bc.send")}
+        </button>
+      </form>
+    </Card>
   );
 }

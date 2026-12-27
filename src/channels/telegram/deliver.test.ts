@@ -23,6 +23,28 @@ function fakeApi() {
 }
 
 describe("telegramMaterialSender", () => {
+  it("подписка по классам: вместо «скачать файл» — «оформлена» и кнопка в класс", async () => {
+    const { api, calls } = fakeApi();
+    const send = telegramMaterialSender(api, 42, COPY.kk);
+    const r = await send({ name_snapshot: "1 класс — месяц" } as never, [
+      { path: null, name: null, url: "https://t.me/aat_subs_bot?start=gs_c1" },
+    ]);
+    expect(r).toBe("sent");
+    expect(calls[0]!.payload.text).toBe(`✅ <b>1 класс — месяц</b>\n\n${COPY.kk.gradePaid}`);
+    expect(calls[0]!.payload.reply_markup).toEqual({
+      inline_keyboard: [[{ text: COPY.kk.gradeOpenBtn, callback_data: "gs:c:c1" }]],
+    });
+  });
+
+  it("чужая ссылка на t.me со start — обычная ссылка", async () => {
+    const { api, calls } = fakeApi();
+    const send = telegramMaterialSender(api, 42, COPY.ru);
+    await send({ name_snapshot: "x" } as never, [
+      { path: null, name: null, url: "https://t.me/other_bot?start=promo" },
+    ]);
+    expect(String(calls[0]!.payload.text)).toContain('href="https://t.me/other_bot?start=promo"');
+  });
+
   it("ссылка приоритетнее пути, если заданы оба: уходит ссылка, файл из хранилища не подписывается", async () => {
     const { api, calls } = fakeApi();
     const send = telegramMaterialSender(api, 42, COPY.ru);

@@ -12,6 +12,8 @@ import {
 import {
   MARKS_PREFIX,
   claimMark,
+  markBlocked,
+  readBlocked,
   readClassMaterials,
   readConfig,
   readPurchases,
@@ -20,6 +22,9 @@ import {
 
 /** Одно сообщение покупателю: класс и что сказать. */
 export type GradeNotice = { telegramId: number; cls: GradeClass; notice: Notice };
+
+/** Итог отправки: дошло, нет, или покупатель заблокировал бота. */
+export type SendOutcome = boolean | "blocked";
 
 /** Общий бюджет прохода: крон идёт раз в 10 минут, остаток дойдёт в следующий. */
 const BUDGET_MS = 60_000;
@@ -57,14 +62,15 @@ async function readAllMarks(ctx: TenantContext): Promise<Map<string, NotifyMarks
  */
 export async function gradeNotices(
   ctx: TenantContext,
-  send: (n: GradeNotice) => Promise<boolean>,
+  send: (n: GradeNotice) => Promise<SendOutcome>,
   now = Date.now(),
-): Promise<{ sent: number; failed: number; due: number; outOfTime?: true }> {
+): Promise<{ sent: number; failed: number; due: number; blocked: number; outOfTime?: true }> {
   const started = Date.now();
-  const out: { sent: number; failed: number; due: number; outOfTime?: true } = {
+  const out: { sent: number; failed: number; due: number; blocked: number; outOfTime?: true } = {
     sent: 0,
     failed: 0,
     due: 0,
+    blocked: 0,
   };
   const cfg = await readConfig(ctx);
   if (!cfg.classes.length || !cfg.quarters.length) return out;
@@ -72,6 +78,8 @@ export async function gradeNotices(
   const purchases = await readPurchases(ctx, cfg);
   if (purchases.size === 0) return out;
   const marks = await readAllMarks(ctx);
+  // Заблокировавшим бота не пишем: дойти не может. Снимет отметку их /start.
+  const blocked = await readBlocked(ctx);
   const materials = new Map(
     await Promise.all(
       cfg.classes.map(async (c) => [c.id, await readClassMaterials(ctx, c.id)] as const),
@@ -79,6 +87,8 @@ export async function gradeNotices(
   );
   const byId = new Map(cfg.classes.map((c) => [c.id, c]));
   for (const [telegramId, list] of [...purchases].sort((a, b) => a[0] - b[0])) {
+    if (blocked.has(telegramId)) continue;
+    let stop = false;
     for (const [classId, acc] of accessByClass(weeks, list)) {
       const cls = byId.get(classId);
       const all = materials.get(classId);
@@ -96,12 +106,19 @@ export async function gradeNotices(
         !(await claimMark(ctx, telegramId, classId, NOTICE_FIELD[notice.kind], markValue(notice)))
       )
         continue;
+      let r: SendOutcome = false;
       try {
-        if (await send({ telegramId, cls, notice })) out.sent++;
-        else out.failed++;
+        r = await send({ telegramId, cls, notice });
       } catch {
-        out.failed++;
+        r = false;
       }
+      if (r === true) out.sent++;
+      else if (r === "blocked") {
+        out.blocked++;
+        await markBlocked(ctx, telegramId, new Date(now));
+        stop = true;
+      } else out.failed++;
+      if (stop) break;
     }
   }
   return out;
