@@ -252,6 +252,7 @@ export const ru = {
   "audit.action.importBotRowsFn": "Загрузил строки в таблицу бота",
   "audit.action.saveBotViewsFn": "Изменил виды таблицы бота",
   "audit.action.setStaffOwnFn": "Изменил, чьи строки видит сотрудник",
+  "audit.action.refundBotPaymentFn": "вернул деньги клиенту своего бота",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -505,6 +506,7 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.importBotRowsFn": "Бот кестесіне жолдар жүктеді",
   "audit.action.saveBotViewsFn": "Бот кестесінің көріністерін өзгертті",
   "audit.action.setStaffOwnFn": "Қызметкер кімнің жолдарын көретінін өзгертті",
+  "audit.action.refundBotPaymentFn": "өз боты клиентіне ақша қайтарды",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -759,6 +761,7 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.importBotRowsFn": "Imported rows into a bot table",
   "audit.action.saveBotViewsFn": "Changed bot table views",
   "audit.action.setStaffOwnFn": "Changed which records staff can see",
+  "audit.action.refundBotPaymentFn": "refunded a custom bot customer",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1014,4 +1017,5 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.importBotRowsFn": "Bot jadvaliga qatorlar yukladi",
   "audit.action.saveBotViewsFn": "Bot jadvali ko‘rinishlarini o‘zgartirdi",
   "audit.action.setStaffOwnFn": "Xodim kimning qatorlarini ko‘rishini o‘zgartirdi",
+  "audit.action.refundBotPaymentFn": "oʻz boti mijoziga pul qaytardi",
 };

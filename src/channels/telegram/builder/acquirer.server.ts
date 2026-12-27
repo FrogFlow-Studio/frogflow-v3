@@ -82,7 +82,7 @@ export async function acquirerNews(
 }
 
 /** Отвечающая версия, а если бот снят с работы, последняя: деньги клиента учесть нужно всегда. */
-async function versionOf(ctx: TenantContext): Promise<number> {
+export async function versionOf(ctx: TenantContext): Promise<number> {
   const live = ctx.tenant.settings.builder?.live_version;
   if (live) return live;
   const { data, error } = await builderDb(ctx.db)

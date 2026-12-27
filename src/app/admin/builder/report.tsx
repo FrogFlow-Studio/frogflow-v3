@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { builderReportFn } from "@/app/admin/builder-clients.functions";
 import { Card, Empty, ErrorBox, Stat } from "@/app/ui";
 import { formatMoneyUi } from "@/core/money/money";
+import { MoneyCard } from "./money";
 import type { Screen } from "./shared";
 
 type Report = Awaited<ReturnType<typeof builderReportFn>>;
@@ -32,6 +33,7 @@ export function ReportTab({ s, onStep }: { s: Screen; onStep: (id: string) => vo
   const share = (n: number) => (report?.people ? Math.round((n / report.people) * 100) : 0);
   return (
     <div className="space-y-4">
+      <MoneyCard s={s} />
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"

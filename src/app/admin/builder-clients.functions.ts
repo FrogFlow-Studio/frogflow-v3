@@ -181,6 +181,32 @@ export const cancelBotMailFn = createServerFn({ method: "POST" })
     await (await server()).cancelBotMail(ctx, data.id);
   });
 
+/** Деньги своего бота: сколько пришло и сколько вернули, за месяц по дням или за год по месяцам. */
+export const builderMoneyFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) =>
+    z.object({ period: z.string().regex(/^20\d\d(-(0[1-9]|1[0-2]))?$/) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    return (await import("./builder-money.server")).moneyReport(ctx, data.period);
+  });
+
+/** Вернуть деньги клиенту своего бота. Звёзды возвращает Telegram, остальное записывается в журнал. */
+export const refundBotPaymentFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.number().int().positive(),
+        amount: z.number().positive().max(1e12),
+        was: z.number().min(0).max(1e12),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    return (await import("./builder-money.server")).refundPayment(ctx, data, await actor());
+  });
+
 /** Путь клиентов по своему боту: сколько дошло до каждого шага, где уходят, откуда пришли. */
 export const builderReportFn = createServerFn({ method: "GET" })
   .validator((d: unknown) =>

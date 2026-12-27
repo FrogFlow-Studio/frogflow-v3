@@ -13,6 +13,7 @@ import type { BuilderView as SavedView } from "@/core/tenant/types";
 import { Badge, Card, Empty, ErrorBox, useAction } from "@/app/ui";
 import { CellInput, CellView, toneOf } from "./cell-input";
 import { columnTitle, pickText, tableTitle } from "./labels";
+import { RefundForm, type Refundable } from "./refund";
 import type { Screen } from "./shared";
 import { formKey, SheetImport } from "./sheet-import";
 import { exportUrl } from "./view";
@@ -78,6 +79,7 @@ export function BotTables({ s, onClient }: { s: Screen; onClient?: (chat: string
           }
           onChanged={() => void load.run().catch(() => {})}
           onClient={onClient}
+          canRefund={data?.canManage === true}
         />
       ) : null}
       {data?.canManage ? (
@@ -106,6 +108,7 @@ function TableRows({
   onViews,
   onChanged,
   onClient,
+  canRefund,
 }: {
   s: Screen;
   table: Table;
@@ -113,11 +116,13 @@ function TableRows({
   onViews: (v: SavedView[]) => void;
   onChanged: () => void;
   onClient: ((chat: string) => void) | undefined;
+  canRefund: boolean;
 }) {
   const [look, setLook] = useState<Look>(PLAIN);
   const [turn, setTurn] = useState(0);
   const [form, setForm] = useState<BotRow | "new" | "sheet" | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [refund, setRefund] = useState<Refundable | null>(null);
   const status = statusOf(table);
   const choices = table.columns.filter((c) => c.options);
   const refresh = () => {
@@ -130,6 +135,7 @@ function TableRows({
   };
   const done = (text: string | null) => {
     setForm(null);
+    setRefund(null);
     setNote(text);
     refresh();
   };
@@ -142,7 +148,15 @@ function TableRows({
     const { [key]: _, ...rest } = look.where ?? {};
     setLook({ ...look, where: value === undefined ? rest : { ...rest, [key]: value } });
   };
-  const props = { s, table, turn, onOpen: open, onNote: done, onClient };
+  const props = {
+    s,
+    table,
+    turn,
+    onOpen: open,
+    onNote: done,
+    onClient,
+    onRefund: canRefund ? setRefund : undefined,
+  };
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -219,6 +233,15 @@ function TableRows({
             setNote(s.t("builder.sheet.done", { n: r.added, bad: r.skipped }));
             refresh();
           }}
+        />
+      ) : null}
+      {refund ? (
+        <RefundForm
+          key={refund.id}
+          s={s}
+          row={refund}
+          onDone={done}
+          onClose={() => setRefund(null)}
         />
       ) : null}
       {form && form !== "sheet" ? (
@@ -352,6 +375,7 @@ interface Shared {
   onOpen: (r: BotRow) => void;
   onNote: (text: string | null) => void;
   onClient: ((chat: string) => void) | undefined;
+  onRefund: ((r: Refundable) => void) | undefined;
 }
 
 /** Страницы строк: новый отбор начинает с начала, опоздавший ответ прежнего отбора не показываем. */
@@ -398,6 +422,7 @@ function List({
   onOpen,
   onNote,
   onClient,
+  onRefund,
 }: Shared & { sort: Look["sort"]; onSort: (s: Look["sort"]) => void }) {
   const { rows, page, error, more } = useRows(
     table.key,
@@ -461,6 +486,15 @@ function List({
                 <td className="px-2 py-1 pr-4">
                   <span className="flex items-center justify-end gap-1">
                     <Seller s={s} row={r} onNote={onNote} />
+                    {r.refund && onRefund ? (
+                      <button
+                        type="button"
+                        className="btn-secondary h-7 px-2 text-xs"
+                        onClick={() => onRefund({ id: r.id, refund: r.refund! })}
+                      >
+                        {s.t("builder.refund.open")}
+                      </button>
+                    ) : null}
                     {editable ? (
                       <button
                         type="button"

@@ -48,6 +48,14 @@ const SYSTEM_COLUMNS = [
   "referrer",
   "invitee_name",
   "client",
+  "refunded",
+  "note",
+  "code",
+  "rest",
+  "address",
+  "delivery_name",
+  "left",
+  "tip",
 ] as const;
 
 export function tableTitle(t: T, key: string, label: LocalText | null, locale: Locale): string {
@@ -78,13 +86,26 @@ const STATUSES = new Set([
   "booked",
   "cancelled",
   "new",
+  "prepaid",
+  "refunded",
+  "refund",
+  "expired",
+  "late",
+  "active",
 ]);
+
+const WAYS = ["stars", "kaspi", "kaspi_pay", "robokassa", "prodamus", "stripe", "crypto", "code"];
+/** Чем платили: касса словами, свой способ перевода как его назвал владелец. */
+export const wayTitle = (t: T, way: string): string =>
+  WAYS.includes(way) ? t(`builder.way.${way}` as AdminKey) : way;
+
 export function cellText(t: T, c: CellColumn, value: string, locale: Locale): string {
   if (c.options)
     return String(
       cellWords({ type: c.type ?? "list", options: c.options } as Field, value, locale as Lang) ??
         "",
     );
+  if (c.key === "provider" && !c.label) return wayTitle(t, value);
   if (c.key === "status" && !c.label && STATUSES.has(value))
     return t(`builder.status.${value}` as AdminKey);
   if (c.type === "bool" && value) return t(value === "true" ? "builder.yes" : "builder.no");

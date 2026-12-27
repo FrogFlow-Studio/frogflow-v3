@@ -145,6 +145,22 @@ export function parseBuilderUpdate(u: TelegramUpdate): ParsedUpdate | null {
       ...(m.from.language_code ? { languageCode: m.from.language_code } : {}),
     };
   }
+  const back = m?.refunded_payment;
+  // Звёзды вернулись мимо панели (или раньше, чем панель записала): журнал узнаёт об этом сам.
+  if (m && back)
+    return {
+      type: "event",
+      from: m.chat.id,
+      inbound: {
+        kind: "refund",
+        chatId: String(m.chat.id),
+        paymentId: back.telegram_payment_charge_id,
+        provider: "stars",
+        amount: back.total_amount,
+        was: 0,
+        by: "telegram",
+      },
+    };
   if (!m?.from || (m.chat.type !== undefined && m.chat.type !== "private")) return null;
   const inbound = parseMessage(m, m.from);
   return inbound && { type: "event", from: m.from.id, inbound };

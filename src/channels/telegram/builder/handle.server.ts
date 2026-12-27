@@ -527,11 +527,13 @@ export async function builderMoney(
   api: TelegramApi,
   version: number,
   event: Extract<Inbound, { kind: "payment" | "refund" }>,
-): Promise<void> {
+): Promise<boolean> {
   const engine = await engineFor(ctx, api, version);
   const r = await engine.process(event);
   await engine.flush();
   if (r.status === "conflict") throw new Error("Конструктор: оплата не записана, разговор занят");
+  // false — записывать было нечего: это уже учтено.
+  return !(r.status === "ok" && r.changed === false);
 }
 
 /** Созревшие напоминания и окончания доступа одного бота (минутный крон). */

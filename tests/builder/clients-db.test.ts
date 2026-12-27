@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 import { PostgrestClient } from "@supabase/postgrest-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setEnvForTests } from "@/config/env";
+import { moneyReport, refundPayment } from "@/app/admin/builder-money.server";
+import { builderRows } from "@/app/admin/builder-rows.server";
 import { telegramApi } from "@/channels/telegram/api";
 import { handleTelegramUpdate } from "@/channels/telegram/handle-update";
 import {
@@ -475,5 +477,136 @@ describe("рассылка", () => {
     await removeMail(ctx, a.id);
     expect((await listMails(ctx)).mails.map((m) => m.text.ru)).toEqual(["три"]);
     expect(CHAT_LOG.startsWith("_")).toBe(true);
+  });
+});
+
+describe("деньги", () => {
+  const PAY: BotSpec = {
+    ...spec,
+    commands: {},
+    tables: {},
+    tags: {},
+    payments: { table: "payments", onPaid: "bye" },
+    steps: {
+      bye: { type: "end", text: { ru: "Спасибо", kk: "Рахмет" } },
+      hello: { type: "message", text: { ru: "Привет", kk: "Сәлем" }, next: "bill" },
+      bill: {
+        type: "block",
+        block: "pay.invoice",
+        params: {
+          product: "club",
+          title: { ru: "Клуб", kk: "Клуб" },
+          amount: 250,
+          currency: "XTR",
+          monthly: true,
+        },
+        next: "bye",
+      },
+    },
+  } as BotSpec;
+  const payStars = async (id: number, charge: string, amount = 250) => {
+    await say(id, "/start");
+    const { data } = await builderDb(service)
+      .from("records")
+      .select("data")
+      .eq("bot_id", A)
+      .eq("table_key", "invoices")
+      .order("id", { ascending: false })
+      .limit(1);
+    await send({
+      message: {
+        message_id: 2,
+        chat: { id, type: "private" },
+        from: { id, first_name: "Аля", language_code: "ru" },
+        successful_payment: {
+          currency: "XTR",
+          total_amount: amount,
+          invoice_payload: `inv:${(data![0]!.data as { id: string }).id}`,
+          telegram_payment_charge_id: charge,
+        },
+      },
+    } as never);
+  };
+  const paid = async () => (await builderRows(ctx, { table: "payments" })).rows;
+  beforeEach(async () => {
+    // Описание версии держится в памяти сервера: новое описание — новая версия.
+    const r = await publishSpec(service, A, PAY, "test");
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true, version: 2 });
+    ctx.tenant.settings.builder!.live_version = 2;
+    Object.assign(ctx.tenant, { telegramTokenEnc: "enc" });
+    ctx.tenant.settings.builder_on = true;
+  });
+  afterEach(() => {
+    ctx.tenant.settings.builder!.live_version = 1;
+  });
+
+  it("возврат Звёзд: Telegram, отмена подписки, журнал, отчёт; второй раз не уходит", async () => {
+    await payStars(5, "ch1");
+    await payStars(6, "ch2");
+    const row = (await paid()).find((r) => r.chat === "5")!;
+    expect(row.refund).toEqual({ left: 250, was: 0, currency: "XTR", stars: true });
+    sent.length = 0;
+    const ask = { id: row.id, amount: 250, was: 0 };
+    await expect(refundPayment(ctx, { ...ask, amount: 100 }, "admin:o")).rejects.toMatchObject({
+      key: "err.builder.refundSum",
+    });
+    expect(sent).toEqual([]);
+    expect(await refundPayment(ctx, ask, "admin:o")).toEqual({ stillRenews: false });
+    expect(sent.map((m) => m.method)).toEqual([
+      "refundStarPayment",
+      "editUserStarSubscription",
+      "sendMessage",
+    ]);
+    expect(sent[0]).toMatchObject({ user_id: 5, telegram_payment_charge_id: "ch1" });
+    await expect(refundPayment(ctx, ask, "admin:o")).rejects.toMatchObject({
+      key: "err.builder.refundGone",
+    });
+    const rows = await paid();
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.cells).toMatchObject({
+      amount: "-250",
+      status: "refund",
+      confirmed_by: "admin:o",
+    });
+    expect(rows.filter((r) => r.refund).map((r) => r.chat)).toEqual(["6"]);
+    const report = await moneyReport(
+      ctx,
+      new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 7),
+    );
+    expect(report.currencies).toMatchObject([
+      {
+        currency: "XTR",
+        came: 500,
+        back: 250,
+        count: 2,
+        products: [{ key: "club" }],
+        ways: [{ key: "stars" }],
+      },
+    ]);
+    expect((await moneyReport(ctx, "2020")).currencies).toEqual([]);
+  });
+
+  it("Telegram отказал: журнал не тронут; не ответил, а потом «уже возвращено»: записано один раз", async () => {
+    await payStars(5, "ch1");
+    const ask = { id: (await paid())[0]!.id, amount: 250, was: 0 };
+    answer = (p) => (p.method === "refundStarPayment" ? refuse(400, "CHARGE_ID_EMPTY") : null);
+    await expect(refundPayment(ctx, ask, "o")).rejects.toMatchObject({
+      key: "err.builder.refundRefused",
+    });
+    answer = (p) => (p.method === "refundStarPayment" ? refuse(502, "bad gateway") : null);
+    await expect(refundPayment(ctx, ask, "o")).rejects.toMatchObject({
+      key: "err.builder.refundUnknown",
+    });
+    expect(await paid()).toHaveLength(1);
+    // Telegram сам сообщил боту о возврате раньше, чем продавец нажал ещё раз.
+    await send({
+      message: {
+        message_id: 3,
+        chat: { id: 5, type: "private" },
+        refunded_payment: { currency: "XTR", total_amount: 250, telegram_payment_charge_id: "ch1" },
+      },
+    } as never);
+    expect(await paid()).toHaveLength(2);
+    expect((await paid()).some((r) => r.refund)).toBe(false);
   });
 });

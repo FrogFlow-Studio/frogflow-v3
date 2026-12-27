@@ -21,11 +21,21 @@ import type { RowQuery } from "./builder-rows.server";
 /** Столбцы таблиц, которые заводят готовые блоки. Остальные поля служебные. */
 const SYSTEM: Record<string, string[]> = {
   bookings: ["date", "time", "service", "client", "status"],
-  orders: ["number", "items", "total", "currency", "client", "status"],
-  invoices: ["id", "title", "amount", "currency", "status"],
+  orders: ["number", "items", "total", "currency", "delivery_name", "address", "client", "status"],
+  invoices: ["id", "title", "amount", "currency", "code", "rest", "status"],
   tickets: ["number", "event", "holder", "status", "used_at"],
   invites: ["referrer", "invitee_name", "at"],
-  payments: ["amount", "currency", "product", "provider", "invoice_id", "status", "confirmed_by"],
+  payments: [
+    "amount",
+    "currency",
+    "product",
+    "provider",
+    "invoice_id",
+    "refunded",
+    "status",
+    "confirmed_by",
+    "note",
+  ],
 };
 
 export interface BotColumn extends Pick<Field, "type" | "options" | "ref"> {

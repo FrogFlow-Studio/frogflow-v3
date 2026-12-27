@@ -5,12 +5,14 @@ import { DROPPED } from "@/core/builder/engine/blocks/rows";
 import { ASSIGNED } from "@/core/builder/engine/engine";
 import type { Row } from "@/core/builder/engine";
 import type { BotSpec } from "@/core/builder/spec";
+import { refundLeft } from "@/core/builder/money";
 import { cellWords, firstStatus, readCell, withCalc } from "@/core/builder/spec/cells";
 import { pageAll } from "@/core/db/page";
 import { UserError } from "@/core/i18n/user-error";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { serverFailure } from "@/lib/server-failure";
 import { assertBuilderOn } from "./builder.server";
+import { moneyTables } from "./builder-money.server";
 import { cellOf, describe, specs, type BotColumn } from "./builder-tables.server";
 
 /**
@@ -145,6 +147,7 @@ const isAddress = (v: string) => /^(https?|upload):/.test(v);
 /** Строка для экрана: только показанные столбцы, служебные поля наружу не идут. */
 function shape(all: BotSpec[], table: string, columns: BotColumn[], bookings: boolean) {
   const fields = home(all, table)?.tables[table];
+  const money = moneyTables(all);
   return (r: Stored) => {
     const data = withCalc(fields, r.data, true);
     const s = (key: string) => (typeof data[key] === "string" ? (data[key] as string) : null);
@@ -165,6 +168,16 @@ function shape(all: BotSpec[], table: string, columns: BotColumn[], bookings: bo
       waiting:
         table === "invoices" && data.method === "transfer" && data.status === "reported"
           ? s("id")
+          : null,
+      /** Платёж, который ещё можно вернуть: сколько осталось и сколько уже вернули. */
+      refund:
+        money.includes(table) && s("chat_id") && refundLeft(data) > 0
+          ? {
+              left: refundLeft(data),
+              was: Number(data.refunded ?? 0),
+              currency: s("currency") ?? "KZT",
+              stars: data.provider === "stars",
+            }
           : null,
       /** Предстоящая запись: её можно отменить. */
       booking:

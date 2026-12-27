@@ -404,6 +404,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
  },
  {
+  "name": "builderMoneyFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Деньги своего бота: сколько пришло и сколько вернули, за месяц по дням или за год по месяцам.",
+  "hint": "Зовёт app/admin/builder-money.server (moneyReport)",
+  "input": "z.object({ period: z.string().regex(/^20\\d\\d(-(0[1-9]|1[0-2]))?$/) })"
+ },
+ {
+  "name": "refundBotPaymentFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Вернуть деньги клиенту своего бота. Звёзды возвращает Telegram, остальное записывается в журнал.",
+  "hint": "Зовёт app/admin/builder-money.server (refundPayment)",
+  "input": "z .object({ id: z.number().int().positive(), amount: z.number().positive().max(1e12), was: z.number().min(0).max(1e12), })"
+ },
+ {
   "name": "builderReportFn",
   "file": "admin/builder-clients.functions",
   "method": "GET",

@@ -44,6 +44,12 @@ export type TelegramMessage = {
     invoice_payload: string;
     telegram_payment_charge_id?: string;
   };
+  /** Telegram вернул Звёзды покупателю (refundStarPayment или поддержка Telegram). */
+  refunded_payment?: {
+    currency: string;
+    total_amount: number;
+    telegram_payment_charge_id: string;
+  };
 };
 
 export type TelegramPreCheckoutQuery = {

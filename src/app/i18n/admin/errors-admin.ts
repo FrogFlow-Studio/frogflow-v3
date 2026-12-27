@@ -277,6 +277,12 @@ export const ru = {
   "err.builder.cancelledRow":
     "Отменённое не вернуть: товар и время уже свободны для других. Оформите заново.",
   "err.builder.busyClient": "Клиент сейчас пишет боту. Повторите через пару секунд.",
+  "err.builder.refundGone": "Эти деньги уже возвращены или платёж изменился. Обновите страницу.",
+  "err.builder.refundSum": "Вернуть можно не больше, чем клиент заплатил. Проверьте сумму.",
+  "err.builder.refundNobody": "Данные этого клиента удалены, вернуть деньги через бота нельзя.",
+  "err.builder.refundRefused": "Telegram не вернул Звёзды: {why}. Деньги остались у вас.",
+  "err.builder.refundUnknown":
+    "Telegram не ответил. Нажмите ещё раз: дважды одни и те же Звёзды он не вернёт.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -550,6 +556,13 @@ export const kk: SectionDict<typeof ru> = {
   "err.builder.cancelledRow":
     "Бас тартылғанды қайтару мүмкін емес: тауар мен уақыт басқаларға ашық. Қайта рәсімдеңіз.",
   "err.builder.busyClient": "Клиент қазір ботқа жазып жатыр. Бірнеше секундтан кейін қайталаңыз.",
+  "err.builder.refundGone": "Бұл ақша қайтарылған немесе төлем өзгерген. Бетті жаңартыңыз.",
+  "err.builder.refundSum": "Клиент төлегеннен артық қайтаруға болмайды. Соманы тексеріңіз.",
+  "err.builder.refundNobody":
+    "Бұл клиенттің деректері жойылған, ақшаны бот арқылы қайтару мүмкін емес.",
+  "err.builder.refundRefused": "Telegram Жұлдыздарды қайтармады: {why}. Ақша сізде қалды.",
+  "err.builder.refundUnknown":
+    "Telegram жауап бермеді. Қайта басыңыз: бір Жұлдыздарды ол екі рет қайтармайды.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -828,6 +841,15 @@ export const en: SectionDict<typeof ru> = {
     "A cancelled record can’t be restored: its item and time are already free for others. Create a new one.",
   "err.builder.busyClient":
     "The client is messaging the bot right now. Try again in a couple of seconds.",
+  "err.builder.refundGone":
+    "This money has already been refunded or the payment has changed. Refresh the page.",
+  "err.builder.refundSum": "You can't refund more than the customer paid. Check the amount.",
+  "err.builder.refundNobody":
+    "This customer's data was deleted, so the bot can't refund the money.",
+  "err.builder.refundRefused":
+    "Telegram did not refund the Stars: {why}. The money is still yours.",
+  "err.builder.refundUnknown":
+    "Telegram did not answer. Press again: it never refunds the same Stars twice.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1112,4 +1134,11 @@ export const uz: SectionDict<typeof ru> = {
   "err.builder.cancelledRow":
     "Bekor qilinganni qaytarib bo‘lmaydi: tovar va vaqt boshqalar uchun bo‘shagan. Qaytadan rasmiylashtiring.",
   "err.builder.busyClient": "Mijoz hozir botga yozmoqda. Bir necha soniyadan so‘ng qaytaring.",
+  "err.builder.refundGone": "Bu pul qaytarilgan yoki toʻlov oʻzgargan. Sahifani yangilang.",
+  "err.builder.refundSum": "Mijoz toʻlaganidan ortiq qaytarib boʻlmaydi. Summani tekshiring.",
+  "err.builder.refundNobody":
+    "Bu mijozning maʼlumotlari oʻchirilgan, pulni bot orqali qaytarib boʻlmaydi.",
+  "err.builder.refundRefused": "Telegram Yulduzlarni qaytarmadi: {why}. Pul sizda qoldi.",
+  "err.builder.refundUnknown":
+    "Telegram javob bermadi. Yana bosing: bir xil Yulduzlarni u ikki marta qaytarmaydi.",
 };
