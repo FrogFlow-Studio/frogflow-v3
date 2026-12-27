@@ -58,6 +58,84 @@ function Room({ s, spec }: { s: Screen; spec: BotSpec }) {
 type Versions = Awaited<ReturnType<typeof builderVersionsFn>>["versions"];
 type Launch = Awaited<ReturnType<typeof publishBuilderFn>>;
 
+/** Чем кончился запуск или возврат версии. */
+function LaunchResult({ s, done }: { s: Screen; done: Launch | null }) {
+  if (!done) return null;
+  return done.ok ? (
+    <p className="mt-3 text-sm text-ok">
+      {done.version === null
+        ? s.t("builder.shopBot")
+        : s.t("builder.launch.done", { n: done.version })}
+      {!done.telegram && ` ${s.t("builder.launch.menuLater")}`}
+    </p>
+  ) : (
+    <p className="mt-3 text-sm text-danger">
+      {s.t(`builder.launch.reason.${done.reason}` as AdminKey)}
+    </p>
+  );
+}
+
+/** Готов ли сохранённый черновик к запуску. */
+const canGo = (draft: DraftView, dirty: boolean) =>
+  !dirty &&
+  !draft.blanks.steps.length &&
+  !draft.blanks.tables.length &&
+  !draft.lost.length &&
+  draft.checks.every((c) => c.ok);
+
+/** Кнопка запуска или то, чего для неё не хватает: Telegram, прав. */
+export function LaunchGo({
+  s,
+  view,
+  draft,
+  dirty,
+  onDone,
+}: {
+  s: Screen;
+  view: BuilderView;
+  draft: DraftView;
+  dirty: boolean;
+  onDone: (r: Launch) => void;
+}) {
+  const [done, setDone] = useState<Launch | null>(null);
+  const launch = useAction(async () => {
+    if (!window.confirm(s.t("builder.launch.warn", { bot: view.telegram ?? "" }))) return;
+    const r = await publishBuilderFn({ data: { draftId: draft.id } });
+    setDone(r);
+    onDone(r);
+    await s.refresh();
+  });
+  const already = draft.publishedVersion !== null && draft.publishedVersion === view.liveVersion;
+  const ready = canGo(draft, dirty);
+  return (
+    <>
+      {view.telegram === null ? (
+        <p className="text-sm">
+          {s.t("builder.launch.noTelegram")}{" "}
+          <Link to="/admin/settings" className="underline">
+            {s.t("builder.launch.toSettings")}
+          </Link>
+        </p>
+      ) : !view.canLaunch ? (
+        <p className="text-sm text-muted">{s.t("builder.launch.noRole")}</p>
+      ) : already ? (
+        <p className="text-sm text-ok">{s.t("builder.launch.already")}</p>
+      ) : (
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={!ready || launch.busy}
+          onClick={() => void launch.run().catch(() => {})}
+        >
+          {s.t("builder.launch.go")}
+        </button>
+      )}
+      <LaunchResult s={s} done={done} />
+      <ErrorBox error={launch.error} />
+    </>
+  );
+}
+
 export function LaunchTab({
   s,
   view,
@@ -95,13 +173,6 @@ export function LaunchTab({
     const r = await builderVersionSpecFn({ data: { version } });
     if (r.spec) setAgainst({ version, spec: JSON.parse(r.spec) as BotSpec });
   });
-  const launch = useAction(async () => {
-    if (!window.confirm(s.t("builder.launch.warn", { bot: view.telegram ?? "" }))) return;
-    const r = await publishBuilderFn({ data: { draftId: draft.id } });
-    setDone(r);
-    await s.refresh();
-    await loadVersions.run();
-  });
   const restore = useAction(async (version: number | null) => {
     const ask =
       version === null
@@ -118,9 +189,7 @@ export function LaunchTab({
   });
 
   const failed = draft.checks.filter((c) => !c.ok);
-  const gaps = draft.blanks.steps.length + draft.blanks.tables.length + draft.lost.length;
-  const ready = !gaps && !failed.length && !dirty;
-  const already = draft.publishedVersion !== null && draft.publishedVersion === view.liveVersion;
+  const ready = canGo(draft, dirty);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -212,44 +281,21 @@ export function LaunchTab({
           )}
         </Card>
         <Card title={s.t("builder.launch.title")}>
-          {view.telegram === null ? (
-            <p className="text-sm">
-              {s.t("builder.launch.noTelegram")}{" "}
-              <Link to="/admin/settings" className="underline">
-                {s.t("builder.launch.toSettings")}
-              </Link>
-            </p>
-          ) : !view.canLaunch ? (
-            <p className="text-sm text-muted">{s.t("builder.launch.noRole")}</p>
-          ) : already ? (
-            <p className="text-sm text-ok">{s.t("builder.launch.already")}</p>
-          ) : (
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={!ready || launch.busy}
-              onClick={() => void launch.run().catch(() => {})}
-            >
-              {s.t("builder.launch.go")}
-            </button>
-          )}
-          {done &&
-            (done.ok ? (
-              <p className="mt-3 text-sm text-ok">
-                {done.version === null
-                  ? s.t("builder.shopBot")
-                  : s.t("builder.launch.done", { n: done.version })}
-                {!done.telegram && ` ${s.t("builder.launch.menuLater")}`}
-              </p>
-            ) : (
-              <p className="mt-3 text-sm text-danger">
-                {s.t(`builder.launch.reason.${done.reason}` as AdminKey)}
-              </p>
-            ))}
+          <LaunchGo
+            s={s}
+            view={view}
+            draft={draft}
+            dirty={dirty}
+            onDone={() => {
+              setDone(null);
+              void loadVersions.run().catch(() => {});
+            }}
+          />
+          <LaunchResult s={s} done={done} />
           {Object.values(spec.steps).some(
             (st) => st.type === "block" && st.block === "ticket.issue",
           ) && <p className="mt-3 text-sm text-muted">{s.t("builder.launch.scanHint")}</p>}
-          <ErrorBox error={launch.error ?? restore.error} />
+          <ErrorBox error={restore.error} />
         </Card>
       </div>
       <div className="space-y-4">

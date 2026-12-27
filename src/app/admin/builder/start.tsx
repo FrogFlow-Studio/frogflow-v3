@@ -1,7 +1,7 @@
-import { PALETTE, type PaletteGroup } from "@/core/builder/build/palette";
+import { GOALS, type Goal } from "@/core/builder/build/goals";
 import { TEMPLATE_IDS } from "@/core/builder/build/templates";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   advanceBuilderFn,
   answerBuilderFn,
@@ -11,10 +11,11 @@ import {
 } from "@/app/admin/builder.functions";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Card, ErrorBox, useAction } from "@/app/ui";
+import { rememberFirst } from "./first-steps";
 import { sleep, type BuilderView, type DraftView, type Screen } from "./shared";
 
 const EXAMPLES = ["tickets", "booking", "requests", "survey"] as const;
-/** Пустой лист — это кнопка «Собрать самому», среди примеров его нет. */
+/** Пустой лист — отдельная кнопка, среди примеров его нет. */
 const EXAMPLE_BOTS = TEMPLATE_IDS.filter((id) => id !== "blank");
 
 /** Почему ИИ закрыт, словами и со ссылкой, если владелец может это изменить. */
@@ -51,7 +52,17 @@ export function OutcomeNote({ result, s }: { result: string | null; s: Screen })
   return key ? <p className="text-sm text-muted">{s.t(key as AdminKey)}</p> : null;
 }
 
-/** Первый экран: собрать бота самому; ниже — описать словами или переделать готовый пример. */
+/** Другой способ начать: закрыт, чтобы на первом экране был один вопрос. */
+function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="card" open={open}>
+      <summary className="cursor-pointer px-4 py-3 font-medium">{title}</summary>
+      <div className="border-t border-line p-4">{children}</div>
+    </details>
+  );
+}
+
+/** Первый экран: что бот должен делать; ниже — пустой лист, описание словами и готовые примеры. */
 export function StartScreen({
   s,
   view,
@@ -63,6 +74,7 @@ export function StartScreen({
   onBack?: () => void;
 }) {
   const failed = view.draft?.phase === "failed";
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [text, setText] = useState(view.draft?.description ?? "");
   const [result, setResult] = useState<string | null>(null);
   const hasBot = Boolean(view.draft?.spec);
@@ -71,12 +83,15 @@ export function StartScreen({
     if (!sure()) return;
     const r = await describeBotFn({ data: { description: text } });
     setResult(r.result);
+    if (r.result === "ok") rememberFirst(view.shop, { guide: undefined });
     await s.refresh();
   });
-  const take = useAction(async (template: (typeof TEMPLATE_IDS)[number]) => {
+  const take = useAction(async (template: (typeof TEMPLATE_IDS)[number], want: Goal[] = []) => {
     if (!sure()) return;
-    const r = await startTemplateFn({ data: { template } });
+    const r = await startTemplateFn({ data: { template, goals: want } });
     setResult(r.result);
+    if (r.result === "ok")
+      rememberFirst(view.shop, { guide: want.length ? true : undefined, at: 0 });
     await s.refresh();
   });
   const tooShort = text.trim().length < 10;
@@ -94,29 +109,62 @@ export function StartScreen({
             : s.t("builder.failed")}
         </div>
       )}
-      <Card title={s.t("builder.own.title")}>
-        <p className="text-sm">{s.t("builder.own.text")}</p>
-        <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-2">
-          {(Object.keys(PALETTE) as PaletteGroup[]).map((g) => (
-            <div key={g}>
-              <dt className="font-medium">{s.t(`builder.group.${g}` as AdminKey)}</dt>
-              <dd className="text-muted">
-                {PALETTE[g].map((k) => s.t(`builder.kind.${k}` as AdminKey)).join(", ")}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      <Card>
+        <fieldset>
+          <legend className="text-xl font-semibold">{s.t("builder.goals.title")}</legend>
+          <p className="mt-1 text-sm text-muted">{s.t("builder.goals.text")}</p>
+          <div className="mt-4 grid gap-2">
+            {GOALS.map((g) => {
+              const on = goals.includes(g);
+              return (
+                <label
+                  key={g}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 focus-within:ring-2 focus-within:ring-accent/40 ${on ? "border-accent bg-accent/10" : "border-line hover:border-accent"}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-5 shrink-0 accent-accent"
+                    checked={on}
+                    onChange={() => setGoals((xs) => (on ? xs.filter((x) => x !== g) : [...xs, g]))}
+                  />
+                  <span>
+                    <span className="block font-medium">
+                      {s.t(`builder.goals.${g}` as AdminKey)}
+                    </span>
+                    <span className="block text-sm text-muted">
+                      {s.t(`builder.goals.${g}Text` as AdminKey)}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={take.busy || !goals.length}
+            onClick={() => void take.run("blank", goals).catch(() => {})}
+          >
+            {s.t("builder.goals.start")}
+          </button>
+          {!goals.length && <span className="text-sm text-muted">{s.t("builder.goals.pick")}</span>}
+        </div>
+        <ErrorBox error={take.error} />
+      </Card>
+      <p className="px-1 text-sm text-muted">
+        {s.t("builder.own.text")}{" "}
         <button
           type="button"
-          className="btn-primary mt-4"
+          className="underline"
           disabled={take.busy}
           onClick={() => void take.run("blank").catch(() => {})}
         >
           {s.t("builder.own.start")}
         </button>
-        <ErrorBox error={take.error} />
-      </Card>
-      <Card title={s.t("builder.describe")}>
+      </p>
+      <Fold title={s.t("builder.describe")} open={failed}>
         <p className="mb-3 text-sm text-muted">{s.t("builder.describeHint")}</p>
         <textarea
           className="input min-h-32"
@@ -154,8 +202,8 @@ export function StartScreen({
           <OutcomeNote result={result} s={s} />
           <ErrorBox error={describe.error} />
         </div>
-      </Card>
-      <Card title={s.t("builder.templates")}>
+      </Fold>
+      <Fold title={s.t("builder.templates")}>
         <p className="mb-3 text-sm text-muted">{s.t("builder.templatesHint")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {EXAMPLE_BOTS.map((id) => (
@@ -175,7 +223,7 @@ export function StartScreen({
             </div>
           ))}
         </div>
-      </Card>
+      </Fold>
     </div>
   );
 }

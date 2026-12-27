@@ -576,6 +576,19 @@ export function StepSettings(p: Edit) {
   );
 }
 
+/** Только эти настройки шага: первые вопросы владельцу, без остальных. */
+export function SomeSettings({ keys, ...p }: Edit & { keys: readonly string[] }) {
+  return (
+    <div className="space-y-3">
+      {stepSettings(p.spec, p.id)
+        .filter((set) => keys.includes(set.key))
+        .map((set) => (
+          <SettingField key={set.key} {...p} set={set} />
+        ))}
+    </div>
+  );
+}
+
 /** Какие вопросы попадут на страницу анкеты: остальные бот задаст в чате. */
 function FormQuestions({ s, spec, id }: Edit) {
   const list = formSteps(spec, id);

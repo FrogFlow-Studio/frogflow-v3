@@ -95,6 +95,7 @@ export function CellInput({
   onChange,
   choices,
   blank,
+  placeholder,
 }: {
   s: Screen;
   column: Column;
@@ -104,6 +105,7 @@ export function CellInput({
   /** Строки связанной таблицы, если экран их уже знает; иначе спросим сервер. */
   choices?: string[] | undefined;
   blank?: boolean;
+  placeholder?: string | undefined;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => {
@@ -215,6 +217,7 @@ export function CellInput({
               ? "url"
               : undefined
       }
+      placeholder={placeholder}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {

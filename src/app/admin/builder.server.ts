@@ -37,6 +37,7 @@ import { sellerLocale } from "@/core/catalog/low-stock";
 import { blanks, stepOrder } from "@/core/builder/build/edit";
 import { bareSpec } from "@/core/builder/build/notes";
 import { manualEdit, rebuildChecks } from "@/core/builder/build/manual";
+import { goalSpec, type Goal } from "@/core/builder/build/goals";
 import { templateSpec, type TemplateId } from "@/core/builder/build/templates";
 import { walkScenarios } from "@/core/builder/build/walk";
 import type { BotSpec, Issue } from "@/core/builder/spec";
@@ -152,17 +153,22 @@ export async function advanceBuilder(ctx: TenantContext, ask?: AskModel): Promis
 }
 
 /** Начать с готового бота. ИИ не нужен, поэтому доступно и на бесплатной неделе. */
-export async function startTemplate(ctx: TenantContext, id: TemplateId): Promise<EditResult> {
+export async function startTemplate(
+  ctx: TenantContext,
+  id: TemplateId,
+  goals: readonly Goal[] = [],
+): Promise<EditResult> {
   assertBuilderOn(ctx);
   const [locale, { shop_name }] = await Promise.all([
     sellerLocale(ctx),
     getSettings(ctx, ["shop_name"]),
   ]);
-  const spec = templateSpec(id, {
+  const about = {
     locale,
     name: shop_name ?? ctx.tenant.name,
     utcOffset: utcOffset(ctx.timezone),
-  });
+  };
+  const spec = goals.length ? goalSpec(goals, about) : templateSpec(id, about);
   const draft = newDraft(randomUUID(), new Date(), "");
   const scenarios = await walkScenarios(spec, draft.now);
   const { results } = await runChecks(spec, scenarios, draft.now);

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   addStep,
   hasRoomForButton,
@@ -37,7 +38,12 @@ export function usualPlace(spec: BotSpec, id: string): Place | null {
   return slot ? { after: id, slot } : null;
 }
 
-/** Все виды шагов по группам. Нажатие сразу ставит шаг: он приходит рабочим, остаётся заполнить. */
+/** С этого собирают почти любого бота: остальное открывается кнопкой. */
+const USUAL: readonly StepKind[] = ["message", "choice", "form", "booking", "shop", "transfer"];
+/** Открыл все шаги один раз — до перезагрузки страницы они открыты. */
+let openedAll = false;
+
+/** Виды шагов: сначала самые нужные, по кнопке все группы. Нажатие сразу ставит шаг: он приходит рабочим, остаётся заполнить. */
 export function AddStep({
   s,
   spec,
@@ -57,6 +63,34 @@ export function AddStep({
   onAdded: (spec: BotSpec, id: string, next: Place) => void;
   onClose: () => void;
 }) {
+  const [all, setAll] = useState(openedAll);
+  const kinds = (list: readonly StepKind[]) => (
+    <div className="grid gap-1.5 sm:grid-cols-2">
+      {list.map((kind) => {
+        const made = place && addStep(spec, place.after, place.slot, kind, { utcOffset });
+        return (
+          <button
+            key={kind}
+            type="button"
+            disabled={!made}
+            className="rounded-md border border-line px-3 py-2 text-left hover:border-accent disabled:opacity-50"
+            onClick={() =>
+              made
+                ? onAdded(made.spec, made.id, { after: made.last, slot: made.lastSlot })
+                : undefined
+            }
+          >
+            <span className="block text-sm font-medium">
+              {s.t(`builder.kind.${kind}` as AdminKey)}
+            </span>
+            <span className="block text-xs text-muted">
+              {s.t(`builder.about.${kind}` as AdminKey)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
   const step = place ? spec.steps[place.after] : undefined;
   const slots = place ? placesOf(spec, place.after) : [];
   return (
@@ -116,38 +150,30 @@ export function AddStep({
               onAdded(made.spec, made.id, { after: made.last, slot: made.lastSlot })
             }
           />
-          {(Object.keys(PALETTE) as PaletteGroup[]).map((g) => (
-            <section key={g}>
-              <h3 className="mb-1.5 text-sm font-semibold">
-                {s.t(`builder.group.${g}` as AdminKey)}
-              </h3>
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                {(PALETTE[g] as readonly StepKind[]).map((kind) => {
-                  const made = addStep(spec, place.after, place.slot, kind, { utcOffset });
-                  return (
-                    <button
-                      key={kind}
-                      type="button"
-                      disabled={!made}
-                      className="rounded-md border border-line px-3 py-2 text-left hover:border-accent disabled:opacity-50"
-                      onClick={() =>
-                        made
-                          ? onAdded(made.spec, made.id, { after: made.last, slot: made.lastSlot })
-                          : undefined
-                      }
-                    >
-                      <span className="block text-sm font-medium">
-                        {s.t(`builder.kind.${kind}` as AdminKey)}
-                      </span>
-                      <span className="block text-xs text-muted">
-                        {s.t(`builder.about.${kind}` as AdminKey)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+          {all ? (
+            (Object.keys(PALETTE) as PaletteGroup[]).map((g) => (
+              <section key={g}>
+                <h3 className="mb-1.5 text-sm font-semibold">
+                  {s.t(`builder.group.${g}` as AdminKey)}
+                </h3>
+                {kinds(PALETTE[g])}
+              </section>
+            ))
+          ) : (
+            <>
+              {kinds(USUAL)}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  openedAll = true;
+                  setAll(true);
+                }}
+              >
+                {s.t("builder.allSteps")}
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted">{s.t("builder.addNowhere")}</p>
