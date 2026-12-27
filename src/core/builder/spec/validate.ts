@@ -162,8 +162,10 @@ const BLOCK_OUTPUT: Record<string, string> = {
   "quiz.run": "quiz",
   "pay.invoice": "invoice",
   "pay.transfer": "invoice",
+  "pay.terms": "bill",
   "access.invite": "access",
   "ticket.issue": "ticket",
+  "gift.issue": "gift",
   "seats.pick": "seats",
   "invite.link": "invite",
 };
@@ -204,6 +206,7 @@ export const BUILTIN_VARS: ReadonlySet<string> = new Set([
   "booking",
   "tags",
   "calc",
+  "buyer",
 ]);
 
 /** Код ссылки «позвать друга»: r_<номер гостя>. */
@@ -351,7 +354,7 @@ export function validateSpec(input: unknown): ValidationResult {
         }
     }
 
-    if (step.type === "block" && step.block.startsWith("pay.")) {
+    if (step.type === "block" && step.block.startsWith("pay.") && step.block !== "pay.terms") {
       if (!spec.payments)
         add("payments_required", at, "Есть приём оплаты, но не указано, что делать после неё");
       if (step.block === "pay.transfer" && !step.params?.to)

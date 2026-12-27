@@ -28,6 +28,8 @@ describe("счёт pay.invoice и сверка оплаты", () => {
         id: "1",
         chat_id: "1001",
         product: "club",
+        title: "Клуб, 1 месяц",
+        description: "Клуб, 1 месяц",
         amount: 250,
         currency: "XTR",
         provider: "stars",

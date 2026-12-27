@@ -29,6 +29,8 @@ const invoice = {
   saveAs: Id.optional(),
   /** Шаг после подтверждённой оплаты именно этого счёта; без него — payments.onPaid. */
   onPaid: Id.optional(),
+  remindAfter: z.number().int().min(1).max(10080).optional(),
+  cancelAfter: z.number().int().min(5).max(43200).optional(),
 };
 
 export const BLOCK_PARAMS = {
@@ -102,6 +104,36 @@ export const BLOCK_PARAMS = {
     description: LocalText.optional(),
     currency: z.string(),
     provider: z.string().optional(),
+    monthly: z.boolean().optional(),
+  }),
+  "gift.issue": z.strictObject({
+    amount: Amount.optional(),
+    currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
+    table: Id.optional(),
+    days: z.number().int().min(1).max(3650).optional(),
+    text: LocalText.optional(),
+  }),
+  "pay.terms": z.strictObject({
+    amount: Amount,
+    currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD", "XTR"]).optional(),
+    discountPercent: z.number().min(0).max(100).optional(),
+    discountFrom: z.number().min(0).optional(),
+    delivery: z
+      .array(
+        z.strictObject({
+          text: LocalText,
+          price: z.number().min(0),
+          freeFrom: z.number().min(0).optional(),
+          ask: z.enum(["none", "address"]).optional(),
+        }),
+      )
+      .max(8)
+      .optional(),
+    promo: Id.optional(),
+    gifts: Id.optional(),
+    tips: z.array(z.number().int().min(1).max(100)).max(5).optional(),
+    prepay: z.number().int().min(0).max(100).optional(),
+    saveAs: Id.optional(),
   }),
   "pay.transfer": z.strictObject({
     ...invoice,

@@ -43,6 +43,18 @@ export type Inbound =
   | ({ kind: "booking_cancel"; booking: string } & Who)
   /** Продавец поменял столбцы строки этого клиента. О новом статусе бот пишет сам. */
   | ({ kind: "row_set"; table: string; id: string; set: Row } & Who)
+  /**
+   * Продавец вернул деньги. was — сколько по этой оплате вернули раньше: повторное нажатие
+   * несёт старое число и второй раз ничего не записывает.
+   */
+  | ({
+      kind: "refund";
+      paymentId: string;
+      provider: string;
+      amount: number;
+      was: number;
+      by: string;
+    } & Who)
   /** Нажата кнопка рассылки, которая ведёт в шаг бота. Шаг берётся из самой рассылки. */
   | ({ kind: "jump"; step: string } & Who)
   /** Продавец вернул клиента боту. */
@@ -73,6 +85,8 @@ export type Inbound =
       invoiceId?: string;
       /** Кто из продавцов подтвердил перевод (для журнала). */
       confirmedBy?: string;
+      /** Остаток после предоплаты: продавец получил его сам. */
+      rest?: true;
       languageCode?: string;
       userName?: string;
     };
@@ -261,6 +275,8 @@ export interface Invoice {
   currency: string;
   /** "stars" — Telegram Stars; иначе имя адаптера эквайера. */
   provider: string;
+  /** Подписка Звёздами: Telegram сам списывает ту же сумму каждые 30 дней. */
+  monthly?: true;
 }
 
 /** Выдать ссылку-приглашение и отправить её сообщением; {link} в тексте заменяется ссылкой. */
@@ -295,12 +311,16 @@ export interface BlockContext {
   /** Чтение и атомарные заявки на ключи; обычные записи — через effects. */
   store: Pick<
     BotStore,
-    "listRecords" | "getRecord" | "claim" | "release" | "claimedKeys" | "nextSeq"
+    "listRecords" | "getRecord" | "findRows" | "claim" | "release" | "claimedKeys" | "nextSeq"
   >;
   /** Фразы для продавца на его языке. */
   owner: OwnerTexts;
   /** Текущее время (подменяется в тестах). */
   now: Date;
+  /** Сегодня у владельца: 2026-12-31. */
+  today: string;
+  /** Таблицы, куда бот пишет заказы. */
+  orderTables: string[];
   /** data для кнопки, которую обработает этот же блок. */
   callback: (payload: string) => string;
   effects: Effects;
@@ -324,8 +344,9 @@ export interface BlockContext {
 
 /**
  * Готовый блок движка. Возвращает, куда идти дальше: "next", "fail" или "wait"
- * (блок сам отправил сообщение и ждёт ответа; повторный вызов придёт с input).
+ * (блок сам отправил сообщение и ждёт ответа; повторный вызов придёт с input). "stop" — всё
+ * сказано, идти некуда; "paid" — платить нечего, счёт покрыли код или сертификат.
  */
 export interface Block {
-  run(ctx: BlockContext, input?: Inbound): Promise<"next" | "fail" | "wait">;
+  run(ctx: BlockContext, input?: Inbound): Promise<"next" | "fail" | "wait" | "stop" | "paid">;
 }

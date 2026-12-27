@@ -28,7 +28,9 @@ import { parseMarkup, shield } from "@/core/builder/spec/markup";
 import { builtinBlocks } from "./blocks/index";
 import { BOOKED, WAITS, cancelBooking, freedResource, waitsOf } from "./blocks/booking";
 import { INVITED_BY } from "./blocks/invite";
-import { INVOICES, transferButton } from "./blocks/pay";
+import { CODES, freeCodes, spendCodes, stopChasing } from "./blocks/codes";
+import { dropOrder } from "./blocks/orders";
+import { INVOICES, UNPAID, billKey, transferButton } from "./blocks/pay";
 import { unitsOf } from "./blocks/stock";
 import { seatsBack, seatsReported } from "./blocks/seats";
 import { jobsOf, keepLater, noteJobs, overlay, savedVar, takeLater } from "./snapshot";
@@ -39,6 +41,7 @@ import type {
   Effects,
   Job,
   Inbound,
+  Invoice,
   InFile,
   OutButton,
   OutMenu,
@@ -87,6 +90,8 @@ export const OFF = "_off";
 export const GONE = "_gone";
 export const ASSIGNED = "_to";
 export const PAID = "_paid";
+/** Имя того же в условиях: buyer.n — сколько раз клиент заплатил. */
+export const BUYER = "buyer";
 /** Кнопки «Отписаться» и «Подписаться снова». */
 export const SUB_OFF = "sub:off";
 export const SUB_ON = "sub:on";
@@ -97,6 +102,7 @@ const NOT_CLIENT = new Set<Inbound["kind"]>([
   "transfer_missing",
   "booking_cancel",
   "row_set",
+  "refund",
   "seller_reply",
   "release",
 ]);
@@ -118,6 +124,7 @@ const KEEP_ON_START = [
   "_later",
   WAITS,
   "_transfer",
+  CODES,
   "_kb",
   MENU,
   BOOKED,
@@ -302,6 +309,8 @@ export function createEngine(opts: EngineOptions) {
       }),
     );
 
+  const orderTables = [...tablesOf("shop.cart", "ordersTable", "orders")];
+
   function translate(text: LocalText, lang: Lang): string {
     return text[lang] ?? text[spec.bot.defaultLanguage] ?? Object.values(text)[0] ?? "";
   }
@@ -333,7 +342,9 @@ export function createEngine(opts: EngineOptions) {
   function conditionValue(c: Condition, conv: Conversation): Value | Row | undefined {
     if (!c.field) return conv.vars[c.var];
     const row =
-      c.var === "now" ? nowVar(now(), opts.utcOffset, conv.lang) : rowOf(conv.vars, c.var);
+      c.var === "now"
+        ? nowVar(now(), opts.utcOffset, conv.lang)
+        : rowOf(conv.vars, c.var === BUYER ? PAID : c.var);
     return row[c.field] ?? (c.var === "calc" ? 0 : undefined);
   }
 
@@ -453,6 +464,10 @@ export function createEngine(opts: EngineOptions) {
     let transfer: "paid" | "already" | "asked" | "unknown" | undefined;
     const say = (text: string, buttons?: OutButton[]) =>
       fx.messages.push({ chatId: conv.chatId, text, ...(buttons?.length ? { buttons } : {}) });
+
+    /** Фраза с суммой: {sum} своё, переменной с таким именем в разговоре нет. */
+    const withSum = (text: LocalText, sum: string) =>
+      translate(text, conv.lang).replaceAll("{sum}", sum);
 
     const returns = () =>
       (typeof conv.vars[RETURN] === "string" ? conv.vars[RETURN].split(",") : []).filter(
@@ -1288,6 +1303,8 @@ export function createEngine(opts: EngineOptions) {
           t: (x) => t(x),
           stored,
           now: now(),
+          today,
+          orderTables,
           callback: (payload) => `b:${id}:${payload}`,
           appBase: opts.appBase ?? null,
           botLink: opts.botUsername ? `https://t.me/${opts.botUsername}` : null,
@@ -1299,7 +1316,9 @@ export function createEngine(opts: EngineOptions) {
         conv.waiting = id;
         return undefined;
       }
+      if (outcome === "stop") return undefined;
       if (outcome === "fail") return step.onFail;
+      if (outcome === "paid") return settledByCode(step);
       return step.next;
     }
 
@@ -1338,6 +1357,186 @@ export function createEngine(opts: EngineOptions) {
         fx.messages.push({ chatId: conv.chatId, text, ...(marks.length ? { marks } : {}) });
       }
       if (booked && !fx.messages.length) say(`${t(SYSTEM.bookingCancelled)}: ${booked}.`);
+      return true;
+    }
+
+    /** Счёт целиком покрыл код или сертификат: в журнале ноль, а выдача такая же, как после денег. */
+    async function settledByCode(step: Extract<Step, { type: "block" }>) {
+      const row = fx.rows.filter((r) => r.table === INVOICES).at(-1)!.row;
+      if (!spec.payments) throw new EngineError("В спецификации нет раздела payments");
+      const id = String(row.id);
+      const payment: Row = {
+        id: `code-${id}`,
+        amount: 0,
+        currency: row.currency ?? null,
+        provider: "code",
+        product: row.product ?? null,
+        invoice_id: id,
+        status: "paid",
+      };
+      await settle(row, 0);
+      conv.vars.payment = payment;
+      fx.rows.push({
+        table: spec.payments.table,
+        row: {
+          ...payment,
+          code: row.code ?? null,
+          gift: row.gift ?? 0,
+          chat_id: conv.chatId,
+          at: now().toISOString(),
+        },
+      });
+      countPaid(String(row.currency), 0);
+      tell(owner.paidByCode(who, String(row.title), String(row.code)), "money");
+      const own = step.params?.onPaid;
+      return typeof own === "string" && Object.hasOwn(spec.steps, own) ? own : spec.payments.onPaid;
+    }
+
+    /** Счёт оплачен: код потрачен, у сертификата новый остаток, заказ сменил статус. */
+    async function settle(inv: Row, rest: number): Promise<void> {
+      const id = String(inv.id);
+      stopChasing({ conv, effects: fx }, id);
+      const left = Number(inv.gift_left ?? 0);
+      if (inv.gift && typeof inv.gift_table === "string")
+        fx.updates.push({
+          table: inv.gift_table,
+          id: String(inv.code),
+          set: { left, status: left > 0 ? "active" : "used" },
+        });
+      spendCodes({ conv, effects: fx }, id, left > 0);
+      if (typeof inv.order_id !== "string") return;
+      for (const table of orderTables)
+        if ((await store.findRows(table, inv.order_id)).length)
+          fx.updates.push({
+            table,
+            id: inv.order_id,
+            set: rest > 0 ? { status: "prepaid", rest } : { status: "paid" },
+          });
+    }
+
+    function countPaid(currency: string, amount: number, by = 1): void {
+      const { n, ...sums } = rowOf(conv.vars, PAID);
+      const times = Math.max(0, Number(n ?? 0) + by);
+      conv.vars[PAID] = {
+        ...sums,
+        ...(times ? { n: times } : {}),
+        [currency]: Number(sums[currency] ?? 0) + amount,
+        ...(by > 0 ? { at: now().toISOString() } : {}),
+      };
+    }
+
+    /** Срок неоплаченного счёта: напомнить или отменить. Оплаченный и закрытый не трогаем. */
+    async function onUnpaid(what: string, id: string): Promise<void> {
+      const inv = (await store.findRows(INVOICES, id))[0];
+      if (!inv || inv.chat_id !== conv.chatId || !["open", "missing"].includes(String(inv.status)))
+        return;
+      const sum = money(Number(inv.amount), String(inv.currency));
+      if (what === "remind") {
+        const text = withSum(SYSTEM.unpaidRemind, sum);
+        if (inv.method === "transfer") say(`${text}\n${String(inv.to)}`, [transferButton(t, id)]);
+        else {
+          say(text);
+          fx.invoices.push(invoiceOf(inv));
+        }
+        return;
+      }
+      fx.updates.push({ table: INVOICES, id, set: { status: "expired" } });
+      if (typeof inv.order_id === "string")
+        await dropOrder({ store, effects: fx, orderTables }, inv.order_id);
+      freeCodes({ conv, effects: fx }, id);
+      if (conv.vars._transfer === id) delete conv.vars._transfer;
+      // Стоял на этом же счёте: ждать оплаты больше нечего.
+      const step = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      if (step?.type === "block" && step.block === "pay.transfer") conv.waiting = null;
+      say(withSum(SYSTEM.unpaidOver, sum));
+    }
+
+    const invoiceOf = (inv: Row): Invoice => ({
+      id: String(inv.id),
+      chatId: conv.chatId,
+      product: String(inv.product),
+      title: String(inv.title ?? inv.product),
+      description: String(inv.description ?? inv.title ?? inv.product),
+      amount: Number(inv.amount),
+      currency: String(inv.currency),
+      provider: String(inv.provider),
+      ...(inv.monthly === true ? { monthly: true as const } : {}),
+    });
+
+    /** Продавец получил остаток после предоплаты: заказ оплачен целиком. */
+    async function recordRest(ev: Extract<Inbound, { kind: "payment" }>): Promise<boolean> {
+      const id = String(ev.invoiceId);
+      const inv = (await store.findRows(INVOICES, id))[0];
+      if (!spec.payments || !inv || inv.chat_id !== conv.chatId || inv.status !== "paid")
+        return false;
+      if (Number(inv.rest ?? 0) !== ev.amount || !(ev.amount > 0)) return false;
+      fx.updates.push({ table: INVOICES, id, set: { rest: 0 } });
+      if (typeof inv.order_id === "string")
+        for (const table of orderTables)
+          if ((await store.findRows(table, inv.order_id))[0]?.status !== "cancelled")
+            fx.updates.push({ table, id: inv.order_id, set: { status: "paid", rest: 0 } });
+      fx.rows.push({
+        table: spec.payments.table,
+        row: {
+          id: ev.paymentId,
+          amount: ev.amount,
+          currency: ev.currency,
+          provider: ev.provider,
+          product: inv.product ?? null,
+          invoice_id: id,
+          status: "paid",
+          chat_id: conv.chatId,
+          at: now().toISOString(),
+          ...(ev.confirmedBy ? { confirmed_by: ev.confirmedBy } : {}),
+        },
+      });
+      countPaid(ev.currency, ev.amount, 0);
+      say(withSum(SYSTEM.restPaid, money(ev.amount, ev.currency)));
+      return true;
+    }
+
+    /** Возврат денег: строка в журнале с минусом, оплата и заказ помечены, клиент знает. */
+    async function onRefund(ev: Extract<Inbound, { kind: "refund" }>): Promise<boolean> {
+      if (!spec.payments) return false;
+      const table = spec.payments.table;
+      const pay = (await store.findRows(table, ev.paymentId)).find(
+        (r) => r.provider === ev.provider && r.chat_id === conv.chatId,
+      );
+      const got = Number(pay?.amount ?? 0);
+      const before = Number(pay?.refunded ?? 0);
+      if (!pay || pay.status === "refund" || before !== ev.was) return false;
+      if (!(ev.amount > 0) || before + ev.amount > got) return false;
+      const total = Math.round((before + ev.amount) * 100) / 100;
+      const full = total >= got;
+      const currency = String(pay.currency);
+      fx.updates.push({ table, id: ev.paymentId, set: { refunded: total } });
+      fx.rows.push({
+        table,
+        row: {
+          id: `refund-${ev.paymentId}-${total}`,
+          amount: -ev.amount,
+          currency,
+          provider: ev.provider,
+          product: pay.product ?? null,
+          invoice_id: pay.invoice_id ?? null,
+          status: "refund",
+          chat_id: conv.chatId,
+          at: now().toISOString(),
+          confirmed_by: ev.by,
+        },
+      });
+      const inv = pay.invoice_id
+        ? (await store.findRows(INVOICES, String(pay.invoice_id)))[0]
+        : undefined;
+      if (full && inv && pay.status === "paid") {
+        fx.updates.push({ table: INVOICES, id: String(inv.id), set: { status: "refunded" } });
+        if (typeof inv.order_id === "string")
+          for (const t0 of orderTables)
+            if ((await store.findRows(t0, inv.order_id))[0]?.status !== "cancelled")
+              fx.updates.push({ table: t0, id: inv.order_id, set: { status: "refunded" } });
+      }
+      if (pay.status === "paid") countPaid(currency, -ev.amount, full ? -1 : 0);
+      say(withSum(SYSTEM.refunded, money(ev.amount, currency)));
       return true;
     }
 
@@ -1430,6 +1629,15 @@ export function createEngine(opts: EngineOptions) {
 
     async function onLocation(lat: number, lng: number): Promise<void> {
       const step = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      if (step?.type === "block" && step.block === "pay.terms") {
+        const next = await runBlock(conv.waiting!, step, {
+          kind: "location",
+          chatId: conv.chatId,
+          lat,
+          lng,
+        });
+        return next ? advance(next) : undefined;
+      }
       if (step?.type !== "ask" || step.input !== "location") return onText("");
       const map = `https://maps.google.com/?q=${lat},${lng}`;
       return accept(conv.waiting!, step, { lat, lng, map });
@@ -1690,6 +1898,7 @@ export function createEngine(opts: EngineOptions) {
      * а строка в журнале (пишется вместе с разговором) не даёт повтору запустить шаг второй раз.
      */
     async function recordPayment(ev: Extract<Inbound, { kind: "payment" }>): Promise<boolean> {
+      if (ev.rest) return recordRest(ev);
       if (!spec.payments) throw new EngineError("В спецификации нет раздела payments");
       if (!(ev.amount > 0) || !ev.paymentId) throw new EngineError("Неверное событие оплаты");
       const claim = await store.claim(`payment:${ev.provider}:${ev.paymentId}`, conv.chatId);
@@ -1698,7 +1907,8 @@ export function createEngine(opts: EngineOptions) {
       const logged = await store.findRows(spec.payments.table, ev.paymentId);
       if (logged.some((r) => r.provider === ev.provider)) return false;
       // Сверка со счётом: сумма, валюта, и что этот счёт ещё не оплачен другим платежом.
-      let status: "paid" | "mismatch" | "duplicate" = "paid";
+      let status: "paid" | "mismatch" | "duplicate" | "late" = "paid";
+      let rest = 0;
       let product = ev.product ?? null;
       let onPaid = spec.payments.onPaid;
       let saved: unknown = null;
@@ -1718,14 +1928,22 @@ export function createEngine(opts: EngineOptions) {
           if (typeof inv.on_paid === "string" && Object.hasOwn(spec.steps, inv.on_paid))
             onPaid = inv.on_paid;
           const owner = `${conv.chatId}:${tag}`;
-          if ((await store.claim(`invoice:${ev.invoiceId}`, owner)) === "taken")
-            status = "duplicate";
-          else fx.updates.push({ table: INVOICES, id: ev.invoiceId, set: { status: "paid" } });
+          const mine = await store.claim(`invoice:${ev.invoiceId}`, owner);
+          // Два счёта за один расчёт: второй раз за тот же заказ платить не нужно.
+          const twice =
+            mine !== "taken" &&
+            typeof inv.bill === "string" &&
+            (await store.claim(billKey(inv.bill), owner)) === "taken";
+          if (inv.monthly === true && mine === "taken") {
+            // Подписка: Telegram списал следующий месяц по тому же счёту.
+          } else if (mine === "taken" || twice) status = "duplicate";
+          else if (await tooLate(inv)) status = "late";
+          else {
+            fx.updates.push({ table: INVOICES, id: ev.invoiceId, set: { status: "paid" } });
+            rest = Number(inv.rest ?? 0);
+            await settle(inv, rest);
+          }
           if (conv.vars._transfer === ev.invoiceId) delete conv.vars._transfer;
-          if (status === "paid" && typeof inv.order_id === "string")
-            for (const table of tablesOf("shop.cart", "ordersTable", "orders"))
-              if ((await store.findRows(table, inv.order_id)).length)
-                fx.updates.push({ table, id: inv.order_id, set: { status: "paid" } });
         }
       }
       const payment: Row = {
@@ -1750,21 +1968,36 @@ export function createEngine(opts: EngineOptions) {
       const sum = money(ev.amount, ev.currency);
       if (status !== "paid") {
         // Деньги пришли, но засчитать нельзя: журнал и записка владельцу, доступ не выдаём.
-        const say = status === "duplicate" ? owner.paidTwice : owner.paidMismatch;
+        const say =
+          status === "duplicate"
+            ? owner.paidTwice
+            : status === "late"
+              ? owner.paidLate
+              : owner.paidMismatch;
         tell(say(sum, who, ev.provider, ev.paymentId), "money");
         return true;
       }
-      const before = rowOf(conv.vars, PAID);
-      conv.vars[PAID] = {
-        ...before,
-        n: Number(before.n ?? 0) + 1,
-        [ev.currency]: Number(before[ev.currency] ?? 0) + ev.amount,
-        at: now().toISOString(),
-      };
-      tell(owner.paid(sum, who, ev.provider, ev.paymentId), "money");
+      countPaid(ev.currency, ev.amount);
+      const text = owner.paid(sum, who, ev.provider, ev.paymentId);
+      if (rest > 0)
+        fx.ownerNotes.push({
+          text: `${text}\n${owner.restLeft(money(rest, ev.currency))}`,
+          about: "money",
+          buttons: [{ text: owner.restCame, data: `own:rest:${ev.invoiceId}`, style: "success" }],
+        });
+      else tell(text, "money");
       // Оплаченное выдаём и тогда, когда клиент переписывается с человеком.
       await runApart(onPaid, saved);
       return true;
+    }
+
+    /** Счёт отменён по сроку или заказ снят: товар и код уже могли уйти другому. */
+    async function tooLate(inv: Row): Promise<boolean> {
+      if (inv.status === "expired") return true;
+      if (typeof inv.order_id !== "string") return false;
+      for (const table of orderTables)
+        if ((await store.findRows(table, inv.order_id))[0]?.status === "cancelled") return true;
+      return false;
     }
 
     /**
@@ -1800,6 +2033,7 @@ export function createEngine(opts: EngineOptions) {
         "transfer_missing",
         "booking_cancel",
         "row_set",
+        "refund",
       ].includes(event.kind);
       const asked = fx.messages.some((m) => m.request);
       if (!menu || !fromClient || conv.mode !== "bot" || !fx.messages.length || asked) return;
@@ -1816,9 +2050,14 @@ export function createEngine(opts: EngineOptions) {
     /** Клиент что-то сделал: прошлое «вы ещё здесь?» снимаем, а где он остановился, ставим новое. */
     function nudge(): void {
       const moved = conv.waiting !== (loaded?.waiting ?? null);
-      const own = ["timer", "payment", "transfer_missing", "booking_cancel", "row_set"].includes(
-        event.kind,
-      );
+      const own = [
+        "timer",
+        "payment",
+        "transfer_missing",
+        "booking_cancel",
+        "row_set",
+        "refund",
+      ].includes(event.kind);
       // Напоминание не заводит следующее: иначе два вопроса торопили бы клиента вечно.
       if (own && (!moved || (event.kind === "timer" && event.jobKey === nudgeKey))) return;
       const step = conv.waiting && conv.mode === "bot" ? spec.steps[conv.waiting] : undefined;
@@ -1887,10 +2126,18 @@ export function createEngine(opts: EngineOptions) {
     } else if (event.kind === "row_set") {
       if (!(await setRow(event))) return { status: "ok", sent: 0, failed: 0, changed: false };
       changed = true;
+    } else if (event.kind === "refund") {
+      if (!(await onRefund(event))) return { status: "ok", sent: 0, failed: 0, changed: false };
+      changed = true;
     } else if (event.kind === "seller_reply") conv.mode = "operator";
     else if (event.kind === "release") {
       // Второе нажатие не начинает разговор клиента заново.
       if (conv.mode === "operator") await resume();
+    } else if (event.kind === "timer" && event.step.startsWith(UNPAID)) {
+      takeLater(conv, event.jobKey);
+      const [what, id] = event.step.slice(UNPAID.length).split(":");
+      await onUnpaid(what!, id ?? "");
+      note();
     } else if (event.kind === "timer" && event.step.startsWith(WAIT)) {
       const id = event.step.slice(WAIT.length);
       const wait = waitsOf(conv)[id];
@@ -2126,6 +2373,25 @@ export function createEngine(opts: EngineOptions) {
       const r = await process({ kind: "release", chatId: back });
       return r.status === "conflict" ? owner.tryAgain : owner.returned;
     }
+    const rest = /^own:rest:(\w{1,40})$/.exec(data)?.[1];
+    if (rest) {
+      const inv = (await store.findRows(INVOICES, rest))[0];
+      if (!inv || typeof inv.chat_id !== "string") return owner.transferUnknown;
+      if (!(Number(inv.rest) > 0)) return owner.transferAlready(rest);
+      const r = await process({
+        kind: "payment",
+        chatId: inv.chat_id,
+        paymentId: `rest-${rest}`,
+        amount: Number(inv.rest),
+        currency: String(inv.currency),
+        provider: "cash",
+        invoiceId: rest,
+        confirmedBy: by,
+        rest: true,
+      });
+      if (r.status === "conflict") return owner.tryAgain;
+      return r.transfer === "paid" ? owner.restDone(rest) : owner.transferAlready(rest);
+    }
     const m = /^own:(paid|no):(\w{1,40})$/.exec(data);
     if (!m) return null;
     const id = m[2]!;
@@ -2218,6 +2484,11 @@ export function createEngine(opts: EngineOptions) {
   async function checkInvoice(chatId: string, invoiceId: string, amount: number, currency: string) {
     const inv = (await store.findRows(INVOICES, invoiceId))[0];
     if (!inv || inv.chat_id !== chatId || inv.amount !== amount || inv.currency !== currency)
+      return false;
+    if (!["open", "paid"].includes(String(inv.status))) return false;
+    // За подписку Telegram платит по одному счёту каждый месяц.
+    if (inv.monthly === true) return true;
+    if (typeof inv.bill === "string" && (await store.ownerOf(billKey(inv.bill))) !== null)
       return false;
     return (await store.ownerOf(`invoice:${invoiceId}`)) === null;
   }

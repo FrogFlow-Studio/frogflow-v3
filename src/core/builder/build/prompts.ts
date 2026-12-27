@@ -24,6 +24,10 @@ const ABOUT: Record<BlockName, string> = {
     'счёт в Звёздах Telegram, currency всегда "XTR". Только для цифрового: доступ, файл, билет на онлайн. После шага идёт next, а оплаченное выдаёт цепочка payments.onPaid',
   "pay.transfer":
     "перевод на Kaspi или карту. Показывает сумму и реквизиты to, клиент жмёт «Перевод сделан», владелец получает кнопку «Деньги пришли», и только она запускает payments.onPaid. Подходит для любых товаров и услуг",
+  "pay.terms":
+    'считает, сколько платить; ставится прямо перед блоком оплаты, в котором amount: "{bill.now}". amount здесь — сумма заказа "{order.total}". discountPercent и discountFrom — скидка от суммы; delivery — способы получить заказ (text, price, freeFrom — бесплатно от суммы, ask: "address" — спросить адрес); promo — таблица промокодов со столбцами code, percent, amount, limit, until; gifts — таблица сертификатов из gift.issue; tips — проценты чаевых; prepay — сколько процентов взять сейчас. Включай только то, о чём сказал владелец. Итог в bill: total, now, rest, delivery_name, address',
+  "gift.issue":
+    "подарочный сертификат: код в цепочке от payments.onPaid, amount — номинал, days — срок. Потратить его можно в pay.terms, где gifts — та же таблица. Итог в gift: code, sum, until",
   "invite.link":
     "позвать друга: кнопка «Поделиться» со ссылкой на бота, друг по ней запоминается за гостем. {invite.count} — сколько друзей уже засчитано",
   "invite.credit":

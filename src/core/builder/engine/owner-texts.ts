@@ -10,6 +10,11 @@ export interface OwnerTexts {
   paidMismatch(sum: string, who: string, provider: string, id: string): string;
   paidTwice(sum: string, who: string, provider: string, id: string): string;
   paymentLost(sum: string, who: string, id: string): string;
+  paidLate(sum: string, who: string, provider: string, id: string): string;
+  paidByCode(who: string, title: string, code: string): string;
+  restLeft(sum: string): string;
+  restCame: string;
+  restDone(id: string): string;
   invoiceFailed(id: string, who: string): string;
   inviteFailed(channel: string, who: string, payId: string): string;
   removeFailed(channel: string, who: string): string;
@@ -52,6 +57,13 @@ export interface OwnerTexts {
 
 export const OWNER: Record<Lang, OwnerTexts> = {
   ru: {
+    paidLate: (sum, who, p, id) =>
+      `Пришла оплата ${sum} от ${who} (${p}, ${id}), но заказ уже отменён. Выдайте заказ сами или верните деньги.`,
+    paidByCode: (who, title, code) =>
+      `Клиент ${who} оплатил «${title}» кодом ${code}, доплачивать нечего.`,
+    restLeft: (sum) => `Это предоплата, остаток ${sum}. Когда получите его, нажмите кнопку.`,
+    restCame: "Остаток получен",
+    restDone: (id) => `Остаток по счёту №${id} записан, заказ оплачен полностью.`,
     bookingMoved: (from, to, who) => `Клиент ${who} перенёс запись: было ${from}, стало ${to}.`,
     bookingCancelled: (what, who) => `Клиент ${who} отменил запись ${what}. Время снова свободно.`,
     cancelDone: "Запись отменена, время свободно, клиент получил сообщение.",
@@ -104,6 +116,13 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} оплатил, но места ${seats} уже занял другой: бронь истекла до оплаты. Свяжитесь с клиентом.`,
   },
   kk: {
+    paidLate: (sum, who, p, id) =>
+      `${who} клиентінен ${sum} төлем түсті (${p}, ${id}), бірақ тапсырыс жойылған. Тапсырысты өзіңіз беріңіз немесе ақшаны қайтарыңыз.`,
+    paidByCode: (who, title, code) =>
+      `${who} клиенті «${title}» үшін ${code} кодымен төледі, қосымша төлем жоқ.`,
+    restLeft: (sum) => `Бұл алдын ала төлем, қалғаны ${sum}. Оны алғанда батырманы басыңыз.`,
+    restCame: "Қалғаны алынды",
+    restDone: (id) => `№${id} шотының қалғаны жазылды, тапсырыс толық төленді.`,
     bookingMoved: (from, to, who) => `${who} клиенті жазылуды ауыстырды: ${from} орнына ${to}.`,
     bookingCancelled: (what, who) =>
       `${who} клиенті жазылудан бас тартты: ${what}. Уақыт қайтадан бос.`,
@@ -158,6 +177,13 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} төледі, бірақ ${seats} орындарын басқа біреу алып қойды: бронь төлемге дейін бітті. Клиентпен байланысыңыз.`,
   },
   uz: {
+    paidLate: (sum, who, p, id) =>
+      `${who} dan ${sum} to'lov keldi (${p}, ${id}), lekin buyurtma bekor qilingan. Buyurtmani o'zingiz bering yoki pulni qaytaring.`,
+    paidByCode: (who, title, code) =>
+      `${who} mijoz «${title}» uchun ${code} kodi bilan to'ladi, qo'shimcha to'lov yo'q.`,
+    restLeft: (sum) => `Bu oldindan to'lov, qoldiq ${sum}. Uni olganingizda tugmani bosing.`,
+    restCame: "Qoldiq olindi",
+    restDone: (id) => `№${id} hisob qoldig'i yozildi, buyurtma to'liq to'landi.`,
     bookingMoved: (from, to, who) => `Mijoz ${who} yozuvni ko'chirdi: ${from} o'rniga ${to}.`,
     bookingCancelled: (what, who) => `Mijoz ${who} yozuvni bekor qildi: ${what}. Vaqt yana bo'sh.`,
     cancelDone: "Yozuv bekor qilindi, vaqt bo'sh, mijozga xabar yuborildi.",
@@ -211,6 +237,14 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Mijoz ${who} to'ladi, lekin ${seats} joylarni boshqa kishi band qildi: bron to'lovdan oldin tugadi. Mijoz bilan bog'laning.`,
   },
   en: {
+    paidLate: (sum, who, p, id) =>
+      `A payment of ${sum} came from ${who} (${p}, ${id}), but the order was already cancelled. Hand over the order yourself or refund the money.`,
+    paidByCode: (who, title, code) =>
+      `Client ${who} paid for “${title}” with code ${code}, nothing more to pay.`,
+    restLeft: (sum) =>
+      `This is a prepayment, ${sum} remains. Press the button once you receive it.`,
+    restCame: "Rest received",
+    restDone: (id) => `The rest of invoice No. ${id} is recorded, the order is fully paid.`,
     bookingMoved: (from, to, who) => `Customer ${who} moved the booking from ${from} to ${to}.`,
     bookingCancelled: (what, who) =>
       `Customer ${who} cancelled the booking ${what}. The time is free again.`,
@@ -267,6 +301,13 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Customer ${who} paid, but seats ${seats} were taken by someone else: the hold expired before payment. Please contact the customer.`,
   },
   ky: {
+    paidLate: (sum, who, p, id) =>
+      `${who} кардарынан ${sum} төлөм келди (${p}, ${id}), бирок буйрутма жокко чыгарылган. Буйрутманы өзүңүз бериңиз же акчаны кайтарыңыз.`,
+    paidByCode: (who, title, code) =>
+      `${who} кардары «${title}» үчүн ${code} коду менен төлөдү, кошумча төлөм жок.`,
+    restLeft: (sum) => `Бул алдын ала төлөм, калганы ${sum}. Аны алганда баскычты басыңыз.`,
+    restCame: "Калганы алынды",
+    restDone: (id) => `№${id} эсебинин калганы жазылды, буйрутма толук төлөндү.`,
     bookingMoved: (from, to, who) => `${who} кардары жазылууну жылдырды: ${from} ордуна ${to}.`,
     bookingCancelled: (what, who) =>
       `${who} кардары жазылууну жокко чыгарды: ${what}. Убакыт кайра бош.`,
