@@ -344,7 +344,7 @@ export const splitPhrases = (raw: string): string[] => [
       .filter(Boolean),
   ),
 ];
-const goodPhrases = (any: string[]) =>
+export const goodPhrases = (any: string[]) =>
   any.length > 0 && any.length <= 20 && any.every((x) => x.length <= 60);
 
 /** Ответ на слова. to: null — завести новое сообщение с ответом. */
@@ -364,7 +364,7 @@ export function addWords(
 }
 
 /** Готовый шаг или новое сообщение, после которого клиент остаётся там же, где был. */
-function answerStep(spec: BotSpec, to: string | null, text: StarterKey) {
+export function answerStep(spec: BotSpec, to: string | null, text: StarterKey) {
   if (to !== null) return Object.hasOwn(spec.steps, to) ? { spec, id: to } : null;
   const id = freeId(spec.steps, "step");
   const said = put(spec, id, { type: "end" });

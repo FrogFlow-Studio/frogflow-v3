@@ -49,14 +49,14 @@ const noClient = () =>
   new UserError("err.builder.noClient", "Такого клиента у бота нет. Обновите страницу.");
 
 /** Версия, с которой бот сейчас отвечает: без неё написать клиенту нечем. */
-function live(ctx: TenantContext): number {
+export function live(ctx: TenantContext): number {
   assertBuilderOn(ctx);
   const version = ctx.tenant.settings.builder?.live_version;
   if (!version || !ctx.tenant.telegramTokenEnc) throw notLive();
   return version;
 }
 
-async function telegram(ctx: TenantContext) {
+export async function telegram(ctx: TenantContext) {
   const { api } = await import("./customer-notify.server");
   return api(ctx);
 }
@@ -288,15 +288,20 @@ export async function cancelBotMail(ctx: TenantContext, id: string) {
   await cancelMail(ctx, id);
 }
 
-/** Проба: рассылка приходит администраторам магазина, которые уже писали боту. */
-export async function testBotMail(ctx: TenantContext, id: string) {
-  const version = live(ctx);
+export async function readyMail(ctx: TenantContext, id: string) {
   const mail = await getMail(ctx, id);
   if (!mail)
     throw new UserError(
       "err.builder.mailGone",
       "Рассылка уже ушла или отменена. Обновите страницу.",
     );
+  return mail;
+}
+
+/** Проба: рассылка приходит администраторам магазина, которые уже писали боту. */
+export async function testBotMail(ctx: TenantContext, id: string) {
+  const version = live(ctx);
+  const mail = await readyMail(ctx, id);
   const { sendMailTest } = await import("@/channels/telegram/builder/handle.server");
   return sendMailTest(ctx, await telegram(ctx), version, mail);
 }

@@ -542,6 +542,29 @@ export function builderOutbox(opts: {
         only_if_banned: true,
       });
     },
+    async isMember(channel, userId) {
+      const r = await api.call<{ status?: string; is_member?: boolean }>("getChatMember", {
+        chat_id: channel,
+        user_id: Number(userId),
+      });
+      if (r.ok) {
+        const { status, is_member } = r.result ?? {};
+        if (status === "restricted") return is_member === true;
+        return ["creator", "administrator", "member"].includes(status ?? "");
+      }
+      // Такого участника нет — это ответ; остальное (не админ, нет канала, обрыв) — неизвестно.
+      return /user not found|participant_id_invalid|user_not_participant/i.test(r.description ?? "")
+        ? false
+        : null;
+    },
+    async answerJoin(channel, userId, approve) {
+      if (opts.test) return;
+      const method = approve ? "approveChatJoinRequest" : "declineChatJoinRequest";
+      const r = await api.call(method, { chat_id: channel, user_id: Number(userId) });
+      // Владелец успел принять заявку сам.
+      if (!r.ok && !/already_participant|hide_requester_missing/i.test(r.description ?? ""))
+        throw new TelegramSendError(method, r);
+    },
     async sendInvoice(inv) {
       if (opts.test) {
         await call("sendMessage", {

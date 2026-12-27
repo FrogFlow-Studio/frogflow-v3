@@ -4,6 +4,7 @@ import { freeId, home, setLink, stepLinks, tidyPayments, usedVars } from "./edit
 import { hasRoomForButton, NEW_BUTTON, type Added } from "./palette";
 import { insertButton, settleStep } from "./buttons";
 import { LANGUAGES, Step as StepSchema, Table } from "../spec/schema";
+import { entryLinks } from "../spec/entries";
 import { BUILTIN_VARS } from "../spec/validate";
 
 /**
@@ -47,14 +48,9 @@ export function branchOf(spec: BotSpec, id: string): string[] {
     return seen;
   };
   const other = walk(
-    [
-      spec.start,
-      ...Object.values(spec.commands ?? {}),
-      ...(spec.menu?.buttons ?? []).map((b) => b.go),
-      ...(spec.words ?? []).map((w) => w.go),
-      ...(spec.fallback ? [spec.fallback] : []),
-      ...Object.values(spec.links ?? {}).map((l) => l.go),
-    ],
+    entryLinks(spec)
+      .filter((l) => l.path !== "payments.onPaid")
+      .map((l) => l.go),
     id,
   );
   return [id, ...[...walk([id])].filter((x) => x !== id && !other.has(x))];

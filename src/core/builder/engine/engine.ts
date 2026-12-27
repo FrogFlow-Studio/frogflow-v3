@@ -27,6 +27,7 @@ import { runFormula } from "@/core/builder/spec/formula";
 import { parseMarkup, shield } from "@/core/builder/spec/markup";
 import { builtinBlocks } from "./blocks/index";
 import { BOOKED, WAITS, cancelBooking, freedResource, waitsOf } from "./blocks/booking";
+import { JOIN } from "./blocks/channel";
 import { INVITED_BY } from "./blocks/invite";
 import { CODES, freeCodes, spendCodes, stopChasing } from "./blocks/codes";
 import { dropOrder } from "./blocks/orders";
@@ -95,6 +96,9 @@ export const ASSIGNED = "_to";
 export const PAID = "_paid";
 /** Имя того же в условиях: buyer.n — сколько раз клиент заплатил. */
 export const BUYER = "buyer";
+/** Номера последних событий чужого сервиса через пробел: повтор запроса клиенту не пишет. */
+const SIGNALS = "_signals";
+const SIGNALS_MAX = 50;
 /** Кнопки «Отписаться» и «Подписаться снова». */
 export const SUB_OFF = "sub:off";
 export const SUB_ON = "sub:on";
@@ -109,6 +113,7 @@ const NOT_CLIENT = new Set<Inbound["kind"]>([
   "seller_reply",
   "release",
   "service",
+  "signal",
 ]);
 /** Столько знаков Telegram принимает в кнопку «Скопировать» и в подсказку поля ввода. */
 const COPY_MAX = 256;
@@ -142,6 +147,8 @@ const KEEP_ON_START = [
   GONE,
   ASSIGNED,
   PAID,
+  SIGNALS,
+  JOIN,
   "tags",
   "calc",
 ];
@@ -191,6 +198,8 @@ export type HandleResult =
       /** Отменила ли запись кнопка продавца. */
       cancelled?: boolean;
       changed?: boolean;
+      /** Событие чужого сервиса: знает ли бот этого клиента. */
+      known?: boolean;
     }
   /** Разговор успел измениться параллельно (повтор события, двойное нажатие): ничего не отправлено. */
   | { status: "conflict" };
@@ -433,6 +442,7 @@ export function createEngine(opts: EngineOptions) {
       invoices: [],
       calls: [],
       kicks: [],
+      joins: [],
       free: [],
       claimed: [],
     };
@@ -1312,6 +1322,8 @@ export function createEngine(opts: EngineOptions) {
           orderTables,
           callback: (payload) => `b:${id}:${payload}`,
           hop: event.kind === "service" ? event.hop : 0,
+          isMember: (channel, userId) => outbox.isMember(channel, userId),
+          who,
           appBase: opts.appBase ?? null,
           botLink: opts.botUsername ? `https://t.me/${opts.botUsername}` : null,
         },
@@ -2042,6 +2054,7 @@ export function createEngine(opts: EngineOptions) {
         "booking_cancel",
         "row_set",
         "refund",
+        "signal",
       ].includes(event.kind);
       const asked = fx.messages.some((m) => m.request);
       if (!menu || !fromClient || conv.mode !== "bot" || !fx.messages.length || asked) return;
@@ -2065,6 +2078,7 @@ export function createEngine(opts: EngineOptions) {
         "booking_cancel",
         "row_set",
         "refund",
+        "signal",
       ].includes(event.kind);
       // Напоминание не заводит следующее: иначе два вопроса торопили бы клиента вечно.
       if (own && (!moved || (event.kind === "timer" && event.jobKey === nudgeKey))) return;
@@ -2148,6 +2162,23 @@ export function createEngine(opts: EngineOptions) {
     } else if (event.kind === "refund") {
       if (!(await onRefund(event))) return { status: "ok", sent: 0, failed: 0, changed: false };
       changed = true;
+    } else if (event.kind === "signal") {
+      const hook = spec.events?.find((e) => e.code === event.code);
+      const seen = String(conv.vars[SIGNALS] ?? "").split(" ");
+      // Разговора нет, значит, боту сюда писать нельзя: клиент его ещё не запускал.
+      if (!loaded || !hook || (event.id && seen.includes(event.id)))
+        return { status: "ok", sent: 0, failed: 0, known: !!loaded };
+      if (event.id)
+        conv.vars[SIGNALS] = [...seen, event.id].filter(Boolean).slice(-SIGNALS_MAX).join(" ");
+      conv.vars.event = answerRow(JSON.stringify(event.data ?? {}));
+      await runApart(hook.go, null);
+    } else if (event.kind === "join") {
+      if (!spec.join) return { status: "ok", sent: 0, failed: 0 };
+      conv.vars[JOIN] = { channel: event.channel, title: event.title ?? "" };
+      conv.mode = "bot";
+      setReturns([]);
+      leaveForm();
+      await advance(spec.join.go);
     } else if (event.kind === "seller_reply") conv.mode = "operator";
     else if (event.kind === "release") {
       // Второе нажатие не начинает разговор клиента заново.
@@ -2352,6 +2383,15 @@ export function createEngine(opts: EngineOptions) {
         tell(k.failNote, "trouble");
       }
     }
+    // После сообщений: пока заявка открыта, бот вправе писать и тому, кто его не запускал.
+    for (const j of fx.joins) {
+      try {
+        await outbox.answerJoin(j.channel, j.userId, j.approve);
+      } catch (e) {
+        await opts.onSendError?.(e);
+        tell(j.failNote, "trouble");
+      }
+    }
     const answers: Inbound[] = [];
     for (const [i, call] of fx.calls.entries()) {
       const r = await outbox.callService(call);
@@ -2388,6 +2428,7 @@ export function createEngine(opts: EngineOptions) {
       status: "ok",
       sent,
       failed,
+      ...(event.kind === "signal" ? { known: true } : {}),
       ...(transfer ? { transfer } : {}),
       ...(cancelled === undefined ? {} : { cancelled }),
       ...(changed === undefined ? {} : { changed }),

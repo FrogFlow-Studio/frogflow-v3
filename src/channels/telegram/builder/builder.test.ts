@@ -409,6 +409,132 @@ describe("бот из конструктора: кому отвечаем", () =
   });
 });
 
+describe("бот из конструктора: группа", () => {
+  const GROUP = -100500;
+  const group = { id: GROUP, type: "supergroup" as const };
+  const party = (over: Partial<NonNullable<BotSpec["group"]>> = {}) => ({
+    ...flow({ a: { type: "message" as const, text: ru("Привет"), next: "done" } }),
+    group: {
+      welcome: ru("Рады вам, {user.name}!"),
+      answers: [{ any: ["цена", "сколько стоит"], text: ru("Вход 5000 ₸") }],
+      ...over,
+    },
+  });
+  const guest = { id: 42, first_name: "Дана", language_code: "ru" };
+  const came = {
+    message: { message_id: 7, chat: group, from: guest, new_chat_members: [guest] },
+  } as never;
+  const cameToo = {
+    chat_member: {
+      chat: group,
+      from: guest,
+      old_chat_member: { status: "left", user: guest },
+      new_chat_member: { status: "member", user: guest },
+    },
+  } as never;
+  const wrote = (text: string) =>
+    ({ message: { message_id: 8, chat: group, from: guest, text } }) as never;
+  const human = (who: number) =>
+    ({
+      callback_query: {
+        id: "q",
+        from: { id: who, language_code: "ru" },
+        data: String(
+          (
+            calls.find((c) => c.p.reply_markup)!.p.reply_markup as {
+              inline_keyboard: Array<Array<{ callback_data: string }>>;
+            }
+          ).inline_keyboard[0]![0]!.callback_data,
+        ),
+        message: { message_id: 9, chat: group },
+      },
+    }) as never;
+  const methods = () => calls.map((c) => c.method);
+
+  it("новичка приветствует один раз, хотя Telegram сообщает о нём дважды", async () => {
+    const b = bot(party());
+    await Promise.all([b.send(came), b.send(cameToo)]);
+    expect(textsTo(GROUP)).toEqual(["Рады вам, Дана!"]);
+    expect(methods()).toEqual(["sendMessage"]);
+  });
+
+  it("проверка: новичок молчит, пока сам не нажмёт кнопку, чужое нажатие не в счёт", async () => {
+    const b = bot(party({ check: true }));
+    await b.send(came);
+    expect(methods()).toEqual(["restrictChatMember", "sendMessage"]);
+    expect(calls[0]!.p).toMatchObject({ user_id: 42, permissions: { can_send_messages: false } });
+    const press42 = human(42);
+    await b.send(human(43));
+    expect(methods().slice(2)).toEqual(["answerCallbackQuery"]);
+    expect(calls[2]!.p.show_alert).toBe(true);
+    await b.send(press42);
+    expect(calls[3]!.p).toMatchObject({ user_id: 42, permissions: { can_send_messages: true } });
+    // Старая кнопка второй раз ничего не снимает: админ мог заглушить человека сам.
+    const before = calls.length;
+    await b.send(press42);
+    expect(methods().slice(before)).toEqual(["answerCallbackQuery"]);
+  });
+
+  it("нет прав админа: приветствие без кнопки и одно слово владельцу", async () => {
+    answer = (m) => (m === "restrictChatMember" ? refuse(400, "not enough rights") : null);
+    const b = bot(party({ check: true }));
+    await b.send(came);
+    expect(
+      calls.find((c) => c.p.chat_id === GROUP && c.method === "sendMessage")!.p,
+    ).not.toHaveProperty("reply_markup");
+    expect(textsTo(SELLER)).toHaveLength(1);
+  });
+
+  it("отвечает на слово раз в минуту и молчит на остальное", async () => {
+    const b = bot(party());
+    await b.send(wrote("А сколько стоит вход?"));
+    await b.send(wrote("какая цена"));
+    await b.send(wrote("привет всем"));
+    expect(textsTo(GROUP)).toEqual(["Вход 5000 ₸"]);
+    expect(calls[0]!.p.reply_parameters).toMatchObject({ message_id: 8 });
+  });
+
+  it("настроек группы нет: бот в группе молчит", async () => {
+    const { group: _, ...plain } = party();
+    const b = bot(plain);
+    await b.send(came);
+    await b.send(wrote("цена"));
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("бот из конструктора: заявка в закрытый канал", () => {
+  const ask = {
+    chat_join_request: { chat: { id: -100777, title: "Клуб" }, from, user_chat_id: BUYER },
+  } as never;
+  const club = (): BotSpec => ({
+    ...flow({
+      a: { type: "message", text: ru("Привет"), next: "done" },
+      rules: {
+        type: "message",
+        text: ru("Правила клуба {join.title}"),
+        buttons: [{ text: ru("Согласен"), go: "let" }],
+      },
+      let: { type: "block", block: "access.approve", params: {}, next: "done", onFail: "done" },
+    }),
+    join: { go: "rules" },
+  });
+
+  it("человек видит правила в личке, после согласия бот принимает заявку", async () => {
+    const b = bot(club());
+    await b.send(ask);
+    expect(textsTo(BUYER)).toEqual(["Правила клуба Клуб"]);
+    const kb = (
+      to(BUYER)[0]!.p.reply_markup as { inline_keyboard: Array<Array<{ callback_data: string }>> }
+    ).inline_keyboard;
+    await b.send(press(kb[0]![0]!.callback_data));
+    expect(calls.filter((c) => c.method === "approveChatJoinRequest").map((c) => c.p)).toEqual([
+      { chat_id: "-100777", user_id: BUYER },
+    ]);
+    expect(textsTo(BUYER)).toContain("Готово");
+  });
+});
+
 describe("бот из конструктора: минутный крон", () => {
   it("два запуска одновременно шлют напоминание один раз", async () => {
     const b = bot(

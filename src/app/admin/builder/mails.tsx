@@ -8,6 +8,7 @@ import {
   startBotMailFn,
   testBotMailFn,
 } from "@/app/admin/builder-clients.functions";
+import { postBotMailFn } from "@/app/admin/builder-links.functions";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, Switch, useAction } from "@/app/ui";
 import { allVars } from "@/core/builder/build/vars";
@@ -19,6 +20,7 @@ import {
   type MailIssue,
   type MailStatus,
 } from "@/core/builder/mail";
+import { CHANNEL } from "@/core/builder/channel-post";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import { parseMarkup } from "@/core/builder/spec/markup";
 import { StepSelect } from "./buttons";
@@ -664,9 +666,76 @@ function Editor({
             </button>
           </div>
           {!canSend ? <p className="text-xs text-muted">{s.t("builder.mail.adminOnly")}</p> : null}
+          {canSend ? <ToChannel s={s} live={live} save={save} busy={busy} /> : null}
         </div>
       </div>
     </div>
+  );
+}
+
+type Posted = Awaited<ReturnType<typeof postBotMailFn>>;
+
+/** То же самое записью в канале. Уходит отдельной кнопкой и клиентов бота не касается. */
+function ToChannel({
+  s,
+  live,
+  save,
+  busy,
+}: {
+  s: Screen;
+  live: boolean;
+  save: () => Promise<string>;
+  busy: boolean;
+}) {
+  const [channel, setChannel] = useState("");
+  const [done, setDone] = useState<Posted | null>(null);
+  const name = channel.trim();
+  const post = useAction(async () => {
+    setDone(null);
+    if (!window.confirm(s.t("builder.post.confirm", { channel: name }))) return;
+    setDone(await postBotMailFn({ data: { id: await save(), channel: name } }));
+  });
+  return (
+    <details className="rounded-lg border border-line px-3 py-2 text-sm">
+      <summary className="cursor-pointer">{s.t("builder.post.title")}</summary>
+      <div className="mt-2 space-y-2">
+        <p className="text-xs text-muted">{s.t("builder.post.hint")}</p>
+        <input
+          className="input"
+          autoCapitalize="none"
+          aria-label={s.t("builder.set.channel")}
+          placeholder="@channel"
+          value={channel}
+          onChange={(e) => setChannel(e.target.value)}
+        />
+        {name && !CHANNEL.test(name) ? (
+          <p className="text-xs text-muted">{s.t("builder.post.channelBad")}</p>
+        ) : null}
+        <button
+          type="button"
+          className="btn-secondary text-xs"
+          disabled={busy || post.busy || !live || !CHANNEL.test(name)}
+          onClick={() => void post.run().catch(() => {})}
+        >
+          {s.t("builder.post.go")}
+        </button>
+        {done?.ok ? (
+          <p role="status">
+            {s.t("builder.post.done")}{" "}
+            {done.url ? (
+              <a href={done.url} target="_blank" rel="noreferrer" className="underline">
+                {s.t("builder.post.open")}
+              </a>
+            ) : null}
+          </p>
+        ) : done ? (
+          <p role="alert" className="text-danger">
+            {s.t(`builder.post.no.${done.reason}` as AdminKey)}
+          </p>
+        ) : null}
+        <ErrorBox error={post.error} />
+      </div>
+    </details>
   );
 }
 

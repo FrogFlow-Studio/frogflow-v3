@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { env } from "@/config/env";
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "@/core/secrets/vault";
 import { patchTenantSettings } from "@/core/tenant/resolve.server";
@@ -25,5 +25,16 @@ export async function renewLinkKey(ctx: TenantContext): Promise<string> {
 
 export function linkKeyFits(ctx: TenantContext, given: string | null): boolean {
   const key = linkKey(ctx);
+  return key !== null && !!given && timingSafeSecretEqual(key, given);
+}
+
+/** Ключ ленты записей: выводится из ключа связи и меняется вместе с ним, но событий не пускает. */
+export function calendarKey(ctx: TenantContext): string | null {
+  const key = linkKey(ctx);
+  return key && createHmac("sha256", key).update("calendar").digest("hex").slice(0, 40);
+}
+
+export function calendarKeyFits(ctx: TenantContext, given: string | null): boolean {
+  const key = calendarKey(ctx);
   return key !== null && !!given && timingSafeSecretEqual(key, given);
 }

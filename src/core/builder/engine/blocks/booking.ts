@@ -1,6 +1,7 @@
 import type { Block, BlockContext, Conversation, Effects, Inbound, Row } from "../types";
 import { breaksOf, daysOffOf, hm } from "@/core/builder/spec/calendar";
 import type { DayRange } from "@/core/builder/spec/calendar";
+import { addToCalendarUrl } from "@/core/builder/ics";
 import { jobsAbout, moveJobs, snapshot } from "../snapshot";
 import { render } from "../template";
 
@@ -22,6 +23,7 @@ import { render } from "../template";
  *   saveAs       переменная для результата, по умолчанию "booking"
  *   calendar     true — день и время выбираются в календаре внутри чата (приложение), а не
  *                кнопками. Без адреса приложения (проба без сети) остаются кнопки.
+ *   toCalendar   true — после записи кнопка, которая добавит её в Google Календарь клиента
  *   breaks       перерывы: "13:00-14:00, 16:00-16:15"
  *   daysOff      выходные и отпуск: "31.12.2026, 01.01.2027 - 08.01.2027"
  *   daysOffField столбец с выходными у выбранной строки из resource: у каждого мастера свои
@@ -47,12 +49,20 @@ interface Params {
   offsetMinutes: number;
   saveAs: string;
   calendar: boolean;
+  toCalendar: boolean;
   breaks: Array<[number, number]>;
   off: DayRange[];
   waitlist: boolean;
 }
 
 const TEXT = {
+  toCalendar: {
+    ru: "Добавить в календарь",
+    kk: "Күнтізбеге қосу",
+    uz: "Kalendarga qo'shish",
+    en: "Add to calendar",
+    ky: "Календарга кошуу",
+  },
   chooseDay: {
     ru: "Выберите день",
     kk: "Күнді таңдаңыз",
@@ -151,6 +161,7 @@ function readParams(ctx: SlotContext): Params {
     offsetMinutes: offset(p.utcOffset),
     saveAs: typeof p.saveAs === "string" ? p.saveAs : "booking",
     calendar: p.calendar === true && Boolean(ctx.appBase),
+    toCalendar: p.toCalendar === true,
     breaks: breaksOf(p.breaks),
     off: [...daysOffOf(p.daysOff), ...ownDaysOff(ctx)],
     waitlist: p.waitlist === true,
@@ -415,6 +426,8 @@ async function book(
     },
   });
   leaveWaitlist(ctx, res);
+  const what = [`${fmtDate(date)}, ${fmtTime(start)}`, serviceName].filter(Boolean).join(", ");
+  if (p.toCalendar) offerCalendar(ctx, what, serviceName, startsAt, d);
   remember(ctx.conv, [
     ...myBookings(ctx.conv, ctx.now),
     {
@@ -427,10 +440,25 @@ async function book(
       d,
       saveAs: p.saveAs,
       service: serviceName,
-      what: [`${fmtDate(date)}, ${fmtTime(start)}`, serviceName].filter(Boolean).join(", "),
+      what,
+      ...(p.toCalendar ? { cal: true as const } : {}),
     },
   ]);
   return "next";
+}
+
+/** Кнопка с готовой записью для календаря клиента. */
+function offerCalendar(ctx: BlockContext, what: string, title: unknown, at: string, min: number) {
+  ctx.effects.messages.push({
+    chatId: ctx.conv.chatId,
+    text: `🗓 ${what}`,
+    buttons: [
+      {
+        text: ctx.t(TEXT.toCalendar),
+        url: addToCalendarUrl({ at, minutes: min, title: String(title || what) }),
+      },
+    ],
+  });
 }
 
 /** Все времена сетки в часы работы и не в прошлом, без учёта занятости. */
@@ -517,6 +545,8 @@ interface Mine {
   d?: number;
   saveAs?: string;
   service?: string;
+  /** Клиенту предлагали добавить её в календарь: после переноса предложим снова. */
+  cal?: true;
 }
 
 function myBookings(conv: Conversation, now: Date): Mine[] {
@@ -753,6 +783,10 @@ export const bookingMine: Block = {
         return (await showMoveDays(ctx, moving, `${ctx.t(TEXT.taken)}\n`)) ? "wait" : "next";
       delete ctx.conv.vars[MOVE];
       say(`${ctx.t(MINE.moved)}: ${what}.`);
+      if (moving.cal) {
+        const at = myBookings(ctx.conv, ctx.now).find((b) => b.id === moving.id)!.at;
+        offerCalendar(ctx, what, moving.service, at, moving.d!);
+      }
       ctx.effects.ownerNotes.push({ text: ctx.owner.bookingMoved(moving.what, what, whoIs(ctx)) });
       return "next";
     }

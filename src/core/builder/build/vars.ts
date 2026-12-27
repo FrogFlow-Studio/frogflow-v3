@@ -68,6 +68,7 @@ export const SYS_VARS = [
   "gift.until",
   "payment.amount",
   "buyer.n",
+  "join.title",
 ] as const;
 export type SysVar = (typeof SYS_VARS)[number];
 
@@ -235,6 +236,19 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
   return step.block === "pay.terms" ? all.filter((v) => counted(step.params ?? {}, v.key!)) : all;
 }
 
+/** Что пришло вместе с событием чужого сервиса, которое начало этот разговор. */
+export const eventVars = (spec: BotSpec, id: string): VarInfo[] =>
+  (spec.events ?? [])
+    .filter((e) => e.go === id)
+    .flatMap((e) => e.fields ?? [])
+    .map((field) => ({
+      ref: `event.${field}`,
+      kind: "text" as const,
+      from: null,
+      label: Object.fromEntries(spec.bot.languages.map((l) => [l, field])),
+      key: null,
+    }));
+
 const counterVars = (spec: BotSpec): VarInfo[] =>
   Object.entries(spec.counters ?? {}).map(([key, name]) => ({
     ref: `calc.${key}`,
@@ -247,9 +261,10 @@ const counterVars = (spec: BotSpec): VarInfo[] =>
 /** Всё, что бот может знать о клиенте, в порядке разговора. */
 export function allVars(spec: BotSpec): VarInfo[] {
   const seen = new Set<string>();
-  return [...stepOrder(spec).flatMap(({ id }) => stepVars(spec, id)), ...counterVars(spec)].filter(
-    ({ ref }) => !seen.has(ref) && seen.add(ref),
-  );
+  return [
+    ...stepOrder(spec).flatMap(({ id }) => [...eventVars(spec, id), ...stepVars(spec, id)]),
+    ...counterVars(spec),
+  ].filter(({ ref }) => !seen.has(ref) && seen.add(ref));
 }
 
 /** Всё, что можно вставить в текст этого шага, в порядке разговора. */
@@ -267,8 +282,26 @@ export function varsBefore(spec: BotSpec, id: string): VarInfo[] {
     ...counterVars(spec),
     // Текст карточки видит столбцы своей строки.
     ...(spec.steps[id]?.type === "cards" && !spec.steps[id].items ? stepVars(spec, id) : []),
+    // Заявку бот помнит, пока не ответил на неё: дальше первого шага названия канала уже нет.
+    ...(spec.join?.go === id
+      ? [
+          {
+            ref: "join.title",
+            kind: "text" as const,
+            from: null,
+            label: null,
+            key: "join.title" as const,
+          },
+        ]
+      : []),
   ];
   const seen = new Set(out.map((v) => v.ref));
+  for (const at of [id, ...before])
+    for (const v of eventVars(spec, at))
+      if (!seen.has(v.ref)) {
+        seen.add(v.ref);
+        out.push(v);
+      }
   // Порядок описания случаен: идём от начала вглубь.
   const order: string[] = [];
   const queue = [spec.start, ...before];

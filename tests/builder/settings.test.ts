@@ -74,6 +74,7 @@ function other(s: Setting): SettingValue {
       if (s.key === "breaks") return "13:00-14:00";
       if (s.key === "daysOff") return "31.12.2026";
       if (s.key === "tips") return "5, 15";
+      if (s.key === "link") return "https://t.me/+AbCd";
       return s.mode === "tel" ? "+7 701 111 22 33" : "Айгуль";
   }
 }
@@ -124,8 +125,8 @@ describe("настройки шага руками", () => {
     expect(waits.steps[params(waits).onFail!]?.type).toBe("handoff");
     const got = setSetting(waits, r.id, "returns", "Order ID, price")!;
     expect(params(got).params.returns).toEqual(["order_id", "price"]);
-    const next = (got.steps[r.id] as { next: string }).next;
-    expect(varsBefore(got, next).map((v) => v.ref)).toContain("reply_1.order_id");
+    const said = add(got, "message", r.id, "next");
+    expect(varsBefore(said.spec, said.id).map((v) => v.ref)).toContain("reply_1.order_id");
     expect(params(setSetting(got, r.id, "wait", false)!).params).not.toHaveProperty("returns");
   });
 

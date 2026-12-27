@@ -57,6 +57,8 @@ export const BLOCK_PARAMS = {
       .optional(),
     saveAs: Id.optional(),
     calendar: z.boolean().optional(),
+    /** После записи кнопка «Добавить в календарь». */
+    toCalendar: z.boolean().optional(),
     button: LocalText.optional(),
   }),
   "booking.mine": z.strictObject({}),
@@ -201,6 +203,22 @@ export const BLOCK_PARAMS = {
     returns: z.array(Id).max(10).optional(),
     saveAs: Id.optional(),
   }),
+  "channel.member": z
+    .strictObject({
+      channel: Channel,
+      /** Ссылка для кнопки: у @канала она известна сама, у закрытого её даёт владелец. */
+      link: z
+        .string()
+        .max(200)
+        .regex(/^https:\/\/t\.me\//, "ссылка вида https://t.me/…")
+        .optional(),
+      text: LocalText.optional(),
+    })
+    .refine((p) => !p.channel.startsWith("-") || p.link, {
+      path: ["link"],
+      message: "Закрытому каналу нужна ссылка: по номеру клиент его не откроет",
+    }),
+  "access.approve": z.strictObject({ decline: z.boolean().optional() }),
   "ticket.issue": z.strictObject({
     table: Id.optional(),
     event: z.string().max(200).optional(),

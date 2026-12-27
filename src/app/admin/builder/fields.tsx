@@ -235,7 +235,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7];
 /** Как назвать «столбца нет» у каждой настройки. */
 const NONE = new Set(["by", "stock", "daysOffField"]);
 /** Подсказка, как это писать. */
-const HINTED = new Set(["like", "breaks", "daysOff", "tips", "returns"]);
+const HINTED = new Set(["like", "breaks", "daysOff", "tips", "returns", "link"]);
 
 function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Setting }) {
   const label = set.label

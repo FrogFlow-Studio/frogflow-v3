@@ -20,8 +20,10 @@ export function allowedUpdatesFor(tenant: Tenant): string[] {
   return [
     ...ALLOWED_UPDATES,
     ...(tenant.modules.courses ? ["chat_member"] : []),
-    // Голоса в опросах бота из конструктора.
-    ...(tenant.settings.builder || tenant.settings.builder_test ? ["poll_answer"] : []),
+    // Бот из конструктора: голоса в опросах, заявки в закрытый канал, новички в группе.
+    ...(tenant.settings.builder || tenant.settings.builder_test
+      ? ["poll_answer", "chat_join_request", ...(tenant.modules.courses ? [] : ["chat_member"])]
+      : []),
   ];
 }
 

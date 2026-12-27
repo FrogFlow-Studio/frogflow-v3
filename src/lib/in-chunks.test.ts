@@ -55,6 +55,7 @@ const ALLOWED: Record<string, string[]> = {
     `${FIXED} (таблицы денег: счета и оплаты)`,
     "магазины конструктора: scope приходит кусками от крона retention",
   ],
+  "src/core/builder/calendar.server.ts": [`${FIXED} (таблицы записей одного бота)`],
   "src/app/admin/builder-money.server.ts": [
     `${FIXED} (таблицы денег одного бота)`,
     `${FIXED} (таблицы денег одного бота)`,

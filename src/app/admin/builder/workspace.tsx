@@ -12,6 +12,7 @@ import { DataTab } from "./data";
 import { BotTables } from "./rows";
 import { LaunchTab } from "./launch";
 import { LogicPanel } from "./logic";
+import { TriggerFolds } from "./triggers";
 import { Phone } from "./phone";
 import { MailTab } from "./mails";
 import { SchemeMap } from "./map";
@@ -346,6 +347,13 @@ export function Workspace({
           />
           <LogicPanel
             key={`logic${d.epoch}`}
+            s={s}
+            spec={local}
+            onChange={change}
+            onSelect={select}
+          />
+          <TriggerFolds
+            key={`triggers${d.epoch}`}
             s={s}
             spec={local}
             onChange={change}

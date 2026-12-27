@@ -11,6 +11,9 @@ const PARTS: Record<string, AdminKey> = {
   words: "builder.words",
   fallback: "builder.fallback",
   links: "builder.startLinks",
+  events: "builder.events",
+  join: "builder.join",
+  group: "builder.group",
 };
 
 /** Полоса над схемой: отменить, вернуть и что сейчас с сохранением. */

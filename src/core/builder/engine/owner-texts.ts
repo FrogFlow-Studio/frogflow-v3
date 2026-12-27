@@ -21,6 +21,9 @@ export interface OwnerTexts {
   serviceUnknown(host: string, who: string): string;
   removeFailed(channel: string, who: string): string;
   accessEnded(channel: string, who: string): string;
+  joinFailed(channel: string, who: string, approve: boolean): string;
+  memberUnknown(channel: string): string;
+  groupCheckOff: string;
   transferReported(sum: string, who: string, title: string, id: string): string;
   moneyCame: string;
   moneyMissing: string;
@@ -106,6 +109,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Не удалось выдать ссылку в ${ch} клиенту ${who} за оплату №${id}. Бот админ канала?`,
     removeFailed: (ch, who) =>
       `Срок доступа клиента ${who} в ${ch} закончился, но убрать его не удалось. Бот админ канала?`,
+    joinFailed: (ch, who, yes) =>
+      `Не удалось ${yes ? "принять" : "отклонить"} заявку клиента ${who} в ${ch}. Бот админ канала с правом приглашать?`,
+    groupCheckOff:
+      "Не могу проверять новичков в группе: нет права ограничивать участников. Сделайте бота админом группы.",
+    memberUnknown: (ch) =>
+      `Не вижу, кто подписан на ${ch}: клиенты уходят в запасной шаг. Сделайте бота админом канала.`,
     accessEnded: (ch, who) => `Доступ клиента ${who} в ${ch} закончился`,
     transferReported: (sum, who, title, id) =>
       `Клиент ${who} сообщает о переводе ${sum}: ${title}, счёт №${id}.\nПроверьте поступление в приложении банка и ответьте кнопкой.`,
@@ -171,6 +180,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} төлем үшін ${who} клиентіне ${ch} сілтемесін беру мүмкін болмады. Бот арна әкімшісі ме?`,
     removeFailed: (ch, who) =>
       `${who} клиентінің ${ch} қолжетімділігі аяқталды, бірақ оны шығару мүмкін болмады. Бот арна әкімшісі ме?`,
+    joinFailed: (ch, who, yes) =>
+      `${who} клиентінің ${ch} арнасына өтінімін ${yes ? "қабылдау" : "қабылдамау"} мүмкін болмады. Бот шақыру құқығы бар арна әкімшісі ме?`,
+    groupCheckOff:
+      "Топтағы жаңа адамдарды тексере алмаймын: қатысушыларды шектеу құқығы жоқ. Ботты топ әкімшісі етіңіз.",
+    memberUnknown: (ch) =>
+      `${ch} арнасына кім жазылғанын көре алмаймын: клиенттер қосалқы қадамға кетіп жатыр. Ботты арна әкімшісі етіңіз.`,
     accessEnded: (ch, who) => `${who} клиентінің ${ch} қолжетімділігі аяқталды`,
     transferReported: (sum, who, title, id) =>
       `${who} клиенті ${sum} аударғанын хабарлады: ${title}, шот №${id}.\nБанк қосымшасынан тексеріп, батырмамен жауап беріңіз.`,
@@ -233,6 +248,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} to'lov uchun mijoz ${who}ga ${ch} havolasini berib bo'lmadi. Bot kanal administratorimi?`,
     removeFailed: (ch, who) =>
       `Mijoz ${who}ning ${ch} ga kirish muddati tugadi, lekin uni chiqarib bo'lmadi. Bot kanal administratorimi?`,
+    joinFailed: (ch, who, yes) =>
+      `Mijoz ${who}ning ${ch} ga arizasini ${yes ? "qabul qilib" : "rad etib"} bo'lmadi. Bot taklif qilish huquqiga ega kanal administratorimi?`,
+    groupCheckOff:
+      "Guruhdagi yangi a'zolarni tekshira olmayapman: a'zolarni cheklash huquqi yo'q. Botni guruh administratori qiling.",
+    memberUnknown: (ch) =>
+      `${ch} ga kim obuna bo'lganini ko'ra olmayapman: mijozlar zaxira qadamga o'tyapti. Botni kanal administratori qiling.`,
     accessEnded: (ch, who) => `Mijoz ${who}ning ${ch} ga kirish muddati tugadi`,
     transferReported: (sum, who, title, id) =>
       `Mijoz ${who} ${sum} o'tkazganini aytdi: ${title}, hisob №${id}.\nBank ilovasida tekshirib, tugma bilan javob bering.`,
@@ -301,6 +322,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Could not give customer ${who} a link to ${ch} for payment No. ${id}. Is the bot a channel admin?`,
     removeFailed: (ch, who) =>
       `Access of customer ${who} to ${ch} has ended, but the customer could not be removed. Is the bot a channel admin?`,
+    joinFailed: (ch, who, yes) =>
+      `Could not ${yes ? "accept" : "decline"} the request of customer ${who} to join ${ch}. Is the bot a channel admin allowed to invite?`,
+    groupCheckOff:
+      "I can't check new group members: I have no right to restrict members. Make the bot a group admin.",
+    memberUnknown: (ch) =>
+      `I can't see who is subscribed to ${ch}, so customers go to the fallback step. Make the bot a channel admin.`,
     accessEnded: (ch, who) => `Access of customer ${who} to ${ch} has ended`,
     transferReported: (sum, who, title, id) =>
       `Customer ${who} reports a transfer of ${sum}: ${title}, invoice No. ${id}.\nCheck it in your bank app and answer with a button.`,
@@ -368,6 +395,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `№${id} төлөм үчүн ${who} кардарына ${ch} шилтемесин берүү мүмкүн болгон жок. Бот каналдын админиби?`,
     removeFailed: (ch, who) =>
       `${who} кардарынын ${ch} мөөнөтү бүттү, бирок аны чыгаруу мүмкүн болгон жок. Бот каналдын админиби?`,
+    joinFailed: (ch, who, yes) =>
+      `${who} кардарынын ${ch} каналына өтүнмөсүн ${yes ? "кабыл алуу" : "четке кагуу"} мүмкүн болгон жок. Бот чакыруу укугу бар каналдын админиби?`,
+    groupCheckOff:
+      "Топтогу жаңы адамдарды текшере албайм: катышуучуларды чектөө укугу жок. Ботту топтун админи кылыңыз.",
+    memberUnknown: (ch) =>
+      `${ch} каналына ким жазылганын көрө албайм: кардарлар кошумча кадамга кетип жатат. Ботту каналдын админи кылыңыз.`,
     accessEnded: (ch, who) => `${who} кардарынын ${ch} мөөнөтү бүттү`,
     transferReported: (sum, who, title, id) =>
       `${who} кардары ${sum} которгонун билдирди: ${title}, эсеп №${id}.\nБанк колдонмосунан текшерип, баскыч менен жооп бериңиз.`,

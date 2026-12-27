@@ -1,3 +1,4 @@
+import { entryLinks, entrySteps } from "./entries";
 import { runFormula } from "./formula";
 import {
   BotSpec,
@@ -44,6 +45,7 @@ export type IssueCode =
   | "bad_formula"
   | "bad_column"
   | "link_reserved"
+  | "event_twice"
   | "endless_loop";
 
 export interface Issue {
@@ -210,6 +212,8 @@ export const BUILTIN_VARS: ReadonlySet<string> = new Set([
   "tags",
   "calc",
   "buyer",
+  "event",
+  "join",
 ]);
 
 /** Код ссылки «позвать друга»: r_<номер гостя>. */
@@ -244,11 +248,8 @@ export function validateSpec(input: unknown): ValidationResult {
       "Язык по умолчанию не входит в языки бота",
     );
 
-  if (!stepIds.has(spec.start)) add("unknown_step", "start", `Нет шага «${spec.start}»`);
-  for (const [cmd, target] of Object.entries(spec.commands ?? {}))
-    if (!stepIds.has(target)) add("unknown_step", `commands.${cmd}`, `Нет шага «${target}»`);
-  if (spec.payments && !stepIds.has(spec.payments.onPaid))
-    add("unknown_step", "payments.onPaid", `Нет шага «${spec.payments.onPaid}»`);
+  for (const { path, go } of entryLinks(spec))
+    if (!stepIds.has(go)) add("unknown_step", path, `Нет шага «${go}»`);
 
   // Переменные, которые где-либо задаются; используются для мягкой проверки шаблонов.
   const knownVars = new Set<string>(BUILTIN_VARS);
@@ -270,16 +271,32 @@ export function validateSpec(input: unknown): ValidationResult {
     if (c.var === "calc") counter(c.field ?? "", path);
   };
 
-  for (const [i, w] of (spec.words ?? []).entries())
-    if (!stepIds.has(w.go)) add("unknown_step", `words.${i}`, `Нет шага «${w.go}»`);
-  if (spec.fallback && !stepIds.has(spec.fallback))
-    add("unknown_step", "fallback", `Нет шага «${spec.fallback}»`);
   for (const [code, link] of Object.entries(spec.links ?? {})) {
-    if (!stepIds.has(link.go)) add("unknown_step", `links.${code}`, `Нет шага «${link.go}»`);
     if (link.tag) tag(link.tag, `links.${code}`);
     if (FRIEND_LINK.test(code))
       add("link_reserved", `links.${code}`, "Такие ссылки бот сам даёт гостям, чтобы звать друзей");
   }
+
+  const codes = (spec.events ?? []).map((e) => e.code);
+  codes.forEach((code, i) => {
+    if (codes.indexOf(code) < i) add("event_twice", `events.${i}`, `Событие «${code}» уже есть`);
+  });
+  const { welcome, answers: groupAnswers } = spec.group ?? {};
+  const inGroup: Array<[string, LocalText]> = [
+    ...(welcome ? [["welcome", welcome] as [string, LocalText]] : []),
+    ...(groupAnswers ?? []).map((a, i): [string, LocalText] => [`answers.${i}.text`, a.text]),
+  ];
+  for (const [path, text] of inGroup)
+    for (const lang of spec.bot.languages) {
+      const value = text[lang];
+      if (value === undefined)
+        add("missing_translation", `group.${path}`, `Нет текста на языке ${lang}`);
+      else if (!value.trim()) add("empty_text", `group.${path}.${lang}`, "Пустой текст");
+      else
+        for (const m of value.matchAll(VAR_RE))
+          if (m[1] !== "user")
+            add("unknown_variable", `group.${path}.${lang}`, `В группе нет переменной {${m[1]}}`);
+    }
 
   for (const [id, step] of Object.entries(spec.steps)) {
     const at = `steps.${id}`;
@@ -425,9 +442,6 @@ export function validateSpec(input: unknown): ValidationResult {
 
   if (spec.menu) {
     const { text, hint, buttons } = spec.menu;
-    buttons.forEach((b, i) => {
-      if (!stepIds.has(b.go)) add("unknown_step", `menu.buttons.${i}`, `Нет шага «${b.go}»`);
-    });
     const parts: Array<[string, LocalText]> = [
       ["text", text],
       ...(hint ? [["hint", hint] as [string, LocalText]] : []),
@@ -482,17 +496,9 @@ export function validateSpec(input: unknown): ValidationResult {
     }
   }
 
-  // Достижимость: от start, от команд и от шага после оплаты.
+  // Достижимость: от каждого входа в разговор.
   const reachable = new Set<string>();
-  const queue = [
-    spec.start,
-    ...Object.values(spec.commands ?? {}),
-    ...(spec.menu?.buttons ?? []).map((b) => b.go),
-    ...(spec.payments ? [spec.payments.onPaid] : []),
-    ...(spec.words ?? []).map((w) => w.go),
-    ...(spec.fallback ? [spec.fallback] : []),
-    ...Object.values(spec.links ?? {}).map((l) => l.go),
-  ].filter((s) => stepIds.has(s));
+  const queue = entrySteps(spec).filter((s) => stepIds.has(s));
   while (queue.length) {
     const id = queue.pop()!;
     if (reachable.has(id)) continue;

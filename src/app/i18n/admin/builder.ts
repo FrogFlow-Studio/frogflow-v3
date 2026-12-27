@@ -1249,6 +1249,91 @@ export const ru = {
   "builder.sheet.copied": "Код скопирован",
   "builder.sheet.note":
     "Столбцы появятся сами. Адрес никому не показывайте: кто его знает, может добавлять строки.",
+  "builder.kind.subscribed": "Проверить подписку",
+  "builder.about.subscribed": "Пускает дальше только подписчиков канала",
+  "builder.kind.approve": "Принять заявку в канал",
+  "builder.about.approve": "Впускает в закрытый канал того, кто подал заявку",
+  "builder.set.link": "Ссылка на канал, нужна закрытому",
+  "builder.set.decline": "Отклонить заявку, а не принять",
+  "builder.set.toCalendar": "Дать клиенту кнопку «Добавить в календарь»",
+  "builder.var.join.title": "Название канала",
+  "builder.compare.part.events": "события сервиса",
+  "builder.compare.part.join": "заявки в канал",
+  "builder.compare.part.group": "бот в группе",
+  "builder.issue.event_twice": "такое событие уже есть",
+  "builder.events": "События с сайта и из CRM",
+  "builder.eventsHint":
+    "Сайт, CRM или таблица сообщает боту, что случилось, и он пишет клиенту. Адрес и ключ выдаются на вкладке «Запуск».",
+  "builder.eventCode": "Код события",
+  "builder.eventFields": "Что пришлёт сервис",
+  "builder.eventFieldsBad": "До 10 полей через запятую, латиницей: track, sum",
+  "builder.eventNew": "Например, order_sent",
+  "builder.eventAdd": "Добавить событие",
+  "builder.eventBad": "Код латиницей, цифрами, «-» или «_», до 40 знаков, и он не повторяется",
+  "builder.join": "Заявки в закрытый канал",
+  "builder.joinHint":
+    "Человек подаёт заявку в ваш канал или группу, бот пишет ему и сам впускает. Сделайте бота администратором с правом приглашать, а в ссылке включите «Заявки на вступление».",
+  "builder.joinOn": "Отвечать на заявки",
+  "builder.group": "Бот в группе",
+  "builder.groupHint":
+    "Добавьте бота в группу и сделайте администратором: иначе Telegram не покажет ему новичков и сообщения.",
+  "builder.groupWelcome": "Здороваться с новичками",
+  "builder.groupWelcomeText": "Приветствие в группе",
+  "builder.groupCheck": "Проверять, что новичок не робот",
+  "builder.groupCheckHint":
+    "Он не сможет писать, пока не нажмёт кнопку. Боту нужно право блокировать участников.",
+  "builder.groupAnswers": "Ответы на слова в группе",
+  "builder.groupAnswer": "Ответ {n} в группе",
+  "builder.groupWords": "Слова через запятую: цена, прайс",
+  "builder.groupReply": "Что ответить",
+  "builder.groupAnswerAdd": "Добавить ответ",
+  "builder.groupLangHint": "Текст встанет во все языки бота. Перевод поправьте на вкладках языков.",
+  "builder.links.title": "Связь с сайтом, CRM и календарём",
+  "builder.links.site": "Кнопка для вашего сайта",
+  "builder.links.siteHint":
+    "Вставьте код в страницу. Кто пришёл по кнопке, в отчёте отмечен источником site.",
+  "builder.links.siteButton": "Написать в Telegram",
+  "builder.links.key": "Ключ связи",
+  "builder.links.keyHint":
+    "С ним ваш сайт присылает боту события. Им же подписаны запросы шага «Отправить в сервис».",
+  "builder.links.once": "Скопируйте сейчас: второй раз ключ не показываем.",
+  "builder.links.hasKey": "Ключ создан.",
+  "builder.links.create": "Создать ключ",
+  "builder.links.renew": "Заменить ключ",
+  "builder.links.renewConfirm":
+    "Прежний ключ сразу перестанет работать, а ссылка на календарь сменится. Заменить?",
+  "builder.links.in": "Прислать событие боту",
+  "builder.links.inHint":
+    "Пример для программиста. chat_id это номер клиента в Telegram, он приходит из шага «Отправить в сервис». Повтор с тем же id бот пропустит.",
+  "builder.links.noEvents":
+    "В запущенном боте событий пока нет. Добавьте их на вкладке со схемой и запустите бота.",
+  "builder.links.calendar": "Записи в вашем календаре",
+  "builder.links.calendarHint":
+    "В Google Календаре: «Другие календари», «Добавить по URL». Google обновляет такие календари сам, обычно раз в несколько часов. Кто знает адрес, видит записи.",
+  "builder.links.copy": "Скопировать",
+  "builder.links.copied": "Скопировано",
+  "builder.post.title": "Опубликовать в канале",
+  "builder.post.hint":
+    "Запись уйдёт на основном языке бота. Кнопки ведут в бота. Бот должен быть администратором канала с правом публиковать.",
+  "builder.post.channelBad": "Имя вида @kanal или номер вида -1001234567890",
+  "builder.post.confirm": "Опубликовать запись в {channel}? Её увидят все подписчики.",
+  "builder.post.go": "Опубликовать",
+  "builder.post.done": "Опубликовано.",
+  "builder.post.open": "Открыть запись",
+  "builder.post.no.text": "Нет текста на основном языке бота, или у кнопки нет подписи.",
+  "builder.post.no.long":
+    "Текст длиннее, чем принимает Telegram: с файлом до 1024 знаков, без файла до 4096.",
+  "builder.post.no.vars": "Уберите имя клиента и другие подстановки: канал читают все сразу.",
+  "builder.post.no.link":
+    "Кнопка ведёт в шаг без своей ссылки. Добавьте на него ссылку для старта на вкладке со схемой и запустите бота.",
+  "builder.post.no.bot": "Имя бота неизвестно: подключите Telegram в настройках.",
+  "builder.post.no.again":
+    "Эта запись в канале уже есть. Измените текст, чтобы опубликовать новую.",
+  "builder.post.no.rights":
+    "Telegram не принял запись. Проверьте имя канала и что бот в нём администратор с правом публиковать.",
+  "builder.post.no.unknown":
+    "Telegram не ответил. Запись могла выйти: проверьте канал, сама она второй раз не уйдёт.",
+  "builder.linkHint": "Ссылка вида https://t.me/+AbCd или https://t.me/kanal",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2498,6 +2583,91 @@ export const kk: SectionDict<typeof ru> = {
   "builder.sheet.copied": "Код көшірілді",
   "builder.sheet.note":
     "Бағандар өздері пайда болады. Мекенжайды ешкімге көрсетпеңіз: оны білген адам жол қоса алады.",
+  "builder.kind.subscribed": "Жазылуды тексеру",
+  "builder.about.subscribed": "Тек арна жазылушыларын әрі қарай өткізеді",
+  "builder.kind.approve": "Арнаға өтінімді қабылдау",
+  "builder.about.approve": "Өтінім берген адамды жабық арнаға кіргізеді",
+  "builder.set.link": "Арна сілтемесі, жабық арнаға қажет",
+  "builder.set.decline": "Өтінімді қабылдамай, қайтару",
+  "builder.set.toCalendar": "Клиентке «Күнтізбеге қосу» түймесін беру",
+  "builder.var.join.title": "Арна атауы",
+  "builder.compare.part.events": "сервис оқиғалары",
+  "builder.compare.part.join": "арнаға өтінімдер",
+  "builder.compare.part.group": "топтағы бот",
+  "builder.issue.event_twice": "мұндай оқиға бұрыннан бар",
+  "builder.events": "Сайттан және CRM-нен келетін оқиғалар",
+  "builder.eventsHint":
+    "Сайт, CRM немесе кесте ботқа не болғанын хабарлайды, ол клиентке жазады. Мекенжай мен кілт «Іске қосу» қойындысында беріледі.",
+  "builder.eventCode": "Оқиға коды",
+  "builder.eventFields": "Сервис не жібереді",
+  "builder.eventFieldsBad": "Үтірмен 10 өріске дейін, латынша: track, sum",
+  "builder.eventNew": "Мысалы, order_sent",
+  "builder.eventAdd": "Оқиға қосу",
+  "builder.eventBad": "Код латын әріптері, сандар, «-» немесе «_», 40 таңбаға дейін, қайталанбайды",
+  "builder.join": "Жабық арнаға өтінімдер",
+  "builder.joinHint":
+    "Адам арнаңызға немесе тобыңызға өтінім береді, бот оған жазып, өзі кіргізеді. Ботты шақыру құқығы бар әкімші етіңіз, сілтемеде «Кіруге өтінім» қосыңыз.",
+  "builder.joinOn": "Өтінімдерге жауап беру",
+  "builder.group": "Топтағы бот",
+  "builder.groupHint":
+    "Ботты топқа қосып, әкімші етіңіз: әйтпесе Telegram оған жаңа мүшелер мен хабарламаларды көрсетпейді.",
+  "builder.groupWelcome": "Жаңа мүшелермен амандасу",
+  "builder.groupWelcomeText": "Топтағы сәлемдесу",
+  "builder.groupCheck": "Жаңа мүшенің робот емесін тексеру",
+  "builder.groupCheckHint": "Түймені баспайынша жаза алмайды. Ботқа мүшелерді шектеу құқығы керек.",
+  "builder.groupAnswers": "Топтағы сөздерге жауаптар",
+  "builder.groupAnswer": "Топтағы {n}-жауап",
+  "builder.groupWords": "Сөздер үтірмен: баға, прайс",
+  "builder.groupReply": "Не деп жауап беру",
+  "builder.groupAnswerAdd": "Жауап қосу",
+  "builder.groupLangHint":
+    "Мәтін боттың барлық тіліне қойылады. Аудармасын тіл қойындыларында түзетіңіз.",
+  "builder.links.title": "Сайтпен, CRM-мен және күнтізбемен байланыс",
+  "builder.links.site": "Сайтыңызға арналған түйме",
+  "builder.links.siteHint":
+    "Кодты бетке қойыңыз. Түймемен келгендер есепте site көзімен белгіленеді.",
+  "builder.links.siteButton": "Telegram-ға жазу",
+  "builder.links.key": "Байланыс кілті",
+  "builder.links.keyHint":
+    "Онымен сайтыңыз ботқа оқиға жібереді. «Сервиске жіберу» қадамының сұраулары да осы кілтпен қойылады.",
+  "builder.links.once": "Қазір көшіріп алыңыз: кілт екінші рет көрсетілмейді.",
+  "builder.links.hasKey": "Кілт жасалған.",
+  "builder.links.create": "Кілт жасау",
+  "builder.links.renew": "Кілтті ауыстыру",
+  "builder.links.renewConfirm":
+    "Бұрынғы кілт бірден жұмысын тоқтатады, күнтізбе сілтемесі де өзгереді. Ауыстыру керек пе?",
+  "builder.links.in": "Ботқа оқиға жіберу",
+  "builder.links.inHint":
+    "Бағдарламашыға арналған мысал. chat_id клиенттің Telegram-дағы нөмірі, ол «Сервиске жіберу» қадамынан келеді. Дәл сол id қайталанса, бот өткізіп жібереді.",
+  "builder.links.noEvents":
+    "Іске қосылған ботта әзірге оқиға жоқ. Оларды сызба қойындысында қосып, ботты іске қосыңыз.",
+  "builder.links.calendar": "Күнтізбеңіздегі жазылымдар",
+  "builder.links.calendarHint":
+    "Google Күнтізбеде: «Басқа күнтізбелер», «URL арқылы қосу». Google мұндай күнтізбелерді өзі, әдетте бірнеше сағат сайын жаңартады. Мекенжайды білетін адам жазылымдарды көреді.",
+  "builder.links.copy": "Көшіру",
+  "builder.links.copied": "Көшірілді",
+  "builder.post.title": "Арнада жариялау",
+  "builder.post.hint":
+    "Жазба боттың негізгі тілінде шығады. Түймелер ботқа апарады. Бот жариялау құқығы бар арна әкімшісі болуы керек.",
+  "builder.post.channelBad": "@kanal түріндегі атау немесе -1001234567890 түріндегі нөмір",
+  "builder.post.confirm": "{channel} арнасында жариялау керек пе? Оны барлық жазылушы көреді.",
+  "builder.post.go": "Жариялау",
+  "builder.post.done": "Жарияланды.",
+  "builder.post.open": "Жазбаны ашу",
+  "builder.post.no.text": "Боттың негізгі тілінде мәтін жоқ немесе түйменің жазуы жоқ.",
+  "builder.post.no.long":
+    "Мәтін Telegram қабылдайтыннан ұзын: файлмен 1024, файлсыз 4096 таңбаға дейін.",
+  "builder.post.no.vars":
+    "Клиент атын және басқа қойылымдарды алып тастаңыз: арнаны бәрі бірге оқиды.",
+  "builder.post.no.link":
+    "Түйме өз сілтемесі жоқ қадамға апарады. Сызба қойындысында оған бастау сілтемесін қосып, ботты іске қосыңыз.",
+  "builder.post.no.bot": "Боттың аты белгісіз: Telegram-ды баптауларда қосыңыз.",
+  "builder.post.no.again": "Бұл жазба арнада бар. Жаңасын жариялау үшін мәтінді өзгертіңіз.",
+  "builder.post.no.rights":
+    "Telegram жазбаны қабылдамады. Арна атауын және боттың жариялау құқығы бар әкімші екенін тексеріңіз.",
+  "builder.post.no.unknown":
+    "Telegram жауап бермеді. Жазба шыққан болуы мүмкін: арнаны тексеріңіз, ол өздігінен екінші рет жіберілмейді.",
+  "builder.linkHint": "https://t.me/+AbCd немесе https://t.me/kanal түріндегі сілтеме",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3754,6 +3924,92 @@ export const en: SectionDict<typeof ru> = {
   "builder.sheet.copied": "Code copied",
   "builder.sheet.note":
     "Columns appear on their own. Keep the address private: anyone who knows it can add rows.",
+  "builder.kind.subscribed": "Check the subscription",
+  "builder.about.subscribed": "Lets only channel subscribers go on",
+  "builder.kind.approve": "Approve a join request",
+  "builder.about.approve": "Lets in a person who asked to join a private channel",
+  "builder.set.link": "Channel link, needed for a private one",
+  "builder.set.decline": "Decline the request instead",
+  "builder.set.toCalendar": "Give the client an “Add to calendar” button",
+  "builder.var.join.title": "Channel name",
+  "builder.compare.part.events": "service events",
+  "builder.compare.part.join": "join requests",
+  "builder.compare.part.group": "bot in a group",
+  "builder.issue.event_twice": "this event already exists",
+  "builder.events": "Events from a site or CRM",
+  "builder.eventsHint":
+    "A site, CRM or sheet tells the bot what happened and the bot writes to the client. The address and key are on the Launch tab.",
+  "builder.eventCode": "Event code",
+  "builder.eventFields": "What the service sends",
+  "builder.eventFieldsBad": "Up to 10 fields separated by commas, in Latin letters: track, sum",
+  "builder.eventNew": "For example, order_sent",
+  "builder.eventAdd": "Add event",
+  "builder.eventBad": "Latin letters, digits, “-” or “_”, up to 40 characters, no repeats",
+  "builder.join": "Requests to join a private channel",
+  "builder.joinHint":
+    "Someone asks to join your channel or group, the bot writes to them and lets them in. Make the bot an admin who can invite, and turn on “Request admin approval” for the link.",
+  "builder.joinOn": "Reply to join requests",
+  "builder.group": "Bot in a group",
+  "builder.groupHint":
+    "Add the bot to the group and make it an admin, otherwise Telegram hides newcomers and messages from it.",
+  "builder.groupWelcome": "Greet newcomers",
+  "builder.groupWelcomeText": "Group greeting",
+  "builder.groupCheck": "Check that a newcomer is human",
+  "builder.groupCheckHint":
+    "They can't write until they press the button. The bot needs the right to ban users.",
+  "builder.groupAnswers": "Replies to words in the group",
+  "builder.groupAnswer": "Group reply {n}",
+  "builder.groupWords": "Words separated by commas: price, cost",
+  "builder.groupReply": "What to reply",
+  "builder.groupAnswerAdd": "Add reply",
+  "builder.groupLangHint":
+    "The text goes into every language of the bot. Adjust the translation on the language tabs.",
+  "builder.links.title": "Connect a site, CRM and calendar",
+  "builder.links.site": "Button for your site",
+  "builder.links.siteHint":
+    "Paste the code into the page. The report marks people who came through it with the source site.",
+  "builder.links.siteButton": "Message us on Telegram",
+  "builder.links.key": "Connection key",
+  "builder.links.keyHint":
+    "Your site uses it to send events to the bot. It also signs the requests of the send step.",
+  "builder.links.once": "Copy it now: we won't show the key again.",
+  "builder.links.hasKey": "The key is created.",
+  "builder.links.create": "Create key",
+  "builder.links.renew": "Replace key",
+  "builder.links.renewConfirm":
+    "The old key stops working at once and the calendar link changes. Replace it?",
+  "builder.links.in": "Send an event to the bot",
+  "builder.links.inHint":
+    "An example for a developer. chat_id is the client's Telegram number, it comes from the send step. The bot skips a repeat with the same id.",
+  "builder.links.noEvents":
+    "The live bot has no events yet. Add them on the scheme tab and launch the bot.",
+  "builder.links.calendar": "Bookings in your calendar",
+  "builder.links.calendarHint":
+    "In Google Calendar: Other calendars, From URL. Google refreshes such calendars itself, usually every few hours. Anyone with the address sees the bookings.",
+  "builder.links.copy": "Copy",
+  "builder.links.copied": "Copied",
+  "builder.post.title": "Post to a channel",
+  "builder.post.hint":
+    "The post goes out in the bot's main language. Its buttons lead to the bot. The bot must be a channel admin who can post.",
+  "builder.post.channelBad": "A name like @channel or a number like -1001234567890",
+  "builder.post.confirm": "Post to {channel}? All subscribers will see it.",
+  "builder.post.go": "Post",
+  "builder.post.done": "Posted.",
+  "builder.post.open": "Open the post",
+  "builder.post.no.text": "There is no text in the bot's main language, or a button has no label.",
+  "builder.post.no.long":
+    "The text is longer than Telegram allows: 1024 characters with a file, 4096 without.",
+  "builder.post.no.vars": "Remove the client's name and other inserts: everyone reads the channel.",
+  "builder.post.no.link":
+    "A button leads to a step without its own link. Add a start link to it on the scheme tab and launch the bot.",
+  "builder.post.no.bot": "The bot's name is unknown: connect Telegram in the settings.",
+  "builder.post.no.again":
+    "This post is already in the channel. Change the text to post a new one.",
+  "builder.post.no.rights":
+    "Telegram refused the post. Check the channel name and that the bot is an admin who can post.",
+  "builder.post.no.unknown":
+    "Telegram didn't answer. The post may be out: check the channel, it won't be sent twice.",
+  "builder.linkHint": "A link like https://t.me/+AbCd or https://t.me/channel",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -5023,4 +5279,91 @@ export const uz: SectionDict<typeof ru> = {
   "builder.sheet.copied": "Kod nusxalandi",
   "builder.sheet.note":
     "Ustunlar o‘zi paydo bo‘ladi. Manzilni hech kimga ko‘rsatmang: uni bilgan odam qator qo‘sha oladi.",
+  "builder.kind.subscribed": "Obunani tekshirish",
+  "builder.about.subscribed": "Faqat kanal obunachilarini oʻtkazadi",
+  "builder.kind.approve": "Kanalga arizani qabul qilish",
+  "builder.about.approve": "Ariza bergan odamni yopiq kanalga kiritadi",
+  "builder.set.link": "Kanal havolasi, yopiq kanal uchun kerak",
+  "builder.set.decline": "Arizani qabul qilmay, rad etish",
+  "builder.set.toCalendar": "Mijozga «Taqvimga qoʻshish» tugmasini berish",
+  "builder.var.join.title": "Kanal nomi",
+  "builder.compare.part.events": "xizmat hodisalari",
+  "builder.compare.part.join": "kanalga arizalar",
+  "builder.compare.part.group": "guruhdagi bot",
+  "builder.issue.event_twice": "bunday hodisa allaqachon bor",
+  "builder.events": "Sayt va CRM dagi hodisalar",
+  "builder.eventsHint":
+    "Sayt, CRM yoki jadval botga nima boʻlganini bildiradi, bot mijozga yozadi. Manzil va kalit «Ishga tushirish» boʻlimida.",
+  "builder.eventCode": "Hodisa kodi",
+  "builder.eventFields": "Xizmat nima yuboradi",
+  "builder.eventFieldsBad": "Vergul bilan 10 tagacha maydon, lotincha: track, sum",
+  "builder.eventNew": "Masalan, order_sent",
+  "builder.eventAdd": "Hodisa qoʻshish",
+  "builder.eventBad": "Kod lotin harflari, raqamlar, «-» yoki «_», 40 belgigacha va takrorlanmaydi",
+  "builder.join": "Yopiq kanalga arizalar",
+  "builder.joinHint":
+    "Odam kanalingiz yoki guruhingizga ariza beradi, bot unga yozadi va oʻzi kiritadi. Botni taklif qilish huquqi bor administrator qiling, havolada «Kirish uchun ariza»ni yoqing.",
+  "builder.joinOn": "Arizalarga javob berish",
+  "builder.group": "Guruhdagi bot",
+  "builder.groupHint":
+    "Botni guruhga qoʻshing va administrator qiling: aks holda Telegram unga yangi aʼzolar va xabarlarni koʻrsatmaydi.",
+  "builder.groupWelcome": "Yangi aʼzolar bilan salomlashish",
+  "builder.groupWelcomeText": "Guruhdagi salomlashuv",
+  "builder.groupCheck": "Yangi aʼzo robot emasligini tekshirish",
+  "builder.groupCheckHint":
+    "Tugmani bosmaguncha yoza olmaydi. Botga aʼzolarni bloklash huquqi kerak.",
+  "builder.groupAnswers": "Guruhdagi soʻzlarga javoblar",
+  "builder.groupAnswer": "Guruhdagi {n}-javob",
+  "builder.groupWords": "Soʻzlar vergul bilan: narx, prays",
+  "builder.groupReply": "Nima deb javob berish",
+  "builder.groupAnswerAdd": "Javob qoʻshish",
+  "builder.groupLangHint":
+    "Matn botning barcha tillariga qoʻyiladi. Tarjimani til yorliqlarida tuzating.",
+  "builder.links.title": "Sayt, CRM va taqvim bilan aloqa",
+  "builder.links.site": "Saytingiz uchun tugma",
+  "builder.links.siteHint":
+    "Kodni sahifaga qoʻying. Tugma orqali kelganlar hisobotda site manbasi bilan belgilanadi.",
+  "builder.links.siteButton": "Telegramda yozish",
+  "builder.links.key": "Aloqa kaliti",
+  "builder.links.keyHint":
+    "U bilan saytingiz botga hodisa yuboradi. «Xizmatga yuborish» qadami soʻrovlari ham shu kalit bilan imzolanadi.",
+  "builder.links.once": "Hozir nusxalang: kalit ikkinchi marta koʻrsatilmaydi.",
+  "builder.links.hasKey": "Kalit yaratilgan.",
+  "builder.links.create": "Kalit yaratish",
+  "builder.links.renew": "Kalitni almashtirish",
+  "builder.links.renewConfirm":
+    "Eski kalit darhol ishlamay qoladi, taqvim havolasi ham oʻzgaradi. Almashtirilsinmi?",
+  "builder.links.in": "Botga hodisa yuborish",
+  "builder.links.inHint":
+    "Dasturchi uchun misol. chat_id mijozning Telegramdagi raqami, u «Xizmatga yuborish» qadamidan keladi. Oʻsha id bilan takrorni bot oʻtkazib yuboradi.",
+  "builder.links.noEvents":
+    "Ishlayotgan botda hali hodisa yoʻq. Ularni sxema boʻlimida qoʻshing va botni ishga tushiring.",
+  "builder.links.calendar": "Taqvimingizdagi yozuvlar",
+  "builder.links.calendarHint":
+    "Google Taqvimda: «Boshqa taqvimlar», «URL orqali qoʻshish». Google bunday taqvimlarni oʻzi, odatda bir necha soatda yangilaydi. Manzilni bilgan odam yozuvlarni koʻradi.",
+  "builder.links.copy": "Nusxalash",
+  "builder.links.copied": "Nusxalandi",
+  "builder.post.title": "Kanalda eʼlon qilish",
+  "builder.post.hint":
+    "Yozuv botning asosiy tilida chiqadi. Tugmalar botga olib boradi. Bot eʼlon qilish huquqi bor kanal administratori boʻlishi kerak.",
+  "builder.post.channelBad": "@kanal koʻrinishidagi nom yoki -1001234567890 koʻrinishidagi raqam",
+  "builder.post.confirm": "{channel} kanalida eʼlon qilinsinmi? Uni barcha obunachilar koʻradi.",
+  "builder.post.go": "Eʼlon qilish",
+  "builder.post.done": "Eʼlon qilindi.",
+  "builder.post.open": "Yozuvni ochish",
+  "builder.post.no.text": "Botning asosiy tilida matn yoʻq yoki tugmaning yozuvi yoʻq.",
+  "builder.post.no.long":
+    "Matn Telegram qabul qiladiganidan uzun: fayl bilan 1024, faylsiz 4096 belgigacha.",
+  "builder.post.no.vars":
+    "Mijoz ismi va boshqa oʻrniga qoʻyiladigan maʼlumotlarni olib tashlang: kanalni hamma oʻqiydi.",
+  "builder.post.no.link":
+    "Tugma oʻz havolasi yoʻq qadamga olib boradi. Sxema boʻlimida unga boshlash havolasini qoʻshing va botni ishga tushiring.",
+  "builder.post.no.bot": "Bot nomi nomaʼlum: Telegramni sozlamalarda ulang.",
+  "builder.post.no.again":
+    "Bu yozuv kanalda bor. Yangisini eʼlon qilish uchun matnni oʻzgartiring.",
+  "builder.post.no.rights":
+    "Telegram yozuvni qabul qilmadi. Kanal nomini va bot eʼlon qilish huquqi bor administrator ekanini tekshiring.",
+  "builder.post.no.unknown":
+    "Telegram javob bermadi. Yozuv chiqqan boʻlishi mumkin: kanalni tekshiring, u oʻzi ikkinchi marta yuborilmaydi.",
+  "builder.linkHint": "https://t.me/+AbCd yoki https://t.me/kanal koʻrinishidagi havola",
 };

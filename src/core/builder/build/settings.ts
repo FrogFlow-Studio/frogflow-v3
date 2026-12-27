@@ -482,6 +482,7 @@ function blockSettings(
         ...masterSettings(spec, id, p),
         bool("waitlist"),
         bool("calendar"),
+        bool("toCalendar"),
       ];
     case "shop.cart": {
       const goods = str(p.table, "products");
@@ -609,6 +610,10 @@ function blockSettings(
       return [line("channel"), number("days", 1, 3650), text("text")];
     case "access.revoke":
       return [line("channel")];
+    case "channel.member":
+      return [line("channel"), plain("link"), text("text")];
+    case "access.approve":
+      return [bool("decline")];
     case "invite.link":
       return [text("text"), text("share"), text("button")];
     case "invite.credit":
@@ -852,7 +857,8 @@ function setParam(
     }
     case "bool":
       if (step.block === "web.send" && key === "wait") {
-        if (value !== true) return wrote(undefined, { returns: undefined });
+        const { returns: _r, ...params } = rest;
+        if (value !== true) return put(spec, id, { ...step, params });
         // Сервис может не ответить: клиент не должен застрять, его подхватит человек.
         return withHuman(wrote(true), id);
       }
@@ -869,6 +875,7 @@ function setParam(
     case "plain": {
       const v = str(value).trim();
       if (!v) return wrote(undefined);
+      if (key === "link") return /^https:\/\/t\.me\/\S{1,180}$/.test(v) ? wrote(v) : null;
       if (key === "tips") {
         const list = readTips(v);
         return list && wrote(list);
@@ -877,8 +884,8 @@ function setParam(
         const list = [
           ...new Set(
             v
-              .split(/[,;\s]+/)
-              .filter(Boolean)
+              .split(/[,;\n]/)
+              .filter((x) => x.trim())
               .map(answerKey),
           ),
         ];

@@ -14,6 +14,7 @@ import type { BotSpec } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, useAction } from "@/app/ui";
 import { stepTitle, tableTitle } from "./labels";
+import { LinksCard } from "./links";
 import type { BuilderView, DraftView, Screen } from "./shared";
 
 type Versions = Awaited<ReturnType<typeof builderVersionsFn>>["versions"];
@@ -215,6 +216,7 @@ export function LaunchTab({
       </div>
       <div className="space-y-4">
         <TestLink s={s} view={view} />
+        <LinksCard key={view.liveVersion ?? 0} s={s} canLaunch={view.canLaunch} />
         <Card title={s.t("builder.versions")}>
           <p className="mb-3 text-sm text-muted">{s.t("builder.versionsHint")}</p>
           <ErrorBox error={loadVersions.error ?? compare.error} />

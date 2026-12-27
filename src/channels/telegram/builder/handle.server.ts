@@ -100,6 +100,10 @@ async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
   return { engine, store, outbox: plain, log, trial: Boolean(trial) };
 }
 
+/** Отправка без разговора и переписки: записи в канал. */
+export const plainOutbox = async (ctx: TenantContext, api: TelegramApi, version: number) =>
+  (await partsFor(ctx, api, version)).outbox;
+
 const engineFor = async (ctx: TenantContext, api: TelegramApi, version: Which) => {
   const { engine, log } = await partsFor(ctx, api, version);
   return { ...engine, flush: log.flush };
@@ -126,6 +130,16 @@ export async function handleBuilderUpdate(
     const payload = groupReply({ ...parsed, username: ctx.tenant.settings.telegram?.username });
     if (payload) await api.call("sendMessage", payload);
     return;
+  }
+
+  if (
+    parsed.type === "group_join" ||
+    parsed.type === "group_text" ||
+    parsed.type === "group_press"
+  ) {
+    if (!active || version === "test") return;
+    const { groupEvent } = await import("./group-live.server");
+    return groupEvent(ctx, api, await loadSpec(ctx, version), parsed);
   }
 
   if (parsed.type === "owner") {
@@ -543,6 +557,22 @@ export async function builderMoney(
   if (r.status === "conflict") throw new Error("Конструктор: оплата не записана, разговор занят");
   // false — записывать было нечего: это уже учтено.
   return !(r.status === "ok" && r.changed === false);
+}
+
+/** Событие чужого сервиса. known: false — такой клиент боту ещё не писал. */
+export async function builderSignal(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  event: Omit<Extract<Inbound, { kind: "signal" }>, "kind">,
+): Promise<{ status: "ok"; sent: number; known: boolean } | { status: "conflict" }> {
+  const engine = await engineFor(ctx, api, version);
+  try {
+    const r = await engine.process({ kind: "signal", ...event });
+    return r.status === "ok" ? { status: "ok", sent: r.sent, known: r.known !== false } : r;
+  } finally {
+    await engine.flush();
+  }
 }
 
 /** Созревшие напоминания и окончания доступа одного бота (минутный крон). */

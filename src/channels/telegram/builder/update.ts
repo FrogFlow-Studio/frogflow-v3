@@ -35,6 +35,29 @@ export type ParsedUpdate =
       mention?: string;
       languageCode?: string;
     }
+  /** Человек вступил в группу. */
+  | { type: "group_join"; chatId: number; from: number; name: string; languageCode?: string }
+  /** Обычное сообщение в группе: бот ищет в нём слова из настроек. */
+  | {
+      type: "group_text";
+      chatId: number;
+      messageId: number;
+      from: number;
+      name: string;
+      text: string;
+      languageCode?: string;
+    }
+  /** «Я не робот»: whom — для кого была кнопка, day — какого приветствия. */
+  | {
+      type: "group_press";
+      chatId: number;
+      messageId: number;
+      from: number;
+      whom: number;
+      day: string;
+      callbackQueryId: string;
+      languageCode?: string;
+    }
   /** Кнопка под сообщением продавцу: может прийти и из группы продавцов. */
   | {
       type: "owner";
@@ -56,6 +79,16 @@ export const clientOf = (note: string | undefined, test = false) =>
 /** payload счёта Stars: по нему оплата находит наш счёт. */
 export const invoicePayload = (id: string) => `inv:${id}`;
 const invoiceIdOf = (payload: string) => /^inv:(\w{1,40})$/.exec(payload)?.[1];
+
+/** Кнопка «Я не робот» под приветствием в группе. */
+export const humanButton = (user: number, day: string) => `grp:ok:${user}:${day}`;
+
+const isGroup = (type?: string) => type === "group" || type === "supergroup";
+const inGroup = (f: TelegramUser) => ({
+  from: f.id,
+  name: (f.first_name ?? f.username ?? "").slice(0, 64),
+  ...(f.language_code ? { languageCode: f.language_code } : {}),
+});
 
 const who = (f?: TelegramUser) => ({
   ...(f?.language_code ? { languageCode: f.language_code } : {}),
@@ -92,6 +125,18 @@ export function parseBuilderUpdate(u: TelegramUpdate): ParsedUpdate | null {
         callbackQueryId: q.id,
         ...(q.message?.chat ? { chatId: q.message.chat.id } : {}),
         ...(q.message?.message_id ? { messageId: q.message.message_id } : {}),
+      };
+    const human = /^grp:ok:(\d{1,20}):([\d-]{10})$/.exec(q.data);
+    if (human && q.message?.chat && q.message.message_id !== undefined)
+      return {
+        type: "group_press",
+        chatId: q.message.chat.id,
+        messageId: q.message.message_id,
+        from: q.from.id,
+        whom: Number(human[1]),
+        day: human[2]!,
+        callbackQueryId: q.id,
+        ...(q.from.language_code ? { languageCode: q.from.language_code } : {}),
       };
     if (q.message?.chat?.id !== q.from.id) return null;
     return {
@@ -131,11 +176,54 @@ export function parseBuilderUpdate(u: TelegramUpdate): ParsedUpdate | null {
     };
   }
 
+  const ask = u.chat_join_request;
+  if (ask)
+    return {
+      type: "event",
+      from: ask.from.id,
+      inbound: {
+        kind: "join",
+        // Личный чат с человеком имеет его же номер.
+        chatId: String(ask.from.id),
+        channel: String(ask.chat.id),
+        ...(ask.chat.title ? { title: ask.chat.title.slice(0, 128) } : {}),
+        ...who(ask.from),
+      },
+    };
+
+  const cm = u.chat_member;
+  if (cm) {
+    const user = cm.new_chat_member?.user;
+    const was = cm.old_chat_member;
+    const inside = (s?: { status?: string; is_member?: boolean }) =>
+      s?.status === "restricted"
+        ? s.is_member === true
+        : ["member", "administrator", "creator"].includes(s?.status ?? "");
+    if (!isGroup(cm.chat.type) || !user || user.is_bot) return null;
+    if (inside(was) || cm.new_chat_member?.status !== "member") return null;
+    return { type: "group_join", chatId: cm.chat.id, ...inGroup(user) };
+  }
+
   const m = u.message;
-  if (m?.from && (m.chat.type === "group" || m.chat.type === "supergroup")) {
+  if (m && isGroup(m.chat.type) && m.new_chat_members) {
+    // Сразу нескольких добавляют вручную: приветствуем первого, остальных назовёт chat_member.
+    const user = m.new_chat_members.find((x) => !x.is_bot);
+    return user ? { type: "group_join", chatId: m.chat.id, ...inGroup(user) } : null;
+  }
+  if (m?.from && isGroup(m.chat.type)) {
     const cmd =
       typeof m.text === "string" ? /^\/[a-zA-Z0-9_]{1,32}(?:@(\w{1,64}))?/.exec(m.text) : null;
-    if (!cmd || m.from.is_bot || m.message_id === undefined) return null;
+    if (m.from.is_bot || m.message_id === undefined) return null;
+    if (!cmd)
+      return m.text?.trim()
+        ? {
+            type: "group_text",
+            chatId: m.chat.id,
+            messageId: m.message_id,
+            text: m.text.slice(0, 1000),
+            ...inGroup(m.from),
+          }
+        : null;
     return {
       type: "group_command",
       chatId: m.chat.id,

@@ -1,5 +1,6 @@
 import type { Block } from "../types";
 import { accessInvite, accessRevoke } from "./access";
+import { accessApprove, channelMember } from "./channel";
 import { bookingMine, bookingSlots } from "./booking";
 import { giftIssue } from "./gift";
 import { payInvoice, payTransfer } from "./pay";
@@ -21,6 +22,8 @@ export const builtinBlocks: Record<string, Block> = {
   "quiz.run": quizRun,
   "access.invite": accessInvite,
   "access.revoke": accessRevoke,
+  "access.approve": accessApprove,
+  "channel.member": channelMember,
   "pay.invoice": payInvoice,
   "pay.transfer": payTransfer,
   "pay.terms": payTerms,

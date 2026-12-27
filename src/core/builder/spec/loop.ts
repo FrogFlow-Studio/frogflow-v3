@@ -9,6 +9,7 @@ const PASSING = new Set([
   "ticket.issue",
   "access.invite",
   "access.revoke",
+  "access.approve",
   "invite.credit",
   "seats.confirm",
   "seats.release",

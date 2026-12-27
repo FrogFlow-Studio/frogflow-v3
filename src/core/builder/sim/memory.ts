@@ -189,6 +189,19 @@ export class MemoryOutbox implements Outbox {
     this.removed.push({ channel, userId });
   }
 
+  /** Подписан ли гость на канал: в пробе да, иначе разговор на этом шаге встал бы. */
+  member: (channel: string, userId: string) => boolean | null = () => true;
+  async isMember(channel: string, userId: string) {
+    return this.member(channel, userId);
+  }
+
+  approved: Array<{ channel: string; userId: string; approve: boolean }> = [];
+  failApprove = false;
+  async answerJoin(channel: string, userId: string, approve: boolean) {
+    if (this.failApprove) throw new Error("CHAT_ADMIN_REQUIRED");
+    this.approved.push({ channel, userId, approve });
+  }
+
   invoices: Invoice[] = [];
   async sendInvoice(inv: Invoice) {
     this.invoices.push(inv);

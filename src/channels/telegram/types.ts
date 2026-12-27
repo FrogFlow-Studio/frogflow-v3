@@ -12,8 +12,10 @@ export type TelegramMessage = {
   message_id?: number;
   /** Когда отправлено, секунды Unix. */
   date?: number;
-  chat: { id: number; type?: string };
+  chat: { id: number; type?: string; title?: string };
   from?: TelegramUser;
+  /** Служебное сообщение группы: кто вступил. */
+  new_chat_members?: TelegramUser[];
   text?: string;
   caption?: string;
   /** user_id — чей это контакт: свой (кнопка «Поделиться номером») или чужой, пересланный. */
@@ -89,12 +91,15 @@ export type TelegramUpdate = {
   pre_checkout_query?: TelegramPreCheckoutQuery;
   /** Голос в неанонимном опросе бота из конструктора; пустой option_ids — голос отозван. */
   poll_answer?: { poll_id: string; user?: TelegramUser; option_ids: number[] };
+  /** Заявка в закрытый канал или группу; боту дают написать человеку, пока она открыта. */
+  chat_join_request?: { chat: { id: number; title?: string }; from: TelegramUser };
   /** Изменение участника в чате, где бот — администратор (канал курса). */
   chat_member?: {
-    chat: { id: number; username?: string };
+    chat: { id: number; type?: string; username?: string };
+    old_chat_member?: { status?: string; is_member?: boolean };
     new_chat_member?: {
       status?: string;
-      user?: { id: number; is_bot?: boolean; first_name?: string; username?: string };
+      user?: TelegramUser;
     };
     invite_link?: { invite_link?: string };
   };

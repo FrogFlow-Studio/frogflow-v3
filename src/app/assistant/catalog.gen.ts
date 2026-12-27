@@ -428,6 +428,30 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z .object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).nullable(), locale: z.enum(SUPPORTED_LOCALES), })"
  },
  {
+  "name": "builderLinksFn",
+  "file": "admin/builder-links.functions",
+  "method": "GET",
+  "doc": "Адреса и готовые примеры, чтобы связать своего бота с сайтом, CRM и календарём.",
+  "hint": "Зовёт app/admin/builder-links.server (builderLinks)",
+  "input": ""
+ },
+ {
+  "name": "renewBuilderKeyFn",
+  "file": "admin/builder-links.functions",
+  "method": "POST",
+  "doc": "Служебная: новый ключ связи своего бота. Прежний перестаёт действовать сразу.",
+  "hint": "Зовёт app/admin/builder-links.server (renewBuilderKey)",
+  "input": ""
+ },
+ {
+  "name": "postBotMailFn",
+  "file": "admin/builder-links.functions",
+  "method": "POST",
+  "doc": "Опубликовать готовую рассылку своего бота записью в канале Telegram.",
+  "hint": "Зовёт app/admin/builder-links.server (postBotMail)",
+  "input": "z .object({ id: z.string().regex(/^[a-z0-9]{6,20}$/), channel: z.string().trim().regex(CHANNEL), })"
+ },
+ {
   "name": "builderRowsFn",
   "file": "admin/builder-rows.functions",
   "method": "GET",
@@ -5158,6 +5182,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),
   "admin/builder-clients.functions": () => import("@/app/admin/builder-clients.functions"),
+  "admin/builder-links.functions": () => import("@/app/admin/builder-links.functions"),
   "admin/builder-rows.functions": () => import("@/app/admin/builder-rows.functions"),
   "admin/builder.functions": () => import("@/app/admin/builder.functions"),
   "admin/bundle.functions": () => import("@/app/admin/bundle.functions"),

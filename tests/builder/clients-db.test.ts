@@ -25,6 +25,10 @@ import {
   pruneChatLog,
   visits,
 } from "@/core/builder/clients.server";
+import { bookedEvents } from "@/core/builder/calendar.server";
+import { channelPost } from "@/core/builder/channel-post";
+import { postToChannel } from "@/channels/telegram/builder/channel-post.server";
+import { serviceEvent } from "@/channels/telegram/builder/inbound.server";
 import { funnelOf, sourcesOf } from "@/core/builder/clients";
 import { builderDb } from "@/core/builder/db";
 import type { MailBody } from "@/core/builder/mail";
@@ -85,7 +89,9 @@ const spec: BotSpec = (() => {
     specVersion: 1,
     bot: { name: "Студия", languages: ["ru", "kk"], defaultLanguage: "ru" },
     start: "hello",
-    commands: { sale: "sale" },
+    commands: { sale: "sale", book: "slot" },
+    links: { promo: { go: "sale" } },
+    events: [{ code: "delivered", go: "came", fields: ["order"] }],
     tags: { vip: "Постоянный", hot: "Горячий" },
     tables: {
       requests: {
@@ -103,6 +109,8 @@ const spec: BotSpec = (() => {
       mark: { type: "tag", add: ["vip"], next: "bye" },
       bye: { type: "end", text: ru("Спасибо, {who}") },
       sale: { type: "end", text: ru("Скидка ваша, {who}") },
+      came: { type: "end", text: ru("Заказ {event.order} доставлен") },
+      slot: { type: "block", block: "booking.slots", params: {}, next: "bye", onFail: "bye" },
     },
   });
   if (!r.ok) throw new Error(JSON.stringify(r));
@@ -214,6 +222,86 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   setEnvForTests(undefined);
+});
+
+describe("связи: события сервиса, календарь и канал", () => {
+  const push = (o: Record<string, unknown>) =>
+    serviceEvent(ctx, JSON.stringify({ event: "delivered", chat_id: "5", ...o }));
+
+  it("событие начинает шаг у клиента один раз, повтор и чужой клиент ничего не шлют", async () => {
+    await visit(5, "Аля");
+    const before = texts(5).length;
+    const both = await Promise.all([
+      push({ id: "e1", data: { order: 17 } }),
+      push({ id: "e1", data: { order: 17 } }),
+    ]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(texts(5).slice(before)).toEqual(["Заказ 17 доставлен"]);
+    expect((await push({ chat_id: 99 })).body).toEqual({ ok: false, error: "unknown_client" });
+    expect((await push({ event: "nope" })).body.error).toBe("unknown_event");
+    expect((await push({ chat_id: "@anna" })).body.error).toBe("bad_field: chat_id");
+    expect((await serviceEvent(ctx, "{")).body.error).toBe("bad_json");
+    expect(sent.filter((m) => String(m.chat_id) === "99")).toEqual([]);
+  });
+
+  it("лента календаря: только действующие записи этого бота", async () => {
+    const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+    const row = (id: string, status: string, starts_at: string, bot = A) => ({
+      bot_id: bot,
+      table_key: "bookings",
+      data: {
+        id,
+        status,
+        starts_at,
+        duration_min: 90,
+        service: "Стрижка",
+        client: "Аля",
+        resource: "main",
+      },
+    });
+    const { error } = await builderDb(service)
+      .from("records")
+      .insert([
+        row("b1", "booked", at(5)),
+        row("b2", "cancelled", at(6)),
+        row("b3", "booked", at(-24 * 60)),
+        row("b4", "booked", at(5), B),
+      ]);
+    expect(error).toBeNull();
+    const events = await bookedEvents(ctx);
+    expect(events).toMatchObject([{ id: "b1", minutes: 90, title: "Стрижка, Аля" }]);
+  });
+
+  it("запись в канал: кнопка ведёт в бота, второе нажатие не публикует ещё раз", async () => {
+    ctx.tenant.settings.telegram = { username: "studio_bot" };
+    const m = await saveMail(
+      ctx,
+      null,
+      body({
+        text: { ru: "**Скидка** до пятницы" },
+        buttons: [{ text: { ru: "Забрать" }, go: "sale" }],
+      }),
+      "owner",
+    );
+    const go = () => postToChannel(ctx, api, 1, m, "@studio_news");
+    answer = () => refuse(403, "Forbidden: bot is not a member of the channel chat");
+    expect(await go()).toEqual({ ok: false, reason: "rights" });
+    answer = () => null;
+    const both = await Promise.all([go(), go()]);
+    expect(both.filter((r) => r.ok)).toEqual([{ ok: true, url: "https://t.me/studio_news/1" }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      chat_id: "@studio_news",
+      text: "Скидка до пятницы",
+      reply_markup: {
+        inline_keyboard: [[{ text: "Забрать", url: "https://t.me/studio_bot?start=promo" }]],
+      },
+    });
+    const say = (text: string, go = "sale") =>
+      channelPost(spec, { text: { ru: text }, buttons: [{ text: { ru: "Да" }, go }] }, "b");
+    expect(say("Привет, {user.name}")).toEqual({ ok: false, issue: "vars" });
+    expect(say("Привет", "mark")).toEqual({ ok: false, issue: "link" });
+  });
 });
 
 describe("клиенты", () => {
@@ -484,6 +572,8 @@ describe("деньги", () => {
   const PAY: BotSpec = {
     ...spec,
     commands: {},
+    links: {},
+    events: [],
     tables: {},
     tags: {},
     payments: { table: "payments", onPaid: "bye" },

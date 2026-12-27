@@ -14,7 +14,10 @@ export type PartChange =
   | "counters"
   | "words"
   | "fallback"
-  | "links";
+  | "links"
+  | "events"
+  | "join"
+  | "group";
 
 export interface SpecDiff {
   added: string[];
@@ -82,6 +85,9 @@ export function compareSpecs(before: BotSpec, after: BotSpec): SpecDiff {
     "words",
     "fallback",
     "links",
+    "events",
+    "join",
+    "group",
   ];
   return {
     added: keys(b.steps, a.steps),

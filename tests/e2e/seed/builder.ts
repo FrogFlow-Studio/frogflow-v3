@@ -17,11 +17,13 @@ export function seedBuilder(db: StubDb, now: string) {
     ...Object.values(F.BUILDER_CLIENTS),
     ...Object.values(F.BUILDER_ROWS),
     ...Object.values(F.BUILDER_PAY),
+    ...Object.values(F.BUILDER_LINKS),
   ];
   const withClients = [
     ...Object.values(F.BUILDER_CLIENTS),
     ...Object.values(F.BUILDER_ROWS),
     ...Object.values(F.BUILDER_PAY),
+    ...Object.values(F.BUILDER_LINKS),
   ] as Array<(typeof shops)[number]>;
   shops.forEach((s, i) => {
     add(db, "bots", [
@@ -112,7 +114,8 @@ export function seedBuilder(db: StubDb, now: string) {
     },
   ]);
 
-  for (const s of Object.values(F.BUILDER_CLIENTS)) seedClients(db, s.id, now);
+  for (const s of [...Object.values(F.BUILDER_CLIENTS), ...Object.values(F.BUILDER_LINKS)])
+    seedClients(db, s.id, now);
   builderRpc(db);
 }
 

@@ -54,7 +54,7 @@ export const PALETTE = {
   logic: ["branch", "choose", "by_time", "random", "tag", "calc", "call"],
   grow: ["quiz", "invite", "remind", "repeat", "unremind"],
   data: ["pick", "cards_table", "show", "save", "find", "change", "drop"],
-  web: ["send"],
+  web: ["send", "subscribed", "approve"],
   owner: ["notify_owner", "handoff", "end"],
 } as const;
 export type PaletteGroup = keyof typeof PALETTE;
@@ -134,6 +134,8 @@ const BUTTON: Record<StepKind, StarterKey> = {
   repeat: "goWeekly",
   unremind: "goMore",
   send: "goMore",
+  subscribed: "goAccess",
+  approve: "goAccess",
   notify_owner: "goAsk",
   handoff: "goHuman",
   end: "goMore",
@@ -1029,6 +1031,21 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
       next: b.cont,
     }),
   }),
+
+  subscribed: (b) => ({
+    id: b.step({
+      type: "block",
+      block: "channel.member",
+      params: { channel: starterOne(b.spec, "channel") },
+      next: b.cont,
+      onFail: b.human(),
+    }),
+  }),
+
+  approve: (b) => {
+    const onFail = b.step({ type: "end", text: b.text("joinOff") });
+    return { id: b.step({ type: "block", block: "access.approve", next: b.cont, onFail }) };
+  },
 
   notify_owner: (b) => {
     const photo = b.vars.filter((v) => v.kind === "photo").at(-1);

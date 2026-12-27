@@ -1,5 +1,5 @@
 import type { Conversation, Row, Vars } from "../engine";
-import { stepsBefore, stepVars } from "../build/vars";
+import { eventVars, stepsBefore, stepVars } from "../build/vars";
 import type { BotSpec, Lang } from "../spec";
 import { checkPage, samplePage } from "../spec/answers";
 
@@ -14,7 +14,12 @@ export interface Persona {
 /** Ответы, с которыми клиент дошёл бы до шага: первый вариант, первая строка таблицы, пример. */
 export function answersBefore(spec: BotSpec, id: string, today: string): Vars {
   const out: Vars = {};
-  for (const at of stepsBefore(spec, id)) {
+  const before = stepsBefore(spec, id);
+  for (const at of [id, ...before])
+    for (const v of eventVars(spec, at))
+      out.event = { ...(out.event as Row), [v.ref.slice("event.".length)]: "…" };
+  if (spec.join?.go === id || [...before].includes(spec.join?.go ?? "")) out.join = { title: "…" };
+  for (const at of before) {
     const step = spec.steps[at];
     if (!step) continue;
     if (step.type === "message")

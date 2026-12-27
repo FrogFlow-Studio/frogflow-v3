@@ -1,5 +1,6 @@
 import { withoutTerms } from "./pay";
 import type { BotSpec, Button, Lang, LocalText, Step } from "../spec";
+import { entrySteps } from "../spec/entries";
 import { keepButtons } from "../spec/buttons";
 import { LANGUAGES } from "../spec/schema";
 
@@ -167,6 +168,8 @@ export function retarget(spec: BotSpec, from: string, to: string, skip: string[]
           ),
         }
       : {}),
+    ...(spec.events ? { events: spec.events.map((e) => ({ ...e, go: swap(e.go) })) } : {}),
+    ...(spec.join ? { join: { go: swap(spec.join.go) } } : {}),
   };
 }
 
@@ -229,7 +232,7 @@ export function settleButtons(before: BotSpec, spec: BotSpec, id: string): BotSp
 /** Убирает цепочку, в которую больше никто не ведёт. */
 export function prune(spec: BotSpec, from: string): BotSpec {
   const used = (s: BotSpec, id: string) =>
-    entries(s).includes(id) ||
+    entrySteps(s).includes(id) ||
     Object.values(s.steps).some((x) => stepLinks(x).some((l) => l.to === id));
   let out = spec;
   const queue = [from];
@@ -242,17 +245,6 @@ export function prune(spec: BotSpec, from: string): BotSpec {
   }
   return out;
 }
-
-/** Шаги, куда клиент попадает не из другого шага: начало, команды, меню, оплата, слова, ссылки. */
-const entries = (spec: BotSpec): string[] => [
-  spec.start,
-  ...Object.values(spec.commands ?? {}),
-  ...(spec.menu?.buttons ?? []).map((b) => b.go),
-  ...(spec.payments ? [spec.payments.onPaid] : []),
-  ...(spec.words ?? []).map((w) => w.go),
-  ...(spec.fallback ? [spec.fallback] : []),
-  ...Object.values(spec.links ?? {}).map((l) => l.go),
-];
 
 /** Раздел оплат нужен, пока в боте есть счёт или перевод; без них он держал бы лишний шаг. */
 export function tidyPayments(spec: BotSpec): BotSpec {
@@ -393,7 +385,7 @@ export function moveUp(spec: BotSpec, id: string): BotSpec | null {
 /** Порядок показа: от начала вглубь, как идёт клиент; недостижимые в конце. */
 export function stepOrder(spec: BotSpec): Array<{ id: string; depth: number | null }> {
   const depth = new Map<string, number>();
-  const queue = [...new Set(entries(spec))].filter((id) => Object.hasOwn(spec.steps, id));
+  const queue = [...new Set(entrySteps(spec))].filter((id) => Object.hasOwn(spec.steps, id));
   queue.forEach((id) => depth.set(id, 0));
   for (let id = queue.shift(); id !== undefined; id = queue.shift())
     for (const { to } of stepLinks(spec.steps[id]!)) {
@@ -475,6 +467,9 @@ const TOP = [
   "words",
   "fallback",
   "links",
+  "events",
+  "join",
+  "group",
   "notes",
   "map",
 ] as const;

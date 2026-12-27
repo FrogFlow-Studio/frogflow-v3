@@ -519,6 +519,32 @@ export const BotSpec = z.object({
   links: z
     .record(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), z.object({ go: Id, tag: Id.optional() }))
     .optional(),
+  /** События чужого сервиса: код из запроса, свой шаг и поля, которые владелец ждёт в data. */
+  events: z
+    .array(
+      z.object({
+        code: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+        go: Id,
+        fields: z.array(Id).max(10).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
+  /** Человек попросился в закрытый канал или группу: бот пишет ему и решает сам. */
+  join: z.object({ go: Id }).optional(),
+  /** Бот в группе: приветствие новичков, проверка «не робот», ответы на слова. */
+  group: z
+    .object({
+      welcome: LocalText.optional(),
+      check: z.boolean().optional(),
+      answers: z
+        .array(
+          z.object({ any: z.array(z.string().min(1).max(60)).min(1).max(20), text: LocalText }),
+        )
+        .max(50)
+        .optional(),
+    })
+    .optional(),
   schedules: z.array(Schedule).optional(),
   /**
    * Оплаты. Событие оплаты приходит от адаптера эквайера только после подтверждения

@@ -62,6 +62,10 @@ export type Inbound =
    * hop — сколько таких ответов подряд бот обработал сам, без клиента.
    */
   | ({ kind: "service"; step: string; call: string; body?: string; hop: number } & Who)
+  /** Чужой сервис сообщил о событии клиента: заказ отправлен, урок открыт. id — номер события. */
+  | ({ kind: "signal"; code: string; data: unknown; id?: string } & Who)
+  /** Человек попросился в закрытый канал или группу. */
+  | ({ kind: "join"; channel: string; title?: string } & Who)
   /** Продавец вернул клиента боту. */
   | ({ kind: "release" } & Who)
   /** Сработала отложенная задача: запустить шаг для пользователя. */
@@ -268,6 +272,10 @@ export interface Outbox {
   createInvite(channel: string, opts: { name: string; expireAt?: string }): Promise<string>;
   /** Убрать участника из канала или группы, оставив возможность вернуться по новой ссылке. */
   removeMember(channel: string, userId: string): Promise<void>;
+  /** Подписан ли человек на канал. null — узнать нельзя: бот не админ канала или Telegram молчит. */
+  isMember(channel: string, userId: string): Promise<boolean | null>;
+  /** Принять или отклонить заявку в закрытый канал. Бросает ошибку, если Telegram отказал. */
+  answerJoin(channel: string, userId: string, approve: boolean): Promise<void>;
   /** Отправить данные клиента в чужой сервис. Отказ и тайм-аут — это ответ, а не ошибка. */
   callService(call: ServiceCall): Promise<ServiceResult>;
   /** Отправить счёт: Stars — сообщением-счётом Telegram, эквайер — ссылкой на оплату. */
@@ -326,6 +334,7 @@ export interface Effects {
   invoices: Invoice[];
   calls: ServiceCall[];
   kicks: Array<{ channel: string; userId: string; failNote: string }>;
+  joins: Array<{ channel: string; userId: string; approve: boolean; failNote: string }>;
   /** Ключи клиента, которые освободятся: время отменённой записи. */
   free: string[];
   /** Ключи, занятые в этом событии: не сохранилось событие — они свободны. */
@@ -364,6 +373,9 @@ export interface BlockContext {
   t: (text: Partial<Record<Lang, string>>) => string;
   /** Подстановка для таблиц: ответы кнопкой словами, на основном языке бота. */
   stored: (template: string) => string;
+  isMember: Outbox["isMember"];
+  /** Имя и номер клиента для записки продавцу. */
+  who: string;
   /** Адрес приложений этого бота внутри чата (без «/» в конце); null — приложений нет. */
   appBase: string | null;
   /** Ссылка на бота https://t.me/<имя>; null — имя бота неизвестно. */

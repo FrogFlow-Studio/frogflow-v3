@@ -56,8 +56,11 @@ describe("свой бот в группе", () => {
     });
   });
 
-  it("обычные сообщения группы и сообщения ботов бот не читает", () => {
-    expect(parseBuilderUpdate(group("привет всем"))).toBeNull();
+  it("обычное сообщение группы отдельно от разговоров, сообщения ботов бот не читает", () => {
+    expect(parseBuilderUpdate(group("привет всем"))).toMatchObject({
+      type: "group_text",
+      text: "привет всем",
+    });
     expect(parseBuilderUpdate(group("/start", true))).toBeNull();
   });
 });

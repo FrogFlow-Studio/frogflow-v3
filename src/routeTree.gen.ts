@@ -92,6 +92,7 @@ import { Route as ApiAdminManifestRouteImport } from './routes/api/admin/manifes
 import { Route as ApiAdminSwRouteImport } from './routes/api/admin/sw'
 import { Route as ApiAdminUploadRouteImport } from './routes/api/admin/upload'
 import { Route as ApiApipayWebhookRouteImport } from './routes/api/apipay.webhook'
+import { Route as ApiBuilderBotIdRouteImport } from './routes/api/builder.$botId'
 import { Route as ApiCronJobRouteImport } from './routes/api/cron.$job'
 import { Route as ApiKaspiBotIdRouteImport } from './routes/api/kaspi.$botId'
 import { Route as ApiNowpaymentsBotIdRouteImport } from './routes/api/nowpayments.$botId'
@@ -156,6 +157,7 @@ import { Route as AdminAuthedWarehouseSuppliersRouteImport } from './routes/admi
 import { Route as AdminAuthedWarehouseWriteoffsRouteImport } from './routes/admin._authed.warehouse.writeoffs'
 import { Route as ApiAdminExportKindRouteImport } from './routes/api/admin/export.$kind'
 import { Route as ApiAdminReportsKindRouteImport } from './routes/api/admin/reports.$kind'
+import { Route as ApiBuilderBotIdCalendarRouteImport } from './routes/api/builder.$botId.calendar'
 import { Route as ApiImgBotIdSplatRouteImport } from './routes/api/img.$botId.$'
 import { Route as ApiPayBotIdOrderIdRouteImport } from './routes/api/pay.$botId.$orderId'
 import { Route as ApiRobokassaBotIdActionRouteImport } from './routes/api/robokassa.$botId.$action'
@@ -589,6 +591,11 @@ const ApiApipayWebhookRoute = ApiApipayWebhookRouteImport.update({
   path: '/api/apipay/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBuilderBotIdRoute = ApiBuilderBotIdRouteImport.update({
+  id: '/api/builder/$botId',
+  path: '/api/builder/$botId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronJobRoute = ApiCronJobRouteImport.update({
   id: '/api/cron/$job',
   path: '/api/cron/$job',
@@ -922,6 +929,11 @@ const ApiAdminReportsKindRoute = ApiAdminReportsKindRouteImport.update({
   path: '/api/admin/reports/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBuilderBotIdCalendarRoute = ApiBuilderBotIdCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => ApiBuilderBotIdRoute,
+} as any)
 const ApiImgBotIdSplatRoute = ApiImgBotIdSplatRouteImport.update({
   id: '/api/img/$botId/$',
   path: '/api/img/$botId/$',
@@ -1098,6 +1110,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/sw': typeof ApiAdminSwRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/apipay/webhook': typeof ApiApipayWebhookRoute
+  '/api/builder/$botId': typeof ApiBuilderBotIdRouteWithChildren
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/kaspi/$botId': typeof ApiKaspiBotIdRoute
   '/api/nowpayments/$botId': typeof ApiNowpaymentsBotIdRoute
@@ -1162,6 +1175,7 @@ export interface FileRoutesByFullPath {
   '/admin/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1261,6 +1275,7 @@ export interface FileRoutesByTo {
   '/api/admin/sw': typeof ApiAdminSwRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/apipay/webhook': typeof ApiApipayWebhookRoute
+  '/api/builder/$botId': typeof ApiBuilderBotIdRouteWithChildren
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/kaspi/$botId': typeof ApiKaspiBotIdRoute
   '/api/nowpayments/$botId': typeof ApiNowpaymentsBotIdRoute
@@ -1323,6 +1338,7 @@ export interface FileRoutesByTo {
   '/admin/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1427,6 +1443,7 @@ export interface FileRoutesById {
   '/api/admin/sw': typeof ApiAdminSwRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/apipay/webhook': typeof ApiApipayWebhookRoute
+  '/api/builder/$botId': typeof ApiBuilderBotIdRouteWithChildren
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/kaspi/$botId': typeof ApiKaspiBotIdRoute
   '/api/nowpayments/$botId': typeof ApiNowpaymentsBotIdRoute
@@ -1491,6 +1508,7 @@ export interface FileRoutesById {
   '/admin/_authed/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1594,6 +1612,7 @@ export interface FileRouteTypes {
     | '/api/admin/sw'
     | '/api/admin/upload'
     | '/api/apipay/webhook'
+    | '/api/builder/$botId'
     | '/api/cron/$job'
     | '/api/kaspi/$botId'
     | '/api/nowpayments/$botId'
@@ -1658,6 +1677,7 @@ export interface FileRouteTypes {
     | '/admin/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/builder/$botId/calendar'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -1757,6 +1777,7 @@ export interface FileRouteTypes {
     | '/api/admin/sw'
     | '/api/admin/upload'
     | '/api/apipay/webhook'
+    | '/api/builder/$botId'
     | '/api/cron/$job'
     | '/api/kaspi/$botId'
     | '/api/nowpayments/$botId'
@@ -1819,6 +1840,7 @@ export interface FileRouteTypes {
     | '/admin/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/builder/$botId/calendar'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -1922,6 +1944,7 @@ export interface FileRouteTypes {
     | '/api/admin/sw'
     | '/api/admin/upload'
     | '/api/apipay/webhook'
+    | '/api/builder/$botId'
     | '/api/cron/$job'
     | '/api/kaspi/$botId'
     | '/api/nowpayments/$botId'
@@ -1986,6 +2009,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/builder/$botId/calendar'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -2032,6 +2056,7 @@ export interface RootRouteChildren {
   ApiAdminSwRoute: typeof ApiAdminSwRoute
   ApiAdminUploadRoute: typeof ApiAdminUploadRoute
   ApiApipayWebhookRoute: typeof ApiApipayWebhookRoute
+  ApiBuilderBotIdRoute: typeof ApiBuilderBotIdRouteWithChildren
   ApiCronJobRoute: typeof ApiCronJobRoute
   ApiKaspiBotIdRoute: typeof ApiKaspiBotIdRoute
   ApiNowpaymentsBotIdRoute: typeof ApiNowpaymentsBotIdRoute
@@ -2643,6 +2668,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiApipayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/builder/$botId': {
+      id: '/api/builder/$botId'
+      path: '/api/builder/$botId'
+      fullPath: '/api/builder/$botId'
+      preLoaderRoute: typeof ApiBuilderBotIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/$job': {
       id: '/api/cron/$job'
       path: '/api/cron/$job'
@@ -3091,6 +3123,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminReportsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/builder/$botId/calendar': {
+      id: '/api/builder/$botId/calendar'
+      path: '/calendar'
+      fullPath: '/api/builder/$botId/calendar'
+      preLoaderRoute: typeof ApiBuilderBotIdCalendarRouteImport
+      parentRoute: typeof ApiBuilderBotIdRoute
+    }
     '/api/img/$botId/$': {
       id: '/api/img/$botId/$'
       path: '/api/img/$botId/$'
@@ -3512,6 +3551,18 @@ const SSlugRouteChildren: SSlugRouteChildren = {
 
 const SSlugRouteWithChildren = SSlugRoute._addFileChildren(SSlugRouteChildren)
 
+interface ApiBuilderBotIdRouteChildren {
+  ApiBuilderBotIdCalendarRoute: typeof ApiBuilderBotIdCalendarRoute
+}
+
+const ApiBuilderBotIdRouteChildren: ApiBuilderBotIdRouteChildren = {
+  ApiBuilderBotIdCalendarRoute: ApiBuilderBotIdCalendarRoute,
+}
+
+const ApiBuilderBotIdRouteWithChildren = ApiBuilderBotIdRoute._addFileChildren(
+  ApiBuilderBotIdRouteChildren,
+)
+
 interface ApiTelegramBotIdRouteChildren {
   ApiTelegramBotIdVipRoute: typeof ApiTelegramBotIdVipRoute
 }
@@ -3548,6 +3599,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminSwRoute: ApiAdminSwRoute,
   ApiAdminUploadRoute: ApiAdminUploadRoute,
   ApiApipayWebhookRoute: ApiApipayWebhookRoute,
+  ApiBuilderBotIdRoute: ApiBuilderBotIdRouteWithChildren,
   ApiCronJobRoute: ApiCronJobRoute,
   ApiKaspiBotIdRoute: ApiKaspiBotIdRoute,
   ApiNowpaymentsBotIdRoute: ApiNowpaymentsBotIdRoute,

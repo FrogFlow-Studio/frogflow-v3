@@ -56,7 +56,7 @@ interface Edit {
   onNew: (slot: string) => void;
 }
 
-const Small = ({
+export const Small = ({
   children,
   danger,
   ...rest
@@ -536,14 +536,14 @@ function RepeatFields({ s, spec, id, onChange }: Edit) {
 
 /* ─── Для всего бота ──────────────────────────────────────────────────────────────────── */
 
-interface PanelProps {
+export interface PanelProps {
   s: Screen;
   spec: BotSpec;
   onChange: (next: BotSpec | null, problem?: string) => void;
   onSelect: (id: string) => void;
 }
 
-const Fold = ({ title, children }: { title: string; children: ReactNode }) => (
+export const Fold = ({ title, children }: { title: string; children: ReactNode }) => (
   <details className="rounded-lg border border-line px-3 py-2">
     <summary className="cursor-pointer text-sm">{title}</summary>
     <div className="mt-2 max-w-xl space-y-3 pb-1">{children}</div>
@@ -551,7 +551,7 @@ const Fold = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 /** Поле, которое уходит в описание, когда его дописали. */
-function Line({
+export function Line({
   value,
   label,
   onSave,

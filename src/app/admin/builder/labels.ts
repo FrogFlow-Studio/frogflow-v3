@@ -138,6 +138,8 @@ const BLOCK_KIND: Record<string, string> = {
   "table.change": "change",
   "table.drop": "drop",
   "web.send": "send",
+  "channel.member": "subscribed",
+  "access.approve": "approve",
 };
 
 const invoiceKind = (p: Record<string, unknown> | undefined) =>
@@ -240,6 +242,7 @@ const ISSUES = [
   "form_empty",
   "unknown_variable",
   "text_too_long",
+  "event_twice",
   "poll_limits",
   "place_name",
   "cards_source",
