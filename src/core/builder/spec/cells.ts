@@ -54,3 +54,14 @@ export function firstStatus(table: Table | undefined): Row {
     if (f.type === "status" && f.options?.[0]) out[key] = f.options[0].value;
   return out;
 }
+
+/** Значение для столбца с вариантами: слово, которое ответил клиент, становится кодом варианта. */
+export function cellCode(f: Field | undefined, v: Cell): Cell {
+  if (!isChoice(f) || v === null) return v;
+  const plain = (s: string) => s.trim().toLowerCase();
+  const code = (word: string) =>
+    f.options.find(
+      (o) => o.value === word || Object.values(o.text).some((x) => plain(x) === plain(word)),
+    )?.value ?? word;
+  return f.type === "tag" ? tagsOf(v).map(code).join(", ") : code(String(v).trim());
+}

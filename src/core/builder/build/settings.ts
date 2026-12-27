@@ -1,11 +1,23 @@
-import type { BotSpec, Condition, FieldType, Lang, LocalText, Media, Menu, Step } from "../spec";
+import type {
+  BotSpec,
+  Condition,
+  FieldType,
+  Lang,
+  LocalText,
+  Media,
+  Menu,
+  Step,
+  Table,
+} from "../spec";
 import { setMedia, setPlaceName, type CardItem } from "./media";
 import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./edit";
 import { everyLang } from "./screen";
+import { changeable, findable, newField } from "./columns";
 import { starter } from "./starter";
 import { ASK_INPUTS } from "../spec/schema";
 import { MAX_PHOTOS, type AskInput, type AskStep } from "../spec/answers";
-import { stepVars, varsBefore, type VarInfo } from "./vars";
+import { breaksOf, daysOffOf } from "../spec/calendar";
+import { stepsBefore, stepVars, varsBefore, type VarInfo } from "./vars";
 
 /**
  * Настройки шага, которые владелец меняет руками. Описание настройки — данные: экран рисует поле
@@ -28,6 +40,8 @@ export type Setting = {
   | { kind: "amount"; value: string | number; vars: VarInfo[] }
   | { kind: "select"; value: string; options: string[]; of: SelectOf; table?: string }
   | { kind: "columns"; value: string[]; table: string }
+  /** Что записать в столбцы найденной строки. */
+  | { kind: "cells"; value: Record<string, string>; table: string; vars: VarInfo[] }
   | { kind: "url"; value: string }
   /** Файл, альбом, свои карточки, точка на карте: у каждого своё поле (build/media.ts). */
   | { kind: "media"; value: Media | null }
@@ -37,7 +51,8 @@ export type Setting = {
   | { kind: "plain"; value: string; mode?: "tel" }
 );
 /** Из чего выбирают: экран подписывает варианты по-своему. */
-export type SelectOf = "input" | "table" | "column" | "currency" | "var" | "option" | "scale";
+export type SelectOf =
+  "input" | "table" | "column" | "currency" | "var" | "option" | "scale" | "row";
 
 type Params = Record<string, unknown>;
 
@@ -305,10 +320,67 @@ export function stepSettings(spec: BotSpec, id: string): Setting[] {
         : [];
     }
     case "block":
-      return blockSettings(spec, step.block, step.params ?? {}, texts, numbers);
+      return blockSettings(spec, id, step.block, step.params ?? {}, texts, numbers);
     default:
       return [];
   }
+}
+
+/** Столбцы таблицы одного вида; без вида все, что можно показать словами. */
+const columnsOf = (spec: BotSpec, table: string, type?: FieldType) =>
+  Object.entries(spec.tables[table]?.fields ?? {})
+    .filter(([, f]) => (type ? f.type === type : f.type !== "photo" && f.type !== "file"))
+    .map(([k]) => k);
+
+/** Переменные, где лежит строка, которую бот может поменять: их находит table.find. */
+export const rowVars = (spec: BotSpec, id: string): Array<{ name: string; table: string }> => {
+  const own = changeable(spec);
+  const seen = new Set<string>();
+  return [...stepsBefore(spec, id)].flatMap((at) => {
+    const s = spec.steps[at];
+    if (s?.type !== "block" || s.block !== "table.find") return [];
+    const [name, table] = [str(s.params?.saveAs), str(s.params?.table)];
+    if (!own.includes(table) || seen.has(name)) return [];
+    seen.add(name);
+    return [{ name, table }];
+  });
+};
+
+/** Кто принимает: строка, которую клиент выбрал раньше (мастер, кабинет), но не сама услуга. */
+export const masterVars = (spec: BotSpec, id: string, service: string) =>
+  [...stepsBefore(spec, id)].flatMap((at) => {
+    const s = spec.steps[at];
+    return s?.type === "pick" && s.saveAs !== service
+      ? [{ name: s.saveAs, table: s.from, label: s.label }]
+      : [];
+  });
+
+function masterSettings(spec: BotSpec, id: string, p: Params): Setting[] {
+  const all = masterVars(spec, id, str(p.service));
+  const now = /^\{([a-z][a-z0-9_]*)\.[a-z0-9_]+\}$/.exec(str(p.resource))?.[1] ?? "";
+  if (!all.length && !now) return [];
+  const table = all.find((m) => m.name === now)?.table;
+  return [
+    {
+      key: "resource",
+      kind: "select",
+      value: now,
+      options: ["", ...all.map((m) => m.name)],
+      of: "row",
+    },
+    ...(table
+      ? [
+          {
+            key: "daysOffField",
+            kind: "select" as const,
+            value: str(p.daysOffField),
+            options: ["", ...columnsOf(spec, table, "text")],
+            of: "column" as const,
+            table,
+          },
+        ]
+      : []),
+  ];
 }
 
 const tablesWith = (spec: BotSpec, now: string, keys: string[]) =>
@@ -316,6 +388,7 @@ const tablesWith = (spec: BotSpec, now: string, keys: string[]) =>
 
 function blockSettings(
   spec: BotSpec,
+  id: string,
   block: string,
   p: Params,
   vars: VarInfo[],
@@ -338,6 +411,7 @@ function blockSettings(
     ...(fallback === undefined ? {} : { fallback }),
   });
   const bool = (key: string): Setting => ({ key, kind: "bool", value: p[key] === true });
+  const plain = (key: string): Setting => ({ key, kind: "plain", value: str(p[key]) });
   const table = (fallback: string, ...fields: string[]): Setting => {
     const value = str(p.table, fallback);
     return {
@@ -375,10 +449,73 @@ function blockSettings(
         number("stepMinutes", 5, 1440, 30),
         number("daysAhead", 1, 60, 7),
         number("leadMinutes", 0, 10080, 60),
+        plain("breaks"),
+        plain("daysOff"),
+        ...masterSettings(spec, id, p),
+        bool("waitlist"),
         bool("calendar"),
       ];
-    case "shop.cart":
-      return [table("products", "name", "price"), currency, bool("storefront")];
+    case "shop.cart": {
+      const goods = str(p.table, "products");
+      const counts = columnsOf(spec, goods, "number");
+      return [
+        table("products", "name", "price"),
+        currency,
+        ...(counts.length || p.stock
+          ? [
+              {
+                key: "stock",
+                kind: "select" as const,
+                value: str(p.stock),
+                options: ["", ...counts],
+                of: "column" as const,
+                table: goods,
+              },
+            ]
+          : []),
+        bool("storefront"),
+      ];
+    }
+    case "table.find": {
+      const key = str(p.table);
+      const cols = columnsOf(spec, key);
+      const column = (name: "by" | "label", options: string[]): Setting => ({
+        key: name,
+        kind: "select",
+        value: str(p[name], name === "label" ? cols[0] : ""),
+        options,
+        of: "column",
+        table: key,
+      });
+      return [
+        {
+          key: "table",
+          kind: "select",
+          value: key,
+          options: tablesWith(spec, key, findable(spec)),
+          of: "table",
+        },
+        ...(filledByBot(spec).has(key) ? [bool("mine")] : []),
+        column("by", [...(p.mine === true ? [""] : []), ...cols]),
+        ...(p.by ? [line("value")] : []),
+        column("label", cols),
+        text("text"),
+      ];
+    }
+    case "table.change":
+    case "table.drop": {
+      const rows = rowVars(spec, id);
+      const row: Setting = {
+        key: "row",
+        kind: "select",
+        value: str(p.row),
+        options: rows.map((r) => r.name),
+        of: "row",
+      };
+      if (block === "table.drop") return [row];
+      const set = (p.set ?? {}) as Record<string, string>;
+      return [row, { key: "set", kind: "cells", value: set, table: str(p.table), vars }];
+    }
     case "pay.transfer":
       return [text("title", false), amount, currency, text("to", false), text("text")];
     case "pay.invoice":
@@ -430,7 +567,15 @@ function blockSettings(
 }
 
 export type SettingValue =
-  string | number | boolean | number[] | string[] | LocalText | Media | null;
+  | string
+  | number
+  | boolean
+  | number[]
+  | string[]
+  | LocalText
+  | Media
+  | Record<string, string>
+  | null;
 
 /** Пустой текст на всех языках — владелец его убрал: блок скажет обычное. */
 const emptyText = (v: LocalText) => Object.values(v).every((x) => !x?.trim());
@@ -592,7 +737,29 @@ function setParam(
       return setting.vars.some((v) => `{${v.ref}}` === value) ? wrote(value) : null;
     }
     case "bool":
+      // Искать «любую строку любого клиента» нельзя: без своих строк нужен столбец.
+      if (step.block === "table.find" && key === "mine" && value !== true && !rest.by)
+        return wrote(undefined, { by: columnsOf(spec, str(rest.table))[0] });
       return wrote(value === true ? true : undefined);
+    case "plain": {
+      const v = str(value).trim();
+      if (!v) return wrote(undefined);
+      // Каждый кусок обязан быть понятен: молча пропущенный отпуск обернётся записью.
+      const parts = v.split(/[,;\n]/).filter((x) => x.trim());
+      const read = key === "breaks" ? breaksOf(v) : daysOffOf(v);
+      return read.length === parts.length && v.length <= (key === "breaks" ? 300 : 1000)
+        ? wrote(v)
+        : null;
+    }
+    case "cells": {
+      const fields = spec.tables[setting.table]?.fields ?? {};
+      const set = Object.fromEntries(
+        Object.entries((value ?? {}) as Record<string, string>).filter(
+          ([k, x]) => fields[k] && fields[k].type !== "calc" && typeof x === "string",
+        ),
+      );
+      return Object.values(set).every((x) => x.length <= 1000) ? wrote(set) : null;
+    }
     case "days": {
       const days = Array.isArray(value) ? [...new Set(value as number[])].sort() : [];
       return days.length ? wrote(days) : null;
@@ -630,7 +797,36 @@ function setParam(
           },
         });
       }
-      return wrote(value);
+      if (step.block === "table.find" && key === "table") {
+        // Ищут по столбцу прежней таблицы: в новой берём её первый.
+        const cols = columnsOf(spec, String(value));
+        const { by: _b, label: _l, mine: _m, ...plain } = rest;
+        return put(spec, id, {
+          ...step,
+          params: { ...plain, table: value, by: cols[0], label: cols[0] },
+        });
+      }
+      if (key === "row") {
+        const row = rowVars(spec, id).find((r) => r.name === value)!;
+        const same = row.table === step.params?.table;
+        const { set: old, ...plain } = rest;
+        return put(spec, id, {
+          ...step,
+          params: {
+            ...plain,
+            table: row.table,
+            row: row.name,
+            ...(step.block === "table.change" ? { set: same ? old : {} } : {}),
+          },
+        });
+      }
+      if (key === "resource") {
+        const { daysOffField: _d, ...plain } = rest;
+        const m = masterVars(spec, id, str(rest.service)).find((x) => x.name === value);
+        const resource = m ? { resource: `{${m.name}.${m.label}}` } : {};
+        return put(spec, id, { ...step, params: { ...plain, ...resource } });
+      }
+      return wrote(value === "" ? undefined : value);
     }
     default:
       return null;
@@ -1009,20 +1205,28 @@ export const newQuestion = (spec: BotSpec): Quiz["questions"][number] => ({
 
 /* ─── Таблицы ─────────────────────────────────────────────────────────────────────────── */
 
-export type ColumnType = Exclude<FieldType, "ref">;
+export type ColumnType = FieldType;
 
 /** Своя таблица с нуля: первая строка пустая, её владелец заполнит. */
 export function addTable(
   spec: BotSpec,
   label: string,
-  columns: Array<{ label: string; type: ColumnType }>,
+  columns: Array<{ label: string; type: ColumnType; ref?: string }>,
 ): { spec: BotSpec; key: string } | null {
   const cols = columns.filter((c) => c.label.trim());
   if (!label.trim() || !cols.length || Object.keys(spec.tables).length >= 30) return null;
   const key = freeId(spec.tables, "table");
-  const fields = Object.fromEntries(
-    cols.map((c, i) => [`col_${i + 1}`, { type: c.type, label: everyLang(spec, c.label.trim()) }]),
-  );
+  const fields: Table["fields"] = {};
+  // Расчёт опирается на столбцы, которые уже есть, поэтому он встаёт последним.
+  const order = cols
+    .map((c, i) => [i, c] as const)
+    .sort(([, a], [, b]) => Number(a.type === "calc") - Number(b.type === "calc"));
+  for (const [i, c] of order) {
+    const label_ = everyLang(spec, c.label.trim());
+    const made = newField(spec, c.type, label_, { label: label_, fields }, c.ref);
+    if (!made) return null;
+    fields[`col_${i + 1}`] = made;
+  }
   const row = Object.fromEntries(Object.keys(fields).map((f) => [f, null]));
   return {
     key,
@@ -1093,8 +1297,9 @@ export function renameColumn(
 /** Убрать столбец таблицы владельца. null — на него ссылается шаг, или он последний. */
 export function removeColumn(spec: BotSpec, key: string, field: string): BotSpec | null {
   const t = spec.tables[key];
-  if (!t?.fields[field] || filledByBot(spec).has(key) || Object.keys(t.fields).length < 2)
-    return null;
+  const byBot = filledByBot(spec).has(key);
+  if (!t?.fields[field] || Object.keys(t.fields).length < 2) return null;
+  if (byBot && !changeable(spec).includes(key)) return null;
   for (const id of tableUsers(spec, key)) {
     const s = spec.steps[id]!;
     if (s.type === "pick") {
@@ -1107,18 +1312,34 @@ export function removeColumn(spec: BotSpec, key: string, field: string): BotSpec
     }
     if (s.type !== "block") continue;
     // Готовые блоки знают свои столбцы по имени.
-    if (s.block === "shop.cart" && ["name", "price", "description", "photo"].includes(field))
+    if (
+      s.block === "shop.cart" &&
+      ["name", "price", "description", "photo", "status", s.params?.stock].includes(field)
+    )
+      return null;
+    if (s.block === "booking.slots" && ["date", "time", "status"].includes(field)) return null;
+    if (s.block.startsWith("table.") && JSON.stringify(s.params).includes(`"${field}"`))
       return null;
     if (s.block === "seats.pick") {
       const named = [str(s.params?.label, "seat"), s.params?.price, s.params?.group];
       if (named.includes(field)) return null;
     }
-    if (s.block === "table.show" && JSON.stringify(s.params).includes(`"${field}"`)) return null;
   }
+  // На столбец опирается расчёт.
+  if (Object.values(t.fields).some((f) => f.expr?.includes(`{${field}}`))) return null;
   const { [field]: _, ...fields } = t.fields;
   const rows = t.rows?.map(({ [field]: _r, ...r }) => r);
+  // Бот больше не пишет в столбец, которого нет.
+  const steps = Object.fromEntries(
+    Object.entries(spec.steps).map(([id, s]) => {
+      if (s.type !== "save" || s.table !== key) return [id, s];
+      const { [field]: _v, ...values } = s.values;
+      return [id, { ...s, values }];
+    }),
+  );
   return {
     ...spec,
+    steps,
     tables: { ...spec.tables, [key]: { ...t, fields, ...(rows ? { rows } : {}) } },
   };
 }
@@ -1165,7 +1386,22 @@ export function setLanguages(spec: BotSpec, languages: Lang[], main?: Lang): Bot
           ...t,
           label: fix(t.label),
           fields: Object.fromEntries(
-            Object.entries(t.fields).map(([f, x]) => [f, { ...x, label: fix(x.label) }]),
+            Object.entries(t.fields).map(([f, x]) => [
+              f,
+              {
+                ...x,
+                label: fix(x.label),
+                ...(x.options
+                  ? {
+                      options: x.options.map((o) => ({
+                        ...o,
+                        text: fix(o.text),
+                        ...(o.say ? { say: fix(o.say) } : {}),
+                      })),
+                    }
+                  : {}),
+              },
+            ]),
           ),
         },
       ]),

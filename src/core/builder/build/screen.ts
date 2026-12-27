@@ -1,4 +1,6 @@
 import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
+import type { AskInput } from "../spec/answers";
+import { newField } from "./columns";
 import { filledByBot, freeId, retarget, usedVars } from "./edit";
 
 /**
@@ -51,6 +53,7 @@ function cellValue(type: FieldType, raw: string): Cell | undefined {
     const n = Number(v.replace(/[\s\u00a0]/g, "").replace(",", "."));
     return Number.isFinite(n) ? n : undefined;
   }
+  if (type === "calc") return undefined;
   if (type === "bool") return ["1", "да", "yes", "true", "иә", "ha"].includes(v.toLowerCase());
   return v;
 }
@@ -101,43 +104,55 @@ export function removeRow(spec: BotSpec, key: string, row: number): BotSpec | nu
   );
 }
 
+/** Каким вопросом бот наполняет столбец. Статус, расчёт и связь вопросом не наполняются. */
+export const ASKED: Partial<Record<FieldType, AskInput>> = {
+  text: "text",
+  number: "number",
+  money: "number",
+  phone: "phone",
+  date: "date",
+  datetime: "text",
+  bool: "text",
+  list: "choice",
+  tag: "many",
+  photo: "photo",
+  file: "file",
+  link: "text",
+};
+
 /**
  * Новый столбец. В таблицу владельца — пустой у каждой строки. В таблицу, которую пишет бот,
- * — только вместе с вопросом (ask): бот задаёт его перед каждой записью в эту таблицу и пишет
- * ответ в столбец. Без вопроса такой столбец навсегда остался бы пустым.
+ * — вместе с вопросом (ask): бот задаёт его перед каждой записью в эту таблицу и пишет ответ в
+ * столбец. Без вопроса столбец заполняет сам владелец в разделе «Данные».
  */
 export function addColumn(
   spec: BotSpec,
   key: string,
   label: string,
-  type: Exclude<FieldType, "ref">,
+  type: FieldType,
   ask?: string,
+  ref?: string,
 ): { spec: BotSpec; key: string; ask?: string } | null {
   const table = spec.tables[key];
   if (!table || !label.trim()) return null;
   const field = freeId(table.fields, "col");
+  const made = newField(spec, type, everyLang(spec, label.trim()), table, ref);
+  if (!made) return null;
   let out: BotSpec = {
     ...spec,
     tables: {
       ...spec.tables,
       [key]: {
         ...table,
-        fields: { ...table.fields, [field]: { type, label: everyLang(spec, label.trim()) } },
+        fields: { ...table.fields, [field]: made },
         ...(table.rows ? { rows: table.rows.map((r) => ({ ...r, [field]: null })) } : {}),
       },
     },
   };
-  if (!filledByBot(spec).has(key)) return { spec: out, key: field };
+  if (!filledByBot(spec).has(key) || !ask?.trim() || !ASKED[type]) return { spec: out, key: field };
   const saves = Object.entries(spec.steps).filter(([, s]) => s.type === "save" && s.table === key);
-  if (!ask?.trim() || !saves.length) return null;
-  const input =
-    type === "phone"
-      ? "phone"
-      : type === "number" || type === "money"
-        ? "number"
-        : type === "date"
-          ? "date"
-          : "text";
+  if (!saves.length) return null;
+  const input = ASKED[type]!;
   let first: string | undefined;
   for (const [saveId, save] of saves) {
     const askId = freeId(out.steps, "ask");
@@ -148,6 +163,9 @@ export function addColumn(
       type: "ask",
       text: everyLang(spec, ask.trim()),
       input,
+      ...(made.options
+        ? { choices: made.options.map(({ value, text }) => ({ value, text })) }
+        : {}),
       saveAs,
       next: saveId,
     });

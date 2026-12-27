@@ -1,7 +1,9 @@
 import type { BotSpec, Button, Condition, Field, FieldType, LocalText, Step, Table } from "../spec";
 import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments, usedVars } from "./edit";
 import { insertButton, MAX_BUTTONS, settleStep } from "./buttons";
+import { changeable, findable, withStatuses } from "./columns";
 import { addName, type Named } from "./logic";
+import { rowVars } from "./settings";
 import { starter, starterOne, type StarterKey } from "./starter";
 import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
 
@@ -33,10 +35,20 @@ export const PALETTE = {
     "form",
     "review",
   ],
-  sell: ["booking", "bookings", "shop", "transfer", "stars", "seats", "ticket", "access"],
+  sell: [
+    "booking",
+    "booking_master",
+    "bookings",
+    "shop",
+    "transfer",
+    "stars",
+    "seats",
+    "ticket",
+    "access",
+  ],
   logic: ["branch", "choose", "by_time", "random", "tag", "calc", "call"],
   grow: ["quiz", "invite", "remind", "repeat", "unremind"],
-  data: ["pick", "cards_table", "show", "save"],
+  data: ["pick", "cards_table", "show", "save", "find", "change", "drop"],
   owner: ["notify_owner", "handoff", "end"],
 } as const;
 export type PaletteGroup = keyof typeof PALETTE;
@@ -85,7 +97,11 @@ const BUTTON: Record<StepKind, StarterKey> = {
   review: "goAsk",
   poll: "goPoll",
   booking: "goBook",
+  booking_master: "goBook",
   bookings: "goBookings",
+  find: "goFind",
+  change: "goMore",
+  drop: "goMore",
   shop: "goShop",
   transfer: "goPay",
   stars: "goPay",
@@ -129,6 +145,8 @@ class Sheet {
     readonly before: Set<string>,
     readonly vars: VarInfo[],
     readonly paid: boolean,
+    /** Найденные раньше строки, которые бот может поменять. */
+    readonly rows: Array<{ name: string; table: string }> = [],
   ) {}
 
   text = (key: StarterKey) => starter(this.spec, key);
@@ -145,7 +163,7 @@ class Sheet {
     return id;
   }
 
-  field = (type: Exclude<FieldType, "ref">, label: StarterKey, required?: boolean): Field => ({
+  field = (type: FieldType, label: StarterKey, required?: boolean): Field => ({
     type,
     label: this.text(label),
     ...(required ? { required } : {}),
@@ -317,6 +335,89 @@ const ask = (input: Extract<Step, { type: "ask" }>["input"], text: StarterKey, n
     };
   };
 
+/** Запись на услугу; who — сначала к кому: у каждого мастера своё время и свой отпуск. */
+function booking(b: Sheet, o: AddOptions, who: boolean): Chain {
+  const services = b.table("services", {
+    label: b.text("services"),
+    fields: {
+      name: b.field("text", "name", true),
+      price: b.field("money", "price"),
+      minutes: b.field("number", "minutes"),
+    },
+    rows: [{ name: starterOne(b.spec, "service"), price: 5000, minutes: 60 }],
+  });
+  const bookings = b.table("bookings", {
+    label: b.text("bookings"),
+    fields: {
+      date: b.field("text", "day"),
+      time: b.field("text", "time"),
+      service: b.field("text", "services"),
+      ...(who ? { resource: b.field("text", "master") } : {}),
+    },
+  });
+  const masters = who
+    ? b.table("masters", {
+        label: b.text("masters"),
+        fields: { name: b.field("text", "master", true), days_off: b.field("text", "daysOff") },
+        rows: [{ name: starterOne(b.spec, "masterName"), days_off: null }],
+      })
+    : null;
+  const master = b.saveAs("master");
+  const service = b.saveAs("service");
+  const onFail = b.human();
+  const done = b.step({
+    type: "message",
+    text: b.fill("booked", `{${service}.name}`),
+    next: b.cont,
+  });
+  const notify = b.step({
+    type: "notify_owner",
+    text: b.withLines("newBooking", [
+      `{${service}.name}, {booking.date} {booking.time}`,
+      ...(who ? [`{${master}.name}`] : []),
+      ...answers(b.vars).map((r) => `{${r}}`),
+    ]),
+    next: done,
+  });
+  const slot = b.step({
+    type: "block",
+    block: "booking.slots",
+    params: {
+      table: bookings,
+      service,
+      ...(who ? { resource: `{${master}.name}`, daysOffField: "days_off" } : {}),
+      durationField: "minutes",
+      durationMinutes: 60,
+      stepMinutes: 30,
+      workDays: [1, 2, 3, 4, 5, 6],
+      open: "10:00",
+      close: "19:00",
+      daysAhead: 7,
+      utcOffset: o.utcOffset,
+    },
+    next: notify,
+    onFail,
+  });
+  const id = b.step({
+    type: "pick",
+    text: b.text("whatService"),
+    from: services,
+    label: "name",
+    saveAs: service,
+    next: masters
+      ? b.step({
+          type: "pick",
+          text: b.text("whatMaster"),
+          from: masters,
+          label: "name",
+          saveAs: master,
+          next: slot,
+        })
+      : slot,
+  });
+  return { id, last: done };
+}
+
 /** null — здесь такому шагу нечего делать (нет ответа для развилки, нет напоминания). */
 const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
   message: (b) => ({ id: b.step({ type: "message", text: b.text("message"), next: b.cont }) }),
@@ -418,67 +519,8 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
     }),
   }),
 
-  booking: (b, o) => {
-    const services = b.table("services", {
-      label: b.text("services"),
-      fields: {
-        name: b.field("text", "name", true),
-        price: b.field("money", "price"),
-        minutes: b.field("number", "minutes"),
-      },
-      rows: [{ name: starterOne(b.spec, "service"), price: 5000, minutes: 60 }],
-    });
-    const bookings = b.table("bookings", {
-      label: b.text("bookings"),
-      fields: {
-        date: b.field("text", "day"),
-        time: b.field("text", "time"),
-        service: b.field("text", "services"),
-      },
-    });
-    const service = b.saveAs("service");
-    const onFail = b.human();
-    const done = b.step({
-      type: "message",
-      text: b.fill("booked", `{${service}.name}`),
-      next: b.cont,
-    });
-    const notify = b.step({
-      type: "notify_owner",
-      text: b.withLines("newBooking", [
-        `{${service}.name}, {booking.date} {booking.time}`,
-        ...answers(b.vars).map((r) => `{${r}}`),
-      ]),
-      next: done,
-    });
-    const slot = b.step({
-      type: "block",
-      block: "booking.slots",
-      params: {
-        table: bookings,
-        service,
-        durationField: "minutes",
-        durationMinutes: 60,
-        stepMinutes: 30,
-        workDays: [1, 2, 3, 4, 5, 6],
-        open: "10:00",
-        close: "19:00",
-        daysAhead: 7,
-        utcOffset: o.utcOffset,
-      },
-      next: notify,
-      onFail,
-    });
-    const id = b.step({
-      type: "pick",
-      text: b.text("whatService"),
-      from: services,
-      label: "name",
-      saveAs: service,
-      next: slot,
-    });
-    return { id, last: done };
-  },
+  booking: (b, o) => booking(b, o, false),
+  booking_master: (b, o) => booking(b, o, true),
 
   shop: (b) => {
     const products = b.table("products", {
@@ -712,13 +754,77 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
     };
   },
 
+  // Спрашиваем, что искать, и ищем: по телефону, если он есть в таблице, иначе по первому столбцу.
+  find: (b) => {
+    const table = changeable(b.spec)[0] ?? findable(b.spec)[0] ?? owned(b).table;
+    const fields = Object.entries(b.spec.tables[table]!.fields);
+    const [by, f] =
+      fields.find(([, x]) => x.type === "phone") ??
+      fields.find(([, x]) => x.type === "text") ??
+      fields[0]!;
+    const what = b.saveAs("search");
+    const none = b.say("foundNone", b.cont);
+    const saveAs = b.saveAs("found");
+    const find = b.step({
+      type: "block",
+      block: "table.find",
+      params: { table, by, value: `{${what}}`, label: fields[0]![0], saveAs },
+      next: b.cont,
+      onFail: none,
+    });
+    const tel = f.type === "phone";
+    const id = b.step({
+      type: "ask",
+      text: b.text(tel ? "findPhone" : "findText"),
+      input: tel ? "phone" : "text",
+      saveAs: what,
+      next: find,
+    });
+    return { id, last: find };
+  },
+
+  // Менять можно только найденную строку: без шага «Найти строку» выше нечего.
+  change: (b) => {
+    const row = b.rows.at(-1);
+    if (!row) return null;
+    const status = Object.entries(b.spec.tables[row.table]!.fields).find(
+      ([, f]) => f.type === "status",
+    );
+    const to = status?.[1].options?.at(-1)?.value;
+    return {
+      id: b.step({
+        type: "block",
+        block: "table.change",
+        params: { table: row.table, row: row.name, set: status && to ? { [status[0]]: to } : {} },
+        next: b.cont,
+        onFail: b.human(),
+      }),
+    };
+  },
+
+  drop: (b) => {
+    const row = b.rows.at(-1);
+    if (!row) return null;
+    return {
+      id: b.step({
+        type: "block",
+        block: "table.drop",
+        params: { table: row.table, row: row.name },
+        next: b.cont,
+        onFail: b.human(),
+      }),
+    };
+  },
+
   save: (b) => {
     const fields: Record<string, Field> = { name: b.field("text", "client") };
     const values: Record<string, string> = { name: "{user.name}" };
     for (const v of picked(b.vars)) {
       const key = freeId(fields, "col");
       const label = v.key ? b.text(SYS_LABEL[v.key] ?? "result") : v.label!;
-      fields[key] = { type: FIELD[v.kind], label: short(label) };
+      const from = v.from ? b.spec.steps[v.from] : undefined;
+      const tel = from?.type === "ask" && from.input === "phone";
+      fields[key] = { type: tel ? "phone" : FIELD[v.kind], label: short(label) };
       values[key] = `{${v.ref}}`;
     }
     const table = b.table("answers", { label: b.text("answers"), fields });
@@ -902,6 +1008,7 @@ export function addStep(
     before,
     vars,
     paidBefore(link ? seen : spec, link ? probe : after),
+    link ? rowVars(seen, probe) : rowVars(spec, after),
   );
   const made = BUILD[kind](b, o);
   if (!made) return null;
@@ -911,6 +1018,10 @@ export function addStep(
       ? { ...from, buttons: insertButton(spec, from, button) }
       : setLink(from, slot, made.id);
   const last = made.last ?? made.id;
+  b.spec = withStatuses(
+    b.spec,
+    Object.keys(b.spec.tables).filter((k) => !Object.hasOwn(spec.tables, k)),
+  );
   return {
     id: made.id,
     last,

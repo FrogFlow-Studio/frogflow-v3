@@ -1,4 +1,4 @@
-import { cellWords, rowWords, withCalc } from "@/core/builder/spec/cells";
+import { cellCode, cellWords, rowWords, withCalc } from "@/core/builder/spec/cells";
 import type { Lang } from "@/core/builder/spec";
 import type { Block, BlockContext, Row, StoredRow } from "../types";
 
@@ -115,10 +115,12 @@ function held(
 export const tableChange: Block = {
   async run(ctx) {
     const it = held(ctx);
-    if (!it) return "fail";
+    // Время записи и оплату меняют свои блоки: просто переписать строку мало.
+    if (!it || it.row.units || String(it.row.key ?? "").startsWith("booking:")) return "fail";
     const set: Row = {};
     for (const [key, tpl] of Object.entries((ctx.params.set as Record<string, string>) ?? {}))
-      if (key !== "id" && key !== "chat_id") set[key] = ctx.stored(tpl);
+      if (key !== "id" && key !== "chat_id")
+        set[key] = cellCode(ctx.tables[it.table]?.fields[key], ctx.stored(tpl));
     ctx.effects.updates.push({ table: it.table, id: it.row.id, set });
     ctx.conv.vars[it.name] = withCalc(ctx.tables[it.table], { ...it.row, ...set });
     return "next";
@@ -128,7 +130,7 @@ export const tableChange: Block = {
 export const tableDrop: Block = {
   async run(ctx) {
     const it = held(ctx);
-    if (!it) return "fail";
+    if (!it || it.row.units || String(it.row.key ?? "").startsWith("booking:")) return "fail";
     ctx.effects.updates.push({ table: it.table, id: it.row.id, set: { [DROPPED]: true } });
     delete ctx.conv.vars[it.name];
     return "next";

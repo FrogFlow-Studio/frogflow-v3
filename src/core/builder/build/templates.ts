@@ -1,3 +1,4 @@
+import { withStatuses } from "./columns";
 import type { BotSpec } from "../spec";
 import {
   HANDOFF,
@@ -763,11 +764,11 @@ export function templateSpec(id: TemplateId, o: TemplateOptions): BotSpec {
       return Object.fromEntries(languages.map((l) => [l, r[l]]));
     return Object.fromEntries(Object.entries(r).map(([k, x]) => [k, localize(x)]));
   };
-  return {
+  return withStatuses({
     specVersion: 1,
     bot: { name: o.name.slice(0, 64) || "Bot", languages, defaultLanguage: languages[0]! },
     start: "hello",
     commands: { start: "hello" },
     ...(localize(SPECS[id](o)) as object),
-  } as unknown as BotSpec;
+  } as unknown as BotSpec);
 }

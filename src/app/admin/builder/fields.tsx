@@ -30,6 +30,7 @@ import { formSteps } from "@/core/builder/spec/answers";
 import type { BotSpec, Condition as ConditionRule, Lang, LocalText } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { columnTitle, pickText, tableTitle, varTitle } from "./labels";
+import { CellsField } from "./cells";
 import { CardsField, MediaField, PlaceField } from "./media";
 import type { Screen } from "./shared";
 import { TextTools } from "./text-tools";
@@ -191,7 +192,7 @@ function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: 
     case "table":
       return tableTitle(s.t, value, spec.tables[value]?.label ?? null, s.locale);
     case "column":
-      if (!value) return s.t("builder.noPhotoColumn");
+      if (!value) return s.t(`builder.none.${NONE.has(set.key) ? set.key : "photo"}` as AdminKey);
       return columnTitle(
         s.t,
         value,
@@ -208,6 +209,17 @@ function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: 
       const from = Object.values(spec.steps).find((x) => "saveAs" in x && x.saveAs === value);
       return from && "text" in from ? pickText(from.text, s.locale, main) : value;
     }
+    case "row": {
+      if (!value) return s.t("builder.noMaster");
+      const from = Object.values(spec.steps).find(
+        (x) =>
+          (x.type === "pick" && x.saveAs === value) ||
+          (x.type === "block" && x.params?.saveAs === value),
+      );
+      const table =
+        from?.type === "pick" ? from.from : from?.type === "block" ? from.params?.table : "";
+      return tableTitle(s.t, String(table), spec.tables[String(table)]?.label ?? null, s.locale);
+    }
     case "scale":
       return value === "5" ? "⭐ 1–5" : "1–10";
     case "currency":
@@ -216,6 +228,10 @@ function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: 
 }
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
+/** Как назвать «столбца нет» у каждой настройки. */
+const NONE = new Set(["by", "stock", "daysOffField"]);
+/** Подсказка, как это писать. */
+const HINTED = new Set(["like", "breaks", "daysOff"]);
 
 function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Setting }) {
   const label = set.label
@@ -311,6 +327,8 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
           </select>
         </label>
       );
+    case "cells":
+      return <CellsField s={s} spec={spec} id={id} onChange={onChange} set={set} />;
     case "columns": {
       const fields = Object.entries(spec.tables[set.table]?.fields ?? {});
       return (
@@ -418,10 +436,19 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
             className="input"
             inputMode={set.mode}
             defaultValue={set.value}
-            onBlur={(e) => (e.target.value.trim() === set.value ? undefined : put(e.target.value))}
+            onBlur={(e) =>
+              e.target.value.trim() === set.value
+                ? undefined
+                : onChange(
+                    setSetting(spec, id, set.key, e.target.value),
+                    HINTED.has(set.key) ? s.t(`builder.${set.key}Hint` as AdminKey) : undefined,
+                  )
+            }
           />
-          {set.key === "like" ? (
-            <span className="mt-1 block text-xs text-muted">{s.t("builder.likeHint")}</span>
+          {HINTED.has(set.key) ? (
+            <span className="mt-1 block text-xs text-muted">
+              {s.t(`builder.${set.key}Hint` as AdminKey)}
+            </span>
           ) : null}
         </label>
       );

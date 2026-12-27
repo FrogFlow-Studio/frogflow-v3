@@ -40,6 +40,8 @@ const NEEDS: Partial<Record<StepKind, StepKind[]>> = {
   branch: ["ask"],
   review: ["ask"],
   unremind: ["remind"],
+  change: ["save", "find"],
+  drop: ["save", "find"],
 };
 
 describe("собрать бота с нуля руками", () => {
@@ -63,7 +65,7 @@ describe("собрать бота с нуля руками", () => {
     const { spec, ids } = chain(blank(), ["ask", "phone"]);
     for (const kind of STEP_KINDS) {
       const r = addStep(spec, ids[0]!, "next", kind, o);
-      if (kind === "unremind") {
+      if (["unremind", "change", "drop"].includes(kind)) {
         expect(r).toBeNull();
         continue;
       }

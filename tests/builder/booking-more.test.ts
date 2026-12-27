@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkSpec } from "@/core/builder/check";
-import { daysOffOf } from "@/core/builder/engine/blocks/booking";
+import { daysOffOf } from "@/core/builder/spec/calendar";
 import type { BotSpec } from "@/core/builder/spec";
 import { MemoryStore, simChat } from "./sim";
 

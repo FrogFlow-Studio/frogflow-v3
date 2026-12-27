@@ -142,7 +142,10 @@ describe("таблицы руками", () => {
   it("без вопроса столбец в таблицу бота не добавить: его некому заполнить", () => {
     const spec = templateSpec("requests", opts);
     const table = [...filledByBot(spec)].find((k) => spec.tables[k])!;
-    expect(addColumn(spec, table, "Адрес", "text")).toBeNull();
+    const quiet = addColumn(spec, table, "Мастер", "text")!;
+    // Без вопроса столбец заполняет сам владелец: лишнего шага в разговоре нет.
+    expect(quiet.ask).toBeUndefined();
+    expect(quiet.spec.steps).toEqual(spec.steps);
     expect(addColumn(spec, "нет", "Адрес", "text", "?")).toBeNull();
     expect(addColumn(spec, table, "  ", "text", "?")).toBeNull();
   });

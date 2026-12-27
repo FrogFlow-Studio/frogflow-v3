@@ -100,6 +100,9 @@ const BLOCK_KIND: Record<string, string> = {
   "invite.link": "invite",
   "invite.credit": "credit",
   "table.show": "show",
+  "table.find": "find",
+  "table.change": "change",
+  "table.drop": "drop",
 };
 
 /** Вид шага словами: тот же, что владелец выбирал, когда добавлял. */

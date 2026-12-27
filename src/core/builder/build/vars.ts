@@ -145,10 +145,16 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
     return [{ ref: step.saveAs, kind: "choice", from: id, label: step.text, key: null }];
   if (step.type === "cards" && step.items)
     return [{ ref: step.saveAs, kind: "choice", from: id, label: step.choose ?? null, key: null }];
-  if (step.type === "pick" || step.type === "cards")
-    return Object.entries(spec.tables[step.from ?? ""]?.fields ?? {}).map(([field, f]) => ({
-      ref: `${step.saveAs}.${field}`,
-      kind: f.type === "number" || f.type === "money" ? ("number" as const) : ("text" as const),
+  const found = step.type === "block" && step.block === "table.find" ? step.params : undefined;
+  const [from, as] = found
+    ? [String(found.table), String(found.saveAs)]
+    : step.type === "pick" || step.type === "cards"
+      ? [step.from ?? "", step.saveAs]
+      : ["", null];
+  if (as !== null)
+    return Object.entries(spec.tables[from]?.fields ?? {}).map(([field, f]) => ({
+      ref: `${as}.${field}`,
+      kind: ["number", "money", "calc"].includes(f.type) ? ("number" as const) : ("text" as const),
       from: id,
       label: f.label,
       key: null,

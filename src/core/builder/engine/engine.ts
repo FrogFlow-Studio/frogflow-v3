@@ -22,7 +22,7 @@ import { render } from "./template";
 import { clockAfter, isoToday, localDay, nextRepeat, nowVar } from "./clock";
 import { findWord } from "./words";
 import { FRIEND_LINK, stepTargets } from "@/core/builder/spec";
-import { firstStatus, rowWords, withCalc } from "@/core/builder/spec/cells";
+import { cellCode, firstStatus, rowWords, withCalc } from "@/core/builder/spec/cells";
 import { runFormula } from "@/core/builder/spec/formula";
 import { parseMarkup, shield } from "@/core/builder/spec/markup";
 import { builtinBlocks } from "./blocks/index";
@@ -1153,7 +1153,8 @@ export function createEngine(opts: EngineOptions) {
         }
         case "save": {
           const row: Row = {};
-          for (const [field, tpl] of Object.entries(step.values)) row[field] = stored(tpl);
+          for (const [field, tpl] of Object.entries(step.values))
+            row[field] = cellCode(spec.tables[step.table]?.fields[field], stored(tpl));
           // Чья это строка: по ней её видно в карточке клиента, и ему можно написать о ней.
           row.chat_id ??= conv.chatId;
           // Номер нужен, чтобы строку потом могли поменять бот и продавец.
@@ -1316,9 +1317,10 @@ export function createEngine(opts: EngineOptions) {
       const units = unitsOf(row);
       // Отмена записи из таблицы: то же, что кнопка «Отменить», время снова свободно.
       const booked = set.status === "cancelled" && cancelBooking(conv, fx, ev.id, "seller", now());
+      const slot = String(row.key ?? "").startsWith("booking:");
+      // Товар и время отменённого уже свободны для других: вернуть такую строку в работу нельзя.
+      if ((units.length || slot) && "status" in set && row.status === "cancelled") return false;
       if (units.length && "status" in set) {
-        // Товар отменённого заказа уже в продаже: вернуть заказ в работу нельзя.
-        if (row.status === "cancelled") return false;
         if (set.status === "cancelled") fx.free.push(...units);
       }
       const table = spec.tables[ev.table];

@@ -55,6 +55,8 @@ function other(s: Setting): SettingValue {
       return s.options.at(-1)!;
     case "columns":
       return s.value.slice(0, 1);
+    case "cells":
+      return Object.fromEntries(Object.keys(s.value).map((k) => [k, "Новое"]));
     case "url":
       return "https://example.com/a.jpg";
     case "media":
@@ -63,13 +65,18 @@ function other(s: Setting): SettingValue {
     case "place":
       return null;
     case "plain":
+      if (s.key === "breaks") return "13:00-14:00";
+      if (s.key === "daysOff") return "31.12.2026";
       return s.mode === "tel" ? "+7 701 111 22 33" : "Айгуль";
   }
 }
 
 describe("настройки шага руками", () => {
   it.each(STEP_KINDS)("%s: каждую настройку можно поменять, бот остаётся рабочим", (kind) => {
-    const base = add(add(blank(), "remind").spec, "ask");
+    // Найденная строка нужна шагам, которые её меняют.
+    const saved = add(add(blank(), "remind").spec, "ask");
+    const kept = add(saved.spec, "save", saved.last, saved.lastSlot);
+    const base = add(kept.spec, "find", kept.last, kept.lastSlot);
     const r = add(base.spec, kind, base.last, base.lastSlot);
     for (const id of Object.keys(r.spec.steps))
       for (const s of stepSettings(r.spec, id)) {
