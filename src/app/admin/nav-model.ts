@@ -64,6 +64,8 @@ export type NavShop = {
    * рабочее место конструктора. Страницы магазина по прямой ссылке открываются.
    */
   builderOnly?: boolean;
+  /** Подписки по классам (персональный модуль, settings.grade_subs): «Классы и недели». */
+  gradeSubs?: boolean;
 };
 
 export type AdminNav = {
@@ -244,6 +246,7 @@ function buildNav(shop: NavShop): AdminNav {
     id: "learning",
     label: "nav.groupLearning",
     items: compact<NavItem>([
+      shop.gradeSubs && { to: "/admin/grade-subs", label: "gradeSubs.nav" },
       m.courses && { to: "/admin/students", label: "nav.students" },
       m.courses && homework,
     ]),

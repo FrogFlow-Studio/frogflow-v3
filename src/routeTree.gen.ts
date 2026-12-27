@@ -59,6 +59,7 @@ import { Route as AdminAuthedConsultantRouteImport } from './routes/admin._authe
 import { Route as AdminAuthedCostRouteImport } from './routes/admin._authed.cost'
 import { Route as AdminAuthedCustomersRouteImport } from './routes/admin._authed.customers'
 import { Route as AdminAuthedDiscountsRouteImport } from './routes/admin._authed.discounts'
+import { Route as AdminAuthedGradeSubsRouteImport } from './routes/admin._authed.grade-subs'
 import { Route as AdminAuthedHelpRouteImport } from './routes/admin._authed.help'
 import { Route as AdminAuthedHomeworkRouteImport } from './routes/admin._authed.homework'
 import { Route as AdminAuthedIgImportRouteImport } from './routes/admin._authed.ig-import'
@@ -425,6 +426,11 @@ const AdminAuthedCustomersRoute = AdminAuthedCustomersRouteImport.update({
 const AdminAuthedDiscountsRoute = AdminAuthedDiscountsRouteImport.update({
   id: '/discounts',
   path: '/discounts',
+  getParentRoute: () => AdminAuthedRoute,
+} as any)
+const AdminAuthedGradeSubsRoute = AdminAuthedGradeSubsRouteImport.update({
+  id: '/grade-subs',
+  path: '/grade-subs',
   getParentRoute: () => AdminAuthedRoute,
 } as any)
 const AdminAuthedHelpRoute = AdminAuthedHelpRouteImport.update({
@@ -1089,6 +1095,7 @@ export interface FileRoutesByFullPath {
   '/admin/cost': typeof AdminAuthedCostRoute
   '/admin/customers': typeof AdminAuthedCustomersRoute
   '/admin/discounts': typeof AdminAuthedDiscountsRoute
+  '/admin/grade-subs': typeof AdminAuthedGradeSubsRoute
   '/admin/help': typeof AdminAuthedHelpRoute
   '/admin/homework': typeof AdminAuthedHomeworkRoute
   '/admin/ig-import': typeof AdminAuthedIgImportRoute
@@ -1256,6 +1263,7 @@ export interface FileRoutesByTo {
   '/admin/cost': typeof AdminAuthedCostRoute
   '/admin/customers': typeof AdminAuthedCustomersRoute
   '/admin/discounts': typeof AdminAuthedDiscountsRoute
+  '/admin/grade-subs': typeof AdminAuthedGradeSubsRoute
   '/admin/help': typeof AdminAuthedHelpRoute
   '/admin/homework': typeof AdminAuthedHomeworkRoute
   '/admin/ig-import': typeof AdminAuthedIgImportRoute
@@ -1426,6 +1434,7 @@ export interface FileRoutesById {
   '/admin/_authed/cost': typeof AdminAuthedCostRoute
   '/admin/_authed/customers': typeof AdminAuthedCustomersRoute
   '/admin/_authed/discounts': typeof AdminAuthedDiscountsRoute
+  '/admin/_authed/grade-subs': typeof AdminAuthedGradeSubsRoute
   '/admin/_authed/help': typeof AdminAuthedHelpRoute
   '/admin/_authed/homework': typeof AdminAuthedHomeworkRoute
   '/admin/_authed/ig-import': typeof AdminAuthedIgImportRoute
@@ -1597,6 +1606,7 @@ export interface FileRouteTypes {
     | '/admin/cost'
     | '/admin/customers'
     | '/admin/discounts'
+    | '/admin/grade-subs'
     | '/admin/help'
     | '/admin/homework'
     | '/admin/ig-import'
@@ -1764,6 +1774,7 @@ export interface FileRouteTypes {
     | '/admin/cost'
     | '/admin/customers'
     | '/admin/discounts'
+    | '/admin/grade-subs'
     | '/admin/help'
     | '/admin/homework'
     | '/admin/ig-import'
@@ -1933,6 +1944,7 @@ export interface FileRouteTypes {
     | '/admin/_authed/cost'
     | '/admin/_authed/customers'
     | '/admin/_authed/discounts'
+    | '/admin/_authed/grade-subs'
     | '/admin/_authed/help'
     | '/admin/_authed/homework'
     | '/admin/_authed/ig-import'
@@ -2459,6 +2471,13 @@ declare module '@tanstack/react-router' {
       path: '/discounts'
       fullPath: '/admin/discounts'
       preLoaderRoute: typeof AdminAuthedDiscountsRouteImport
+      parentRoute: typeof AdminAuthedRoute
+    }
+    '/admin/_authed/grade-subs': {
+      id: '/admin/_authed/grade-subs'
+      path: '/grade-subs'
+      fullPath: '/admin/grade-subs'
+      preLoaderRoute: typeof AdminAuthedGradeSubsRouteImport
       parentRoute: typeof AdminAuthedRoute
     }
     '/admin/_authed/help': {
@@ -3329,6 +3348,7 @@ interface AdminAuthedRouteChildren {
   AdminAuthedCostRoute: typeof AdminAuthedCostRoute
   AdminAuthedCustomersRoute: typeof AdminAuthedCustomersRoute
   AdminAuthedDiscountsRoute: typeof AdminAuthedDiscountsRoute
+  AdminAuthedGradeSubsRoute: typeof AdminAuthedGradeSubsRoute
   AdminAuthedHelpRoute: typeof AdminAuthedHelpRoute
   AdminAuthedHomeworkRoute: typeof AdminAuthedHomeworkRoute
   AdminAuthedIgImportRoute: typeof AdminAuthedIgImportRoute
@@ -3390,6 +3410,7 @@ const AdminAuthedRouteChildren: AdminAuthedRouteChildren = {
   AdminAuthedCostRoute: AdminAuthedCostRoute,
   AdminAuthedCustomersRoute: AdminAuthedCustomersRoute,
   AdminAuthedDiscountsRoute: AdminAuthedDiscountsRoute,
+  AdminAuthedGradeSubsRoute: AdminAuthedGradeSubsRoute,
   AdminAuthedHelpRoute: AdminAuthedHelpRoute,
   AdminAuthedHomeworkRoute: AdminAuthedHomeworkRoute,
   AdminAuthedIgImportRoute: AdminAuthedIgImportRoute,

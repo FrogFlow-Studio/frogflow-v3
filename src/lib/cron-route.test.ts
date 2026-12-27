@@ -18,6 +18,7 @@ const V2 = {
     vip: { token_enc: "x", username: "vipbot" },
     zernio: { profile_id: "p", account_ids: ["a"] },
     consultant_cache_warm: true,
+    grade_subs: true,
   },
 };
 const V1 = {
@@ -28,6 +29,7 @@ const V1 = {
     vip: { token_enc: "x", username: "vipbot" },
     zernio: { profile_id: "p", account_ids: ["a"] },
     consultant_cache_warm: true,
+    grade_subs: true,
   },
 };
 const NONE = {
@@ -37,6 +39,7 @@ const NONE = {
     vip: { token_enc: "x", username: "vipbot" },
     zernio: { profile_id: "p", account_ids: ["a"] },
     consultant_cache_warm: true,
+    grade_subs: true,
   },
 };
 
@@ -96,6 +99,7 @@ vi.mock("@/channels/telegram/jobs", () => ({
   runSubscriptionsFor: hit("subscriptions"),
   runCourseLessons: hit("courses"),
   runCourseLives: hit("courseLives"),
+  runGradeSubs: hit("gradeSubs"),
 }));
 vi.mock("@/core/storefront/web-expire", () => ({ expireWebOrders: hit("webOrders") }));
 vi.mock("@/core/orders/chat-expire", () => ({ expireChatOrders: hit("chatOrders") }));
@@ -198,7 +202,7 @@ const JOBS: Record<string, string[]> = {
   ],
   vip: ["vip"],
   giveaways: ["giveaways"],
-  "course-lives": ["courseLives"],
+  "course-lives": ["courseLives", "gradeSubs"],
   "comment-dm-fallback": ["commentDm"],
   "inbox-poll": ["inboxPoll", "cacheWarm"],
   observer: ["observer"],

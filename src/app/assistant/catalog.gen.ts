@@ -1948,6 +1948,38 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z .object({ id: z.string().max(16), userKey: z.string().max(80), reason: z.string().max(500) })"
  },
  {
+  "name": "gradeSubsFn",
+  "file": "admin/grade-subs.functions",
+  "method": "GET",
+  "doc": "Четверти, классы, товары, заполненность недель и подписчики.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (gradeSubsPage)",
+  "input": ""
+ },
+ {
+  "name": "saveGradeSubsFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Сохранить четверти, классы, предметы и товары подписки.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (saveGradeConfig)",
+  "input": "z.object({ config: z.unknown() })"
+ },
+ {
+  "name": "gradeWeekFn",
+  "file": "admin/grade-subs.functions",
+  "method": "GET",
+  "doc": "Материалы одной клетки «предмет × неделя».",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (gradeWeekMaterials)",
+  "input": "cell; где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), })"
+ },
+ {
+  "name": "saveGradeWeekFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Заменить файлы и ссылки недели предмета.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (saveGradeWeek)",
+  "input": "cell .extend({ files: z .array( z.object({ path: z.string().max(200), name: z.string().trim().min(1).max(120), size: z.number().int().nonnegative().nullable(), }), ) .max(50), links: z .array(z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500) })) .max(50), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), })"
+ },
+ {
   "name": "ticketsFn",
   "file": "admin/helpdesk.functions",
   "method": "GET",
@@ -5297,6 +5329,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/funnel.functions": () => import("@/app/admin/funnel.functions"),
   "admin/gift-wrap.functions": () => import("@/app/admin/gift-wrap.functions"),
   "admin/giveaways.functions": () => import("@/app/admin/giveaways.functions"),
+  "admin/grade-subs.functions": () => import("@/app/admin/grade-subs.functions"),
   "admin/helpdesk.functions": () => import("@/app/admin/helpdesk.functions"),
   "admin/homework.functions": () => import("@/app/admin/homework.functions"),
   "admin/instagram.functions": () => import("@/app/admin/instagram.functions"),

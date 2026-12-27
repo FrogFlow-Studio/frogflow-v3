@@ -611,6 +611,33 @@ export async function runCourseLives(tenant: Tenant) {
   });
 }
 
+/**
+ * Подписки по классам (settings.grade_subs): «неделя открыта», напоминания о
+ * конце срока и «закончилась». Каждое сообщение один раз (отметка до отправки).
+ */
+export async function runGradeSubs(tenant: Tenant) {
+  if (!tenant.telegramTokenEnc) return { skipped: "no telegram" };
+  const ctx = tenantContext(tenant);
+  if (ctx.tenant.settings.grade_subs !== true) return { skipped: "module off" };
+  const { gradeNotices } = await import("@/core/grade-subs/notify.server");
+  const { gradeNoticeMessage } = await import("./grade-subs/notice");
+  const { getCustomerByTelegramId } = await import("@/core/customers/customers");
+  const tg = api(ctx);
+  const fallback = ctx.tenant.settings.default_locale ?? "ru";
+  return gradeNotices(ctx, async (n) => {
+    const c = await getCustomerByTelegramId(ctx, n.telegramId).catch(() => null);
+    const locale = isLocale(c?.state.locale) ? c.state.locale : fallback;
+    const m = gradeNoticeMessage(n, locale, ctx.timezone);
+    const r = await tg.call("sendMessage", {
+      chat_id: n.telegramId,
+      text: m.text,
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: m.keyboard },
+    });
+    return r.ok;
+  });
+}
+
 /** «12 мин», «2 ч 5 мин» — сколько покупатель ждёт (язык продавца, по умолчанию русский). */
 export function waitedLabel(since: string, now = Date.now(), locale: Locale = "ru"): string {
   return waitedText(locale, since, now);
