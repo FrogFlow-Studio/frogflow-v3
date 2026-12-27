@@ -35,7 +35,8 @@ export function testTitles(src: string): string[] {
 /** Сколько `getByRole(role, { name: "строка" })` без `exact: true` (регулярные имена не считаем). */
 export function looseRoleNames(src: string): number {
   let n = 0;
-  const re = /getByRole\(\s*(["'`])[\w-]+\1\s*,\s*\{([^}]*)\}/g;
+  // `${...}` внутри шаблонной строки имени не закрывает объект параметров.
+  const re = /getByRole\(\s*(["'`])[\w-]+\1\s*,\s*\{((?:\$\{[^}]*\}|[^}])*)\}/g;
   for (const m of clean(src).matchAll(re)) {
     const body = m[2]!;
     if (/\bname:\s*["'`]/.test(body) && !/\bexact:\s*true\b/.test(body)) n++;
