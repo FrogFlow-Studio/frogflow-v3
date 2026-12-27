@@ -1,3 +1,4 @@
+import { PALETTE, type PaletteGroup } from "@/core/builder/build/palette";
 import { TEMPLATE_IDS } from "@/core/builder/build/templates";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -13,7 +14,8 @@ import { Card, ErrorBox, useAction } from "@/app/ui";
 import { sleep, type BuilderView, type DraftView, type Screen } from "./shared";
 
 const EXAMPLES = ["tickets", "booking", "requests", "survey"] as const;
-const TEMPLATES = TEMPLATE_IDS;
+/** Пустой лист — это кнопка «Собрать самому», среди примеров его нет. */
+const EXAMPLE_BOTS = TEMPLATE_IDS.filter((id) => id !== "blank");
 
 /** Почему ИИ закрыт, словами и со ссылкой, если владелец может это изменить. */
 export function AiLocked({ ai, s }: { ai: BuilderView["ai"]; s: Screen }) {
@@ -49,7 +51,7 @@ export function OutcomeNote({ result, s }: { result: string | null; s: Screen })
   return key ? <p className="text-sm text-muted">{s.t(key as AdminKey)}</p> : null;
 }
 
-/** Первый экран: описать бота словами или взять готового. */
+/** Первый экран: собрать бота самому; ниже — описать словами или переделать готовый пример. */
 export function StartScreen({
   s,
   view,
@@ -71,7 +73,7 @@ export function StartScreen({
     setResult(r.result);
     await s.refresh();
   });
-  const take = useAction(async (template: (typeof TEMPLATES)[number]) => {
+  const take = useAction(async (template: (typeof TEMPLATE_IDS)[number]) => {
     if (!sure()) return;
     const r = await startTemplateFn({ data: { template } });
     setResult(r.result);
@@ -92,6 +94,28 @@ export function StartScreen({
             : s.t("builder.failed")}
         </div>
       )}
+      <Card title={s.t("builder.own.title")}>
+        <p className="text-sm">{s.t("builder.own.text")}</p>
+        <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-2">
+          {(Object.keys(PALETTE) as PaletteGroup[]).map((g) => (
+            <div key={g}>
+              <dt className="font-medium">{s.t(`builder.group.${g}` as AdminKey)}</dt>
+              <dd className="text-muted">
+                {PALETTE[g].map((k) => s.t(`builder.kind.${k}` as AdminKey)).join(", ")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <button
+          type="button"
+          className="btn-primary mt-4"
+          disabled={take.busy}
+          onClick={() => void take.run("blank").catch(() => {})}
+        >
+          {s.t("builder.own.start")}
+        </button>
+        <ErrorBox error={take.error} />
+      </Card>
       <Card title={s.t("builder.describe")}>
         <p className="mb-3 text-sm text-muted">{s.t("builder.describeHint")}</p>
         <textarea
@@ -117,7 +141,7 @@ export function StartScreen({
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className="btn-primary"
+            className="btn-secondary"
             disabled={view.ai !== "ok" || tooShort || describe.busy}
             title={tooShort ? s.t("builder.short") : undefined}
             onClick={() => void describe.run().catch(() => {})}
@@ -134,7 +158,7 @@ export function StartScreen({
       <Card title={s.t("builder.templates")}>
         <p className="mb-3 text-sm text-muted">{s.t("builder.templatesHint")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {TEMPLATES.map((id) => (
+          {EXAMPLE_BOTS.map((id) => (
             <div key={id} className="flex flex-col rounded-lg border border-line p-3">
               <div className="font-medium">{s.t(`builder.tpl.${id}` as AdminKey)}</div>
               <p className="mt-1 flex-1 text-sm text-muted">
@@ -151,7 +175,6 @@ export function StartScreen({
             </div>
           ))}
         </div>
-        <ErrorBox error={take.error} />
       </Card>
     </div>
   );

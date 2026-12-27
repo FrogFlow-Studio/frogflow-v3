@@ -72,8 +72,8 @@ describe("страницы ниш", () => {
       expect(planFeatureKeys(NICHE_PRICING.courses, "basic")).toContain("pricing.courses");
     expect(openNichePages()).toEqual(
       inPlan
-        ? ["cakes", "materials", "courses", "instagram", "kaspi"]
-        : ["cakes", "materials", "instagram", "kaspi"],
+        ? ["cakes", "materials", "courses", "instagram", "kaspi", "builder"]
+        : ["cakes", "materials", "instagram", "kaspi", "builder"],
     );
   });
 

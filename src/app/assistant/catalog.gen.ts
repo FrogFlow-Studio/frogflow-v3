@@ -284,6 +284,286 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
  {
+  "name": "translateTextsFn",
+  "file": "admin/builder-ai.functions",
+  "method": "POST",
+  "doc": "Служебная: перевести пачку текстов своего бота. Экран сам кладёт переводы в схему.",
+  "hint": "Зовёт app/admin/builder-ai.server (translateTexts)",
+  "input": "z .object({ from: lang, to: z.array(lang).min(1).max(4), texts: z .array(z.object({ id: z.string().max(300), text: z.string().min(1).max(4096) })) .min(1) .max(BATCH_TEXTS) .refine( (xs) => xs.length === 1 || xs.reduce((n, x) => n + x.text.length, 0) <= BATCH_CHARS, ), }); где lang = z.enum(LANGUAGES)"
+ },
+ {
+  "name": "changeToneFn",
+  "file": "admin/builder-ai.functions",
+  "method": "POST",
+  "doc": "Служебная: переписать один текст своего бота короче, теплее или строже.",
+  "hint": "Зовёт app/admin/builder-ai.server (changeTone)",
+  "input": "z.object({ text: z.string().trim().min(2).max(4096), tone: z.enum(TONES) })"
+ },
+ {
+  "name": "adviseReportFn",
+  "file": "admin/builder-ai.functions",
+  "method": "POST",
+  "doc": "Служебная: совет, что поправить в шагах, где клиенты уходят.",
+  "hint": "Зовёт app/admin/builder-ai.server (adviseReport)",
+  "input": "z .object({ days: z.number().int().min(1).max(366).nullable(), locale: z.enum(SUPPORTED_LOCALES), })"
+ },
+ {
+  "name": "builderClientsFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Клиенты своего бота: поиск, отбор по метке, покупке, языку и давности.",
+  "hint": "Зовёт app/admin/builder-scope.server (staffScope); app/admin/builder-clients.server (builderClients)",
+  "input": "MailFilter.extend({ q: z.string().max(100).optional(), waiting: z.boolean().optional(), mine: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000), })"
+ },
+ {
+  "name": "builderClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Карточка клиента своего бота: ответы, метки, заявки и переписка.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderClient)",
+  "input": "z.object({ chat, locale: z.string().max(5) }); где chat = z.string().regex(CHAT_ID)"
+ },
+ {
+  "name": "builderChatLogFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Служебная: прежние сообщения переписки с клиентом своего бота.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderChatLog)",
+  "input": "z.object({ chat, before: z.number().int().positive() }); где chat = z.string().regex(CHAT_ID)"
+ },
+ {
+  "name": "replyToBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Ответить клиенту своего бота. Бот после этого молчит, пока клиента ему не вернут.",
+  "hint": "Зовёт app/admin/builder-clients.server (replyToClient)",
+  "input": "z .object({ chat, text: z.string().trim().max(4096), media: Media.optional() }) .refine((v) => (v.media ? v.text.length <= 1024 : v.text.length > 0)); где chat = z.string().regex(CHAT_ID)"
+ },
+ {
+  "name": "returnBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Вернуть клиента своего бота боту: дальше ему отвечает бот.",
+  "hint": "Зовёт app/admin/builder-clients.server (returnClient)",
+  "input": "z.object({ chat }); где chat = z.string().regex(CHAT_ID)"
+ },
+ {
+  "name": "changeBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "",
+  "hint": "Зовёт app/admin/builder-clients.server (changeClient)",
+  "input": "z .object({ chat, change: z.discriminatedUnion(\"kind\", [ z.object({ kind: z.literal(\"assign\"), to: who.nullable() }), z.object({ kind: z.literal(\"tag\"), tag: Id, on: z.boolean() }), z.object({ kind: z.literal(\"mail\"), on: z.boolean() }), ]), }); где chat = z.string().regex(CHAT_ID); who = z.string().min(1).max(100)"
+ },
+ {
+  "name": "eraseBotClientFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Стереть клиента своего бота по его просьбе: ответы, заявки, переписку. Вернуть нельзя.",
+  "hint": "Зовёт app/admin/builder-clients.server (eraseBotClient)",
+  "input": "z.object({ chat }); где chat = z.string().regex(CHAT_ID)"
+ },
+ {
+  "name": "builderMailsFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Рассылки своего бота с итогами: дошло, не дошло, остановили бота, нажали кнопку.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderMails)",
+  "input": "z.object({ before: z.number().int().positive().optional() })"
+ },
+ {
+  "name": "builderSourcesFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Служебная: коды ссылок, по которым приходили клиенты своего бота.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderSources)",
+  "input": ""
+ },
+ {
+  "name": "mailAudienceFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Сколько клиентов своего бота получит рассылка с таким отбором.",
+  "hint": "Зовёт app/admin/builder-clients.server (audience)",
+  "input": "MailFilter"
+ },
+ {
+  "name": "saveBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Сохранить черновик рассылки своего бота. Клиентам ничего не уходит.",
+  "hint": "Зовёт app/admin/builder-clients.server (saveBotMail)",
+  "input": "z.object({ id: mailId.nullable(), body: MailBody }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "removeBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Удалить черновик рассылки своего бота.",
+  "hint": "Зовёт app/admin/builder-clients.server (removeBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "testBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Прислать рассылку своего бота на пробу администраторам магазина.",
+  "hint": "Зовёт app/admin/builder-clients.server (testBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "startBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Отправить рассылку своего бота клиентам сейчас или в назначенное время.",
+  "hint": "Зовёт app/admin/builder-clients.server (startBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "cancelBotMailFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Остановить рассылку своего бота: кому не успели, тем не уйдёт.",
+  "hint": "Зовёт app/admin/builder-clients.server (cancelBotMail)",
+  "input": "z.object({ id: mailId }); где mailId = z.string().regex(/^[a-z0-9]{6,20}$/)"
+ },
+ {
+  "name": "builderMoneyFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Деньги своего бота: сколько пришло и сколько вернули, за месяц по дням или за год по месяцам.",
+  "hint": "Зовёт app/admin/builder-money.server (moneyReport)",
+  "input": "z.object({ period: z.string().regex(/^20\\d\\d(-(0[1-9]|1[0-2]))?$/) })"
+ },
+ {
+  "name": "refundBotPaymentFn",
+  "file": "admin/builder-clients.functions",
+  "method": "POST",
+  "doc": "Вернуть деньги клиенту своего бота. Звёзды возвращает Telegram, остальное записывается в журнал.",
+  "hint": "Зовёт app/admin/builder-money.server (refundPayment)",
+  "input": "z .object({ id: z.number().int().positive(), amount: z.number().positive().max(1e12), was: z.number().min(0).max(1e12), })"
+ },
+ {
+  "name": "builderReportFn",
+  "file": "admin/builder-clients.functions",
+  "method": "GET",
+  "doc": "Путь клиентов по своему боту: сколько дошло до каждого шага, где уходят, откуда пришли.",
+  "hint": "Зовёт app/admin/builder-clients.server (builderReport)",
+  "input": "z .object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).nullable(), locale: z.enum(SUPPORTED_LOCALES), })"
+ },
+ {
+  "name": "builderLinksFn",
+  "file": "admin/builder-links.functions",
+  "method": "GET",
+  "doc": "Адреса и готовые примеры, чтобы связать своего бота с сайтом, CRM и календарём.",
+  "hint": "Зовёт app/admin/builder-links.server (builderLinks)",
+  "input": ""
+ },
+ {
+  "name": "renewBuilderKeyFn",
+  "file": "admin/builder-links.functions",
+  "method": "POST",
+  "doc": "Служебная: новый ключ связи своего бота. Прежний перестаёт действовать сразу.",
+  "hint": "Зовёт app/admin/builder-links.server (renewBuilderKey)",
+  "input": ""
+ },
+ {
+  "name": "setBuilderChannelFn",
+  "file": "admin/builder-links.functions",
+  "method": "POST",
+  "doc": "Включить или выключить своего бота в Instagram или WhatsApp вместо магазина.",
+  "hint": "Зовёт app/admin/builder-links.server (setBuilderChannel)",
+  "input": "z.object({ channel: z.enum([\"instagram\", \"whatsapp\"]), on: z.boolean() })"
+ },
+ {
+  "name": "postBotMailFn",
+  "file": "admin/builder-links.functions",
+  "method": "POST",
+  "doc": "Опубликовать готовую рассылку своего бота записью в канале Telegram.",
+  "hint": "Зовёт app/admin/builder-links.server (postBotMail)",
+  "input": "z .object({ id: z.string().regex(/^[a-z0-9]{6,20}$/), channel: z.string().trim().regex(CHANNEL), })"
+ },
+ {
+  "name": "builderRowsFn",
+  "file": "admin/builder-rows.functions",
+  "method": "GET",
+  "doc": "Строки одной таблицы своего бота: поиск, отбор по статусу и порядок.",
+  "hint": "Зовёт app/admin/builder-rows.server (builderRows)",
+  "input": "Filter.extend({ table: name, offset: z.number().int().min(0).max(1_000_000).optional() }).parse( d, ),; где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); Filter = z.object({ q: z.string().max(100).optional(), where: z.record(name, z.string().regex(/^[\\w-]{0,60}$/)).optional(), sort: z.object({ column: name, desc: z.boolean() }).optional(), })"
+ },
+ {
+  "name": "drawBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Розыгрыш: выбрать случайного победителя из строк таблицы своего бота.",
+  "hint": "Зовёт app/admin/builder-rows.server (drawRow)",
+  "input": "Filter.extend({ table: name, skip: z.array(rowId).max(200) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); rowId = z.number().int().positive(); Filter = z.object({ q: z.string().max(100).optional(), where: z.record(name, z.string().regex(/^[\\w-]{0,60}$/)).optional(), sort: z.object({ column: name, desc: z.boolean() }).optional(), })"
+ },
+ {
+  "name": "saveBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Поменять строку таблицы своего бота. О новом статусе клиенту пишет бот.",
+  "hint": "",
+  "input": "z.object({ table: name, id: rowId, set: cells }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); rowId = z.number().int().positive(); cells = z.record(name, z.string().max(4000))"
+ },
+ {
+  "name": "addBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Завести строку в таблице своего бота руками: клиент позвонил или пришёл сам.",
+  "hint": "",
+  "input": "z.object({ table: name, key: once, set: cells }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); cells = z.record(name, z.string().max(4000)); once = z.string().regex(/^p[a-z0-9]{8,24}$/)"
+ },
+ {
+  "name": "dropBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Убрать строку из таблицы своего бота.",
+  "hint": "Зовёт app/admin/builder-rows.server (dropBotRow)",
+  "input": "z.object({ table: name, id: rowId }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); rowId = z.number().int().positive()"
+ },
+ {
+  "name": "readBotSheetFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Служебная: файл Excel в текст, чтобы показать строки до загрузки.",
+  "hint": "Зовёт core/catalog/xlsx.server (xlsxToCsv)",
+  "input": "z.object({ xlsx: z.string().min(1).max(4_000_000) })"
+ },
+ {
+  "name": "importBotRowsFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Служебная: загрузить в таблицу своего бота строки из файла. Строки с ошибками пропускаются.",
+  "hint": "Зовёт app/admin/builder-rows.server (importRows)",
+  "input": "z.object({ table: name, key: once, csv: z.string().min(1).max(4_000_000) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); once = z.string().regex(/^p[a-z0-9]{8,24}$/)"
+ },
+ {
+  "name": "botRefChoicesFn",
+  "file": "admin/builder-rows.functions",
+  "method": "GET",
+  "doc": "Служебная: строки связанной таблицы своего бота для выбора в клетке.",
+  "hint": "Зовёт app/admin/builder-rows.server (refChoices)",
+  "input": "z.object({ table: name, q: z.string().max(100) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
+ },
+ {
+  "name": "saveBotViewsFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Служебная: сохранённые виды таблицы своего бота (отбор, порядок, доска).",
+  "hint": "Зовёт core/tenant/resolve.server (patchTenantSettings)",
+  "input": "z.object({ table: name, views: z.array(View).max(12) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
+ },
+ {
+  "name": "setStaffOwnFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Показывать ли сотруднику своего бота только закреплённых за ним клиентов и их заявки.",
+  "hint": "Зовёт core/tenant/resolve.server (patchTenantSettings)",
+  "input": "z.object({ on: z.boolean() })"
+ },
+ {
   "name": "builderStateFn",
   "file": "admin/builder.functions",
   "method": "GET",
@@ -312,7 +592,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "POST",
   "doc": "Служебная: сохранить правку схемы своего бота, сделанную на экране. Помощнику не нужна.",
-  "hint": "Страница: /admin/builder «Свой бот». Зовёт app/admin/builder.server (editByHand)",
+  "hint": "Зовёт app/admin/builder.server (editByHand)",
   "input": "z .object({ draftId, base: z.string().max(64), /** Разница описаний строкой JSON: серверная функция не пропускает поля типа unknown. */ patch: z.string().max(400_000), }); где draftId = z.string().min(1).max(60)"
  },
  {
@@ -392,24 +672,72 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "GET",
   "doc": "Таблицы своего бота: заявки, записи, гости, оплаты и сколько в каждой строк.",
-  "hint": "Страница: /admin «Обзор». Зовёт app/admin/builder-tables.server (builderTables)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/builder-tables.server (builderTables); core/auth/roles (roleAllows); app/admin/builder-scope.server (staffScope)",
   "input": ""
- },
- {
-  "name": "builderRowsFn",
-  "file": "admin/builder.functions",
-  "method": "GET",
-  "doc": "Строки одной таблицы своего бота, от новых к старым.",
-  "hint": "Зовёт app/admin/builder-tables.server (builderRows)",
-  "input": "z.object({ table: tableKey, before: z.number().int().positive().optional() }); где tableKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
  },
  {
   "name": "confirmTransferFn",
   "file": "admin/builder.functions",
   "method": "POST",
   "doc": "Отметить перевод клиента своего бота: деньги пришли или не пришли. Клиент получит ответ.",
-  "hint": "Зовёт app/admin/builder-tables.server (confirmTransfer)",
+  "hint": "Зовёт app/admin/builder-tables.server (confirmTransfer); app/admin/builder-rows.server (assertRefMine); app/admin/builder-scope.server (staffScope)",
   "input": "z.object({ invoice: z.string().regex(/^\\w{1,40}$/), came: z.boolean() })"
+ },
+ {
+  "name": "cancelBookingFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Отменить запись клиента своего бота. Клиент получит сообщение, время снова станет свободным.",
+  "hint": "Зовёт app/admin/builder-tables.server (cancelBookingRow); app/admin/builder-rows.server (assertRefMine); app/admin/builder-scope.server (staffScope)",
+  "input": "z.object({ booking: z.string().regex(/^\\w{1,40}$/) })"
+ },
+ {
+  "name": "openBuilderTestFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Открыть проверочную ссылку: черновик своего бота в настоящем Telegram, клиенты его не видят.",
+  "hint": "Зовёт app/admin/builder-comfort.server (openTest)",
+  "input": ""
+ },
+ {
+  "name": "closeBuilderTestFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Закрыть проверочную ссылку своего бота и стереть записи пробы.",
+  "hint": "Зовёт app/admin/builder-comfort.server (closeTest)",
+  "input": ""
+ },
+ {
+  "name": "builderVersionSpecFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Служебная: описание прежней версии своего бота для сравнения на экране. Помощнику не нужна.",
+  "hint": "Зовёт app/admin/builder-comfort.server (versionSpec)",
+  "input": "z.object({ version: z.number().int().positive() })"
+ },
+ {
+  "name": "builderLibraryFn",
+  "file": "admin/builder.functions",
+  "method": "GET",
+  "doc": "Своя библиотека кусков бота: шаги и ветки, сохранённые, чтобы вставлять их в других ботов.",
+  "hint": "Зовёт app/admin/builder-comfort.server (readLibrary)",
+  "input": ""
+ },
+ {
+  "name": "saveBuilderClipFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Служебная: сохранить скопированный шаг или ветку в библиотеку. Помощнику не нужна.",
+  "hint": "Зовёт app/admin/builder-comfort.server (saveClip)",
+  "input": "z.object({ title: z.string().trim().min(1).max(80), clip: z.string().max(400_000) })"
+ },
+ {
+  "name": "deleteBuilderClipFn",
+  "file": "admin/builder.functions",
+  "method": "POST",
+  "doc": "Удалить кусок из своей библиотеки конструктора. Собранных ботов это не меняет.",
+  "hint": "Зовёт app/admin/builder-comfort.server (deleteClip)",
+  "input": "z.object({ id: z.string().min(1).max(60) })"
  },
  {
   "name": "productBundleFn",
@@ -4917,6 +5245,10 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/bot-preview.functions": () => import("@/app/admin/bot-preview.functions"),
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),
+  "admin/builder-ai.functions": () => import("@/app/admin/builder-ai.functions"),
+  "admin/builder-clients.functions": () => import("@/app/admin/builder-clients.functions"),
+  "admin/builder-links.functions": () => import("@/app/admin/builder-links.functions"),
+  "admin/builder-rows.functions": () => import("@/app/admin/builder-rows.functions"),
   "admin/builder.functions": () => import("@/app/admin/builder.functions"),
   "admin/bundle.functions": () => import("@/app/admin/bundle.functions"),
   "admin/catalog.functions": () => import("@/app/admin/catalog.functions"),

@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   blanks,
   diffSpec,
-  insertStep,
   moveDown,
   moveUp,
-  NEW_STEP_KINDS,
   removeStep,
   stepOrder,
 } from "@/core/builder/build/edit";
 import { newDraft, undoEdit, type Draft } from "@/core/builder/build/machine";
-import { hardIssues, manualEdit, rebuildChecks } from "@/core/builder/build/manual";
+import { hardIssues } from "@/core/builder/build/issues";
+import { manualEdit, rebuildChecks } from "@/core/builder/build/manual";
 import { runChecks, type Scenario } from "@/core/builder/build/scenarios";
 import { TEMPLATE_IDS, templateSpec } from "@/core/builder/build/templates";
 import { walkScenarios } from "@/core/builder/build/walk";
@@ -49,16 +48,6 @@ const edit = async (d: Draft, change: (s: BotSpec) => BotSpec) => {
 const allOk = (d: Draft) => d.results.every((r) => r.ok);
 
 describe("схема руками", () => {
-  it("новый шаг любого вида встаёт на место, бот остаётся рабочим", async () => {
-    for (const kind of NEW_STEP_KINDS) {
-      const r = insertStep(salonSpec(), "ask_name", "next", kind, two("Новый"))!;
-      expect(r.spec.steps.ask_name).toMatchObject({ next: r.id });
-      expect(hardIssues(r.spec), kind).toEqual([]);
-      const ends = kind === "handoff" || kind === "end";
-      expect(checkSpec(r.spec).ok, kind).toBe(!ends);
-    }
-  });
-
   it("убранный шаг заменяет его продолжение, а кнопка в конец разговора уходит с ним", () => {
     const mid = removeStep(salonSpec(), "ask_name")!;
     expect(mid.steps.choose_service).toMatchObject({ next: "ask_phone" });
@@ -116,6 +105,23 @@ describe("правка без ИИ", () => {
     const back = await undoEdit(after);
     expect(back.built).toEqual(before.built);
     expect(back.undo).toEqual([]);
+  });
+
+  it("правку уже вернули руками: отмена на сервере берёт предыдущую", async () => {
+    const say = (ru: string) => {
+      const s = salonSpec();
+      (s.steps.done as { text: { ru: string } }).text.ru = ru;
+      return s;
+    };
+    const d = await ready(say("Раз"));
+    const past = (ru: string) => ({ ...d.built!, spec: say(ru), instruction: "", at: NOW });
+    const undone = await undoEdit({ ...d, undo: [past("Ноль"), past("Раз")] });
+    expect(undone.built!.spec.steps.done).toMatchObject({ text: { ru: "Ноль" } });
+    expect(undone.undo).toEqual([]);
+    // Возвращаться некуда: описание остаётся, пустая запись уходит.
+    const same = await undoEdit({ ...d, undo: [past("Раз")] });
+    expect(same.built).toEqual(d.built);
+    expect(same.undo).toEqual([]);
   });
 
   it("правка, которая ломает разговор, сохраняется, но проверка красная, пока её не обновят", async () => {

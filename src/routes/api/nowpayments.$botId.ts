@@ -37,6 +37,30 @@ async function handle(request: Request, botId: string): Promise<Response> {
   const ipn = JSON.parse(raw) as import("@/core/payments/nowpayments").Ipn;
   const orderId = Number(ipn.order_id);
   if (!Number.isInteger(orderId) || orderId <= 0) return new Response("bad order", { status: 400 });
+  const { invoiceOfAcquirer } = await import("@/core/builder/spec/acquirers");
+  const bill = invoiceOfAcquirer(orderId);
+  if (bill) {
+    const { acquirerNews } = await import("@/channels/telegram/builder/acquirer.server");
+    const r = await acquirerNews(ctx, bill, (due) => {
+      const paymentId = String(ipn.payment_id ?? ipn.invoice_id ?? bill);
+      const base = { provider: "crypto" as const, paymentId };
+      if ((ipn.payment_status ?? "").toLowerCase() === "refunded")
+        return { ...base, refunded: true };
+      const outcome = ipnOutcome(ipn, due);
+      if (outcome === "paid") return base;
+      // Доплата придёт под тем же номером: неполную пишем под своим, чтобы её не потерять.
+      if (outcome === "partial")
+        return { ...base, paymentId: `${paymentId}-part`, partial: true, note: "partially_paid" };
+      if (outcome !== "mismatch") return null;
+      return {
+        ...base,
+        amount: Number(ipn.price_amount) || due.amount,
+        currency: String(ipn.price_currency ?? due.currency).toUpperCase(),
+        partial: true,
+      };
+    });
+    return r === "retry" ? new Response("retry", { status: 500 }) : new Response("ok");
+  }
 
   const { getOrder } = await import("@/core/orders/orders");
   const order = await getOrder(ctx, orderId);

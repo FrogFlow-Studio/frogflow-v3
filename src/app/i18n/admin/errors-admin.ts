@@ -262,6 +262,33 @@ export const ru = {
   "err.stock.stocktakeTaken": "Инвентаризацию подтверждает другой сотрудник — обновите страницу.",
   "err.stock.stocktakePosted":
     "Инвентаризация уже подтверждена или подтверждается — повторно остаток не меняется.",
+  "err.builder.noClient": "Такого клиента у бота нет. Обновите страницу.",
+  "err.builder.noSeller": "Такого сотрудника в команде нет.",
+  "err.builder.noTag": "Такой метки у бота нет. Обновите страницу.",
+  "err.builder.mailGone": "Рассылка уже ушла или отменена. Обновите страницу.",
+  "err.builder.mailIssues": "Рассылка не готова: проверьте текст, кнопки и время.",
+  "err.builder.mailStep":
+    "Кнопка ведёт в шаг, которого нет в запущенном боте. Запустите новую версию бота.",
+  "err.builder.noRow": "Этой строки уже нет. Обновите страницу.",
+  "err.builder.lockedCell": "Этот столбец ведёт бот, руками его не поменять.",
+  "err.builder.badCell":
+    "Такое значение в этот столбец не подходит. Проверьте и попробуйте ещё раз.",
+  "err.builder.notYours":
+    "Этот клиент закреплён не за вами. Попросите администратора передать его вам.",
+  "err.builder.busyRows": "Таблицу правят сразу несколько человек. Повторите.",
+  "err.builder.paidByHand":
+    "«Оплачен» ставит бот, когда деньги подтверждены. Нажмите «Деньги пришли» у счёта.",
+  "err.builder.cancelledRow":
+    "Отменённое не вернуть: товар и время уже свободны для других. Оформите заново.",
+  "err.builder.busyClient": "Клиент сейчас пишет боту. Повторите через пару секунд.",
+  "err.builder.refundGone": "Эти деньги уже возвращены или платёж изменился. Обновите страницу.",
+  "err.builder.refundSum": "Вернуть можно не больше, чем клиент заплатил. Проверьте сумму.",
+  "err.builder.refundNobody": "Данные этого клиента удалены, вернуть деньги через бота нельзя.",
+  "err.builder.refundRefused": "Telegram не вернул Звёзды: {why}. Деньги остались у вас.",
+  "err.builder.refundUnknown":
+    "Telegram не ответил. Нажмите ещё раз: дважды одни и те же Звёзды он не вернёт.",
+  "err.builder.channelNotReady": "Сначала подключите этот канал в настройках.",
+  "err.builder.channelNotLive": "Сначала запустите бота, потом включайте каналы.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -522,6 +549,32 @@ export const kk: SectionDict<typeof ru> = {
   "err.stock.stocktakeTaken": "Түгендеуді басқа қызметкер растап жатыр — бетті жаңартыңыз.",
   "err.stock.stocktakePosted":
     "Түгендеу расталған немесе расталып жатыр — қалдық қайта өзгермейді.",
+  "err.builder.noClient": "Ботта мұндай клиент жоқ. Бетті жаңартыңыз.",
+  "err.builder.noSeller": "Командада мұндай қызметкер жоқ.",
+  "err.builder.noTag": "Ботта мұндай белгі жоқ. Бетті жаңартыңыз.",
+  "err.builder.mailGone": "Тарату жіберілген немесе тоқтатылған. Бетті жаңартыңыз.",
+  "err.builder.mailIssues": "Тарату дайын емес: мәтінді, батырмаларды және уақытты тексеріңіз.",
+  "err.builder.mailStep":
+    "Түйме іске қосылған ботта жоқ қадамға апарады. Боттың жаңа нұсқасын іске қосыңыз.",
+  "err.builder.noRow": "Бұл жол енді жоқ. Бетті жаңартыңыз.",
+  "err.builder.lockedCell": "Бұл бағанды бот жүргізеді, қолмен өзгертуге болмайды.",
+  "err.builder.badCell": "Мұндай мән бұл бағанға сәйкес келмейді. Тексеріп, қайта көріңіз.",
+  "err.builder.notYours": "Бұл клиент сізге бекітілмеген. Әкімшіден оны сізге беруін сұраңыз.",
+  "err.builder.busyRows": "Кестені бірнеше адам қатар өзгертіп жатыр. Қайталаңыз.",
+  "err.builder.paidByHand":
+    "«Төленді» дегенді ақша расталғанда бот қояды. Шоттың жанындағы «Ақша келді» түймесін басыңыз.",
+  "err.builder.cancelledRow":
+    "Бас тартылғанды қайтару мүмкін емес: тауар мен уақыт басқаларға ашық. Қайта рәсімдеңіз.",
+  "err.builder.busyClient": "Клиент қазір ботқа жазып жатыр. Бірнеше секундтан кейін қайталаңыз.",
+  "err.builder.refundGone": "Бұл ақша қайтарылған немесе төлем өзгерген. Бетті жаңартыңыз.",
+  "err.builder.refundSum": "Клиент төлегеннен артық қайтаруға болмайды. Соманы тексеріңіз.",
+  "err.builder.refundNobody":
+    "Бұл клиенттің деректері жойылған, ақшаны бот арқылы қайтару мүмкін емес.",
+  "err.builder.refundRefused": "Telegram Жұлдыздарды қайтармады: {why}. Ақша сізде қалды.",
+  "err.builder.refundUnknown":
+    "Telegram жауап бермеді. Қайта басыңыз: бір Жұлдыздарды ол екі рет қайтармайды.",
+  "err.builder.channelNotReady": "Алдымен бұл арнаны баптауларда қосыңыз.",
+  "err.builder.channelNotLive": "Алдымен ботты іске қосыңыз, содан кейін арналарды қосыңыз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -785,6 +838,36 @@ export const en: SectionDict<typeof ru> = {
     "Another team member is confirming this stocktake — refresh the page.",
   "err.stock.stocktakePosted":
     "The stocktake is already confirmed or being confirmed — stock is not changed again.",
+  "err.builder.noClient": "The bot has no such customer. Refresh the page.",
+  "err.builder.noSeller": "There is no such person on the team.",
+  "err.builder.noTag": "The bot has no such tag. Refresh the page.",
+  "err.builder.mailGone": "This broadcast has already gone out or was cancelled. Refresh the page.",
+  "err.builder.mailIssues": "The broadcast is not ready: check the text, buttons and time.",
+  "err.builder.mailStep":
+    "A button leads to a step the running bot does not have. Launch the new version of the bot.",
+  "err.builder.noRow": "This row no longer exists. Refresh the page.",
+  "err.builder.lockedCell": "The bot fills this column, so it can’t be edited by hand.",
+  "err.builder.badCell": "This value doesn’t fit the column. Check it and try again.",
+  "err.builder.notYours":
+    "This client is assigned to someone else. Ask an administrator to hand them over to you.",
+  "err.builder.busyRows": "Several people are editing this table at once. Try again.",
+  "err.builder.paidByHand":
+    "The bot marks an order as paid once the money is confirmed. Press the “money received” button on the invoice.",
+  "err.builder.cancelledRow":
+    "A cancelled record can’t be restored: its item and time are already free for others. Create a new one.",
+  "err.builder.busyClient":
+    "The client is messaging the bot right now. Try again in a couple of seconds.",
+  "err.builder.refundGone":
+    "This money has already been refunded or the payment has changed. Refresh the page.",
+  "err.builder.refundSum": "You can't refund more than the customer paid. Check the amount.",
+  "err.builder.refundNobody":
+    "This customer's data was deleted, so the bot can't refund the money.",
+  "err.builder.refundRefused":
+    "Telegram did not refund the Stars: {why}. The money is still yours.",
+  "err.builder.refundUnknown":
+    "Telegram did not answer. Press again: it never refunds the same Stars twice.",
+  "err.builder.channelNotReady": "Connect this channel in settings first.",
+  "err.builder.channelNotLive": "Launch the bot first, then turn channels on.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1055,4 +1138,31 @@ export const uz: SectionDict<typeof ru> = {
   "err.stock.stocktakeTaken": "Inventarizatsiyani boshqa xodim tasdiqlamoqda — sahifani yangilang.",
   "err.stock.stocktakePosted":
     "Inventarizatsiya allaqachon tasdiqlangan yoki tasdiqlanmoqda — qoldiq qayta oʻzgarmaydi.",
+  "err.builder.noClient": "Botda bunday mijoz yoʻq. Sahifani yangilang.",
+  "err.builder.noSeller": "Jamoada bunday xodim yoʻq.",
+  "err.builder.noTag": "Botda bunday belgi yoʻq. Sahifani yangilang.",
+  "err.builder.mailGone": "Tarqatma yuborilgan yoki bekor qilingan. Sahifani yangilang.",
+  "err.builder.mailIssues": "Tarqatma tayyor emas: matn, tugmalar va vaqtni tekshiring.",
+  "err.builder.mailStep":
+    "Tugma ishga tushirilgan botda yoʻq qadamga olib boradi. Botning yangi versiyasini ishga tushiring.",
+  "err.builder.noRow": "Bu qator endi yo‘q. Sahifani yangilang.",
+  "err.builder.lockedCell": "Bu ustunni bot yuritadi, qo‘lda o‘zgartirib bo‘lmaydi.",
+  "err.builder.badCell": "Bunday qiymat bu ustunga mos emas. Tekshirib, qayta urinib ko‘ring.",
+  "err.builder.notYours":
+    "Bu mijoz sizga biriktirilmagan. Administratordan uni sizga berishini so‘rang.",
+  "err.builder.busyRows": "Jadvalni bir vaqtda bir necha kishi tahrirlamoqda. Qaytadan urining.",
+  "err.builder.paidByHand":
+    "«To‘langan» holatini pul tasdiqlanganda bot qo‘yadi. Hisob yonidagi «Pul keldi» tugmasini bosing.",
+  "err.builder.cancelledRow":
+    "Bekor qilinganni qaytarib bo‘lmaydi: tovar va vaqt boshqalar uchun bo‘shagan. Qaytadan rasmiylashtiring.",
+  "err.builder.busyClient": "Mijoz hozir botga yozmoqda. Bir necha soniyadan so‘ng qaytaring.",
+  "err.builder.refundGone": "Bu pul qaytarilgan yoki toʻlov oʻzgargan. Sahifani yangilang.",
+  "err.builder.refundSum": "Mijoz toʻlaganidan ortiq qaytarib boʻlmaydi. Summani tekshiring.",
+  "err.builder.refundNobody":
+    "Bu mijozning maʼlumotlari oʻchirilgan, pulni bot orqali qaytarib boʻlmaydi.",
+  "err.builder.refundRefused": "Telegram Yulduzlarni qaytarmadi: {why}. Pul sizda qoldi.",
+  "err.builder.refundUnknown":
+    "Telegram javob bermadi. Yana bosing: bir xil Yulduzlarni u ikki marta qaytarmaydi.",
+  "err.builder.channelNotReady": "Avval bu kanalni sozlamalarda ulang.",
+  "err.builder.channelNotLive": "Avval botni ishga tushiring, keyin kanallarni yoqing.",
 };

@@ -75,12 +75,13 @@ export type EditResult = "ok" | "busy" | "nothing";
  */
 export async function changeDraft(
   ctx: TenantContext,
-  change: (d: Draft | null) => Draft | null | Promise<Draft | null>,
+  /** rev — версия строки до записи; после удачной записи она на единицу больше. */
+  change: (d: Draft | null, rev: number) => Draft | null | Promise<Draft | null>,
   opts: { whileBusy?: boolean; now?: Date } = {},
 ): Promise<EditResult> {
   const read = await readDraft(ctx);
   if (!opts.whileBusy && isBusy(read, opts.now)) return "busy";
-  const draft = await change(read.draft);
+  const draft = await change(read.draft, read.rev);
   if (draft === read.draft) return "nothing";
   // Занятость снимаем: ответ модели, начатый до изменения, уже не применится.
   return (await write(ctx, read, { draft, busy: null })) ? "ok" : "busy";

@@ -285,6 +285,11 @@ const ALL = {
   catalog_skus: { "ab-1": UUID },
   apipay: { org_id: "123" },
   builder: { live_version: 3 },
+  builder_channels: ["instagram", "whatsapp"],
+  builder_staff_own: true,
+  builder_views: { requests: [{ title: "Новые", board: false, where: { status: "new" } }] },
+  builder_test: { token: "abc", until: AT },
+  builder_link: { key_enc: "v1:abc" },
   builder_on: true,
   builder_only: true,
 } satisfies Record<keyof TenantSettings, unknown>;

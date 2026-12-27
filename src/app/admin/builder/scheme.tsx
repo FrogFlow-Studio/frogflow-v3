@@ -1,31 +1,28 @@
-import { useState } from "react";
+import { textSize } from "@/core/builder/build/media";
 import {
-  insertStep,
+  blankLangs,
   moveDown,
   moveUp,
-  NEW_STEP_KINDS,
   removeStep,
-  setLink,
   stepLinks,
   stepOrder,
-  type NewStepKind,
 } from "@/core/builder/build/edit";
-import {
-  addButton,
-  everyLang,
-  MAX_BUTTONS,
-  removeButton,
-  setButtonText,
-  setChoiceText,
-  setText,
-} from "@/core/builder/build/screen";
-import type { BotSpec, Lang, Step } from "@/core/builder/spec";
-import type { AdminKey } from "@/app/i18n/admin";
+import { linkTo, setCommand, stepCommand } from "@/core/builder/build/settings";
+import { setText } from "@/core/builder/build/screen";
+import { hasRoomForButton } from "@/core/builder/build/palette";
+import { varsBefore } from "@/core/builder/build/vars";
+import { useState } from "react";
+import { searchSteps, setNote } from "@/core/builder/build/notes";
+import type { BotSpec, Lang } from "@/core/builder/spec";
 import { Badge, Card } from "@/app/ui";
-import { pickText, stepKind, stepTitle } from "./labels";
+import { Choices, Condition, LangTabs, QuizEditor, StepSettings, VarText } from "./fields";
+import { ButtonsEditor, StepSelect } from "./buttons";
+import { StepLogic } from "./logic";
+import { pickText, slotLabel, stepKind, stepTitle } from "./labels";
+import { usualPlace, type Place } from "./palette";
+import { CopyStep, type Here } from "./clips";
+import { issueText } from "./labels";
 import type { Screen } from "./shared";
-
-const BLANK = /‹[^›]*›/;
 
 /** Шаги так, как идёт клиент: от начала вглубь, недостижимые в конце. */
 export function StepList({
@@ -33,114 +30,115 @@ export function StepList({
   spec,
   selected,
   onSelect,
+  onAdd,
   blankSteps,
+  wrong,
 }: {
   s: Screen;
   spec: BotSpec;
   selected: string | null;
   onSelect: (id: string) => void;
+  onAdd: () => void;
   blankSteps: string[];
+  /** Ошибки по шагам: с ними бота не сохранить. */
+  wrong: Map<string, string[]>;
 }) {
-  const order = stepOrder(spec);
+  const [query, setQuery] = useState("");
+  const found = query.trim() ? new Map(searchSteps(spec, query).map((f) => [f.id, f.part])) : null;
+  const all = stepOrder(spec);
+  const order = found ? all.filter(({ id }) => found.has(id)) : all;
+  const unfilled = new Set(blankSteps);
   return (
     <Card title={s.t("builder.steps")} className="self-start">
+      {all.length > 5 || query ? (
+        <input
+          type="search"
+          className="input mb-2"
+          value={query}
+          placeholder={s.t("builder.search")}
+          aria-label={s.t("builder.search")}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      ) : null}
+      {found && !order.length ? (
+        <p className="mb-2 text-sm text-muted">{s.t("builder.searchNone")}</p>
+      ) : null}
       <ol className="-mx-2 space-y-0.5">
         {order.map(({ id, depth }) => {
           const step = spec.steps[id]!;
           const on = id === selected;
+          const kind = stepKind(s.t, step);
+          const title = stepTitle(s.t, spec, id, s.locale);
           return (
             <li key={id}>
               <button
                 type="button"
+                aria-current={on ? "step" : undefined}
                 onClick={() => onSelect(id)}
-                className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm ${on ? "bg-accent/10 ring-1 ring-accent/40" : "hover:bg-surface-2"}`}
-                style={{ paddingLeft: `${0.5 + Math.min(depth ?? 0, 6) * 0.75}rem` }}
+                className={`w-full rounded-md px-2 py-1.5 text-left text-sm ${on ? "bg-accent/10 ring-1 ring-accent/40" : "hover:bg-surface-2"}`}
+                style={{ paddingLeft: `${0.5 + (found ? 0 : Math.min(depth ?? 0, 6) * 0.5)}rem` }}
               >
-                <span className="mt-0.5 shrink-0 text-[10px] uppercase tracking-wide text-muted">
-                  {stepKind(s.t, step)}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <span className={title === kind ? "text-sm text-fg" : ""}>{kind}</span>
+                  {id === spec.start ? (
+                    <Badge tone="accent">{s.t("builder.startMark")}</Badge>
+                  ) : null}
+                  {wrong.has(id) ? <Badge tone="danger">{s.t("builder.wrong")}</Badge> : null}
+                  {unfilled.has(id) ? <Badge tone="warn">{s.t("builder.blank")}</Badge> : null}
+                  {depth === null ? <Badge tone="danger">{s.t("builder.lostMark")}</Badge> : null}
                 </span>
-                <span className="min-w-0 flex-1 truncate">
-                  {stepTitle(s.t, spec, id, s.locale)}
-                </span>
-                {id === spec.start && <Badge tone="accent">{s.t("builder.startMark")}</Badge>}
-                {blankSteps.includes(id) && <Badge tone="warn">{s.t("builder.blank")}</Badge>}
-                {depth === null && <Badge tone="danger">{s.t("builder.lostMark")}</Badge>}
+                {title === kind ? null : <span className="block truncate">{title}</span>}
+                {found && found.get(id) !== title ? (
+                  <span className="block truncate text-xs text-muted">{found.get(id)}</span>
+                ) : null}
               </button>
             </li>
           );
         })}
       </ol>
+      <button type="button" className="btn-primary mt-3 w-full" onClick={onAdd}>
+        {s.t("builder.addStep")}
+      </button>
     </Card>
   );
 }
 
-/** Подпись выхода шага: «дальше», «если да», «кнопка «Записаться»». */
-export function slotLabel(s: Screen, spec: BotSpec, step: Step, slot: string): string {
-  if (slot.startsWith("button:") && step.type === "message") {
-    const b = step.buttons?.[Number(slot.slice(7))];
-    return s.t("builder.slot.button", {
-      text: pickText(b?.text, s.locale, spec.bot.defaultLanguage),
-    });
-  }
-  return s.t(`builder.slot.${slot}` as AdminKey);
-}
+/** Где работает оформление слов; вопрос опроса Telegram показывает простым текстом. */
+const RICH = ["message", "ask", "review", "form", "pick", "cards", "handoff", "end"];
 
-function StepSelect({
-  s,
-  spec,
-  value,
-  optional,
-  onChange,
-  exclude,
-}: {
-  s: Screen;
-  spec: BotSpec;
-  value: string | null;
-  optional: boolean;
-  onChange: (to: string | null) => void;
-  exclude?: string;
-}) {
-  return (
-    <select
-      className="input"
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value || null)}
-    >
-      {(optional || value === null) && <option value="">{s.t("builder.nowhere")}</option>}
-      {stepOrder(spec)
-        .filter((o) => o.id !== exclude)
-        .map(({ id }) => (
-          <option key={id} value={id}>
-            {stepKind(s.t, spec.steps[id]!)}: {stepTitle(s.t, spec, id, s.locale)}
-          </option>
-        ))}
-    </select>
-  );
-}
+/** Клиент этих шагов не видит: переводить в них нечего. */
+const NO_TEXT = new Set([
+  "branch",
+  "choose",
+  "random",
+  "tag",
+  "calc",
+  "call",
+  "schedule",
+  "unschedule",
+]);
 
-/** Что можно поменять в шаге руками. Остальное — словами через ИИ (ниже на странице). */
-export function StepPanel({
-  s,
-  spec,
-  id,
-  lang,
-  setLang,
-  onChange,
-  onSelect,
-}: {
+/** Эти выходы показаны там же, где их настраивают: у кнопки, у ветки, у напоминания. */
+const OWN_SLOT = /^(button:|case:|option:|nudge$)/;
+
+interface PanelProps {
   s: Screen;
   spec: BotSpec;
   id: string | null;
   lang: Lang;
   setLang: (l: Lang) => void;
-  onChange: (next: BotSpec | null) => void;
+  onChange: (next: BotSpec | null, problem?: string) => void;
   onSelect: (id: string | null) => void;
-}) {
-  const [newKind, setNewKind] = useState<NewStepKind>("message");
-  const [newText, setNewText] = useState("");
-  const [newSlot, setNewSlot] = useState("next");
-  const [btnText, setBtnText] = useState("");
-  const [btnGo, setBtnGo] = useState("");
+  /** Открыть список шагов, которые можно поставить сюда. */
+  onAdd: (place: Place | null) => void;
+  here: Here;
+  /** Что в этом шаге не так. */
+  wrong: string[];
+}
+
+/** Всё, что владелец меняет в шаге сам: текст, кнопки, варианты, настройки блока, куда дальше. */
+export function StepPanel(props: PanelProps) {
+  const { s, spec, id, lang, setLang, onChange, onSelect, onAdd, here, wrong } = props;
   const step = id ? spec.steps[id] : undefined;
   if (!id || !step)
     return (
@@ -149,21 +147,134 @@ export function StepPanel({
       </Card>
     );
   const main = spec.bot.defaultLanguage;
-  const links = stepLinks(step);
-  const plain = links.filter((l) => !l.slot.startsWith("button:"));
+  const plain = stepLinks(step).filter((l) => !OWN_SLOT.test(l.slot));
   const text = "text" in step && step.text ? (step.text[lang] ?? "") : null;
-  const simple = ["message", "ask", "poll", "notify_owner", "handoff", "end"].includes(step.type);
-  const insertSlots = links.length ? links : [];
+  const edit = { s, spec, id, lang, onChange };
+  const choices =
+    step.type === "poll" ? step.options : step.type === "ask" ? (step.choices ?? null) : null;
+  const below = usualPlace(spec, id);
   return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          {stepKind(s.t, step)}
-          <code className="text-xs text-muted">{id}</code>
-        </span>
-      }
-      actions={
-        <div className="flex gap-1">
+    <Card title={stepKind(s.t, step)}>
+      <div className="space-y-4">
+        {wrong.length ? (
+          <ul className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
+            {wrong.map((code) => (
+              <li key={code}>{issueText(s.t, code)}</li>
+            ))}
+          </ul>
+        ) : null}
+        {NO_TEXT.has(step.type) ? null : (
+          <LangTabs spec={spec} lang={lang} setLang={setLang} blank={blankLangs(step)} />
+        )}
+        {text !== null ? (
+          <VarText
+            s={s}
+            spec={spec}
+            long
+            rich={RICH.includes(step.type)}
+            size={{ ...textSize(step, text), caption: step.type === "message" }}
+            label={s.t("builder.text")}
+            value={text}
+            placeholder={pickText("text" in step ? step.text : null, s.locale, main)}
+            vars={varsBefore(spec, id).filter((v) => v.kind !== "photo")}
+            onChange={(v) => onChange(setText(spec, id, lang, v))}
+          />
+        ) : null}
+        {step.type === "message" ? <ButtonsEditor {...edit} step={step} onAdd={onAdd} /> : null}
+        {choices ? <Choices {...edit} list={choices} /> : null}
+        <Condition {...edit} />
+        <QuizEditor {...edit} />
+        <StepSettings {...edit} />
+        <StepLogic {...edit} onNew={(slot) => onAdd({ after: id, slot })} />
+        {plain.length ? (
+          <div>
+            <span className="label">{s.t("builder.links")}</span>
+            <div className="space-y-2">
+              {plain.map((l) => {
+                const label = slotLabel(s.t, spec, step, l.slot, s.locale);
+                return (
+                  <div
+                    key={l.slot}
+                    className="grid items-center gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-2"
+                  >
+                    <span className="text-xs text-muted">{label}</span>
+                    <StepSelect
+                      s={s}
+                      spec={spec}
+                      label={label}
+                      value={l.to}
+                      optional={l.optional}
+                      onNew={() => onAdd({ after: id, slot: l.slot })}
+                      onChange={(to) => onChange(linkTo(spec, id, l.slot, to))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+        {[
+          "message",
+          "ask",
+          "review",
+          "form",
+          "poll",
+          "pick",
+          "cards",
+          "place",
+          "contact",
+          "block",
+        ].includes(step.type) ? (
+          <label className="block">
+            <span className="label">{s.t("builder.command")}</span>
+            <span className="flex items-center gap-1">
+              <span className="text-muted">/</span>
+              <input
+                key={`${id}:${stepCommand(spec, id)}`}
+                className="input"
+                autoCapitalize="none"
+                maxLength={32}
+                defaultValue={stepCommand(spec, id)}
+                onBlur={(e) =>
+                  e.target.value.trim() === stepCommand(spec, id)
+                    ? undefined
+                    : onChange(setCommand(spec, id, e.target.value), s.t("builder.commandHint"))
+                }
+              />
+            </span>
+            <span className="mt-1 block text-xs text-muted">{s.t("builder.commandHint")}</span>
+          </label>
+        ) : null}
+        <details open={Boolean(spec.notes?.[id])}>
+          <summary className="cursor-pointer text-sm">{s.t("builder.note")}</summary>
+          <div className="mt-2 space-y-2">
+            <label className="block">
+              <span className="label">{s.t("builder.noteName")}</span>
+              <input
+                className="input"
+                maxLength={60}
+                value={spec.notes?.[id]?.name ?? ""}
+                onChange={(e) => onChange(setNote(spec, id, { name: e.target.value }))}
+              />
+            </label>
+            <label className="block">
+              <span className="label">{s.t("builder.noteText")}</span>
+              <textarea
+                className="input min-h-16"
+                maxLength={500}
+                value={spec.notes?.[id]?.text ?? ""}
+                onChange={(e) => onChange(setNote(spec, id, { text: e.target.value }))}
+              />
+            </label>
+            <p className="text-xs text-muted">{s.t("builder.noteHint")}</p>
+          </div>
+        </details>
+        <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+          {below || hasRoomForButton(step) ? (
+            <button type="button" className="btn-primary" onClick={() => onAdd(below)}>
+              {s.t("builder.addAfterThis")}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn-ghost text-xs"
@@ -191,205 +302,7 @@ export function StepPanel({
             {s.t("builder.remove")}
           </button>
         </div>
-      }
-    >
-      <div className="space-y-4">
-        {spec.bot.languages.length > 1 && (
-          <div className="flex gap-1">
-            {spec.bot.languages.map((l) => (
-              <button
-                key={l}
-                type="button"
-                className={`rounded-full border px-2.5 py-0.5 text-xs ${l === lang ? "border-accent bg-accent/10" : "border-line"}`}
-                onClick={() => setLang(l)}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        )}
-        {!simple && <p className="text-sm text-muted">{s.t("builder.advanced")}</p>}
-        {text !== null && (
-          <label className="block">
-            <span className="label">{s.t("builder.text")}</span>
-            <textarea
-              className={`input min-h-24 ${BLANK.test(text) ? "ring-1 ring-warn" : ""}`}
-              value={text}
-              placeholder={pickText("text" in step ? step.text : null, s.locale, main)}
-              onChange={(e) => onChange(setText(spec, id, lang, e.target.value))}
-            />
-            {BLANK.test(text) && (
-              <span className="mt-1 block text-xs text-warn">{s.t("builder.blankHint")}</span>
-            )}
-          </label>
-        )}
-        {step.type === "message" && (
-          <div>
-            <span className="label">{s.t("builder.buttons")}</span>
-            <div className="space-y-2">
-              {(step.buttons ?? []).map((b, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                  <input
-                    className="input"
-                    aria-label={s.t("builder.buttonText")}
-                    value={b.text[lang] ?? ""}
-                    placeholder={pickText(b.text, s.locale, main)}
-                    onChange={(e) => onChange(setButtonText(spec, id, i, lang, e.target.value))}
-                  />
-                  {b.go ? (
-                    <StepSelect
-                      s={s}
-                      spec={spec}
-                      value={b.go}
-                      optional={false}
-                      onChange={(to) =>
-                        to &&
-                        onChange({
-                          ...spec,
-                          steps: { ...spec.steps, [id]: setLink(step, `button:${i}`, to) },
-                        })
-                      }
-                    />
-                  ) : (
-                    <span className="truncate self-center text-xs text-muted">{b.url}</span>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-ghost text-xs"
-                    aria-label={s.t("builder.removeButton")}
-                    onClick={() => onChange(removeButton(spec, id, i))}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-              {(step.buttons?.length ?? 0) < MAX_BUTTONS && (
-                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                  <input
-                    className="input"
-                    value={btnText}
-                    placeholder={s.t("builder.buttonText")}
-                    onChange={(e) => setBtnText(e.target.value)}
-                  />
-                  <StepSelect
-                    s={s}
-                    spec={spec}
-                    value={btnGo || null}
-                    optional
-                    onChange={(to) => setBtnGo(to ?? "")}
-                  />
-                  <button
-                    type="button"
-                    className="btn-secondary text-xs"
-                    disabled={!btnText.trim() || !btnGo}
-                    onClick={() => {
-                      onChange(addButton(spec, id, everyLang(spec, btnText.trim()), btnGo));
-                      setBtnText("");
-                      setBtnGo("");
-                    }}
-                  >
-                    {s.t("builder.addButton")}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-        {(step.type === "ask" && step.choices?.length) || step.type === "poll" ? (
-          <div>
-            <span className="label">{s.t("builder.choices")}</span>
-            <div className="space-y-2">
-              {(step.type === "poll" ? step.options : (step.choices ?? [])).map((c, i) => (
-                <input
-                  key={i}
-                  className="input"
-                  value={c.text[lang] ?? ""}
-                  placeholder={pickText(c.text, s.locale, main)}
-                  onChange={(e) => onChange(setChoiceText(spec, id, i, lang, e.target.value))}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {plain.length > 0 && (
-          <div>
-            <span className="label">{s.t("builder.links")}</span>
-            <div className="space-y-2">
-              {plain.map((l) => (
-                <div key={l.slot} className="grid items-center gap-2 sm:grid-cols-[8rem_1fr]">
-                  <span className="text-xs text-muted">{slotLabel(s, spec, step, l.slot)}</span>
-                  <StepSelect
-                    s={s}
-                    spec={spec}
-                    value={l.to}
-                    optional={l.optional}
-                    onChange={(to) =>
-                      onChange({
-                        ...spec,
-                        steps: { ...spec.steps, [id]: setLink(step, l.slot, to) },
-                      })
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {insertSlots.length > 0 && (
-          <div className="rounded-lg border border-dashed border-line p-3">
-            <span className="label">{s.t("builder.insert")}</span>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {insertSlots.length > 1 && (
-                <select
-                  className="input"
-                  value={newSlot}
-                  onChange={(e) => setNewSlot(e.target.value)}
-                >
-                  {insertSlots.map((l) => (
-                    <option key={l.slot} value={l.slot}>
-                      {slotLabel(s, spec, step, l.slot)}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <select
-                className="input"
-                value={newKind}
-                onChange={(e) => setNewKind(e.target.value as NewStepKind)}
-              >
-                {NEW_STEP_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {s.t(`builder.kind.${k}` as AdminKey)}
-                  </option>
-                ))}
-              </select>
-              <input
-                className="input sm:col-span-2"
-                value={newText}
-                placeholder={s.t("builder.insertText")}
-                onChange={(e) => setNewText(e.target.value)}
-              />
-            </div>
-            <button
-              type="button"
-              className="btn-secondary mt-2 text-xs"
-              disabled={!newText.trim()}
-              onClick={() => {
-                const slot = insertSlots.some((l) => l.slot === newSlot)
-                  ? newSlot
-                  : insertSlots[0]!.slot;
-                const r = insertStep(spec, id, slot, newKind, everyLang(spec, newText.trim()));
-                onChange(r?.spec ?? null);
-                if (r) {
-                  setNewText("");
-                  onSelect(r.id);
-                }
-              }}
-            >
-              {s.t("builder.add")}
-            </button>
-          </div>
-        )}
+        <CopyStep s={s} spec={spec} id={id} here={here} onPaste={() => onAdd(below)} />
       </div>
     </Card>
   );

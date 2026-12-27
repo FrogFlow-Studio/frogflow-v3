@@ -48,6 +48,7 @@ const PRIVATE = [
   "status.tsx",
   // Приложения своего бота внутри Telegram: данные по подписи initData конкретного гостя.
   "app.$bot.book.tsx",
+  "app.$bot.form.tsx",
   "app.$bot.seats.tsx",
   "app.$bot.store.tsx",
   "scan.$bot.tsx",

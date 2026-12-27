@@ -9,6 +9,15 @@ import type { Collection } from "@/core/storefront/collections";
 
 export type BotStatus = "active" | "paused" | "suspended";
 
+/** Сохранённый вид таблицы «Своего бота»: отбор, порядок и доска под одним именем. */
+export type BuilderView = {
+  title: string;
+  board: boolean;
+  q?: string | undefined;
+  where?: Record<string, string> | undefined;
+  sort?: { column: string; desc: boolean } | undefined;
+};
+
 /**
  * Настройки клиента в `bots.settings` (jsonb). Схема базы не меняется —
  * всё, что v2 нужно знать о клиенте сверх колонок `bots`, лежит здесь.
@@ -38,6 +47,22 @@ export type TenantSettings = {
    * клиентам. Нет — бот обычный, магазинный. Пишут запуск и возврат на странице «Свой бот».
    */
   builder?: { live_version: number };
+  /** Где ещё, кроме Telegram, отвечает «Свой бот». Включает владелец на странице бота. */
+  builder_channels?: Array<"instagram" | "whatsapp">;
+  /** «Свой бот»: менеджер видит только закреплённых за ним клиентов и их строки. */
+  builder_staff_own?: boolean;
+  /** Сохранённые виды таблиц «Своего бота»: таблица → отборы. Пишет раздел «Данные». */
+  builder_views?: Record<string, BuilderView[]>;
+  /**
+   * Проверочная ссылка конструктора (core/builder/test-chat.server.ts): кто вошёл по ней,
+   * говорит с черновиком. После until не действует.
+   */
+  builder_test?: { token: string; until: string };
+  /**
+   * Ключ связи «Своего бота» с сайтом и сервисами владельца, зашифрован: им подписаны исходящие
+   * запросы и по нему принимаются входящие события (core/builder/link-key.server.ts).
+   */
+  builder_link?: { key_enc: string };
   /**
    * Раздел «Свой бот» открыт магазину. Ставится служебно или регистрацией с пунктом «Свой бот»
    * (при BUILDER_SIGNUP=1).
@@ -130,7 +155,10 @@ export type TenantSettings = {
     reward?: { at: string; by: string; payment_id: string | null };
   };
   /** Откуда пришёл продавец, зарегистрировавшийся сам (core/signup/origin). */
-  signup?: { source?: string; page?: "cakes" | "materials" | "courses" | "instagram" | "kaspi" };
+  signup?: {
+    source?: string;
+    page?: "cakes" | "materials" | "courses" | "instagram" | "kaspi" | "builder";
+  };
   /**
    * Свой дневной предел ИИ-консультанта (core/consultant/budget). Нет или
    * null — общий предел платформы. Меняет оператор в карточке клиента.

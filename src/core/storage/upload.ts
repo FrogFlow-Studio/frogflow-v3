@@ -7,7 +7,8 @@
  */
 import { isSafeStorageKey, isTenantStorageKey } from "./keys";
 
-export type UploadKind = "image" | "file" | "chatPhoto" | "chatFile" | "consultantMedia";
+export type UploadKind =
+  "image" | "file" | "chatPhoto" | "chatFile" | "consultantMedia" | "builderFile";
 
 type UploadSpec = {
   bucket: "product-images" | "product-files";
@@ -53,6 +54,18 @@ export const UPLOAD_KINDS: Record<UploadKind, UploadSpec> = {
     max: 25 * 1024 * 1024,
     types: /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/,
     exts: ["jpg", "jpeg", "png", "webp", "mp4", "mov"],
+  },
+  /** Файл в сообщении «Своего бота». Telegram берёт по ссылке до 20 МБ; фото идут как chatPhoto. */
+  builderFile: {
+    bucket: "product-files",
+    max: 20 * 1024 * 1024,
+    types:
+      /^(video\/(mp4|quicktime)|audio\/[\w.+-]+|image\/(gif|webp|jpeg|png)|text\/(plain|csv)|application\/[\w.+-]+)$/,
+    exts: [
+      ...["mp4", "mov", "gif", "webp", "jpg", "jpeg", "png"],
+      ...["mp3", "m4a", "ogg", "oga", "opus"],
+      ...["pdf", "zip", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv"],
+    ],
   },
 };
 

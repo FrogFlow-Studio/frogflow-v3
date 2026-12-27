@@ -4,12 +4,12 @@ import { z } from "zod";
 import { builderStateFn } from "@/app/admin/builder.functions";
 import { QuestionsScreen, StartScreen, WorkingScreen } from "@/app/admin/builder/start";
 import type { Screen } from "@/app/admin/builder/shared";
-import { Workspace, type Tab } from "@/app/admin/builder/workspace";
+import { RunningBot, TABS, Workspace, type Tab } from "@/app/admin/builder/workspace";
 import { adminT } from "@/app/i18n/admin";
 import { PageTitle } from "@/app/ui";
 
 export const Route = createFileRoute("/admin/_authed/builder")({
-  validateSearch: z.object({ tab: z.enum(["scheme", "data", "launch"]).optional() }),
+  validateSearch: z.object({ tab: z.enum(TABS).optional() }),
   beforeLoad: ({ context }) => {
     // Раздел открывается магазину служебно (settings.builder_on); остальным его как будто нет.
     if (!context.shop.builder) throw redirect({ to: "/admin" });
@@ -25,7 +25,13 @@ function BuilderPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const t = adminT(shop.locale);
-  const s: Screen = { t, locale: shop.locale, refresh: () => router.invalidate() };
+  const s: Screen = {
+    t,
+    locale: shop.locale,
+    ai: view.ai,
+    hear: view.hear,
+    refresh: () => router.invalidate(),
+  };
   // Владелец решил начать заново: показать первый экран, не трогая черновик, пока он не выберет.
   const [fresh, setFresh] = useState(false);
   const tab: Tab = search.tab ?? "scheme";
@@ -36,7 +42,15 @@ function BuilderPage() {
   if (!d || fresh || d.phase === "failed" || (d.phase === "ready" && !d.spec))
     body = (
       <StartScreen
-        s={{ ...s, refresh: async () => (setFresh(false), await s.refresh()) }}
+        // Новый бот начинается со схемы, даже если прежнего бросили на другой вкладке.
+        s={{
+          ...s,
+          refresh: async () => {
+            setTab("scheme");
+            setFresh(false);
+            await s.refresh();
+          },
+        }}
         view={view}
         {...(d?.spec && fresh ? { onBack: () => setFresh(false) } : {})}
       />
@@ -60,7 +74,9 @@ function BuilderPage() {
   return (
     <>
       <PageTitle title={t("builder.title")} subtitle={t("builder.subtitle")} />
-      {body}
+      <RunningBot s={s} view={view} tab={tab} setTab={setTab}>
+        {body}
+      </RunningBot>
     </>
   );
 }

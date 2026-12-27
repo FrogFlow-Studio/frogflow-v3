@@ -29,7 +29,9 @@ export const Route = createFileRoute("/signup")({
       .optional()
       .catch(undefined)
       .transform((v) =>
-        SIGNUP_VERTICALS.includes(v as VerticalKey) ? (v as VerticalKey) : undefined,
+        SIGNUP_VERTICALS.includes(v as VerticalKey) || v === BUILDER_CHOICE
+          ? (v as VerticalKey | typeof BUILDER_CHOICE)
+          : undefined,
       ),
     /** Язык главной, с которой пришли: форма и ошибки — на нём. */
     lang: z.enum(SUPPORTED_LOCALES).optional().catch(undefined),
@@ -125,7 +127,15 @@ function SignupPage() {
             />
           </Field>
           <Field label={t("form.vertical")}>
-            <select className="input" name="vertical" defaultValue={search.vertical ?? "digital"}>
+            <select
+              className="input"
+              name="vertical"
+              defaultValue={
+                search.vertical && (search.vertical !== BUILDER_CHOICE || builder)
+                  ? search.vertical
+                  : "digital"
+              }
+            >
               {SIGNUP_VERTICALS.map((k) => (
                 <option key={k} value={k}>
                   {signupVerticalTitle(locale, k, VERTICALS[k].title)}

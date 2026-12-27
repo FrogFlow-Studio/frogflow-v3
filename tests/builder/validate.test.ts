@@ -25,6 +25,23 @@ describe("validateSpec", () => {
     expect(r.issues.every((i) => i.code === "schema")).toBe(true);
   });
 
+  it("поиску строки нужен столбец с ответом или «его собственные»", () => {
+    const find = (params: Record<string, unknown>) => (s: BotSpec) => {
+      s.steps.find = {
+        type: "block",
+        block: "table.find",
+        params: { table: Object.keys(s.tables)[0]!, saveAs: "row", ...params },
+        next: s.start,
+      } as BotSpec["steps"][string];
+    };
+    const col = Object.keys(Object.values(salonSpec().tables)[0]!.fields)[0]!;
+    expect(check(find({ by: col }))).toContain("block_params@steps.find");
+    expect(check(find({}))).toContain("block_params@steps.find");
+    const whole = salonSpec();
+    find({ mine: true })(whole);
+    expect(validateSpec(whole).issues.map((i) => i.code)).not.toContain("block_params");
+  });
+
   it("ловит переход в несуществующий шаг", () => {
     expect(
       check((s) => {

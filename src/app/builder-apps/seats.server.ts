@@ -1,8 +1,7 @@
-import { seatKey } from "@/core/builder/engine/blocks/seats";
+import { pickedSeats, seatKey } from "@/core/builder/engine/blocks/seats";
 import type { Row } from "@/core/builder/engine";
-import { loadSpec } from "@/core/builder/live.server";
 import type { BotSpec } from "@/core/builder/spec";
-import { builderStore } from "@/core/builder/store.server";
+import { botFor } from "@/core/builder/test-chat.server";
 import { validateInitData } from "@/core/storefront/init-data";
 import { servedByV2 } from "@/core/tenant/directory";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -48,14 +47,14 @@ export async function seatsLayout(
   initData: string,
   q: SeatsQuery,
 ): Promise<SeatsLayout> {
-  const version = ctx.tenant.settings.builder?.live_version;
-  if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on || !version)
+  if (!servedByV2(ctx.tenant) || !ctx.tenant.settings.builder_on)
     return { ok: false, reason: "off" };
   const v = validateInitData(initData, ctx.secrets.telegramToken());
   if (!v.ok) return { ok: false, reason: v.reason === "expired" ? "expired" : "auth" };
-  const spec = await loadSpec(ctx, version);
+  const bot = await botFor(ctx, String(v.user.id));
+  if (!bot) return { ok: false, reason: "off" };
+  const { spec, store } = bot;
   if (!seatStep(spec, q)) return { ok: false, reason: "unknown" };
-  const store = builderStore(ctx);
   const rows: Row[] = [];
   // Постранично до конца таблицы: схема без молчаливой обрезки.
   for (let offset = 0; ; offset += 200) {
@@ -67,16 +66,7 @@ export async function seatsLayout(
     store.claimedKeys(`seat:${q.ns}:`),
     store.getConversation(String(v.user.id)),
   ]);
-  let mine: string[] = [];
-  try {
-    const hold = JSON.parse(String(conv?.vars._hold ?? "null")) as {
-      ns?: string;
-      seats?: string[];
-    } | null;
-    if (hold?.ns === q.ns && Array.isArray(hold.seats)) mine = hold.seats;
-  } catch {
-    // нет своей брони
-  }
+  const mine = pickedSeats(conv?.vars._hold, q.ns);
   const seats = rows.flatMap((r) => {
     const label = r[q.label];
     if (typeof label !== "string" && typeof label !== "number") return [];

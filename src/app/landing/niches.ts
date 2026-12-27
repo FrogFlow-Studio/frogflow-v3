@@ -24,10 +24,12 @@ export const NICHE_PRICING: Record<NichePage, PricingNiche> = {
   // авторы материалов — тарифы и «Что продаёте» те же, что у материалов.
   instagram: "dig",
   kaspi: "dig",
+  // У конструктора таблицы тарифов на странице нет (routes/for.$niche).
+  builder: "dig",
 };
 
 /** Что выбрано в «Что продаёте» при регистрации со страницы ниши. */
-export const NICHE_VERTICAL: Record<NichePage, VerticalKey> = {
+export const NICHE_VERTICAL: Record<NichePage, VerticalKey | "builder"> = {
   cakes: "confectionery",
   materials: "digital",
   // Своя ниша «Онлайн-школа»: тексты бота под школу и свои тарифы
@@ -35,6 +37,8 @@ export const NICHE_VERTICAL: Record<NichePage, VerticalKey> = {
   courses: "courses",
   instagram: "digital",
   kaspi: "digital",
+  // Пункт «Свой бот» в регистрации (routes/signup).
+  builder: "builder",
 };
 
 export function isNichePage(v: unknown): v is NichePage {

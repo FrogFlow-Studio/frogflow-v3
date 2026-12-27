@@ -86,11 +86,13 @@ import { Route as AdminAuthedUndeliveredRouteImport } from './routes/admin._auth
 import { Route as AdminAuthedVipRouteImport } from './routes/admin._authed.vip'
 import { Route as AdminPackingIdRouteImport } from './routes/admin.packing.$id'
 import { Route as AdminPrintIdRouteImport } from './routes/admin.print.$id'
+import { Route as ApiAdminBotFileRouteImport } from './routes/api/admin/bot-file'
 import { Route as ApiAdminIconRouteImport } from './routes/api/admin/icon'
 import { Route as ApiAdminManifestRouteImport } from './routes/api/admin/manifest'
 import { Route as ApiAdminSwRouteImport } from './routes/api/admin/sw'
 import { Route as ApiAdminUploadRouteImport } from './routes/api/admin/upload'
 import { Route as ApiApipayWebhookRouteImport } from './routes/api/apipay.webhook'
+import { Route as ApiBuilderBotIdRouteImport } from './routes/api/builder.$botId'
 import { Route as ApiCronJobRouteImport } from './routes/api/cron.$job'
 import { Route as ApiKaspiBotIdRouteImport } from './routes/api/kaspi.$botId'
 import { Route as ApiNowpaymentsBotIdRouteImport } from './routes/api/nowpayments.$botId'
@@ -102,6 +104,7 @@ import { Route as ApiTelegramBotIdRouteImport } from './routes/api/telegram.$bot
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ApiZernioWebhookRouteImport } from './routes/api/zernio/webhook'
 import { Route as AppBotBookRouteImport } from './routes/app.$bot.book'
+import { Route as AppBotFormRouteImport } from './routes/app.$bot.form'
 import { Route as AppBotSeatsRouteImport } from './routes/app.$bot.seats'
 import { Route as AppBotStoreRouteImport } from './routes/app.$bot.store'
 import { Route as OperatorAuthedIndexRouteImport } from './routes/operator._authed.index'
@@ -154,6 +157,8 @@ import { Route as AdminAuthedWarehouseSuppliersRouteImport } from './routes/admi
 import { Route as AdminAuthedWarehouseWriteoffsRouteImport } from './routes/admin._authed.warehouse.writeoffs'
 import { Route as ApiAdminExportKindRouteImport } from './routes/api/admin/export.$kind'
 import { Route as ApiAdminReportsKindRouteImport } from './routes/api/admin/reports.$kind'
+import { Route as ApiBuilderBotIdCalendarRouteImport } from './routes/api/builder.$botId.calendar'
+import { Route as ApiBuilderBotIdQrRouteImport } from './routes/api/builder.$botId.qr'
 import { Route as ApiImgBotIdSplatRouteImport } from './routes/api/img.$botId.$'
 import { Route as ApiPayBotIdOrderIdRouteImport } from './routes/api/pay.$botId.$orderId'
 import { Route as ApiRobokassaBotIdActionRouteImport } from './routes/api/robokassa.$botId.$action'
@@ -557,6 +562,11 @@ const AdminPrintIdRoute = AdminPrintIdRouteImport.update({
   path: '/print/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiAdminBotFileRoute = ApiAdminBotFileRouteImport.update({
+  id: '/api/admin/bot-file',
+  path: '/api/admin/bot-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminIconRoute = ApiAdminIconRouteImport.update({
   id: '/api/admin/icon',
   path: '/api/admin/icon',
@@ -580,6 +590,11 @@ const ApiAdminUploadRoute = ApiAdminUploadRouteImport.update({
 const ApiApipayWebhookRoute = ApiApipayWebhookRouteImport.update({
   id: '/api/apipay/webhook',
   path: '/api/apipay/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBuilderBotIdRoute = ApiBuilderBotIdRouteImport.update({
+  id: '/api/builder/$botId',
+  path: '/api/builder/$botId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCronJobRoute = ApiCronJobRouteImport.update({
@@ -635,6 +650,11 @@ const ApiZernioWebhookRoute = ApiZernioWebhookRouteImport.update({
 const AppBotBookRoute = AppBotBookRouteImport.update({
   id: '/app/$bot/book',
   path: '/app/$bot/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBotFormRoute = AppBotFormRouteImport.update({
+  id: '/app/$bot/form',
+  path: '/app/$bot/form',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppBotSeatsRoute = AppBotSeatsRouteImport.update({
@@ -910,6 +930,16 @@ const ApiAdminReportsKindRoute = ApiAdminReportsKindRouteImport.update({
   path: '/api/admin/reports/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBuilderBotIdCalendarRoute = ApiBuilderBotIdCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => ApiBuilderBotIdRoute,
+} as any)
+const ApiBuilderBotIdQrRoute = ApiBuilderBotIdQrRouteImport.update({
+  id: '/qr',
+  path: '/qr',
+  getParentRoute: () => ApiBuilderBotIdRoute,
+} as any)
 const ApiImgBotIdSplatRoute = ApiImgBotIdSplatRouteImport.update({
   id: '/api/img/$botId/$',
   path: '/api/img/$botId/$',
@@ -1080,11 +1110,13 @@ export interface FileRoutesByFullPath {
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/apipay/webhook': typeof ApiApipayWebhookRoute
+  '/api/builder/$botId': typeof ApiBuilderBotIdRouteWithChildren
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/kaspi/$botId': typeof ApiKaspiBotIdRoute
   '/api/nowpayments/$botId': typeof ApiNowpaymentsBotIdRoute
@@ -1096,6 +1128,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
@@ -1148,6 +1181,8 @@ export interface FileRoutesByFullPath {
   '/admin/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
+  '/api/builder/$botId/qr': typeof ApiBuilderBotIdQrRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1241,11 +1276,13 @@ export interface FileRoutesByTo {
   '/admin/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/apipay/webhook': typeof ApiApipayWebhookRoute
+  '/api/builder/$botId': typeof ApiBuilderBotIdRouteWithChildren
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/kaspi/$botId': typeof ApiKaspiBotIdRoute
   '/api/nowpayments/$botId': typeof ApiNowpaymentsBotIdRoute
@@ -1257,6 +1294,7 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/assistant': typeof OperatorAuthedAssistantRoute
@@ -1307,6 +1345,8 @@ export interface FileRoutesByTo {
   '/admin/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
+  '/api/builder/$botId/qr': typeof ApiBuilderBotIdQrRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1405,11 +1445,13 @@ export interface FileRoutesById {
   '/admin/_authed/vip': typeof AdminAuthedVipRoute
   '/admin/packing/$id': typeof AdminPackingIdRoute
   '/admin/print/$id': typeof AdminPrintIdRoute
+  '/api/admin/bot-file': typeof ApiAdminBotFileRoute
   '/api/admin/icon': typeof ApiAdminIconRoute
   '/api/admin/manifest': typeof ApiAdminManifestRoute
   '/api/admin/sw': typeof ApiAdminSwRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/apipay/webhook': typeof ApiApipayWebhookRoute
+  '/api/builder/$botId': typeof ApiBuilderBotIdRouteWithChildren
   '/api/cron/$job': typeof ApiCronJobRoute
   '/api/kaspi/$botId': typeof ApiKaspiBotIdRoute
   '/api/nowpayments/$botId': typeof ApiNowpaymentsBotIdRoute
@@ -1421,6 +1463,7 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/zernio/webhook': typeof ApiZernioWebhookRoute
   '/app/$bot/book': typeof AppBotBookRoute
+  '/app/$bot/form': typeof AppBotFormRoute
   '/app/$bot/seats': typeof AppBotSeatsRoute
   '/app/$bot/store': typeof AppBotStoreRoute
   '/operator/_authed/assistant': typeof OperatorAuthedAssistantRoute
@@ -1473,6 +1516,8 @@ export interface FileRoutesById {
   '/admin/_authed/warehouse/writeoffs': typeof AdminAuthedWarehouseWriteoffsRoute
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
+  '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
+  '/api/builder/$botId/qr': typeof ApiBuilderBotIdQrRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1570,11 +1615,13 @@ export interface FileRouteTypes {
     | '/admin/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
     | '/api/admin/upload'
     | '/api/apipay/webhook'
+    | '/api/builder/$botId'
     | '/api/cron/$job'
     | '/api/kaspi/$botId'
     | '/api/nowpayments/$botId'
@@ -1586,6 +1633,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/assistant'
@@ -1638,6 +1686,8 @@ export interface FileRouteTypes {
     | '/admin/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/builder/$botId/calendar'
+    | '/api/builder/$botId/qr'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -1731,11 +1781,13 @@ export interface FileRouteTypes {
     | '/admin/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
     | '/api/admin/upload'
     | '/api/apipay/webhook'
+    | '/api/builder/$botId'
     | '/api/cron/$job'
     | '/api/kaspi/$botId'
     | '/api/nowpayments/$botId'
@@ -1747,6 +1799,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/assistant'
@@ -1797,6 +1850,8 @@ export interface FileRouteTypes {
     | '/admin/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/builder/$botId/calendar'
+    | '/api/builder/$botId/qr'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -1894,11 +1949,13 @@ export interface FileRouteTypes {
     | '/admin/_authed/vip'
     | '/admin/packing/$id'
     | '/admin/print/$id'
+    | '/api/admin/bot-file'
     | '/api/admin/icon'
     | '/api/admin/manifest'
     | '/api/admin/sw'
     | '/api/admin/upload'
     | '/api/apipay/webhook'
+    | '/api/builder/$botId'
     | '/api/cron/$job'
     | '/api/kaspi/$botId'
     | '/api/nowpayments/$botId'
@@ -1910,6 +1967,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/zernio/webhook'
     | '/app/$bot/book'
+    | '/app/$bot/form'
     | '/app/$bot/seats'
     | '/app/$bot/store'
     | '/operator/_authed/assistant'
@@ -1962,6 +2020,8 @@ export interface FileRouteTypes {
     | '/admin/_authed/warehouse/writeoffs'
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
+    | '/api/builder/$botId/calendar'
+    | '/api/builder/$botId/qr'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -2002,11 +2062,13 @@ export interface RootRouteChildren {
   PartnerCodeRoute: typeof PartnerCodeRoute
   SSlugRoute: typeof SSlugRouteWithChildren
   ScanBotRoute: typeof ScanBotRoute
+  ApiAdminBotFileRoute: typeof ApiAdminBotFileRoute
   ApiAdminIconRoute: typeof ApiAdminIconRoute
   ApiAdminManifestRoute: typeof ApiAdminManifestRoute
   ApiAdminSwRoute: typeof ApiAdminSwRoute
   ApiAdminUploadRoute: typeof ApiAdminUploadRoute
   ApiApipayWebhookRoute: typeof ApiApipayWebhookRoute
+  ApiBuilderBotIdRoute: typeof ApiBuilderBotIdRouteWithChildren
   ApiCronJobRoute: typeof ApiCronJobRoute
   ApiKaspiBotIdRoute: typeof ApiKaspiBotIdRoute
   ApiNowpaymentsBotIdRoute: typeof ApiNowpaymentsBotIdRoute
@@ -2018,6 +2080,7 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiZernioWebhookRoute: typeof ApiZernioWebhookRoute
   AppBotBookRoute: typeof AppBotBookRoute
+  AppBotFormRoute: typeof AppBotFormRoute
   AppBotSeatsRoute: typeof AppBotSeatsRoute
   AppBotStoreRoute: typeof AppBotStoreRoute
   SSlugManifestDotwebmanifestRoute: typeof SSlugManifestDotwebmanifestRoute
@@ -2575,6 +2638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPrintIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/admin/bot-file': {
+      id: '/api/admin/bot-file'
+      path: '/api/admin/bot-file'
+      fullPath: '/api/admin/bot-file'
+      preLoaderRoute: typeof ApiAdminBotFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/icon': {
       id: '/api/admin/icon'
       path: '/api/admin/icon'
@@ -2608,6 +2678,13 @@ declare module '@tanstack/react-router' {
       path: '/api/apipay/webhook'
       fullPath: '/api/apipay/webhook'
       preLoaderRoute: typeof ApiApipayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/builder/$botId': {
+      id: '/api/builder/$botId'
+      path: '/api/builder/$botId'
+      fullPath: '/api/builder/$botId'
+      preLoaderRoute: typeof ApiBuilderBotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/$job': {
@@ -2685,6 +2762,13 @@ declare module '@tanstack/react-router' {
       path: '/app/$bot/book'
       fullPath: '/app/$bot/book'
       preLoaderRoute: typeof AppBotBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$bot/form': {
+      id: '/app/$bot/form'
+      path: '/app/$bot/form'
+      fullPath: '/app/$bot/form'
+      preLoaderRoute: typeof AppBotFormRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/$bot/seats': {
@@ -3050,6 +3134,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/admin/reports/$kind'
       preLoaderRoute: typeof ApiAdminReportsKindRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/builder/$botId/calendar': {
+      id: '/api/builder/$botId/calendar'
+      path: '/calendar'
+      fullPath: '/api/builder/$botId/calendar'
+      preLoaderRoute: typeof ApiBuilderBotIdCalendarRouteImport
+      parentRoute: typeof ApiBuilderBotIdRoute
+    }
+    '/api/builder/$botId/qr': {
+      id: '/api/builder/$botId/qr'
+      path: '/qr'
+      fullPath: '/api/builder/$botId/qr'
+      preLoaderRoute: typeof ApiBuilderBotIdQrRouteImport
+      parentRoute: typeof ApiBuilderBotIdRoute
     }
     '/api/img/$botId/$': {
       id: '/api/img/$botId/$'
@@ -3472,6 +3570,20 @@ const SSlugRouteChildren: SSlugRouteChildren = {
 
 const SSlugRouteWithChildren = SSlugRoute._addFileChildren(SSlugRouteChildren)
 
+interface ApiBuilderBotIdRouteChildren {
+  ApiBuilderBotIdCalendarRoute: typeof ApiBuilderBotIdCalendarRoute
+  ApiBuilderBotIdQrRoute: typeof ApiBuilderBotIdQrRoute
+}
+
+const ApiBuilderBotIdRouteChildren: ApiBuilderBotIdRouteChildren = {
+  ApiBuilderBotIdCalendarRoute: ApiBuilderBotIdCalendarRoute,
+  ApiBuilderBotIdQrRoute: ApiBuilderBotIdQrRoute,
+}
+
+const ApiBuilderBotIdRouteWithChildren = ApiBuilderBotIdRoute._addFileChildren(
+  ApiBuilderBotIdRouteChildren,
+)
+
 interface ApiTelegramBotIdRouteChildren {
   ApiTelegramBotIdVipRoute: typeof ApiTelegramBotIdVipRoute
 }
@@ -3502,11 +3614,13 @@ const rootRouteChildren: RootRouteChildren = {
   PartnerCodeRoute: PartnerCodeRoute,
   SSlugRoute: SSlugRouteWithChildren,
   ScanBotRoute: ScanBotRoute,
+  ApiAdminBotFileRoute: ApiAdminBotFileRoute,
   ApiAdminIconRoute: ApiAdminIconRoute,
   ApiAdminManifestRoute: ApiAdminManifestRoute,
   ApiAdminSwRoute: ApiAdminSwRoute,
   ApiAdminUploadRoute: ApiAdminUploadRoute,
   ApiApipayWebhookRoute: ApiApipayWebhookRoute,
+  ApiBuilderBotIdRoute: ApiBuilderBotIdRouteWithChildren,
   ApiCronJobRoute: ApiCronJobRoute,
   ApiKaspiBotIdRoute: ApiKaspiBotIdRoute,
   ApiNowpaymentsBotIdRoute: ApiNowpaymentsBotIdRoute,
@@ -3518,6 +3632,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiZernioWebhookRoute: ApiZernioWebhookRoute,
   AppBotBookRoute: AppBotBookRoute,
+  AppBotFormRoute: AppBotFormRoute,
   AppBotSeatsRoute: AppBotSeatsRoute,
   AppBotStoreRoute: AppBotStoreRoute,
   SSlugManifestDotwebmanifestRoute: SSlugManifestDotwebmanifestRoute,

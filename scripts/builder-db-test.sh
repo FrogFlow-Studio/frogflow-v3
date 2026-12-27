@@ -19,7 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-as "$PGBIN/initdb" -D "$DIR/db" -U postgres -A trust -E UTF8 --locale=C >/dev/null
+as "$PGBIN/initdb" -D "$DIR/db" -U postgres -A trust -E UTF8 --locale=C.UTF-8 >/dev/null
 as "$PGBIN/pg_ctl" -D "$DIR/db" -w -o "-p $PGPORT -c listen_addresses=127.0.0.1 -k $DIR -c fsync=off" \
   -l "$DIR/pg.log" start >/dev/null
 export PGOPTIONS="-c client_min_messages=warning"
@@ -34,10 +34,12 @@ GRANT anon, authenticated, service_role, tenant_bot TO authenticator;
 ALTER ROLE authenticator SET pgrst.db_schemas = 'public, graphql_public, v4';
 CREATE TABLE public.bots (id uuid PRIMARY KEY);
 INSERT INTO public.bots VALUES ('00000000-0000-4000-8000-00000000000a'), ('00000000-0000-4000-8000-00000000000b');
+CREATE TABLE public.app_settings (bot_id uuid NOT NULL, key text NOT NULL, value text, updated_at timestamptz, UNIQUE (bot_id, key));
 CREATE FUNCTION public.current_bot_id() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'bot_id', '')::uuid $$;
 CREATE SCHEMA graphql_public; CREATE SCHEMA v4;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, tenant_bot;
+GRANT ALL ON public.app_settings TO service_role, tenant_bot;
 SQL
 schemas() { sql -Atc "select setconfig from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where rolname = 'authenticator'"; }
 before=$(schemas)
@@ -63,4 +65,5 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 BUILDER_TEST_API="http://127.0.0.1:$APIPORT" BUILDER_TEST_SECRET="$SECRET" \
-  npx vitest run --project unit tests/builder/store-db.test.ts "$@"
+  npx vitest run --no-file-parallelism --project unit tests/builder/store-db.test.ts tests/builder/clients-db.test.ts \
+  tests/builder/rows-db.test.ts tests/builder/load-db.test.ts "$@"

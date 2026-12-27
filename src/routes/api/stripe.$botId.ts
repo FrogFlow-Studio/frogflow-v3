@@ -45,6 +45,25 @@ async function handle(request: Request, botId: string): Promise<Response> {
     return new Response("ok");
   const orderId = sessionOrderId(ev);
   if (!orderId) return new Response("ok");
+  const { invoiceOfAcquirer } = await import("@/core/builder/spec/acquirers");
+  const bill = invoiceOfAcquirer(orderId);
+  if (bill) {
+    const { fromMinor } = await import("@/core/payments/stripe");
+    const { acquirerNews } = await import("@/channels/telegram/builder/acquirer.server");
+    const r = await acquirerNews(ctx, bill, (due) => {
+      const outcome = stripeOutcome(ev, due);
+      const s = ev.data?.object;
+      const base = {
+        provider: "stripe" as const,
+        paymentId: String(s?.payment_intent ?? s?.id ?? bill),
+      };
+      if (outcome === "paid") return base;
+      if (outcome !== "mismatch") return null;
+      const currency = String(s?.currency ?? due.currency).toUpperCase();
+      return { ...base, amount: fromMinor(Number(s?.amount_total ?? 0), currency), currency };
+    });
+    return r === "retry" ? new Response("retry", { status: 500 }) : new Response("ok");
+  }
 
   const { getOrder } = await import("@/core/orders/orders");
   const order = await getOrder(ctx, orderId);

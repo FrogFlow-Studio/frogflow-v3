@@ -1,5 +1,6 @@
 import { bookingFreeDays } from "../engine/blocks/booking";
 import type { BotSpec } from "../spec";
+import { formSteps, samplePage } from "../spec/answers";
 import type { MemoryStore } from "./memory";
 
 /**
@@ -16,6 +17,12 @@ export async function firstAppPick(
 ): Promise<string | null> {
   const conv = await store.getConversation(chatId);
   const step = conv?.waiting ? spec.steps[conv.waiting] : undefined;
+  if (conv?.waiting && step?.type === "form")
+    return JSON.stringify({
+      answers: Object.fromEntries(
+        formSteps(spec, conv.waiting).map((q) => [q.id, samplePage(q.step, now.toISOString())]),
+      ),
+    });
   if (!conv || step?.type !== "block") return null;
   const p = step.params ?? {};
   const str = (v: unknown, d: string) => (typeof v === "string" && v ? v : d);

@@ -105,7 +105,7 @@ describe("новые виды сообщений", () => {
       "Готово",
     ]);
     expect(chat.outbox.ownerMessages).toEqual([
-      { text: "Новая заявка", media: { kind: "photo", url: "F1" } },
+      { text: "Новая заявка", media: { kind: "photo", url: "F1" }, chat: "1001" },
     ]);
   });
 
@@ -146,7 +146,7 @@ describe("новые виды сообщений", () => {
     const stranger = simChat(s, { chatId: "2", store: chat.store });
     expect(await stranger.event({ kind: "poll", pollId: "poll1", options: [1] })).toEqual([]);
     expect(texts(await chat.event({ kind: "poll", pollId: "poll1", options: [1] }))).toEqual([
-      "Выбрано pm",
+      "Выбрано Вечером",
       "Готово",
     ]);
     expect(await chat.event({ kind: "poll", pollId: "poll1", options: [0] })).toEqual([]);

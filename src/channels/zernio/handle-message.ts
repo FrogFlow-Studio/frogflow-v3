@@ -1,3 +1,4 @@
+import { builderVersionIn } from "@/core/builder/chat-id";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { retryAfter429, waitBeforeRetry } from "./rate-limit-retry";
 import {
@@ -98,6 +99,14 @@ function consultantMemory(customer: Customer): ConsultantMemory {
 async function handleOutgoing(ctx: TenantContext, m: ParsedZernioMessage): Promise<HandleResult> {
   // Консультант по прайсу: менеджер ответил в приложении — задачи покупателя сделаны.
   await closeTasksOnSellerReply(ctx, m);
+  const version = builderVersionIn(ctx.tenant, m.platform);
+  if (version !== null && ctx.tenant.modules[m.platform]) {
+    const { handleMetaSeller } = await import("./builder/handle.server");
+    const quiet = await handleMetaSeller(ctx, m, version);
+    return ignored(
+      quiet ? "продавец ответил руками — «Свой бот» уступил разговор" : "исходящее сообщение",
+    );
+  }
   const shopOn =
     m.platform === "whatsapp" ? ctx.tenant.modules.wa_shop : ctx.tenant.modules.dm_shop;
   const channelOn =
@@ -244,10 +253,17 @@ export async function handleZernioMessage(
   });
   if (await isBlocked(ctx, customer.telegramId)) return ignored("покупатель заблокирован");
 
+  // В этом канале отвечает «Свой бот»: разговор ведёт его движок, а не магазин.
+  const version = builderVersionIn(ctx.tenant, m.platform);
+  const ownBot = version === null ? null : await import("./builder/handle.server");
+  const reply = async () =>
+    processed(await ownBot!.handleMetaBuilder(ctx, m, customer, version!, transport));
+  if (ownBot?.answersBot(m, customer)) return reply();
+
   // Голосовые сообщения (WhatsApp / Direct): транскрибация речи в текст (Whisper API).
   // Если расшифровка удалась — текст подставляется в m.text, и сообщение обрабатывается как текстовый запрос.
   // Если ключ не задан или расшифровка не удалась — m.text остаётся пустым, и срабатывает стандартный ответ («напишите текстом»).
-  if (!m.text.trim() && m.attachments.length > 0) {
+  if (!ownBot && !m.text.trim() && m.attachments.length > 0) {
     const voiceAtt = m.attachments.find(
       (a) =>
         a.url &&
@@ -406,6 +422,8 @@ export async function handleZernioMessage(
       }
     }
   }
+
+  if (ownBot) return reply();
 
   const text = messageAsText(m);
   if (!text) return ignored("пустое сообщение");

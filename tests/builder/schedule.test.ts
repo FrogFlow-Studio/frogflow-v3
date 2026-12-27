@@ -115,6 +115,6 @@ describe("отложенные шаги: напоминания", () => {
     c.set("2026-11-11T05:00:00Z");
     expect((await chat.runJobs()).map((m) => m.text)).toEqual(["Напоминаем о приёме."]);
     // Бот всё ещё ждёт дату.
-    expect((await chat.send("25.11.2026")).map((m) => m.text)).toEqual(["Записали на 2026-11-25."]);
+    expect((await chat.send("25.11.2026")).map((m) => m.text)).toEqual(["Записали на 25.11.2026."]);
   });
 });

@@ -746,9 +746,11 @@ export async function runPrint3dReady(tenant: Tenant) {
 /** Конструктор «Свой бот»: созревшие напоминания и окончания доступа. */
 export async function runBuilderJobs(tenant: Tenant) {
   const live = tenant.settings.builder;
-  if (!live) return { skipped: "no builder" };
+  if (!live && !tenant.settings.builder_test) return { skipped: "no builder" };
   if (tenant.status !== "active" || !tenant.telegramTokenEnc) return { skipped: "paused" };
   const ctx = tenantContext(tenant);
-  const { runBuilderJobsFor } = await import("./builder/handle.server");
-  return runBuilderJobsFor(ctx, api(ctx), live.live_version);
+  const { runBuilderJobsFor, runTestJobsFor } = await import("./builder/handle.server");
+  const test = await runTestJobsFor(ctx, api(ctx));
+  const main = live ? await runBuilderJobsFor(ctx, api(ctx), live.live_version) : { done: 0 };
+  return { done: main.done + test.done };
 }

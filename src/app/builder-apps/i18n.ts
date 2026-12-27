@@ -1,5 +1,15 @@
 /** Приложения «Своего бота» внутри чата: схема мест, календарь записи и витрина для гостя. */
 const ru = {
+  formTitle: "Анкета",
+  formOptional: "Можно не отвечать",
+  formSend: "Отправить ответы",
+  formFix: "Проверьте отмеченные ответы.",
+  formLong: "Ответы слишком длинные, Telegram их не примет. Сократите текст.",
+  formNone: "Все вопросы уже отвечены. Вернитесь в чат с ботом.",
+  formOff: "Анкета сейчас недоступна. Вернитесь в чат с ботом.",
+  formFailed: "Не удалось загрузить анкету. Проверьте связь и откройте её снова.",
+  formFrom: "С",
+  formTo: "По",
   storeTitle: "Витрина",
   storeAdd: "Добавить",
   storeDone: "Перейти к оформлению · {sum}",
@@ -26,6 +36,16 @@ const ru = {
 type Dict = Record<keyof typeof ru, string>;
 
 const kk: Dict = {
+  formTitle: "Сауалнама",
+  formOptional: "Жауап бермеуге болады",
+  formSend: "Жауаптарды жіберу",
+  formFix: "Белгіленген жауаптарды тексеріңіз.",
+  formLong: "Жауаптар тым ұзын, Telegram қабылдамайды. Мәтінді қысқартыңыз.",
+  formNone: "Барлық сұраққа жауап берілген. Ботпен чатқа оралыңыз.",
+  formOff: "Сауалнама қазір қолжетімсіз. Ботпен чатқа оралыңыз.",
+  formFailed: "Сауалнаманы жүктеу мүмкін болмады. Байланысты тексеріп, қайта ашыңыз.",
+  formFrom: "Бастап",
+  formTo: "Дейін",
   storeTitle: "Витрина",
   storeAdd: "Қосу",
   storeDone: "Рәсімдеуге өту · {sum}",
@@ -50,6 +70,16 @@ const kk: Dict = {
   empty: "Бос орын жоқ.",
 };
 const en: Dict = {
+  formTitle: "Form",
+  formOptional: "Optional",
+  formSend: "Send answers",
+  formFix: "Check the marked answers.",
+  formLong: "The answers are too long for Telegram. Please shorten the text.",
+  formNone: "All questions are already answered. Go back to the chat with the bot.",
+  formOff: "The form is unavailable right now. Go back to the chat with the bot.",
+  formFailed: "The form could not be loaded. Check the connection and open it again.",
+  formFrom: "From",
+  formTo: "To",
   storeTitle: "Storefront",
   storeAdd: "Add",
   storeDone: "Go to checkout · {sum}",
@@ -74,6 +104,16 @@ const en: Dict = {
   empty: "No free seats.",
 };
 const uz: Dict = {
+  formTitle: "Anketa",
+  formOptional: "Javob bermasa ham bo‘ladi",
+  formSend: "Javoblarni yuborish",
+  formFix: "Belgilangan javoblarni tekshiring.",
+  formLong: "Javoblar juda uzun, Telegram qabul qilmaydi. Matnni qisqartiring.",
+  formNone: "Barcha savollarga javob berilgan. Bot bilan chatga qayting.",
+  formOff: "Anketa hozir mavjud emas. Bot bilan chatga qayting.",
+  formFailed: "Anketani yuklab bo‘lmadi. Aloqani tekshirib, qayta oching.",
+  formFrom: "Boshlanishi",
+  formTo: "Tugashi",
   storeTitle: "Vitrina",
   storeAdd: "Qo‘shish",
   storeDone: "Rasmiylashtirishga o‘tish · {sum}",

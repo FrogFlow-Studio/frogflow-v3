@@ -21,8 +21,24 @@ vi.mock("@/lib/errors", async (orig) => ({
   reportError: async (e: unknown, o: { where: string }) =>
     void reported.push({ message: e instanceof Error ? e.message : String(e), where: o.where }),
 }));
+/** Что бот спросил у ИИ и что ИИ «ответил»; голос по-настоящему скачивается. */
+const asked: Array<Record<string, unknown>> = [];
+vi.mock("@/core/builder/ai/ask.server", () => ({
+  askAi: async (
+    _ctx: unknown,
+    ask: Record<string, unknown>,
+    deps: { voice: (file: string) => Promise<{ bytes: Uint8Array; ext: string } | null> },
+  ) => {
+    asked.push(ask);
+    if (ask.job !== "hear") return { ok: true, text: "Работаем с 9:00" };
+    const v = await deps.voice(String(ask.file));
+    return v
+      ? { ok: true, text: `до скольки ${v.ext} ${v.bytes.length}` }
+      : { ok: false, why: "model" };
+  },
+}));
 const { handleTelegramUpdate } = await import("../handle-update");
-const { runBuilderJobsFor } = await import("./handle.server");
+const { runBuilderJobsFor, runTestJobsFor } = await import("./handle.server");
 
 const SELLER = 777;
 const BUYER = 5;
@@ -70,6 +86,10 @@ function bot(spec: BotSpec, over: { status?: string; blocked?: number } = {}) {
   const versions = {
     select: () => versions,
     eq: () => versions,
+    // Переписка и рассылки проверены на своей базе: tests/builder/clients-db.test.ts.
+    in: () => versions,
+    insert: async () => ({ error: null }),
+    order: async () => ({ data: [], error: null }),
     maybeSingle: async () => ({ data: { spec }, error: null }),
   };
   const ctx = {
@@ -405,6 +425,132 @@ describe("бот из конструктора: кому отвечаем", () =
   });
 });
 
+describe("бот из конструктора: группа", () => {
+  const GROUP = -100500;
+  const group = { id: GROUP, type: "supergroup" as const };
+  const party = (over: Partial<NonNullable<BotSpec["group"]>> = {}) => ({
+    ...flow({ a: { type: "message" as const, text: ru("Привет"), next: "done" } }),
+    group: {
+      welcome: ru("Рады вам, {user.name}!"),
+      answers: [{ any: ["цена", "сколько стоит"], text: ru("Вход 5000 ₸") }],
+      ...over,
+    },
+  });
+  const guest = { id: 42, first_name: "Дана", language_code: "ru" };
+  const came = {
+    message: { message_id: 7, chat: group, from: guest, new_chat_members: [guest] },
+  } as never;
+  const cameToo = {
+    chat_member: {
+      chat: group,
+      from: guest,
+      old_chat_member: { status: "left", user: guest },
+      new_chat_member: { status: "member", user: guest },
+    },
+  } as never;
+  const wrote = (text: string) =>
+    ({ message: { message_id: 8, chat: group, from: guest, text } }) as never;
+  const human = (who: number) =>
+    ({
+      callback_query: {
+        id: "q",
+        from: { id: who, language_code: "ru" },
+        data: String(
+          (
+            calls.find((c) => c.p.reply_markup)!.p.reply_markup as {
+              inline_keyboard: Array<Array<{ callback_data: string }>>;
+            }
+          ).inline_keyboard[0]![0]!.callback_data,
+        ),
+        message: { message_id: 9, chat: group },
+      },
+    }) as never;
+  const methods = () => calls.map((c) => c.method);
+
+  it("новичка приветствует один раз, хотя Telegram сообщает о нём дважды", async () => {
+    const b = bot(party());
+    await Promise.all([b.send(came), b.send(cameToo)]);
+    expect(textsTo(GROUP)).toEqual(["Рады вам, Дана!"]);
+    expect(methods()).toEqual(["sendMessage"]);
+  });
+
+  it("проверка: новичок молчит, пока сам не нажмёт кнопку, чужое нажатие не в счёт", async () => {
+    const b = bot(party({ check: true }));
+    await b.send(came);
+    expect(methods()).toEqual(["restrictChatMember", "sendMessage"]);
+    expect(calls[0]!.p).toMatchObject({ user_id: 42, permissions: { can_send_messages: false } });
+    const press42 = human(42);
+    await b.send(human(43));
+    expect(methods().slice(2)).toEqual(["answerCallbackQuery"]);
+    expect(calls[2]!.p.show_alert).toBe(true);
+    await b.send(press42);
+    expect(calls[3]!.p).toMatchObject({ user_id: 42, permissions: { can_send_messages: true } });
+    // Старая кнопка второй раз ничего не снимает: админ мог заглушить человека сам.
+    const before = calls.length;
+    await b.send(press42);
+    expect(methods().slice(before)).toEqual(["answerCallbackQuery"]);
+  });
+
+  it("нет прав админа: приветствие без кнопки и одно слово владельцу", async () => {
+    answer = (m) => (m === "restrictChatMember" ? refuse(400, "not enough rights") : null);
+    const b = bot(party({ check: true }));
+    await b.send(came);
+    expect(
+      calls.find((c) => c.p.chat_id === GROUP && c.method === "sendMessage")!.p,
+    ).not.toHaveProperty("reply_markup");
+    expect(textsTo(SELLER)).toHaveLength(1);
+  });
+
+  it("отвечает на слово раз в минуту и молчит на остальное", async () => {
+    const b = bot(party());
+    await b.send(wrote("А сколько стоит вход?"));
+    await b.send(wrote("какая цена"));
+    await b.send(wrote("привет всем"));
+    expect(textsTo(GROUP)).toEqual(["Вход 5000 ₸"]);
+    expect(calls[0]!.p.reply_parameters).toMatchObject({ message_id: 8 });
+  });
+
+  it("настроек группы нет: бот в группе молчит", async () => {
+    const { group: _, ...plain } = party();
+    const b = bot(plain);
+    await b.send(came);
+    await b.send(wrote("цена"));
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("бот из конструктора: заявка в закрытый канал", () => {
+  const ask = {
+    chat_join_request: { chat: { id: -100777, title: "Клуб" }, from, user_chat_id: BUYER },
+  } as never;
+  const club = (): BotSpec => ({
+    ...flow({
+      a: { type: "message", text: ru("Привет"), next: "done" },
+      rules: {
+        type: "message",
+        text: ru("Правила клуба {join.title}"),
+        buttons: [{ text: ru("Согласен"), go: "let" }],
+      },
+      let: { type: "block", block: "access.approve", params: {}, next: "done", onFail: "done" },
+    }),
+    join: { go: "rules" },
+  });
+
+  it("человек видит правила в личке, после согласия бот принимает заявку", async () => {
+    const b = bot(club());
+    await b.send(ask);
+    expect(textsTo(BUYER)).toEqual(["Правила клуба Клуб"]);
+    const kb = (
+      to(BUYER)[0]!.p.reply_markup as { inline_keyboard: Array<Array<{ callback_data: string }>> }
+    ).inline_keyboard;
+    await b.send(press(kb[0]![0]!.callback_data));
+    expect(calls.filter((c) => c.method === "approveChatJoinRequest").map((c) => c.p)).toEqual([
+      { chat_id: "-100777", user_id: BUYER },
+    ]);
+    expect(textsTo(BUYER)).toContain("Готово");
+  });
+});
+
 describe("бот из конструктора: минутный крон", () => {
   it("два запуска одновременно шлют напоминание один раз", async () => {
     const b = bot(
@@ -442,5 +588,312 @@ describe("бот из конструктора: сканер билетов", ()
     });
     await b.send(say("/scan"));
     expect(textsTo(BUYER).join(" ")).not.toContain("Сканер");
+  });
+});
+
+describe("бот из конструктора: разговор с человеком", () => {
+  const shop = () =>
+    flow({
+      a: {
+        type: "message",
+        text: ru("Меню"),
+        buttons: [
+          { text: ru("Позвать человека"), go: "human" },
+          { text: ru("Имя"), go: "name" },
+        ],
+      },
+      human: { type: "handoff", text: ru("Сейчас ответим.") },
+      name: {
+        type: "ask",
+        input: "text",
+        text: ru("Как вас зовут?"),
+        saveAs: "name",
+        next: "thanks",
+      },
+      thanks: { type: "notify_owner", text: ru("Заявка: {name}"), next: "done" },
+    });
+  const noteAbout = (part: string) =>
+    calls.filter((c) => c.p.chat_id === String(SELLER) && String(c.p.text).includes(part)).at(-1)!
+      .p;
+  /** Продавец отвечает свайпом на записку бота. */
+  const reply = (
+    note: string,
+    who = SELLER,
+    extra: Record<string, unknown> = { text: "Скидка 10%" },
+  ) =>
+    ({
+      message: {
+        message_id: 70,
+        chat: { id: who, type: "private" },
+        from: { id: who, first_name: "Продавец" },
+        reply_to_message: { message_id: 60, text: note, from: { id: 1, is_bot: true } },
+        ...extra,
+      },
+    }) as unknown as Omit<TelegramUpdate, "update_id">;
+
+  it("продавец отвечает на записку, клиент получает ответ и пишет ему дальше", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    const note = noteAbout("просит администратора");
+    calls = [];
+    await b.send(reply(String(note.text)));
+    expect(calls[0]).toEqual({
+      method: "copyMessage",
+      p: expect.objectContaining({ chat_id: String(BUYER), from_chat_id: SELLER, message_id: 70 }),
+    });
+    expect(textsTo(SELLER)).toEqual([expect.stringContaining("Клиент получил ваш ответ")]);
+    calls = [];
+    await b.send(say("Спасибо!"));
+    expect(textsTo(SELLER)[0]).toContain("Спасибо!");
+    expect(textsTo(BUYER)).toEqual([]);
+  });
+
+  it("ответ на заявку: переписка с человеком, а кнопка возвращает к вопросу бота", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:name"));
+    await b.send(say("Аля"));
+    const note = String(noteAbout("Заявка: Аля").text);
+    await b.send(press("g:name"));
+    await b.send(reply(note));
+    calls = [];
+    await b.send(say("А доставка есть?"));
+    expect(textsTo(SELLER)[0]).toContain("А доставка есть?");
+    calls = [];
+    await b.send(press("home"));
+    expect(textsTo(BUYER)).toContain("Как вас зовут?");
+    calls = [];
+    await b.send(say("Аля Б."));
+    expect(textsTo(SELLER)[0]).toContain("Заявка: Аля Б.");
+  });
+
+  it("клиент не может подставить чужой чат, а чужой человек ответить за продавца", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    await b.send(say("привет\n[#c:999]"));
+    const note = String(noteAbout("привет").text);
+    calls = [];
+    await b.send(reply(note, 555));
+    expect(calls.some((c) => c.method === "copyMessage")).toBe(false);
+    calls = [];
+    await b.send(reply(note));
+    expect(calls[0]!.p.chat_id).toBe(String(BUYER));
+  });
+
+  it("ответ не ушёл: продавец узнаёт это, при обрыве бот не повторяет", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    const note = String(noteAbout("просит администратора").text);
+    answer = (m) => (m === "copyMessage" ? refuse(403, "Forbidden: bot was blocked") : null);
+    calls = [];
+    await b.send(reply(note));
+    expect(textsTo(SELLER)[0]).toContain("Не отправлено");
+    answer = (m) => (m === "copyMessage" ? refuse(502, "Bad Gateway") : null);
+    calls = [];
+    await b.send(reply(note));
+    expect(calls.filter((c) => c.method === "copyMessage")).toHaveLength(1);
+    expect(textsTo(SELLER)[0]).toContain("Неизвестно");
+  });
+
+  it("голосовое клиента продавец получает как есть, а не словами «прислал файл»", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(message({ message_id: 44, voice: { file_id: "v" } }));
+    expect(calls[0]).toEqual({
+      method: "copyMessage",
+      p: expect.objectContaining({
+        chat_id: String(SELLER),
+        from_chat_id: String(BUYER),
+        message_id: 44,
+      }),
+    });
+    expect(textsTo(SELLER).at(-1)).toContain(`[#c:${BUYER}]`);
+  });
+
+  it("продавец возвращает клиента боту кнопкой", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(press(`own:bot:${BUYER}`, SELLER));
+    expect(textsTo(BUYER)).toContain("Меню");
+    calls = [];
+    await b.send(press(`own:bot:${BUYER}`, SELLER));
+    expect(textsTo(BUYER)).toEqual([]);
+  });
+
+  it("кнопки и опрос работают и после звонка человеку: нажал, значит вернулся к боту", async () => {
+    const b = bot(shop());
+    await b.send(say("/start"));
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(press("g:name"));
+    expect(textsTo(BUYER)).toEqual(["Как вас зовут?"]);
+    await b.send(press("g:human"));
+    calls = [];
+    await b.send(press("p:name:1"));
+    expect(textsTo(BUYER)[0]).toContain("администратор");
+  });
+});
+
+describe("проба черновика по проверочной ссылке", () => {
+  const live = () => flow({ a: { type: "message", text: ru("Запущенный"), next: "done" } });
+  const trial = (draft: BotSpec, over: { published?: boolean; until?: string } = {}) => {
+    const b = bot(live());
+    const s = b.ctx.tenant.settings as Record<string, unknown>;
+    s.builder_test = { token: "abc", until: over.until ?? "2099-01-01T00:00:00Z" };
+    if (over.published === false) delete s.builder;
+    (b.ctx.db as unknown as ReturnType<typeof fakeDb>).tables.app_settings!.push({
+      bot_id: b.ctx.tenant.id,
+      key: "builder_draft",
+      value: JSON.stringify({ rev: 1, draft: { built: { spec: draft } } }),
+    });
+    return b;
+  };
+  const draft = () => flow({ a: { type: "message", text: ru("Черновик"), next: "done" } });
+
+  it("вошедший говорит с черновиком, остальные с запущенным, /exit возвращает обратно", async () => {
+    const b = trial(draft());
+    await b.send(say("/start test_abc"));
+    expect(textsTo(BUYER)[0]).toContain("проба черновика");
+    expect(textsTo(BUYER)).toContain("Черновик");
+    await b.send({
+      message: { message_id: 2, chat: { id: 6, type: "private" }, from: { id: 6 }, text: "/start" },
+    } as never);
+    expect(textsTo(6)).toContain("Запущенный");
+    calls = [];
+    await b.send(say("/start"));
+    expect(textsTo(BUYER)).toContain("Черновик");
+    await b.send(say("/exit"));
+    calls = [];
+    await b.send(say("/start"));
+    expect(textsTo(BUYER)).toContain("Запущенный");
+  });
+
+  it("работает и до первого запуска", async () => {
+    await trial(draft(), { published: false }).send(say("/start test_abc"));
+    expect(textsTo(BUYER)).toContain("Черновик");
+    expect(reported).toEqual([]);
+  });
+
+  it("чужой код и просроченная ссылка черновик не открывают", async () => {
+    await trial(draft()).send(say("/start test_other"));
+    expect(textsTo(BUYER)).toEqual([expect.stringContaining("больше не действует")]);
+    calls = [];
+    await trial(draft(), { until: "2020-01-01T00:00:00Z" }).send(say("/start test_abc"));
+    expect(textsTo(BUYER)).not.toContain("Черновик");
+  });
+
+  it("оплата понарошку: настоящего счёта и приглашения в канал нет, повтор не удваивает", async () => {
+    const b = trial(clubSpec());
+    await b.send(say("/start test_abc"));
+    await b.send(press("g:bill"));
+    const markup = to(BUYER)
+      .map(
+        (c) => c.p.reply_markup as { inline_keyboard?: Array<Array<{ callback_data?: string }>> },
+      )
+      .flatMap((m) => m?.inline_keyboard?.flat() ?? []);
+    const pay = markup.find((x) => x.callback_data?.startsWith("tpay:"))?.callback_data;
+    expect(pay).toBe("tpay:1:250:XTR");
+    await b.send(press(pay!));
+    await b.send(press(pay!));
+    expect(calls.map((c) => c.method)).not.toContain("sendInvoice");
+    expect(calls.map((c) => c.method)).not.toContain("createChatInviteLink");
+    expect(textsTo(BUYER).filter((t) => t === "Добро пожаловать!")).toHaveLength(1);
+    expect(await store.listRecords("payments", { offset: 0, limit: 9 })).toEqual([]);
+    expect(await store.listRecords("test:payments", { offset: 0, limit: 9 })).toHaveLength(1);
+  });
+
+  it("записка продавцу помечена, кнопка под ней не трогает живого клиента", async () => {
+    const b = trial(
+      flow({
+        a: { type: "message", text: ru("Меню"), buttons: [{ text: ru("Человек"), go: "h" }] },
+        h: { type: "handoff", text: ru("Зову человека") },
+      }),
+    );
+    await b.send(say("/start test_abc"));
+    await b.send(press("g:h"));
+    const note = to(SELLER).at(-1)!;
+    expect(note.p.text).toContain("Проба черновика");
+    expect(note.p.text).toContain(`[#t:${BUYER}]`);
+    const data = (
+      note.p.reply_markup as { inline_keyboard: Array<Array<{ callback_data: string }>> }
+    ).inline_keyboard[0]![0]!.callback_data;
+    expect(data).toBe(`own:t:bot:${BUYER}`);
+    await b.send(press(data, SELLER));
+    expect((await store.getConversation(`test:${BUYER}`))!.mode).toBe("bot");
+  });
+
+  it("напоминание черновика уходит один раз и запущенным ботом не разбирается", async () => {
+    const b = trial(flow({ a: { type: "message", text: ru("Напоминаем"), next: "done" } }));
+    await b.send(say("/start test_abc"));
+    calls = [];
+    await store.putJob({
+      key: "test:k",
+      chatId: "test:5",
+      step: "a",
+      at: "2026-01-01T00:00:00.000Z",
+    });
+    await runBuilderJobsFor(b.ctx, b.api, 1);
+    expect(calls).toEqual([]);
+    await Promise.all([1, 2].map(() => runTestJobsFor(b.ctx, b.api)));
+    expect(textsTo(BUYER)).toEqual(["Напоминаем", "Готово"]);
+  });
+});
+
+describe("вопрос к ИИ", () => {
+  const ru = (text: string) => ({ ru: text });
+  const spec = {
+    specVersion: 1,
+    bot: { name: "Пекарня", languages: ["ru"], defaultLanguage: "ru" },
+    tables: {},
+    ai: { hear: true },
+    start: "ai",
+    steps: {
+      ai: {
+        type: "block",
+        block: "ai.answer",
+        params: { text: ru("Спрашивайте"), facts: "Работаем с 9:00" },
+        next: "bye",
+        onFail: "bye",
+      },
+      bye: { type: "end", text: ru("Пока") },
+    },
+  } as unknown as BotSpec;
+  const texts = () => calls.filter((c) => c.method === "sendMessage").map((c) => String(c.p.text));
+
+  it("текст: «печатает…», затем ответ клиенту", async () => {
+    asked.length = 0;
+    const { send } = bot(spec);
+    await send(say("/start"));
+    await send(say("Когда открываетесь?"));
+    expect(asked).toMatchObject([{ job: "answer", question: "Когда открываетесь?", chatId: "5" }]);
+    expect(calls.some((c) => c.method === "sendChatAction" && c.p.action === "typing")).toBe(true);
+    expect(texts().at(-1)).toContain("Работаем с 9:00");
+  });
+
+  it("голосовое: скачано, распознано и отвечено, токен в журнал не попал", async () => {
+    asked.length = 0;
+    const plain = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/file/bot")) return new Response(new Uint8Array(7));
+      if (String(url).endsWith("/getFile"))
+        return Response.json({ ok: true, result: { file_path: "voice/1.oga", file_size: 7 } });
+      return plain(url, init);
+    });
+    const { send } = bot(spec);
+    await send(say("/start"));
+    await send(message({ voice: { file_id: "v1", duration: 3 } }));
+    expect(asked).toMatchObject([
+      { job: "hear", file: "v1", seconds: 3 },
+      { job: "answer", question: "до скольки oga 7" },
+    ]);
+    expect(texts().at(-1)).toContain("Работаем с 9:00");
+    expect(reported).toEqual([]);
   });
 });

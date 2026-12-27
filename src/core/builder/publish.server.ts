@@ -1,6 +1,7 @@
 import type { Db } from "@/core/db/client.server";
 import { serverFailure } from "@/lib/server-failure";
 import { checkSpec } from "./check";
+import { toStored } from "./spec/order";
 import type { BotSpec, Issue } from "./spec";
 import { pageAll } from "@/core/db/page";
 import { builderDb } from "./db";
@@ -24,7 +25,7 @@ export async function publishSpec(
   await syncStartRows(db, botId, checked.spec);
   const { data, error } = await builderDb(db).rpc("publish", {
     p_bot: botId,
-    p_spec: checked.spec,
+    p_spec: toStored(checked.spec) as unknown as BotSpec,
     p_by: by,
   });
   if (error) throw serverFailure(`Конструктор, публикация: ${error.message}`);

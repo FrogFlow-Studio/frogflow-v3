@@ -1,5 +1,8 @@
 import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
-import { filledByBot, freeId, retarget } from "./edit";
+import type { AskInput } from "../spec/answers";
+import { readCell } from "../spec/cells";
+import { newField } from "./columns";
+import { filledByBot, freeId, retarget, usedVars } from "./edit";
 
 /**
  * Правки, которые экран конструктора делает руками: тексты, кнопки, строки и столбцы таблиц.
@@ -23,22 +26,6 @@ export function setText(spec: BotSpec, id: string, lang: Lang, value: string): B
   return put(spec, id, { ...step, text: { ...step.text, [lang]: value } } as Step);
 }
 
-export function setButtonText(
-  spec: BotSpec,
-  id: string,
-  index: number,
-  lang: Lang,
-  value: string,
-): BotSpec | null {
-  const step = spec.steps[id];
-  const button = step?.type === "message" ? step.buttons?.[index] : undefined;
-  if (step?.type !== "message" || !button) return null;
-  const buttons = step.buttons!.map((b, i) =>
-    i === index ? { ...b, text: { ...b.text, [lang]: value } } : b,
-  );
-  return put(spec, id, { ...step, buttons });
-}
-
 /** Вариант ответа: кнопка вопроса с выбором или строка опроса. */
 export function setChoiceText(
   spec: BotSpec,
@@ -57,40 +44,7 @@ export function setChoiceText(
   return null;
 }
 
-/** В Telegram под сообщением не больше 12 кнопок (так и в описании). */
-export const MAX_BUTTONS = 12;
-
-export function addButton(spec: BotSpec, id: string, text: LocalText, go: string): BotSpec | null {
-  const step = spec.steps[id];
-  if (step?.type !== "message" || !Object.hasOwn(spec.steps, go)) return null;
-  const buttons = step.buttons ?? [];
-  if (buttons.length >= MAX_BUTTONS) return null;
-  return put(spec, id, { ...step, buttons: [...buttons, { text, go }] });
-}
-
-export function removeButton(spec: BotSpec, id: string, index: number): BotSpec | null {
-  const step = spec.steps[id];
-  if (step?.type !== "message" || !step.buttons?.[index]) return null;
-  const buttons = step.buttons.filter((_, i) => i !== index);
-  const { buttons: _, ...bare } = step;
-  // Без кнопок и без продолжения клиент упёрся бы в тупик: ведём его в начало.
-  if (!buttons.length) return put(spec, id, bare.next ? bare : { ...bare, next: spec.start });
-  return put(spec, id, { ...step, buttons });
-}
-
 type Cell = string | number | boolean | null;
-
-/** Значение ячейки по типу поля. undefined — так записать нельзя (буквы в цене). */
-function cellValue(type: FieldType, raw: string): Cell | undefined {
-  const v = raw.trim();
-  if (!v) return null;
-  if (type === "number" || type === "money") {
-    const n = Number(v.replace(/[\s\u00a0]/g, "").replace(",", "."));
-    return Number.isFinite(n) ? n : undefined;
-  }
-  if (type === "bool") return ["1", "да", "yes", "true", "иә", "ha"].includes(v.toLowerCase());
-  return v;
-}
 
 /** Таблица, которую ведёт владелец (услуги, события): её строки лежат в описании. */
 const ownerTable = (spec: BotSpec, key: string) =>
@@ -112,7 +66,7 @@ export function setCell(
   const f = table?.fields[field];
   const rows = table?.rows ?? [];
   if (!table || !f || !rows[row]) return null;
-  const value = cellValue(f.type, raw);
+  const value = readCell(f, raw);
   if (value === undefined) return null;
   return withRows(
     spec,
@@ -128,6 +82,23 @@ export function addRow(spec: BotSpec, key: string): BotSpec | null {
   return withRows(spec, key, [...(table.rows ?? []), empty]);
 }
 
+/** Сколько строк держит своя таблица: больше боту незачем носить с собой в описании. */
+export const OWNER_ROWS = 500;
+
+/** Строки из файла в конец таблицы; пустые строки, заведённые заранее, уходят. */
+export function addRows(
+  spec: BotSpec,
+  key: string,
+  rows: Array<Record<string, Cell>>,
+): BotSpec | null {
+  const table = ownerTable(spec, key);
+  if (!table) return null;
+  const empty = Object.fromEntries(Object.keys(table.fields).map((f) => [f, null]));
+  const kept = (table.rows ?? []).filter((r) => Object.values(r).some((v) => v !== null));
+  const next = [...kept, ...rows.map((r) => ({ ...empty, ...r }))];
+  return next.length > OWNER_ROWS ? null : withRows(spec, key, next);
+}
+
 export function removeRow(spec: BotSpec, key: string, row: number): BotSpec | null {
   const table = ownerTable(spec, key);
   if (!table?.rows?.[row]) return null;
@@ -138,50 +109,55 @@ export function removeRow(spec: BotSpec, key: string, row: number): BotSpec | nu
   );
 }
 
-const usedVars = (spec: BotSpec): Record<string, true> =>
-  Object.fromEntries(
-    Object.values(spec.steps).flatMap((s) =>
-      "saveAs" in s && s.saveAs ? [[s.saveAs, true as const]] : [],
-    ),
-  );
+/** Каким вопросом бот наполняет столбец. Статус, расчёт и связь вопросом не наполняются. */
+export const ASKED: Partial<Record<FieldType, AskInput>> = {
+  text: "text",
+  number: "number",
+  money: "number",
+  phone: "phone",
+  date: "date",
+  datetime: "text",
+  bool: "text",
+  list: "choice",
+  tag: "many",
+  photo: "photo",
+  file: "file",
+  link: "text",
+};
 
 /**
  * Новый столбец. В таблицу владельца — пустой у каждой строки. В таблицу, которую пишет бот,
- * — только вместе с вопросом (ask): бот задаёт его перед каждой записью в эту таблицу и пишет
- * ответ в столбец. Без вопроса такой столбец навсегда остался бы пустым.
+ * — вместе с вопросом (ask): бот задаёт его перед каждой записью в эту таблицу и пишет ответ в
+ * столбец. Без вопроса столбец заполняет сам владелец в разделе «Данные».
  */
 export function addColumn(
   spec: BotSpec,
   key: string,
   label: string,
-  type: Exclude<FieldType, "ref">,
+  type: FieldType,
   ask?: string,
+  ref?: string,
 ): { spec: BotSpec; key: string; ask?: string } | null {
   const table = spec.tables[key];
   if (!table || !label.trim()) return null;
   const field = freeId(table.fields, "col");
+  const made = newField(spec, type, everyLang(spec, label.trim()), table, ref);
+  if (!made) return null;
   let out: BotSpec = {
     ...spec,
     tables: {
       ...spec.tables,
       [key]: {
         ...table,
-        fields: { ...table.fields, [field]: { type, label: everyLang(spec, label.trim()) } },
+        fields: { ...table.fields, [field]: made },
         ...(table.rows ? { rows: table.rows.map((r) => ({ ...r, [field]: null })) } : {}),
       },
     },
   };
-  if (!filledByBot(spec).has(key)) return { spec: out, key: field };
+  if (!filledByBot(spec).has(key) || !ask?.trim() || !ASKED[type]) return { spec: out, key: field };
   const saves = Object.entries(spec.steps).filter(([, s]) => s.type === "save" && s.table === key);
-  if (!ask?.trim() || !saves.length) return null;
-  const input =
-    type === "phone"
-      ? "phone"
-      : type === "number" || type === "money"
-        ? "number"
-        : type === "date"
-          ? "date"
-          : "text";
+  if (!saves.length) return null;
+  const input = ASKED[type]!;
   let first: string | undefined;
   for (const [saveId, save] of saves) {
     const askId = freeId(out.steps, "ask");
@@ -192,6 +168,9 @@ export function addColumn(
       type: "ask",
       text: everyLang(spec, ask.trim()),
       input,
+      ...(made.options
+        ? { choices: made.options.map(({ value, text }) => ({ value, text })) }
+        : {}),
       saveAs,
       next: saveId,
     });

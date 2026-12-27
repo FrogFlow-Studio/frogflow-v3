@@ -157,8 +157,11 @@ describe("настройки блоков", () => {
     const r = withBlock("booking.slots", { service: "{service}", openAt: "09:00" });
     expect(r).toMatchObject({ ok: false, issues: [{ code: "block_params" }] });
   });
-  it("тенге через pay.invoice не выставить", () => {
-    expect(checkSpec(clubSpec("KZT", 5000))).toMatchObject({
+  it("счёт в тенге можно, а подписку с продлением только в Звёздах", () => {
+    expect(checkSpec(clubSpec("KZT", 5000)).ok).toBe(true);
+    const s = clubSpec("KZT", 5000);
+    Object.assign((s.steps.bill as { params: object }).params, { monthly: true });
+    expect(checkSpec(s)).toMatchObject({
       ok: false,
       issues: [{ code: "unsupported_payment" }],
     });
