@@ -1,3 +1,4 @@
+import { AiLocked } from "./start";
 import { useState, type ReactNode } from "react";
 import {
   addCase,
@@ -20,6 +21,7 @@ import {
   removeWords,
   rename,
   setCaseMode,
+  setAiHelp,
   setFallback,
   setNudge,
   setRepeat,
@@ -660,6 +662,23 @@ export function LogicPanel(p: PanelProps) {
               <Small onClick={() => onSelect(spec.fallback!)}>{s.t("builder.openStep")}</Small>
             </>
           ) : null}
+          {(["understand", ...(s.hear || spec.ai?.hear ? ["hear" as const] : [])] as const).map(
+            (key) => (
+              <label key={key} className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={spec.ai?.[key] === true}
+                  onChange={(e) => onChange(setAiHelp(spec, key, e.target.checked))}
+                />
+                <span>
+                  {s.t(`builder.ai.${key}`)}
+                  <span className="block text-xs text-muted">{s.t(`builder.ai.${key}Hint`)}</span>
+                </span>
+              </label>
+            ),
+          )}
+          {spec.ai ? <AiLocked ai={s.ai} s={s} /> : null}
         </div>
       </Fold>
       <Links {...p} />

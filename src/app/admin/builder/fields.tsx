@@ -1,3 +1,4 @@
+import { AiLocked } from "./start";
 import { useRef } from "react";
 import {
   addChoice,
@@ -461,6 +462,49 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
             </span>
           ) : null}
         </label>
+      );
+    case "long":
+      return (
+        <label className="block">
+          <span className="label">{label}</span>
+          <textarea
+            key={set.value}
+            className="input"
+            rows={8}
+            maxLength={set.max}
+            placeholder={set.value.startsWith("‹") ? set.value.slice(1, -1) : undefined}
+            defaultValue={set.value.startsWith("‹") ? "" : set.value}
+            onBlur={(e) => {
+              const v = e.target.value.trim();
+              if (v !== set.value && (v || !set.value.startsWith("‹"))) put(v);
+            }}
+          />
+          <span className="mt-1 block text-xs text-muted">
+            {s.t(`builder.${set.key}Hint` as AdminKey)}
+          </span>
+          <AiLocked ai={s.ai} s={s} />
+        </label>
+      );
+    case "tables":
+      return (
+        <fieldset>
+          <legend className="label">{label}</legend>
+          <div className="space-y-1">
+            {set.options.map((k) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={set.value.includes(k)}
+                  onChange={(e) =>
+                    put(e.target.checked ? [...set.value, k] : set.value.filter((x) => x !== k))
+                  }
+                />
+                {tableTitle(s.t, k, spec.tables[k]?.label ?? null, s.locale)}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted">{s.t("builder.tablesHint")}</p>
+        </fieldset>
       );
     case "url":
       return (

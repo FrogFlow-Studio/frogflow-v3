@@ -445,3 +445,11 @@ export function removeLink(spec: BotSpec, code: string): BotSpec | null {
   if (!gone) return null;
   return prune(Object.keys(left).length ? { ...bare, links: left } : bare, gone.go);
 }
+
+/** Включить или выключить помощь ИИ в разговоре. */
+export function setAiHelp(spec: BotSpec, key: "understand" | "hear", on: boolean): BotSpec {
+  const { ai, ...bare } = spec;
+  const { [key]: _, ...rest } = ai ?? {};
+  const next = on ? { ...rest, [key]: true } : rest;
+  return Object.keys(next).length ? { ...bare, ai: next } : bare;
+}

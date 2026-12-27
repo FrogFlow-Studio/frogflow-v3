@@ -1,3 +1,4 @@
+import { setEnvForTests } from "@/config/env";
 import { utcOffset } from "@/core/builder/engine/clock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
@@ -17,6 +18,8 @@ const h = vi.hoisted(() => ({
   expiresAt: "2099-01-01T00:00:00Z" as string | null,
   webhook: 0,
 }));
+// Состояние экрана спрашивает у окружения, умеет ли платформа слушать голосовые.
+setEnvForTests({});
 vi.mock("@/core/db/client.server", () => ({ serviceDb: () => h.db }));
 vi.mock("@/core/ai/client.server", () => ({ platformAiKey: () => "test-key" }));
 vi.mock("@/app/operator/billing-payments.server", () => ({

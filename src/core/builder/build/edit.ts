@@ -470,6 +470,7 @@ const TOP = [
   "events",
   "join",
   "group",
+  "ai",
   "notes",
   "map",
 ] as const;

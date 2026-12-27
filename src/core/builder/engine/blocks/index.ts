@@ -1,4 +1,5 @@
 import type { Block } from "../types";
+import { aiAnswer } from "./answer";
 import { accessInvite, accessRevoke } from "./access";
 import { accessApprove, channelMember } from "./channel";
 import { bookingMine, bookingSlots } from "./booking";
@@ -34,6 +35,7 @@ export const builtinBlocks: Record<string, Block> = {
   "table.change": tableChange,
   "table.drop": tableDrop,
   "web.send": webSend,
+  "ai.answer": aiAnswer,
   "invite.link": inviteLink,
   "invite.credit": inviteCredit,
   "seats.pick": seatsPick,

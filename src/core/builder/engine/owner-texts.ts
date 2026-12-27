@@ -19,6 +19,9 @@ export interface OwnerTexts {
   inviteFailed(channel: string, who: string, payId: string): string;
   serviceFailed(host: string, who: string, why: string, data: string): string;
   serviceUnknown(host: string, who: string): string;
+  aiUnsure(who: string, question: string): string;
+  aiShort: string;
+  aiClosed: string;
   removeFailed(channel: string, who: string): string;
   accessEnded(channel: string, who: string): string;
   joinFailed(channel: string, who: string, approve: boolean): string;
@@ -112,6 +115,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     invoiceFailed: (id, who) => `Не удалось отправить счёт №${id} клиенту ${who}`,
     serviceFailed: (h, who, why, data) =>
       `Не удалось отправить данные в ${h} по клиенту ${who} (${why}). Внесите вручную:\n${data}`,
+    aiUnsure: (who, q) => `ИИ не нашёл ответа в ваших сведениях. Вопрос от клиента ${who}:\n${q}`,
+    aiShort:
+      "На ИИ-балансе не хватает денег: бот не отвечает на вопросы сам и передаёт их вам. Пополните баланс в разделе «ИИ».",
+    aiClosed:
+      "ИИ в боте сейчас закрыт: он работает на подписке. Вопросы клиентов бот передаёт вам.",
     serviceUnknown: (h, who) =>
       `${h} не ответил по клиенту ${who}. Дошли ли данные, неизвестно: проверьте там.`,
     inviteFailed: (ch, who, id) =>
@@ -189,6 +197,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     invoiceFailed: (id, who) => `№${id} шотты ${who} клиентіне жіберу мүмкін болмады`,
     serviceFailed: (h, who, why, data) =>
       `${who} клиенті бойынша деректерді ${h} сервисіне жіберу мүмкін болмады (${why}). Қолмен енгізіңіз:\n${data}`,
+    aiUnsure: (who, q) => `ЖИ мәліметтеріңізден жауап таппады. ${who} клиентінің сұрағы:\n${q}`,
+    aiShort:
+      "ЖИ балансында ақша жетпейді: бот сұрақтарға өзі жауап бермей, сізге жібереді. Балансты «ЖИ» бөлімінде толтырыңыз.",
+    aiClosed:
+      "Боттағы ЖИ қазір жабық: ол жазылыммен жұмыс істейді. Клиент сұрақтарын бот сізге жібереді.",
     serviceUnknown: (h, who) =>
       `${h} сервисі ${who} клиенті бойынша жауап бермеді. Деректер жеткені белгісіз: сол жерден тексеріңіз.`,
     inviteFailed: (ch, who, id) =>
@@ -263,6 +276,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     invoiceFailed: (id, who) => `№${id} hisobni mijoz ${who}ga yuborib bo'lmadi`,
     serviceFailed: (h, who, why, data) =>
       `Mijoz ${who} bo'yicha ma'lumotni ${h} ga yuborib bo'lmadi (${why}). Qo'lda kiriting:\n${data}`,
+    aiUnsure: (who, q) => `SI ma'lumotlaringizdan javob topmadi. Mijoz ${who} savoli:\n${q}`,
+    aiShort:
+      "SI balansida mablag' yetarli emas: bot savollarga o'zi javob bermay, sizga yuboradi. Balansni «SI» bo'limida to'ldiring.",
+    aiClosed: "Botdagi SI hozir yopiq: u obunada ishlaydi. Mijoz savollarini bot sizga yuboradi.",
     serviceUnknown: (h, who) =>
       `${h} mijoz ${who} bo'yicha javob bermadi. Ma'lumot yetib borgani noma'lum: o'sha yerda tekshiring.`,
     inviteFailed: (ch, who, id) =>
@@ -343,6 +360,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     invoiceFailed: (id, who) => `Could not send invoice No. ${id} to customer ${who}`,
     serviceFailed: (h, who, why, data) =>
       `Could not send the data of customer ${who} to ${h} (${why}). Please enter it manually:\n${data}`,
+    aiUnsure: (who, q) => `AI found no answer in your facts. Question from customer ${who}:\n${q}`,
+    aiShort:
+      "The AI balance is too low: the bot passes questions to you instead of answering. Top it up in the AI section.",
+    aiClosed:
+      "AI in the bot is closed now: it works on a subscription. The bot passes customer questions to you.",
     serviceUnknown: (h, who) =>
       `${h} did not reply about customer ${who}. It is unknown whether the data arrived: please check there.`,
     inviteFailed: (ch, who, id) =>
@@ -422,6 +444,11 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     invoiceFailed: (id, who) => `№${id} эсепти ${who} кардарына жөнөтүү мүмкүн болгон жок`,
     serviceFailed: (h, who, why, data) =>
       `${who} кардары боюнча маалыматты ${h} сервисине жөнөтүү мүмкүн болгон жок (${why}). Кол менен киргизиңиз:\n${data}`,
+    aiUnsure: (who, q) => `ЖИ маалыматтарыңыздан жооп тапкан жок. ${who} кардарынын суроосу:\n${q}`,
+    aiShort:
+      "ЖИ балансында акча жетпейт: бот суроолорго өзү жооп бербей, сизге өткөрөт. Балансты «ЖИ» бөлүмүнөн толтуруңуз.",
+    aiClosed:
+      "Боттогу ЖИ азыр жабык: ал жазылууда иштейт. Кардарлардын суроолорун бот сизге өткөрөт.",
     serviceUnknown: (h, who) =>
       `${h} сервиси ${who} кардары боюнча жооп берген жок. Маалымат жеткени белгисиз: ошол жерден текшериңиз.`,
     inviteFailed: (ch, who, id) =>

@@ -1,3 +1,4 @@
+import { ASKS_A_DAY, QUESTION_MAX, routeOptions, type AiReply, type AskJob } from "../ai/ask";
 import type { BotSpec, Button, Condition, Lang, LocalText, Step } from "@/core/builder/spec";
 import { channelOf } from "@/core/builder/chat-id";
 import { buttonRows, flatRows } from "@/core/builder/spec/buttons";
@@ -66,6 +67,12 @@ const PICK_PAGE = 20;
 const ERASE = "!erase:";
 /** Страховка: чужой сервис так и не ответил. !service:<шаг>:<номер отправки>. */
 const SERVICE = "!service:";
+/** Страховка: ИИ так и не ответил. !ai:<о чём>:<шаг>:<номер вопроса>. */
+const AI = "!ai:";
+/** Вопрос, на который ИИ сейчас отвечает: {id, step, q}. Новое сообщение клиента его сменяет. */
+const ASK = "_ask";
+/** Сколько раз сегодня спрашивали ИИ для этого клиента: 2026-12-31:5. */
+const AI_DAY = "_aiday";
 /** Задача «освободилось время»: !wait:<номер ожидания>. */
 const WAIT = "!wait:";
 
@@ -114,6 +121,7 @@ const NOT_CLIENT = new Set<Inbound["kind"]>([
   "seller_reply",
   "release",
   "service",
+  "ai",
   "signal",
 ]);
 /** Столько знаков Telegram принимает в кнопку «Скопировать» и в подсказку поля ввода. */
@@ -149,6 +157,7 @@ const KEEP_ON_START = [
   ASSIGNED,
   PAID,
   SIGNALS,
+  AI_DAY,
   JOIN,
   "tags",
   "calc",
@@ -435,6 +444,14 @@ export function createEngine(opts: EngineOptions) {
       delete conv.vars[GONE];
     }
 
+    // Клиент написал ещё раз, не дождавшись ИИ: прежний ответ уже не нужен, вопрос пригодится.
+    const prior = conv.vars[ASK] as Row | undefined;
+    const said = !NOT_CLIENT.has(event.kind) || (event.kind === "ai" && event.job === "hear");
+    if (said) delete conv.vars[ASK];
+    const asking = said && prior && prior.step === (conv.waiting ?? "") ? String(prior.q) : "";
+    /** С чем клиент попал в шаг «Ответ ИИ»: бот не понял фразу, а это и был вопрос. */
+    let asked: string | null = null;
+
     const nudgeKey = `${event.chatId}:nudge`;
     const fx: Effects = {
       messages: [],
@@ -445,6 +462,7 @@ export function createEngine(opts: EngineOptions) {
       invites: [],
       invoices: [],
       calls: [],
+      asks: [],
       kicks: [],
       joins: [],
       free: [],
@@ -1293,6 +1311,18 @@ export function createEngine(opts: EngineOptions) {
       return true;
     }
 
+    /** Вопрос уйдёт к ИИ после сохранения разговора. false — на сегодня у клиента хватит. */
+    function askAi(job: AskJob, step: string): boolean {
+      const [day, n] = String(conv.vars[AI_DAY] ?? "").split(":");
+      const used = day === today ? Number(n) : 0;
+      if (used >= ASKS_A_DAY) return false;
+      conv.vars[AI_DAY] = `${today}:${used + 1}`;
+      const id = `${conv.chatId}-${(loaded?.rev ?? 0) + 1}-a${fx.asks.length}`;
+      fx.asks.push({ ...job, id, chatId: conv.chatId, step });
+      if (job.job !== "hear") conv.vars[ASK] = { id, step, q: job.question };
+      return true;
+    }
+
     async function runBlock(
       id: string,
       step: Extract<Step, { type: "block" }>,
@@ -1311,6 +1341,14 @@ export function createEngine(opts: EngineOptions) {
           store,
           effects: fx,
           owner,
+          askAi: (job) => askAi(job, id),
+          asking,
+          keepAsk: () => {
+            if (!prior) return false;
+            conv.vars[ASK] = prior;
+            return true;
+          },
+          asked: input ? null : asked,
           params: step.params ?? {},
           tables: spec.tables,
           step: id,
@@ -1627,11 +1665,9 @@ export function createEngine(opts: EngineOptions) {
       const word = wordStep(text);
       if (word) return aside(word);
       if (waiting?.type === "form") return showForm(conv.waiting!, waiting);
-      if (!waiting) {
-        // Кто пишет впервые, видит начало, а не «не понял».
-        return loaded && spec.fallback ? aside(spec.fallback) : advance(spec.start);
-      }
-      if (waiting.type === "block") {
+      // Кто пишет впервые, видит начало, а не «не понял».
+      if (!waiting && !loaded) return advance(spec.start);
+      if (waiting?.type === "block") {
         const next = await runBlock(conv.waiting!, waiting, {
           kind: "text",
           chatId: conv.chatId,
@@ -1639,6 +1675,21 @@ export function createEngine(opts: EngineOptions) {
         });
         return next ? advance(next) : undefined;
       }
+      const question = [asking, text.trim()].filter(Boolean).join("\n").slice(-QUESTION_MAX);
+      const options = spec.ai?.understand && text.trim() ? routeOptions(spec) : [];
+      if (
+        options.length &&
+        askAi({ job: "route", question, options: options.map((o) => o.text) }, conv.waiting ?? "")
+      )
+        return;
+      return lost(question);
+    }
+
+    /** Бот не понял: свой ответ владельца, а без него подсказка. */
+    async function lost(question: string): Promise<void> {
+      const waiting = conv.waiting ? spec.steps[conv.waiting] : undefined;
+      asked = question || null;
+      if (!waiting) return spec.fallback ? aside(spec.fallback) : advance(spec.start);
       if (spec.fallback && (waiting.type === "message" || waiting.type === "cards"))
         return aside(spec.fallback);
       say(translate(waiting.type === "poll" ? SYSTEM.needPoll : SYSTEM.pressButton, conv.lang));
@@ -1709,6 +1760,13 @@ export function createEngine(opts: EngineOptions) {
       if (typeof pending === "string" && receipt) return reportTransfer(pending, file);
       // Остальные фото альбома приходят отдельными событиями: на каждое не отвечаем.
       if (file.grouped) return;
+      if (file.kind === "voice" && spec.ai?.hear) {
+        const seconds = file.seconds === undefined ? {} : { seconds: file.seconds };
+        if (!askAi({ job: "hear", file: file.id, ...seconds }, id)) say(t(SYSTEM.askByText));
+        // Прежний вопрос остаётся в силе, пока голос не стал текстом.
+        if (prior) conv.vars[ASK] = prior;
+        return;
+      }
       return onText("");
     }
 
@@ -2092,6 +2150,7 @@ export function createEngine(opts: EngineOptions) {
         "row_set",
         "refund",
         "signal",
+        "ai",
       ].includes(event.kind);
       // Напоминание не заводит следующее: иначе два вопроса торопили бы клиента вечно.
       if (own && (!moved || (event.kind === "timer" && event.jobKey === nudgeKey))) return;
@@ -2131,6 +2190,38 @@ export function createEngine(opts: EngineOptions) {
       const next = body === undefined ? step.onFail : step.next;
       if (next) await advance(next);
       else conv.waiting = null;
+    }
+
+    /** Ответ ИИ. false — он уже ни к чему: клиент ушёл дальше или говорит с человеком. */
+    async function onAi(ev: Extract<Inbound, { kind: "ai" }>): Promise<boolean> {
+      if (conv.mode !== "bot") return false;
+      if (ev.job === "hear") {
+        if ((conv.waiting ?? "") !== ev.step) return false;
+        if (ev.reply.ok) await onText(ev.reply.text);
+        else {
+          if (prior) conv.vars[ASK] = prior;
+          say(t(SYSTEM.askByText));
+        }
+        return true;
+      }
+      const mine = rowOf(conv.vars, ASK);
+      if (mine.id !== ev.ask || (conv.waiting ?? "") !== ev.step) return false;
+      const question = String(mine.q);
+      delete conv.vars[ASK];
+      if (ev.job === "route") {
+        const to = ev.reply.ok ? routeOptions(spec)[Number(ev.reply.text)]?.go : undefined;
+        if (!to) await lost(question);
+        else {
+          asked = question;
+          await aside(to);
+        }
+        return true;
+      }
+      const step = spec.steps[ev.step];
+      if (step?.type !== "block") return false;
+      const next = await runBlock(ev.step, step, { ...ev, question });
+      if (next) await advance(next);
+      return true;
     }
 
     const pressed = event.kind === "text" ? menuTarget(event.text, conv.lang) : undefined;
@@ -2205,6 +2296,19 @@ export function createEngine(opts: EngineOptions) {
       if (conv.waiting !== event.step || conv.vars[SENT] !== event.call)
         return { status: "ok", sent: 0, failed: 0 };
       await onService(event.step, event.body);
+    } else if (event.kind === "ai") {
+      if (!(await onAi(event))) return { status: "ok", sent: 0, failed: 0 };
+    } else if (event.kind === "timer" && event.step.startsWith(AI)) {
+      const [, job, step, ask] = /^!ai:(\w+):([^:]*):(.+)$/.exec(event.step) ?? [];
+      takeLater(conv, event.jobKey);
+      await onAi({
+        kind: "ai",
+        chatId: conv.chatId,
+        ask: ask!,
+        job: job as AskJob["job"],
+        step: step!,
+        reply: { ok: false, why: "model" },
+      });
     } else if (event.kind === "timer" && event.step.startsWith(SERVICE)) {
       // Отправка не дошла до конца: дошли ли данные, неизвестно, повторять нельзя.
       const [step, call] = event.step.slice(SERVICE.length).split(":");
@@ -2323,7 +2427,13 @@ export function createEngine(opts: EngineOptions) {
       step: `${SERVICE}${c.step}:${c.id}`,
       at: new Date(now().getTime() + SERVICE_WAIT_MS).toISOString(),
     }));
-    jobs.push(...guards.map((job) => ({ op: "put" as const, job })));
+    const askGuards = fx.asks.map((a) => ({
+      key: `${a.chatId}:ai:${a.id}`,
+      chatId: a.chatId,
+      step: `${AI}${a.job}:${a.step}:${a.id}`,
+      at: new Date(now().getTime() + SERVICE_WAIT_MS).toISOString(),
+    }));
+    jobs.push(...[...guards, ...askGuards].map((job) => ({ op: "put" as const, job })));
 
     // Сначала условно сохраняем разговор, и только выигравший делает внешние действия.
     const saved = await store.commit({
@@ -2421,6 +2531,27 @@ export function createEngine(opts: EngineOptions) {
           hop: (event.kind === "service" ? event.hop : 0) + 1,
           ...(r.ok ? { body: r.body } : {}),
         });
+    }
+    for (const [i, ask] of fx.asks.entries()) {
+      const reply = await outbox.askAi(ask).catch(async (e: unknown): Promise<AiReply> => {
+        await opts.onSendError?.(e);
+        return { ok: false, why: "model" };
+      });
+      if (!(await store.takeJob(askGuards[i]!.key, askGuards[i]!.at))) continue;
+      // Владелец узнаёт раз в день, а не с каждым вопросом клиента.
+      if (!reply.ok && reply.why !== "unsure" && reply.why !== "model") {
+        const once = `aioff:${reply.why}:${today}`;
+        if ((await store.claim(once, conv.chatId)) === "claimed")
+          tell(reply.why === "short" ? owner.aiShort : owner.aiClosed, "trouble");
+      }
+      answers.push({
+        kind: "ai",
+        chatId: ask.chatId,
+        ask: ask.id,
+        job: ask.job,
+        step: ask.step,
+        reply,
+      });
     }
     for (const note of fx.ownerNotes) {
       try {

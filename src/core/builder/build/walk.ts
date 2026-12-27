@@ -1,4 +1,5 @@
 import { INVOICES, type OutMessage } from "../engine";
+import { SYSTEM } from "../engine/i18n";
 import { simChat, type SimChat } from "../sim/chat";
 import type { BotSpec, Step } from "../spec";
 import { countLimits, sampleAnswer } from "../spec/answers";
@@ -73,6 +74,13 @@ function reply(
   )
     return { do: "app" };
   const buttons = (lastWithButtons(chat.outbox.sent)?.buttons ?? []).filter((b) => b.data);
+  if (step.block === "ai.answer") {
+    // Спросить и уйти дальше: ответ ИИ в проверке не настоящий.
+    const done = buttons.find((b) => b.data!.endsWith(":done"));
+    return done
+      ? { do: "press", value: done.text }
+      : { do: "send", value: SYSTEM.askAnything[lang] };
+  }
   // Вперёд, а не назад: стрелкой блоки помечают возврат.
   const fresh = buttons.find((b) => !b.text.startsWith("←") && !pressed.has(b.text));
   const button = fresh ?? (step.block === "quiz.run" ? buttons[0] : undefined);

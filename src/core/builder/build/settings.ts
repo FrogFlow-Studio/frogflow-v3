@@ -64,6 +64,10 @@ export type Setting = {
   | { kind: "plain"; value: string; mode?: "tel" }
   /** Способы получить заказ: подпись, цена, адрес. */
   | { kind: "ways"; value: Way[] }
+  /** Длинный текст на одном языке. */
+  | { kind: "long"; value: string; max: number }
+  /** Какие таблицы владельца видны. */
+  | { kind: "tables"; value: string[]; options: string[] }
   /** Что отправить в чужой сервис: название поля и значение. */
   | { kind: "pairs"; value: Pair[]; vars: VarInfo[] }
 );
@@ -73,6 +77,9 @@ export interface Pair {
 }
 export const MAX_PAIRS = 30;
 const MAX_RETURNS = 10;
+/** Сколько сведений владельца и таблиц читает ИИ: столько же принимает блок. */
+const FACTS_MAX = 20_000;
+const AI_TABLES = 10;
 
 /** Из чего выбирают: экран подписывает варианты по-своему. */
 export type SelectOf =
@@ -591,6 +598,15 @@ function blockSettings(
         { key: "giftDays", kind: "number", value: num(p.days), min: 1, max: 3650 },
         text("text"),
       ];
+    case "ai.answer": {
+      const value = (p.tables ?? []) as string[];
+      const options = [...new Set([...ownerTables(spec), ...value])];
+      return [
+        { key: "facts", kind: "long", value: str(p.facts), max: FACTS_MAX },
+        ...(options.length ? [{ key: "tables", kind: "tables" as const, value, options }] : []),
+        text("text"),
+      ];
+    }
     case "web.send":
       return [
         { key: "url", kind: "url", value: str(p.url) },
@@ -845,6 +861,15 @@ function setParam(
     case "url": {
       const url = str(value).trim();
       return safeWebhookUrl(url) ? wrote(url) : null;
+    }
+    case "long": {
+      const v = str(value).trim();
+      return v.length <= setting.max ? wrote(v || undefined) : null;
+    }
+    case "tables": {
+      const list = Array.isArray(value) ? (value as string[]) : [];
+      const known = list.filter((k) => Object.hasOwn(spec.tables, k));
+      return known.length <= AI_TABLES ? wrote(known.length ? known : undefined) : null;
     }
     case "pairs": {
       const list = value as Pair[];
@@ -1426,7 +1451,8 @@ export function tableUsers(spec: BotSpec, key: string): string[] {
           : s.type === "block"
             ? str(s.params?.table, usual[s.block]) === key ||
               (s.block === "shop.cart" && str(s.params?.ordersTable, "orders") === key) ||
-              (s.block === "pay.terms" && [s.params?.promo, s.params?.gifts].includes(key))
+              (s.block === "pay.terms" && [s.params?.promo, s.params?.gifts].includes(key)) ||
+              (Array.isArray(s.params?.tables) && (s.params.tables as unknown[]).includes(key))
             : false;
     return uses ? [id] : [];
   });

@@ -17,7 +17,8 @@ export type PartChange =
   | "links"
   | "events"
   | "join"
-  | "group";
+  | "group"
+  | "ai";
 
 export interface SpecDiff {
   added: string[];
@@ -88,6 +89,7 @@ export function compareSpecs(before: BotSpec, after: BotSpec): SpecDiff {
     "events",
     "join",
     "group",
+    "ai",
   ];
   return {
     added: keys(b.steps, a.steps),

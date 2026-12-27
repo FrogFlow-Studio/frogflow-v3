@@ -13,6 +13,8 @@ export interface Screen {
   locale: Locale;
   /** Открыт ли ИИ этому магазину. */
   ai: BuilderView["ai"];
+  /** Умеет ли платформа слушать голосовые. */
+  hear: boolean;
   /** Перечитать состояние с сервера. */
   refresh: () => Promise<void>;
 }

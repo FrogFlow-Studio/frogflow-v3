@@ -1,5 +1,6 @@
 import type { BotSpec, Lang, Media } from "@/core/builder/spec";
 import type { Mark } from "@/core/builder/spec/markup";
+import type { AiAsk, AiReply, AskJob } from "../ai/ask";
 import type { OwnerTexts } from "./owner-texts";
 
 /** Файл от клиента: идентификатор канала, по нему файл можно переслать. */
@@ -8,6 +9,8 @@ export interface InFile {
   kind: "photo" | "document" | "voice" | "audio" | "video" | "video_note";
   /** Файл пришёл в составе альбома. */
   grouped?: boolean;
+  /** Длина голосового, если канал её сообщил. */
+  seconds?: number;
 }
 
 type Who = { chatId: string; languageCode?: string; userName?: string };
@@ -62,6 +65,15 @@ export type Inbound =
    * hop — сколько таких ответов подряд бот обработал сам, без клиента.
    */
   | ({ kind: "service"; step: string; call: string; body?: string; hop: number } & Who)
+  /** ИИ ответил на то, о чём просил бот. question движок подставляет сам. */
+  | ({
+      kind: "ai";
+      ask: string;
+      job: AskJob["job"];
+      step: string;
+      reply: AiReply;
+      question?: string;
+    } & Who)
   /** Чужой сервис сообщил о событии клиента: заказ отправлен, урок открыт. id — номер события. */
   | ({ kind: "signal"; code: string; data: unknown; id?: string } & Who)
   /** Человек попросился в закрытый канал или группу. */
@@ -278,6 +290,8 @@ export interface Outbox {
   answerJoin(channel: string, userId: string, approve: boolean): Promise<void>;
   /** Отправить данные клиента в чужой сервис. Отказ и тайм-аут — это ответ, а не ошибка. */
   callService(call: ServiceCall): Promise<ServiceResult>;
+  /** Спросить ИИ за счёт владельца. Отказ, закрытый ИИ и тайм-аут — это ответ, а не ошибка. */
+  askAi(ask: AiAsk): Promise<AiReply>;
   /** Отправить счёт: Stars — сообщением-счётом Telegram, эквайер — ссылкой на оплату. */
   sendInvoice(invoice: Invoice): Promise<void>;
 }
@@ -333,6 +347,7 @@ export interface Effects {
   invites: Invite[];
   invoices: Invoice[];
   calls: ServiceCall[];
+  asks: AiAsk[];
   kicks: Array<{ channel: string; userId: string; failNote: string }>;
   joins: Array<{ channel: string; userId: string; approve: boolean; failNote: string }>;
   /** Ключи клиента, которые освободятся: время отменённой записи. */
@@ -361,6 +376,14 @@ export interface BlockContext {
   effects: Effects;
   /** Сколько ответов чужих сервисов подряд обработано без клиента. */
   hop: number;
+  /** Спросить ИИ, когда разговор сохранится. false — на сегодня у клиента хватит. */
+  askAi: (job: AskJob) => boolean;
+  /** Вопрос, на который ИИ ещё не успел ответить: клиент дописал его следующим сообщением. */
+  asking: string;
+  /** Оставить этот вопрос в силе. false — его и не было. */
+  keepAsk: () => boolean;
+  /** С каким вопросом клиента сюда привели, если он уже спросил. */
+  asked: string | null;
   params: Record<string, unknown>;
   /** Код этого шага. */
   step: string;

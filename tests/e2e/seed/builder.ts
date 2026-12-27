@@ -18,14 +18,17 @@ export function seedBuilder(db: StubDb, now: string) {
     ...Object.values(F.BUILDER_ROWS),
     ...Object.values(F.BUILDER_PAY),
     ...Object.values(F.BUILDER_LINKS),
+    ...Object.values(F.BUILDER_AI),
   ];
   const withClients = [
     ...Object.values(F.BUILDER_CLIENTS),
     ...Object.values(F.BUILDER_ROWS),
     ...Object.values(F.BUILDER_PAY),
     ...Object.values(F.BUILDER_LINKS),
+    ...Object.values(F.BUILDER_AI),
   ] as Array<(typeof shops)[number]>;
   shops.forEach((s, i) => {
+    const subscribed = Object.values(F.BUILDER_AI).some((x) => x.id === s.id);
     const linked = Object.values(F.BUILDER_LINKS).some((x) => x.id === s.id);
     add(db, "bots", [
       {
@@ -40,7 +43,10 @@ export function seedBuilder(db: StubDb, now: string) {
           slug: s.slug,
           telegram: { username: `e2e_builder${i}_bot`, webhook_ok: true },
           admin: { username: s.login, password_hash: hash(F.BUILDER_PASSWORD) },
-          billing: { plan: linked ? "digital.pro" : "digital.basic", trial_until: trialUntil },
+          billing: {
+            plan: linked ? "digital.pro" : "digital.basic",
+            ...(subscribed ? {} : { trial_until: trialUntil }),
+          },
           ...(linked
             ? {
                 zernio: {
@@ -63,7 +69,7 @@ export function seedBuilder(db: StubDb, now: string) {
           F.SECRETS_KEY,
         ),
         subscription_plan: "basic",
-        subscription_expires_at: null,
+        subscription_expires_at: subscribed ? "2099-01-01T00:00:00.000Z" : null,
         created_at: now,
       },
     ]);
@@ -124,7 +130,84 @@ export function seedBuilder(db: StubDb, now: string) {
 
   for (const s of [...Object.values(F.BUILDER_CLIENTS), ...Object.values(F.BUILDER_LINKS)])
     seedClients(db, s.id, now);
+  for (const s of Object.values(F.BUILDER_AI)) seedAi(db, s.id, now);
   builderRpc(db);
+}
+
+/** Пекарня: в черновике казахских текстов ещё нет, а клиенты уходят на вопросе о телефоне. */
+function seedAi(db: StubDb, bot: string, now: string) {
+  const ru = (text: string) => ({ ru: text });
+  const spec = {
+    specVersion: 1,
+    bot: { name: "Пекарня", languages: ["ru", "kk"], defaultLanguage: "ru" },
+    tables: {},
+    start: "hello",
+    steps: {
+      hello: {
+        type: "message",
+        text: ru(
+          "Здравствуйте! Печём хлеб и торты каждый день, приходите к нам за свежей выпечкой.",
+        ),
+        buttons: [{ text: ru("Заказать торт"), go: "phone" }],
+      },
+      phone: {
+        type: "ask",
+        text: ru("Оставьте телефон"),
+        input: "phone",
+        saveAs: "phone",
+        next: "bye",
+      },
+      bye: { type: "end", text: ru("Спасибо, перезвоним.") },
+    },
+  };
+  const live = { ...spec, bot: { ...spec.bot, languages: ["ru"] } };
+  add(db, "app_settings", [
+    { bot_id: bot, key: "ai_balance", value: JSON.stringify({ usd: 5 }), updated_at: now },
+    {
+      bot_id: bot,
+      key: "builder_draft",
+      value: JSON.stringify({
+        rev: 1,
+        busy: null,
+        published: null,
+        draft: {
+          v: 1,
+          id: "seeded",
+          now,
+          description: "",
+          phase: "ready",
+          questions: [],
+          answers: [],
+          work: null,
+          built: { spec, scenarios: [], auto: true },
+          results: [],
+          undo: [],
+          error: null,
+        },
+      }),
+      updated_at: now,
+    },
+  ]);
+  add(db, "versions", [{ bot_id: bot, version: 1, spec: live, created_at: now, created_by: null }]);
+  add(
+    db,
+    "conversations",
+    Array.from({ length: 12 }, (_, i) => ({
+      bot_id: bot,
+      chat_id: String(500001101 + i),
+      lang: "ru",
+      waiting: i < 8 ? "phone" : null,
+      mode: "bot",
+      vars: {
+        user: { id: 500001101 + i, name: `Гость ${i + 1}` },
+        _since: now,
+        _seen: now,
+        _path: i < 8 ? "hello,phone" : "hello,phone,bye",
+      },
+      rev: 1,
+      updated_at: now,
+    })),
+  );
 }
 
 /** Студия йоги: клиент ждёт ответа, покупатель, тот, кто бросил анкету, и сам продавец. */

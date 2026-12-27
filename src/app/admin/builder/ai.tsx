@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { changeToneFn, translateTextsFn } from "@/app/admin/builder-ai.functions";
+import { adviseReportFn, changeToneFn, translateTextsFn } from "@/app/admin/builder-ai.functions";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Card, ErrorBox, useAction } from "@/app/ui";
+import { ADVICE_PEOPLE, type Tip } from "@/core/builder/ai/advice";
 import {
   batches,
   putTexts,
@@ -174,5 +175,83 @@ export function ToneTools({
       <OutcomeNote result={why} s={s} />
       <ErrorBox error={ask.error} />
     </div>
+  );
+}
+
+/** Совет по отчёту: где уходят клиенты и что там поправить. Это догадка, и подписана она так же. */
+export function ReportAdvice({
+  s,
+  days,
+  people,
+  steps,
+  onStep,
+}: {
+  s: Screen;
+  days: number | null;
+  people: number;
+  steps: Array<{ id: string; title: string }>;
+  onStep: (id: string) => void;
+}) {
+  const [tips, setTips] = useState<Tip[]>([]);
+  const [why, setWhy] = useState<string | null>(null);
+  const ask = useAction(async () => {
+    setTips([]);
+    setWhy(null);
+    const r = await adviseReportFn({ data: { days, locale: s.locale } });
+    if (r.ok) setTips(r.tips);
+    else setWhy(r.why);
+  });
+  const few = people < ADVICE_PEOPLE;
+  return (
+    <Card title={s.t("builder.advice")}>
+      <p className="text-sm">
+        {few ? s.t("builder.adviceFew", { n: ADVICE_PEOPLE }) : s.t("builder.adviceHint")}
+      </p>
+      {few ? null : (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={s.ai !== "ok" || ask.busy}
+            onClick={() => void ask.run().catch(() => {})}
+          >
+            {s.t("builder.adviceAsk")}
+          </button>
+          {ask.busy && (
+            <span role="status" className="text-xs text-muted">
+              {s.t("builder.tone.wait")}
+            </span>
+          )}
+          <AiLocked ai={s.ai} s={s} />
+        </div>
+      )}
+      {tips.length ? (
+        <ul className="mt-3 space-y-3">
+          {tips.map((tip, i) => {
+            const step = steps.find((x) => x.id === tip.step);
+            return (
+              <li key={i} className="text-sm">
+                {step ? (
+                  <button
+                    type="button"
+                    className="block max-w-full truncate text-left font-medium underline"
+                    onClick={() => onStep(step.id)}
+                  >
+                    {step.title}
+                  </button>
+                ) : null}
+                <p className="whitespace-pre-wrap">{tip.text}</p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {why === "few" ? (
+        <p className="mt-2 text-sm">{s.t("builder.adviceNone")}</p>
+      ) : (
+        <OutcomeNote result={why} s={s} />
+      )}
+      <ErrorBox error={ask.error} />
+    </Card>
   );
 }

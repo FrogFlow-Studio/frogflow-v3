@@ -300,6 +300,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ text: z.string().trim().min(2).max(4096), tone: z.enum(TONES) })"
  },
  {
+  "name": "adviseReportFn",
+  "file": "admin/builder-ai.functions",
+  "method": "POST",
+  "doc": "Служебная: совет, что поправить в шагах, где клиенты уходят.",
+  "hint": "Зовёт app/admin/builder-ai.server (adviseReport)",
+  "input": "z .object({ days: z.number().int().min(1).max(366).nullable(), locale: z.enum(SUPPORTED_LOCALES), })"
+ },
+ {
   "name": "builderClientsFn",
   "file": "admin/builder-clients.functions",
   "method": "GET",

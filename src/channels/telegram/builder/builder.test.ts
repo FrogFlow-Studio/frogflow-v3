@@ -21,6 +21,22 @@ vi.mock("@/lib/errors", async (orig) => ({
   reportError: async (e: unknown, o: { where: string }) =>
     void reported.push({ message: e instanceof Error ? e.message : String(e), where: o.where }),
 }));
+/** Что бот спросил у ИИ и что ИИ «ответил»; голос по-настоящему скачивается. */
+const asked: Array<Record<string, unknown>> = [];
+vi.mock("@/core/builder/ai/ask.server", () => ({
+  askAi: async (
+    _ctx: unknown,
+    ask: Record<string, unknown>,
+    deps: { voice: (file: string) => Promise<{ bytes: Uint8Array; ext: string } | null> },
+  ) => {
+    asked.push(ask);
+    if (ask.job !== "hear") return { ok: true, text: "Работаем с 9:00" };
+    const v = await deps.voice(String(ask.file));
+    return v
+      ? { ok: true, text: `до скольки ${v.ext} ${v.bytes.length}` }
+      : { ok: false, why: "model" };
+  },
+}));
 const { handleTelegramUpdate } = await import("../handle-update");
 const { runBuilderJobsFor, runTestJobsFor } = await import("./handle.server");
 
@@ -827,5 +843,57 @@ describe("проба черновика по проверочной ссылке
     expect(calls).toEqual([]);
     await Promise.all([1, 2].map(() => runTestJobsFor(b.ctx, b.api)));
     expect(textsTo(BUYER)).toEqual(["Напоминаем", "Готово"]);
+  });
+});
+
+describe("вопрос к ИИ", () => {
+  const ru = (text: string) => ({ ru: text });
+  const spec = {
+    specVersion: 1,
+    bot: { name: "Пекарня", languages: ["ru"], defaultLanguage: "ru" },
+    tables: {},
+    ai: { hear: true },
+    start: "ai",
+    steps: {
+      ai: {
+        type: "block",
+        block: "ai.answer",
+        params: { text: ru("Спрашивайте"), facts: "Работаем с 9:00" },
+        next: "bye",
+        onFail: "bye",
+      },
+      bye: { type: "end", text: ru("Пока") },
+    },
+  } as unknown as BotSpec;
+  const texts = () => calls.filter((c) => c.method === "sendMessage").map((c) => String(c.p.text));
+
+  it("текст: «печатает…», затем ответ клиенту", async () => {
+    asked.length = 0;
+    const { send } = bot(spec);
+    await send(say("/start"));
+    await send(say("Когда открываетесь?"));
+    expect(asked).toMatchObject([{ job: "answer", question: "Когда открываетесь?", chatId: "5" }]);
+    expect(calls.some((c) => c.method === "sendChatAction" && c.p.action === "typing")).toBe(true);
+    expect(texts().at(-1)).toContain("Работаем с 9:00");
+  });
+
+  it("голосовое: скачано, распознано и отвечено, токен в журнал не попал", async () => {
+    asked.length = 0;
+    const plain = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/file/bot")) return new Response(new Uint8Array(7));
+      if (String(url).endsWith("/getFile"))
+        return Response.json({ ok: true, result: { file_path: "voice/1.oga", file_size: 7 } });
+      return plain(url, init);
+    });
+    const { send } = bot(spec);
+    await send(say("/start"));
+    await send(message({ voice: { file_id: "v1", duration: 3 } }));
+    expect(asked).toMatchObject([
+      { job: "hear", file: "v1", seconds: 3 },
+      { job: "answer", question: "до скольки oga 7" },
+    ]);
+    expect(texts().at(-1)).toContain("Работаем с 9:00");
+    expect(reported).toEqual([]);
   });
 });

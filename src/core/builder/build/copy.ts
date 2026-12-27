@@ -60,7 +60,9 @@ const tableRefs = (step: Step): string[] => {
   if (step.type === "pick" || step.type === "cards") return step.from ? [step.from] : [];
   if (step.type === "save") return [step.table];
   if (step.type !== "block") return [];
-  return Object.values(step.params ?? {}).filter((v): v is string => typeof v === "string");
+  return Object.values(step.params ?? {})
+    .flat()
+    .filter((v): v is string => typeof v === "string");
 };
 
 /** null — такого шага нет или ветка слишком длинная. */

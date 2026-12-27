@@ -46,7 +46,10 @@ export type IssueCode =
   | "bad_column"
   | "link_reserved"
   | "event_twice"
-  | "endless_loop";
+  | "endless_loop"
+  | "ai_private"
+  | "ai_empty"
+  | "ai_human";
 
 export interface Issue {
   code: IssueCode;

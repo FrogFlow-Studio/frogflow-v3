@@ -1,6 +1,7 @@
 import type { AiHold } from "@/core/ai/balance";
 import { isModelBusy, type AgentModel } from "@/core/assistant/agent/model";
 import type { TenantContext } from "@/core/tenant/resolve.server";
+import { previewReadonly } from "@/lib/preview";
 
 /** Короткий вопрос к модели: правила и одно сообщение. Подменяется в тестах. */
 export interface QuickRequest {
@@ -25,20 +26,27 @@ export type QuickResult =
  * Один оплаченный вызов: сперва бронь на ИИ-балансе магазина, потом модель, потом расчёт по её
  * цене. Вызов не повторяем: он мог дойти и списаться у платформы.
  */
-export async function paidCall(
+export const paidCall = (
   ctx: TenantContext,
   reserveUsd: number,
   req: QuickRequest,
   model: QuickModel,
+): Promise<QuickResult> => paid(ctx, reserveUsd, () => model(req));
+
+/** То же для любого платного вызова: распознавание речи модели не задаёт вопросов. */
+export async function paid(
+  ctx: TenantContext,
+  reserveUsd: number,
+  run: () => ReturnType<QuickModel>,
 ): Promise<QuickResult> {
   const { aiReserve, aiRelease, aiSettle } = await import("@/core/ai/balance");
   let hold: AiHold | "short" | "failed" = await aiReserve(ctx, "builder", reserveUsd);
   if (typeof hold === "string") return { ok: false, why: hold === "short" ? "short" : "model" };
   try {
-    const r = await model(req);
-    const paid = hold;
+    const r = await run();
+    const taken = hold;
     hold = "failed";
-    await aiSettle(ctx, paid, r.usd);
+    await aiSettle(ctx, taken, r.usd);
     if (r.stop === "refusal" || r.stop === "max_tokens" || !r.text.trim())
       return { ok: false, why: "model" };
     return { ok: true, text: r.text };
@@ -74,6 +82,7 @@ const CHAT_MS = 25_000;
 export const chatModel =
   (apiKey: string): QuickModel =>
   async (req) => {
+    if (previewReadonly()) throw new Error("конструктор: предпросмотр, модель выключена");
     const { callUsd } = await import("@/core/consultant/engine.server");
     const { aiClient } = await import("@/core/ai/client.server");
     const { modelParams } = await import("@/core/ai/pure");

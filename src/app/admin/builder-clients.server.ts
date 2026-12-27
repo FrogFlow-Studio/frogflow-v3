@@ -1,5 +1,4 @@
-import { clientFiles } from "@/core/builder/spec/files";
-import { serviceDb } from "@/core/db/client.server";
+import { openClientFile } from "@/channels/telegram/builder/client-file.server";
 import { answersOf } from "@/core/builder/answers";
 import {
   chatFile,
@@ -188,7 +187,7 @@ export async function clientFile(ctx: TenantContext, line: number, mine: string 
   const found = await chatFile(ctx, line);
   if (!found) return null;
   await assertClientMine(ctx, found.chat, mine);
-  return download(ctx, found.file);
+  return openClientFile(ctx, () => telegram(ctx), found.file);
 }
 
 /** Фото или файл из клетки таблицы, если клиент прислал его боту. */
@@ -199,33 +198,7 @@ export async function cellFile(
   mine: string | null = null,
 ) {
   const file = await rowFile(ctx, row, field, mine);
-  return file ? download(ctx, file) : null;
-}
-
-async function download(
-  ctx: TenantContext,
-  file: string,
-): Promise<{ body: ReadableStream<Uint8Array> | null; ext: string } | null> {
-  // Instagram и WhatsApp: файл клиента лежит в закрытом хранилище этого магазина.
-  const own = clientFiles(file)[0];
-  if (own) {
-    if (!own.startsWith(`${ctx.tenant.id}/`)) return null;
-    const { data, error } = await serviceDb().storage.from("product-files").download(own);
-    if (error) return null;
-    return { body: data.stream(), ext: own.split(".").pop()! };
-  }
-  if (!ctx.tenant.telegramTokenEnc) return null;
-  const api = await telegram(ctx);
-  const info = await api.call<{ file_path?: string }>("getFile", { file_id: file });
-  const path = info.result?.file_path;
-  if (!info.ok || !path) return null;
-  const res = await fetch(api.fileUrl(path), { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) {
-    await res.body?.cancel();
-    return null;
-  }
-  const ext = /\.([a-z0-9]{1,8})$/i.exec(path)?.[1]?.toLowerCase() ?? "bin";
-  return { body: res.body, ext };
+  return file ? openClientFile(ctx, () => telegram(ctx), file) : null;
 }
 
 /* ── рассылки ───────────────────────────────────────────────────────── */
@@ -319,7 +292,11 @@ export async function testBotMail(ctx: TenantContext, id: string) {
 /* ── отчёт ──────────────────────────────────────────────────────────── */
 
 /** Путь клиентов по боту и откуда они пришли. days — новые за столько дней, null — все. */
-export async function builderReport(ctx: TenantContext, days: number | null, locale: Locale) {
+export const builderReport = async (ctx: TenantContext, days: number | null, locale: Locale) =>
+  (await reportOf(ctx, days, locale)).report;
+
+/** Отчёт вместе с описанием, по которому он посчитан. */
+export async function reportOf(ctx: TenantContext, days: number | null, locale: Locale) {
   assertBuilderOn(ctx);
   const spec = await shown(ctx);
   const since = days ? new Date(Date.now() - days * DAY).toISOString() : null;
@@ -327,7 +304,7 @@ export async function builderReport(ctx: TenantContext, days: number | null, loc
   const { people, steps } = spec ? funnelOf(spec, list) : { people: list.length, steps: [] };
   const sources = sourcesOf(list);
   const t = adminT(locale);
-  return {
+  const report = {
     people,
     buyers: sources.reduce((n, s) => n + s.buyers, 0),
     // Названия берём из того же описания, по которому считали.
@@ -341,4 +318,5 @@ export async function builderReport(ctx: TenantContext, days: number | null, loc
       : [],
     sources,
   };
+  return { spec, report };
 }

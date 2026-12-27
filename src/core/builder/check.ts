@@ -1,5 +1,6 @@
 import { builtinBlocks } from "./engine/blocks/index";
 import { stepTargets, validateSpec, type BotSpec, type Issue } from "./spec";
+import { filledByBot } from "./build/edit";
 import { countLimits, formSteps } from "./spec/answers";
 import { endlessLoops } from "./spec/loop";
 import { STARS_MONTHLY_MAX } from "./spec/acquirers";
@@ -84,10 +85,12 @@ function askedBefore(spec: BotSpec): Set<string> {
   return seen;
 }
 
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
 function blockIssues(
   spec: BotSpec,
   path: string,
-  step: { block: string; params?: Record<string, unknown> | undefined },
+  step: Extract<BotSpec["steps"][string], { type: "block" }>,
 ): Issue[] {
   if (!Object.hasOwn(builtinBlocks, step.block) || !Object.hasOwn(BLOCK_PARAMS, step.block))
     return [{ code: "unknown_block", path, message: `Нет блока «${step.block}»` }];
@@ -116,6 +119,22 @@ function blockIssues(
       path: `${path}.params${i.path.length ? `.${i.path.join(".")}` : ""}`,
       message: i.message,
     }));
+  if (step.block === "ai.answer") {
+    const tables = (p.tables ?? []) as string[];
+    const byBot = filledByBot(spec);
+    const issues: Issue[] = tables.flatMap((key): Issue[] => {
+      if (!spec.tables[key])
+        return [{ code: "unknown_table", path, message: `Нет таблицы «${key}»` }];
+      // Там данные других клиентов: ИИ мог бы пересказать их чужому человеку.
+      const message = `Таблицу «${key}» заполняют клиенты, показывать её ИИ нельзя`;
+      return byBot.has(key) ? [{ code: "ai_private", path, message }] : [];
+    });
+    if (!str(p.facts).trim() && !tables.length)
+      issues.push({ code: "ai_empty", path, message: "ИИ нечем отвечать: нет сведений" });
+    if (!step.onFail)
+      issues.push({ code: "ai_human", path, message: "Нет шага на случай, если ИИ не знает" });
+    return issues;
+  }
   if (step.block !== "shop.cart") return [];
   // Каталог без цен показал бы пустой список, а не ошибку.
   const table = typeof p.table === "string" ? p.table : "products";

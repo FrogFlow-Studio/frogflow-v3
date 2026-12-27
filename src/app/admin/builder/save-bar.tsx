@@ -14,6 +14,7 @@ const PARTS: Record<string, AdminKey> = {
   events: "builder.events",
   join: "builder.join",
   group: "builder.group",
+  ai: "builder.aiHelp",
 };
 
 /** Полоса над схемой: отменить, вернуть и что сейчас с сохранением. */

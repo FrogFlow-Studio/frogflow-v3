@@ -1,3 +1,5 @@
+import type { AiAsk, AiReply } from "../ai/ask";
+import { SYSTEM } from "../engine/i18n";
 import type {
   BotStore,
   Commit,
@@ -177,6 +179,17 @@ export class MemoryOutbox implements Outbox {
     ok: true,
     body: "{}",
   });
+  asks: AiAsk[] = [];
+  /** Ответ ИИ. Проба модель не зовёт: на вопрос отвечает образец, остальное ИИ «не понял». */
+  ai: (ask: AiAsk) => AiReply | Promise<AiReply> = (ask) =>
+    ask.job === "answer"
+      ? { ok: true, text: SYSTEM.aiSample[ask.lang] ?? SYSTEM.aiSample.ru }
+      : { ok: false, why: "unsure" };
+  async askAi(ask: AiAsk) {
+    this.asks.push(ask);
+    return this.ai(ask);
+  }
+
   async callService(call: ServiceCall) {
     this.calls.push(call);
     return this.service(call);

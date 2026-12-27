@@ -259,6 +259,7 @@ export const ru = {
   "audit.action.setBuilderChannelFn": "включил или выключил своего бота в Instagram или WhatsApp",
   "audit.action.translateTextsFn": "Свой бот: перевод текстов с ИИ",
   "audit.action.changeToneFn": "Свой бот: текст переписан с ИИ",
+  "audit.action.adviseReportFn": "Свой бот: совет ИИ по отчёту",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -520,6 +521,7 @@ export const kk: SectionDict<typeof ru> = {
     "өз ботын Instagram немесе WhatsApp арнасында қосты не өшірді",
   "audit.action.translateTextsFn": "Өз боты: мәтіндерді ЖИ-мен аудару",
   "audit.action.changeToneFn": "Өз боты: мәтін ЖИ-мен қайта жазылды",
+  "audit.action.adviseReportFn": "Өз боты: есеп бойынша ЖИ кеңесі",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -781,6 +783,7 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.setBuilderChannelFn": "turned a custom bot on or off in Instagram or WhatsApp",
   "audit.action.translateTextsFn": "Own bot: AI translation of texts",
   "audit.action.changeToneFn": "Own bot: text rewritten with AI",
+  "audit.action.adviseReportFn": "Own bot: AI advice on the report",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1043,4 +1046,5 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.setBuilderChannelFn": "oʻz botini Instagram yoki WhatsAppda yoqdi yoki oʻchirdi",
   "audit.action.translateTextsFn": "O‘z boti: matnlarni SI bilan tarjima qilish",
   "audit.action.changeToneFn": "O‘z boti: matn SI bilan qayta yozildi",
+  "audit.action.adviseReportFn": "O‘z boti: hisobot bo‘yicha SI maslahati",
 };

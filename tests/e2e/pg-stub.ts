@@ -894,6 +894,26 @@ export function stubDb(init: Partial<StubDb> = {}): StubDb {
   };
 }
 
+/** Ответы «Своего бота» (core/builder/ai): перевод, тон и совет по отчёту. */
+function builderAi(req: Row, text: string): Row | null {
+  const system = JSON.stringify(req.system ?? "");
+  if (system.includes("где клиенты уходят"))
+    return {
+      tips: [
+        {
+          n: 1,
+          text: "Возможно, телефон просят слишком рано. Сначала спросите, какой торт нужен и к какой дате, а потом номер.",
+        },
+        { n: null, text: "Добавьте напоминание тем, кто не ответил за день." },
+      ],
+    };
+  if (!system.includes("Ты правишь тексты Telegram-бота")) return null;
+  const list = /Тексты:\n(\[[\s\S]*\])$/.exec(text)?.[1];
+  if (!list) return { text: "Здравствуйте! Свежий хлеб и торты каждый день." };
+  const texts = JSON.parse(list) as { n: number; text: string }[];
+  return { texts: texts.map((x) => ({ n: x.n, kk: `Қазақша: ${x.text}` })) };
+}
+
 /**
  * Подставная модель Anthropic для консультанта: на обычный вопрос отвечает
  * текстом, на просьбу позвать менеджера — инструментом handoff_to_manager,
@@ -912,6 +932,20 @@ function anthropic(db: StubDb, body: Buffer, res: ServerResponse) {
       : ((last?.content ?? []) as { type: string; text?: string }[])
           .map((b) => b.text ?? "")
           .join(" ");
+  const builder = builderAi(req, text);
+  if (builder) {
+    const message = {
+      id: `msg_e2e_${db.anthropic.length}`,
+      type: "message",
+      role: "assistant",
+      model: req.model,
+      content: [{ type: "text", text: JSON.stringify(builder) }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 900, output_tokens: 60 },
+    };
+    return req.stream ? sendSse(res, message) : send(res, 200, message);
+  }
   // Умный поиск витрины (core/search/smart-pure buildPrompt): «подходящими» считаем товары с
   // меткой e2e-smart в ключевых словах — ответ JSON {"ids": [...]}, как просит промпт.
   const catalog = /Список товаров \(JSON\):\n(\[[\s\S]*?\])\n\n/.exec(text)?.[1];

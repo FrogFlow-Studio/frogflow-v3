@@ -1,9 +1,9 @@
 import { utcOffset } from "@/core/builder/engine/clock";
 import { randomUUID } from "node:crypto";
-import { subscriptionExpiresAt } from "@/app/operator/billing-payments.server";
 import { platformAiKey } from "@/core/ai/client.server";
-import { readPolicy } from "@/core/billing/subscription";
-import { aiAccess, type AiAccess } from "@/core/builder/build/access";
+import { builderAiAccess } from "@/core/builder/ai/access.server";
+import { canHear } from "@/core/builder/ai/ask.server";
+import type { AiAccess } from "@/core/builder/build/access";
 import {
   advanceDraft,
   changeDraft,
@@ -32,7 +32,6 @@ import { publishSpec } from "@/core/builder/publish.server";
 import { serviceDb } from "@/core/db/client.server";
 import { servedByV2 } from "@/core/tenant/directory";
 import { patchTenantSettings, type TenantContext } from "@/core/tenant/resolve.server";
-import { previewReadonly } from "@/lib/preview";
 import { serverFailure } from "@/lib/server-failure";
 import { sellerLocale } from "@/core/catalog/low-stock";
 import { blanks, stepOrder } from "@/core/builder/build/edit";
@@ -53,17 +52,6 @@ export function assertBuilderOn(ctx: TenantContext): void {
     throw new UserError("err.builder.off", "Конструктор ботов для этого магазина не включён.");
 }
 
-export async function builderAiAccess(ctx: TenantContext, now = new Date()): Promise<AiAccess> {
-  return aiAccess({
-    aiOn: Boolean(platformAiKey()) && !previewReadonly(),
-    suspended: ctx.tenant.status === "suspended",
-    trialUntil: ctx.tenant.settings.billing?.trial_until,
-    expiresAt: await subscriptionExpiresAt(ctx.tenant.id),
-    policy: readPolicy(ctx.tenant.settings),
-    now,
-  });
-}
-
 export async function builderState(ctx: TenantContext) {
   assertBuilderOn(ctx);
   const [saved, ai] = await Promise.all([readDraft(ctx), builderAiAccess(ctx)]);
@@ -74,6 +62,8 @@ export async function builderState(ctx: TenantContext) {
   const running = !d?.built && liveVersion !== null ? await loadSpec(ctx, liveVersion) : null;
   return {
     ai,
+    /** Умеет ли платформа слушать голосовые. */
+    hear: canHear(),
     /** Магазин: по нему вставка узнаёт, видны ли ей загруженные файлы. */
     shop: ctx.tenant.id,
     /** Открытая проверочная ссылка на черновик. */

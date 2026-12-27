@@ -20,7 +20,13 @@ import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 describe("экраны «Своего бота» рисуются", () => {
   for (const locale of SUPPORTED_LOCALES)
     it(`все готовые боты, язык панели ${locale}`, () => {
-      const s: Screen = { ai: "ok", t: adminT(locale), locale, refresh: async () => {} };
+      const s: Screen = {
+        ai: "ok",
+        hear: true,
+        t: adminT(locale),
+        locale,
+        refresh: async () => {},
+      };
       for (const id of TEMPLATE_IDS) {
         const spec = templateSpec(id, { locale, name: "Студия", utcOffset: "+05:00" });
         const lang = spec.bot.defaultLanguage;

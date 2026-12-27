@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { BATCH_CHARS, BATCH_TEXTS, TONES } from "@/core/builder/ai/texts";
@@ -40,4 +41,20 @@ export const changeToneFn = createServerFn({ method: "POST" })
     const ctx = await manager();
     const { changeTone } = await import("./builder-ai.server");
     return changeTone(ctx, data);
+  });
+
+/** Служебная: совет, что поправить в шагах, где клиенты уходят. */
+export const adviseReportFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        days: z.number().int().min(1).max(366).nullable(),
+        locale: z.enum(SUPPORTED_LOCALES),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { adviseReport } = await import("./builder-ai.server");
+    return adviseReport(ctx, data);
   });

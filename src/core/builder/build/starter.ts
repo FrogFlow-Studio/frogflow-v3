@@ -303,6 +303,21 @@ export const STARTER = {
     "‹@name or channel id›",
     "‹@аты же каналдын номери›",
   ),
+  goQuestion: t("Задать вопрос", "Сұрақ қою", "Savol berish", "Ask a question", "Суроо берүү"),
+  askAi: t(
+    "Напишите свой вопрос, отвечу сразу. Если не знаю, позову человека.",
+    "Сұрағыңызды жазыңыз, бірден жауап беремін. Білмесем, адамды шақырамын.",
+    "Savolingizni yozing, darhol javob beraman. Bilmasam, odamni chaqiraman.",
+    "Write your question and I will answer right away. If I don't know, I'll call a person.",
+    "Сурооңузду жазыңыз, дароо жооп берем. Билбесем, адамды чакырам.",
+  ),
+  aiFacts: t(
+    "‹Напишите цены, адрес, часы работы и ответы на частые вопросы›",
+    "‹Бағаларды, мекенжайды, жұмыс уақытын және жиі сұрақтардың жауабын жазыңыз›",
+    "‹Narxlar, manzil, ish vaqti va ko'p beriladigan savollarga javoblarni yozing›",
+    "‹Write prices, address, opening hours and answers to common questions›",
+    "‹Бааларды, даректи, иш убактысын жана көп берилүүчү суроолордун жообун жазыңыз›",
+  ),
   serviceUrl: t(
     "‹Адрес сервиса›",
     "‹Сервис мекенжайы›",

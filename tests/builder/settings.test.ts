@@ -57,6 +57,10 @@ function other(s: Setting): SettingValue {
       return s.options.at(-1)!;
     case "columns":
       return s.value.slice(0, 1);
+    case "long":
+      return "Доставка по Алматы 1500 ₸";
+    case "tables":
+      return s.options.slice(0, 1);
     case "cells":
       return Object.fromEntries(Object.keys(s.value).map((k) => [k, "Новое"]));
     case "url":

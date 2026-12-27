@@ -507,7 +507,8 @@ export const ru = {
   "builder.botName": "Название",
   "builder.botMain": "Основной язык",
   "builder.botLangs": "На каких языках говорит",
-  "builder.langHint": "Новому языку сначала достаются тексты основного, переведите их в шагах.",
+  "builder.langHint":
+    "Новому языку сначала достаются тексты основного. Переведите их в шагах или одной кнопкой в «Переводе текстов».",
   "builder.langDrop": "Убрать язык? Тексты на нём пропадут.",
   "builder.newTable": "Новая таблица",
   "builder.tableName": "Название таблицы",
@@ -1369,6 +1370,31 @@ export const ru = {
   "builder.tone.keep": "Оставить прежний",
   "builder.tone.lost":
     "ИИ потерял подстановку или ссылку, поэтому текст остался прежним. Попробуйте ещё раз.",
+  "builder.kind.answer_ai": "Ответ ИИ",
+  "builder.about.answer_ai":
+    "отвечает на вопросы по вашим сведениям, а если не знает, зовёт человека",
+  "builder.set.facts": "Что ИИ может рассказать",
+  "builder.factsHint":
+    "Цены, адрес, часы работы, условия. ИИ отвечает только этим. Чего тут нет, спросят у вас. Каждый ответ списывается с ИИ-баланса.",
+  "builder.set.tables": "Таблицы, которые видит ИИ",
+  "builder.tablesHint":
+    "ИИ читает до 300 строк. Таблицы с заявками и заказами клиентов сюда не попадают.",
+  "builder.aiHelp": "Помощь ИИ",
+  "builder.ai.understand": "Понимать свободную фразу",
+  "builder.ai.understandHint":
+    "Если слова не подошли, ИИ выберет раздел меню или первого сообщения. Не нашёл: сработает ваш ответ, когда бот не понял.",
+  "builder.ai.hear": "Понимать голосовые",
+  "builder.ai.hearHint":
+    "Голос станет текстом, и бот ответит как на написанное. До 2 минут, на 30 вопросов к ИИ в день от одного клиента.",
+  "builder.issue.ai_private": "Эту таблицу заполняют клиенты: ИИ не должен пересказывать её другим",
+  "builder.issue.ai_empty": "ИИ нечем отвечать: напишите сведения или выберите таблицу",
+  "builder.issue.ai_human": "Выберите, куда вести клиента, если ИИ не знает ответа",
+  "builder.advice": "Совет ИИ",
+  "builder.adviceHint":
+    "ИИ посмотрит на шаги, где клиенты уходят, и предложит, что поправить. Он видит тексты бота и числа, но не клиентов. Это догадка, проверяйте по отчёту.",
+  "builder.adviceFew": "Совет появится, когда за период придёт хотя бы {n} человек.",
+  "builder.adviceAsk": "Спросить, что поправить",
+  "builder.adviceNone": "Советовать пока нечего: клиенты нигде не останавливаются или их мало.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -1876,7 +1902,7 @@ export const kk: SectionDict<typeof ru> = {
   "builder.botMain": "Негізгі тіл",
   "builder.botLangs": "Қай тілдерде сөйлейді",
   "builder.langHint":
-    "Жаңа тілге алдымен негізгі тілдің мәтіндері беріледі, оларды қадамдарда аударыңыз.",
+    "Жаңа тілге алдымен негізгі тілдің мәтіндері беріледі. Оларды қадамдарда немесе «Мәтіндерді аудару» бөлімінде бір батырмамен аударыңыз.",
   "builder.langDrop": "Тілді алып тастау керек пе? Ондағы мәтіндер жоғалады.",
   "builder.newTable": "Жаңа кесте",
   "builder.tableName": "Кесте атауы",
@@ -2739,6 +2765,31 @@ export const kk: SectionDict<typeof ru> = {
   "builder.tone.keep": "Бұрынғысын қалдыру",
   "builder.tone.lost":
     "ЖИ айнымалыны немесе сілтемені жоғалтты, сондықтан мәтін бұрынғыдай қалды. Қайталап көріңіз.",
+  "builder.kind.answer_ai": "ЖИ жауабы",
+  "builder.about.answer_ai":
+    "сұрақтарға мәліметтеріңіз бойынша жауап береді, білмесе, адамды шақырады",
+  "builder.set.facts": "ЖИ не айта алады",
+  "builder.factsHint":
+    "Баға, мекенжай, жұмыс уақыты, шарттар. ЖИ тек осымен жауап береді. Мұнда жоғын сізден сұрайды. Әр жауап ЖИ балансынан алынады.",
+  "builder.set.tables": "ЖИ көретін кестелер",
+  "builder.tablesHint":
+    "ЖИ 300 жолға дейін оқиды. Клиенттердің өтінімдері мен тапсырыстары бар кестелер мұнда түспейді.",
+  "builder.aiHelp": "ЖИ көмегі",
+  "builder.ai.understand": "Еркін сөйлемді түсіну",
+  "builder.ai.understandHint":
+    "Сөздер сәйкес келмесе, ЖИ мәзірдің немесе бірінші хабарламаның бөлімін таңдайды. Таппаса, бот түсінбегендегі жауабыңыз шығады.",
+  "builder.ai.hear": "Дауыстық хабарды түсіну",
+  "builder.ai.hearHint":
+    "Дауыс мәтінге айналады, бот жазылған хабардай жауап береді. 2 минутқа дейін, бір клиенттен күніне ЖИ-ге 30 сұрақ.",
+  "builder.issue.ai_private": "Бұл кестені клиенттер толтырады: ЖИ оны басқаларға айтпауы керек",
+  "builder.issue.ai_empty": "ЖИ жауап бере алмайды: мәлімет жазыңыз немесе кесте таңдаңыз",
+  "builder.issue.ai_human": "ЖИ жауапты білмесе, клиентті қайда бағыттауды таңдаңыз",
+  "builder.advice": "ЖИ кеңесі",
+  "builder.adviceHint":
+    "ЖИ клиенттер кететін қадамдарды қарап, нені түзетуді ұсынады. Ол бот мәтіндері мен сандарды көреді, клиенттерді көрмейді. Бұл болжам, есеппен тексеріңіз.",
+  "builder.adviceFew": "Кеңес осы кезеңде кемінде {n} адам келгенде шығады.",
+  "builder.adviceAsk": "Нені түзетуді сұрау",
+  "builder.adviceNone": "Әзірге кеңес жоқ: клиенттер еш жерде тоқтамайды немесе аз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3253,7 +3304,7 @@ export const en: SectionDict<typeof ru> = {
   "builder.botMain": "Main language",
   "builder.botLangs": "Languages it speaks",
   "builder.langHint":
-    "A new language starts with the texts of the main one, translate them in the steps.",
+    "A new language starts with the main language's texts. Translate them in the steps, or with one button in “Text translation”.",
   "builder.langDrop": "Remove the language? Its texts will be lost.",
   "builder.newTable": "New table",
   "builder.tableName": "Table name",
@@ -4117,6 +4168,32 @@ export const en: SectionDict<typeof ru> = {
   "builder.tone.take": "Use this text",
   "builder.tone.keep": "Keep the old one",
   "builder.tone.lost": "AI lost a variable or a link, so the text stayed as it was. Try again.",
+  "builder.kind.answer_ai": "AI answer",
+  "builder.about.answer_ai":
+    "answers questions from your facts and calls a person when it doesn't know",
+  "builder.set.facts": "What AI may tell",
+  "builder.factsHint":
+    "Prices, address, opening hours, terms. AI answers only from this. Anything else goes to you. Each answer is charged to the AI balance.",
+  "builder.set.tables": "Tables AI can see",
+  "builder.tablesHint":
+    "AI reads up to 300 rows. Tables with customer requests and orders are not listed here.",
+  "builder.aiHelp": "AI help",
+  "builder.ai.understand": "Understand free phrases",
+  "builder.ai.understandHint":
+    "When no words match, AI picks a section from the menu or the first message. If none fits, your reply for an unclear message is used.",
+  "builder.ai.hear": "Understand voice messages",
+  "builder.ai.hearHint":
+    "Voice becomes text and the bot replies as if it was typed. Up to 2 minutes, 30 AI requests a day per customer.",
+  "builder.issue.ai_private": "Customers fill this table: AI must not retell it to others",
+  "builder.issue.ai_empty": "AI has nothing to answer from: write facts or pick a table",
+  "builder.issue.ai_human": "Choose where the customer goes when AI doesn't know",
+  "builder.advice": "AI advice",
+  "builder.adviceHint":
+    "AI looks at the steps where customers leave and suggests what to fix. It sees bot texts and numbers, not customers. This is a guess, check it against the report.",
+  "builder.adviceFew": "Advice appears once at least {n} people come in this period.",
+  "builder.adviceAsk": "Ask what to fix",
+  "builder.adviceNone":
+    "Nothing to advise yet: customers don't stop anywhere, or there are too few of them.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -4635,7 +4712,7 @@ export const uz: SectionDict<typeof ru> = {
   "builder.botMain": "Asosiy til",
   "builder.botLangs": "Qaysi tillarda gapiradi",
   "builder.langHint":
-    "Yangi tilga avval asosiy til matnlari beriladi, ularni qadamlarda tarjima qiling.",
+    "Yangi tilga avval asosiy til matnlari beriladi. Ularni qadamlarda yoki “Matnlar tarjimasi” bo'limida bitta tugma bilan tarjima qiling.",
   "builder.langDrop": "Tilni olib tashlaysizmi? Undagi matnlar yo‘qoladi.",
   "builder.newTable": "Yangi jadval",
   "builder.tableName": "Jadval nomi",
@@ -5509,4 +5586,31 @@ export const uz: SectionDict<typeof ru> = {
   "builder.tone.keep": "Eskisini qoldirish",
   "builder.tone.lost":
     "SI o‘zgaruvchi yoki havolani yo‘qotdi, shuning uchun matn avvalgidek qoldi. Yana urinib ko‘ring.",
+  "builder.kind.answer_ai": "SI javobi",
+  "builder.about.answer_ai":
+    "savollarga ma'lumotlaringiz bo'yicha javob beradi, bilmasa, odamni chaqiradi",
+  "builder.set.facts": "SI nimani ayta oladi",
+  "builder.factsHint":
+    "Narxlar, manzil, ish vaqti, shartlar. SI faqat shu bilan javob beradi. Bu yerda yo'g'ini sizdan so'rashadi. Har javob SI balansidan yechiladi.",
+  "builder.set.tables": "SI ko'radigan jadvallar",
+  "builder.tablesHint":
+    "SI 300 qatorgacha o'qiydi. Mijozlar arizalari va buyurtmalari jadvallari bu yerga kirmaydi.",
+  "builder.aiHelp": "SI yordami",
+  "builder.ai.understand": "Erkin iborani tushunish",
+  "builder.ai.understandHint":
+    "So'zlar mos kelmasa, SI menyu yoki birinchi xabar bo'limini tanlaydi. Topmasa, bot tushunmagandagi javobingiz ishlaydi.",
+  "builder.ai.hear": "Ovozli xabarlarni tushunish",
+  "builder.ai.hearHint":
+    "Ovoz matnga aylanadi va bot yozilgandek javob beradi. 2 daqiqagacha, bir mijozdan kuniga SIga 30 ta so'rov.",
+  "builder.issue.ai_private":
+    "Bu jadvalni mijozlar to'ldiradi: SI uni boshqalarga aytmasligi kerak",
+  "builder.issue.ai_empty": "SI javob bera olmaydi: ma'lumot yozing yoki jadval tanlang",
+  "builder.issue.ai_human": "SI javobni bilmasa, mijoz qayerga borishini tanlang",
+  "builder.advice": "SI maslahati",
+  "builder.adviceHint":
+    "SI mijozlar ketadigan qadamlarni ko'rib, nimani tuzatishni taklif qiladi. U bot matnlari va raqamlarni ko'radi, mijozlarni emas. Bu taxmin, hisobot bilan tekshiring.",
+  "builder.adviceFew": "Maslahat shu davrda kamida {n} kishi kelganda chiqadi.",
+  "builder.adviceAsk": "Nimani tuzatishni so'rash",
+  "builder.adviceNone":
+    "Hozircha maslahat yo'q: mijozlar hech qayerda to'xtamayapti yoki ular kam.",
 };

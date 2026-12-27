@@ -1,3 +1,7 @@
+import { setEnvForTests } from "@/config/env";
+import { transcribeAudio } from "@/core/speech/transcribe.server";
+import { advicePrompt, readTips, weakest } from "@/core/builder/ai/advice";
+import { templateSpec } from "@/core/builder/build/templates";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import type { QuickModel } from "@/core/builder/ai/call.server";
@@ -15,6 +19,9 @@ vi.mock("@/app/operator/billing-payments.server", () => ({
 }));
 
 const { changeTone, translateTexts } = await import("./builder-ai.server");
+
+const { askAi } = await import("@/core/builder/ai/ask.server");
+setEnvForTests({});
 
 const BOT = "11111111-1111-1111-1111-111111111111";
 function setup(usd = 5, settings: Record<string, unknown> = {}) {
@@ -110,5 +117,109 @@ describe("перевод и тон", () => {
     expect(
       await changeTone(ctx, { text: "{name}, ждём", tone: "warmer" }, says('{"text":"Ждём!"}')),
     ).toEqual({ ok: false, why: "lost" });
+  });
+});
+
+describe("ответы клиентам", () => {
+  const who = { id: "1", chatId: "7", step: "ai" };
+  const answer = {
+    ...who,
+    job: "answer" as const,
+    question: "Сколько стоит?",
+    facts: "Торт 5000 ₸",
+    rows: "",
+    cut: false,
+    talk: [],
+    lang: "ru" as const,
+  };
+  const voice = vi.fn(async () => ({ bytes: new Uint8Array(100), ext: "oga" }));
+
+  it("ответ по сведениям списан с баланса владельца", async () => {
+    const { ctx, balance } = setup();
+    const model = says('{"known":true,"answer":"Торт стоит 5000 ₸"}', 0.002);
+    expect(await askAi(ctx, answer, { voice, model })).toEqual({
+      ok: true,
+      text: "Торт стоит 5000 ₸",
+    });
+    expect(balance()).toBeCloseTo(5 - 0.002, 4);
+  });
+
+  it("выдуманная цена клиенту не уходит", async () => {
+    const model = says('{"known":true,"answer":"Торт стоит 4000 ₸"}');
+    expect(await askAi(setup().ctx, answer, { voice, model })).toEqual({
+      ok: false,
+      why: "unsure",
+    });
+  });
+
+  it("подписки или денег нет: модель не зовём", async () => {
+    const model = says("{}");
+    expect(await askAi(setup(0).ctx, answer, { voice, model })).toEqual({
+      ok: false,
+      why: "short",
+    });
+    h.expiresAt = null;
+    expect(await askAi(setup().ctx, answer, { voice, model })).toMatchObject({ why: "unpaid" });
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it("голос: списана длина записи, длинное не слушаем и не скачиваем", async () => {
+    const { ctx, balance } = setup();
+    const hear = vi.fn(async () => ({ text: "привет", seconds: 60 }));
+    const job = { ...who, job: "hear" as const, file: "v" };
+    expect(await askAi(ctx, { ...job, seconds: 60 }, { voice, hear })).toEqual({
+      ok: true,
+      text: "привет",
+    });
+    expect(balance()).toBeCloseTo(5 - 0.006, 4);
+    voice.mockClear();
+    expect(await askAi(ctx, { ...job, seconds: 600 }, { voice, hear })).toMatchObject({
+      ok: false,
+    });
+    expect(voice).not.toHaveBeenCalled();
+    // Ключа распознавания нет: честный отказ, а не падение.
+    expect(await askAi(ctx, job, { voice })).toEqual({ ok: false, why: "model" });
+  });
+
+  it("распознавание получает файл с понятным расширением и отдаёт длину", async () => {
+    const fetchFn = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const form = init!.body as FormData;
+      expect((form.get("file") as File).name).toBe("audio.ogg");
+      return Response.json({ text: " Привет ", duration: 12.5 });
+    });
+    const r = await transcribeAudio(
+      { bytes: new Uint8Array(10), ext: "oga" },
+      { apiKey: "sk-test", fetchFn: fetchFn as unknown as typeof fetch },
+    );
+    expect(r).toEqual({ text: "Привет", seconds: 12.5 });
+  });
+});
+
+describe("совет по отчёту", () => {
+  const spec = templateSpec("blank", { locale: "ru", name: "Бот", utcOffset: "+05:00" });
+  const step = (id: string, stopped: number, final = false) => ({
+    id,
+    title: id,
+    reached: 50,
+    stopped,
+    final,
+  });
+
+  it("берёт слабые шаги по порядку пути, концы разговора не считает", () => {
+    const steps = [step("hello", 5), step("a", 0), step("b", 20), step("end", 30, true)];
+    expect(weakest(steps).map((x) => x.id)).toEqual(["hello", "b"]);
+    const p = advicePrompt(spec, 50, weakest(steps), "русский");
+    expect(p.prompt).toContain("остановились 20");
+    expect(p.prompt).toContain("Бот говорит:");
+  });
+
+  it("совет привязан к шагу, лишнее и мусор отброшены", () => {
+    const steps = [step("hello", 5)];
+    const tips = [{ n: 0, text: "Короче" }, { n: 9, text: "Общее" }, { n: 0 }, null];
+    expect(readTips(JSON.stringify({ tips }), steps)).toEqual([
+      { step: "hello", text: "Короче" },
+      { step: null, text: "Общее" },
+    ]);
+    expect(readTips("нет", steps)).toEqual([]);
   });
 });

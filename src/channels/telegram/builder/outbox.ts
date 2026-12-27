@@ -1,3 +1,5 @@
+import type { AiAsk, AiReply } from "@/core/builder/ai/ask";
+import { channelOf } from "@/core/builder/chat-id";
 import type {
   Invoice,
   Outbox,
@@ -189,6 +191,8 @@ export function builderOutbox(opts: {
   payLinks?: (inv: Invoice) => Promise<PayLink[]>;
   /** Запрос к чужому сервису; нет — бот никуда не ходит. */
   service?: (call: ServiceCall) => Promise<ServiceResult>;
+  /** ИИ за счёт владельца; нет — ИИ закрыт. */
+  ai?: (ask: AiAsk) => Promise<AiReply>;
 }): Outbox {
   const sleep = opts.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
   let typed = 0;
@@ -520,6 +524,13 @@ export function builderOutbox(opts: {
             }
           : {}),
       });
+    },
+    async askAi(ask) {
+      if (!opts.ai) return { ok: false, why: "off" };
+      // Ответ занимает секунды: «печатает…» показывает, что бот не завис. Не вышло — не беда.
+      if (channelOf(ask.chatId) === "telegram")
+        await api.call("sendChatAction", { chat_id: ask.chatId, action: "typing" }).catch(() => {});
+      return opts.ai(ask);
     },
     callService: async (call) => (opts.service ? opts.service(call) : { ok: false, error: "off" }),
     async createInvite(channel, { name, expireAt }) {

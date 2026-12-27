@@ -314,7 +314,14 @@ function parseMessage(m: TelegramMessage, from: TelegramUser): Inbound | null {
     };
   for (const kind of ["voice", "video_note", "video", "audio"] as const) {
     const id = m[kind]?.file_id;
-    if (id) return { kind: "file", ...base, ...own, file: { id, kind, ...grouped } };
+    const seconds = kind === "voice" ? m.voice?.duration : undefined;
+    if (id)
+      return {
+        kind: "file",
+        ...base,
+        ...own,
+        file: { id, kind, ...grouped, ...(seconds === undefined ? {} : { seconds }) },
+      };
     // Файл без номера переслать нельзя: пустой текст, и движок повторит, чего он ждёт.
     if (m[kind]) return { kind: "text", ...base, ...own, text: "" };
   }

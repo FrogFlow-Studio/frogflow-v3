@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { builderReportFn } from "@/app/admin/builder-clients.functions";
 import { Card, Empty, ErrorBox, Stat } from "@/app/ui";
+import { ReportAdvice } from "./ai";
 import { MoneyCard } from "./money";
 import { sumUi, type Screen } from "./shared";
 
@@ -113,6 +114,14 @@ export function ReportTab({ s, onStep }: { s: Screen; onStep: (id: string) => vo
               ))}
             </ul>
           </Card>
+          <ReportAdvice
+            key={String(days)}
+            s={s}
+            days={days}
+            people={report.people}
+            steps={report.steps}
+            onStep={onStep}
+          />
           <Card title={s.t("builder.report.sources")}>
             <div className="max-w-full overflow-x-auto">
               <table className="table">

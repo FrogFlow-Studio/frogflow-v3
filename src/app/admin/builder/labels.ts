@@ -138,6 +138,7 @@ const BLOCK_KIND: Record<string, string> = {
   "table.change": "change",
   "table.drop": "drop",
   "web.send": "send",
+  "ai.answer": "answer_ai",
   "channel.member": "subscribed",
   "access.approve": "approve",
 };
@@ -257,6 +258,9 @@ const ISSUES = [
   "bad_column",
   "link_reserved",
   "endless_loop",
+  "ai_private",
+  "ai_empty",
+  "ai_human",
 ] as const;
 
 export function issueText(t: T, code: string): string {

@@ -54,7 +54,7 @@ export const PALETTE = {
   logic: ["branch", "choose", "by_time", "random", "tag", "calc", "call"],
   grow: ["quiz", "invite", "remind", "repeat", "unremind"],
   data: ["pick", "cards_table", "show", "save", "find", "change", "drop"],
-  web: ["send", "subscribed", "approve"],
+  web: ["answer_ai", "send", "subscribed", "approve"],
   owner: ["notify_owner", "handoff", "end"],
 } as const;
 export type PaletteGroup = keyof typeof PALETTE;
@@ -133,6 +133,7 @@ const BUTTON: Record<StepKind, StarterKey> = {
   call: "goAsk",
   repeat: "goWeekly",
   unremind: "goMore",
+  answer_ai: "goQuestion",
   send: "goMore",
   subscribed: "goAccess",
   approve: "goAccess",
@@ -1014,6 +1015,17 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
     });
     return { id };
   },
+
+  // Сведения знает только владелец: пока он их не напишет, бота не запустить.
+  answer_ai: (b) => ({
+    id: b.step({
+      type: "block",
+      block: "ai.answer",
+      params: { text: b.text("askAi"), facts: starterOne(b.spec, "aiFacts") },
+      next: b.cont,
+      onFail: b.human(),
+    }),
+  }),
 
   // Адрес знает только владелец. Поля сразу собраны из того, что бот уже спросил.
   send: (b) => ({

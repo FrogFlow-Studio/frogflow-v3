@@ -203,6 +203,13 @@ export const BLOCK_PARAMS = {
     returns: z.array(Id).max(10).optional(),
     saveAs: Id.optional(),
   }),
+  "ai.answer": z.strictObject({
+    text: LocalText.optional(),
+    /** Что бот вправе отвечать: словами владельца. */
+    facts: z.string().max(20_000).optional(),
+    /** Таблицы владельца: цены, расписание, товары. */
+    tables: z.array(Id).max(10).optional(),
+  }),
   "channel.member": z
     .strictObject({
       channel: Channel,

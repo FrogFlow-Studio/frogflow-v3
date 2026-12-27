@@ -107,6 +107,11 @@ async function partsFor(
         test: Boolean(trial),
       });
     },
+    ai: async (ask) => {
+      const { askAi } = await import("@/core/builder/ai/ask.server");
+      const { readClientFile } = await import("./client-file.server");
+      return askAi(ctx, ask, { voice: (file) => readClientFile(ctx, api, file) });
+    },
     forward: async (chat, messageId) => {
       // Без звука: сразу следом идёт сама записка, она и подчиняется тихим часам.
       for (const to of await adminRecipients(ctx))

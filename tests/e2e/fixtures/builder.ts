@@ -48,6 +48,11 @@ export const BUILDER_LINKS = {
   desktop: { ...shop("f", "links-desktop"), id: "e2e25120-0000-4000-8000-0000000000f3" },
   phone: { ...shop("f", "links-phone"), id: "e2e25120-0000-4000-8000-0000000000f4" },
 } as const;
+/** Подписка оплачена, на ИИ-балансе есть деньги (builder-ai.spec.ts). */
+export const BUILDER_AI = {
+  desktop: { ...shop("f", "ai-desktop"), id: "e2e25120-0000-4000-8000-0000000000f5" },
+  phone: { ...shop("f", "ai-phone"), id: "e2e25120-0000-4000-8000-0000000000f6" },
+} as const;
 /** Запущенный бот с заявками: доска, правка, файл с заявками (builder-rows.spec.ts). */
 export const BUILDER_ROWS = {
   desktop: shop("f", "rows-desktop"),

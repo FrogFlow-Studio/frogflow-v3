@@ -515,6 +515,8 @@ export const BotSpec = z.object({
     .optional(),
   /** Шаг, когда бот не понял написанное. */
   fallback: Id.optional(),
+  /** Помощь ИИ за счёт владельца: понимать свободную фразу и голосовые. */
+  ai: z.object({ understand: z.boolean().optional(), hear: z.boolean().optional() }).optional(),
   /** Разный старт по ссылке t.me/<бот>?start=<код>: свой шаг и метка. */
   links: z
     .record(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), z.object({ go: Id, tag: Id.optional() }))

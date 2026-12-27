@@ -25,7 +25,13 @@ function BuilderPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const t = adminT(shop.locale);
-  const s: Screen = { t, locale: shop.locale, ai: view.ai, refresh: () => router.invalidate() };
+  const s: Screen = {
+    t,
+    locale: shop.locale,
+    ai: view.ai,
+    hear: view.hear,
+    refresh: () => router.invalidate(),
+  };
   // Владелец решил начать заново: показать первый экран, не трогая черновик, пока он не выберет.
   const [fresh, setFresh] = useState(false);
   const tab: Tab = search.tab ?? "scheme";
