@@ -89,6 +89,33 @@ async function handle(request: Request, rawBotId: string): Promise<Response> {
     return new Response("success");
   }
   const orderId = charge.orderId;
+  const { invoiceOfAcquirer } = await import("@/core/builder/spec/acquirers");
+  const bill = invoiceOfAcquirer(orderId);
+  if (bill) {
+    if (prodamusOutcome(n) === "ignore") {
+      await trace("not_success", { invoice: bill });
+      return new Response("success");
+    }
+    const { acquirerNews } = await import("@/channels/telegram/builder/acquirer.server");
+    const r = await acquirerNews(ctx, bill, (due) => {
+      const converted = charge.currency !== due.currency.toUpperCase();
+      const card = prodamusCardCurrency(n, charge.currency);
+      const note = [
+        converted ? `${charge.amount} ${charge.currency}` : null,
+        card ? `картой ${card}` : null,
+        prodamusSumNote(n, charge),
+      ]
+        .filter(Boolean)
+        .join(", ");
+      return {
+        provider: "prodamus",
+        paymentId: String(n.order_id ?? "") || bill,
+        ...(note ? { note } : {}),
+      };
+    });
+    await trace(r === "ok" ? "paid" : r, { invoice: bill });
+    return r === "retry" ? new Response("retry", { status: 500 }) : new Response("success");
+  }
 
   const { getOrder } = await import("@/core/orders/orders");
   const order = await getOrder(ctx, orderId);

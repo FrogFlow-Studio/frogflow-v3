@@ -20,7 +20,7 @@ export const INVOICES = "invoices";
  *   description  {ru,...}
  *   amount       число или шаблон "{order.total}"
  *   currency     "XTR" (Telegram Stars), "KZT", ...; по умолчанию "KZT"
- *   provider     "stars" или имя эквайера; для XTR всегда "stars"
+ *   provider     касса владельца (acquirers.ts) или без неё — все подключённые; для XTR "stars"
  *   saveAs       переменная счёта, по умолчанию "invoice"
  *   onPaid       шаг после оплаты этого счёта; без него payments.onPaid
  *
@@ -170,6 +170,7 @@ export const payInvoice: Block = {
       amount,
       currency,
       provider,
+      lang: ctx.conv.lang,
       ...(monthly ? { monthly } : {}),
     });
     ctx.conv.vars[saveAs] = { id, amount, currency, product };

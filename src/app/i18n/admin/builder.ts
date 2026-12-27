@@ -1131,6 +1131,8 @@ export const ru = {
   "builder.sheet.full":
     "В своей таблице помещается до 500 строк. Уберите лишние или загрузите файл короче.",
   "builder.filterBy": "Отбор: {field}",
+  "builder.launch.reason.payment":
+    "Клиенту нечем платить: подключите кассу в «Настройках», раздел «Оплата», или выберите перевод.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2262,6 +2264,8 @@ export const kk: SectionDict<typeof ru> = {
   "builder.sheet.full":
     "Өз кестеңізге 500 жолға дейін сыяды. Артығын алып тастаңыз немесе қысқарақ файл жүктеңіз.",
   "builder.filterBy": "Сүзгі: {field}",
+  "builder.launch.reason.payment":
+    "Клиент төлей алмайды: «Баптаулардағы» «Төлем» бөлімінде кассаны қосыңыз немесе аударымды таңдаңыз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3401,6 +3405,8 @@ export const en: SectionDict<typeof ru> = {
   "builder.sheet.full":
     "Your own table holds up to 500 rows. Remove some or import a shorter file.",
   "builder.filterBy": "Filter: {field}",
+  "builder.launch.reason.payment":
+    "Customers have no way to pay: connect a payment provider in Settings, Payments, or choose a bank transfer.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -4552,4 +4558,6 @@ export const uz: SectionDict<typeof ru> = {
   "builder.sheet.full":
     "O‘z jadvalingizga 500 qatorgacha sig‘adi. Ortiqchasini olib tashlang yoki qisqaroq fayl yuklang.",
   "builder.filterBy": "Filtr: {field}",
+  "builder.launch.reason.payment":
+    "Mijoz to‘lay olmaydi: «Sozlamalar»dagi «To‘lov» bo‘limida kassani ulang yoki o‘tkazmani tanlang.",
 };

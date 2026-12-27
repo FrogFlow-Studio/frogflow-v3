@@ -65,6 +65,23 @@ async function handle(request: Request, botId: string, action: string): Promise<
   if (!inv) return new Response("bad request", { status: 400 });
   if (inv.balance) return balanceResult(ctx, inv.orderId, outSum, invId, rk.region ?? "kz");
   const orderId = inv.orderId;
+  const { invoiceOfAcquirer } = await import("@/core/builder/spec/acquirers");
+  const bill = invoiceOfAcquirer(orderId);
+  if (bill) {
+    // Счёт бота из конструктора: сумму сверит движок, валюта — валюта кассы.
+    const { ROBOKASSA_CURRENCY } = await import("@/core/payments/robokassa");
+    const { acquirerNews } = await import("@/channels/telegram/builder/acquirer.server");
+    const amount = Number(outSum);
+    if (!Number.isFinite(amount)) return new Response("amount mismatch", { status: 400 });
+    const r = await acquirerNews(ctx, bill, () => ({
+      provider: "robokassa",
+      paymentId: invId,
+      amount,
+      currency: ROBOKASSA_CURRENCY[rk.region ?? "kz"],
+    }));
+    if (r === "unknown") return new Response("order not found", { status: 404 });
+    return r === "retry" ? new Response("retry", { status: 500 }) : new Response(`OK${invId}`);
+  }
   const { getOrder } = await import("@/core/orders/orders");
   const order = await getOrder(ctx, orderId);
   if (!order) return new Response("order not found", { status: 404 });
@@ -205,6 +222,8 @@ async function webOrderReturn(
   const { parseRobokassaInvId } = await import("@/core/orders/balance");
   const inv = parseRobokassaInvId(invId);
   if (!inv || !slug) return null;
+  const { invoiceOfAcquirer } = await import("@/core/builder/spec/acquirers");
+  if (invoiceOfAcquirer(inv.orderId)) return null;
   const { getOrder } = await import("@/core/orders/orders");
   const order = await getOrder(ctx, inv.orderId);
   const { hasOrderPage } = await import("@/core/storefront/web-order");

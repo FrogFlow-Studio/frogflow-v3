@@ -2,6 +2,7 @@ import { builtinBlocks } from "./engine/blocks/index";
 import { stepTargets, validateSpec, type BotSpec, type Issue } from "./spec";
 import { countLimits, formSteps } from "./spec/answers";
 import { endlessLoops } from "./spec/loop";
+import { STARS_MONTHLY_MAX } from "./spec/acquirers";
 import { BLOCK_PARAMS, type BlockName } from "./spec/block-params";
 
 /** Предел Telegram: длиннее сообщение не уйдёт, и клиент останется без ответа. */
@@ -11,7 +12,7 @@ const COPY_MAX = 256;
 
 /**
  * Описание годится для работы: верно само по себе, все его блоки есть в движке и настроены
- * без ошибок, а счёт pay.invoice умеет доставить канал (сейчас это только Звёзды Telegram).
+ * без ошибок.
  */
 export function checkSpec(
   input: unknown,
@@ -91,12 +92,21 @@ function blockIssues(
   if (!Object.hasOwn(builtinBlocks, step.block) || !Object.hasOwn(BLOCK_PARAMS, step.block))
     return [{ code: "unknown_block", path, message: `Нет блока «${step.block}»` }];
   const p = step.params ?? {};
-  if (step.block === "pay.invoice" && String(p.currency).toUpperCase() !== "XTR")
+  // Подключена ли касса, видно только при запуске (paymentGap): здесь лишь то, чего не бывает.
+  if (step.block === "pay.invoice" && p.monthly === true && p.currency !== "XTR")
     return [
       {
         code: "unsupported_payment",
         path,
-        message: "Счёт в Telegram пока только в Звёздах, для тенге есть перевод pay.transfer",
+        message: "Сама продлевается только подписка в Звёздах Telegram",
+      },
+    ];
+  if (step.block === "pay.invoice" && p.monthly === true && Number(p.amount) > STARS_MONTHLY_MAX)
+    return [
+      {
+        code: "unsupported_payment",
+        path,
+        message: `Подписка в Звёздах стоит не больше ${STARS_MONTHLY_MAX} в месяц`,
       },
     ];
   const parsed = BLOCK_PARAMS[step.block as BlockName].safeParse(p);

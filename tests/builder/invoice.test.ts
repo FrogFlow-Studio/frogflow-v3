@@ -21,6 +21,7 @@ describe("счёт pay.invoice и сверка оплаты", () => {
         amount: 250,
         currency: "XTR",
         provider: "stars",
+        lang: "ru",
       },
     ]);
     expect(await chat.store.listRows("invoices")).toEqual([

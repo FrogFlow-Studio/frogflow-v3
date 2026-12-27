@@ -102,8 +102,9 @@ export const BLOCK_PARAMS = {
   "pay.invoice": z.strictObject({
     ...invoice,
     description: LocalText.optional(),
-    currency: z.string(),
-    provider: z.string().optional(),
+    currency: z.enum(["XTR", "KZT", "KGS", "UZS", "RUB", "USD"]),
+    // Касса из ACQUIRER_KEYS; любое другое имя (и пусто) — все подключённые.
+    provider: z.string().max(40).optional(),
     monthly: z.boolean().optional(),
   }),
   "gift.issue": z.strictObject({

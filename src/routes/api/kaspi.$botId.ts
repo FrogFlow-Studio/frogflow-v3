@@ -48,6 +48,24 @@ async function handle(request: Request, botId: string): Promise<Response> {
   const ev = parseKaspiWebhook(payload);
   if (ev.kind === "ignored") return new Response(`ignored: ${ev.reason}`);
 
+  const { invoiceOfAcquirer } = await import("@/core/builder/spec/acquirers");
+  const bill = invoiceOfAcquirer(ev.orderId);
+  if (bill) {
+    const { acquirerNews, partRefundNote } =
+      await import("@/channels/telegram/builder/acquirer.server");
+    if (ev.kind === "refunded" && !ev.full) {
+      await partRefundNote(ctx, bill, ev.apipayId);
+      return new Response("ok");
+    }
+    const r = await acquirerNews(ctx, bill, (due) => {
+      const base = { provider: "kaspi_pay" as const, paymentId: ev.apipayId || bill };
+      if (ev.kind === "refunded") return { ...base, refunded: true };
+      // Песочная оплата денег не несёт, а сумму со счётом сверит движок.
+      if (kaspiOutcome(ev, cfg, due) === "sandbox") return null;
+      return { ...base, amount: ev.amount, currency: "KZT" };
+    });
+    return r === "retry" ? new Response("retry later", { status: 500 }) : new Response("ok");
+  }
   const { getOrder } = await import("@/core/orders/orders");
   const order = await getOrder(ctx, ev.orderId);
   if (!order) {

@@ -27,6 +27,7 @@ import type { AskModel } from "@/core/builder/build/model.server";
 import { runChecks } from "@/core/builder/build/scenarios";
 import { builderDb } from "@/core/builder/db";
 import { loadSpec } from "@/core/builder/live.server";
+import { paymentGaps } from "@/core/builder/acquirers.server";
 import { publishSpec } from "@/core/builder/publish.server";
 import { serviceDb } from "@/core/db/client.server";
 import { servedByV2 } from "@/core/tenant/directory";
@@ -251,7 +252,10 @@ export type LaunchResult =
       /** Telegram принял настройки бота (вебхук и меню). false — их повторит крон. */
       telegram: boolean;
     }
-  | { ok: false; reason: "busy" | "not_ready" | "checks" | "no_version" | "blanks" | "lost" };
+  | {
+      ok: false;
+      reason: "busy" | "not_ready" | "checks" | "no_version" | "blanks" | "lost" | "payment";
+    };
 
 /** Ставит версию, которая отвечает клиентам, и обновляет меню бота. null — бот магазина. */
 async function setLive(ctx: TenantContext, version: number | null): Promise<LaunchResult> {
@@ -289,6 +293,7 @@ export async function publishBuilder(
   const gaps = launchGaps(d.built.spec);
   if (gaps.blanks.steps.length || gaps.blanks.tables.length) return { ok: false, reason: "blanks" };
   if (gaps.lost.length) return { ok: false, reason: "lost" };
+  if ((await paymentGaps(ctx, d.built.spec)).length) return { ok: false, reason: "payment" };
   const mine = await takeBusy(ctx, read);
   if (!mine) return { ok: false, reason: "busy" };
   let published = read.published;

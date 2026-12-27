@@ -1,4 +1,4 @@
-import type { Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/engine";
+import type { Invoice, Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/engine";
 import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
 import { marksWithin, type Mark } from "@/core/builder/spec/markup";
 import { buttonRows } from "@/core/builder/spec/buttons";
@@ -7,6 +7,9 @@ import { money } from "@/core/builder/engine/money";
 import { clientRef, invoicePayload } from "./update";
 import type { OwnerTexts } from "@/core/builder/engine/owner-texts";
 import { QR_MEDIA } from "@/core/builder/engine/blocks/ticket";
+import type { PayLink } from "@/core/builder/acquirers.server";
+import type { Lang } from "@/core/builder/spec";
+import { SYSTEM } from "@/core/builder/engine/i18n";
 import { qrPng } from "@/core/builder/qr.server";
 
 const TEXT_LIMIT = 4096;
@@ -23,6 +26,19 @@ type Notify = (
     replyMarkup?: { inline_keyboard: Array<Array<Record<string, string>>> };
   },
 ) => Promise<unknown>;
+
+const billText = (inv: Invoice) =>
+  inv.description && inv.description !== inv.title ? `${inv.title}\n${inv.description}` : inv.title;
+
+/** Чем платить, когда касс несколько: «картой», «через Kaspi». */
+const PAY_WAY = {
+  robokassa: SYSTEM.payWayCard,
+  prodamus: SYSTEM.payWayRussia,
+  stripe: SYSTEM.payWayAbroad,
+  crypto: SYSTEM.payWayCrypto,
+};
+const payWay = (provider: PayLink["provider"], lang: Lang) =>
+  provider === "kaspi_pay" ? "(Kaspi)" : PAY_WAY[provider][lang];
 
 /** Telegram не принял или не ответил. Причину и метод видно в Sentry. */
 export class TelegramSendError extends Error {
@@ -161,6 +177,8 @@ export function builderOutbox(opts: {
   /** Проба черновика: ни настоящих счетов, ни приглашений, записки продавцу помечены. */
   test?: Pick<OwnerTexts, "testNote" | "testInvoice" | "testPay" | "testInvite">;
   sleep?: (ms: number) => Promise<unknown>;
+  /** Ссылки на оплату через кассы владельца; нет — принимаются только Звёзды. */
+  payLinks?: (inv: Invoice) => Promise<PayLink[]>;
 }): Outbox {
   const sleep = opts.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
   let typed = 0;
@@ -524,7 +542,46 @@ export function builderOutbox(opts: {
         });
         return;
       }
-      if (inv.currency !== "XTR") throw new Error(`Нет приёма оплаты в ${inv.currency}`);
+      const lang = inv.lang ?? "ru";
+      const pay = SYSTEM.payButton[lang].replace("{sum}", money(inv.amount, inv.currency));
+      if (inv.currency !== "XTR") {
+        let links: PayLink[];
+        try {
+          if (!opts.payLinks) throw new Error(`Нет приёма оплаты в ${inv.currency}`);
+          links = await opts.payLinks(inv);
+        } catch (e) {
+          await call("sendMessage", { chat_id: inv.chatId, text: SYSTEM.payFailed[lang] });
+          throw e;
+        }
+        await call("sendMessage", {
+          chat_id: inv.chatId,
+          text: billText(inv),
+          reply_markup: inline(
+            links.map(({ provider, url }) => ({
+              text: links.length > 1 ? `${pay} ${payWay(provider, lang)}` : pay,
+              url,
+            })),
+          ),
+        });
+        return;
+      }
+      if (inv.monthly) {
+        // sendInvoice подписку не умеет: только ссылка на счёт с периодом ровно 30 дней.
+        const url = await call<string>("createInvoiceLink", {
+          title: inv.title,
+          description: inv.description,
+          payload: invoicePayload(inv.id),
+          currency: "XTR",
+          prices: [{ label: inv.title, amount: inv.amount }],
+          subscription_period: 30 * 24 * 60 * 60,
+        });
+        await call("sendMessage", {
+          chat_id: inv.chatId,
+          text: `${billText(inv)}\n\n${SYSTEM.payMonthly[lang]}`,
+          reply_markup: inline([{ text: pay, url }]),
+        });
+        return;
+      }
       await call("sendInvoice", {
         chat_id: inv.chatId,
         title: inv.title,

@@ -54,6 +54,10 @@ async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
     files: (await import("./files.server")).ownFiles(ctx),
     notify: (html, o) => notifyAdminsHtml(ctx, html, o),
     replyHint: OWNER[lang].replyHint,
+    payLinks: async (inv) =>
+      (await import("@/core/builder/acquirers.server")).payLinks(ctx, inv, (e) =>
+        reportError(e, { where: "builder.payLink", botId: ctx.tenant.id }),
+      ),
     ...(trial ? { test: OWNER[lang] } : {}),
     forward: async (chat, messageId) => {
       // Без звука: сразу следом идёт сама записка, она и подчиняется тихим часам.
@@ -515,6 +519,19 @@ async function payment(
       });
     }
   }
+}
+
+/** Оплата или возврат, о которых сообщила касса. Не записалось — ошибка: касса повторит. */
+export async function builderMoney(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  event: Extract<Inbound, { kind: "payment" | "refund" }>,
+): Promise<void> {
+  const engine = await engineFor(ctx, api, version);
+  const r = await engine.process(event);
+  await engine.flush();
+  if (r.status === "conflict") throw new Error("Конструктор: оплата не записана, разговор занят");
 }
 
 /** Созревшие напоминания и окончания доступа одного бота (минутный крон). */

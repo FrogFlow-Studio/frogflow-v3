@@ -1916,6 +1916,7 @@ export function createEngine(opts: EngineOptions) {
         const inv = (await store.findRows(INVOICES, ev.invoiceId))[0];
         if (
           !inv ||
+          ev.partial ||
           inv.chat_id !== conv.chatId ||
           inv.amount !== ev.amount ||
           inv.currency !== ev.currency
@@ -1963,6 +1964,7 @@ export function createEngine(opts: EngineOptions) {
           chat_id: conv.chatId,
           at: now().toISOString(),
           ...(ev.confirmedBy ? { confirmed_by: ev.confirmedBy } : {}),
+          ...(ev.note ? { note: ev.note.slice(0, 200) } : {}),
         },
       });
       const sum = money(ev.amount, ev.currency);
