@@ -117,6 +117,12 @@ export async function handleCallback(
     if (await inboundIntercepted(ctx, from.id, tappedButtonText(label))) return;
   }
 
+  // «Подписки по классам» (персональный модуль, settings.grade_subs): меню классов и недель.
+  if (data.startsWith("gs:") && ctx.tenant.settings.grade_subs) {
+    const { gradeCallback } = await import("../grade-subs/menu.server");
+    return gradeCallback(b, data, cq.message?.message_id);
+  }
+
   if (data.startsWith("locale:")) {
     const l = data.slice(7);
     if (isLocale(l)) {

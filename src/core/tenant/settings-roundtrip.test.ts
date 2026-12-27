@@ -296,6 +296,7 @@ const ALL = {
   builder_link: { key_enc: "v1:abc" },
   builder_on: true,
   builder_only: true,
+  grade_subs: true,
 } satisfies Record<keyof TenantSettings, unknown>;
 
 describe("каждый верхний ключ TenantSettings переживает чтение", () => {

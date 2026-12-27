@@ -150,6 +150,11 @@ export async function handleMessage(
   if (text?.startsWith("/start")) {
     // /start возвращает отписавшегося к рассылкам.
     if (await setOptOut(ctx, customer.userKey, false)) await send(b, b.m.resubscribed);
+    // «Подписки по классам»: вместо меню магазина — классы и недели.
+    if (ctx.tenant.settings.grade_subs) {
+      const { gradeHome } = await import("../grade-subs/menu.server");
+      return gradeHome(b);
+    }
     return startFlow(b, text.slice(6).trim());
   }
 

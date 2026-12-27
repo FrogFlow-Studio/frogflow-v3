@@ -29,7 +29,7 @@ export const SUBJECTS_MAX = 20;
 export const QUARTERS_MAX = 8;
 export const QUARTER_WEEKS_MAX = 16;
 export const TITLE_MAX = 60;
-export const ID_RE = /^[a-z0-9_-]{1,24}$/;
+export const ID_RE = /^[a-z0-9_-]{1,12}$/; // короткие: идут в callback_data (до 64 байт)
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -91,11 +91,12 @@ export function parseConfig(raw: unknown): GradeConfig {
     }
   }
   const o = obj(v);
-  const openTime = typeof o.openTime === "string" && TIME_RE.test(o.openTime) ? o.openTime : "08:00";
+  const openTime =
+    typeof o.openTime === "string" && TIME_RE.test(o.openTime) ? o.openTime : "08:00";
   const quarters = uniqueById(
     list(o.quarters, QUARTERS_MAX).flatMap((q): Quarter[] => {
       const r = obj(q);
-      const id = str(r.id, 24);
+      const id = str(r.id, 12);
       const start = str(r.start, 10);
       const weeks = Number(r.weeks);
       if (!ID_RE.test(id) || !DAY_RE.test(start) || Number.isNaN(Date.parse(start))) return [];
@@ -113,12 +114,12 @@ export function parseConfig(raw: unknown): GradeConfig {
   const classes = uniqueById(
     list(o.classes, CLASSES_MAX).flatMap((c): GradeClass[] => {
       const r = obj(c);
-      const id = str(r.id, 24);
+      const id = str(r.id, 12);
       if (!ID_RE.test(id)) return [];
       const subjects = uniqueById(
         list(r.subjects, SUBJECTS_MAX).flatMap((s): Subject[] => {
           const sr = obj(s);
-          const sid = str(sr.id, 24);
+          const sid = str(sr.id, 12);
           const title = str(sr.title);
           return ID_RE.test(sid) && title ? [{ id: sid, title }] : [];
         }),
@@ -305,7 +306,8 @@ export function parseMarks(raw: string | null): NotifyMarks {
   if (!raw) return {};
   try {
     const o = obj(JSON.parse(raw));
-    const pick = (k: string) => (typeof o[k] === "string" ? (o[k] as string).slice(0, 40) : undefined);
+    const pick = (k: string) =>
+      typeof o[k] === "string" ? (o[k] as string).slice(0, 40) : undefined;
     return { open: pick("open"), warn: pick("warn"), end: pick("end") };
   } catch {
     return {};

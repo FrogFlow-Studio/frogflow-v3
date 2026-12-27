@@ -155,7 +155,12 @@ describe("состояние недели и конец срока", () => {
   const now = inWeek(3);
 
   it("открыта, скоро, закрыта, каникулы", () => {
-    const st = (k: string) => weekState(W.find((w) => w.key === k)!, paid, now);
+    const st = (k: string) =>
+      weekState(
+        W.find((w) => w.key === k)!,
+        paid,
+        now,
+      );
     expect(st("q3:2")).toBe("open");
     expect(st("q3:3")).toBe("open");
     expect(st("q3:4")).toBe("soon");

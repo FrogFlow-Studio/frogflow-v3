@@ -74,6 +74,12 @@ export type TenantSettings = {
    * место конструктора (core: app/admin/nav-model). Без builder_on ничего не значит.
    */
   builder_only?: boolean;
+  /**
+   * Персональный модуль «Подписки по классам» (core/grade-subs, AATeach, 27.12.2026): меню
+   * «класс → предмет → неделя», выдача материалов по неделям. Ставит только оператор; в общий
+   * список модулей не входит, другим клиентам недоступен.
+   */
+  grade_subs?: boolean;
   zernio?: {
     /** Профиль Zernio клиента; аккаунты Instagram/WhatsApp внутри него. */
     profile_id?: string;
