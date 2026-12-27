@@ -118,6 +118,9 @@ export function settingsFromJson(json: unknown): TenantSettings {
     builder_staff_own: s.builder_staff_own === true,
     builder_views: parseBuilderViews(obj(s.builder_views)),
     builder_test: parseBuilderTest(obj(s.builder_test)),
+    builder_link: str(obj(s.builder_link).key_enc)
+      ? { key_enc: str(obj(s.builder_link).key_enc)! }
+      : undefined,
     builder_on: s.builder_on === true,
     builder_only: s.builder_only === true,
     zernio: {

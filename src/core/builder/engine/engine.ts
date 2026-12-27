@@ -33,6 +33,7 @@ import { dropOrder } from "./blocks/orders";
 import { INVOICES, UNPAID, billKey, transferButton } from "./blocks/pay";
 import { unitsOf } from "./blocks/stock";
 import { seatsBack, seatsReported } from "./blocks/seats";
+import { answerRow, dataLines, hostOf, saveAsOf, SENT, SERVICE_WAIT_MS } from "./blocks/web";
 import { jobsOf, keepLater, noteJobs, overlay, savedVar, takeLater } from "./snapshot";
 import type {
   Block,
@@ -61,6 +62,8 @@ const PICK_PAGE = 20;
 
 /** Задача «удалить сообщения»: вместо шага в ней номера сообщений. */
 const ERASE = "!erase:";
+/** Страховка: чужой сервис так и не ответил. !service:<шаг>:<номер отправки>. */
+const SERVICE = "!service:";
 /** Задача «освободилось время»: !wait:<номер ожидания>. */
 const WAIT = "!wait:";
 
@@ -105,6 +108,7 @@ const NOT_CLIENT = new Set<Inbound["kind"]>([
   "refund",
   "seller_reply",
   "release",
+  "service",
 ]);
 /** Столько знаков Telegram принимает в кнопку «Скопировать» и в подсказку поля ввода. */
 const COPY_MAX = 256;
@@ -427,6 +431,7 @@ export function createEngine(opts: EngineOptions) {
       jobs: [],
       invites: [],
       invoices: [],
+      calls: [],
       kicks: [],
       free: [],
       claimed: [],
@@ -1306,6 +1311,7 @@ export function createEngine(opts: EngineOptions) {
           today,
           orderTables,
           callback: (payload) => `b:${id}:${payload}`,
+          hop: event.kind === "service" ? event.hop : 0,
           appBase: opts.appBase ?? null,
           botLink: opts.botUsername ? `https://t.me/${opts.botUsername}` : null,
         },
@@ -2089,6 +2095,17 @@ export function createEngine(opts: EngineOptions) {
       return live;
     }
 
+    /** Ответ чужого сервиса: дальше с ним, без него — запасной шаг. */
+    async function onService(id: string, body?: string): Promise<void> {
+      const step = spec.steps[id];
+      delete conv.vars[SENT];
+      if (step?.type !== "block") return;
+      if (body !== undefined) conv.vars[saveAsOf(step.params)] = answerRow(body);
+      const next = body === undefined ? step.onFail : step.next;
+      if (next) await advance(next);
+      else conv.waiting = null;
+    }
+
     const pressed = event.kind === "text" ? menuTarget(event.text, conv.lang) : undefined;
     if (pressed) {
       // Как команда: важнее вопроса, на котором остановились, и возвращает клиента от человека.
@@ -2140,6 +2157,18 @@ export function createEngine(opts: EngineOptions) {
       const [what, id] = event.step.slice(UNPAID.length).split(":");
       await onUnpaid(what!, id ?? "");
       note();
+    } else if (event.kind === "service") {
+      if (conv.waiting !== event.step || conv.vars[SENT] !== event.call)
+        return { status: "ok", sent: 0, failed: 0 };
+      await onService(event.step, event.body);
+    } else if (event.kind === "timer" && event.step.startsWith(SERVICE)) {
+      // Отправка не дошла до конца: дошли ли данные, неизвестно, повторять нельзя.
+      const [step, call] = event.step.slice(SERVICE.length).split(":");
+      const params = spec.steps[step!];
+      const url = params?.type === "block" ? params.params?.url : undefined;
+      takeLater(conv, event.jobKey);
+      tell(owner.serviceUnknown(typeof url === "string" ? hostOf(url) : "?", who), "trouble");
+      if (conv.waiting === step && conv.vars[SENT] === call) await onService(step!);
     } else if (event.kind === "timer" && event.step.startsWith(WAIT)) {
       const id = event.step.slice(WAIT.length);
       const wait = waitsOf(conv)[id];
@@ -2243,6 +2272,15 @@ export function createEngine(opts: EngineOptions) {
     // Цепочка могла поставить задачу и тут же отменить: в силе последнее решение.
     const jobs = [...new Map(fx.jobs.map((j) => [j.op === "put" ? j.job.key : j.key, j])).values()];
 
+    // Страховка ставится вместе с разговором: умрёт функция посреди запроса — клиент не повиснет.
+    const guards = fx.calls.map((c) => ({
+      key: `${c.chatId}:service:${c.id}`,
+      chatId: c.chatId,
+      step: `${SERVICE}${c.step}:${c.id}`,
+      at: new Date(now().getTime() + SERVICE_WAIT_MS).toISOString(),
+    }));
+    jobs.push(...guards.map((job) => ({ op: "put" as const, job })));
+
     // Сначала условно сохраняем разговор, и только выигравший делает внешние действия.
     const saved = await store.commit({
       conv: { ...conv, rev: (loaded?.rev ?? 0) + 1 },
@@ -2314,12 +2352,36 @@ export function createEngine(opts: EngineOptions) {
         tell(k.failNote, "trouble");
       }
     }
+    const answers: Inbound[] = [];
+    for (const [i, call] of fx.calls.entries()) {
+      const r = await outbox.callService(call);
+      // Страховка уже сработала: клиент ушёл в запасной шаг, ответ опоздал.
+      if (!(await store.takeJob(guards[i]!.key, guards[i]!.at))) continue;
+      if (!r.ok)
+        tell(owner.serviceFailed(hostOf(call.url), who, r.error, dataLines(call)), "trouble");
+      if (call.wait)
+        answers.push({
+          kind: "service",
+          chatId: call.chatId,
+          step: call.step,
+          call: call.id,
+          hop: (event.kind === "service" ? event.hop : 0) + 1,
+          ...(r.ok ? { body: r.body } : {}),
+        });
+    }
     for (const note of fx.ownerNotes) {
       try {
         await outbox.notifyOwner({ ...note, chat: conv.chatId });
       } catch (e) {
         failed++;
         await opts.onSendError?.(e);
+      }
+    }
+    for (const e of answers) {
+      const r = await process(e);
+      if (r.status === "ok") {
+        sent += r.sent;
+        failed += r.failed;
       }
     }
     return {

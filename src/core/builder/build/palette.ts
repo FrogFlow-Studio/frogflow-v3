@@ -54,6 +54,7 @@ export const PALETTE = {
   logic: ["branch", "choose", "by_time", "random", "tag", "calc", "call"],
   grow: ["quiz", "invite", "remind", "repeat", "unremind"],
   data: ["pick", "cards_table", "show", "save", "find", "change", "drop"],
+  web: ["send"],
   owner: ["notify_owner", "handoff", "end"],
 } as const;
 export type PaletteGroup = keyof typeof PALETTE;
@@ -132,6 +133,7 @@ const BUTTON: Record<StepKind, StarterKey> = {
   call: "goAsk",
   repeat: "goWeekly",
   unremind: "goMore",
+  send: "goMore",
   notify_owner: "goAsk",
   handoff: "goHuman",
   end: "goMore",
@@ -1011,6 +1013,23 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
     return { id };
   },
 
+  // Адрес знает только владелец. Поля сразу собраны из того, что бот уже спросил.
+  send: (b) => ({
+    id: b.step({
+      type: "block",
+      block: "web.send",
+      params: {
+        url: starterOne(b.spec, "serviceUrl"),
+        fields: [
+          { name: fieldName(b, "user.name"), value: "{user.name}" },
+          ...picked(b.vars).map((v) => ({ name: fieldName(b, v), value: `{${v.ref}}` })),
+        ].slice(0, 30),
+        saveAs: b.saveAs("reply"),
+      },
+      next: b.cont,
+    }),
+  }),
+
   notify_owner: (b) => {
     const photo = b.vars.filter((v) => v.kind === "photo").at(-1);
     return {
@@ -1054,6 +1073,14 @@ function lastAnswer(b: Sheet): { rule: Condition; options: Array<{ value: string
       ? { ...about, op: "gte", value: 1 }
       : { ...about, op: "set" };
   return { rule, options };
+}
+
+/** Как назвать поле в чужом сервисе: словами владельца, на основном языке бота. */
+function fieldName(b: Sheet, v: VarInfo | "user.name"): string {
+  const own = typeof v === "string" ? null : v;
+  const key = own ? own.key : "user.name";
+  const label = key ? b.text(SYS_LABEL[key] ?? "result") : short(own!.label!);
+  return label[b.spec.bot.defaultLanguage] || (own?.ref ?? "name");
 }
 
 /** Название столбца из вопроса: без знака вопроса и ‹кавычек›, которые заполняют в самом вопросе. */

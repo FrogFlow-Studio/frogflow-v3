@@ -14,6 +14,8 @@ import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./
 import { everyLang } from "./screen";
 import { changeable, findable, newField } from "./columns";
 import { starter } from "./starter";
+import { answerKey } from "../engine/blocks/web";
+import { safeWebhookUrl } from "@/core/crm/safe-url";
 import {
   GIFT_FIELDS,
   giftTable,
@@ -62,7 +64,16 @@ export type Setting = {
   | { kind: "plain"; value: string; mode?: "tel" }
   /** Способы получить заказ: подпись, цена, адрес. */
   | { kind: "ways"; value: Way[] }
+  /** Что отправить в чужой сервис: название поля и значение. */
+  | { kind: "pairs"; value: Pair[]; vars: VarInfo[] }
 );
+export interface Pair {
+  name: string;
+  value: string;
+}
+export const MAX_PAIRS = 30;
+const MAX_RETURNS = 10;
+
 /** Из чего выбирают: экран подписывает варианты по-своему. */
 export type SelectOf =
   "input" | "table" | "column" | "currency" | "var" | "option" | "scale" | "row" | "way";
@@ -579,6 +590,21 @@ function blockSettings(
         { key: "giftDays", kind: "number", value: num(p.days), min: 1, max: 3650 },
         text("text"),
       ];
+    case "web.send":
+      return [
+        { key: "url", kind: "url", value: str(p.url) },
+        { key: "fields", kind: "pairs", value: (p.fields ?? []) as Pair[], vars },
+        bool("wait"),
+        ...(p.wait === true
+          ? [
+              {
+                key: "returns",
+                kind: "plain" as const,
+                value: Array.isArray(p.returns) ? p.returns.join(", ") : "",
+              },
+            ]
+          : []),
+      ];
     case "access.invite":
       return [line("channel"), number("days", 1, 3650), text("text")];
     case "access.revoke":
@@ -635,6 +661,7 @@ export type SettingValue =
   | Media
   | Record<string, string>
   | Way[]
+  | Pair[]
   | null;
 
 /** Пустой текст на всех языках — владелец его убрал: блок скажет обычное. */
@@ -764,6 +791,16 @@ export function setSetting(
   return null;
 }
 
+/** Запасной выход: если не вышло, клиенту отвечает человек. */
+function withHuman(spec: BotSpec, id: string): BotSpec {
+  const step = spec.steps[id];
+  if (step?.type !== "block" || step.onFail) return spec;
+  const found = Object.entries(spec.steps).find(([, s]) => s.type === "handoff")?.[0];
+  const onFail = found ?? freeId(spec.steps, "step");
+  const out = found ? spec : put(spec, onFail, { type: "handoff", text: starter(spec, "human") });
+  return put(out, id, { ...step, onFail });
+}
+
 function setParam(
   spec: BotSpec,
   id: string,
@@ -800,7 +837,25 @@ function setParam(
       const list = readWays(value);
       return list && wrote(list.length ? list : undefined);
     }
+    case "url": {
+      const url = str(value).trim();
+      return safeWebhookUrl(url) ? wrote(url) : null;
+    }
+    case "pairs": {
+      const list = value as Pair[];
+      // Два одинаковых названия — одно поле: второе молча затёрло бы первое.
+      const names = list.map((x) => x.name.trim());
+      if (list.length > MAX_PAIRS || new Set(names).size < names.length) return null;
+      if (names.some((n) => !n || n.length > 60) || list.some((x) => x.value.length > 1000))
+        return null;
+      return wrote(list.map((x, i) => ({ name: names[i], value: x.value })));
+    }
     case "bool":
+      if (step.block === "web.send" && key === "wait") {
+        if (value !== true) return wrote(undefined, { returns: undefined });
+        // Сервис может не ответить: клиент не должен застрять, его подхватит человек.
+        return withHuman(wrote(true), id);
+      }
       if (step.block === "pay.terms" && (key === "promo" || key === "gifts")) {
         if (value !== true) return wrote(undefined);
         const made = key === "promo" ? promoTable(spec) : giftTable(spec);
@@ -817,6 +872,19 @@ function setParam(
       if (key === "tips") {
         const list = readTips(v);
         return list && wrote(list);
+      }
+      if (key === "returns") {
+        const list = [
+          ...new Set(
+            v
+              .split(/[,;\s]+/)
+              .filter(Boolean)
+              .map(answerKey),
+          ),
+        ];
+        return list.length <= MAX_RETURNS && list.every((k) => /^[a-z]/.test(k))
+          ? wrote(list)
+          : null;
       }
       // Каждый кусок обязан быть понятен: молча пропущенный отпуск обернётся записью.
       const parts = v.split(/[,;\n]/).filter((x) => x.trim());

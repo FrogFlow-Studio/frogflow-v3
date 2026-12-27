@@ -11,6 +11,7 @@ import { tableChange, tableDrop, tableFind } from "./rows";
 import { tableShow } from "./table";
 import { payTerms } from "./terms";
 import { ticketIssue } from "./ticket";
+import { webSend } from "./web";
 
 /** Блоки, которые есть у каждого бота. */
 export const builtinBlocks: Record<string, Block> = {
@@ -29,6 +30,7 @@ export const builtinBlocks: Record<string, Block> = {
   "table.find": tableFind,
   "table.change": tableChange,
   "table.drop": tableDrop,
+  "web.send": webSend,
   "invite.link": inviteLink,
   "invite.credit": inviteCredit,
   "seats.pick": seatsPick,

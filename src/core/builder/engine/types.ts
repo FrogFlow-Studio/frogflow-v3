@@ -57,6 +57,11 @@ export type Inbound =
     } & Who)
   /** Нажата кнопка рассылки, которая ведёт в шаг бота. Шаг берётся из самой рассылки. */
   | ({ kind: "jump"; step: string } & Who)
+  /**
+   * Чужой сервис ответил на отправленные данные; без body — отказал или промолчал.
+   * hop — сколько таких ответов подряд бот обработал сам, без клиента.
+   */
+  | ({ kind: "service"; step: string; call: string; body?: string; hop: number } & Who)
   /** Продавец вернул клиента боту. */
   | ({ kind: "release" } & Who)
   /** Сработала отложенная задача: запустить шаг для пользователя. */
@@ -263,9 +268,23 @@ export interface Outbox {
   createInvite(channel: string, opts: { name: string; expireAt?: string }): Promise<string>;
   /** Убрать участника из канала или группы, оставив возможность вернуться по новой ссылке. */
   removeMember(channel: string, userId: string): Promise<void>;
+  /** Отправить данные клиента в чужой сервис. Отказ и тайм-аут — это ответ, а не ошибка. */
+  callService(call: ServiceCall): Promise<ServiceResult>;
   /** Отправить счёт: Stars — сообщением-счётом Telegram, эквайер — ссылкой на оплату. */
   sendInvoice(invoice: Invoice): Promise<void>;
 }
+
+/** Данные для чужого сервиса. id один на отправку: по нему сервис узнаёт повтор. */
+export interface ServiceCall {
+  id: string;
+  chatId: string;
+  step: string;
+  url: string;
+  data: Record<string, string>;
+  /** Клиент ждёт ответа: после него разговор пойдёт дальше. */
+  wait: boolean;
+}
+export type ServiceResult = { ok: true; body: string } | { ok: false; error: string };
 
 /** Счёт на оплату. id уникален в боте; оплата засчитывается, только если сумма и валюта совпали. */
 export interface Invoice {
@@ -305,6 +324,7 @@ export interface Effects {
   jobs: Commit["jobs"];
   invites: Invite[];
   invoices: Invoice[];
+  calls: ServiceCall[];
   kicks: Array<{ channel: string; userId: string; failNote: string }>;
   /** Ключи клиента, которые освободятся: время отменённой записи. */
   free: string[];
@@ -330,6 +350,8 @@ export interface BlockContext {
   /** data для кнопки, которую обработает этот же блок. */
   callback: (payload: string) => string;
   effects: Effects;
+  /** Сколько ответов чужих сервисов подряд обработано без клиента. */
+  hop: number;
   params: Record<string, unknown>;
   /** Код этого шага. */
   step: string;

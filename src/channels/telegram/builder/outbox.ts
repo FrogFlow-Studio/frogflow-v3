@@ -1,4 +1,12 @@
-import type { Invoice, Outbox, OutButton, OutMessage, OwnerNote } from "@/core/builder/engine";
+import type {
+  Invoice,
+  Outbox,
+  OutButton,
+  OutMessage,
+  OwnerNote,
+  ServiceCall,
+  ServiceResult,
+} from "@/core/builder/engine";
 import { rejectedForSure, type TelegramApi, type TgResult } from "../api";
 import { marksWithin, type Mark } from "@/core/builder/spec/markup";
 import { buttonRows } from "@/core/builder/spec/buttons";
@@ -179,6 +187,8 @@ export function builderOutbox(opts: {
   sleep?: (ms: number) => Promise<unknown>;
   /** Ссылки на оплату через кассы владельца; нет — принимаются только Звёзды. */
   payLinks?: (inv: Invoice) => Promise<PayLink[]>;
+  /** Запрос к чужому сервису; нет — бот никуда не ходит. */
+  service?: (call: ServiceCall) => Promise<ServiceResult>;
 }): Outbox {
   const sleep = opts.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
   let typed = 0;
@@ -511,6 +521,7 @@ export function builderOutbox(opts: {
           : {}),
       });
     },
+    callService: async (call) => (opts.service ? opts.service(call) : { ok: false, error: "off" }),
     async createInvite(channel, { name, expireAt }) {
       if (opts.test) return opts.test.testInvite;
       const r = await call<{ invite_link: string }>("createChatInviteLink", {

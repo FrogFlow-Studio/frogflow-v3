@@ -279,7 +279,9 @@ const savedVars = (s: Step): string[] =>
       ? [s.saveAs]
       : s.type === "block" && s.block === "pay.terms"
         ? [param(s, "saveAs", "bill")]
-        : [];
+        : s.type === "block" && s.block === "web.send"
+          ? [param(s, "saveAs", "answer")]
+          : [];
 
 export function usedVars(spec: BotSpec): Record<string, true> {
   return Object.fromEntries(

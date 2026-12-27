@@ -182,7 +182,10 @@ function produces(step: Step): string[] {
     return [step.saveAs];
   if (step.type === "block") {
     const saveAs = step.params?.saveAs;
+    // Без ожидания ответа запоминать нечего.
+    if (step.block === "web.send" && step.params?.wait !== true) return [];
     if (typeof saveAs === "string") return [saveAs];
+    if (step.block === "web.send") return ["answer"];
     const def = BLOCK_OUTPUT[step.block];
     return def ? [def] : [];
   }

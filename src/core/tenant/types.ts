@@ -57,6 +57,11 @@ export type TenantSettings = {
    */
   builder_test?: { token: string; until: string };
   /**
+   * Ключ связи «Своего бота» с сайтом и сервисами владельца, зашифрован: им подписаны исходящие
+   * запросы и по нему принимаются входящие события (core/builder/link-key.server.ts).
+   */
+  builder_link?: { key_enc: string };
+  /**
    * Раздел «Свой бот» открыт магазину. Ставится служебно или регистрацией с пунктом «Свой бот»
    * (при BUILDER_SIGNUP=1).
    */

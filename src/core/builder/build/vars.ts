@@ -207,6 +207,20 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
       label: f.label,
       key: null,
     }));
+  if (step.type === "block" && step.block === "web.send") {
+    const p = step.params ?? {};
+    const as = typeof p.saveAs === "string" ? p.saveAs : "answer";
+    // Что вернёт сервис, знает только владелец: он перечислил поля сам.
+    return p.wait === true
+      ? ((p.returns as string[] | undefined) ?? []).map((field) => ({
+          ref: `${as}.${field}`,
+          kind: "text" as const,
+          from: id,
+          label: Object.fromEntries(spec.bot.languages.map((l) => [l, field])),
+          key: null,
+        }))
+      : [];
+  }
   if (step.type !== "block" || !Object.hasOwn(OUTPUT, step.block)) return [];
   const [def, texts, numbers] = OUTPUT[step.block as keyof typeof OUTPUT];
   const name = typeof step.params?.saveAs === "string" ? step.params.saveAs : def;

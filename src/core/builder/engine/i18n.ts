@@ -51,6 +51,13 @@ export const SYSTEM = {
     en: "A booking time has opened up. Pick it before someone else does.",
     ky: "Жазылууга убакыт бошоду. Ээленгиче тандап алыңыз.",
   },
+  oneMoment: {
+    ru: "Секунду, жду ответ.",
+    kk: "Бір сәт, жауап күтіп тұрмын.",
+    uz: "Bir soniya, javobni kutyapman.",
+    en: "One moment, waiting for a reply.",
+    ky: "Бир мүнөт, жооп күтүп жатам.",
+  },
   pickTime: {
     ru: "Выбрать время",
     kk: "Уақыт таңдау",

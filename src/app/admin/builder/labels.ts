@@ -137,6 +137,7 @@ const BLOCK_KIND: Record<string, string> = {
   "table.find": "find",
   "table.change": "change",
   "table.drop": "drop",
+  "web.send": "send",
 };
 
 const invoiceKind = (p: Record<string, unknown> | undefined) =>

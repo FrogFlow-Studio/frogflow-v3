@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { safeWebhookUrl } from "@/core/crm/safe-url";
 import { LocalText } from "./schema";
 
 /**
@@ -183,6 +184,23 @@ export const BLOCK_PARAMS = {
     set: z.record(Id, z.string().max(1000)),
   }),
   "table.drop": z.strictObject({ table: Id, row: Id }),
+  "web.send": z.strictObject({
+    url: z
+      .string()
+      .max(500)
+      .refine(
+        (u) => /^‹[^›]+›$/.test(u) || safeWebhookUrl(u),
+        "адрес сервиса: https и не внутренняя сеть",
+      ),
+    fields: z
+      .array(z.strictObject({ name: z.string().min(1).max(60), value: z.string().max(1000) }))
+      .max(30)
+      .optional(),
+    wait: z.boolean().optional(),
+    /** Поля ответа, которые нужны дальше: {answer.price}. */
+    returns: z.array(Id).max(10).optional(),
+    saveAs: Id.optional(),
+  }),
   "ticket.issue": z.strictObject({
     table: Id.optional(),
     event: z.string().max(200).optional(),

@@ -31,6 +31,7 @@ import type { BotSpec, Condition as ConditionRule, Lang, LocalText } from "@/cor
 import type { AdminKey } from "@/app/i18n/admin";
 import { columnTitle, pickText, tableTitle, varTitle, wayTitle } from "./labels";
 import { CellsField } from "./cells";
+import { PairsField } from "./pairs";
 import { CardsField, MediaField, PlaceField } from "./media";
 import type { Screen } from "./shared";
 import { TextTools } from "./text-tools";
@@ -234,7 +235,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7];
 /** Как назвать «столбца нет» у каждой настройки. */
 const NONE = new Set(["by", "stock", "daysOffField"]);
 /** Подсказка, как это писать. */
-const HINTED = new Set(["like", "breaks", "daysOff", "tips"]);
+const HINTED = new Set(["like", "breaks", "daysOff", "tips", "returns"]);
 
 function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Setting }) {
   const label = set.label
@@ -430,6 +431,8 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
       return <CardsField s={s} spec={spec} id={id} lang={lang} onChange={onChange} />;
     case "ways":
       return <WaysField s={s} spec={spec} lang={lang} value={set.value} onChange={put} />;
+    case "pairs":
+      return <PairsField s={s} spec={spec} id={id} onChange={onChange} set={set} />;
     case "place":
       return <PlaceField s={s} spec={spec} id={id} onChange={onChange} value={set.value} />;
     case "plain":
@@ -466,9 +469,9 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
             className="input"
             inputMode="url"
             placeholder="https://"
-            defaultValue={set.value}
+            defaultValue={set.value.startsWith("‹") ? "" : set.value}
             onBlur={(e) =>
-              e.target.value.trim() === set.value
+              [set.value, ""].includes(e.target.value.trim())
                 ? undefined
                 : onChange(
                     setSetting(spec, id, set.key, e.target.value),

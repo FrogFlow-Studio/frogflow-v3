@@ -59,6 +59,15 @@ async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
         reportError(e, { where: "builder.payLink", botId: ctx.tenant.id }),
       ),
     ...(trial ? { test: OWNER[lang] } : {}),
+    service: async (call) => {
+      const { sendToService } = await import("@/core/builder/service.server");
+      const { linkKey } = await import("@/core/builder/link-key.server");
+      return sendToService(call, {
+        bot: ctx.tenant.settings.telegram?.username ?? ctx.tenant.name,
+        key: linkKey(ctx),
+        test: Boolean(trial),
+      });
+    },
     forward: async (chat, messageId) => {
       // Без звука: сразу следом идёт сама записка, она и подчиняется тихим часам.
       for (const to of await adminRecipients(ctx))

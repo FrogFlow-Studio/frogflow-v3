@@ -17,6 +17,8 @@ export interface OwnerTexts {
   restDone(id: string): string;
   invoiceFailed(id: string, who: string): string;
   inviteFailed(channel: string, who: string, payId: string): string;
+  serviceFailed(host: string, who: string, why: string, data: string): string;
+  serviceUnknown(host: string, who: string): string;
   removeFailed(channel: string, who: string): string;
   accessEnded(channel: string, who: string): string;
   transferReported(sum: string, who: string, title: string, id: string): string;
@@ -96,6 +98,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     paymentLost: (sum, who, id) =>
       `Оплата ${sum} от ${who} (№${id}) поступила, но бот не смог её обработать. Проверьте и выдайте оплаченное вручную.`,
     invoiceFailed: (id, who) => `Не удалось отправить счёт №${id} клиенту ${who}`,
+    serviceFailed: (h, who, why, data) =>
+      `Не удалось отправить данные в ${h} по клиенту ${who} (${why}). Внесите вручную:\n${data}`,
+    serviceUnknown: (h, who) =>
+      `${h} не ответил по клиенту ${who}. Дошли ли данные, неизвестно: проверьте там.`,
     inviteFailed: (ch, who, id) =>
       `Не удалось выдать ссылку в ${ch} клиенту ${who} за оплату №${id}. Бот админ канала?`,
     removeFailed: (ch, who) =>
@@ -157,6 +163,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     paymentLost: (sum, who, id) =>
       `Төлем ${sum}, клиент ${who} (№${id}) түсті, бірақ бот оны өңдей алмады. Тексеріп, төленгенін қолмен беріңіз.`,
     invoiceFailed: (id, who) => `№${id} шотты ${who} клиентіне жіберу мүмкін болмады`,
+    serviceFailed: (h, who, why, data) =>
+      `${who} клиенті бойынша деректерді ${h} сервисіне жіберу мүмкін болмады (${why}). Қолмен енгізіңіз:\n${data}`,
+    serviceUnknown: (h, who) =>
+      `${h} сервисі ${who} клиенті бойынша жауап бермеді. Деректер жеткені белгісіз: сол жерден тексеріңіз.`,
     inviteFailed: (ch, who, id) =>
       `№${id} төлем үшін ${who} клиентіне ${ch} сілтемесін беру мүмкін болмады. Бот арна әкімшісі ме?`,
     removeFailed: (ch, who) =>
@@ -215,6 +225,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     paymentLost: (sum, who, id) =>
       `To'lov ${sum}, mijoz ${who} (№${id}) keldi, lekin bot uni qayta ishlay olmadi. Tekshirib, to'langanini qo'lda bering.`,
     invoiceFailed: (id, who) => `№${id} hisobni mijoz ${who}ga yuborib bo'lmadi`,
+    serviceFailed: (h, who, why, data) =>
+      `Mijoz ${who} bo'yicha ma'lumotni ${h} ga yuborib bo'lmadi (${why}). Qo'lda kiriting:\n${data}`,
+    serviceUnknown: (h, who) =>
+      `${h} mijoz ${who} bo'yicha javob bermadi. Ma'lumot yetib borgani noma'lum: o'sha yerda tekshiring.`,
     inviteFailed: (ch, who, id) =>
       `№${id} to'lov uchun mijoz ${who}ga ${ch} havolasini berib bo'lmadi. Bot kanal administratorimi?`,
     removeFailed: (ch, who) =>
@@ -279,6 +293,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     paymentLost: (sum, who, id) =>
       `Payment ${sum} from ${who} (No. ${id}) arrived, but the bot could not process it. Please check it and deliver manually.`,
     invoiceFailed: (id, who) => `Could not send invoice No. ${id} to customer ${who}`,
+    serviceFailed: (h, who, why, data) =>
+      `Could not send the data of customer ${who} to ${h} (${why}). Please enter it manually:\n${data}`,
+    serviceUnknown: (h, who) =>
+      `${h} did not reply about customer ${who}. It is unknown whether the data arrived: please check there.`,
     inviteFailed: (ch, who, id) =>
       `Could not give customer ${who} a link to ${ch} for payment No. ${id}. Is the bot a channel admin?`,
     removeFailed: (ch, who) =>
@@ -342,6 +360,10 @@ export const OWNER: Record<Lang, OwnerTexts> = {
     paymentLost: (sum, who, id) =>
       `Төлөм ${sum}, кардар ${who} (№${id}) келди, бирок бот аны иштете алган жок. Текшерип, төлөнгөндү кол менен бериңиз.`,
     invoiceFailed: (id, who) => `№${id} эсепти ${who} кардарына жөнөтүү мүмкүн болгон жок`,
+    serviceFailed: (h, who, why, data) =>
+      `${who} кардары боюнча маалыматты ${h} сервисине жөнөтүү мүмкүн болгон жок (${why}). Кол менен киргизиңиз:\n${data}`,
+    serviceUnknown: (h, who) =>
+      `${h} сервиси ${who} кардары боюнча жооп берген жок. Маалымат жеткени белгисиз: ошол жерден текшериңиз.`,
     inviteFailed: (ch, who, id) =>
       `№${id} төлөм үчүн ${who} кардарына ${ch} шилтемесин берүү мүмкүн болгон жок. Бот каналдын админиби?`,
     removeFailed: (ch, who) =>

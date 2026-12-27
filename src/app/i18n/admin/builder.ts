@@ -1224,6 +1224,31 @@ export const ru = {
   "builder.var.gift.code": "Код сертификата",
   "builder.var.gift.sum": "Сумма сертификата",
   "builder.var.gift.until": "Сертификат действует до",
+  "builder.group.web": "Другие сервисы и каналы",
+  "builder.kind.send": "Отправить в сервис",
+  "builder.about.send": "ответы клиента уходят в Google Таблицу, CRM или Make",
+  "builder.set.url": "Адрес сервиса",
+  "builder.set.fields": "Что отправить",
+  "builder.set.wait": "Дождаться ответа сервиса и показать его клиенту",
+  "builder.set.returns": "Поля из ответа",
+  "builder.returnsHint":
+    "Названия полей из ответа сервиса через запятую, например order_id, price. Их можно вставить в текст следующих шагов.",
+  "builder.pairName": "Название поля {n}",
+  "builder.pairValue": "Что записать в «{field}»",
+  "builder.pairNew": "Поле {n}",
+  "builder.pairAdd": "Добавить поле",
+  "builder.pairRemove": "Убрать поле «{field}»",
+  "builder.pairHint": "У каждого поля своё название, до 60 знаков.",
+  "builder.sheet.title": "Как подключить Google Таблицу",
+  "builder.sheet.step1": "Откройте таблицу, затем «Расширения», «Apps Script».",
+  "builder.sheet.step2": "Удалите всё в окне и вставьте этот код.",
+  "builder.sheet.step3":
+    "Нажмите «Начать развертывание», «Новое развертывание», тип «Веб-приложение», доступ «Все».",
+  "builder.sheet.step4": "Скопируйте адрес веб-приложения и вставьте его выше.",
+  "builder.sheet.copy": "Скопировать код",
+  "builder.sheet.copied": "Код скопирован",
+  "builder.sheet.note":
+    "Столбцы появятся сами. Адрес никому не показывайте: кто его знает, может добавлять строки.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2448,6 +2473,31 @@ export const kk: SectionDict<typeof ru> = {
   "builder.var.gift.code": "Сертификат коды",
   "builder.var.gift.sum": "Сертификат сомасы",
   "builder.var.gift.until": "Сертификат мерзімі",
+  "builder.group.web": "Басқа сервистер мен арналар",
+  "builder.kind.send": "Сервиске жіберу",
+  "builder.about.send": "клиент жауаптары Google Кестеге, CRM-ге не Make-ке кетеді",
+  "builder.set.url": "Сервис мекенжайы",
+  "builder.set.fields": "Не жіберу керек",
+  "builder.set.wait": "Сервис жауабын күтіп, клиентке көрсету",
+  "builder.set.returns": "Жауаптағы өрістер",
+  "builder.returnsHint":
+    "Сервис жауабындағы өріс атаулары үтір арқылы, мысалы order_id, price. Оларды келесі қадамдардың мәтініне қоюға болады.",
+  "builder.pairName": "{n}-өріс атауы",
+  "builder.pairValue": "«{field}» өрісіне не жазу",
+  "builder.pairNew": "{n}-өріс",
+  "builder.pairAdd": "Өріс қосу",
+  "builder.pairRemove": "«{field}» өрісін алып тастау",
+  "builder.pairHint": "Әр өрістің атауы бөлек, 60 таңбаға дейін.",
+  "builder.sheet.title": "Google Кестені қалай қосуға болады",
+  "builder.sheet.step1": "Кестені ашыңыз, содан кейін «Кеңейтулер», «Apps Script».",
+  "builder.sheet.step2": "Терезедегінің бәрін өшіріп, осы кодты қойыңыз.",
+  "builder.sheet.step3":
+    "«Енгізу», «Жаңа енгізу» басыңыз, түрі «Веб-қолданба», қолжетімділік «Барлығы».",
+  "builder.sheet.step4": "Веб-қолданбаның мекенжайын көшіріп, жоғарыға қойыңыз.",
+  "builder.sheet.copy": "Кодты көшіру",
+  "builder.sheet.copied": "Код көшірілді",
+  "builder.sheet.note":
+    "Бағандар өздері пайда болады. Мекенжайды ешкімге көрсетпеңіз: оны білген адам жол қоса алады.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3680,6 +3730,30 @@ export const en: SectionDict<typeof ru> = {
   "builder.var.gift.code": "Gift card code",
   "builder.var.gift.sum": "Gift card amount",
   "builder.var.gift.until": "Gift card valid until",
+  "builder.group.web": "Other services and channels",
+  "builder.kind.send": "Send to a service",
+  "builder.about.send": "the customer’s answers go to Google Sheets, a CRM or Make",
+  "builder.set.url": "Service address",
+  "builder.set.fields": "What to send",
+  "builder.set.wait": "Wait for the service’s reply and show it to the customer",
+  "builder.set.returns": "Fields from the reply",
+  "builder.returnsHint":
+    "Field names from the service’s reply, separated by commas, for example order_id, price. You can insert them into the next steps’ texts.",
+  "builder.pairName": "Field {n} name",
+  "builder.pairValue": "What to put into “{field}”",
+  "builder.pairNew": "Field {n}",
+  "builder.pairAdd": "Add a field",
+  "builder.pairRemove": "Remove field “{field}”",
+  "builder.pairHint": "Each field needs its own name, up to 60 characters.",
+  "builder.sheet.title": "How to connect Google Sheets",
+  "builder.sheet.step1": "Open the spreadsheet, then Extensions, Apps Script.",
+  "builder.sheet.step2": "Delete everything in the window and paste this code.",
+  "builder.sheet.step3": "Press Deploy, New deployment, type Web app, access Anyone.",
+  "builder.sheet.step4": "Copy the web app address and paste it above.",
+  "builder.sheet.copy": "Copy the code",
+  "builder.sheet.copied": "Code copied",
+  "builder.sheet.note":
+    "Columns appear on their own. Keep the address private: anyone who knows it can add rows.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -4924,4 +4998,29 @@ export const uz: SectionDict<typeof ru> = {
   "builder.var.gift.code": "Sertifikat kodi",
   "builder.var.gift.sum": "Sertifikat summasi",
   "builder.var.gift.until": "Sertifikat muddati",
+  "builder.group.web": "Boshqa xizmatlar va kanallar",
+  "builder.kind.send": "Xizmatga yuborish",
+  "builder.about.send": "mijoz javoblari Google Jadval, CRM yoki Make’ga ketadi",
+  "builder.set.url": "Xizmat manzili",
+  "builder.set.fields": "Nimani yuborish",
+  "builder.set.wait": "Xizmat javobini kutib, mijozga ko‘rsatish",
+  "builder.set.returns": "Javobdagi maydonlar",
+  "builder.returnsHint":
+    "Xizmat javobidagi maydon nomlari vergul bilan, masalan order_id, price. Ularni keyingi qadamlar matniga qo‘yish mumkin.",
+  "builder.pairName": "{n}-maydon nomi",
+  "builder.pairValue": "«{field}» maydoniga nima yozish",
+  "builder.pairNew": "{n}-maydon",
+  "builder.pairAdd": "Maydon qo‘shish",
+  "builder.pairRemove": "«{field}» maydonini olib tashlash",
+  "builder.pairHint": "Har bir maydonning nomi alohida, 60 belgigacha.",
+  "builder.sheet.title": "Google Jadvalni qanday ulash mumkin",
+  "builder.sheet.step1": "Jadvalni oching, so‘ng «Kengaytmalar», «Apps Script».",
+  "builder.sheet.step2": "Oynadagi hammasini o‘chirib, shu kodni qo‘ying.",
+  "builder.sheet.step3":
+    "«Joylashtirish», «Yangi joylashtirish»ni bosing, turi «Veb-ilova», ruxsat «Hamma».",
+  "builder.sheet.step4": "Veb-ilova manzilini nusxalab, yuqoriga qo‘ying.",
+  "builder.sheet.copy": "Kodni nusxalash",
+  "builder.sheet.copied": "Kod nusxalandi",
+  "builder.sheet.note":
+    "Ustunlar o‘zi paydo bo‘ladi. Manzilni hech kimga ko‘rsatmang: uni bilgan odam qator qo‘sha oladi.",
 };

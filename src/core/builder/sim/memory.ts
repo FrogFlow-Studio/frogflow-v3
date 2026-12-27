@@ -8,6 +8,8 @@ import type {
   OwnerNote,
   Outbox,
   Row,
+  ServiceCall,
+  ServiceResult,
 } from "../engine";
 import { DROPPED } from "../engine/blocks/rows";
 
@@ -168,6 +170,17 @@ export class MemoryOutbox implements Outbox {
   invites: Array<{ channel: string; name: string; expireAt?: string; link: string }> = [];
   /** Для тестов: Telegram отказывает в ссылке (бот не админ канала). */
   failInvites = false;
+
+  calls: ServiceCall[] = [];
+  /** Что ответит чужой сервис. В пробе наружу ничего не уходит: ответ пустой. */
+  service: (call: ServiceCall) => ServiceResult | Promise<ServiceResult> = () => ({
+    ok: true,
+    body: "{}",
+  });
+  async callService(call: ServiceCall) {
+    this.calls.push(call);
+    return this.service(call);
+  }
 
   removed: Array<{ channel: string; userId: string }> = [];
   failRemove = false;

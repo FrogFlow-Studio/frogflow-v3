@@ -5,6 +5,7 @@ const PASSING = new Set([
   "table.show",
   "table.change",
   "table.drop",
+  "web.send",
   "ticket.issue",
   "access.invite",
   "access.revoke",

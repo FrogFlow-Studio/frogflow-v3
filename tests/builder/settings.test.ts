@@ -24,6 +24,8 @@ import {
 } from "@/core/builder/build/settings";
 import { addButton } from "@/core/builder/build/buttons";
 import { templateSpec } from "@/core/builder/build/templates";
+import { varsBefore } from "@/core/builder/build/vars";
+import { blanks } from "@/core/builder/build/edit";
 import { checkSpec } from "@/core/builder/check";
 import type { BotSpec } from "@/core/builder/spec";
 import { simChat } from "./sim";
@@ -61,6 +63,8 @@ function other(s: Setting): SettingValue {
       return "https://example.com/a.jpg";
     case "media":
       return { kind: "photo", url: "https://example.com/a.jpg" };
+    case "pairs":
+      return [{ name: "phone", value: "{user.name}" }];
     case "ways":
       return [{ text: { ru: "Курьер", kk: "Курьер" }, price: 700, ask: "address" }];
     case "cards":
@@ -99,6 +103,30 @@ describe("настройки шага руками", () => {
         if (s.kind !== "select" && s.kind !== "days")
           expect(again?.value, `${id}.${s.key}`).toEqual(other(s));
       }
+  });
+
+  it("отправка в сервис: поля собраны из ответов, ожидание ответа приносит запасной выход", () => {
+    const asked = add(blank(), "phone");
+    const r = add(asked.spec, "send", asked.last, asked.lastSlot);
+    const params = (s: BotSpec) =>
+      step<{ params: Record<string, unknown>; onFail?: string }>(s, r.id);
+    expect(params(r.spec).params.fields).toHaveLength(2);
+    // Пока адреса нет, бот не запускается.
+    expect(blanks(r.spec).steps).toContain(r.id);
+    expect(setSetting(r.spec, r.id, "url", "http://192.168.0.1/x")).toBeNull();
+    const twice = [
+      { name: "Имя", value: "" },
+      { name: "Имя", value: "" },
+    ];
+    expect(setSetting(r.spec, r.id, "fields", twice)).toBeNull();
+
+    const waits = setSetting(r.spec, r.id, "wait", true)!;
+    expect(waits.steps[params(waits).onFail!]?.type).toBe("handoff");
+    const got = setSetting(waits, r.id, "returns", "Order ID, price")!;
+    expect(params(got).params.returns).toEqual(["order_id", "price"]);
+    const next = (got.steps[r.id] as { next: string }).next;
+    expect(varsBefore(got, next).map((v) => v.ref)).toContain("reply_1.order_id");
+    expect(params(setSetting(got, r.id, "wait", false)!).params).not.toHaveProperty("returns");
   });
 
   it("не принимает то, с чем блок не работает", () => {
