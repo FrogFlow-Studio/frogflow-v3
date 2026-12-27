@@ -257,6 +257,8 @@ export const ru = {
   "audit.action.renewBuilderKeyFn": "выпустил новый ключ связи своего бота",
   "audit.action.postBotMailFn": "опубликовал запись своего бота в канале",
   "audit.action.setBuilderChannelFn": "включил или выключил своего бота в Instagram или WhatsApp",
+  "audit.action.translateTextsFn": "Свой бот: перевод текстов с ИИ",
+  "audit.action.changeToneFn": "Свой бот: текст переписан с ИИ",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -516,6 +518,8 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.postBotMailFn": "өз ботының жазбасын арнада жариялады",
   "audit.action.setBuilderChannelFn":
     "өз ботын Instagram немесе WhatsApp арнасында қосты не өшірді",
+  "audit.action.translateTextsFn": "Өз боты: мәтіндерді ЖИ-мен аудару",
+  "audit.action.changeToneFn": "Өз боты: мәтін ЖИ-мен қайта жазылды",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -775,6 +779,8 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.renewBuilderKeyFn": "issued a new connection key for a custom bot",
   "audit.action.postBotMailFn": "posted a custom bot message to a channel",
   "audit.action.setBuilderChannelFn": "turned a custom bot on or off in Instagram or WhatsApp",
+  "audit.action.translateTextsFn": "Own bot: AI translation of texts",
+  "audit.action.changeToneFn": "Own bot: text rewritten with AI",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1035,4 +1041,6 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.renewBuilderKeyFn": "oʻz boti uchun yangi aloqa kalitini chiqardi",
   "audit.action.postBotMailFn": "oʻz boti yozuvini kanalda eʼlon qildi",
   "audit.action.setBuilderChannelFn": "oʻz botini Instagram yoki WhatsAppda yoqdi yoki oʻchirdi",
+  "audit.action.translateTextsFn": "O‘z boti: matnlarni SI bilan tarjima qilish",
+  "audit.action.changeToneFn": "O‘z boti: matn SI bilan qayta yozildi",
 };

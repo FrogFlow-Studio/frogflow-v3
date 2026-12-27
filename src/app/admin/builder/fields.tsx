@@ -34,6 +34,7 @@ import { CellsField } from "./cells";
 import { PairsField } from "./pairs";
 import { CardsField, MediaField, PlaceField } from "./media";
 import type { Screen } from "./shared";
+import { ToneTools } from "./ai";
 import { TextTools } from "./text-tools";
 import { WaysField } from "./ways";
 
@@ -135,6 +136,7 @@ export function VarText({
       ) : (
         <input className={`input ${blank ? "ring-1 ring-warn" : ""}`} {...common} />
       )}
+      {rich ? <ToneTools s={s} value={value} onChange={onChange} /> : null}
       {blank ? (
         <span className="mt-1 block text-xs text-warn">{s.t("builder.blankHint")}</span>
       ) : null}

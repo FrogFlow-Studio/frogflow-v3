@@ -1353,6 +1353,22 @@ export const ru = {
     "Только в Telegram работают оплата Звёздами, проверка подписки, ссылка в закрытый канал и приложение внутри чата.",
   "builder.clients.fail.window":
     "Прошли сутки с последнего сообщения клиента, и канал не даёт писать первым. Ответить можно, когда клиент напишет снова.",
+  "builder.translate": "Перевод текстов",
+  "builder.translateLeft":
+    "Без перевода: {n}. ИИ переведёт их на остальные языки бота, готовые переводы не тронет.",
+  "builder.translateGo": "Перевести",
+  "builder.translateNow": "Переводим: {done} из {all}",
+  "builder.translateDone": "Переведено: {n}. Посмотрите тексты перед запуском: ИИ может ошибиться.",
+  "builder.translateLost": "Не удалось перевести: {n}. Эти тексты остались прежними.",
+  "builder.tone": "Переписать с ИИ",
+  "builder.tone.shorter": "Короче",
+  "builder.tone.warmer": "Теплее",
+  "builder.tone.stricter": "Строже",
+  "builder.tone.wait": "ИИ пишет…",
+  "builder.tone.take": "Взять этот текст",
+  "builder.tone.keep": "Оставить прежний",
+  "builder.tone.lost":
+    "ИИ потерял подстановку или ссылку, поэтому текст остался прежним. Попробуйте ещё раз.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2706,6 +2722,23 @@ export const kk: SectionDict<typeof ru> = {
     "Жұлдыздармен төлеу, жазылуды тексеру, жабық арнаға сілтеме және чат ішіндегі қосымша тек Telegram-да жұмыс істейді.",
   "builder.clients.fail.window":
     "Клиенттің соңғы хабарынан бері бір тәулік өтті, арна бірінші болып жазуға рұқсат бермейді. Клиент қайта жазғанда жауап бере аласыз.",
+  "builder.translate": "Мәтіндерді аудару",
+  "builder.translateLeft":
+    "Аударылмаған мәтін: {n}. ЖИ оларды боттың қалған тілдеріне аударады, дайын аудармаларға тимейді.",
+  "builder.translateGo": "Аудару",
+  "builder.translateNow": "Аударылуда: {done} / {all}",
+  "builder.translateDone":
+    "Аударылды: {n}. Іске қоспас бұрын мәтіндерді қарап шығыңыз: ЖИ қателесуі мүмкін.",
+  "builder.translateLost": "Аудару мүмкін болмады: {n}. Бұл мәтіндер бұрынғыдай қалды.",
+  "builder.tone": "ЖИ көмегімен қайта жазу",
+  "builder.tone.shorter": "Қысқарақ",
+  "builder.tone.warmer": "Жылырақ",
+  "builder.tone.stricter": "Ресмирек",
+  "builder.tone.wait": "ЖИ жазып жатыр…",
+  "builder.tone.take": "Осы мәтінді алу",
+  "builder.tone.keep": "Бұрынғысын қалдыру",
+  "builder.tone.lost":
+    "ЖИ айнымалыны немесе сілтемені жоғалтты, сондықтан мәтін бұрынғыдай қалды. Қайталап көріңіз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -4068,6 +4101,22 @@ export const en: SectionDict<typeof ru> = {
     "Paying with Stars, subscription checks, private channel links and the in-chat app work only in Telegram.",
   "builder.clients.fail.window":
     "24 hours have passed since the customer's last message, and the channel does not let you write first. You can reply when they write again.",
+  "builder.translate": "Translate the texts",
+  "builder.translateLeft":
+    "Not translated: {n}. AI will translate them into the other languages of the bot and leave finished translations alone.",
+  "builder.translateGo": "Translate",
+  "builder.translateNow": "Translating: {done} of {all}",
+  "builder.translateDone":
+    "Translated: {n}. Look through the texts before launch: AI can make mistakes.",
+  "builder.translateLost": "Could not translate: {n}. These texts stayed as they were.",
+  "builder.tone": "Rewrite with AI",
+  "builder.tone.shorter": "Shorter",
+  "builder.tone.warmer": "Warmer",
+  "builder.tone.stricter": "Stricter",
+  "builder.tone.wait": "AI is writing…",
+  "builder.tone.take": "Use this text",
+  "builder.tone.keep": "Keep the old one",
+  "builder.tone.lost": "AI lost a variable or a link, so the text stayed as it was. Try again.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -5443,4 +5492,21 @@ export const uz: SectionDict<typeof ru> = {
     "Yulduzlar bilan toʻlov, obunani tekshirish, yopiq kanal havolasi va chat ichidagi ilova faqat Telegramda ishlaydi.",
   "builder.clients.fail.window":
     "Mijozning oxirgi xabaridan bir kecha-kunduz oʻtdi, kanal birinchi boʻlib yozishga ruxsat bermaydi. Mijoz yana yozganda javob bera olasiz.",
+  "builder.translate": "Matnlarni tarjima qilish",
+  "builder.translateLeft":
+    "Tarjima qilinmagan matnlar: {n}. SI ularni botning qolgan tillariga tarjima qiladi, tayyor tarjimalarga tegmaydi.",
+  "builder.translateGo": "Tarjima qilish",
+  "builder.translateNow": "Tarjima qilinmoqda: {done} / {all}",
+  "builder.translateDone":
+    "Tarjima qilindi: {n}. Ishga tushirishdan oldin matnlarni ko‘rib chiqing: SI xato qilishi mumkin.",
+  "builder.translateLost": "Tarjima qilib bo‘lmadi: {n}. Bu matnlar avvalgidek qoldi.",
+  "builder.tone": "SI bilan qayta yozish",
+  "builder.tone.shorter": "Qisqaroq",
+  "builder.tone.warmer": "Iliqroq",
+  "builder.tone.stricter": "Rasmiyroq",
+  "builder.tone.wait": "SI yozmoqda…",
+  "builder.tone.take": "Shu matnni olish",
+  "builder.tone.keep": "Eskisini qoldirish",
+  "builder.tone.lost":
+    "SI o‘zgaruvchi yoki havolani yo‘qotdi, shuning uchun matn avvalgidek qoldi. Yana urinib ko‘ring.",
 };

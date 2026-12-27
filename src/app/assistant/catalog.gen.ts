@@ -284,6 +284,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: uuid }); где uuid = z.string().uuid()"
  },
  {
+  "name": "translateTextsFn",
+  "file": "admin/builder-ai.functions",
+  "method": "POST",
+  "doc": "Служебная: перевести пачку текстов своего бота. Экран сам кладёт переводы в схему.",
+  "hint": "Зовёт app/admin/builder-ai.server (translateTexts)",
+  "input": "z .object({ from: lang, to: z.array(lang).min(1).max(4), texts: z .array(z.object({ id: z.string().max(300), text: z.string().min(1).max(4096) })) .min(1) .max(BATCH_TEXTS) .refine( (xs) => xs.length === 1 || xs.reduce((n, x) => n + x.text.length, 0) <= BATCH_CHARS, ), }); где lang = z.enum(LANGUAGES)"
+ },
+ {
+  "name": "changeToneFn",
+  "file": "admin/builder-ai.functions",
+  "method": "POST",
+  "doc": "Служебная: переписать один текст своего бота короче, теплее или строже.",
+  "hint": "Зовёт app/admin/builder-ai.server (changeTone)",
+  "input": "z.object({ text: z.string().trim().min(2).max(4096), tone: z.enum(TONES) })"
+ },
+ {
   "name": "builderClientsFn",
   "file": "admin/builder-clients.functions",
   "method": "GET",
@@ -5213,6 +5229,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/bot-preview.functions": () => import("@/app/admin/bot-preview.functions"),
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),
+  "admin/builder-ai.functions": () => import("@/app/admin/builder-ai.functions"),
   "admin/builder-clients.functions": () => import("@/app/admin/builder-clients.functions"),
   "admin/builder-links.functions": () => import("@/app/admin/builder-links.functions"),
   "admin/builder-rows.functions": () => import("@/app/admin/builder-rows.functions"),

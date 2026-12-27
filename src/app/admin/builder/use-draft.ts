@@ -166,6 +166,9 @@ export function useDraft(draft: DraftView, s: Screen) {
     state,
     issues: issues.length ? issues : refused,
     change: (next: BotSpec) => move((h) => record(h, dropOrphans(next), Date.now())),
+    /** Правка поверх того, что на экране сейчас: пока ИИ думал, владелец мог печатать дальше. */
+    update: (make: (spec: BotSpec) => BotSpec) =>
+      jump((h) => record(h, dropOrphans(make(h.now)), Date.now())),
     undo: history.past.length ? () => jump(undo) : null,
     redo: history.future.length ? () => jump(redo) : null,
     saveNow: () => void save(),

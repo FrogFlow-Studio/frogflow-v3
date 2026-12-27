@@ -11,6 +11,8 @@ export type DraftView = NonNullable<BuilderView["draft"]>;
 export interface Screen {
   t: AdminT;
   locale: Locale;
+  /** Открыт ли ИИ этому магазину. */
+  ai: BuilderView["ai"];
   /** Перечитать состояние с сервера. */
   refresh: () => Promise<void>;
 }

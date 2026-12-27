@@ -5,6 +5,7 @@ import { hardIssues, issuesByStep } from "@/core/builder/build/issues";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, useAction } from "@/app/ui";
+import { TranslateTexts } from "./ai";
 import { BotSettings } from "./bot";
 import { MenuEditor } from "./buttons";
 import { ClientsTab } from "./clients";
@@ -360,6 +361,7 @@ export function Workspace({
             onSelect={select}
           />
           <BotSettings key={`bot${d.epoch}`} s={s} spec={local} onChange={change} />
+          <TranslateTexts s={s} spec={local} update={d.update} />
           <Card title={s.t("builder.aiEdit")}>
             {draft.error && (
               <p className="mb-2 text-sm text-danger">
