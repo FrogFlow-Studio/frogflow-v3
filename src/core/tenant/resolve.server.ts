@@ -314,6 +314,26 @@ export async function resolveTenant(lookup: TenantLookup): Promise<Tenant | null
   return findTenant(await tenantDirectory(true), lookup);
 }
 
+/**
+ * Арендатор по id с нынешними настройками, мимо памяти на минуту. Продавец
+ * сохраняет страницу на одном сервере, а боту отвечает другой: по памяти он ещё
+ * до минуты показывал бы старое меню и не узнавал новые названия кнопок.
+ * База не ответила — отвечаем по памяти: старое меню лучше молчания.
+ */
+export async function resolveTenantNow(botId: string): Promise<Tenant | null> {
+  const { data, error } = await serviceDb()
+    .from("bots")
+    .select(TENANT_COLUMNS)
+    .eq("id", botId.toLowerCase())
+    .is("archived_at", null)
+    .maybeSingle();
+  if (error) {
+    console.warn(`[tenant] ${botId}: свежие настройки не прочитаны (${error.message})`);
+    return resolveTenant({ by: "id", value: botId });
+  }
+  return data ? tenantFromRow(data as TenantRow) : null;
+}
+
 /** Арендатор события Zernio: по аккаунту, иначе по профилю (directory.ts findZernioTenant). */
 export async function resolveZernioTenant(accountId: string | null, profileId: string | null) {
   const found = findZernioTenant(await tenantDirectory(), accountId, profileId);

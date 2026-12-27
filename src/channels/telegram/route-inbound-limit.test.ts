@@ -10,7 +10,7 @@ vi.mock("@/config/env", () => ({
 vi.mock("@/channels/telegram/secret", () => ({ verifyTelegramWebhookHeader: () => true }));
 vi.mock("@/lib/background", () => ({ runInBackground: async (t: () => Promise<void>) => t() }));
 vi.mock("@/core/tenant/resolve.server", () => ({
-  resolveTenant: async () => ({ id: "b", settings: { served_by: "v2" } }),
+  resolveTenantNow: async () => ({ id: "b", settings: { served_by: "v2" } }),
   tenantContext: (t: unknown) => ({ tenant: t, secrets: { telegramToken: () => "t" } }),
 }));
 vi.mock("@/channels/telegram/dedupe", () => ({ claimTelegramUpdate: async () => true }));

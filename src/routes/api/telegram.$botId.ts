@@ -33,8 +33,8 @@ export const Route = createFileRoute("/api/telegram/$botId")({
           return new Response("bad json", { status: 400 });
         }
 
-        const { resolveTenant, tenantContext } = await import("@/core/tenant/resolve.server");
-        const tenant = await resolveTenant({ by: "id", value: botId });
+        const { resolveTenantNow, tenantContext } = await import("@/core/tenant/resolve.server");
+        const tenant = await resolveTenantNow(botId);
         // Клиент на v1: его вебхук не должен быть здесь. Не найден или ни
         // разу не был на v2 — отвечаем 200, чтобы Telegram не копил очередь, и
         // пишем в журнал (вебхук переставлен неправильно). Явно возвращён на
