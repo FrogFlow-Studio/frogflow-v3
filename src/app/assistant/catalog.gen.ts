@@ -180,6 +180,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "selection; где selection = z .object({ ids: z.array(z.number().int().positive()).max(5000).optional(), filter: filterSchema.optional(), }) .refine((s) => Boolean(s.ids) !== Boolean(s.filter), \"ids или filter\")"
  },
  {
+  "name": "botLookFn",
+  "file": "admin/bot-look.functions",
+  "method": "GET",
+  "doc": "Внешний вид бота в Telegram: языки, приветствие, кнопки меню.",
+  "hint": "Страница: /admin/bot-look «Внешний вид бота». Зовёт app/admin/bot-look.server (botLook)",
+  "input": ""
+ },
+ {
+  "name": "saveBotLookFn",
+  "file": "admin/bot-look.functions",
+  "method": "POST",
+  "doc": "Изменить внешний вид бота: языки, приветствие и кнопки меню (порядок, названия, скрытые, свои).",
+  "hint": "Страница: /admin/bot-look «Внешний вид бота». Зовёт app/admin/bot-look.server (saveBotLook)",
+  "input": "z .object({ languages: z.array(z.enum(SUPPORTED_LOCALES)).max(4), menu, welcome: words(BOT_TEXT_MAX * 2), }); где menu = z.object({ rows: z .array(z.array(z.union([z.enum(MENU_KEYS), own])).max(20)) .max(40) .optional(), hidden: z.array(z.enum(MENU_KEYS)).optional(), labels: z.record(z.enum(MENU_KEYS), words(LABEL_MAX * 2)).optional(), own: z .array( z.object({ id: z.string().regex(/^[a-z0-9]{1,16}$/), label: words(LABEL_MAX * 2), text: words(BOT_TEXT_MAX * 2), url: z.string().max(500).optional(), }), ) .max(OWN_MAX) .optional(), })"
+ },
+ {
   "name": "botPreviewFn",
   "file": "admin/bot-preview.functions",
   "method": "GET",
@@ -5250,6 +5266,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/audit.functions": () => import("@/app/admin/audit.functions"),
   "admin/automsg-preview.functions": () => import("@/app/admin/automsg-preview.functions"),
   "admin/batch.functions": () => import("@/app/admin/batch.functions"),
+  "admin/bot-look.functions": () => import("@/app/admin/bot-look.functions"),
   "admin/bot-preview.functions": () => import("@/app/admin/bot-preview.functions"),
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),

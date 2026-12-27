@@ -1,3 +1,4 @@
+import type { BotLook } from "@/core/bot-look/look";
 import type { ModuleKey } from "@/core/modules/registry";
 import type { VerticalKey } from "@/core/verticals/registry";
 import type { Locale } from "@/core/i18n/locale";
@@ -224,6 +225,8 @@ export type TenantSettings = {
   bot_texts?: Partial<
     Record<BotTextKey, Partial<Record<BotTextChannel, Partial<Record<Locale, string>>>> | null>
   >;
+  /** Внешний вид бота в Telegram (core/bot-look): языки и кнопки меню. Меняется страницей «Внешний вид бота». */
+  bot_look?: BotLook;
   /** Рабочие часы по поясу магазина (0–24): вне них бот шлёт текст «вне часов работы». Нет — не шлёт. */
   work_hours?: { open: number; close: number } | null;
   /** Свой дневной предел умного поиска в долларах (core/search). Меняет оператор. */

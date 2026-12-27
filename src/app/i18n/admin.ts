@@ -38,6 +38,7 @@ import * as posts from "./admin/posts";
 import * as quiz from "./admin/quiz";
 import * as builder from "./admin/builder";
 import * as reviews from "./admin/reviews";
+import * as botLook from "./admin/bot-look";
 import * as botPreview from "./admin/bot-preview";
 import * as botTexts from "./admin/bot-texts";
 import * as chatReason from "./admin/chat-reason";
@@ -533,6 +534,7 @@ const ru = {
   ...quiz.ru,
   ...builder.ru,
   ...reviews.ru,
+  ...botLook.ru,
   ...botPreview.ru,
   ...botTexts.ru,
   ...chatReason.ru,
@@ -1796,6 +1798,7 @@ const kk: Dict = {
   ...quiz.kk,
   ...builder.kk,
   ...reviews.kk,
+  ...botLook.kk,
   ...botPreview.kk,
   ...botTexts.kk,
   ...chatReason.kk,
@@ -1898,6 +1901,7 @@ const en: Dict = {
   ...quiz.en,
   ...builder.en,
   ...reviews.en,
+  ...botLook.en,
   ...botPreview.en,
   ...botTexts.en,
   ...chatReason.en,
@@ -2000,6 +2004,7 @@ const uz: Dict = {
   ...quiz.uz,
   ...builder.uz,
   ...reviews.uz,
+  ...botLook.uz,
   ...botPreview.uz,
   ...botTexts.uz,
   ...chatReason.uz,

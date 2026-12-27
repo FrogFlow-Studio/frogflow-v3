@@ -7,7 +7,7 @@ import type { TelegramApi } from "../api";
 import { notUnderstoodHtml } from "../screens";
 import { isHomeworkMessage, receiveHomework } from "../courses";
 import type { TelegramMessage } from "../types";
-import { COPY, menuActionFor, menuWordFor, normalizePhone } from "../copy";
+import { COPY, menuWordFor, normalizePhone } from "../copy";
 import { isBlocked, setContactPhone, setState, upsertCustomer } from "@/core/customers/customers";
 import { recentAwaitingPaymentOrder } from "@/core/orders/orders";
 import { isPaidReport } from "@/core/payments/paid-report";
@@ -16,12 +16,12 @@ import { botCommandFor } from "../commands";
 import { sellsNowOrShop } from "@/core/tenant/sells.server";
 import {
   type Bot,
-  contactLabels,
   DEFAULT_PAUSED,
   localeOf,
   mainMenu,
   send,
   sendMain,
+  pressedButton,
   SHOP_ACTIONS,
 } from "./bot";
 import { freeTextSearch, isFreeTextQuery, showSearch } from "./catalog";
@@ -156,7 +156,7 @@ export async function handleMessage(
   // Телефон на шаге оформления — кнопкой или текстом.
   if (customer.state.mode === "awaiting_contact") {
     const phone = msg.contact?.phone_number ?? (text ? normalizePhone(text) : null);
-    const action = menuActionFor(text, contactLabels(ctx));
+    const action = pressedButton(ctx, text);
     if (!phone && !action) {
       await send(b, b.m.phoneInvalid);
       return;
@@ -172,7 +172,7 @@ export async function handleMessage(
   // Ответ на домашнее задание (онлайн-школа) — до чека: фото работы — не
   // оплата. Кнопка меню или команда выводят из ожидания ответа.
   if (ctx.tenant.modules.courses && isHomeworkMessage(customer, msg)) {
-    const menu = menuActionFor(text, contactLabels(ctx));
+    const menu = pressedButton(ctx, text);
     if (!menu && !text?.startsWith("/"))
       return receiveHomework(b, msg, (id) =>
         downloadTelegramFile(b.api, id).then((f) => f?.bytes ?? null),
@@ -215,7 +215,7 @@ export async function handleMessage(
 
   // Консультант без товаров: «Каталог», «Поиск», «Корзина» со старого нижнего
   // меню — не в пустой каталог, а вопросом консультанту.
-  const pressed = menuActionFor(text, contactLabels(ctx));
+  const pressed = pressedButton(ctx, text);
   const action = pressed && !b.sells && SHOP_ACTIONS.has(pressed) ? undefined : pressed;
 
   if (text && !action && CHECKOUT_TEXT_MODES.has(customer.state.mode))

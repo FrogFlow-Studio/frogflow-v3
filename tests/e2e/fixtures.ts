@@ -70,6 +70,7 @@ export * from "./fixtures/bovi-workspace.ts";
 export * from "./fixtures/bovi-leftovers.ts";
 export * from "./fixtures/kb-import.ts";
 export * from "./fixtures/miniapp-photo.ts";
+export * from "./fixtures/bot-look.ts";
 export * from "./fixtures/kd-products.ts";
 export * from "./fixtures/market-approve.ts";
 export * from "./fixtures/course-landing.ts";

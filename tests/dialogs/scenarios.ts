@@ -6939,4 +6939,26 @@ export const SCENARIOS: Scenario[] = [
     arrange: paidOrder({ status: "awaiting_payment" }),
     steps: [{ say: { photo: true }, expect: { says: [(c) => c.proofReceived(82)] } }],
   },
+  {
+    id: "bot-look-menu-tg-ru",
+    title:
+      "свои кнопки меню: переименованный каталог открывает каталог, своя кнопка отвечает текстом продавца",
+    origin:
+      "Яков 27.12: действующим магазинам нужно самим менять языки и кнопки бота («Внешний вид бота»)",
+    channel: "telegram",
+    locale: "ru",
+    products: PRODUCTS,
+    tenantSettings: {
+      bot_look: {
+        menu: {
+          labels: { catalog: { ru: "🌸 Все ароматы" } },
+          own: [{ id: "where", label: { ru: "📍 Где мы" }, text: { ru: "Алматы, Абая 10." } }],
+        },
+      },
+    },
+    steps: [
+      { say: { text: "🌸 Все ароматы" }, expect: { says: ["Прописи"] } },
+      { say: { text: "📍 Где мы" }, expect: { says: ["Алматы, Абая 10."] } },
+    ],
+  },
 ];
