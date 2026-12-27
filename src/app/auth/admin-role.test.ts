@@ -182,6 +182,7 @@ describe("что закрыто администратору на сервере
       "channels.functions.ts:saveDirectBotSettingsFn",
       "design.functions.ts:saveStoreDesignFn",
       "bot-texts.functions.ts:saveBotTextFn",
+      "bot-look.functions.ts:saveBotLookFn",
       "audit.functions.ts:shopAuditFn",
     ])
       expect(admin, id).toContain(id);
@@ -238,7 +239,7 @@ describe("что видит администратор в интерфейсе",
     const items = (role: string) =>
       buildAdminNav(shop(role)).groups.flatMap((x) => x.items.map((i) => i.to));
     const a = items("admin");
-    for (const to of ["/admin/settings", "/admin/bot-texts", "/admin/log"])
+    for (const to of ["/admin/settings", "/admin/bot-look", "/admin/bot-texts", "/admin/log"])
       expect(a, to).toContain(to);
     for (const to of ["/admin/modules", "/admin/billing", "/admin/commission", "/admin/ai-balance"])
       expect(a, to).not.toContain(to);

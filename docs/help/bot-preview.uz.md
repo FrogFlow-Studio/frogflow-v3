@@ -14,7 +14,7 @@ Lenta xaridorning qadamlari bo‘yicha boradi:
 - «Xaridor tilni tanlaydi» — do‘kon bir nechta tilda ishlasa, til tanlash.
 - «Xaridor «Start»ni bosadi» — salomlashish. Uning matni [Bot matnlari](/admin/bot-texts) sahifasida o‘zgartiriladi.
 - «Xaridor mahsulotni ochadi» — tugmalari bor mahsulot kartasi. Narx standart mamlakat uchun, amaldagi aksiya bilan ko‘rsatilgan.
-- «Ekran pastidagi tugmalar» — bot menyusi.
+- «Ekran pastidagi tugmalar» — bot menyusi. Tillar va tugmalar [Bot ko‘rinishi](/admin/bot-look) sahifasida o‘zgartiriladi.
 
 Katalogda faol mahsulotlar bo‘lmasa, mahsulot kartasi bo‘lmaydi: avval mahsulot qo‘shing.
 

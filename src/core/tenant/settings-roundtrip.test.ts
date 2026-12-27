@@ -257,6 +257,10 @@ const ALL = {
   consultant_cache_warm: true,
   consultant_pricelist: { enabled: true, hours: { open: 9, close: 18 }, rate_source: "vtb" },
   bot_texts: { welcome: { telegram: { ru: "Привет!" } } },
+  bot_look: {
+    languages: ["kk", "ru"],
+    menu: { hidden: ["search"], labels: { cart: { ru: "Сумка" } } },
+  },
   work_hours: { open: 9, close: 18 },
   smart_search_limits: { daily_usd: 1 },
   on_overdue: "suspend",

@@ -308,6 +308,7 @@ function buildNav(shop: NavShop): AdminNav {
       owner && { to: "/admin/billing", label: "billing.nav" },
       owner && sells && { to: "/admin/commission", label: "commission.nav" },
       owner && { to: "/admin/ai-balance", label: "nav.aiBalance" },
+      admin && { to: "/admin/bot-look", label: "botLook.nav" },
       { to: "/admin/bot-preview", label: "nav.botPreview" },
       admin && { to: "/admin/bot-texts", label: "botTexts.nav" },
       shop.builder &&

@@ -12,7 +12,7 @@ import { storefrontBase } from "@/core/tenant/custom-domain";
 import { localeFlags, localeNames, SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 import { getPreorder } from "@/core/preorder/preorder";
 import { bundleCardInfo, bundleCardLines } from "@/core/bundles/card";
-import { COPY, escapeHtml } from "./copy";
+import { COPY, escapeHtml, type Msg } from "./copy";
 import {
   STANDARD as BOT_TEXT_STANDARD,
   customFilled,
@@ -20,6 +20,7 @@ import {
   hhmm,
   type WorkHours,
 } from "@/core/bot-texts/registry";
+import { arrangeMenu, offeredLocales, type MenuCell, type MenuKey } from "@/core/bot-look/look";
 import type { InlineButton, InlineKeyboard } from "./types";
 
 /**
@@ -29,48 +30,95 @@ import type { InlineButton, InlineKeyboard } from "./types";
  * только текст (HTML Telegram) и кнопки.
  */
 
+/** Обычное меню магазина с ключами кнопок — до правок продавца (core/bot-look). */
+export function defaultMenu(
+  tenant: Tenant,
+  locale: Locale,
+  appUrl: string,
+  sells = true,
+): MenuCell[][] {
+  const contact = verticalDef(tenant.vertical).locales[locale].contactBtn;
+  const m = COPY[locale];
+  // Онлайн-школа: «Мои курсы» — первая кнопка, каталог — «Все курсы».
+  const school = tenant.vertical === "courses" && tenant.modules.courses;
+  const myCourses: MenuCell = { key: "myCourses", text: m.myCourses };
+  const search: MenuCell = { key: "search", text: m.search };
+  const cart: MenuCell = { key: "cart", text: m.cart };
+  const myOrders: MenuCell = { key: "myOrders", text: m.myOrders };
+  const instruction: MenuCell = { key: "instruction", text: m.instruction };
+  const keyboard: MenuCell[][] = [
+    ...(school ? [[myCourses]] : []),
+    ...(sells
+      ? school && tenant.settings.delivery?.course_in_bot === true
+        ? // Курс в боте: у школы пара курсов — поиск по каталогу лишний.
+          [[{ key: "catalog" as const, text: m.catalogCourses }, cart], [myOrders]]
+        : [
+            [{ key: "catalog" as const, text: school ? m.catalogCourses : m.catalog }, search],
+            [cart, myOrders],
+          ]
+      : []),
+    // «Информация» ведёт на юр. страницы — только при модуле legal_docs.
+    tenant.modules.legal_docs
+      ? [instruction, { key: "information", text: m.information }]
+      : [instruction],
+    ...(tenant.modules.referral ? [[{ key: "invite" as const, text: m.inviteFriendBtn }]] : []),
+    // Модуль «Поддержка»: рядом со связью — «Мои обращения».
+    tenant.modules.helpdesk
+      ? [
+          { key: "contact", text: contact },
+          { key: "myTickets", text: m.myTicketsBtn },
+        ]
+      : [{ key: "contact", text: contact }],
+  ];
+  if (tenant.modules.quiz) keyboard.splice(1, 0, [{ key: "quiz", text: m.quizBtn }]);
+  // Онлайн-школа: уроки, задания и канал курса — отдельной кнопкой под заказами.
+  if (tenant.modules.courses && !school) keyboard.splice(keyboard.length - 2, 0, [myCourses]);
+  if (sells && tenant.modules.telegram_mini_app && tenant.modules.shop) {
+    keyboard.unshift([
+      { key: "shopApp", text: m.shopAppBtn, web_app: { url: storefrontBase(tenant, appUrl) } },
+    ]);
+  }
+  return keyboard;
+}
+
+/** Стандартные названия всех кнопок меню на всех языках: по ним бот узнаёт нажатие всегда. */
+export function standardLabels(tenant: Tenant): Record<MenuKey, string[]> {
+  const of = (pick: (m: Msg) => string) => SUPPORTED_LOCALES.map((l) => pick(COPY[l]));
+  return {
+    shopApp: of((m) => m.shopAppBtn),
+    myCourses: of((m) => m.myCourses),
+    quiz: of((m) => m.quizBtn),
+    catalog: [...of((m) => m.catalog), ...of((m) => m.catalogCourses)],
+    search: of((m) => m.search),
+    cart: of((m) => m.cart),
+    myOrders: of((m) => m.myOrders),
+    instruction: of((m) => m.instruction),
+    information: of((m) => m.information),
+    invite: of((m) => m.inviteFriendBtn),
+    contact: SUPPORTED_LOCALES.map((l) => verticalDef(tenant.vertical).locales[l].contactBtn),
+    myTickets: of((m) => m.myTicketsBtn),
+  };
+}
+
 export type MenuButton = { text: string; web_app?: { url: string } };
 export type MainMenu = { keyboard: MenuButton[][]; resize_keyboard: true };
 
 /**
  * Нижнее меню бота. `sells` — продаёт ли клиент сейчас (core/tenant/sells):
  * консультант без товаров (BOVI) не видит каталога, поиска, корзины, заказов
- * и витрины — на вопросы отвечает консультант.
+ * и витрины — на вопросы отвечает консультант. Порядок, названия и свои кнопки —
+ * из «Внешнего вида бота» (core/bot-look).
  */
 export function mainMenu(tenant: Tenant, locale: Locale, appUrl: string, sells = true): MainMenu {
-  const def = verticalDef(tenant.vertical);
-  const m = COPY[locale];
-  // Онлайн-школа: «Мои курсы» — первая кнопка, каталог — «Все курсы».
-  const school = tenant.vertical === "courses" && tenant.modules.courses;
-  const keyboard: MenuButton[][] = [
-    ...(school ? [[{ text: m.myCourses }]] : []),
-    ...(sells
-      ? school && tenant.settings.delivery?.course_in_bot === true
-        ? // Курс в боте: у школы пара курсов — поиск по каталогу лишний.
-          [[{ text: m.catalogCourses }, { text: m.cart }], [{ text: m.myOrders }]]
-        : [
-            [{ text: school ? m.catalogCourses : m.catalog }, { text: m.search }],
-            [{ text: m.cart }, { text: m.myOrders }],
-          ]
-      : []),
-    // «Информация» ведёт на юр. страницы — только при модуле legal_docs.
-    tenant.modules.legal_docs
-      ? [{ text: m.instruction }, { text: m.information }]
-      : [{ text: m.instruction }],
-    ...(tenant.modules.referral ? [[{ text: m.inviteFriendBtn }]] : []),
-    // Модуль «Поддержка»: рядом со связью — «Мои обращения».
-    tenant.modules.helpdesk
-      ? [{ text: def.locales[locale].contactBtn }, { text: m.myTicketsBtn }]
-      : [{ text: def.locales[locale].contactBtn }],
-  ];
-  if (tenant.modules.quiz) keyboard.splice(1, 0, [{ text: m.quizBtn }]);
-  // Онлайн-школа: уроки, задания и канал курса — отдельной кнопкой под заказами.
-  if (tenant.modules.courses && !school)
-    keyboard.splice(keyboard.length - 2, 0, [{ text: m.myCourses }]);
-  if (sells && tenant.modules.telegram_mini_app && tenant.modules.shop) {
-    keyboard.unshift([{ text: m.shopAppBtn, web_app: { url: storefrontBase(tenant, appUrl) } }]);
-  }
-  return { keyboard, resize_keyboard: true };
+  const rows = arrangeMenu(
+    defaultMenu(tenant, locale, appUrl, sells),
+    tenant.settings.bot_look?.menu,
+    locale,
+  );
+  return {
+    keyboard: rows.map((r) => r.map(({ key: _key, ...button }) => button)),
+    resize_keyboard: true,
+  };
 }
 
 /** Приветствие после выбора языка; shopName — настройка shop_name или имя клиента. */
@@ -109,9 +157,9 @@ export function offHoursHtml(tenant: Tenant, locale: Locale, hours: WorkHours): 
   );
 }
 
-/** Выбор языка по /start при модуле multi_language. */
-export function languageChoice(): InlineButton[][] {
-  return SUPPORTED_LOCALES.map((l) => [
+/** Выбор языка по /start: языки, которые предлагает магазин (core/bot-look). */
+export function languageChoice(tenant: Tenant): InlineButton[][] {
+  return offeredLocales(tenant).map((l) => [
     { text: `${localeFlags[l]} ${localeNames[l]}`, callback_data: `locale:${l}` },
   ]);
 }

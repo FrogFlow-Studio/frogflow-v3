@@ -1,4 +1,5 @@
 import type { TelegramApi } from "./api";
+import { offeredLocales, startLocale } from "@/core/bot-look/look";
 import type { Tenant } from "@/core/tenant/types";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 
@@ -56,14 +57,14 @@ const BUILDER_START: Record<Locale, string> = {
 
 /**
  * Какие команды у этого бота: /invite — только с модулем «Рефералы»,
- * /language — только с модулем «Несколько языков»; /catalog, /cart, /orders —
+ * /language — только когда бот предлагает несколько языков (core/bot-look); /catalog, /cart, /orders —
  * только когда клиент продаёт (`sells`, core/tenant/sells): консультанту без
  * товаров (BOVI) звать в пустой каталог незачем.
  */
 export function botCommandNames(tenant: Tenant, sells = true): BotCommand[] {
   const out: BotCommand[] = sells ? ["catalog", "cart", "orders"] : [];
   if (tenant.modules.referral) out.push("invite");
-  if (tenant.modules.multi_language) out.push("language");
+  if (offeredLocales(tenant).length > 1) out.push("language");
   out.push("stop");
   return out;
 }
@@ -87,7 +88,7 @@ export function botCommandList(
  */
 export function botCommandsVersion(tenant: Tenant, sells = true): string {
   if (tenant.settings.builder) return `1:builder:${tenant.settings.default_locale ?? "ru"}`;
-  return `1:${botCommandNames(tenant, sells).join(",")}:${tenant.settings.default_locale ?? "ru"}`;
+  return `1:${botCommandNames(tenant, sells).join(",")}:${startLocale(tenant)}`;
 }
 
 /** Текст сообщения → команда меню; «/catalog@shop_bot» из групп тоже. */
@@ -110,7 +111,7 @@ export async function syncBotCommands(
   api: TelegramApi,
   sells = true,
 ): Promise<void> {
-  const fallback = tenant.settings.default_locale ?? "ru";
+  const fallback = startLocale(tenant);
   const calls: Array<Record<string, unknown>> = [
     { commands: botCommandList(tenant, fallback, sells) },
     ...SUPPORTED_LOCALES.map((l) => ({

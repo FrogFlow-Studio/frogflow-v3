@@ -14,7 +14,7 @@ The feed follows the buyer's steps:
 - "The customer picks a language": language choice, if the shop works in several languages.
 - "The customer taps "Start"": the greeting. Its text is changed on the [Bot texts](/admin/bot-texts) page.
 - "The customer opens a product": the product card with buttons. The price is shown for the default country, with any active offer.
-- "Buttons at the bottom of the screen": the bot menu.
+- "Buttons at the bottom of the screen": the bot menu. Languages and buttons are edited on the [Bot appearance](/admin/bot-look) page.
 
 If the catalog has no active products, there is no product card: add a product first.
 

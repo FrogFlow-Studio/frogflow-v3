@@ -3,7 +3,8 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { getProduct, PRODUCT_SELECT, searchProducts, type Product } from "@/core/catalog/catalog";
 import { getSetting } from "@/core/settings/settings";
 import { sellsNowOrShop } from "@/core/tenant/sells.server";
-import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
+import { offeredLocales, startLocale } from "@/core/bot-look/look";
+import type { Locale } from "@/core/i18n/locale";
 import { COPY } from "@/channels/telegram/copy";
 import {
   languageChoice,
@@ -24,7 +25,7 @@ export type BotPreview = {
   locale: Locale;
   /** Языки, которые покупатель может выбрать; один — выбора нет. */
   locales: Locale[];
-  /** Вопрос о языке по /start (модуль multi_language), иначе null. */
+  /** Вопрос о языке по /start (бот предлагает несколько языков), иначе null. */
   languageChoice: { text: string; buttons: InlineButton[][] } | null;
   welcome: string;
   menu: MainMenu;
@@ -53,8 +54,8 @@ export async function botPreview(
   opts: { locale?: Locale; productId?: string },
 ): Promise<BotPreview> {
   const t = ctx.tenant;
-  const fallback = t.settings.default_locale ?? "ru";
-  const locales = t.modules.multi_language ? [...SUPPORTED_LOCALES] : [fallback];
+  const fallback = startLocale(t);
+  const locales = offeredLocales(t);
   const locale = opts.locale && locales.includes(opts.locale) ? opts.locale : fallback;
   const shopName = (await getSetting(ctx, "shop_name")) ?? t.name;
   const sells = await sellsNowOrShop(ctx);
@@ -66,9 +67,10 @@ export async function botPreview(
   return {
     locale,
     locales,
-    languageChoice: t.modules.multi_language
-      ? { text: COPY[fallback].chooseLanguage, buttons: languageChoice() }
-      : null,
+    languageChoice:
+      locales.length > 1
+        ? { text: COPY[fallback].chooseLanguage, buttons: languageChoice(t) }
+        : null,
     welcome: welcomeHtml(t, shopName, locale),
     // Консультант без товаров (BOVI): меню без каталога и корзины, как в боте.
     menu: mainMenu(t, locale, ctx.appUrl, sells),
