@@ -58,6 +58,8 @@ export interface BotTable {
   role: "booking" | "order" | "money" | "own";
   /** Можно ли завести, загрузить и убрать строку руками. */
   own: boolean;
+  /** Строки оставляют клиенты: среди них можно провести розыгрыш. */
+  people: boolean;
   count: number;
 }
 
@@ -116,6 +118,9 @@ export function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
     columns,
     role,
     own: role === "own" && all.some((s) => changeable(s).includes(key)),
+    people:
+      role === "own" &&
+      all.some((s) => Object.values(s.steps).some((x) => x.type === "save" && x.table === key)),
   };
 }
 

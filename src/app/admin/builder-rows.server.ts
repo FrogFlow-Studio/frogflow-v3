@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { clientFiles } from "@/core/builder/spec/files";
 import { CHAT_ID } from "@/core/builder/chat-id";
 import { changeable } from "@/core/builder/build/columns";
@@ -238,6 +239,30 @@ export async function allRows(
         "Конструктор, выгрузка",
       );
   return rows.map((r) => ({ ...r, data: withCalc(fields, r.data, true) }));
+}
+
+/**
+ * Розыгрыш: случайная строка из отобранных. У клиента один шанс, сколько бы строк он ни оставил,
+ * а выбранные раньше (skip) и их другие строки уже не участвуют.
+ */
+export async function drawRow(
+  ctx: TenantContext,
+  query: RowQuery,
+  skip: number[] = [],
+  mine: string | null = null,
+) {
+  assertBuilderOn(ctx);
+  const all = await specs(ctx);
+  const { columns, people } = describe(all, query.table);
+  if (!people) throw locked();
+  const rows = await allRows(ctx, query, mine);
+  const who = (r: Stored) => (typeof r.data.chat_id === "string" ? r.data.chat_id : `row:${r.id}`);
+  const out = new Set(rows.filter((r) => skip.includes(r.id)).map(who));
+  const pool = new Map<string, Stored>();
+  for (const r of rows) if (!out.has(who(r)) && !pool.has(who(r))) pool.set(who(r), r);
+  const list = [...pool.values()];
+  const row = list.length ? list[randomInt(list.length)]! : null;
+  return { of: list.length, row: row && shape(all, query.table, columns, false)(row) };
 }
 
 async function readRow(ctx: TenantContext, table: string, id: number): Promise<Stored> {

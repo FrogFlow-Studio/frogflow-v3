@@ -492,6 +492,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "Filter.extend({ table: name, offset: z.number().int().min(0).max(1_000_000).optional() }).parse( d, ),; где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); Filter = z.object({ q: z.string().max(100).optional(), where: z.record(name, z.string().regex(/^[\\w-]{0,60}$/)).optional(), sort: z.object({ column: name, desc: z.boolean() }).optional(), })"
  },
  {
+  "name": "drawBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Розыгрыш: выбрать случайного победителя из строк таблицы своего бота.",
+  "hint": "Зовёт app/admin/builder-rows.server (drawRow)",
+  "input": "Filter.extend({ table: name, skip: z.array(rowId).max(200) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); rowId = z.number().int().positive(); Filter = z.object({ q: z.string().max(100).optional(), where: z.record(name, z.string().regex(/^[\\w-]{0,60}$/)).optional(), sort: z.object({ column: name, desc: z.boolean() }).optional(), })"
+ },
+ {
   "name": "saveBotRowFn",
   "file": "admin/builder-rows.functions",
   "method": "POST",

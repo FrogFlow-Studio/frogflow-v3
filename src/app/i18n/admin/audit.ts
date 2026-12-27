@@ -260,6 +260,7 @@ export const ru = {
   "audit.action.translateTextsFn": "Свой бот: перевод текстов с ИИ",
   "audit.action.changeToneFn": "Свой бот: текст переписан с ИИ",
   "audit.action.adviseReportFn": "Свой бот: совет ИИ по отчёту",
+  "audit.action.drawBotRowFn": "Провёл розыгрыш среди клиентов своего бота",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -522,6 +523,7 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.translateTextsFn": "Өз боты: мәтіндерді ЖИ-мен аудару",
   "audit.action.changeToneFn": "Өз боты: мәтін ЖИ-мен қайта жазылды",
   "audit.action.adviseReportFn": "Өз боты: есеп бойынша ЖИ кеңесі",
+  "audit.action.drawBotRowFn": "Өз ботының клиенттері арасында ұтыс ойынын өткізді",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -784,6 +786,7 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.translateTextsFn": "Own bot: AI translation of texts",
   "audit.action.changeToneFn": "Own bot: text rewritten with AI",
   "audit.action.adviseReportFn": "Own bot: AI advice on the report",
+  "audit.action.drawBotRowFn": "Ran a prize draw among custom bot customers",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1047,4 +1050,5 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.translateTextsFn": "O‘z boti: matnlarni SI bilan tarjima qilish",
   "audit.action.changeToneFn": "O‘z boti: matn SI bilan qayta yozildi",
   "audit.action.adviseReportFn": "O‘z boti: hisobot bo‘yicha SI maslahati",
+  "audit.action.drawBotRowFn": "O‘z boti mijozlari orasida yutuqli o‘yin o‘tkazdi",
 };

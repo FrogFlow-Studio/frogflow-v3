@@ -3,6 +3,7 @@ import { builderTablesFn, cancelBookingFn, confirmTransferFn } from "@/app/admin
 import {
   addBotRowFn,
   builderRowsFn,
+  drawBotRowFn,
   dropBotRowFn,
   importBotRowsFn,
   saveBotRowFn,
@@ -27,6 +28,8 @@ type Look = Omit<SavedView, "title">;
 
 const PLAIN: Look = { board: false };
 const VIEWS_MAX = 12;
+/** Победителей за один розыгрыш: столько номеров принимает сервер. */
+const DRAW_MAX = 200;
 const statusOf = (t: Table) => t.columns.find((c) => c.type === "status" && c.options);
 
 /** Что записал работающий бот: заявки, записи, гости, оплаты. Здесь же их ведут дальше. */
@@ -123,6 +126,7 @@ function TableRows({
   const [form, setForm] = useState<BotRow | "new" | "sheet" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [refund, setRefund] = useState<Refundable | null>(null);
+  const [draw, setDraw] = useState(false);
   const status = statusOf(table);
   const choices = table.columns.filter((c) => c.options);
   const refresh = () => {
@@ -217,11 +221,31 @@ function TableRows({
         <a className="btn-secondary text-xs" href={exportUrl(table.key, filter)} download>
           {s.t("builder.download")}
         </a>
+        {table.people && table.count > 1 ? (
+          <button
+            type="button"
+            className="btn-secondary text-xs"
+            aria-expanded={draw}
+            onClick={() => setDraw(!draw)}
+          >
+            {s.t("builder.draw.open")}
+          </button>
+        ) : null}
       </div>
       {note ? (
         <p role="status" className="mb-2 text-sm">
           {note}
         </p>
+      ) : null}
+      {draw ? (
+        <Draw
+          key={JSON.stringify(filter)}
+          s={s}
+          table={table}
+          filter={filter}
+          onClient={onClient}
+          onClose={() => setDraw(false)}
+        />
       ) : null}
       {form === "sheet" ? (
         <SheetImport
@@ -266,6 +290,85 @@ function TableRows({
         />
       )}
     </>
+  );
+}
+
+/** Розыгрыш среди строк на экране: у каждого клиента один шанс, выбранный второй раз не выпадет. */
+function Draw({
+  s,
+  table,
+  filter,
+  onClient,
+  onClose,
+}: {
+  s: Screen;
+  table: Table;
+  filter: Shared["filter"];
+  onClient: ((chat: string) => void) | undefined;
+  onClose: () => void;
+}) {
+  const [won, setWon] = useState<BotRow[]>([]);
+  const [of, setOf] = useState<number | null>(null);
+  const pick = useAction(async () => {
+    const r = await drawBotRowFn({
+      data: { table: table.key, ...filter, skip: won.map((w) => w.id) },
+    });
+    setOf(r.of);
+    if (r.row) setWon((w) => [...w, r.row!]);
+  });
+  return (
+    <section
+      className="mb-3 rounded-lg border border-line p-3"
+      aria-label={s.t("builder.draw.open")}
+    >
+      <p className="text-sm text-muted">{s.t("builder.draw.hint")}</p>
+      {won.length ? (
+        <ol className="mt-3 divide-y divide-line border-y border-line text-sm" aria-live="polite">
+          {won.map((r, i) => (
+            <li key={r.id} className="flex items-start justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="mr-2 text-muted">{i + 1}.</span>
+                <span className="font-medium">
+                  {table.columns
+                    .map((c) => r.cells[c.key])
+                    .filter(Boolean)
+                    .slice(0, 3)
+                    .join(", ") || s.t("builder.draw.noName", { n: r.id })}
+                </span>
+              </span>
+              {r.chat && onClient ? (
+                <button
+                  type="button"
+                  className="btn-ghost h-7 shrink-0 px-2 text-xs"
+                  onClick={() => onClient(r.chat!)}
+                >
+                  {s.t("builder.toClient")}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {of !== null ? (
+        <p role="status" className="mt-2 text-xs text-muted">
+          {s.t(of ? "builder.draw.of" : "builder.draw.none", { n: of })}
+        </p>
+      ) : null}
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          className="btn-primary text-xs"
+          disabled={pick.busy || of === 0 || won.length >= DRAW_MAX}
+          onClick={() => void pick.run().catch(() => {})}
+        >
+          {s.t(won.length ? "builder.draw.more" : "builder.draw.go")}
+        </button>
+        <button type="button" className="btn-ghost text-xs" onClick={onClose}>
+          {s.t("builder.draw.close")}
+        </button>
+      </div>
+      <ErrorBox error={pick.error} />
+    </section>
   );
 }
 

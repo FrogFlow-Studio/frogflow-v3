@@ -5,6 +5,7 @@ import {
   addBotRow,
   assertRefMine,
   builderRows,
+  drawRow,
   dropBotRow,
   editRow,
   importRows,
@@ -323,6 +324,30 @@ describe("строки бота в панели", () => {
     const ref = (data!.data as { id?: string }).id;
     if (ref) await failsWith(assertRefMine(ctx, T, ref, "dana"), "notYours");
     expect(await names()).toHaveLength(4);
+  });
+
+  it("розыгрыш: один клиент, один шанс; кто выпал, больше не выпадает", async () => {
+    await visit(5, "Аля");
+    await visit(5, "Аля снова");
+    await visit(6, "Болат");
+    await add("hand", { name: "Записан по телефону" });
+    const q = { table: T };
+    const first = await drawRow(ctx, q);
+    expect(first).toMatchObject({ of: 3 });
+    const skip: number[] = [];
+    const who = new Set<string>();
+    for (let r = await drawRow(ctx, q); r.row; r = await drawRow(ctx, q, skip)) {
+      skip.push(r.row.id);
+      who.add(r.row.chat ?? "рукой");
+    }
+    expect([...who].sort()).toEqual(["5", "6", "рукой"]);
+    expect(skip).toHaveLength(3);
+    expect(await drawRow(ctx, q, skip)).toEqual({ of: 0, row: null });
+    // Отбор на экране и «видит только своё» действуют и здесь.
+    expect(await drawRow(ctx, { ...q, q: "Болат" })).toMatchObject({ of: 1, row: { chat: "6" } });
+    await patchClient(ctx, "6", (v) => ({ ...v, _to: "dana" }));
+    expect(await drawRow(ctx, q, [], "dana")).toMatchObject({ of: 1, row: { chat: "6" } });
+    expect((await builderTables(ctx)).tables[0]!.people).toBe(true);
   });
 
   it("фото клиента: номер файла Telegram наружу не идёт, правка соседнего его не теряет", async () => {

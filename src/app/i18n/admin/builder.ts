@@ -1395,6 +1395,17 @@ export const ru = {
   "builder.adviceFew": "Совет появится, когда за период придёт хотя бы {n} человек.",
   "builder.adviceAsk": "Спросить, что поправить",
   "builder.adviceNone": "Советовать пока нечего: клиенты нигде не останавливаются или их мало.",
+  "builder.draw.open": "Розыгрыш",
+  "builder.draw.hint":
+    "Бот выберет случайного человека из строк, которые сейчас на экране. У каждого клиента один шанс, даже если строк у него несколько. Клиенту сам ничего не отправит: откройте его и напишите.",
+  "builder.draw.go": "Выбрать победителя",
+  "builder.draw.more": "Выбрать ещё одного",
+  "builder.draw.of": "Участвовало: {n}",
+  "builder.draw.none": "Больше выбирать не из кого.",
+  "builder.draw.noName": "Строка {n}",
+  "builder.draw.close": "Закрыть",
+  "builder.tpl.party": "Вечеринки",
+  "builder.tpl.partyText": "Афиша с фото, билет с QR, место, розыгрыш для подписчиков канала.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2790,6 +2801,17 @@ export const kk: SectionDict<typeof ru> = {
   "builder.adviceFew": "Кеңес осы кезеңде кемінде {n} адам келгенде шығады.",
   "builder.adviceAsk": "Нені түзетуді сұрау",
   "builder.adviceNone": "Әзірге кеңес жоқ: клиенттер еш жерде тоқтамайды немесе аз.",
+  "builder.draw.open": "Ұтыс ойыны",
+  "builder.draw.hint":
+    "Бот қазір экрандағы жолдардан кездейсоқ бір адамды таңдайды. Жолы бірнеше болса да, әр клиенттің бір мүмкіндігі бар. Клиентке өзі ештеңе жібермейді: оны ашып, жазыңыз.",
+  "builder.draw.go": "Жеңімпазды таңдау",
+  "builder.draw.more": "Тағы біреуін таңдау",
+  "builder.draw.of": "Қатысқаны: {n}",
+  "builder.draw.none": "Енді таңдайтын адам жоқ.",
+  "builder.draw.noName": "{n}-жол",
+  "builder.draw.close": "Жабу",
+  "builder.tpl.party": "Кештер",
+  "builder.tpl.partyText": "Фотосы бар афиша, QR билет, орны, арна жазылушыларына ұтыс ойыны.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3304,7 +3326,7 @@ export const en: SectionDict<typeof ru> = {
   "builder.botMain": "Main language",
   "builder.botLangs": "Languages it speaks",
   "builder.langHint":
-    "A new language starts with the main language's texts. Translate them in the steps, or with one button in “Text translation”.",
+    "A new language starts with the main language's texts. Translate them in the steps, or with one button in “Translate the texts”.",
   "builder.langDrop": "Remove the language? Its texts will be lost.",
   "builder.newTable": "New table",
   "builder.tableName": "Table name",
@@ -4194,6 +4216,17 @@ export const en: SectionDict<typeof ru> = {
   "builder.adviceAsk": "Ask what to fix",
   "builder.adviceNone":
     "Nothing to advise yet: customers don't stop anywhere, or there are too few of them.",
+  "builder.draw.open": "Prize draw",
+  "builder.draw.hint":
+    "The bot picks a random person from the rows shown now. Each customer gets one chance, even with several rows. Nothing is sent to them: open the customer and write.",
+  "builder.draw.go": "Pick a winner",
+  "builder.draw.more": "Pick one more",
+  "builder.draw.of": "Took part: {n}",
+  "builder.draw.none": "There is no one left to pick.",
+  "builder.draw.noName": "Row {n}",
+  "builder.draw.close": "Close",
+  "builder.tpl.party": "Parties",
+  "builder.tpl.partyText": "Events with posters, QR tickets, venue, a prize draw for subscribers.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -4712,7 +4745,7 @@ export const uz: SectionDict<typeof ru> = {
   "builder.botMain": "Asosiy til",
   "builder.botLangs": "Qaysi tillarda gapiradi",
   "builder.langHint":
-    "Yangi tilga avval asosiy til matnlari beriladi. Ularni qadamlarda yoki “Matnlar tarjimasi” bo'limida bitta tugma bilan tarjima qiling.",
+    "Yangi tilga avval asosiy til matnlari beriladi. Ularni qadamlarda yoki “Matnlarni tarjima qilish” bo‘limida bitta tugma bilan tarjima qiling.",
   "builder.langDrop": "Tilni olib tashlaysizmi? Undagi matnlar yo‘qoladi.",
   "builder.newTable": "Yangi jadval",
   "builder.tableName": "Jadval nomi",
@@ -5613,4 +5646,15 @@ export const uz: SectionDict<typeof ru> = {
   "builder.adviceAsk": "Nimani tuzatishni so'rash",
   "builder.adviceNone":
     "Hozircha maslahat yo'q: mijozlar hech qayerda to'xtamayapti yoki ular kam.",
+  "builder.draw.open": "Yutuqli o‘yin",
+  "builder.draw.hint":
+    "Bot hozir ekrandagi qatorlardan tasodifiy bir kishini tanlaydi. Qatori bir nechta bo‘lsa ham, har bir mijozning bitta imkoniyati bor. Mijozga o‘zi hech narsa yubormaydi: uni ochib yozing.",
+  "builder.draw.go": "G‘olibni tanlash",
+  "builder.draw.more": "Yana birini tanlash",
+  "builder.draw.of": "Qatnashdi: {n}",
+  "builder.draw.none": "Tanlash uchun boshqa hech kim yo‘q.",
+  "builder.draw.noName": "{n}-qator",
+  "builder.draw.close": "Yopish",
+  "builder.tpl.party": "Ziyofatlar",
+  "builder.tpl.partyText": "Rasmli afisha, QR chipta, manzil, kanal obunachilari uchun o‘yin.",
 };

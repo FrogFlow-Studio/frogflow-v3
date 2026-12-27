@@ -26,6 +26,7 @@ export const TEMPLATE_IDS = [
   "tickets",
   "shop",
   "hall",
+  "party",
   "cafe",
   "delivery",
   "courses",

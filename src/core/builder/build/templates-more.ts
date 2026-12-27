@@ -807,4 +807,191 @@ const realty: Make = (o) => ({
   },
 });
 
-export const MORE = { cafe, delivery, courses, club, rent, realty };
+/** Вечеринки и концерты: афиша, билет с QR, место на карте и розыгрыш среди подписчиков. */
+const party: Make = (o) => ({
+  tables: {
+    events: {
+      label: t("Афиша", "Афиша", "Events", "Afisha"),
+      fields: {
+        name: column("text", L.title, true),
+        when: column("text", t("Когда", "Қашан", "When", "Qachon")),
+        price: column(
+          "money",
+          t("Цена билета", "Билет бағасы", "Ticket price", "Chipta narxi"),
+          true,
+        ),
+        photo: column("photo", t("Афиша, фото", "Афиша, фото", "Poster", "Afisha, rasm")),
+      },
+      rows: [
+        {
+          name: pick(o, t("‹Название вечеринки›", "‹Кеш атауы›", "‹Party name›", "‹Ziyofat nomi›")),
+          when: pick(
+            o,
+            t("‹дата и время›", "‹күні мен уақыты›", "‹date and time›", "‹sana va vaqt›"),
+          ),
+          price: 5000,
+        },
+      ],
+    },
+    guests: {
+      label: t("Гости", "Қонақтар", "Guests", "Mehmonlar"),
+      fields: {
+        event: column("text", t("Вечеринка", "Кеш", "Party", "Ziyofat")),
+        name: column("text", L.name),
+        phone: column("phone", L.phone),
+      },
+    },
+    raffle: {
+      label: t("Розыгрыш", "Ұтыс ойыны", "Prize draw", "Yutuqli o'yin"),
+      fields: { name: column("text", L.name), phone: column("phone", L.phone) },
+    },
+  },
+  tags: { raffle: pick(o, t("В розыгрыше", "Ұтыс ойынында", "In the draw", "O'yinda")) },
+  steps: {
+    hello: {
+      type: "message",
+      text: t(
+        "Привет! Это ‹название›. Здесь афиша, билеты и розыгрыши.",
+        "Сәлем! Бұл ‹атауы›. Мұнда афиша, билеттер және ұтыс ойындары.",
+        "Hi! This is ‹name›. Find events, tickets and prize draws here.",
+        "Salom! Bu ‹nomi›. Bu yerda afisha, chiptalar va yutuqli o'yinlar.",
+      ),
+      buttons: [
+        {
+          text: t("Ближайшая вечеринка", "Жақын кеш", "Next party", "Yaqin ziyofat"),
+          go: "events",
+          style: "primary",
+        },
+        { text: t("О проекте", "Жоба туралы", "About us", "Loyiha haqida"), go: "about" },
+        {
+          text: t("Где проходит", "Қайда өтеді", "Where it is", "Qayerda o'tadi"),
+          go: "place",
+          join: true,
+        },
+        { text: t("Розыгрыш", "Ұтыс ойыны", "Prize draw", "Yutuqli o'yin"), go: "in_already" },
+        { text: t("Связаться", "Байланысу", "Contact us", "Bog'lanish"), go: "human", join: true },
+      ],
+    },
+    events: {
+      type: "cards",
+      from: "events",
+      photo: "photo",
+      saveAs: "event",
+      text: t(
+        "**{event.name}**\n{event.when}\nБилет {event.price} ₸",
+        "**{event.name}**\n{event.when}\nБилет {event.price} ₸",
+        "**{event.name}**\n{event.when}\nTicket {event.price} ₸",
+        "**{event.name}**\n{event.when}\nChipta {event.price} ₸",
+      ),
+      choose: t("Купить билет", "Билет алу", "Buy a ticket", "Chipta olish"),
+      next: "name",
+      empty: "soon",
+    },
+    soon: {
+      type: "message",
+      text: t(
+        "Новую дату скоро объявим. Заглядывайте!",
+        "Жаңа күнді жақында хабарлаймыз. Кіріп тұрыңыз!",
+        "We will announce a new date soon. Check back!",
+        "Yangi sanani tez orada e'lon qilamiz. Kirib turing!",
+      ),
+      next: "hello",
+    },
+    name: ask(NAME, "text", "name", "phone", { known: true }),
+    phone: ask(PHONE, "phone", "phone", "pay", { known: true }),
+    pay: {
+      type: "block",
+      block: "pay.transfer",
+      params: {
+        onPaid: "paid",
+        product: "ticket",
+        title: t(
+          "Билет: {event.name}",
+          "Билет: {event.name}",
+          "Ticket: {event.name}",
+          "Chipta: {event.name}",
+        ),
+        amount: "{event.price}",
+        currency: "KZT",
+        to: KASPI,
+      },
+      onFail: "human",
+    },
+    paid: {
+      type: "save",
+      table: "guests",
+      values: { event: "{event.name}", name: "{name}", phone: "{phone}" },
+      next: "ticket",
+    },
+    ticket: {
+      type: "block",
+      block: "ticket.issue",
+      params: { event: "{event.name}, {event.when}", holder: "{name}" },
+      next: "see_you",
+      onFail: "human",
+    },
+    see_you: end(
+      t(
+        "Ждём вас! Покажите QR на входе.",
+        "Сізді күтеміз! Кіреберісте QR көрсетіңіз.",
+        "See you there! Show the QR code at the door.",
+        "Sizni kutamiz! Kirishda QR kodni ko'rsating.",
+      ),
+    ),
+    about: {
+      type: "message",
+      text: t(
+        "‹Расскажите о проекте: музыка, кто играет, чем отличаетесь›",
+        "‹Жоба туралы айтыңыз: музыка, кім ойнайды, ерекшелігі›",
+        "‹Tell about the project: music, who plays, what makes it special›",
+        "‹Loyiha haqida ayting: musiqa, kim chaladi, farqi nimada›",
+      ),
+      buttons: [{ text: t("Назад", "Артқа", "Back", "Orqaga"), go: "hello" }],
+    },
+    place: WHERE,
+    in_already: {
+      type: "branch",
+      if: { var: "tags", field: "raffle", op: "set" },
+      then: "in_draw",
+      else: "member",
+    },
+    member: {
+      type: "block",
+      block: "channel.member",
+      params: {
+        channel: CHANNEL,
+        text: t(
+          "В розыгрыше участвуют подписчики канала. Подпишитесь и нажмите проверку.",
+          "Ұтыс ойынына арна жазылушылары қатысады. Жазылып, тексеруді басыңыз.",
+          "The draw is for channel subscribers. Subscribe, then press check.",
+          "O'yinda kanal obunachilari qatnashadi. Obuna bo'lib, tekshirishni bosing.",
+        ),
+      },
+      next: "raffle_name",
+      onFail: "human",
+    },
+    raffle_name: ask(NAME, "text", "name", "raffle_phone", { known: true }),
+    raffle_phone: ask(PHONE, "phone", "phone", "join", { known: true }),
+    join: {
+      type: "save",
+      table: "raffle",
+      values: { name: "{name}", phone: "{phone}" },
+      next: "mark",
+    },
+    mark: { type: "tag", add: ["raffle"], next: "in_draw" },
+    in_draw: {
+      type: "message",
+      text: t(
+        "Вы участвуете! Победителя выберем ‹когда› и напишем ему сюда.",
+        "Сіз қатысасыз! Жеңімпазды ‹қашан› таңдап, осында жазамыз.",
+        "You are in! We will pick the winner ‹when› and message them here.",
+        "Siz qatnashyapsiz! G'olibni ‹qachon› tanlab, shu yerga yozamiz.",
+      ),
+      next: "hello",
+    },
+    human: HANDOFF,
+  },
+  payments: { onPaid: "paid", table: "payments" },
+});
+
+export const MORE = { party, cafe, delivery, courses, club, rent, realty };

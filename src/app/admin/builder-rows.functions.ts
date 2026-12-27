@@ -37,6 +37,14 @@ export const builderRowsFn = createServerFn({ method: "GET" })
     return (await server()).builderRows(ctx, data, await scope(ctx));
   });
 
+/** Розыгрыш: выбрать случайного победителя из строк таблицы своего бота. */
+export const drawBotRowFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => Filter.extend({ table: name, skip: z.array(rowId).max(200) }).parse(d))
+  .handler(async ({ data: { skip, ...query } }) => {
+    const ctx = await manager();
+    return (await server()).drawRow(ctx, query, skip, await scope(ctx));
+  });
+
 /** Поменять строку таблицы своего бота. О новом статусе клиенту пишет бот. */
 export const saveBotRowFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ table: name, id: rowId, set: cells }).parse(d))
