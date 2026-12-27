@@ -675,6 +675,27 @@ export const SYSTEM = {
     en: "Give as a gift",
     ky: "Белек кылуу",
   },
+  onlyTelegram: {
+    ru: "Это работает только в нашем боте в Telegram: {link}",
+    kk: "Бұл тек Telegram-дағы ботымызда жұмыс істейді: {link}",
+    uz: "Bu faqat Telegramdagi botimizda ishlaydi: {link}",
+    en: "This only works in our Telegram bot: {link}",
+    ky: "Бул Telegramдагы ботубузда гана иштейт: {link}",
+  },
+  chooseList: {
+    ru: "Выбрать",
+    kk: "Таңдау",
+    uz: "Tanlash",
+    en: "Choose",
+    ky: "Тандоо",
+  },
+  writeOne: {
+    ru: "Напишите один из вариантов",
+    kk: "Нұсқалардың бірін жазыңыз",
+    uz: "Variantlardan birini yozing",
+    en: "Type one of the options",
+    ky: "Варианттардын бирин жазыңыз",
+  },
   payFailed: {
     ru: "Оплата сейчас не открылась. Продавец уже знает, попробуйте ещё раз чуть позже.",
     kk: "Төлем қазір ашылмады. Сатушы біледі, сәл кейінірек қайталап көріңіз.",

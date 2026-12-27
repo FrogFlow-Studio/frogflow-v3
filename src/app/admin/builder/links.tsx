@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
-import { builderLinksFn, renewBuilderKeyFn } from "@/app/admin/builder-links.functions";
+import {
+  builderLinksFn,
+  renewBuilderKeyFn,
+  setBuilderChannelFn,
+} from "@/app/admin/builder-links.functions";
 import { Card, ErrorBox, useAction } from "@/app/ui";
 import type { Screen } from "./shared";
 
 type Links = Awaited<ReturnType<typeof builderLinksFn>>;
+
+type Channel = Links["channels"][number]["channel"];
+const CHANNEL_NAMES: Record<Channel, string> = { instagram: "Instagram", whatsapp: "WhatsApp" };
+const LIMITS = [
+  "builder.links.metaLimitButtons",
+  "builder.links.metaLimitDay",
+  "builder.links.metaLimitMail",
+  "builder.links.metaLimitOnly",
+] as const;
 
 /** Связь бота с остальным делом владельца: кнопка на сайт, события, календарь. */
 export function LinksCard({ s, canLaunch }: { s: Screen; canLaunch: boolean }) {
@@ -16,13 +29,19 @@ export function LinksCard({ s, canLaunch }: { s: Screen; canLaunch: boolean }) {
     setKey((await renewBuilderKeyFn()).key);
     await load.run();
   });
+  const meta = useAction(async (channel: Channel, on: boolean) => {
+    const name = CHANNEL_NAMES[channel];
+    if (on && !window.confirm(s.t("builder.links.metaConfirm", { name }))) return;
+    await setBuilderChannelFn({ data: { channel, on } });
+    await load.run();
+  });
   useEffect(() => {
     void load.run().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <Card title={s.t("builder.links.title")}>
-      <ErrorBox error={load.error ?? renew.error} />
+      <ErrorBox error={load.error ?? renew.error ?? meta.error} />
       {links ? (
         <div className="space-y-4 text-sm">
           <section className="space-y-2">
@@ -35,6 +54,42 @@ export function LinksCard({ s, canLaunch }: { s: Screen; canLaunch: boolean }) {
             ) : (
               <p className="text-xs text-muted">{s.t("builder.launch.noTelegram")}</p>
             )}
+          </section>
+          <section className="space-y-2 border-t border-line pt-3">
+            <h3 className="font-medium">{s.t("builder.links.meta")}</h3>
+            <p className="text-xs text-muted">{s.t("builder.links.metaHint")}</p>
+            {links.channels.map((c) => {
+              const why = !c.inPlan
+                ? "builder.links.metaPlan"
+                : c.account === null
+                  ? "builder.links.metaConnect"
+                  : links.live
+                    ? null
+                    : "builder.links.metaLive";
+              return (
+                <div key={c.channel} className="space-y-1">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={c.on}
+                      disabled={!canLaunch || meta.busy || (!c.on && why !== null)}
+                      onChange={(e) => void meta.run(c.channel, e.target.checked).catch(() => {})}
+                    />
+                    <span>{CHANNEL_NAMES[c.channel]}</span>
+                    {c.account ? <span className="text-xs text-muted">{c.account}</span> : null}
+                  </label>
+                  {why ? <p className="pl-6 text-xs text-muted">{s.t(why)}</p> : null}
+                </div>
+              );
+            })}
+            <details className="text-xs">
+              <summary className="cursor-pointer">{s.t("builder.links.metaLimits")}</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+                {LIMITS.map((k) => (
+                  <li key={k}>{s.t(k)}</li>
+                ))}
+              </ul>
+            </details>
           </section>
           <section className="space-y-2 border-t border-line pt-3">
             <h3 className="font-medium">{s.t("builder.links.key")}</h3>

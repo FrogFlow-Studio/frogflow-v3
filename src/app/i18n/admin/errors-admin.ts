@@ -287,6 +287,8 @@ export const ru = {
   "err.builder.refundRefused": "Telegram не вернул Звёзды: {why}. Деньги остались у вас.",
   "err.builder.refundUnknown":
     "Telegram не ответил. Нажмите ещё раз: дважды одни и те же Звёзды он не вернёт.",
+  "err.builder.channelNotReady": "Сначала подключите этот канал в настройках.",
+  "err.builder.channelNotLive": "Сначала запустите бота, потом включайте каналы.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -571,6 +573,8 @@ export const kk: SectionDict<typeof ru> = {
   "err.builder.refundRefused": "Telegram Жұлдыздарды қайтармады: {why}. Ақша сізде қалды.",
   "err.builder.refundUnknown":
     "Telegram жауап бермеді. Қайта басыңыз: бір Жұлдыздарды ол екі рет қайтармайды.",
+  "err.builder.channelNotReady": "Алдымен бұл арнаны баптауларда қосыңыз.",
+  "err.builder.channelNotLive": "Алдымен ботты іске қосыңыз, содан кейін арналарды қосыңыз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -862,6 +866,8 @@ export const en: SectionDict<typeof ru> = {
     "Telegram did not refund the Stars: {why}. The money is still yours.",
   "err.builder.refundUnknown":
     "Telegram did not answer. Press again: it never refunds the same Stars twice.",
+  "err.builder.channelNotReady": "Connect this channel in settings first.",
+  "err.builder.channelNotLive": "Launch the bot first, then turn channels on.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1157,4 +1163,6 @@ export const uz: SectionDict<typeof ru> = {
   "err.builder.refundRefused": "Telegram Yulduzlarni qaytarmadi: {why}. Pul sizda qoldi.",
   "err.builder.refundUnknown":
     "Telegram javob bermadi. Yana bosing: bir xil Yulduzlarni u ikki marta qaytarmaydi.",
+  "err.builder.channelNotReady": "Avval bu kanalni sozlamalarda ulang.",
+  "err.builder.channelNotLive": "Avval botni ishga tushiring, keyin kanallarni yoqing.",
 };

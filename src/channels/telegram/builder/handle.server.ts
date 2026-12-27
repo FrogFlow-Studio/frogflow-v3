@@ -3,13 +3,20 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import { sellerLocale } from "@/core/catalog/low-stock";
 import { isBlocked } from "@/core/customers/customers";
 import { adminRecipients, shopAdminIds } from "@/core/notify/recipients";
-import { createEngine, type Inbound } from "@/core/builder/engine";
+import {
+  createEngine,
+  type BotStore,
+  type Inbound,
+  type Invoice,
+  type Outbox,
+} from "@/core/builder/engine";
+import { channelOf } from "@/core/builder/chat-id";
 import { SUB_OFF } from "@/core/builder/engine/engine";
 import { markGone } from "@/core/builder/clients.server";
 import { parseMailButton, type Mail } from "@/core/builder/mail";
 import { SYSTEM } from "@/core/builder/engine/i18n";
 import { money } from "@/core/builder/engine/money";
-import { OWNER } from "@/core/builder/engine/owner-texts";
+import { OWNER, type OwnerTexts } from "@/core/builder/engine/owner-texts";
 import { loadSpec } from "@/core/builder/live.server";
 import {
   activeTest,
@@ -27,6 +34,9 @@ import { escapeHtml } from "../copy";
 import { notifyAdminsHtml } from "../notify";
 import { DEFAULT_PAUSED } from "../update/bot";
 import type { TelegramMessage, TelegramUpdate } from "../types";
+import type { ZernioTransport } from "@/channels/zernio/api.server";
+import { MetaSendError } from "@/channels/zernio/builder/outbox";
+import { OnlyTelegram } from "@/channels/zernio/builder/only-telegram";
 import { builderOutbox, TelegramSendError } from "./outbox";
 import { chatRecorder, clientLine, lineOf } from "./chat-log";
 import { clientOf, parseBuilderUpdate, pressedLabel, type PreCheckout } from "./update";
@@ -43,21 +53,50 @@ const SELLER_FILES = ["photo", "document", "voice", "video_note", "video", "audi
 /** Какой бот отвечает: запущенная версия или черновик в пробе. */
 type Which = number | "test";
 
-async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
+async function partsFor(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: Which,
+  meta: { transport?: ZernioTransport; answering?: boolean } = {},
+) {
   const lang = await ownerLang(ctx);
   const trial = version === "test" ? await testBot(ctx) : null;
   if (version === "test" && !trial) throw new Error("Конструктор: проба без черновика");
   const store = trial ? trial.store : builderStore(ctx);
-  const log = chatRecorder(ctx);
-  const plain = builderOutbox({
+  const { metaParts } = await import("@/channels/zernio/builder/parts.server");
+  const { signedUpload } = await import("@/channels/zernio/builder/files.server");
+  const chats = chatRecorder(ctx);
+  const payLinks = async (inv: Invoice) =>
+    (await import("@/core/builder/acquirers.server")).payLinks(ctx, inv, (e) =>
+      reportError(e, { where: "builder.payLink", botId: ctx.tenant.id }),
+    );
+  const other = metaParts(ctx, { ...meta, store, payLinks });
+  const log = {
+    ...chats,
+    flush: async () => {
+      await chats.flush();
+      await other.flush();
+    },
+  };
+  const telegram = builderOutbox({
     api,
     files: (await import("./files.server")).ownFiles(ctx),
-    notify: (html, o) => notifyAdminsHtml(ctx, html, o),
+    notify: async (html, o) => {
+      // Файл клиента Instagram или WhatsApp лежит у нас: Telegram берёт его по ссылке.
+      const links = async (urls?: string[]) =>
+        (
+          await Promise.all(
+            (urls ?? []).map((u) => (u.startsWith("upload:") ? signedUpload(ctx, u) : u)),
+          )
+        ).filter((u) => u !== null);
+      return notifyAdminsHtml(ctx, html, {
+        ...o,
+        photos: await links(o.photos),
+        documents: await links(o.documents),
+      });
+    },
     replyHint: OWNER[lang].replyHint,
-    payLinks: async (inv) =>
-      (await import("@/core/builder/acquirers.server")).payLinks(ctx, inv, (e) =>
-        reportError(e, { where: "builder.payLink", botId: ctx.tenant.id }),
-      ),
+    payLinks,
     ...(trial ? { test: OWNER[lang] } : {}),
     service: async (call) => {
       const { sendToService } = await import("@/core/builder/service.server");
@@ -79,6 +118,7 @@ async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
         });
     },
   });
+  const plain = other.route(telegram);
   // Проба в переписку не пишется: клиентов в ней нет.
   const outbox = trial ? plain : log.wrap(plain);
   const engine = createEngine({
@@ -94,11 +134,41 @@ async function partsFor(ctx: TenantContext, api: TelegramApi, version: Which) {
     onSendError: (e) => {
       // Клиент остановил бота — это не поломка.
       if (e instanceof TelegramSendError && e.result.error_code === 403) return;
+      if (e instanceof MetaSendError) return undelivered(ctx, store, telegram, OWNER[lang], e);
+      if (e instanceof OnlyTelegram) return;
       return reportError(e, { where: "builder.send", botId: ctx.tenant.id });
     },
   });
   return { engine, store, outbox: plain, log, trial: Boolean(trial) };
 }
+
+/**
+ * Instagram или WhatsApp не приняли ответ. Прошли сутки — продавец узнаёт об этом с текстом,
+ * один раз в день на клиента. Отправку, которая могла дойти, не повторяем.
+ */
+async function undelivered(
+  ctx: TenantContext,
+  store: BotStore,
+  telegram: Outbox,
+  texts: OwnerTexts,
+  e: MetaSendError,
+): Promise<void> {
+  if (e.kind === "unreachable") return;
+  if (e.kind !== "window_closed")
+    return void (await reportError(e, { where: "builder.meta.send", botId: ctx.tenant.id }));
+  const day = new Date().toISOString().slice(0, 10);
+  if ((await store.claim(`window:${e.chat}:${day}`, e.chat)) !== "claimed") return;
+  const name = (await store.getConversation(e.chat))?.vars.user;
+  await telegram.notifyOwner({
+    text: texts.windowClosed(clientName(name, e.chat), e.text.slice(0, 1000)),
+    about: "trouble",
+  });
+}
+
+const clientName = (user: unknown, chat: string) => {
+  const name = typeof user === "object" && user && "name" in user ? user.name : null;
+  return typeof name === "string" && name ? name : chat;
+};
 
 /** Отправка без разговора и переписки: записи в канал. */
 export const plainOutbox = async (ctx: TenantContext, api: TelegramApi, version: number) =>
@@ -338,9 +408,31 @@ async function sellerReply(
   const store = version === "test" ? (await testBot(ctx))?.store : builderStore(ctx);
   if (!(await store?.getConversation(chat))) return (await tell(texts.noClient), true);
   // Сначала разговор переходит к человеку: ответ клиента не должен попасть в прежний вопрос бота.
-  const { engine, log } = await partsFor(ctx, api, version);
+  const { engine, log, outbox } = await partsFor(ctx, api, version);
   const r = await engine.process({ kind: "seller_reply", chatId: chat });
   if (r.status === "conflict") return (await tell(texts.tryAgain), true);
+  if (channelOf(chat) !== "telegram") {
+    if (!msg.text) return (await tell(texts.replyText), true);
+    const result = await sellerSend(
+      ctx,
+      { store: store!, outbox, log },
+      chat,
+      { text: msg.text },
+      {
+        by: msg.from.first_name?.slice(0, 64) ?? "",
+      },
+    );
+    await tell(
+      {
+        sent: texts.replySent,
+        window: texts.replyWindow,
+        unknown: texts.replyUnknown,
+        stopped: texts.replyNotSent,
+        rejected: texts.replyNotSent,
+      }[result],
+    );
+    return true;
+  }
   const sent = await api.call("copyMessage", {
     chat_id: chat,
     from_chat_id: msg.chat.id,
@@ -368,7 +460,41 @@ async function sellerReply(
 }
 
 /** Что вышло с ответом клиенту из админки. */
-export type ReplyResult = "sent" | "no_client" | "busy" | "stopped" | "rejected" | "unknown";
+export type ReplyResult = "no_client" | "busy" | SendOutcome;
+/** window — прошли сутки с последнего сообщения клиента в Instagram или WhatsApp. */
+type SendOutcome = "sent" | "stopped" | "rejected" | "unknown" | "window";
+
+/** Сообщение человека клиенту: уходит в его канал и остаётся в переписке. */
+async function sellerSend(
+  ctx: TenantContext,
+  { outbox, log }: Pick<Awaited<ReturnType<typeof partsFor>>, "outbox" | "log" | "store">,
+  chat: string,
+  msg: { text: string; media?: Media | undefined },
+  { by }: { by: string },
+): Promise<SendOutcome> {
+  const out = { chatId: chat, text: msg.text, ...(msg.media ? { media: msg.media } : {}) };
+  try {
+    await outbox.send(out);
+    log.add(chat, { ...lineOf(out, "seller"), ...(by ? { by } : {}) });
+    return "sent";
+  } catch (e) {
+    if (e instanceof MetaSendError)
+      return e.kind === "window_closed"
+        ? "window"
+        : e.kind === "ambiguous"
+          ? "unknown"
+          : "rejected";
+    if (!(e instanceof TelegramSendError)) throw e;
+    if (e.result.error_code === 403) {
+      await markGone(ctx, chat);
+      return "stopped";
+    }
+    // Могло дойти: второй экземпляр хуже, решает продавец.
+    return rejectedForSure(e.result) ? "rejected" : "unknown";
+  } finally {
+    await log.flush();
+  }
+}
 
 /**
  * Ответ клиенту из админки: как ответ свайпом в Telegram. Дальше клиент говорит с человеком,
@@ -386,23 +512,47 @@ export async function builderReply(
   if (!(await store.getConversation(chat))) return "no_client";
   const r = await engine.process({ kind: "seller_reply", chatId: chat });
   if (r.status === "conflict") return "busy";
-  const out = { chatId: chat, text: msg.text, ...(msg.media ? { media: msg.media } : {}) };
+  return sellerSend(ctx, { store, outbox, log }, chat, msg, { by });
+}
+
+/** События клиента Instagram или WhatsApp: тот же бот, что и в Telegram. */
+export async function builderEvents(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  events: Array<{ event: Inbound; label: string | null }>,
+  transport: ZernioTransport,
+): Promise<void> {
+  const { engine, log } = await partsFor(ctx, api, version, { transport, answering: true });
   try {
-    await outbox.send(out);
-  } catch (e) {
-    if (!(e instanceof TelegramSendError)) throw e;
-    if (e.result.error_code === 403) {
-      await markGone(ctx, chat);
-      return "stopped";
+    for (const { event, label } of events) {
+      const line =
+        clientLine(event, label) ??
+        (label ? ({ from: "client", text: label, kind: "button" } as const) : null);
+      if (line && "chatId" in event) log.add(event.chatId, line);
+      const r = await engine.process(event);
+      if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
     }
-    // Могло дойти: второй экземпляр хуже, решает продавец.
-    return rejectedForSure(e.result) ? "rejected" : "unknown";
   } finally {
     await log.flush();
   }
-  log.add(chat, { ...lineOf(out, "seller"), by });
+}
+
+/** Продавец ответил клиенту в самом Instagram или WhatsApp: бот замолкает. */
+export async function sellerWroteOutside(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  chat: string,
+  text: string,
+): Promise<boolean> {
+  const { engine, store, log } = await partsFor(ctx, api, version);
+  if (!(await store.getConversation(chat))) return false;
+  const r = await engine.process({ kind: "seller_reply", chatId: chat });
+  if (r.status === "conflict") throw new Error("Конструктор: разговор всё время занят");
+  if (text) log.add(chat, { from: "seller", text });
   await log.flush();
-  return "sent";
+  return true;
 }
 
 /** Рассылка на пробу: себе и другим администраторам магазина, кто уже писал боту. */

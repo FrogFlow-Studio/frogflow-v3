@@ -256,6 +256,7 @@ export const ru = {
   "audit.action.refundBotPaymentFn": "вернул деньги клиенту своего бота",
   "audit.action.renewBuilderKeyFn": "выпустил новый ключ связи своего бота",
   "audit.action.postBotMailFn": "опубликовал запись своего бота в канале",
+  "audit.action.setBuilderChannelFn": "включил или выключил своего бота в Instagram или WhatsApp",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -513,6 +514,8 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.refundBotPaymentFn": "өз боты клиентіне ақша қайтарды",
   "audit.action.renewBuilderKeyFn": "өз ботының жаңа байланыс кілтін шығарды",
   "audit.action.postBotMailFn": "өз ботының жазбасын арнада жариялады",
+  "audit.action.setBuilderChannelFn":
+    "өз ботын Instagram немесе WhatsApp арнасында қосты не өшірді",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -771,6 +774,7 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.refundBotPaymentFn": "refunded a custom bot customer",
   "audit.action.renewBuilderKeyFn": "issued a new connection key for a custom bot",
   "audit.action.postBotMailFn": "posted a custom bot message to a channel",
+  "audit.action.setBuilderChannelFn": "turned a custom bot on or off in Instagram or WhatsApp",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1030,4 +1034,5 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.refundBotPaymentFn": "oʻz boti mijoziga pul qaytardi",
   "audit.action.renewBuilderKeyFn": "oʻz boti uchun yangi aloqa kalitini chiqardi",
   "audit.action.postBotMailFn": "oʻz boti yozuvini kanalda eʼlon qildi",
+  "audit.action.setBuilderChannelFn": "oʻz botini Instagram yoki WhatsAppda yoqdi yoki oʻchirdi",
 };

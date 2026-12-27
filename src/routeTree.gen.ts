@@ -158,6 +158,7 @@ import { Route as AdminAuthedWarehouseWriteoffsRouteImport } from './routes/admi
 import { Route as ApiAdminExportKindRouteImport } from './routes/api/admin/export.$kind'
 import { Route as ApiAdminReportsKindRouteImport } from './routes/api/admin/reports.$kind'
 import { Route as ApiBuilderBotIdCalendarRouteImport } from './routes/api/builder.$botId.calendar'
+import { Route as ApiBuilderBotIdQrRouteImport } from './routes/api/builder.$botId.qr'
 import { Route as ApiImgBotIdSplatRouteImport } from './routes/api/img.$botId.$'
 import { Route as ApiPayBotIdOrderIdRouteImport } from './routes/api/pay.$botId.$orderId'
 import { Route as ApiRobokassaBotIdActionRouteImport } from './routes/api/robokassa.$botId.$action'
@@ -934,6 +935,11 @@ const ApiBuilderBotIdCalendarRoute = ApiBuilderBotIdCalendarRouteImport.update({
   path: '/calendar',
   getParentRoute: () => ApiBuilderBotIdRoute,
 } as any)
+const ApiBuilderBotIdQrRoute = ApiBuilderBotIdQrRouteImport.update({
+  id: '/qr',
+  path: '/qr',
+  getParentRoute: () => ApiBuilderBotIdRoute,
+} as any)
 const ApiImgBotIdSplatRoute = ApiImgBotIdSplatRouteImport.update({
   id: '/api/img/$botId/$',
   path: '/api/img/$botId/$',
@@ -1176,6 +1182,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
+  '/api/builder/$botId/qr': typeof ApiBuilderBotIdQrRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1339,6 +1346,7 @@ export interface FileRoutesByTo {
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
+  '/api/builder/$botId/qr': typeof ApiBuilderBotIdQrRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1509,6 +1517,7 @@ export interface FileRoutesById {
   '/api/admin/export/$kind': typeof ApiAdminExportKindRoute
   '/api/admin/reports/$kind': typeof ApiAdminReportsKindRoute
   '/api/builder/$botId/calendar': typeof ApiBuilderBotIdCalendarRoute
+  '/api/builder/$botId/qr': typeof ApiBuilderBotIdQrRoute
   '/api/img/$botId/$': typeof ApiImgBotIdSplatRoute
   '/api/pay/$botId/$orderId': typeof ApiPayBotIdOrderIdRoute
   '/api/robokassa/$botId/$action': typeof ApiRobokassaBotIdActionRoute
@@ -1678,6 +1687,7 @@ export interface FileRouteTypes {
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
     | '/api/builder/$botId/calendar'
+    | '/api/builder/$botId/qr'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -1841,6 +1851,7 @@ export interface FileRouteTypes {
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
     | '/api/builder/$botId/calendar'
+    | '/api/builder/$botId/qr'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -2010,6 +2021,7 @@ export interface FileRouteTypes {
     | '/api/admin/export/$kind'
     | '/api/admin/reports/$kind'
     | '/api/builder/$botId/calendar'
+    | '/api/builder/$botId/qr'
     | '/api/img/$botId/$'
     | '/api/pay/$botId/$orderId'
     | '/api/robokassa/$botId/$action'
@@ -3130,6 +3142,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBuilderBotIdCalendarRouteImport
       parentRoute: typeof ApiBuilderBotIdRoute
     }
+    '/api/builder/$botId/qr': {
+      id: '/api/builder/$botId/qr'
+      path: '/qr'
+      fullPath: '/api/builder/$botId/qr'
+      preLoaderRoute: typeof ApiBuilderBotIdQrRouteImport
+      parentRoute: typeof ApiBuilderBotIdRoute
+    }
     '/api/img/$botId/$': {
       id: '/api/img/$botId/$'
       path: '/api/img/$botId/$'
@@ -3553,10 +3572,12 @@ const SSlugRouteWithChildren = SSlugRoute._addFileChildren(SSlugRouteChildren)
 
 interface ApiBuilderBotIdRouteChildren {
   ApiBuilderBotIdCalendarRoute: typeof ApiBuilderBotIdCalendarRoute
+  ApiBuilderBotIdQrRoute: typeof ApiBuilderBotIdQrRoute
 }
 
 const ApiBuilderBotIdRouteChildren: ApiBuilderBotIdRouteChildren = {
   ApiBuilderBotIdCalendarRoute: ApiBuilderBotIdCalendarRoute,
+  ApiBuilderBotIdQrRoute: ApiBuilderBotIdQrRoute,
 }
 
 const ApiBuilderBotIdRouteWithChildren = ApiBuilderBotIdRoute._addFileChildren(

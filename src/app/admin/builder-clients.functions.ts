@@ -1,3 +1,4 @@
+import { CHAT_ID } from "@/core/builder/chat-id";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod/v4";
@@ -22,7 +23,7 @@ const onlyMine = async (ctx: TenantContext, chat: string) => {
   await assertClientMine(ctx, chat, await staffScope(ctx));
 };
 
-const chat = z.string().regex(/^\d{1,20}$/);
+const chat = z.string().regex(CHAT_ID);
 const mailId = z.string().regex(/^[a-z0-9]{6,20}$/);
 const who = z.string().min(1).max(100);
 

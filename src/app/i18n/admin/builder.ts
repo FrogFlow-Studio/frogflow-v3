@@ -933,7 +933,7 @@ export const ru = {
   "builder.clients.fail.no_client": "Этого клиента у бота уже нет.",
   "builder.clients.fail.busy": "Клиент пишет прямо сейчас. Нажмите «Отправить» ещё раз.",
   "builder.clients.fail.stopped": "Клиент остановил бота, сообщение не дошло.",
-  "builder.clients.fail.rejected": "Telegram не принял сообщение. Проверьте текст и файл.",
+  "builder.clients.fail.rejected": "Канал не принял сообщение. Проверьте текст и файл.",
   "builder.clients.fail.unknown":
     "Связь с Telegram оборвалась. Сообщение могло дойти, проверьте чат, прежде чем отправлять снова.",
   "builder.report.period": "За какое время",
@@ -998,7 +998,8 @@ export const ru = {
   "builder.mail.unsubscribe": "Отписаться от рассылок",
   "builder.mail.to": "Кому",
   "builder.mail.count": "Получат: {n}",
-  "builder.mail.countOut": "Ещё {n} отписались или остановили бота.",
+  "builder.mail.countOut":
+    "Ещё {n} не получат: отписались, остановили бота или пишут не из Telegram.",
   "builder.mail.when": "Когда",
   "builder.mail.now": "Сразу",
   "builder.mail.later": "В назначенное время",
@@ -1334,6 +1335,24 @@ export const ru = {
   "builder.post.no.unknown":
     "Telegram не ответил. Запись могла выйти: проверьте канал, сама она второй раз не уйдёт.",
   "builder.linkHint": "Ссылка вида https://t.me/+AbCd или https://t.me/kanal",
+  "builder.links.meta": "Instagram и WhatsApp",
+  "builder.links.metaHint":
+    "Тот же бот отвечает в сообщениях Instagram и WhatsApp. Клиенты попадают в общий список, ответить им можно отсюда.",
+  "builder.links.metaConfirm":
+    "Включить бота в {name}? Отвечать там будет он, а магазин в этом канале отвечать перестанет.",
+  "builder.links.metaPlan": "Этот канал не входит в ваш тариф.",
+  "builder.links.metaConnect": "Сначала подключите аккаунт в настройках.",
+  "builder.links.metaLive": "Сначала запустите бота.",
+  "builder.links.metaLimits": "Чем эти каналы отличаются от Telegram",
+  "builder.links.metaLimitButtons":
+    "До трёх кнопок видны как кнопки. Если вариантов больше, WhatsApp покажет список до десяти строк, а Instagram пронумерует их, и клиент ответит цифрой.",
+  "builder.links.metaLimitDay":
+    "Писать клиенту можно сутки после его последнего сообщения. Напоминание позже не уйдёт, и вы получите об этом записку в Telegram.",
+  "builder.links.metaLimitMail": "Рассылки уходят только клиентам из Telegram.",
+  "builder.links.metaLimitOnly":
+    "Только в Telegram работают оплата Звёздами, проверка подписки, ссылка в закрытый канал и приложение внутри чата.",
+  "builder.clients.fail.window":
+    "Прошли сутки с последнего сообщения клиента, и канал не даёт писать первым. Ответить можно, когда клиент напишет снова.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2267,7 +2286,7 @@ export const kk: SectionDict<typeof ru> = {
   "builder.clients.fail.no_client": "Ботта бұл клиент енді жоқ.",
   "builder.clients.fail.busy": "Клиент дәл қазір жазып жатыр. «Жіберу» түймесін қайта басыңыз.",
   "builder.clients.fail.stopped": "Клиент ботты тоқтатқан, хабар жетпеді.",
-  "builder.clients.fail.rejected": "Telegram хабарды қабылдамады. Мәтін мен файлды тексеріңіз.",
+  "builder.clients.fail.rejected": "Арна хабарды қабылдамады. Мәтін мен файлды тексеріңіз.",
   "builder.clients.fail.unknown":
     "Telegram-мен байланыс үзілді. Хабар жеткен болуы мүмкін, қайта жібермес бұрын чатты тексеріңіз.",
   "builder.report.period": "Қай уақыт аралығы",
@@ -2331,7 +2350,8 @@ export const kk: SectionDict<typeof ru> = {
   "builder.mail.unsubscribe": "Таратудан бас тарту",
   "builder.mail.to": "Кімге",
   "builder.mail.count": "Алады: {n}",
-  "builder.mail.countOut": "Тағы {n} адам бас тартқан немесе ботты тоқтатқан.",
+  "builder.mail.countOut":
+    "Тағы {n} адам алмайды: бас тартқан, ботты тоқтатқан немесе Telegram-нан тыс жазады.",
   "builder.mail.when": "Қашан",
   "builder.mail.now": "Бірден",
   "builder.mail.later": "Белгіленген уақытта",
@@ -2668,6 +2688,24 @@ export const kk: SectionDict<typeof ru> = {
   "builder.post.no.unknown":
     "Telegram жауап бермеді. Жазба шыққан болуы мүмкін: арнаны тексеріңіз, ол өздігінен екінші рет жіберілмейді.",
   "builder.linkHint": "https://t.me/+AbCd немесе https://t.me/kanal түріндегі сілтеме",
+  "builder.links.meta": "Instagram және WhatsApp",
+  "builder.links.metaHint":
+    "Сол бот Instagram мен WhatsApp хабарламаларында да жауап береді. Клиенттер ортақ тізімге түседі, оларға осы жерден жауап беруге болады.",
+  "builder.links.metaConfirm":
+    "Ботты {name} арнасында қосу керек пе? Онда сол бот жауап береді, ал дүкен бұл арнада жауап беруді тоқтатады.",
+  "builder.links.metaPlan": "Бұл арна тарифіңізге кірмейді.",
+  "builder.links.metaConnect": "Алдымен баптауларда аккаунтты қосыңыз.",
+  "builder.links.metaLive": "Алдымен ботты іске қосыңыз.",
+  "builder.links.metaLimits": "Бұл арналардың Telegram-нан айырмасы",
+  "builder.links.metaLimitButtons":
+    "Үш батырмаға дейін батырма болып көрінеді. Нұсқа көбірек болса, WhatsApp он жолға дейін тізім көрсетеді, ал Instagram оларды нөмірлейді, клиент санмен жауап береді.",
+  "builder.links.metaLimitDay":
+    "Клиентке соңғы хабарынан кейін бір тәулік ішінде жазуға болады. Кейінгі еске салу жіберілмейді, бұл туралы Telegram-ға жазба келеді.",
+  "builder.links.metaLimitMail": "Хабарлама тарату тек Telegram клиенттеріне жіберіледі.",
+  "builder.links.metaLimitOnly":
+    "Жұлдыздармен төлеу, жазылуды тексеру, жабық арнаға сілтеме және чат ішіндегі қосымша тек Telegram-да жұмыс істейді.",
+  "builder.clients.fail.window":
+    "Клиенттің соңғы хабарынан бері бір тәулік өтті, арна бірінші болып жазуға рұқсат бермейді. Клиент қайта жазғанда жауап бере аласыз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3608,7 +3646,8 @@ export const en: SectionDict<typeof ru> = {
   "builder.clients.fail.no_client": "The bot no longer has this customer.",
   "builder.clients.fail.busy": "The customer is writing right now. Press Send again.",
   "builder.clients.fail.stopped": "The customer stopped the bot, so the message was not delivered.",
-  "builder.clients.fail.rejected": "Telegram did not accept the message. Check the text and file.",
+  "builder.clients.fail.rejected":
+    "The channel did not accept the message. Check the text and file.",
   "builder.clients.fail.unknown":
     "The connection to Telegram dropped. The message may have arrived, so check the chat before sending again.",
   "builder.report.period": "Period",
@@ -3673,7 +3712,8 @@ export const en: SectionDict<typeof ru> = {
   "builder.mail.unsubscribe": "Unsubscribe from broadcasts",
   "builder.mail.to": "To",
   "builder.mail.count": "Will get it: {n}",
-  "builder.mail.countOut": "Another {n} unsubscribed or stopped the bot.",
+  "builder.mail.countOut":
+    "Another {n} will not get it: they unsubscribed, stopped the bot or do not write from Telegram.",
   "builder.mail.when": "When",
   "builder.mail.now": "Right away",
   "builder.mail.later": "At a set time",
@@ -4010,6 +4050,24 @@ export const en: SectionDict<typeof ru> = {
   "builder.post.no.unknown":
     "Telegram didn't answer. The post may be out: check the channel, it won't be sent twice.",
   "builder.linkHint": "A link like https://t.me/+AbCd or https://t.me/channel",
+  "builder.links.meta": "Instagram and WhatsApp",
+  "builder.links.metaHint":
+    "The same bot replies in Instagram and WhatsApp messages. Customers go to the shared list, and you can reply to them from here.",
+  "builder.links.metaConfirm":
+    "Turn the bot on in {name}? It will reply there, and the shop will stop replying in this channel.",
+  "builder.links.metaPlan": "This channel is not included in your plan.",
+  "builder.links.metaConnect": "Connect the account in settings first.",
+  "builder.links.metaLive": "Launch the bot first.",
+  "builder.links.metaLimits": "How these channels differ from Telegram",
+  "builder.links.metaLimitButtons":
+    "Up to three buttons show as buttons. With more options, WhatsApp shows a list of up to ten rows, and Instagram numbers them so the customer replies with a number.",
+  "builder.links.metaLimitDay":
+    "You can write to a customer for 24 hours after their last message. A later reminder will not be sent, and you will get a note about it in Telegram.",
+  "builder.links.metaLimitMail": "Broadcasts go only to Telegram customers.",
+  "builder.links.metaLimitOnly":
+    "Paying with Stars, subscription checks, private channel links and the in-chat app work only in Telegram.",
+  "builder.clients.fail.window":
+    "24 hours have passed since the customer's last message, and the channel does not let you write first. You can reply when they write again.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -4961,7 +5019,7 @@ export const uz: SectionDict<typeof ru> = {
   "builder.clients.fail.no_client": "Botda bu mijoz endi yoʻq.",
   "builder.clients.fail.busy": "Mijoz hozir yozmoqda. “Yuborish”ni yana bosing.",
   "builder.clients.fail.stopped": "Mijoz botni toʻxtatgan, xabar yetib bormadi.",
-  "builder.clients.fail.rejected": "Telegram xabarni qabul qilmadi. Matn va faylni tekshiring.",
+  "builder.clients.fail.rejected": "Kanal xabarni qabul qilmadi. Matn va faylni tekshiring.",
   "builder.clients.fail.unknown":
     "Telegram bilan aloqa uzildi. Xabar yetgan boʻlishi mumkin, qayta yuborishdan oldin chatni tekshiring.",
   "builder.report.period": "Qaysi davr",
@@ -5026,7 +5084,8 @@ export const uz: SectionDict<typeof ru> = {
   "builder.mail.unsubscribe": "Tarqatmadan voz kechish",
   "builder.mail.to": "Kimga",
   "builder.mail.count": "Oladi: {n}",
-  "builder.mail.countOut": "Yana {n} kishi voz kechgan yoki botni toʻxtatgan.",
+  "builder.mail.countOut":
+    "Yana {n} kishi olmaydi: voz kechgan, botni toʻxtatgan yoki Telegramdan yozmaydi.",
   "builder.mail.when": "Qachon",
   "builder.mail.now": "Darhol",
   "builder.mail.later": "Belgilangan vaqtda",
@@ -5366,4 +5425,22 @@ export const uz: SectionDict<typeof ru> = {
   "builder.post.no.unknown":
     "Telegram javob bermadi. Yozuv chiqqan boʻlishi mumkin: kanalni tekshiring, u oʻzi ikkinchi marta yuborilmaydi.",
   "builder.linkHint": "https://t.me/+AbCd yoki https://t.me/kanal koʻrinishidagi havola",
+  "builder.links.meta": "Instagram va WhatsApp",
+  "builder.links.metaHint":
+    "Oʻsha bot Instagram va WhatsApp xabarlarida ham javob beradi. Mijozlar umumiy roʻyxatga tushadi, ularga shu yerdan javob berish mumkin.",
+  "builder.links.metaConfirm":
+    "Bot {name} kanalida yoqilsinmi? U yerda shu bot javob beradi, doʻkon esa bu kanalda javob bermay qoʻyadi.",
+  "builder.links.metaPlan": "Bu kanal tarifingizga kirmaydi.",
+  "builder.links.metaConnect": "Avval sozlamalarda akkauntni ulang.",
+  "builder.links.metaLive": "Avval botni ishga tushiring.",
+  "builder.links.metaLimits": "Bu kanallarning Telegramdan farqi",
+  "builder.links.metaLimitButtons":
+    "Uchtagacha tugma tugma boʻlib koʻrinadi. Variant koʻproq boʻlsa, WhatsApp oʻntagacha qatorli roʻyxat koʻrsatadi, Instagram esa ularni raqamlaydi va mijoz raqam bilan javob beradi.",
+  "builder.links.metaLimitDay":
+    "Mijozga oxirgi xabaridan keyin bir kecha-kunduz yozish mumkin. Keyingi eslatma yuborilmaydi, bu haqda sizga Telegramga xabar keladi.",
+  "builder.links.metaLimitMail": "Ommaviy xabarlar faqat Telegram mijozlariga yuboriladi.",
+  "builder.links.metaLimitOnly":
+    "Yulduzlar bilan toʻlov, obunani tekshirish, yopiq kanal havolasi va chat ichidagi ilova faqat Telegramda ishlaydi.",
+  "builder.clients.fail.window":
+    "Mijozning oxirgi xabaridan bir kecha-kunduz oʻtdi, kanal birinchi boʻlib yozishga ruxsat bermaydi. Mijoz yana yozganda javob bera olasiz.",
 };

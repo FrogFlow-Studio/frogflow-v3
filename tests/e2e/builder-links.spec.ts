@@ -65,6 +65,12 @@ test("связи: событие с сайта, заявки, группа, кл
   await expect(page.getByLabel("Прислать событие боту", { exact: true })).toContainText(
     "order_sent",
   );
+  // Instagram: аккаунт подключён, магазин уступает канал; WhatsApp без тарифа не включить.
+  const direct = page.getByRole("checkbox", { name: /^Instagram/ });
+  await direct.click();
+  await expect(direct).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^WhatsApp/ })).toBeDisabled();
+  await fold("Чем эти каналы отличаются от Telegram").click();
   await shot("links-2-launch");
   const event = (auth: string) =>
     page.request.post(`/api/builder/${mine.id}`, {

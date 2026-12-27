@@ -1,4 +1,5 @@
 import type { BotSpec, Button, Condition, Lang, LocalText, Step } from "@/core/builder/spec";
+import { channelOf } from "@/core/builder/chat-id";
 import { buttonRows, flatRows } from "@/core/builder/spec/buttons";
 import { SYSTEM } from "./i18n";
 import { money } from "./money";
@@ -207,6 +208,9 @@ export type HandleResult =
 export class EngineError extends Error {}
 
 /** Фраза движка на любом языке бота: клиент мог сменить язык после того, как кнопка появилась. */
+/** Подписку на канал и приглашения друзей видит только Telegram. */
+const TELEGRAM_ONLY = new Set(["channel.member", "invite.link"]);
+
 const saysLabel = (text: string, label: LocalText) =>
   Object.values(label).some((x) => x === text.trim());
 
@@ -819,6 +823,10 @@ export function createEngine(opts: EngineOptions) {
     }
 
     /** Кнопка под полем ввода у вопросов о номере и месте. */
+    /** Свой номер подтверждает только Telegram: в других каналах клиент его пишет. */
+    const ownPhone = (step: AskStep) =>
+      step.input === "phone" && !!step.own && channelOf(conv.chatId) === "telegram";
+
     function requestOf(id: string, step: AskStep): OutMessage["request"] {
       if (step.input !== "phone" && step.input !== "location") return undefined;
       const more = extras(id, step).map((b) => b.text);
@@ -854,7 +862,7 @@ export function createEngine(opts: EngineOptions) {
     /** Ответ не подошёл: словами владельца, а без них своими. */
     function refuse(id: string, step: AskStep, why: Extract<Checked<unknown>, { ok: false }>) {
       const request = requestOf(id, step);
-      const own = step.input === "phone" && step.own ? phrase(SYSTEM.ownPhoneOnly) : null;
+      const own = ownPhone(step) ? phrase(SYSTEM.ownPhoneOnly) : null;
       fx.messages.push({
         chatId: conv.chatId,
         text: step.error ? t(step.error) : (own ?? issueText(why.issue, conv.lang, why.n)),
@@ -1292,6 +1300,11 @@ export function createEngine(opts: EngineOptions) {
     ): Promise<string | undefined> {
       const block = blocks[step.block];
       if (!block) throw new EngineError(`Неизвестный блок «${step.block}»`);
+      if (TELEGRAM_ONLY.has(step.block) && channelOf(conv.chatId) !== "telegram") {
+        if (opts.botUsername)
+          say(t(SYSTEM.onlyTelegram).replace("{link}", `https://t.me/${opts.botUsername}`));
+        return step.onFail;
+      }
       const outcome = await block.run(
         {
           conv,
@@ -1602,7 +1615,7 @@ export function createEngine(opts: EngineOptions) {
         if (saysLabel(text, SYSTEM.back))
           return canBack(id, waiting) ? askBack(id) : showAsk(id, waiting);
         if (waiting.skip && saysLabel(text, SYSTEM.skip)) return accept(id, waiting, null);
-        const own = waiting.input === "phone" && waiting.own;
+        const own = ownPhone(waiting);
         const said = own ? null : checkText(waiting, text, today);
         if (said?.ok) return accept(id, waiting, said.value);
         const word = wordStep(text);
@@ -2470,7 +2483,7 @@ export function createEngine(opts: EngineOptions) {
   async function ownerAction(data: string, by: string): Promise<string | null> {
     const booking = /^own:cancel:(\w{1,40})$/.exec(data)?.[1];
     if (booking) return cancelBySeller(booking);
-    const back = /^own:bot:(-?\w{1,40})$/.exec(data)?.[1];
+    const back = /^own:bot:(-?[\w.+-]{1,60})$/.exec(data)?.[1];
     if (back) {
       const conv = await store.getConversation(back);
       if (!conv) return owner.noClient;

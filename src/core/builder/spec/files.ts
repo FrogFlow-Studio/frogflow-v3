@@ -13,6 +13,23 @@ export function parseUpload(url: string): { place: UploadPlace; key: string } | 
   return m ? { place: m[1] as UploadPlace, key: m[2]! } : null;
 }
 
+/**
+ * Начало имени у файлов, которые прислал клиент (Instagram, WhatsApp). По нему видно, что файл
+ * клиента, а не владельца: удаляя клиента, стираем только его файлы.
+ */
+export const CLIENT_FILE = "c11e47";
+
+/** Ключи файлов клиента, на которые ссылаются эти данные. */
+export const clientFiles = (data: unknown): string[] => [
+  ...new Set(
+    [
+      ...JSON.stringify(data ?? null).matchAll(
+        /upload:file\/([0-9a-z-]+\/c11e47[0-9a-f]{18}\.[a-z0-9]{1,8})/g,
+      ),
+    ].map((m) => m[1]!),
+  ),
+];
+
 /** Адрес картинки для показа в панели; null — показать нечего. */
 export function previewUrl(url: string): string | null {
   if (!url.startsWith("upload:")) return url;

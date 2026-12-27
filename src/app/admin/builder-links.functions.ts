@@ -22,6 +22,16 @@ export const renewBuilderKeyFn = createServerFn({ method: "POST" }).handler(asyn
   return (await server()).renewBuilderKey(ctx);
 });
 
+/** Включить или выключить своего бота в Instagram или WhatsApp вместо магазина. */
+export const setBuilderChannelFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ channel: z.enum(["instagram", "whatsapp"]), on: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    await (await server()).setBuilderChannel(ctx, data.channel, data.on);
+  });
+
 /** Опубликовать готовую рассылку своего бота записью в канале Telegram. */
 export const postBotMailFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>

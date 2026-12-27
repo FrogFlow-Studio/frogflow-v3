@@ -404,7 +404,15 @@ export async function updateStateSection(
 export async function claimStateSection(
   ctx: TenantContext,
   customer: Customer,
-  key: "consultant" | "direct" | "winback" | "funnel" | "web_fav" | "web_login" | "web_addr",
+  key:
+    | "consultant"
+    | "direct"
+    | "winback"
+    | "funnel"
+    | "web_fav"
+    | "web_login"
+    | "web_addr"
+    | "builder",
   patch: (current: Record<string, unknown>) => Record<string, unknown> | null,
 ): Promise<Customer | null> {
   for (let attempt = 0; attempt < 3; attempt++) {

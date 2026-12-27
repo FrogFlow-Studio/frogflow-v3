@@ -1,3 +1,4 @@
+import { CHAT_ID } from "@/core/builder/chat-id";
 import { z } from "zod/v4";
 import { env } from "@/config/env";
 import { isBlocked } from "@/core/customers/customers";
@@ -9,7 +10,7 @@ import { builderSignal } from "./handle.server";
 /** Событие от сайта, CRM или таблицы владельца: что случилось и с каким клиентом. */
 const Event = z.object({
   event: z.string().regex(/^[a-z0-9_-]{1,40}$/),
-  chat_id: z.union([z.string().regex(/^\d{1,20}$/), z.number().int().positive()]),
+  chat_id: z.union([z.string().regex(CHAT_ID), z.number().int().positive()]),
   /** Номер события у сервиса: повтор с тем же номером бот пропустит. */
   id: z
     .union([z.string(), z.number()])

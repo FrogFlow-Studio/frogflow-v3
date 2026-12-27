@@ -1,3 +1,5 @@
+import { clientFiles } from "@/core/builder/spec/files";
+import { serviceDb } from "@/core/db/client.server";
 import { answersOf } from "@/core/builder/answers";
 import {
   chatFile,
@@ -204,6 +206,14 @@ async function download(
   ctx: TenantContext,
   file: string,
 ): Promise<{ body: ReadableStream<Uint8Array> | null; ext: string } | null> {
+  // Instagram и WhatsApp: файл клиента лежит в закрытом хранилище этого магазина.
+  const own = clientFiles(file)[0];
+  if (own) {
+    if (!own.startsWith(`${ctx.tenant.id}/`)) return null;
+    const { data, error } = await serviceDb().storage.from("product-files").download(own);
+    if (error) return null;
+    return { body: data.stream(), ext: own.split(".").pop()! };
+  }
   if (!ctx.tenant.telegramTokenEnc) return null;
   const api = await telegram(ctx);
   const info = await api.call<{ file_path?: string }>("getFile", { file_id: file });

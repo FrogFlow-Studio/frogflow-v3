@@ -1,3 +1,5 @@
+import { clientFiles } from "@/core/builder/spec/files";
+import { CHAT_ID } from "@/core/builder/chat-id";
 import { changeable } from "@/core/builder/build/columns";
 import { readSheet, type Sheet } from "@/core/builder/build/sheet";
 import { builderDb } from "@/core/builder/db";
@@ -141,8 +143,8 @@ const byColumn = (column: string, desc: boolean) => (a: Stored, b: Stored) => {
 const sortable = (columns: BotColumn[], sort: RowQuery["sort"]) =>
   sort && columns.some((c) => c.key === sort.column && c.type !== "calc") ? sort : undefined;
 
-/** Где лежит файл клетки: адрес или номер в Telegram. */
-const isAddress = (v: string) => /^(https?|upload):/.test(v);
+/** Где лежит файл клетки: адрес. Файл клиента и номер в Telegram отдаёт только сервер. */
+const isAddress = (v: string) => /^(https?|upload):/.test(v) && !clientFiles(v).length;
 
 /** Строка для экрана: только показанные столбцы, служебные поля наружу не идут. */
 function shape(all: BotSpec[], table: string, columns: BotColumn[], bookings: boolean) {
@@ -163,7 +165,7 @@ function shape(all: BotSpec[], table: string, columns: BotColumn[], bookings: bo
         }),
       ),
       /** Чья строка: из неё открывается карточка клиента. */
-      chat: /^\d{1,20}$/.test(s("chat_id") ?? "") ? s("chat_id") : null,
+      chat: CHAT_ID.test(s("chat_id") ?? "") ? s("chat_id") : null,
       /** Клиент сообщил о переводе, и продавец ещё не ответил. */
       waiting:
         table === "invoices" && data.method === "transfer" && data.status === "reported"

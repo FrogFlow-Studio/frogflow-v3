@@ -115,6 +115,9 @@ export function settingsFromJson(json: unknown): TenantSettings {
       commands_v: str(tg.commands_v),
     },
     builder: parseBuilder(obj(s.builder)),
+    builder_channels: strList(s.builder_channels)?.filter(
+      (c) => c === "instagram" || c === "whatsapp",
+    ),
     builder_staff_own: s.builder_staff_own === true,
     builder_views: parseBuilderViews(obj(s.builder_views)),
     builder_test: parseBuilderTest(obj(s.builder_test)),

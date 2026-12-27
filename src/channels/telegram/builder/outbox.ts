@@ -45,7 +45,7 @@ const PAY_WAY = {
   stripe: SYSTEM.payWayAbroad,
   crypto: SYSTEM.payWayCrypto,
 };
-const payWay = (provider: PayLink["provider"], lang: Lang) =>
+export const payWay = (provider: PayLink["provider"], lang: Lang) =>
   provider === "kaspi_pay" ? "(Kaspi)" : PAY_WAY[provider][lang];
 
 /** Telegram не принял или не ответил. Причину и метод видно в Sentry. */

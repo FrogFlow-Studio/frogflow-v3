@@ -26,20 +26,28 @@ export function seedBuilder(db: StubDb, now: string) {
     ...Object.values(F.BUILDER_LINKS),
   ] as Array<(typeof shops)[number]>;
   shops.forEach((s, i) => {
+    const linked = Object.values(F.BUILDER_LINKS).some((x) => x.id === s.id);
     add(db, "bots", [
       {
         id: s.id,
         bot_name: s.name,
         status: "active",
         vertical: "digital",
-        modules: { shop: true },
+        modules: { shop: true, instagram: linked },
         settings: {
           served_by: "v2",
           default_locale: "ru",
           slug: s.slug,
           telegram: { username: `e2e_builder${i}_bot`, webhook_ok: true },
           admin: { username: s.login, password_hash: hash(F.BUILDER_PASSWORD) },
-          billing: { plan: "digital.basic", trial_until: trialUntil },
+          billing: { plan: linked ? "digital.pro" : "digital.basic", trial_until: trialUntil },
+          ...(linked
+            ? {
+                zernio: {
+                  accounts: [{ id: "acc_yoga", platform: "instagram", username: "yoga_dvor" }],
+                },
+              }
+            : {}),
           builder_on: s !== F.BUILDER_OFF,
           ...(s === F.BUILDER_LIVE || withClients.includes(s)
             ? { builder: { live_version: 1 } }

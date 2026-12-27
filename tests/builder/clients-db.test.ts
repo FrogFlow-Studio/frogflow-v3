@@ -423,6 +423,40 @@ describe("клиенты", () => {
     expect((await chatLog(ctx, "6")).lines.length).toBeGreaterThan(0);
   });
 
+  it("клиент из Instagram: вместе с ним стираются его файлы, файлы магазина целы", async () => {
+    const removed: string[][] = [];
+    (service as unknown as { storage: unknown }).storage = {
+      from: (bucket: string) => ({
+        remove: async (keys: string[]) => {
+          expect(bucket).toBe("product-files");
+          removed.push(keys);
+          return { data: [], error: null };
+        },
+      }),
+    };
+    const chat = "ig_1789";
+    const own = `${A}/c11e47${"a".repeat(18)}.jpg`;
+    const row = `${A}/c11e47${"b".repeat(18)}.pdf`;
+    const shop = `${A}/${"d".repeat(24)}.pdf`;
+    const alien = `${B}/c11e47${"e".repeat(18)}.jpg`;
+    await logChat(ctx, chat, [
+      { from: "client", text: "фото", file: `upload:file/${own}` },
+      { from: "bot", text: "прайс", file: `upload:file/${shop}` },
+    ]);
+    await builderDb(service)
+      .from("records")
+      .insert([
+        {
+          bot_id: A,
+          table_key: "requests",
+          data: { id: "f1", chat_id: chat, doc: `upload:file/${row}`, bad: `upload:file/${alien}` },
+        },
+      ]);
+    await eraseClient(ctx, spec, chat);
+    expect(removed.flat().sort()).toEqual([own, row]);
+    expect((await chatLog(ctx, chat)).lines).toEqual([]);
+  });
+
   it("старая переписка удаляется, свежая и заявки остаются", async () => {
     await visit(5, "Аля");
     await logChat(ctx, "5", [{ from: "client", text: "давно" }]);

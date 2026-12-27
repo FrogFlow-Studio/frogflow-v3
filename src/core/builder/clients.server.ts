@@ -9,6 +9,8 @@ import {
   type ClientFilter,
   type Visit,
 } from "./clients";
+import { channelOf, CHAT_ID } from "./chat-id";
+import { clientFiles } from "./spec/files";
 import { builderDb } from "./db";
 import type { Row, Vars } from "./engine";
 import { DROPPED } from "./engine/blocks/rows";
@@ -63,11 +65,16 @@ export function applyFilter<Q>(query: Q, f: ClientFilter, now = Date.now()): Q {
   return q as unknown as Q;
 }
 
-/** Кому вообще можно писать: не отписался и не остановил бота. */
+/**
+ * Кому можно писать первым: не отписался, не остановил бота. Instagram и WhatsApp дают ответить
+ * только в течение 24 часов, поэтому рассылка идёт одним клиентам из Telegram.
+ */
 export function reachable<Q>(query: Q): Q {
   return (query as unknown as Filterable)
     .is(`vars->>${OFF}`, null)
-    .is(`vars->>${GONE}`, null) as unknown as Q;
+    .is(`vars->>${GONE}`, null)
+    .not("chat_id", "like", "ig_%")
+    .not("chat_id", "like", "wa_%") as unknown as Q;
 }
 
 const conversations = (ctx: Ctx) => builderDb(ctx.db).from("conversations");
@@ -132,7 +139,7 @@ export async function getClient(
   ctx: Ctx,
   chat: string,
 ): Promise<{ client: BotClient; vars: Vars; rev: number } | null> {
-  if (!/^\d{1,20}$/.test(chat)) return null;
+  if (!CHAT_ID.test(chat)) return null;
   const { data, error } = await conversations(ctx)
     .select("chat_id, lang, mode, vars, rev")
     .eq("bot_id", ctx.tenant.id)
@@ -320,7 +327,7 @@ const MONEY_KEPT = new Set([
  * магазина не может, поэтому здесь служебный ключ и везде условие на магазин.
  */
 export async function eraseClient(ctx: Ctx, spec: BotSpec | null, chat: string): Promise<void> {
-  if (!/^\d{1,20}$/.test(chat)) return;
+  if (!CHAT_ID.test(chat)) return;
   const db = builderDb(serviceDb());
   const bot = ctx.tenant.id;
   const check = async (what: string, q: PromiseLike<{ error: { message: string } | null }>) => {
@@ -328,6 +335,32 @@ export async function eraseClient(ctx: Ctx, spec: BotSpec | null, chat: string):
     if (error) throw fail(`удаление: ${what}`, error);
   };
   const money = ["invoices", spec?.payments?.table ?? "payments"];
+  // Файлы из Instagram и WhatsApp лежат у нас: собираем их, пока на них есть ссылки.
+  const files = new Set<string>();
+  const collect = (own: "ref" | "data->>chat_id") =>
+    eachPage<{ id: number; data: Row }>(
+      (from, to) => {
+        const rows = db.from("records").select("id, data").eq("bot_id", bot).eq(own, chat);
+        return (own === "ref" ? rows.eq("table_key", CHAT_LOG) : rows).order("id").range(from, to);
+      },
+      "Конструктор, удаление: файлы",
+      async (rows) => {
+        for (const f of clientFiles(rows)) if (f.startsWith(`${bot}/`)) files.add(f);
+      },
+      200,
+    );
+  if (channelOf(chat) !== "telegram") {
+    await collect("ref");
+    await collect("data->>chat_id");
+    const keys = [...files];
+    for (let i = 0; i < keys.length; i += 100)
+      await check(
+        "файлы",
+        serviceDb()
+          .storage.from("product-files")
+          .remove(keys.slice(i, i + 100)),
+      );
+  }
   await check("очередь", db.from("jobs").delete().eq("bot_id", bot).eq("chat_id", chat));
   await eachPage<{ id: number; data: Row }>(
     // Каждая страница снова первая: прошлые строки уже без номера чата.

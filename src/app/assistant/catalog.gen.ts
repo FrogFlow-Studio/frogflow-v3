@@ -297,7 +297,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "GET",
   "doc": "Карточка клиента своего бота: ответы, метки, заявки и переписка.",
   "hint": "Зовёт app/admin/builder-clients.server (builderClient)",
-  "input": "z.object({ chat, locale: z.string().max(5) }); где chat = z.string().regex(/^\\d{1,20}$/)"
+  "input": "z.object({ chat, locale: z.string().max(5) }); где chat = z.string().regex(CHAT_ID)"
  },
  {
   "name": "builderChatLogFn",
@@ -305,7 +305,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "GET",
   "doc": "Служебная: прежние сообщения переписки с клиентом своего бота.",
   "hint": "Зовёт app/admin/builder-clients.server (builderChatLog)",
-  "input": "z.object({ chat, before: z.number().int().positive() }); где chat = z.string().regex(/^\\d{1,20}$/)"
+  "input": "z.object({ chat, before: z.number().int().positive() }); где chat = z.string().regex(CHAT_ID)"
  },
  {
   "name": "replyToBotClientFn",
@@ -313,7 +313,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Ответить клиенту своего бота. Бот после этого молчит, пока клиента ему не вернут.",
   "hint": "Зовёт app/admin/builder-clients.server (replyToClient)",
-  "input": "z .object({ chat, text: z.string().trim().max(4096), media: Media.optional() }) .refine((v) => (v.media ? v.text.length <= 1024 : v.text.length > 0)); где chat = z.string().regex(/^\\d{1,20}$/)"
+  "input": "z .object({ chat, text: z.string().trim().max(4096), media: Media.optional() }) .refine((v) => (v.media ? v.text.length <= 1024 : v.text.length > 0)); где chat = z.string().regex(CHAT_ID)"
  },
  {
   "name": "returnBotClientFn",
@@ -321,7 +321,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Вернуть клиента своего бота боту: дальше ему отвечает бот.",
   "hint": "Зовёт app/admin/builder-clients.server (returnClient)",
-  "input": "z.object({ chat }); где chat = z.string().regex(/^\\d{1,20}$/)"
+  "input": "z.object({ chat }); где chat = z.string().regex(CHAT_ID)"
  },
  {
   "name": "changeBotClientFn",
@@ -329,7 +329,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "",
   "hint": "Зовёт app/admin/builder-clients.server (changeClient)",
-  "input": "z .object({ chat, change: z.discriminatedUnion(\"kind\", [ z.object({ kind: z.literal(\"assign\"), to: who.nullable() }), z.object({ kind: z.literal(\"tag\"), tag: Id, on: z.boolean() }), z.object({ kind: z.literal(\"mail\"), on: z.boolean() }), ]), }); где chat = z.string().regex(/^\\d{1,20}$/); who = z.string().min(1).max(100)"
+  "input": "z .object({ chat, change: z.discriminatedUnion(\"kind\", [ z.object({ kind: z.literal(\"assign\"), to: who.nullable() }), z.object({ kind: z.literal(\"tag\"), tag: Id, on: z.boolean() }), z.object({ kind: z.literal(\"mail\"), on: z.boolean() }), ]), }); где chat = z.string().regex(CHAT_ID); who = z.string().min(1).max(100)"
  },
  {
   "name": "eraseBotClientFn",
@@ -337,7 +337,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Стереть клиента своего бота по его просьбе: ответы, заявки, переписку. Вернуть нельзя.",
   "hint": "Зовёт app/admin/builder-clients.server (eraseBotClient)",
-  "input": "z.object({ chat }); где chat = z.string().regex(/^\\d{1,20}$/)"
+  "input": "z.object({ chat }); где chat = z.string().regex(CHAT_ID)"
  },
  {
   "name": "builderMailsFn",
@@ -442,6 +442,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "doc": "Служебная: новый ключ связи своего бота. Прежний перестаёт действовать сразу.",
   "hint": "Зовёт app/admin/builder-links.server (renewBuilderKey)",
   "input": ""
+ },
+ {
+  "name": "setBuilderChannelFn",
+  "file": "admin/builder-links.functions",
+  "method": "POST",
+  "doc": "Включить или выключить своего бота в Instagram или WhatsApp вместо магазина.",
+  "hint": "Зовёт app/admin/builder-links.server (setBuilderChannel)",
+  "input": "z.object({ channel: z.enum([\"instagram\", \"whatsapp\"]), on: z.boolean() })"
  },
  {
   "name": "postBotMailFn",

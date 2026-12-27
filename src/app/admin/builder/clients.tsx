@@ -1,3 +1,4 @@
+import { channelOf } from "@/core/builder/chat-id";
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import {
   builderChatLogFn,
@@ -611,7 +612,7 @@ function Reply({
             {s.t("builder.mail.dropFile")}
           </button>
         </div>
-      ) : (
+      ) : channelOf(chat) !== "telegram" ? null : (
         <details>
           <summary className="cursor-pointer text-xs text-muted">
             {s.t("builder.mail.addFile")}

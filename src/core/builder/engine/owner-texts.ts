@@ -57,11 +57,20 @@ export interface OwnerTexts {
   replySent: string;
   replyNotSent: string;
   replyUnknown: string;
+  replyText: string;
+  replyWindow: string;
+  windowClosed(who: string, text: string): string;
   noClient: string;
 }
 
 export const OWNER: Record<Lang, OwnerTexts> = {
   ru: {
+    replyText:
+      "В Instagram и WhatsApp отсюда уходит только текст. Файл отправьте из панели, в карточке клиента.",
+    replyWindow:
+      "Не отправлено: прошло больше 24 часов с последнего сообщения клиента, Instagram и WhatsApp больше не дают написать первым.",
+    windowClosed: (who, text) =>
+      `Сообщение для ${who} не ушло: клиент молчит больше 24 часов, Instagram и WhatsApp не дают написать первым. Свяжитесь сами. Текст:\n${text}`,
     paidLate: (sum, who, p, id) =>
       `Пришла оплата ${sum} от ${who} (${p}, ${id}), но заказ уже отменён. Выдайте заказ сами или верните деньги.`,
     paidByCode: (who, title, code) =>
@@ -131,6 +140,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} оплатил, но места ${seats} уже занял другой: бронь истекла до оплаты. Свяжитесь с клиентом.`,
   },
   kk: {
+    replyText:
+      "Instagram мен WhatsApp-қа бұл жерден тек мәтін кетеді. Файлды панельден, клиент карточкасынан жіберіңіз.",
+    replyWindow:
+      "Жіберілмеді: клиенттің соңғы хабарламасынан бері 24 сағаттан көп өтті, Instagram мен WhatsApp бірінші болып жазуға рұқсат бермейді.",
+    windowClosed: (who, text) =>
+      `${who} үшін хабарлама кетпеді: клиент 24 сағаттан бері үнсіз, Instagram мен WhatsApp бірінші болып жазуға рұқсат бермейді. Өзіңіз хабарласыңыз. Мәтіні:\n${text}`,
     paidLate: (sum, who, p, id) =>
       `${who} клиентінен ${sum} төлем түсті (${p}, ${id}), бірақ тапсырыс жойылған. Тапсырысты өзіңіз беріңіз немесе ақшаны қайтарыңыз.`,
     paidByCode: (who, title, code) =>
@@ -202,6 +217,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} төледі, бірақ ${seats} орындарын басқа біреу алып қойды: бронь төлемге дейін бітті. Клиентпен байланысыңыз.`,
   },
   uz: {
+    replyText:
+      "Instagram va WhatsAppga bu yerdan faqat matn ketadi. Faylni paneldan, mijoz kartasidan yuboring.",
+    replyWindow:
+      "Yuborilmadi: mijozning oxirgi xabaridan 24 soatdan ko'p vaqt o'tdi, Instagram va WhatsApp birinchi bo'lib yozishga ruxsat bermaydi.",
+    windowClosed: (who, text) =>
+      `${who} uchun xabar ketmadi: mijoz 24 soatdan beri jim, Instagram va WhatsApp birinchi bo'lib yozishga ruxsat bermaydi. O'zingiz bog'laning. Matni:\n${text}`,
     paidLate: (sum, who, p, id) =>
       `${who} dan ${sum} to'lov keldi (${p}, ${id}), lekin buyurtma bekor qilingan. Buyurtmani o'zingiz bering yoki pulni qaytaring.`,
     paidByCode: (who, title, code) =>
@@ -272,6 +293,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Mijoz ${who} to'ladi, lekin ${seats} joylarni boshqa kishi band qildi: bron to'lovdan oldin tugadi. Mijoz bilan bog'laning.`,
   },
   en: {
+    replyText:
+      "Only text goes to Instagram and WhatsApp from here. Send the file from the panel, in the customer's card.",
+    replyWindow:
+      "Not sent: more than 24 hours have passed since the customer's last message, and Instagram and WhatsApp no longer let you write first.",
+    windowClosed: (who, text) =>
+      `The message for ${who} was not sent: the customer has been silent for over 24 hours, and Instagram and WhatsApp do not let you write first. Please contact them yourself. Text:\n${text}`,
     paidLate: (sum, who, p, id) =>
       `A payment of ${sum} came from ${who} (${p}, ${id}), but the order was already cancelled. Hand over the order yourself or refund the money.`,
     paidByCode: (who, title, code) =>
@@ -346,6 +373,12 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Customer ${who} paid, but seats ${seats} were taken by someone else: the hold expired before payment. Please contact the customer.`,
   },
   ky: {
+    replyText:
+      "Instagram менен WhatsApp'ка бул жерден текст гана кетет. Файлды панелден, кардардын карточкасынан жөнөтүңүз.",
+    replyWindow:
+      "Жөнөтүлгөн жок: кардардын акыркы билдирүүсүнөн бери 24 сааттан көп өттү, Instagram менен WhatsApp биринчи болуп жазууга уруксат бербейт.",
+    windowClosed: (who, text) =>
+      `${who} үчүн билдирүү кеткен жок: кардар 24 сааттан бери унчукпайт, Instagram менен WhatsApp биринчи болуп жазууга уруксат бербейт. Өзүңүз байланышыңыз. Тексти:\n${text}`,
     paidLate: (sum, who, p, id) =>
       `${who} кардарынан ${sum} төлөм келди (${p}, ${id}), бирок буйрутма жокко чыгарылган. Буйрутманы өзүңүз бериңиз же акчаны кайтарыңыз.`,
     paidByCode: (who, title, code) =>
