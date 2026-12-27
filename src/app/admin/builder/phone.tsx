@@ -22,7 +22,18 @@ import type { Screen } from "./shared";
  * Проба бота в телефоне: тот же движок, что отвечает клиентам, но в памяти страницы. Идёт по
  * схеме, которую владелец видит сейчас, даже несохранённой. В базу ничего не пишет.
  */
-export function Phone({ s, spec, step }: { s: Screen; spec: BotSpec; step?: string | null }) {
+export function Phone({
+  s,
+  spec,
+  step,
+  onTried,
+}: {
+  s: Screen;
+  spec: BotSpec;
+  step?: string | null;
+  /** Владелец начал разговор в пробе. */
+  onTried?: () => void;
+}) {
   const langs = spec.bot.languages;
   const [lang, setLang] = useState<Lang>(
     langs.includes(s.locale as Lang) ? (s.locale as Lang) : spec.bot.defaultLanguage,
@@ -68,6 +79,7 @@ export function Phone({ s, spec, step }: { s: Screen; spec: BotSpec; step?: stri
 
   const act = async (fn: () => Promise<PhoneLine[]>) => {
     setFailed(null);
+    onTried?.();
     try {
       setLines([...(await fn())]);
       setPay(await session.invoiceOpen());

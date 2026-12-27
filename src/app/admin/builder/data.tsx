@@ -11,13 +11,14 @@ import {
   tableUsers,
   type ColumnType,
 } from "@/core/builder/build/settings";
+import { LIMITS } from "@/core/builder/build/limits";
 import { withCalc } from "@/core/builder/spec/cells";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import { Card, Empty } from "@/app/ui";
 import { LangTabs } from "./fields";
 import { CellInput } from "./cell-input";
 import { CalcEditor, OptionsEditor, TypeSelect } from "./column-edit";
-import { columnTitle, pickText, stepTitle, tableTitle } from "./labels";
+import { columnTitle, limitText, pickText, stepTitle, tableTitle } from "./labels";
 import { BotTables } from "./rows";
 import { SheetImport } from "./sheet-import";
 import type { Screen } from "./shared";
@@ -302,7 +303,11 @@ function NewTable({
               const made = addTable(spec, name, cols);
               onChange(
                 made?.spec ?? null,
-                cols.some((c) => c.type === "calc") ? s.t("builder.calcNeedsNumbers") : undefined,
+                Object.keys(spec.tables).length >= LIMITS.tables
+                  ? limitText(s.t, "tables")
+                  : cols.some((c) => c.type === "calc")
+                    ? s.t("builder.calcNeedsNumbers")
+                    : undefined,
               );
               if (made) close();
             }}

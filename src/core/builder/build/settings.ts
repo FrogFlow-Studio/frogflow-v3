@@ -13,6 +13,7 @@ import { setMedia, setPlaceName, type CardItem } from "./media";
 import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./edit";
 import { everyLang } from "./screen";
 import { changeable, findable, newField } from "./columns";
+import { LIMITS } from "./limits";
 import { starter } from "./starter";
 import { answerKey } from "../engine/blocks/web";
 import { safeWebhookUrl } from "@/core/crm/safe-url";
@@ -1405,7 +1406,8 @@ export function addTable(
   columns: Array<{ label: string; type: ColumnType; ref?: string }>,
 ): { spec: BotSpec; key: string } | null {
   const cols = columns.filter((c) => c.label.trim());
-  if (!label.trim() || !cols.length || Object.keys(spec.tables).length >= 30) return null;
+  if (!label.trim() || !cols.length || Object.keys(spec.tables).length >= LIMITS.tables)
+    return null;
   const key = freeId(spec.tables, "table");
   const fields: Table["fields"] = {};
   // Расчёт опирается на столбцы, которые уже есть, поэтому он встаёт последним.

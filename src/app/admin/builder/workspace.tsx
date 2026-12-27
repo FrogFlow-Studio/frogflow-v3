@@ -1,7 +1,9 @@
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
 import { editBuilderFn, undoBuilderFn } from "@/app/admin/builder.functions";
 import { blankLangs, blanks } from "@/core/builder/build/edit";
+import { isBlankBot, type FirstStep } from "@/core/builder/build/first-steps";
 import { hardIssues, issuesByStep } from "@/core/builder/build/issues";
+import { overLimit } from "@/core/builder/build/limits";
 import type { BotSpec, Lang } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, useAction } from "@/app/ui";
@@ -11,7 +13,9 @@ import { MenuEditor } from "./buttons";
 import { ClientsTab } from "./clients";
 import { DataTab } from "./data";
 import { BotTables } from "./rows";
+import { FirstSteps, useFirstSteps } from "./first-steps";
 import { LaunchTab } from "./launch";
+import { limitText } from "./labels";
 import { LogicPanel } from "./logic";
 import { TriggerFolds } from "./triggers";
 import { Phone } from "./phone";
@@ -149,11 +153,6 @@ export function RunningBot({
   );
 }
 
-/** Бот, в котором кроме приветствия и связи с человеком ничего нет. */
-const isBlank = (spec: BotSpec) =>
-  Object.values(spec.steps).every((x) => x.type === "message" || x.type === "handoff") &&
-  Object.keys(spec.steps).length <= 2;
-
 /**
  * Собранный бот: схема, данные, запуск. Правки руками сохраняются сами (use-draft.ts); проба в
  * телефоне идёт по схеме на экране, даже если она ещё не сохранена.
@@ -177,7 +176,7 @@ export function Workspace({
   const base = d.stored;
   const [selected, setSelected] = useState<string | null>(base.start);
   // Пустой лист: первым делом список шагов, из которых собирают бота.
-  const [adding, setAdding] = useState(() => isBlank(base));
+  const [adding, setAdding] = useState(() => isBlankBot(base));
   const [place, setPlace] = useState<Place | null>(null);
   /** Чью карточку открыть во вкладке «Клиенты»: пришли из строки таблицы. */
   const [client, setClient] = useState<string>();
@@ -196,8 +195,9 @@ export function Workspace({
   const here = { from: draft.id, shop: view.shop };
   const shownLang = local.bot.languages.includes(lang) ? lang : local.bot.defaultLanguage;
   const change = (next: BotSpec | null, problem?: string) => {
-    setCant(next ? null : (problem ?? s.t("builder.cant")));
-    if (next) d.change(next);
+    const over = next && overLimit(local, next);
+    setCant(over ? limitText(s.t, over) : next ? null : (problem ?? s.t("builder.cant")));
+    if (next && !over) d.change(next);
   };
 
   const edit = useAction(async () => {
@@ -236,6 +236,23 @@ export function Workspace({
   };
 
   const gaps = blanks(local);
+  const first = useFirstSteps(view.shop);
+  const phone = useRef<HTMLDivElement>(null);
+  const fixStep = (id: string) => {
+    select(id);
+    // Пусто может быть только на втором языке: сразу открываем его, а не заполненный.
+    const step = local.steps[id];
+    const empty = step ? [...blankLangs(step)] : [];
+    if (empty.length && !empty.includes(shownLang)) setLang(empty[0]!);
+    setTab("scheme");
+  };
+  const goFirst = (step: FirstStep) => {
+    if (step === "launch") return setTab("launch");
+    if (step === "fill") return gaps.steps[0] ? fixStep(gaps.steps[0]) : setTab("data");
+    setTab("scheme");
+    if (step === "add") return add(null);
+    requestAnimationFrame(() => phone.current?.scrollIntoView({ block: "center" }));
+  };
   const live = view.liveVersion;
   return (
     <div className="space-y-4">
@@ -267,6 +284,16 @@ export function Workspace({
         }}
       />
 
+      {live === null && first.memo && !first.memo.hidden && EDITS.includes(tab) && (
+        <FirstSteps
+          s={s}
+          spec={local}
+          tried={!!first.memo.tried}
+          telegram={view.telegram !== null}
+          onGo={goFirst}
+          onHide={() => first.put({ hidden: true })}
+        />
+      )}
       {EDITS.includes(tab) && (
         <SaveBar
           s={s}
@@ -332,9 +359,19 @@ export function Workspace({
                 />
               )}
             </div>
-            <div className="w-full max-w-md lg:col-start-2 xl:sticky xl:top-16 xl:col-start-3 xl:self-start">
+            <div
+              ref={phone}
+              className="w-full max-w-md lg:col-start-2 xl:sticky xl:top-16 xl:col-start-3 xl:self-start"
+            >
               <div className="mb-1 text-sm font-semibold">{s.t("builder.phone")}</div>
-              <Phone s={s} spec={local} step={chosen} />
+              <Phone
+                s={s}
+                spec={local}
+                step={chosen}
+                onTried={() => {
+                  if (!first.memo?.tried) first.put({ tried: true });
+                }}
+              />
             </div>
           </div>
           <SchemeMap s={s} spec={local} selected={chosen} onSelect={select} onChange={change} />
@@ -432,14 +469,7 @@ export function Workspace({
           draft={draft}
           spec={base}
           dirty={dirty}
-          onFixStep={(id) => {
-            select(id);
-            // Пусто может быть только на втором языке: сразу открываем его, а не заполненный.
-            const step = local.steps[id];
-            const empty = step ? [...blankLangs(step)] : [];
-            if (empty.length && !empty.includes(shownLang)) setLang(empty[0]!);
-            setTab("scheme");
-          }}
+          onFixStep={fixStep}
           onFixTable={() => setTab("data")}
         />
       )}

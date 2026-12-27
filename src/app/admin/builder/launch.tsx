@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   builderVersionSpecFn,
   builderVersionsFn,
@@ -10,12 +10,46 @@ import {
   rollbackBuilderFn,
 } from "@/app/admin/builder.functions";
 import { compareSpecs, isSame } from "@/core/builder/build/compare";
+import { LIMITS, usage } from "@/core/builder/build/limits";
 import type { BotSpec } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
 import { Badge, Card, Empty, ErrorBox, useAction } from "@/app/ui";
 import { stepTitle, tableTitle } from "./labels";
 import { LinksCard } from "./links";
 import type { BuilderView, DraftView, Screen } from "./shared";
+
+/** Сколько места в боте занято. Клиентов и записей это не касается. */
+function Room({ s, spec }: { s: Screen; spec: BotSpec }) {
+  const used = useMemo(() => usage(spec), [spec]);
+  return (
+    <Card title={s.t("builder.room")}>
+      <ul className="space-y-3 text-sm">
+        {(["steps", "tables", "size"] as const).map((k) => {
+          const part = Math.min(100, Math.ceil((used[k] / LIMITS[k]) * 100));
+          return (
+            <li key={k}>
+              <div className="flex justify-between gap-3">
+                <span id={`room-${k}`}>{s.t(`builder.room.${k}`)}</span>
+                <span className="text-muted">
+                  {k === "size"
+                    ? `${part}%`
+                    : s.t("builder.room.of", { n: used[k], max: LIMITS[k] })}
+                </span>
+              </div>
+              <progress
+                className="mt-1 block h-1.5 w-full accent-accent"
+                aria-labelledby={`room-${k}`}
+                value={part}
+                max={100}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-sm text-muted">{s.t("builder.room.hint")}</p>
+    </Card>
+  );
+}
 
 type Versions = Awaited<ReturnType<typeof builderVersionsFn>>["versions"];
 type Launch = Awaited<ReturnType<typeof publishBuilderFn>>;
@@ -217,6 +251,7 @@ export function LaunchTab({
       <div className="space-y-4">
         <TestLink s={s} view={view} />
         <LinksCard key={view.liveVersion ?? 0} s={s} canLaunch={view.canLaunch} />
+        <Room s={s} spec={spec} />
         <Card title={s.t("builder.versions")}>
           <p className="mb-3 text-sm text-muted">{s.t("builder.versionsHint")}</p>
           <ErrorBox error={loadVersions.error ?? compare.error} />

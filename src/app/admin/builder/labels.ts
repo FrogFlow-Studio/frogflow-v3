@@ -1,6 +1,7 @@
 import { parseMarkup } from "@/core/builder/spec/markup";
 import type { AdminKey } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
+import { LIMITS, type LimitKey } from "@/core/builder/build/limits";
 import { NEW_BUTTON } from "@/core/builder/build/palette";
 import { varsBefore, type VarInfo } from "@/core/builder/build/vars";
 import type { BotSpec, Field, Lang, LocalText, Step } from "@/core/builder/spec";
@@ -226,6 +227,7 @@ export function stepTitle(t: T, spec: BotSpec, id: string, locale: Locale): stri
 }
 
 const ISSUES = [
+  "too_big",
   "unknown_step",
   "unknown_table",
   "unknown_field",
@@ -262,6 +264,10 @@ const ISSUES = [
   "ai_empty",
   "ai_human",
 ] as const;
+
+/** Во что упёрлась правка и что с этим делать. */
+export const limitText = (t: T, key: LimitKey): string =>
+  t(`builder.limit.${key}` as AdminKey, { n: LIMITS[key] });
 
 export function issueText(t: T, code: string): string {
   return (ISSUES as readonly string[]).includes(code)

@@ -12,6 +12,7 @@ import {
 
 export type IssueCode =
   | "schema"
+  | "too_big"
   | "unknown_step"
   | "unknown_table"
   | "unknown_field"

@@ -1406,6 +1406,45 @@ export const ru = {
   "builder.draw.close": "Закрыть",
   "builder.tpl.party": "Вечеринки",
   "builder.tpl.partyText": "Афиша с фото, билет с QR, место, розыгрыш для подписчиков канала.",
+  "builder.first.title": "Первый бот: пять шагов",
+  "builder.first.hide": "Скрыть подсказку",
+  "builder.first.done": "(готово)",
+  "builder.first.help": "Как собрать бота",
+  "builder.first.add": "Добавьте первый шаг",
+  "builder.first.addHint":
+    "Выберите, что бот сделает первым: покажет список, задаст вопрос, запишет на время. Кнопка в приветствии появится сама.",
+  "builder.first.addGo": "Добавить шаг",
+  "builder.first.fill": "Впишите своё",
+  "builder.first.fillHint":
+    "Места в скобках ‹так› ждут ваших слов: адреса, реквизитов, цен. Пока они пустые, бот не запустится.",
+  "builder.first.fillGo": "Показать, что заполнить",
+  "builder.first.try": "Пройдите путь клиента",
+  "builder.first.tryHint":
+    "Напишите боту в пробном телефоне, как клиент. Это не настоящий чат: никому ничего не уйдёт.",
+  "builder.first.tryGo": "Открыть пробный телефон",
+  "builder.first.telegram": "Подключите Telegram",
+  "builder.first.telegramHint":
+    "Создайте бота в @BotFather, скопируйте токен и вставьте его в настройках.",
+  "builder.first.telegramGo": "Открыть настройки",
+  "builder.first.launch": "Запустите бота",
+  "builder.first.launchHint":
+    "После запуска боту смогут писать настоящие клиенты. Менять его можно и потом: клиенты увидят правки после следующего запуска.",
+  "builder.first.launchGo": "Перейти к запуску",
+  "builder.limit.steps":
+    "В одном боте не больше {n} шагов. Уберите лишние шаги или объедините похожие сообщения.",
+  "builder.limit.tables":
+    "В одном боте не больше {n} таблиц. Уберите ненужную или добавьте столбец в уже созданную.",
+  "builder.limit.rows":
+    "В таблице, которую ведёте вы, не больше {n} строк. На заявки и заказы клиентов предела нет.",
+  "builder.limit.size":
+    "В боте кончилось место под тексты и таблицы. Сократите длинные тексты или уберите ненужные строки.",
+  "builder.issue.too_big": "бот больше предела: уберите лишние шаги, таблицы или строки",
+  "builder.room": "Сколько места занято",
+  "builder.room.steps": "Шаги",
+  "builder.room.tables": "Таблицы",
+  "builder.room.size": "Тексты и ваши таблицы",
+  "builder.room.of": "{n} из {max}",
+  "builder.room.hint": "Клиентов, заявок и заказов может быть сколько угодно: они сюда не входят.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2812,6 +2851,45 @@ export const kk: SectionDict<typeof ru> = {
   "builder.draw.close": "Жабу",
   "builder.tpl.party": "Кештер",
   "builder.tpl.partyText": "Фотосы бар афиша, QR билет, орны, арна жазылушыларына ұтыс ойыны.",
+  "builder.first.title": "Алғашқы бот: бес қадам",
+  "builder.first.hide": "Кеңесті жасыру",
+  "builder.first.done": "(дайын)",
+  "builder.first.help": "Ботты қалай құрастыру керек",
+  "builder.first.add": "Алғашқы қадамды қосыңыз",
+  "builder.first.addHint":
+    "Бот алдымен не істейтінін таңдаңыз: тізім көрсетеді, сұрақ қояды, уақытқа жазады. Сәлемдесудегі батырма өзі пайда болады.",
+  "builder.first.addGo": "Қадам қосу",
+  "builder.first.fill": "Өз мәліметіңізді жазыңыз",
+  "builder.first.fillHint":
+    "‹Осындай› жақшадағы орындар сіздің сөзіңізді күтеді: мекенжай, реквизит, баға. Олар бос тұрғанда бот іске қосылмайды.",
+  "builder.first.fillGo": "Нені толтыру керегін көрсету",
+  "builder.first.try": "Клиент жолынан өтіңіз",
+  "builder.first.tryHint":
+    "Сынақ телефонында ботқа клиент сияқты жазыңыз. Бұл нағыз чат емес: ешкімге ештеңе жіберілмейді.",
+  "builder.first.tryGo": "Сынақ телефонын ашу",
+  "builder.first.telegram": "Telegram қосыңыз",
+  "builder.first.telegramHint": "@BotFather-де бот жасап, токенін көшіріп, баптауларға қойыңыз.",
+  "builder.first.telegramGo": "Баптауларды ашу",
+  "builder.first.launch": "Ботты іске қосыңыз",
+  "builder.first.launchHint":
+    "Іске қосылған соң ботқа нағыз клиенттер жаза алады. Оны кейін де өзгертуге болады: клиенттер түзетулерді келесі іске қосудан кейін көреді.",
+  "builder.first.launchGo": "Іске қосуға өту",
+  "builder.limit.steps":
+    "Бір ботта {n} қадамнан аспайды. Артық қадамдарды алып тастаңыз немесе ұқсас хабарларды біріктіріңіз.",
+  "builder.limit.tables":
+    "Бір ботта {n} кестеден аспайды. Керексізін алып тастаңыз немесе бар кестеге баған қосыңыз.",
+  "builder.limit.rows":
+    "Өзіңіз жүргізетін кестеде {n} жолдан аспайды. Клиенттердің өтінімдері мен тапсырыстарына шек жоқ.",
+  "builder.limit.size":
+    "Ботта мәтіндер мен кестелерге орын бітті. Ұзын мәтіндерді қысқартыңыз немесе керексіз жолдарды алып тастаңыз.",
+  "builder.issue.too_big": "бот шектен үлкен: артық қадам, кесте немесе жолдарды алып тастаңыз",
+  "builder.room": "Қанша орын алынған",
+  "builder.room.steps": "Қадамдар",
+  "builder.room.tables": "Кестелер",
+  "builder.room.size": "Мәтіндер және өз кестелеріңіз",
+  "builder.room.of": "{max} ішінен {n}",
+  "builder.room.hint":
+    "Клиенттер, өтінімдер мен тапсырыстар қанша болса да болады: олар мұнда есептелмейді.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -4227,6 +4305,46 @@ export const en: SectionDict<typeof ru> = {
   "builder.draw.close": "Close",
   "builder.tpl.party": "Parties",
   "builder.tpl.partyText": "Events with posters, QR tickets, venue, a prize draw for subscribers.",
+  "builder.first.title": "Your first bot: five steps",
+  "builder.first.hide": "Hide this guide",
+  "builder.first.done": "(done)",
+  "builder.first.help": "How to build a bot",
+  "builder.first.add": "Add the first step",
+  "builder.first.addHint":
+    "Choose what the bot does first: shows a list, asks a question, books a time. The button in the greeting appears by itself.",
+  "builder.first.addGo": "Add a step",
+  "builder.first.fill": "Fill in your details",
+  "builder.first.fillHint":
+    "Places in brackets ‹like this› are waiting for your words: address, payment details, prices. The bot cannot launch while they are empty.",
+  "builder.first.fillGo": "Show what to fill in",
+  "builder.first.try": "Walk the client’s path",
+  "builder.first.tryHint":
+    "Message the bot in the test phone as a client would. It is not a real chat: nothing is sent to anyone.",
+  "builder.first.tryGo": "Open the test phone",
+  "builder.first.telegram": "Connect Telegram",
+  "builder.first.telegramHint":
+    "Create a bot in @BotFather, copy its token and paste it in settings.",
+  "builder.first.telegramGo": "Open settings",
+  "builder.first.launch": "Launch the bot",
+  "builder.first.launchHint":
+    "After launch real clients can message the bot. You can still change it later: clients see your edits after the next launch.",
+  "builder.first.launchGo": "Go to launch",
+  "builder.limit.steps":
+    "One bot holds up to {n} steps. Remove the ones you do not need or merge similar messages.",
+  "builder.limit.tables":
+    "One bot holds up to {n} tables. Remove one you do not need or add a column to an existing table.",
+  "builder.limit.rows":
+    "A table you keep yourself holds up to {n} rows. Client requests and orders have no limit.",
+  "builder.limit.size":
+    "The bot has run out of room for texts and tables. Shorten long texts or remove rows you do not need.",
+  "builder.issue.too_big": "the bot is over the limit: remove extra steps, tables or rows",
+  "builder.room": "Space used",
+  "builder.room.steps": "Steps",
+  "builder.room.tables": "Tables",
+  "builder.room.size": "Texts and your own tables",
+  "builder.room.of": "{n} of {max}",
+  "builder.room.hint":
+    "You can have any number of clients, requests and orders: they do not count here.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -5657,4 +5775,45 @@ export const uz: SectionDict<typeof ru> = {
   "builder.draw.close": "Yopish",
   "builder.tpl.party": "Ziyofatlar",
   "builder.tpl.partyText": "Rasmli afisha, QR chipta, manzil, kanal obunachilari uchun o‘yin.",
+  "builder.first.title": "Birinchi bot: besh qadam",
+  "builder.first.hide": "Maslahatni yashirish",
+  "builder.first.done": "(tayyor)",
+  "builder.first.help": "Botni qanday yig‘ish",
+  "builder.first.add": "Birinchi qadamni qo‘shing",
+  "builder.first.addHint":
+    "Bot avval nima qilishini tanlang: ro‘yxat ko‘rsatadi, savol beradi, vaqtga yozadi. Salomlashuvdagi tugma o‘zi paydo bo‘ladi.",
+  "builder.first.addGo": "Qadam qo‘shish",
+  "builder.first.fill": "O‘z ma’lumotingizni yozing",
+  "builder.first.fillHint":
+    "‹Shunday› qavsdagi joylar sizning so‘zingizni kutadi: manzil, rekvizit, narx. Ular bo‘sh turganda bot ishga tushmaydi.",
+  "builder.first.fillGo": "Nimani to‘ldirishni ko‘rsatish",
+  "builder.first.try": "Mijoz yo‘lidan o‘ting",
+  "builder.first.tryHint":
+    "Sinov telefonida botga mijozdek yozing. Bu haqiqiy chat emas: hech kimga hech narsa ketmaydi.",
+  "builder.first.tryGo": "Sinov telefonini ochish",
+  "builder.first.telegram": "Telegram’ni ulang",
+  "builder.first.telegramHint":
+    "@BotFather’da bot yarating, tokenini nusxalab, sozlamalarga qo‘ying.",
+  "builder.first.telegramGo": "Sozlamalarni ochish",
+  "builder.first.launch": "Botni ishga tushiring",
+  "builder.first.launchHint":
+    "Ishga tushgach, botga haqiqiy mijozlar yoza oladi. Uni keyin ham o‘zgartirish mumkin: mijozlar tuzatishlarni keyingi ishga tushirishdan so‘ng ko‘radi.",
+  "builder.first.launchGo": "Ishga tushirishga o‘tish",
+  "builder.limit.steps":
+    "Bitta botda {n} tadan ortiq qadam bo‘lmaydi. Keraksizlarini olib tashlang yoki o‘xshash xabarlarni birlashtiring.",
+  "builder.limit.tables":
+    "Bitta botda {n} tadan ortiq jadval bo‘lmaydi. Keraksizini olib tashlang yoki mavjudiga ustun qo‘shing.",
+  "builder.limit.rows":
+    "O‘zingiz yuritadigan jadvalda {n} tadan ortiq qator bo‘lmaydi. Mijozlar arizalari va buyurtmalariga chek yo‘q.",
+  "builder.limit.size":
+    "Botda matn va jadvallar uchun joy tugadi. Uzun matnlarni qisqartiring yoki keraksiz qatorlarni olib tashlang.",
+  "builder.issue.too_big":
+    "bot chegaradan katta: ortiqcha qadam, jadval yoki qatorlarni olib tashlang",
+  "builder.room": "Qancha joy band",
+  "builder.room.steps": "Qadamlar",
+  "builder.room.tables": "Jadvallar",
+  "builder.room.size": "Matnlar va o‘z jadvallaringiz",
+  "builder.room.of": "{max} tadan {n}",
+  "builder.room.hint":
+    "Mijozlar, arizalar va buyurtmalar istagancha bo‘lishi mumkin: ular bunga kirmaydi.",
 };

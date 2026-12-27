@@ -1,5 +1,6 @@
 import { dropOrphans } from "./notes";
 import { hardIssues } from "./issues";
+import { overLimit } from "./limits";
 import type { BotSpec, Issue, LocalText } from "../spec";
 import { MAX_UNDO, type Built, type Draft } from "./machine";
 import { applyPatch } from "./patch";
@@ -30,6 +31,8 @@ export async function manualEdit(
   if (issues.length) return { ok: false, issues };
   if (JSON.stringify(next) === JSON.stringify(d.built.spec)) return { ok: true, draft: d };
   const spec = dropOrphans(next as unknown as BotSpec);
+  const over = overLimit(d.built.spec, spec);
+  if (over) return { ok: false, issues: [{ code: "too_big", path: over, message: "Предел бота" }] };
   const scenarios = d.built.auto
     ? await walkScenarios(spec, d.now)
     : await repairAll(d.built, spec, d.now);
