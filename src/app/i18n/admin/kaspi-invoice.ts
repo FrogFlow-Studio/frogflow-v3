@@ -4,7 +4,7 @@ import type { SectionDict } from "../section";
 export const ru = {
   "settings.kaspiInvoice.title": "Счёт на Kaspi выставляю сам",
   "settings.kaspiInvoice.intro":
-    "Для магазинов, которые сами выставляют счёт в Kaspi Pay, например чтобы в фискальном чеке был НТИН. Бот не показывает реквизиты и не просит чек: он спрашивает номер, на который выставить счёт, а вам присылает номер и список товаров с НТИН. Действует для заказов в тенге в боте, Instagram, WhatsApp и на сайте; другие способы оплаты в этом режиме покупателю не предлагаются.",
+    "Для магазинов, которые сами выставляют счёт в Kaspi Pay, например чтобы в фискальном чеке был НТИН. Бот не показывает реквизиты и не просит чек: он спрашивает номер, на который выставить счёт, а вам присылает номер и список товаров с НТИН. Действует для заказов в тенге в боте, Instagram, WhatsApp и на сайте; другие способы оплаты в этом режиме покупателю не предлагаются. Добавлять Казахстан в «Способы оплаты» не нужно: без него бот сам принимает заказы из Казахстана в тенге.",
   "settings.kaspiInvoice.on": "Счёт на Kaspi выставляю сам",
   "settings.kaspiInvoice.bin": "Спрашивать БИН и название ИП или ТОО для счёт-фактуры",
   "settings.kaspiInvoice.binHint":
@@ -31,7 +31,7 @@ export const ru = {
 export const kk: SectionDict<typeof ru> = {
   "settings.kaspiInvoice.title": "Kaspi шотын өзім жіберемін",
   "settings.kaspiInvoice.intro":
-    "Kaspi Pay-де шотты өздері жіберетін дүкендерге арналған, мысалы фискалдық чекте НТИН болуы үшін. Бот деректемелерді көрсетпейді және чек сұрамайды: шотты қай нөмірге жіберу керегін сұрайды, ал сізге нөмір мен НТИН бар тауарлар тізімін жібереді. Ботта, Instagram, WhatsApp және сайтта теңгедегі тапсырыстарға қолданылады; бұл режимде басқа төлем тәсілдері ұсынылмайды.",
+    "Kaspi Pay-де шотты өздері жіберетін дүкендерге арналған, мысалы фискалдық чекте НТИН болуы үшін. Бот деректемелерді көрсетпейді және чек сұрамайды: шотты қай нөмірге жіберу керегін сұрайды, ал сізге нөмір мен НТИН бар тауарлар тізімін жібереді. Ботта, Instagram, WhatsApp және сайтта теңгедегі тапсырыстарға қолданылады; бұл режимде басқа төлем тәсілдері ұсынылмайды. «Төлем тәсілдеріне» Қазақстанды қосу міндетті емес: онсыз бот Қазақстаннан теңгедегі тапсырыстарды өзі қабылдайды.",
   "settings.kaspiInvoice.on": "Kaspi шотын өзім жіберемін",
   "settings.kaspiInvoice.bin": "Шот-фактура үшін ЖК немесе ЖШС БСН мен атауын сұрау",
   "settings.kaspiInvoice.binHint":
@@ -60,7 +60,7 @@ export const kk: SectionDict<typeof ru> = {
 export const en: SectionDict<typeof ru> = {
   "settings.kaspiInvoice.title": "I send the Kaspi invoice myself",
   "settings.kaspiInvoice.intro":
-    "For shops that issue the invoice in Kaspi Pay themselves, for example to have the NTIN on the fiscal receipt. The bot shows no payment details and asks for no receipt: it asks which number to send the invoice to, and sends you the number and the item list with NTINs. Applies to orders in tenge in the bot, Instagram, WhatsApp and on the website; other payment methods are not offered in this mode.",
+    'For shops that issue the invoice in Kaspi Pay themselves, for example to have the NTIN on the fiscal receipt. The bot shows no payment details and asks for no receipt: it asks which number to send the invoice to, and sends you the number and the item list with NTINs. Applies to orders in tenge in the bot, Instagram, WhatsApp and on the website; other payment methods are not offered in this mode. You don\'t need to add Kazakhstan to "Payment methods": without it the bot still takes orders from Kazakhstan in tenge.',
   "settings.kaspiInvoice.on": "I send the Kaspi invoice myself",
   "settings.kaspiInvoice.bin":
     "Ask for the sole proprietor's or company's BIN and name for a tax invoice",
@@ -90,7 +90,7 @@ export const en: SectionDict<typeof ru> = {
 export const uz: SectionDict<typeof ru> = {
   "settings.kaspiInvoice.title": "Kaspi hisobini o'zim yuboraman",
   "settings.kaspiInvoice.intro":
-    "Kaspi Pay'da hisobni o'zlari yuboradigan do'konlar uchun, masalan fiskal chekda NTIN bo'lishi uchun. Bot rekvizitlarni ko'rsatmaydi va chek so'ramaydi: hisobni qaysi raqamga yuborishni so'raydi, sizga esa raqam va NTIN bilan tovarlar ro'yxatini yuboradi. Botda, Instagram, WhatsApp va saytda tengedagi buyurtmalarga amal qiladi; bu rejimda boshqa to'lov usullari taklif qilinmaydi.",
+    "Kaspi Pay'da hisobni o'zlari yuboradigan do'konlar uchun, masalan fiskal chekda NTIN bo'lishi uchun. Bot rekvizitlarni ko'rsatmaydi va chek so'ramaydi: hisobni qaysi raqamga yuborishni so'raydi, sizga esa raqam va NTIN bilan tovarlar ro'yxatini yuboradi. Botda, Instagram, WhatsApp va saytda tengedagi buyurtmalarga amal qiladi; bu rejimda boshqa to'lov usullari taklif qilinmaydi. «To'lov usullari»ga Qozog'istonni qo'shish shart emas: usiz ham bot Qozog'istondan tengedagi buyurtmalarni qabul qiladi.",
   "settings.kaspiInvoice.on": "Kaspi hisobini o'zim yuboraman",
   "settings.kaspiInvoice.bin": "Hisob-faktura uchun YaTT yoki MChJ BSN va nomini so'rash",
   "settings.kaspiInvoice.binHint":

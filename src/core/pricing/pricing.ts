@@ -44,9 +44,16 @@ async function loadMethods(ctx: TenantContext): Promise<Methods> {
     .order("country_code", { ascending: true });
   // Пустой ответ при сбое пять минут держался бы в кэше: цены в чужой валюте.
   if (error) throw serverFailure(`Способы оплаты: ${error.message}`);
+  const rows = [...(data ?? [])];
+  // «Счёт на Kaspi выставляю сам» без своей строки Казахстана: Казахстан в тенге (core/payments/kaspi-invoice).
+  if (!rows.some((r) => r.country_code?.toUpperCase() === "KZ")) {
+    const { kaspiInvoiceMethod } = await import("@/core/payments/kaspi-invoice");
+    const kz = await kaspiInvoiceMethod(ctx);
+    if (kz) rows.unshift(kz);
+  }
   const currencies = new Map<string, string>();
   let defaultCode: string | null = null;
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const code = row.country_code?.toUpperCase();
     if (!code) continue;
     if (!currencies.has(code)) currencies.set(code, row.currency || "KZT");

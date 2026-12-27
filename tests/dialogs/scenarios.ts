@@ -2563,6 +2563,33 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: "kaspi-invoice-no-methods-tg-ru",
+    title:
+      "счёт Kaspi без реквизитов в «Способах оплаты» — оформление идёт, а не «продавец не настроил оплату»",
+    origin:
+      "Яков 27.12 17:10, тест dubai_parfum после PR #440: режим включён, способов оплаты нет — «Продавец ещё не настроил способы оплаты»",
+    channel: "telegram",
+    locale: "ru",
+    products: PRODUCTS,
+    tenantSettings: { served_by: "v2" },
+    arrange: (r) => {
+      kaspiInvoiceOn(r);
+      r.db.tables.payment_methods = [];
+    },
+    steps: [
+      { say: { button: `add:${PRODUCTS[0]!.id}` }, expect: { cart: 1 } },
+      {
+        say: { button: "checkout" },
+        expect: {
+          says: ["На какой номер выставить счёт"],
+          notSays: [(c) => c.paymentNotConfigured],
+          state: { mode: "awaiting_kaspi_phone", country_code: "KZ" },
+          orderCount: 1,
+        },
+      },
+    ],
+  },
+  {
     id: "kaspi-invoice-ig-ru",
     title: "Instagram: номер для счёта Kaspi текстом, частное лицо — кнопкой без БИН",
     origin: "Арабская парфюмерия оптом 27.12: покупатели и из Direct, реквизиты и чек им не нужны",
