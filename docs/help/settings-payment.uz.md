@@ -161,3 +161,15 @@ ApiPay’da kassir ulangan tashkilotingiz bo‘lishi kerak.
 3. «Kaspi orqali to‘lov qabul qilish»ni belgilang va «Saqlash»ni bosing.
 
 «Test rejimi» — ApiPay qumdoni: havolalar haqiqiy emas, test to‘lovlari haqiqiy to‘lov sifatida hisobga olinadi. Xaridorlar bilan ishlashdan oldin uni o‘chiring.
+
+## Kaspi hisobini o'zim yuboraman {#kaspi-invoice}
+
+Kaspi Pay'da hisobni o'zlari yuboradigan do'konlar uchun, masalan fiskal chekda har bir pozitsiyaning NTIN'i bo'lishi uchun. Egasi yoqadi.
+
+Rejim yoqilganda bot, Instagram, WhatsApp va sayt tengedagi buyurtmalar bo'yicha rekvizitlarni ko'rsatmaydi va chek so'ramaydi. Xaridor hisobni qaysi raqamga yuborishni ko'rsatadi (profildagi raqam tugma bilan taklif qilinadi), yoqilgan bo'lsa, hisob-faktura uchun YaTT yoki MChJ BSN/JSHSHIR va nomini yozadi. Sizga Telegram'da xabar keladi: raqam, BSN, summa va soni, narxi va NTIN bilan tovarlar ro'yxati — uni Kaspi Pay hisobiga ko'chirish qulay.
+
+1. Xabardagi raqamga Kaspi Pay'da hisob yuboring.
+2. Xaridor to'laganda xabar ostidagi yoki buyurtma kartasidagi «Kaspi hisobi to'landi» tugmasini bosing: to'lov yoziladi, buyurtma ishga o'tadi, xaridorga xabar boradi.
+3. Hisob to'lanmasa, buyurtmani rad eting: qoldiq omborga qaytadi.
+
+Bunday buyurtmalar o'zi bekor qilinmaydi va rekvizitli eslatma olmaydi. Bu rejimda boshqa to'lov usullari taklif qilinmaydi. NTIN jismoniy tovar kartasida ko'rsatiladi.

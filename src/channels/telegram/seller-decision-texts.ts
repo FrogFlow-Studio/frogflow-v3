@@ -13,6 +13,9 @@ export type SellerDecisionTexts = {
   alreadyClosed: (no: string | number, status: string) => string;
   accepted: (no: string | number) => string;
   alreadyAcceptedOrClosed: (no: string | number, status: string) => string;
+  /** «Счёт Kaspi оплачен» (core/payments/kaspi-invoice): внесено и заказ в работе / нечего вносить. */
+  invoicePaid: (no: string | number, sum: string) => string;
+  invoiceNothingDue: (no: string | number, status: string) => string;
   noDialog: (no: string | number, platform: string) => string;
   alreadyDelivered: (no: string | number) => string;
   languageAsked: (no: string | number, pending: number) => string;
@@ -51,6 +54,10 @@ export const SELLER_DECISION: Record<Locale, SellerDecisionTexts> = {
     rejected: (no) => `❌ Заказ #${no} отклонён.`,
     alreadyClosed: (no, st) => `Заказ #${no} уже закрыт (${st}).`,
     accepted: (no) => `✅ Заказ #${no} принят в работу.`,
+    invoicePaid: (no, sum) =>
+      `✅ Оплата по счёту Kaspi за заказ #${no} внесена: ${sum}. Заказ в работе, покупателю сообщили.`,
+    invoiceNothingDue: (no, st) =>
+      `По заказу #${no} вносить нечего: он уже оплачен или закрыт (${st}).`,
     alreadyAcceptedOrClosed: (no, st) => `Заказ #${no} уже принят или закрыт (${st}).`,
     noDialog: (no, p) => `Заказ #${no} из ${p}: у покупателя нет диалога для выдачи.`,
     alreadyDelivered: (no) => `Заказ #${no} уже выдан.`,
@@ -96,6 +103,10 @@ export const SELLER_DECISION: Record<Locale, SellerDecisionTexts> = {
     rejected: (no) => `❌ №${no} тапсырыс қабылданбады.`,
     alreadyClosed: (no, st) => `№${no} тапсырыс бұрын жабылған (${st}).`,
     accepted: (no) => `✅ №${no} тапсырыс жұмысқа қабылданды.`,
+    invoicePaid: (no, sum) =>
+      `✅ №${no} тапсырыс бойынша Kaspi шотының төлемі енгізілді: ${sum}. Тапсырыс жұмыста, сатып алушыға хабарланды.`,
+    invoiceNothingDue: (no, st) =>
+      `№${no} тапсырыс бойынша енгізетін ештеңе жоқ: ол төленген немесе жабылған (${st}).`,
     alreadyAcceptedOrClosed: (no, st) =>
       `№${no} тапсырыс бұрын қабылданған немесе жабылған (${st}).`,
     noDialog: (no, p) => `${p} арнасынан №${no} тапсырыс: беру үшін сатып алушыда диалог жоқ.`,
@@ -142,6 +153,10 @@ export const SELLER_DECISION: Record<Locale, SellerDecisionTexts> = {
     rejected: (no) => `❌ Order #${no} rejected.`,
     alreadyClosed: (no, st) => `Order #${no} is already closed (${st}).`,
     accepted: (no) => `✅ Order #${no} accepted.`,
+    invoicePaid: (no, sum) =>
+      `✅ Kaspi invoice payment for order #${no} recorded: ${sum}. The order is in progress and the buyer has been told.`,
+    invoiceNothingDue: (no, st) =>
+      `Nothing to record for order #${no}: it is already paid or closed (${st}).`,
     alreadyAcceptedOrClosed: (no, st) => `Order #${no} is already accepted or closed (${st}).`,
     noDialog: (no, p) => `Order #${no} from ${p}: the buyer has no chat to deliver to.`,
     alreadyDelivered: (no) => `Order #${no} has already been delivered.`,
@@ -187,6 +202,10 @@ export const SELLER_DECISION: Record<Locale, SellerDecisionTexts> = {
     rejected: (no) => `❌ #${no} buyurtma rad etildi.`,
     alreadyClosed: (no, st) => `#${no} buyurtma allaqachon yopilgan (${st}).`,
     accepted: (no) => `✅ #${no} buyurtma ishga qabul qilindi.`,
+    invoicePaid: (no, sum) =>
+      `✅ #${no} buyurtma bo'yicha Kaspi hisobi to'lovi kiritildi: ${sum}. Buyurtma ishda, xaridorga xabar berildi.`,
+    invoiceNothingDue: (no, st) =>
+      `#${no} buyurtma bo'yicha kiritadigan narsa yo'q: u to'langan yoki yopilgan (${st}).`,
     alreadyAcceptedOrClosed: (no, st) =>
       `#${no} buyurtma allaqachon qabul qilingan yoki yopilgan (${st}).`,
     noDialog: (no, p) => `${p} dan #${no} buyurtma: xaridorda yetkazish uchun dialog yoʻq.`,

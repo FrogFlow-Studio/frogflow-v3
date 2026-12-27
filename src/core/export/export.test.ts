@@ -109,7 +109,7 @@ describe("полная выгрузка магазина одним архиво
     // Заголовок плюс строки.
     expect(rows("orders.csv")).toHaveLength(1201);
     expect(rows("order_items.csv")).toHaveLength(1201);
-    expect(rows("order_items.csv")[1]).toBe("1200;Прописи;2;500;1000;;ru");
+    expect(rows("order_items.csv")[1]).toBe("1200;Прописи;2;500;1000;;ru;");
   });
 
   it("чужой магазин в архив не попадает", async () => {

@@ -153,9 +153,14 @@ export const productFn = createServerFn({ method: "GET" })
     const countries = methods
       .filter((x) => x.is_active)
       .map((x) => ({ code: x.country_code, name: x.country_name, currency: x.currency }));
+    const ntin = data.id
+      ? await (await import("@/core/catalog/ntin")).loadNtin(ctx, data.id)
+      : null;
     return {
       preorderPast,
       product,
+      /** НТИН физического товара (core/catalog/ntin). */
+      ntin,
       /** Подсказки для поля «Тема»: темы, уже заведённые в магазине. */
       topics: await listShopTopics(ctx),
       waiting,
@@ -252,6 +257,11 @@ const productInput = z.object({
     .default(null),
   /** Курс (модуль «Курсы»): уроки вместо файлов — файл не обязателен (core/courses/marker). */
   isCourse: z.boolean().default(false),
+  /**
+   * НТИН физического товара (core/catalog/ntin): пусто — стереть; не передан —
+   * не трогать (форма, открытая до обновления).
+   */
+  ntin: z.string().max(40).nullable().optional(),
 });
 
 /** Пример цифрового товара: до 5 картинок (core/catalog/preview). */
@@ -314,8 +324,14 @@ export const saveProductFn = createServerFn({ method: "POST" })
       preorderOn,
       preorderFrom,
       topics,
+      ntin: ntinRaw,
       ...rest
     } = data.product;
+    // НТИН проверяем до записи товара: неверный код не должен оставить полсохранённую карточку.
+    const { normalizeNtin } = await import("@/core/catalog/ntin-pure");
+    const ntin = ntinRaw?.trim() ? normalizeNtin(ntinRaw) : null;
+    if (ntinRaw?.trim() && !ntin)
+      throw new UserError("err.product.ntin", "НТИН — это 8–14 цифр, обычно 13.");
     // Тема хранится в конце ключевых слов служебной частью «#тема: …».
     const { joinKeywords } = await import("@/core/catalog/topics");
     const fields = topics ? { ...rest, keywords: joinKeywords(rest.keywords, topics) } : rest;
@@ -363,6 +379,11 @@ export const saveProductFn = createServerFn({ method: "POST" })
     else id = await m.createProduct(ctx, fields);
     // Файлы — до вариантов: старый файл варианта (variant_materials) переезжает в файлы
     // товара, и проверка ключа должна видеть его до того, как варианты перепишут запись.
+    // НТИН — только у физического товара: у цифрового стираем.
+    if (ntinRaw !== undefined || fields.fulfillmentKind !== "physical") {
+      const { saveNtin } = await import("@/core/catalog/ntin");
+      await saveNtin(ctx, id, fields.fulfillmentKind === "physical" ? ntin : null);
+    }
     await m.setProductMaterials(ctx, id, materials);
     const { saveMaterialMeta } = await import("@/core/catalog/material-meta.server");
     await saveMaterialMeta(ctx, id, materials);

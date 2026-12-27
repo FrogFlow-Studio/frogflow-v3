@@ -83,6 +83,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
     topics: shopTopics,
     fxRates,
     tengePerRub,
+    ntin,
   } = Route.useLoaderData();
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
@@ -176,6 +177,7 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
             price: Number(v.price) || 0,
           })),
           isCourse: course,
+          ntin: kind === "physical" ? String(f.get("ntin") ?? "") : null,
         },
       },
     });
@@ -828,6 +830,18 @@ function ProductEditorBody({ onReset }: { onReset: () => void }) {
                       type="number"
                       min={0}
                       defaultValue={p?.lead_time_days ?? ""}
+                    />
+                  </Field>
+                )}
+                {kind === "physical" && (
+                  <Field label={t("product.ntin")} hint={t("product.ntinHint")}>
+                    <input
+                      className="input"
+                      name="ntin"
+                      inputMode="numeric"
+                      maxLength={20}
+                      defaultValue={ntin ?? ""}
+                      data-testid="product-ntin"
                     />
                   </Field>
                 )}

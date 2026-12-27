@@ -68,6 +68,7 @@ const EXPLICIT: Record<string, ConfirmKind> = {
   payPlanFn: "money",
   aiTopupFn: "money",
   recordPaymentFn: "money",
+  kaspiInvoicePaidFn: "money",
   addPaymentFn: "money",
   creditInviteFn: "money",
   adjustAiBalanceFn: "money",

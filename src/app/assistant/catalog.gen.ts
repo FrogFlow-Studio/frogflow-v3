@@ -2428,6 +2428,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: z.number().int(), amount: z.number().positive() })"
  },
  {
+  "name": "kaspiInvoicePaidFn",
+  "file": "admin/orders.functions",
+  "method": "POST",
+  "doc": "«Счёт Kaspi оплачен» (core/payments/kaspi-invoice): вносит положенную сейчас сумму, заказ идёт в работу, покупателю — сообщение. Повтор ничего не вносит.",
+  "hint": "Страница: /admin/orders/$id. Зовёт app/admin/kaspi-invoice.server (confirmKaspiInvoicePaid); app/admin/locale.server (adminTFor); core/money/money (formatMoney)",
+  "input": "z.object({ id: z.number().int().positive() })"
+ },
+ {
   "name": "dispatchCourierFn",
   "file": "admin/orders.functions",
   "method": "POST",
@@ -2824,7 +2832,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/products.functions",
   "method": "POST",
   "doc": "Карточка товара целиком (создать с id: null или переписать всю). Для правки цены, остатка, названия — editProductFn.",
-  "hint": "Страница: /admin/products_/$id; /admin/products_/new-course «Новый курс». Зовёт core/notify/budget (requestBudget); core/catalog/topics (joinKeywords); core/catalog/material-meta (checkVariantFiles)",
+  "hint": "Страница: /admin/products_/$id; /admin/products_/new-course «Новый курс». Зовёт core/notify/budget (requestBudget); core/catalog/ntin-pure (normalizeNtin); core/catalog/topics (joinKeywords)",
   "input": "z.object({ id: uuid.nullable(), product: productInput }); где uuid = z.string().uuid(); productInput = z.object({ name: z.string().min(1).max(200), description: z.string().max(4000).default(\"\"), keywords: z.string().max(1000).default(\"\"), /** Темы для «Похожих» (core/catalog/topics); не передали — ключевые слова пишутся как есть. */ topics: z.array(z.string().max(200)).max(20).optional(), price: z.number().min(0), currency: z.string().length(3), countryPrices: z.record(z.string(), z.number().positive()).default({}), categoryIds: z.array(uuid).default([]), isActive: z.boolean().default(true), sortOrder: z.number().int().default(0), fulfillmentKind: z.enum([\"digital\", \"physical\"]), stockQuantity: z.number().int().min(0).nullable().default(null), leadTimeDays: z.number().int().min(0).nullable().default(null), images: z.array(z.string().min(1)).max(20).default([]), materials: z .array( z.object({ language: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), filePath: z.string().min(1), fileName: z.string().nullable(), /** Вариант, которому достаётся файл (название); null — для всех (core/catalog/material-meta). */ variant: z.string().max(80).nullable().default(null), /** Короткое описание файла — подпись при выдаче. */ note: z.string().max(120).nullable().default(null), }), ) .max(50) .default([]), variants: z .array( z.object({ name: z.string().min(1).max(80), price: z.number().min(0), filePath: z.string().nullable().optional(), fileName: z.string().nullable().optional(), }), ) .max(30) .default(…"
  },
  {

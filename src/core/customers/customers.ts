@@ -89,7 +89,10 @@ export type DialogMode =
   /** Instagram/WhatsApp, модуль loyalty: «списать баллы?» перед оформлением. */
   | "awaiting_points_choice"
   /** Онлайн-школа: ответ на задание урока (hw_item, hw_lesson) — текстом, фото или файлом. */
-  | "awaiting_homework";
+  | "awaiting_homework"
+  /** «Счёт на Kaspi выставляю сам» (core/payments/kaspi-invoice): номер для счёта, затем БИН. */
+  | "awaiting_kaspi_phone"
+  | "awaiting_kaspi_bin";
 
 export type DialogState = {
   mode?: DialogMode;
@@ -116,6 +119,8 @@ export type DialogState = {
   /** Когда бот последний раз отвечал «вне часов работы» (core/bot-texts): не чаще раза в 6 часов. */
   off_hours_at?: string;
   pending_order_id?: number;
+  /** Номер Kaspi, на который покупатель просит выставить счёт: держится до шага БИН. */
+  kaspi_phone?: string;
   /** Заказ, фото которого покупатель согласует (core/orders/approval). */
   approval_order_id?: number;
   promo_code?: string;

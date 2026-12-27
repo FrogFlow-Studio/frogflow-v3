@@ -43,6 +43,7 @@ const NOT_AUDITED = new Set([
   "orderTrackingFn",
   "createManualOrderFn",
   "recordPaymentFn",
+  "kaspiInvoicePaidFn",
   "refundOrderFn",
   "sendApprovalFn",
   "dispatchCourierFn",

@@ -319,6 +319,15 @@ export type Msg = {
   orderDelivered: (no: number) => string;
   orderRejected: (no: number) => string;
   orderAccepted: (no: number) => string;
+  /** «Счёт на Kaspi выставляю сам» (core/payments/kaspi-invoice): номер для счёта, БИН, итог. Без HTML — и для Direct/WhatsApp. */
+  kaspiInvoicePhonePrompt: (no: number, due: string) => string;
+  kaspiInvoiceUsePhoneBtn: (phone: string) => string;
+  kaspiInvoicePhoneInvalid: string;
+  kaspiInvoiceBinPrompt: string;
+  kaspiInvoiceBinSkipBtn: string;
+  kaspiInvoiceBinInvalid: string;
+  kaspiInvoiceAccepted: (no: number, due: string, phone: string) => string;
+  kaspiInvoicePaid: (no: number) => string;
   /** Смена статуса физического заказа продавцом: готовится, готов, выдан, принят. */
   orderStatusNotice: (status: string, no: number) => string;
   /** Продавец нажал «Отправлен» у физического заказа. */
@@ -877,6 +886,19 @@ const ru: Msg = {
   orderDelivered: (no) => `🎉 Заказ #${no} выдан. Спасибо за покупку!`,
   orderRejected: (no) => `❌ Заказ #${no} отклонён продавцом. Если это ошибка — напишите ему.`,
   orderAccepted: (no) => `✅ Заказ #${no} принят в работу.`,
+  kaspiInvoicePhonePrompt: (no, due) =>
+    `Заказ #${no} оформлен, к оплате ${due}.\n\nОплата счётом в Kaspi: продавец выставит его на ваш номер. На какой номер выставить счёт? Нажмите кнопку или напишите номер в формате +7 7XX XXX XX XX.`,
+  kaspiInvoiceUsePhoneBtn: (phone) => `📱 На номер ${phone}`,
+  kaspiInvoicePhoneInvalid:
+    "Не похоже на казахстанский номер Kaspi. Напишите номер в формате +7 7XX XXX XX XX.",
+  kaspiInvoiceBinPrompt:
+    "Покупаете на ИП или ТОО? Напишите БИН (или ИИН) и название одним сообщением, например «123456789012 ТОО Ромашка», и продавец выпишет счёт-фактуру. Если покупаете как частное лицо, нажмите кнопку ниже.",
+  kaspiInvoiceBinSkipBtn: "Я частное лицо",
+  kaspiInvoiceBinInvalid:
+    "БИН или ИИН — это 12 цифр. Напишите их и название, например «123456789012 ТОО Ромашка», или нажмите «Я частное лицо».",
+  kaspiInvoiceAccepted: (no, due, phone) =>
+    `✅ Заказ #${no} принят. Счёт на ${due} придёт в Kaspi на номер ${phone}, продавец выставит его в ближайшее время. Оплатите счёт в приложении Kaspi.kz, и мы сообщим, когда оплата дойдёт.`,
+  kaspiInvoicePaid: (no) => `✅ Оплата по счёту Kaspi за заказ #${no} получена, заказ в работе.`,
   orderStatusNotice: (status, no) =>
     `${({ in_production: "🧑‍🍳 Заказ готовится", ready: "🎉 Заказ готов к выдаче", delivered: "✅ Заказ выдан. Спасибо!", accepted: "Заказ принят" } as Record<string, string>)[status] ?? status} — #${no}`,
   orderShipped: (no) => `📦 Заказ #${no} отправлен. Спасибо!`,
@@ -1033,6 +1055,20 @@ const kk: Msg = {
   orderRejected: (no) =>
     `❌ #${no} тапсырысты сатушы қабылдамады. Егер бұл қате болса — сатушыға жазыңыз.`,
   orderAccepted: (no) => `✅ #${no} тапсырыс жұмысқа қабылданды.`,
+  kaspiInvoicePhonePrompt: (no, due) =>
+    `#${no} тапсырыс рәсімделді, төлеуге ${due}.\n\nТөлем Kaspi шотымен: сатушы оны сіздің нөміріңізге жібереді. Шотты қай нөмірге жіберу керек? Түймені басыңыз немесе нөмірді +7 7XX XXX XX XX форматында жазыңыз.`,
+  kaspiInvoiceUsePhoneBtn: (phone) => `📱 ${phone} нөміріне`,
+  kaspiInvoicePhoneInvalid:
+    "Бұл қазақстандық Kaspi нөміріне ұқсамайды. Нөмірді +7 7XX XXX XX XX форматында жазыңыз.",
+  kaspiInvoiceBinPrompt:
+    "ЖК немесе ЖШС атынан сатып аласыз ба? БСН (немесе ЖСН) мен атауын бір хабарламада жазыңыз, мысалы «123456789012 ЖШС Ромашка», сатушы шот-фактура жазып береді. Жеке тұлға ретінде сатып алсаңыз, төмендегі түймені басыңыз.",
+  kaspiInvoiceBinSkipBtn: "Жеке тұлғамын",
+  kaspiInvoiceBinInvalid:
+    "БСН немесе ЖСН — 12 цифр. Оларды және атауын жазыңыз, мысалы «123456789012 ЖШС Ромашка», немесе «Жеке тұлғамын» түймесін басыңыз.",
+  kaspiInvoiceAccepted: (no, due, phone) =>
+    `✅ #${no} тапсырыс қабылданды. ${due} сомасына шот Kaspi-ге ${phone} нөміріне келеді, сатушы оны жақын арада жібереді. Шотты Kaspi.kz қосымшасында төлеңіз, төлем келгенде хабарлаймыз.`,
+  kaspiInvoicePaid: (no) =>
+    `✅ #${no} тапсырыс бойынша Kaspi шотының төлемі алынды, тапсырыс жұмыста.`,
   orderRefunded: (no, full, sum) =>
     `↩️ #${no} тапсырыс бойынша ${full ? "қайтарым" : "ішінара қайтарым"} рәсімделді: ${sum}.`,
   payConsent: (offer, privacy) =>
@@ -1372,6 +1408,20 @@ const en: Msg = {
   orderRejected: (no) =>
     `❌ Order #${no} was declined by the seller. If this is a mistake, please message them.`,
   orderAccepted: (no) => `✅ Order #${no} has been accepted and is in progress.`,
+  kaspiInvoicePhonePrompt: (no, due) =>
+    `Order #${no} is placed, ${due} to pay.\n\nPayment is by Kaspi invoice: the seller will send it to your number. Which number should the invoice go to? Tap the button or type the number as +7 7XX XXX XX XX.`,
+  kaspiInvoiceUsePhoneBtn: (phone) => `📱 To ${phone}`,
+  kaspiInvoicePhoneInvalid:
+    "That doesn't look like a Kazakhstan Kaspi number. Please type it as +7 7XX XXX XX XX.",
+  kaspiInvoiceBinPrompt:
+    'Buying for a sole proprietor or a company? Send the BIN (or IIN) and the name in one message, for example "123456789012 Romashka LLP", and the seller will issue a tax invoice. If you\'re buying as a private person, tap the button below.',
+  kaspiInvoiceBinSkipBtn: "Private person",
+  kaspiInvoiceBinInvalid:
+    'A BIN or IIN is 12 digits. Send it with the name, for example "123456789012 Romashka LLP", or tap "Private person".',
+  kaspiInvoiceAccepted: (no, due, phone) =>
+    `✅ Order #${no} is accepted. An invoice for ${due} will arrive in Kaspi at ${phone}; the seller will send it shortly. Pay it in the Kaspi.kz app, and we'll let you know when the payment comes through.`,
+  kaspiInvoicePaid: (no) =>
+    `✅ The Kaspi invoice for order #${no} is paid, and the order is in progress.`,
   orderRefunded: (no, full, sum) =>
     `↩️ ${full ? "A refund" : "A partial refund"} was issued for order #${no}: ${sum}.`,
   payConsent: (offer, privacy) =>
@@ -1790,6 +1840,19 @@ const uz: Msg = {
   orderRejected: (no) =>
     `❌ #${no}-buyurtma sotuvchi tomonidan rad etildi. Agar bu xato bo'lsa, sotuvchiga yozing.`,
   orderAccepted: (no) => `✅ #${no}-buyurtma ishga qabul qilindi.`,
+  kaspiInvoicePhonePrompt: (no, due) =>
+    `#${no}-buyurtma rasmiylashtirildi, to'lov ${due}.\n\nTo'lov Kaspi hisobi orqali: sotuvchi uni raqamingizga yuboradi. Hisobni qaysi raqamga yuborish kerak? Tugmani bosing yoki raqamni +7 7XX XXX XX XX ko'rinishida yozing.`,
+  kaspiInvoiceUsePhoneBtn: (phone) => `📱 ${phone} raqamiga`,
+  kaspiInvoicePhoneInvalid:
+    "Bu Qozog'istondagi Kaspi raqamiga o'xshamaydi. Raqamni +7 7XX XXX XX XX ko'rinishida yozing.",
+  kaspiInvoiceBinPrompt:
+    "YaTT yoki MChJ nomidan xarid qilyapsizmi? BSN (yoki JSHSHIR) va nomini bitta xabarda yozing, masalan «123456789012 Romashka MChJ», sotuvchi hisob-faktura yozib beradi. Jismoniy shaxs sifatida xarid qilsangiz, pastdagi tugmani bosing.",
+  kaspiInvoiceBinSkipBtn: "Jismoniy shaxsman",
+  kaspiInvoiceBinInvalid:
+    "BSN yoki JSHSHIR — 12 ta raqam. Ularni nomi bilan yozing, masalan «123456789012 Romashka MChJ», yoki «Jismoniy shaxsman» tugmasini bosing.",
+  kaspiInvoiceAccepted: (no, due, phone) =>
+    `✅ #${no}-buyurtma qabul qilindi. ${due} miqdoridagi hisob Kaspi'ga ${phone} raqamiga keladi, sotuvchi uni tez orada yuboradi. Hisobni Kaspi.kz ilovasida to'lang, to'lov kelganda xabar beramiz.`,
+  kaspiInvoicePaid: (no) => `✅ #${no}-buyurtma bo'yicha Kaspi hisobi to'landi, buyurtma ishda.`,
   orderRefunded: (no, full, sum) =>
     `↩️ #${no}-buyurtma bo'yicha ${full ? "pulni qaytarish" : "qisman qaytarish"} rasmiylashtirildi: ${sum}.`,
   payConsent: (offer, privacy) =>

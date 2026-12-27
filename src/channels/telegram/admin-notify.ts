@@ -78,12 +78,32 @@ export async function notifyAdminNewOrder(
         ? `🎁 <b>Подарок${gift.recipient ? ` для ${escapeHtml(gift.recipient)}` : ""}</b>\n` +
           (gift.message ? `💌 «${escapeHtml(gift.message)}»\n` : "")
         : "";
+  // «Счёт на Kaspi выставляю сам»: номер, БИН и список для счёта с НТИН.
+  const { invoiceForSeller } = await import("@/core/payments/kaspi-invoice");
+  const invoice = await invoiceForSeller(ctx, order).catch((e) => {
+    console.error(`[tg:${ctx.tenant.id}] счёт Kaspi заказа #${order.id} не прочитан: ${String(e)}`);
+    return "unreadable" as const;
+  });
+  const invoiceText =
+    invoice === "unreadable"
+      ? "🧾 Счёт Kaspi: не удалось прочитать номер покупателя — откройте заказ в админке\n\n"
+      : invoice
+        ? `🧾 <b>${escapeHtml(invoice.lines[0]!)}</b>\n` +
+          invoice.lines
+            .slice(1)
+            .map((l) => escapeHtml(l))
+            .join("\n") +
+          "\n\n"
+        : "";
   const summary =
     (opts.autoDelivered
       ? `✅ <b>Заказ #${no}: чек распознан, файлы выданы автоматически</b>\n\n`
       : paidOnline
         ? `💳 <b>Заказ #${no} оплачен онлайн</b>\n\n`
-        : `🆕 <b>Новый заказ #${no}</b>\n\n`) +
+        : invoice && invoice !== "unreadable"
+          ? `🆕 <b>Новый заказ #${no}: выставьте счёт в Kaspi</b>\n\n`
+          : `🆕 <b>Новый заказ #${no}</b>\n\n`) +
+    invoiceText +
     (opts.reviewReason ? `🔎 Автопроверка чека: ${escapeHtml(opts.reviewReason)}\n\n` : "") +
     (order.platform === "web"
       ? `🌐 С сайта — контакты не проверены${order.customer_email ? ` (${escapeHtml(order.customer_email)})` : ""}\n`
@@ -113,13 +133,16 @@ export async function notifyAdminNewOrder(
       : {
           inline_keyboard: [
             [
-              {
-                text:
-                  order.fulfillment_kind === "physical"
-                    ? "✅ Принять заказ"
-                    : "✅ Подтвердить и выдать",
-                callback_data: `confirm:${order.id}`,
-              },
+              // Счёт Kaspi по физическому заказу: «оплачен» вносит сумму и сообщает покупателю.
+              invoice && invoice !== "unreadable" && order.fulfillment_kind === "physical"
+                ? { text: "💰 Счёт Kaspi оплачен", callback_data: `kpd:${order.id}` }
+                : {
+                    text:
+                      order.fulfillment_kind === "physical"
+                        ? "✅ Принять заказ"
+                        : "✅ Подтвердить и выдать",
+                    callback_data: `confirm:${order.id}`,
+                  },
               { text: "❌ Отклонить", callback_data: `reject:${order.id}` },
             ],
             [writeBuyerButton(order.id, sellerLoc)],

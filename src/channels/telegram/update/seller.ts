@@ -165,6 +165,37 @@ export async function adminDecision(
  * setPhysicalStatus, что и в админке, условная запись по статусу: двойное
  * нажатие или кнопка устаревшего статуса ничего не пишут и не шлют.
  */
+/**
+ * «💰 Счёт Kaspi оплачен» под уведомлением о заказе на счёт Kaspi
+ * (core/payments/kaspi-invoice): та же дорога, что кнопка в админке.
+ */
+export async function invoicePaidButton(
+  ctx: TenantContext,
+  api: TelegramApi,
+  fromId: number,
+  chatId: number,
+  data: string,
+) {
+  const { SELLER_DECISION } = await import("../seller-decision-texts");
+  const { sellerLocale } = await import("@/core/catalog/low-stock");
+  const st = SELLER_DECISION[await sellerLocale(ctx)];
+  const say = (text: string) => api.call("sendMessage", { chat_id: chatId, text });
+  if (!(await shopAdminIds(ctx)).includes(String(fromId))) return void (await say(st.onlyAdmin));
+  const orderId = Number(data.split(":")[1]);
+  if (!Number.isInteger(orderId) || orderId <= 0) return void (await say(st.notFound(orderId)));
+  const { confirmKaspiInvoicePaid } = await import("@/app/admin/kaspi-invoice.server");
+  const r = await confirmKaspiInvoicePaid(ctx, orderId, "admin");
+  if (r.ok) {
+    const { formatMoney } = await import("@/core/money/money");
+    return void (await say(
+      st.invoicePaid(r.no ?? orderId, formatMoney(r.recorded, r.currency ?? "")),
+    ));
+  }
+  if (r.reason === "not_found") return void (await say(st.notFound(orderId)));
+  const order = await getOrder(ctx, orderId);
+  await say(st.invoiceNothingDue(r.no ?? orderId, order?.status ?? "—"));
+}
+
 export async function adminOrderButton(
   ctx: TenantContext,
   api: TelegramApi,

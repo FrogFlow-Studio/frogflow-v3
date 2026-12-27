@@ -47,8 +47,16 @@ export async function expireWebOrders(
         .lt("created_at", cutoff),
     "Витрина: просрочка по ссылке",
   );
+  // Счёт Kaspi продавец выставляет и закрывает сам (core/payments/kaspi-invoice): по сроку не отменяем.
+  const candidates = [...data, ...links];
+  const { kaspiInvoiceOrderIds } = await import("@/core/payments/kaspi-invoice");
+  const invoiced = await kaspiInvoiceOrderIds(
+    ctx,
+    candidates.map((o) => o.id),
+  );
   let cancelled = 0;
-  for (const o of [...data, ...links]) {
+  for (const o of candidates) {
+    if (invoiced.has(o.id)) continue;
     // Та же отмена, что у продавца (возврат остатка и баллов), но только из
     // «ждёт оплаты»: чек или оплата картой в ту же минуту выигрывают.
     if (

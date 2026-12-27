@@ -792,6 +792,11 @@ async function route(s: Shop, msg: ParsedZernioMessage): Promise<ShopOutcome> {
       await finishAfterNote(s, text.slice(0, 500));
       return "handled";
     }
+    case "awaiting_kaspi_phone":
+    case "awaiting_kaspi_bin": {
+      const { kaspiInvoiceText } = await import("./kaspi-invoice.server");
+      return kaspiInvoiceText(s, text);
+    }
     case "awaiting_email": {
       const email = extractEmail(text);
       // Почта необязательна. Не адрес («Можете на почту», «Оплата на каспи?») —
@@ -1401,6 +1406,7 @@ function featureAllows(s: Shop, command: DirectCommand | string): boolean {
     case "PAY":
     case "FT":
     case "NOTE":
+    case "KINV":
     case "GIFT":
     case "GIFTWRAP":
       return f.checkout;
@@ -1574,6 +1580,10 @@ async function handlePostback(s: Shop, payload: string): Promise<ShopOutcome> {
     case "NOTE":
       await finishAfterNote(s, null);
       return "handled";
+    case "KINV": {
+      const { kaspiInvoiceButton } = await import("./kaspi-invoice.server");
+      return kaspiInvoiceButton(s, a ?? "");
+    }
     case "EMAIL": {
       if (s.customer.state.mode !== "awaiting_email") return "handled";
       await skipEmail(s);

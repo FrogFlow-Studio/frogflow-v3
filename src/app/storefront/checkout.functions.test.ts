@@ -54,7 +54,11 @@ vi.mock("@/core/storefront/web-order", async (orig) => ({
 }));
 let loggedInTg: number | null = null;
 vi.mock("./tg-login.server", () => ({ buyerTelegramId: async () => loggedInTg }));
-vi.mock("@/channels/web/order.server", () => ({ afterWebOrderPlaced: async () => {} }));
+const afterWebInvoiceOrder = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("@/channels/web/order.server", () => ({
+  afterWebOrderPlaced: async () => {},
+  afterWebInvoiceOrder: (...a: unknown[]) => afterWebInvoiceOrder(...a),
+}));
 
 const BOT = "11111111-1111-1111-1111-111111111111";
 let ctx: TenantContext;
@@ -78,6 +82,7 @@ const input = {
 
 beforeEach(() => {
   placeWebOrder.mockClear();
+  afterWebInvoiceOrder.mockClear();
   loggedInTg = null;
   db = fakeDb();
   db.tables.blocked_users = [];
@@ -179,5 +184,57 @@ describe("оформление на сайте: согласие с оферто
   it("документов нет — галочки нет, оформление как раньше", async () => {
     (ctx.tenant.modules as Record<string, boolean>).legal_docs = true;
     await expect(webCheckoutFn({ data: input })).resolves.toMatchObject({ id: 5 });
+  });
+});
+
+describe("оформление на сайте: счёт на Kaspi выставляет продавец", () => {
+  const on = () => {
+    db.tables.app_settings = [
+      { bot_id: BOT, key: "kaspi_invoice", value: JSON.stringify({ on: true, bin: true }) },
+    ];
+    placeWebOrder.mockResolvedValueOnce({
+      ok: true,
+      order: { id: 5, currency: "KZT" },
+      zeroTotal: false,
+      amountDue: 100,
+    } as never);
+  };
+
+  it("без казахстанского номера заказ не создаётся: счёт выставить некуда", async () => {
+    on();
+    for (const phone of [undefined, "+7 999 123 45 67"]) {
+      const err = await webCheckoutFn({ data: { ...input, phone } }).catch((e: Error) => e.message);
+      expect(err).toContain("номер Kaspi");
+    }
+    expect(placeWebOrder).not.toHaveBeenCalled();
+  });
+
+  it("БИН не из 12 цифр — понятный отказ до заказа", async () => {
+    on();
+    const err = await webCheckoutFn({
+      data: { ...input, phone: "87771234567", bin: "12345" },
+    }).catch((e: Error) => e.message);
+    expect(err).toBe("БИН или ИИН — это 12 цифр.");
+    expect(placeWebOrder).not.toHaveBeenCalled();
+  });
+
+  it("номер, БИН и название уходят к заказу, продавцу — уведомление", async () => {
+    on();
+    await webCheckoutFn({
+      data: { ...input, phone: "8 777 123 45 67", bin: "1234 5678 9012", company: " ТОО Ромашка " },
+    });
+    expect(afterWebInvoiceOrder).toHaveBeenCalledTimes(1);
+    expect(afterWebInvoiceOrder.mock.calls[0]![2]).toEqual({
+      phone: "+77771234567",
+      bin: "123456789012",
+      company: "ТОО Ромашка",
+    });
+  });
+
+  it("режим выключен — телефон необязателен, как раньше", async () => {
+    db.tables.app_settings = [];
+    const r = await webCheckoutFn({ data: input });
+    expect(r).toMatchObject({ id: 5 });
+    expect(afterWebInvoiceOrder).not.toHaveBeenCalled();
   });
 });

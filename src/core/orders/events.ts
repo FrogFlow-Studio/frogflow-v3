@@ -93,7 +93,12 @@ export type OrderEventKind =
   /** Продавец перенёс срок предзаказа: событие — «сообщаем покупателю» (один раз на перенос). */
   | "preorder_moved"
   /** Заказ — подарок: получатель и текст открытки (core/orders/gift), один раз на заказ. */
-  | "gift";
+  | "gift"
+  /**
+   * «Счёт на Kaspi выставляю сам» (core/payments/kaspi-invoice): покупатель
+   * указал номер для счёта (в журнале — замаскированный) и, может быть, БИН.
+   */
+  | "kaspi_invoice";
 
 export type OrderEvent = {
   id: string;
@@ -488,6 +493,11 @@ export function describeOrderEvent(e: Pick<OrderEvent, "kind" | "actor" | "paylo
     case "pay_howto":
       return {
         text: "Покупатель спросил, как оплатить, — бот ещё раз прислал шаг оплаты",
+        tone: "neutral",
+      };
+    case "kaspi_invoice":
+      return {
+        text: `Номер для счёта Kaspi: ${str(p.phone)}${p.legal === true ? ", покупатель указал БИН для счёт-фактуры" : ""}${who}`,
         tone: "neutral",
       };
     case "foreign_wait":

@@ -59,6 +59,10 @@ export async function handleCallback(
     return adminDecision(ctx, api, from.id, chatId, data);
   if (data.startsWith("ost:") || data.startsWith("owr:") || data.startsWith("otr:"))
     return adminOrderButton(ctx, api, from.id, chatId, data);
+  if (data.startsWith("kpd:")) {
+    const { invoicePaidButton } = await import("./seller");
+    return invoicePaidButton(ctx, api, from.id, chatId, data);
+  }
   // Урок из бота: «Посмотреть урок» и «Убрать это видео» под ответом продавцу.
   if ((data.startsWith("lbv:") || data.startsWith("lbd:")) && ctx.tenant.modules.courses) {
     const { lessonSellerButton } = await import("../lesson-by-bot");
@@ -227,6 +231,10 @@ export async function handleCallback(
   }
   if (data === "checkout") return startCheckout(b);
   if (data.startsWith("pay:")) return payButton(b, customer, data);
+  if (data.startsWith("kinv:")) {
+    const { kaspiInvoiceButton } = await import("./kaspi-invoice");
+    return kaspiInvoiceButton(b, data);
+  }
   if (/^(fulfilltype|slot|appr|zone):/.test(data) || data === "fulfillnote:skip")
     return checkoutStepButton(b, customer, data);
   if (data.startsWith("prev:")) {

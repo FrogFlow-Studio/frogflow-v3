@@ -96,6 +96,8 @@ function CheckoutPage() {
         name: String(f.get("name") ?? ""),
         email: String(f.get("email") ?? ""),
         phone: String(f.get("phone") ?? "") || undefined,
+        bin: String(f.get("bin") ?? "") || undefined,
+        company: String(f.get("company") ?? "") || undefined,
         country: String(f.get("country") ?? ""),
         fulfillment: physical
           ? {
@@ -192,9 +194,40 @@ function CheckoutPage() {
             autoComplete="email"
           />
         </Field>
-        <Field label={t("checkout.phone")}>
-          <input className="input" name="phone" type="tel" maxLength={32} autoComplete="tel" />
-        </Field>
+        {info.kaspiInvoice ? (
+          <>
+            <Field label={t("checkout.kaspiPhone")} hint={t("checkout.kaspiPhoneHint")}>
+              <input
+                className="input"
+                name="phone"
+                type="tel"
+                required
+                maxLength={32}
+                autoComplete="tel"
+                placeholder="+7 7XX XXX XX XX"
+              />
+            </Field>
+            {info.kaspiInvoice.bin && (
+              <>
+                <Field label={t("checkout.bin")}>
+                  <input className="input" name="bin" inputMode="numeric" maxLength={20} />
+                </Field>
+                <Field label={t("checkout.company")}>
+                  <input
+                    className="input"
+                    name="company"
+                    maxLength={120}
+                    autoComplete="organization"
+                  />
+                </Field>
+              </>
+            )}
+          </>
+        ) : (
+          <Field label={t("checkout.phone")}>
+            <input className="input" name="phone" type="tel" maxLength={32} autoComplete="tel" />
+          </Field>
+        )}
         {info.countries.length > 1 ? (
           <Field label={t("checkout.country")}>
             <select className="input" name="country" defaultValue={info.countries[0]?.code}>

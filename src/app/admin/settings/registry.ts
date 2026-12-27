@@ -366,6 +366,15 @@ export const SETTINGS_REGISTRY: readonly SettingsEntry[] = [
       "kaspi_apipay_test_mode",
     ],
   }),
+  E({
+    id: "kaspi-invoice",
+    sellsOnly: true,
+    theme: "payment",
+    title: "settings.kaspiInvoice.title",
+    ownerOnly: true,
+    keys: ["kaspi_invoice"],
+    fields: ["settings.kaspiInvoice.bin"],
+  }),
   E({ id: "telegram", theme: "channels", title: "settings.tg.title" }),
   E({
     id: "channel-wizard",

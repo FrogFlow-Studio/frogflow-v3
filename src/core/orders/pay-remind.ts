@@ -242,7 +242,10 @@ export async function remindChatOrders(
         .range(from, to),
     "pay-remind",
     async (rows) => {
-      for (const o of rows) await remind(o);
+      // Счёт Kaspi выставляет продавец (core/payments/kaspi-invoice): реквизитами не напоминаем.
+      const { noRequisitesReminder } = await import("@/core/payments/kaspi-invoice");
+      const skip = await noRequisitesReminder(ctx, rows);
+      for (const o of rows) if (!skip.has(o.id)) await remind(o);
     },
     PAGE,
   );

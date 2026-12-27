@@ -719,6 +719,16 @@ export async function finishCheckout(s: Shop, countryCode: string) {
   // сам (Копилка 13.10, #188, Кыргызстан).
   const { foreignOrderHold } = await import("./pay-trouble.server");
   if (await foreignOrderHold(s, order, rest)) return;
+  // «Счёт на Kaspi выставляю сам»: без реквизитов и чека — номер для счёта (и БИН).
+  const { kaspiInvoiceFor } = await import("@/core/payments/kaspi-invoice");
+  if (await kaspiInvoiceFor(s.ctx, order.currency)) {
+    s.customer = await setState(s.ctx, s.customer, { ...rest, mode: "idle" });
+    const { askKaspiPhone } = await import("./kaspi-invoice.server");
+    const sent = await askKaspiPhone(s, { id: order.id, no, due, currency: order.currency });
+    if (!sent && !s.sendQueued)
+      await payCardFailed(s, order.id, no, formatMoney(due, order.currency));
+    return;
+  }
   const rk = await robokassaFor(s.ctx, order.currency);
   const pdm = await prodamusFor(s.ctx, order.currency, order.country_code ?? null);
   const kaspi = await kaspiApipayFor(s.ctx, order.currency);

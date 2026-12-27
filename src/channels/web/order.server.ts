@@ -142,6 +142,21 @@ export async function afterWebOrderPlaced(
   await notifySeller(ctx, (await getOrder(ctx, order.id)) ?? order, { autoDelivered: delivered });
 }
 
+/**
+ * Заказ с сайта на счёт Kaspi (core/payments/kaspi-invoice): номер, БИН и
+ * название — к заказу, продавцу — уведомление со списком для счёта. Чека не
+ * ждём: оплату отметит продавец кнопкой «Счёт Kaspi оплачен».
+ */
+export async function afterWebInvoiceOrder(
+  ctx: TenantContext,
+  order: OrderWithItems,
+  invoice: { phone: string; bin: string | null; company: string | null },
+): Promise<void> {
+  const { saveOrderInvoice } = await import("@/core/payments/kaspi-invoice");
+  await saveOrderInvoice(ctx, order.id, invoice);
+  await notifySeller(ctx, (await getOrder(ctx, order.id)) ?? order);
+}
+
 export type WebProofOutcome =
   | { ok: false; reason: Extract<AttachProofResult, { ok: false }>["reason"] }
   /** Автопроверка: это не чек или платёж не прошёл — можно загрузить другой файл. */

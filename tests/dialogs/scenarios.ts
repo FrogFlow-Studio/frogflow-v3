@@ -120,6 +120,15 @@ const prodamusOn = (r: Room): void => {
   r.db.tables.payment_methods![0]!.instructions = "Kaspi Gold 4400 4302 1234 5678, Кристина У.";
 };
 
+/** «Счёт на Kaspi выставляю сам» с вопросом о БИН; реквизиты есть, но показываться не должны. */
+const kaspiInvoiceOn = (r: Room): void => {
+  r.db.tables.app_settings!.push({
+    key: "kaspi_invoice",
+    value: JSON.stringify({ on: true, bin: true }),
+  });
+  r.db.tables.payment_methods![0]!.instructions = "Kaspi Gold 4400 0000 0000 0000, Айгерим К.";
+};
+
 /** Покупатель уже спросил «сколько в сомах?», бот ответил «оплату из вашей страны подключаем». */
 const KG_SAID = {
   direct: { foreign_country: "KG", foreign_pay_at: new Date().toISOString() },
@@ -2502,6 +2511,91 @@ export const SCENARIOS: Scenario[] = [
       {
         say: { button: "checkout" },
         expect: { notSays: [(c) => c.phonePromptHtml] },
+      },
+    ],
+  },
+  // ───── «Счёт на Kaspi выставляю сам» (core/payments/kaspi-invoice) ─────
+  {
+    id: "kaspi-invoice-tg-ru",
+    title: "счёт Kaspi выставляет продавец — бот не шлёт реквизиты, а спрашивает номер и БИН",
+    origin:
+      "Арабская парфюмерия оптом 27.12: в фискальном чеке нужен НТИН, счёт в Kaspi Pay продавец выставляет сам, переводы и чеки не принимает",
+    channel: "telegram",
+    locale: "ru",
+    products: PRODUCTS,
+    tenantSettings: { served_by: "v2" },
+    arrange: kaspiInvoiceOn,
+    steps: [
+      { say: { button: `add:${PRODUCTS[0]!.id}` }, expect: { cart: 1 } },
+      {
+        say: { button: "checkout" },
+        expect: {
+          says: ["На какой номер выставить счёт"],
+          notSays: ["4400 0000", (c) => c.afterProofManual],
+          state: { mode: "awaiting_kaspi_phone" },
+        },
+      },
+      {
+        // Российский номер Kaspi счёт не выставит.
+        say: { text: "+7 999 123 45 67" },
+        expect: {
+          says: [(c) => c.kaspiInvoicePhoneInvalid],
+          state: { mode: "awaiting_kaspi_phone" },
+        },
+      },
+      {
+        say: { text: "8 777 123 45 67" },
+        expect: {
+          says: [(c) => c.kaspiInvoiceBinPrompt],
+          buttons: [COPY.ru.kaspiInvoiceBinSkipBtn],
+          state: { mode: "awaiting_kaspi_bin", kaspi_phone: "+77771234567" },
+        },
+      },
+      {
+        say: { text: "123456789012 ТОО Ромашка" },
+        expect: {
+          says: ["придёт в Kaspi на номер +7 777 123 45 67"],
+          notSays: ["чек"],
+          state: { mode: "idle" },
+          orderCount: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: "kaspi-invoice-ig-ru",
+    title: "Instagram: номер для счёта Kaspi текстом, частное лицо — кнопкой без БИН",
+    origin: "Арабская парфюмерия оптом 27.12: покупатели и из Direct, реквизиты и чек им не нужны",
+    channel: "instagram",
+    locale: "ru",
+    full: true,
+    modules: { helpdesk: true, manager_chat: true },
+    products: [{ id: P1, name: "Масляные духи 6 мл" }],
+    tenantSettings: { served_by: "v2" },
+    arrange: (r) => {
+      noExpress(r);
+      kaspiInvoiceOn(r);
+    },
+    steps: [
+      { say: { button: `PROD:${P1}`, title: "Купить" }, expect: { cart: 1 } },
+      {
+        say: { button: "CHECKOUT", title: "✅ Оформить заказ" },
+        expect: {
+          says: ["На какой номер выставить счёт"],
+          notSays: ["4400 0000"],
+          state: { mode: "awaiting_kaspi_phone" },
+        },
+      },
+      {
+        say: { text: "+7 (701) 555-12-34" },
+        expect: {
+          says: [(c) => c.kaspiInvoiceBinPrompt],
+          state: { mode: "awaiting_kaspi_bin", kaspi_phone: "+77015551234" },
+        },
+      },
+      {
+        say: { button: "KINV:skip", title: COPY.ru.kaspiInvoiceBinSkipBtn },
+        expect: { says: ["придёт в Kaspi на номер"], state: { mode: "idle" } },
       },
     ],
   },

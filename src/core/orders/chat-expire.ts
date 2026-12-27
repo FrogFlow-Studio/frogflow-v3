@@ -52,8 +52,15 @@ export async function expireChatOrders(
         .range(from, to),
     "Чат: просрочка оплаты",
   );
+  // Счёт Kaspi продавец выставляет и закрывает сам (core/payments/kaspi-invoice): по сроку не отменяем.
+  const { kaspiInvoiceOrderIds } = await import("@/core/payments/kaspi-invoice");
+  const invoiced = await kaspiInvoiceOrderIds(
+    ctx,
+    rows.map((o) => o.id),
+  );
   let cancelled = 0;
   for (const o of rows) {
+    if (invoiced.has(o.id)) continue;
     // Только из «ждёт оплаты» и только без внесённых денег: чек или оплата
     // в ту же минуту выигрывают, и отмена такой заказ не трогает.
     if (
