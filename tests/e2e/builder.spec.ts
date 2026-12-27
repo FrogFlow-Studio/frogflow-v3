@@ -21,6 +21,8 @@ test("готовый бот «Заявки»: правка текста, про�
   await page.goto("/admin/builder");
   await expect(page.getByRole("heading", { name: "Свой бот", exact: true })).toBeVisible();
   // Бесплатная неделя: ИИ закрыт, готовые боты открыты.
+  await page.getByText("Описать словами, соберёт ИИ", { exact: true }).click();
+  await page.getByText("Готовые примеры", { exact: true }).click();
   await expect(page.getByText(/ИИ в конструкторе откроется сразу после перехода/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Собрать с ИИ", exact: true })).toBeDisabled();
   await page.screenshot({ path: info.outputPath("builder-start.png"), fullPage: true });
@@ -87,7 +89,8 @@ test("бот с пустого листа: шаги руками, проба в 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await login(page, mine.login);
   await page.goto("/admin/builder");
-  await button("Собрать самому").click();
+  await button("Начать с пустого листа").click();
+  await button("Показать все шаги").click();
   await expect(page.getByRole("heading", { name: "Шаги", exact: true })).toBeVisible();
   // Пустой лист сразу предлагает первый шаг.
   await shot("own-1-palette");
@@ -151,6 +154,8 @@ test("бот с пустого листа: шаги руками, проба в 
   await words.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(18, 24));
   await button("Жирный").first().click();
   await expect(words).toHaveValue("Здравствуйте! Это **студия** растяжки.");
+  // Редактор сам возвращает выделение в текст; печатать дальше раньше этого человек не успеет.
+  await expect(words).toBeFocused();
   // Файл к сообщению: ссылка на фото встаёт с картинкой.
   await page.route("https://pics.test/**", (r) =>
     r.fulfill({ path: "public/icon-512.png", contentType: "image/png" }),
@@ -207,7 +212,8 @@ test("логика руками: ветки по ответу, напомина�
   const said = (line: string) => page.locator("div.whitespace-pre-wrap", { hasText: line });
   await login(page, mine.login);
   await page.goto("/admin/builder");
-  await button("Собрать самому").click();
+  await button("Начать с пустого листа").click();
+  await button("Показать все шаги").click();
   await page.getByRole("button", { name: /^Число/ }).click();
   await text.fill("Сколько вам лет?");
   await page.getByLabel("Напомнить, если клиент замолчал", { exact: true }).check();
@@ -273,7 +279,8 @@ test("анкета руками: десять вопросов, проверка
   const said = (line: string) => page.locator("div.whitespace-pre-wrap", { hasText: line });
   await login(page, mine.login);
   await page.goto("/admin/builder");
-  await button("Собрать самому").click();
+  await button("Начать с пустого листа").click();
+  await button("Показать все шаги").click();
   const questions: Array<[RegExp, string]> = [
     [/^Вопрос(?! с)/, "Как вас зовут?"],
     [/^Телефон/, "Ваш телефон?"],

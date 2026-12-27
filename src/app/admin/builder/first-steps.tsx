@@ -8,30 +8,42 @@ import type { Screen } from "./shared";
 interface Memo {
   tried?: boolean;
   hidden?: boolean;
+  /** Бота собирают по вопросам (guide.tsx); at — на каком остановились. */
+  guide?: boolean;
+  at?: number;
 }
 const box = (shop: string) => `builder-first:${shop}`;
+
+const load = (shop: string): Memo => {
+  try {
+    return (JSON.parse(localStorage.getItem(box(shop)) ?? "{}") as Memo | null) ?? {};
+  } catch {
+    // Хранилище закрыто или испорчено: подсказка просто показывается заново.
+    return {};
+  }
+};
+const store = (shop: string, memo: Memo) => {
+  try {
+    localStorage.setItem(box(shop), JSON.stringify(memo));
+  } catch {
+    // Без хранилища отметка живёт до перезагрузки.
+  }
+};
+
+/** Запомнить на следующий раз, не меняя того, что сейчас на экране. */
+export const rememberFirst = (shop: string, part: Memo) => store(shop, { ...load(shop), ...part });
 
 /** Что владелец уже попробовал и убрал ли он подсказку: помнит только этот браузер. */
 export function useFirstSteps(shop: string) {
   // На сервере подсказки нет: иначе она мелькнёт у того, кто её убрал.
   const [memo, setMemo] = useState<Memo | null>(null);
   useEffect(() => {
-    let v: Memo = {};
-    try {
-      v = (JSON.parse(localStorage.getItem(box(shop)) ?? "{}") as Memo | null) ?? {};
-    } catch {
-      // Хранилище закрыто или испорчено: подсказка просто показывается заново.
-    }
-    setMemo(v);
+    setMemo(load(shop));
   }, [shop]);
   const put = (part: Memo) =>
     setMemo((now) => {
       const next = { ...now, ...part };
-      try {
-        localStorage.setItem(box(shop), JSON.stringify(next));
-      } catch {
-        // Без хранилища отметка живёт до перезагрузки.
-      }
+      store(shop, next);
       return next;
     });
   return { memo, put };

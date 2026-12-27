@@ -21,7 +21,8 @@ test("оплата: доставка, промокод и чаевые в рас
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/builder");
 
-  await button("Собрать самому").click();
+  await button("Начать с пустого листа").click();
+  await button("Показать все шаги").click();
   await page.getByRole("button", { name: /^Расчёт заказа/ }).click();
   await button("Добавить способ").click();
   await button("Добавить способ").click();

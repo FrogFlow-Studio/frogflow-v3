@@ -585,7 +585,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Начать своего бота с готового: запись, заявки, опрос или билеты. ИИ не нужен.",
   "hint": "Страница: /admin/builder «Свой бот». Зовёт app/admin/builder.server (startTemplate)",
-  "input": "z.object({ template: z.enum(TEMPLATE_IDS) })"
+  "input": "z .object({ template: z.enum(TEMPLATE_IDS), // Что бот должен делать: из этого собирается первая схема вместо пустого листа. goals: z.array(z.enum(GOALS)).max(GOALS.length).optional(), })"
  },
  {
   "name": "saveBuilderFn",

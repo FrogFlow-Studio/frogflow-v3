@@ -9,12 +9,15 @@ pages: /admin/builder
 
 ## Birinchi bot {#first}
 
-1. [O‘z botingiz](/admin/builder) bo‘limini oching va «O‘zim yig‘aman» tugmasini bosing. Namunadan boshlash qulay bo‘lsa, pastdan tayyor botni tanlab, xohlagan joyini o‘zgartiring.
-2. «Qadam qo‘shish» tugmasini bosib, bot nima qilishini tanlang: savol beradi, kartochka ko‘rsatadi, vaqtga yozadi, to‘lov qabul qiladi. Salomlashuvdagi tugma o‘zi paydo bo‘ladi.
-3. ‹Shunday› qavsdagi joylarga o‘z ma’lumotingizni yozing: manzil, rekvizit, narx. Ular bo‘sh turganda bot ishga tushmaydi.
-4. Sxema yonidagi «Sinov» telefonida mijoz yo‘lidan o‘ting. Bu haqiqiy chat emas, hech kimga hech narsa ketmaydi.
-5. Telegram botni ulang: uni @BotFather’da yarating, tokenini nusxalab, [sozlamalarga](/admin/settings) qo‘ying.
-6. «Ishga tushirish va versiyalar» yorlig‘ini ochib, «Ishga tushirish» tugmasini bosing.
+1. [O‘z botingiz](/admin/builder) bo‘limini oching va bot nima qilishi kerakligini belgilang: savollarga javob berish, vaqtga yozish, buyurtma, to‘lov yoki ariza qabul qilish. «Botni yig‘ish» tugmasini bosing.
+2. Savollarga birma-bir javob bering: salomlashuv, xizmatlar, narxlar, ish vaqti, rekvizit. Yonidagi telefon mijoz nimani ko‘rishini darhol ko‘rsatadi. Hozircha bilmaganingizni «Keyinroq to‘ldirish» tugmasi bilan qoldiring.
+3. Shu telefonda mijoz yo‘lidan o‘ting. Bu haqiqiy chat emas, hech kimga hech narsa ketmaydi.
+4. Telegram botni ulang: uni @BotFather’da yarating, tokenini nusxalab, [sozlamalarga](/admin/settings) qo‘ying.
+5. «Ishga tushirish» tugmasini bosing. Muhim joylar to‘lmaguncha bot ishga tushmaydi: oxirgi qadamda nima qolgani ko‘rinadi.
+
+Ko‘proq kerakmi? «Botning to‘liq sxemasini ochish» tugmasini bosing. U yerdagi «Qadam qo‘shish» asosiylarini ko‘rsatadi, qolganini «Barcha qadamlarni ko‘rsatish» ochadi.
+
+Hammasini qanday qurishni bilsangiz, «Bo‘sh varaqdan boshlash»ni tanlang. Tayyor botlar pastda, birini olib, xohlagan joyini o‘zgartirish mumkin.
 
 ## Tugmalar va xabarlar {#buttons}
 

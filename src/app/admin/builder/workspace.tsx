@@ -13,7 +13,8 @@ import { MenuEditor } from "./buttons";
 import { ClientsTab } from "./clients";
 import { DataTab } from "./data";
 import { BotTables } from "./rows";
-import { FirstSteps, useFirstSteps } from "./first-steps";
+import { FirstSteps, rememberFirst, useFirstSteps } from "./first-steps";
+import { Guide } from "./guide";
 import { LaunchTab } from "./launch";
 import { limitText } from "./labels";
 import { LogicPanel } from "./logic";
@@ -175,7 +176,7 @@ export function Workspace({
   const d = useDraft(draft, s);
   const base = d.stored;
   const [selected, setSelected] = useState<string | null>(base.start);
-  // Пустой лист: первым делом список шагов, из которых собирают бота.
+  // Пустой лист: первым делом шаги, из которых собирают бота.
   const [adding, setAdding] = useState(() => isBlankBot(base));
   const [place, setPlace] = useState<Place | null>(null);
   /** Чью карточку открыть во вкладке «Клиенты»: пришли из строки таблицы. */
@@ -254,6 +255,30 @@ export function Workspace({
     requestAnimationFrame(() => phone.current?.scrollIntoView({ block: "center" }));
   };
   const live = view.liveVersion;
+  // Пока не прочли, на чём владелец остановился, схему не показываем: она бы мелькнула и пропала.
+  if (!first.memo && tab === "scheme") return <div className="min-h-96" aria-busy />;
+  if (first.memo?.guide && tab === "scheme")
+    return (
+      <Guide
+        s={s}
+        view={view}
+        draft={draft}
+        d={d}
+        problem={cant}
+        onChange={change}
+        at={first.memo.at ?? 0}
+        setAt={(at) => {
+          setCant(null);
+          first.put({ at });
+        }}
+        onLeave={(to) => {
+          first.put({ guide: false });
+          setAdding(false);
+          if (to === "launch") setTab("launch");
+        }}
+        onLaunched={() => rememberFirst(view.shop, { guide: false })}
+      />
+    );
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -270,9 +295,20 @@ export function Workspace({
             </>
           )}
         </div>
-        <button type="button" className="btn-ghost text-sm" onClick={onStartOver}>
-          {s.t("builder.startOver")}
-        </button>
+        <div className="flex flex-wrap gap-1">
+          {live === null && first.memo?.guide === false && tab === "scheme" && (
+            <button
+              type="button"
+              className="btn-ghost text-sm"
+              onClick={() => first.put({ guide: true, at: 0 })}
+            >
+              {s.t("builder.guide.again")}
+            </button>
+          )}
+          <button type="button" className="btn-ghost text-sm" onClick={onStartOver}>
+            {s.t("builder.startOver")}
+          </button>
+        </div>
       </div>
       <TabBar
         s={s}

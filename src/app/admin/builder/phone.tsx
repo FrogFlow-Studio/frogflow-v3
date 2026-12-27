@@ -27,12 +27,15 @@ export function Phone({
   spec,
   step,
   onTried,
+  play,
 }: {
   s: Screen;
   spec: BotSpec;
   step?: string | null;
   /** Владелец начал разговор в пробе. */
   onTried?: () => void;
+  /** Разговор идёт сам с этого шага: владелец отвечает на вопросы и сразу видит бота. */
+  play?: string;
 }) {
   const langs = spec.bot.languages;
   const [lang, setLang] = useState<Lang>(
@@ -40,7 +43,8 @@ export function Phone({
   );
   const [who, setWho] = useState<Persona>({});
   const [from, setFrom] = useState<string | null>(null);
-  const start = from && spec.steps[from] ? from : undefined;
+  const at = play === undefined ? from : play === spec.start ? null : play;
+  const start = at && spec.steps[at] ? at : undefined;
   // Название шага или его место на карте разговора не меняют: проба идёт дальше.
   const key = JSON.stringify([bareSpec(spec), who, start]);
   const session = useMemo<PhoneSession>(
@@ -62,6 +66,8 @@ export function Phone({
   const [slots, setSlots] = useState<Array<{ date: string; times: string[] }> | null>(null);
   const [sheet, setSheet] = useState<PhoneQuestion[] | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const current = useRef(session);
+  current.current = session;
   useEffect(() => {
     setLines([]);
     setFailed(null);
@@ -71,17 +77,19 @@ export function Phone({
     setGoods(null);
     setSheet(null);
   }, [session]);
-  // Фигурные скобки обязательны: в новых браузерах scrollIntoView возвращает Promise, и React
-  // принял бы его за функцию уборки — страница падала с «l is not a function».
+  // Прокручиваем только сам чат: scrollIntoView двигал бы и страницу, и кнопка уходила из-под пальца.
   useEffect(() => {
-    void end.current?.scrollIntoView({ block: "nearest" });
+    if (end.current) end.current.scrollTop = end.current.scrollHeight;
   }, [lines]);
 
-  const act = async (fn: () => Promise<PhoneLine[]>) => {
+  const act = async (fn: () => Promise<PhoneLine[]>, own = true) => {
     setFailed(null);
-    onTried?.();
+    if (own) onTried?.();
     try {
-      setLines([...(await fn())]);
+      const next = await fn();
+      // Пока бот отвечал, схему поменяли: это ответ прежнего бота.
+      if (current.current !== session) return;
+      setLines([...next]);
       setPay(await session.invoiceOpen());
       setHall(session.waits() === "seats" ? await session.seats() : null);
       setChosen([]);
@@ -94,6 +102,11 @@ export function Phone({
       setFailed(e instanceof Error ? e.message : String(e));
     }
   };
+  useEffect(() => {
+    if (play !== undefined) void act(session.start, false);
+    // Один раз на каждую новую схему.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, play === undefined]);
   const waits = session.waits();
   const said = [...lines].reverse().find((l) => l.from === "bot");
   const request = said?.from === "bot" ? said.msg.request : undefined;
@@ -105,78 +118,84 @@ export function Phone({
   const others = spec.tags || spec.links;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {start ? (
-          <>
-            <span className="min-w-0 flex-1 truncate text-xs text-muted">
-              {s.t("builder.phoneFromNow", { step: stepTitle(s.t, spec, start, s.locale) })}
-            </span>
-            <button type="button" className="btn-ghost text-xs" onClick={() => setFrom(null)}>
-              {s.t("builder.phoneFromStart")}
-            </button>
-          </>
-        ) : step && step !== spec.start && spec.steps[step] ? (
-          <button type="button" className="btn-ghost text-xs" onClick={() => setFrom(step)}>
-            {s.t("builder.phoneFrom")}
-          </button>
-        ) : null}
-      </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-xs text-muted">{s.t("builder.persona")}</summary>
-        <div className="mt-2 space-y-2 rounded-md border border-line p-3">
-          <label className="block">
-            <span className="label">{s.t("builder.personaName")}</span>
-            <input
-              className="input"
-              maxLength={60}
-              value={who.name ?? ""}
-              onChange={(e) => setWho({ ...who, name: e.target.value })}
-            />
-          </label>
-          {spec.links && (
-            <label className="block">
-              <span className="label">{s.t("builder.personaSource")}</span>
-              <select
-                className="input"
-                value={who.source ?? ""}
-                onChange={(e) => setWho({ ...who, source: e.target.value })}
-              >
-                <option value="">{s.t("builder.personaNoSource")}</option>
-                {Object.keys(spec.links).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {spec.tags && (
-            <fieldset>
-              <legend className="label">{s.t("builder.personaTags")}</legend>
-              <div className="flex flex-wrap gap-3">
-                {Object.entries(spec.tags).map(([k, name]) => (
-                  <label key={k} className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={who.tags?.includes(k) ?? false}
-                      onChange={(e) =>
-                        setWho({
-                          ...who,
-                          tags: e.target.checked
-                            ? [...(who.tags ?? []), k]
-                            : (who.tags ?? []).filter((t) => t !== k),
-                        })
-                      }
-                    />
-                    {name}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {!others && <p className="text-xs text-muted">{s.t("builder.personaMore")}</p>}
-        </div>
-      </details>
+      {play === undefined && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {start ? (
+              <>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted">
+                  {s.t("builder.phoneFromNow", { step: stepTitle(s.t, spec, start, s.locale) })}
+                </span>
+                <button type="button" className="btn-ghost text-xs" onClick={() => setFrom(null)}>
+                  {s.t("builder.phoneFromStart")}
+                </button>
+              </>
+            ) : step && step !== spec.start && spec.steps[step] ? (
+              <button type="button" className="btn-ghost text-xs" onClick={() => setFrom(step)}>
+                {s.t("builder.phoneFrom")}
+              </button>
+            ) : null}
+          </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs text-muted">
+              {s.t("builder.persona")}
+            </summary>
+            <div className="mt-2 space-y-2 rounded-md border border-line p-3">
+              <label className="block">
+                <span className="label">{s.t("builder.personaName")}</span>
+                <input
+                  className="input"
+                  maxLength={60}
+                  value={who.name ?? ""}
+                  onChange={(e) => setWho({ ...who, name: e.target.value })}
+                />
+              </label>
+              {spec.links && (
+                <label className="block">
+                  <span className="label">{s.t("builder.personaSource")}</span>
+                  <select
+                    className="input"
+                    value={who.source ?? ""}
+                    onChange={(e) => setWho({ ...who, source: e.target.value })}
+                  >
+                    <option value="">{s.t("builder.personaNoSource")}</option>
+                    {Object.keys(spec.links).map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {spec.tags && (
+                <fieldset>
+                  <legend className="label">{s.t("builder.personaTags")}</legend>
+                  <div className="flex flex-wrap gap-3">
+                    {Object.entries(spec.tags).map(([k, name]) => (
+                      <label key={k} className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={who.tags?.includes(k) ?? false}
+                          onChange={(e) =>
+                            setWho({
+                              ...who,
+                              tags: e.target.checked
+                                ? [...(who.tags ?? []), k]
+                                : (who.tags ?? []).filter((t) => t !== k),
+                            })
+                          }
+                        />
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {!others && <p className="text-xs text-muted">{s.t("builder.personaMore")}</p>}
+            </div>
+          </details>
+        </>
+      )}
       <div className="flex h-[36rem] flex-col overflow-hidden rounded-[1.75rem] border-4 border-fg/80 bg-surface-2">
         <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
           <div className="min-w-0">
@@ -212,7 +231,7 @@ export function Phone({
             </button>
           </div>
         </div>
-        <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        <div ref={end} className="flex-1 space-y-2 overflow-y-auto p-3">
           {lines.length === 0 && (
             <div className="flex h-full items-center justify-center">
               <button type="button" className="btn-primary" onClick={() => void act(session.start)}>
@@ -235,7 +254,6 @@ export function Phone({
               {s.t("builder.phoneFailed", { error: failed })}
             </div>
           )}
-          <div ref={end} />
         </div>
         {lines.length > 0 && (
           <div className="space-y-2 border-t border-line bg-surface p-2">

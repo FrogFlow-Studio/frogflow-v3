@@ -9,12 +9,15 @@ The [Your own bot](/admin/builder) section lets you build a Telegram bot for you
 
 ## Your first bot {#first}
 
-1. Open [Your own bot](/admin/builder) and press “Build it myself”. If an example is easier, pick a ready bot below and change anything in it.
-2. Press “Add a step” and choose what the bot does: asks a question, shows cards, books a time, takes a payment. The button in the greeting appears by itself.
-3. Fill in the places in brackets ‹like this›: address, payment details, prices. The bot cannot launch while they are empty.
-4. Walk the client’s path in the “Try it” phone next to the flow. It is not a real chat, nothing is sent to anyone.
-5. Connect a Telegram bot: create it in @BotFather, copy the token and paste it in [settings](/admin/settings).
-6. Open the “Launch and versions” tab and press “Launch”.
+1. Open [Your own bot](/admin/builder) and tick what the bot should do: answer questions, book times, take orders, payments or requests. Press “Build the bot”.
+2. Answer the questions one by one: greeting, services, prices, working hours, payment details. The phone next to them shows at once what the client will see. If you do not know something yet, press “Fill in later”.
+3. Walk the client’s path in that phone. It is not a real chat, nothing is sent to anyone.
+4. Connect a Telegram bot: create it in @BotFather, copy the token and paste it in [settings](/admin/settings).
+5. Press “Launch”. The bot cannot launch while something important is empty: the last step shows what is left.
+
+Need more? Press “Open the full bot flow”. “Add a step” shows the main steps there, and “Show all steps” opens the rest.
+
+If you already know how to set everything up, choose “Start from a blank sheet”. Ready bots are below: take one and change anything in it.
 
 ## Buttons and messages {#buttons}
 

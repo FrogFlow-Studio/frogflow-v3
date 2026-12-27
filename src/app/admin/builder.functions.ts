@@ -1,3 +1,4 @@
+import { GOALS } from "@/core/builder/build/goals";
 import { TEMPLATE_IDS } from "@/core/builder/build/templates";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -34,11 +35,19 @@ export const describeBotFn = createServerFn({ method: "POST" })
 
 /** Начать своего бота с готового: запись, заявки, опрос или билеты. ИИ не нужен. */
 export const startTemplateFn = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ template: z.enum(TEMPLATE_IDS) }).parse(d))
+  .validator((d: unknown) =>
+    z
+      .object({
+        template: z.enum(TEMPLATE_IDS),
+        // Что бот должен делать: из этого собирается первая схема вместо пустого листа.
+        goals: z.array(z.enum(GOALS)).max(GOALS.length).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const ctx = await manager();
     const { startTemplate } = await import("./builder.server");
-    return { result: await startTemplate(ctx, data.template) };
+    return { result: await startTemplate(ctx, data.template, data.goals) };
   });
 
 /** Служебная: сохранить правку схемы своего бота, сделанную на экране. Помощнику не нужна. */

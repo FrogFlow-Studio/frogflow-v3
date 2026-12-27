@@ -22,7 +22,8 @@ test("двадцать шагов: сохраняется само, пережи
   await button("Войти").click();
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/builder");
-  await button("Собрать самому").click();
+  await button("Начать с пустого листа").click();
+  await button("Показать все шаги").click();
   await expect(page.getByRole("heading", { name: "Шаги", exact: true })).toBeVisible();
   // Подсказка первой сборки тоже список: скрываем, после перезагрузки она не возвращается.
   await button("Скрыть подсказку").click();
