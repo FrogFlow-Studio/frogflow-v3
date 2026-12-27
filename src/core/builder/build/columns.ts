@@ -28,6 +28,7 @@ export function tableRole(spec: BotSpec, table: string): "booking" | "order" | "
     if (s.block === "booking.slots" && named("table", "bookings") === table) return "booking";
     if (s.block === "shop.cart" && named("ordersTable", "orders") === table) return "order";
     if (s.block === "ticket.issue" && named("table", "tickets") === table) return "money";
+    if (s.block === "gift.issue" && named("table", "gifts") === table) return "money";
   }
   return table === "invoices" || spec.payments?.table === table ? "money" : "own";
 }

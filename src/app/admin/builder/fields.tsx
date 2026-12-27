@@ -29,11 +29,12 @@ import type { VarInfo } from "@/core/builder/build/vars";
 import { formSteps } from "@/core/builder/spec/answers";
 import type { BotSpec, Condition as ConditionRule, Lang, LocalText } from "@/core/builder/spec";
 import type { AdminKey } from "@/app/i18n/admin";
-import { columnTitle, pickText, tableTitle, varTitle } from "./labels";
+import { columnTitle, pickText, tableTitle, varTitle, wayTitle } from "./labels";
 import { CellsField } from "./cells";
 import { CardsField, MediaField, PlaceField } from "./media";
 import type { Screen } from "./shared";
 import { TextTools } from "./text-tools";
+import { WaysField } from "./ways";
 
 const BLANK = /‹[^›]*›/;
 
@@ -222,6 +223,8 @@ function optionTitle(s: Screen, spec: BotSpec, id: string, set: Setting, value: 
     }
     case "scale":
       return value === "5" ? "⭐ 1–5" : "1–10";
+    case "way":
+      return value ? wayTitle(s.t, value) : s.t("builder.way.any");
     case "currency":
       return value;
   }
@@ -231,7 +234,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7];
 /** Как назвать «столбца нет» у каждой настройки. */
 const NONE = new Set(["by", "stock", "daysOffField"]);
 /** Подсказка, как это писать. */
-const HINTED = new Set(["like", "breaks", "daysOff"]);
+const HINTED = new Set(["like", "breaks", "daysOff", "tips"]);
 
 function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Setting }) {
   const label = set.label
@@ -265,7 +268,7 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
               set.fallback !== undefined
                 ? String(set.fallback)
                 : s.t(
-                    EXTRA.has(set.key) || CHECK.test(set.key)
+                    EXTRA.has(set.key) || OFF.has(set.key) || CHECK.test(set.key)
                       ? "builder.notSet"
                       : "builder.unlimited",
                   )
@@ -425,6 +428,8 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
       return <MediaField s={s} spec={spec} id={id} lang={lang} onChange={onChange} />;
     case "cards":
       return <CardsField s={s} spec={spec} id={id} lang={lang} onChange={onChange} />;
+    case "ways":
+      return <WaysField s={s} spec={spec} lang={lang} value={set.value} onChange={put} />;
     case "place":
       return <PlaceField s={s} spec={spec} id={id} onChange={onChange} value={set.value} />;
     case "plain":
@@ -478,6 +483,8 @@ function SettingField({ s, spec, id, lang, onChange, set }: Edit & { set: Settin
 
 /** Редкие настройки сообщения. */
 const EXTRA = new Set(["replace", "typing", "pin", "deleteAfter"]);
+/** Не задано — значит, этого нет: предела тут не бывает. */
+const OFF = new Set(["remindAfter", "cancelAfter", "discountPercent", "discountFrom", "prepay"]);
 /** Проверка ответа: нужна не каждому вопросу. */
 const CHECK = /^(min|max)[A-Z]|^(like|error|known)$/;
 
@@ -686,14 +693,14 @@ export function ConditionFields({
   onChange: (next: ConditionChange) => void;
 }) {
   const about = vars.find((v) => v.name === nameOf(now));
-  const needs = now.op !== "set" && now.op !== "unset";
+  const needs = now.op !== "set" && now.op !== "unset" && about?.as !== "buyer";
   const value = String(now.value ?? "");
   const groups = CONDITION_GROUPS.map((g) => ({
     g,
     list: vars.filter((v) =>
       g === "time"
         ? v.as === "clock" || v.as === "day"
-        : g === (v.as === "many" || !v.as ? "answers" : v.as),
+        : g === (v.as === "many" || v.as === "buyer" || !v.as ? "answers" : v.as),
     ),
   })).filter((x) => x.list.length);
   return (
@@ -725,7 +732,7 @@ export function ConditionFields({
           {conditionOps(about).map((op) => (
             <option key={op} value={op}>
               {s.t(
-                `builder.op.${about.as === "clock" || about.as === "day" || about.as === "many" ? `${about.as}.` : ""}${op}` as AdminKey,
+                `builder.op.${about.as && about.as !== "tags" && about.as !== "calc" ? `${about.as}.` : ""}${op}` as AdminKey,
               )}
             </option>
           ))}

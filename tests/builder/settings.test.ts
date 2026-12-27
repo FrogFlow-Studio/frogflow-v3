@@ -61,12 +61,15 @@ function other(s: Setting): SettingValue {
       return "https://example.com/a.jpg";
     case "media":
       return { kind: "photo", url: "https://example.com/a.jpg" };
+    case "ways":
+      return [{ text: { ru: "Курьер", kk: "Курьер" }, price: 700, ask: "address" }];
     case "cards":
     case "place":
       return null;
     case "plain":
       if (s.key === "breaks") return "13:00-14:00";
       if (s.key === "daysOff") return "31.12.2026";
+      if (s.key === "tips") return "5, 15";
       return s.mode === "tel" ? "+7 701 111 22 33" : "Айгуль";
   }
 }

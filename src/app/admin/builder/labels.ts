@@ -121,6 +121,8 @@ const BLOCK_KIND: Record<string, string> = {
   "booking.mine": "bookings",
   "shop.cart": "shop",
   "pay.transfer": "transfer",
+  "pay.terms": "terms",
+  "gift.issue": "gift",
   "pay.invoice": "stars",
   "seats.pick": "seats",
   "seats.confirm": "confirm",
@@ -137,6 +139,9 @@ const BLOCK_KIND: Record<string, string> = {
   "table.drop": "drop",
 };
 
+const invoiceKind = (p: Record<string, unknown> | undefined) =>
+  p?.monthly === true ? "monthly" : (p?.currency ?? "XTR") === "XTR" ? "stars" : "card";
+
 /** Вид шага словами: тот же, что владелец выбирал, когда добавлял. */
 export function stepKind(t: T, step: Step): string {
   const kind =
@@ -145,7 +150,9 @@ export function stepKind(t: T, step: Step): string {
         ? "ask"
         : step.input
       : step.type === "block"
-        ? BLOCK_KIND[step.block]
+        ? step.block === "pay.invoice"
+          ? invoiceKind(step.params)
+          : BLOCK_KIND[step.block]
         : step.type === "schedule"
           ? step.repeat
             ? "repeat"

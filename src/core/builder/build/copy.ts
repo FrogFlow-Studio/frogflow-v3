@@ -216,7 +216,13 @@ export function pasteClip(
       s.type === "block"
         ? [
             typeof s.params?.saveAs === "string" ? s.params.saveAs : "",
-            { "seats.pick": "seats", "quiz.run": "quiz", "ticket.issue": "ticket" }[s.block] ?? "",
+            {
+              "seats.pick": "seats",
+              "quiz.run": "quiz",
+              "ticket.issue": "ticket",
+              "pay.terms": "bill",
+              "gift.issue": "gift",
+            }[s.block] ?? "",
             s.block.startsWith("pay.") ? "invoice" : s.block.startsWith("invite.") ? "invite" : "",
           ]
         : [],

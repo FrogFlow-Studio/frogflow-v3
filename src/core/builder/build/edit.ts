@@ -1,3 +1,4 @@
+import { withoutTerms } from "./pay";
 import type { BotSpec, Button, Lang, LocalText, Step } from "../spec";
 import { keepButtons } from "../spec/buttons";
 import { LANGUAGES } from "../spec/schema";
@@ -66,7 +67,9 @@ function ways(step: Step): Link[] {
     case "block":
       return [
         may("next", step.next),
-        ...(step.block.startsWith("pay.") ? [may("onPaid", step.params?.onPaid)] : []),
+        ...(step.block.startsWith("pay.") && step.block !== "pay.terms"
+          ? [may("onPaid", step.params?.onPaid)]
+          : []),
         may("onFail", step.onFail),
         ...(step.block === "access.invite" || step.block === "seats.pick"
           ? [may("onExpire", step.params?.onExpire)]
@@ -254,7 +257,9 @@ const entries = (spec: BotSpec): string[] => [
 /** Раздел оплат нужен, пока в боте есть счёт или перевод; без них он держал бы лишний шаг. */
 export function tidyPayments(spec: BotSpec): BotSpec {
   const paid = Object.values(spec.steps).flatMap((s) =>
-    s.type === "block" && s.block.startsWith("pay.") ? [s.params?.onPaid] : [],
+    s.type === "block" && s.block.startsWith("pay.") && s.block !== "pay.terms"
+      ? [s.params?.onPaid]
+      : [],
   );
   if (!paid.length) {
     const { payments: _, ...rest } = spec;
@@ -272,7 +277,9 @@ const savedVars = (s: Step): string[] =>
     ? (s.buttons ?? []).flatMap((b) => (b.set ? [b.set.as] : []))
     : "saveAs" in s && s.saveAs
       ? [s.saveAs]
-      : [];
+      : s.type === "block" && s.block === "pay.terms"
+        ? [param(s, "saveAs", "bill")]
+        : [];
 
 export function usedVars(spec: BotSpec): Record<string, true> {
   return Object.fromEntries(
@@ -288,7 +295,7 @@ export function removeStep(spec: BotSpec, id: string): BotSpec | null {
   const on = (links.find((l) => l.slot === "next") ?? links[0])?.to ?? null;
   const entry = spec.start === id || spec.payments?.onPaid === id;
   if (entry && !on) return null;
-  let out = spec;
+  let out = withoutTerms(spec, id);
   let to = on;
   if (!to) {
     // Конец разговора: кнопки, которые вели только сюда, больше ни к чему.
@@ -445,7 +452,8 @@ export function filledByBot(spec: BotSpec): Set<string> {
     if (step.block === "shop.cart") out.add(param(step, "ordersTable", "orders"));
     if (step.block === "quiz.run" && typeof step.params?.table === "string")
       out.add(step.params.table);
-    if (step.block.startsWith("pay.")) out.add("invoices");
+    if (step.block.startsWith("pay.") && step.block !== "pay.terms") out.add("invoices");
+    if (step.block === "gift.issue") out.add(param(step, "table", "gifts"));
     if (step.block === "ticket.issue") out.add(param(step, "table", "tickets"));
     if (step.block === "invite.credit") out.add(param(step, "table", "invites"));
   }

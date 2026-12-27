@@ -14,6 +14,17 @@ import { filledByBot, freeId, prune, setLink, stepOrder, tidyPayments } from "./
 import { everyLang } from "./screen";
 import { changeable, findable, newField } from "./columns";
 import { starter } from "./starter";
+import {
+  GIFT_FIELDS,
+  giftTable,
+  PROMO_FIELDS,
+  promoTable,
+  readTips,
+  readWays,
+  syncCurrency,
+  type Way,
+} from "./pay";
+import { ACQUIRER_KEYS, STARS_MONTHLY_MAX } from "../spec/acquirers";
 import { ASK_INPUTS } from "../spec/schema";
 import { MAX_PHOTOS, type AskInput, type AskStep } from "../spec/answers";
 import { breaksOf, daysOffOf } from "../spec/calendar";
@@ -49,10 +60,12 @@ export type Setting = {
   | { kind: "place"; value: { lat: number; lng: number } }
   /** Обычная строка без ответов клиента. */
   | { kind: "plain"; value: string; mode?: "tel" }
+  /** Способы получить заказ: подпись, цена, адрес. */
+  | { kind: "ways"; value: Way[] }
 );
 /** Из чего выбирают: экран подписывает варианты по-своему. */
 export type SelectOf =
-  "input" | "table" | "column" | "currency" | "var" | "option" | "scale" | "row";
+  "input" | "table" | "column" | "currency" | "var" | "option" | "scale" | "row" | "way";
 
 type Params = Record<string, unknown>;
 
@@ -383,6 +396,9 @@ function masterSettings(spec: BotSpec, id: string, p: Params): Setting[] {
   ];
 }
 
+/** Сертификат на столько, сколько заплатили. */
+const PAID_SUM = "{payment.amount}";
+
 const tablesWith = (spec: BotSpec, now: string, keys: string[]) =>
   Object.hasOwn(spec.tables, now) && !keys.includes(now) ? [now, ...keys] : keys;
 
@@ -429,7 +445,8 @@ function blockSettings(
     options: CURRENCIES,
     of: "currency",
   };
-  const amount: Setting = {
+  const waiting = [number("remindAfter", 1, 10080), number("cancelAfter", 5, 43200)];
+  const amount: Extract<Setting, { kind: "amount" }> = {
     key: "amount",
     kind: "amount",
     value: typeof p.amount === "number" || typeof p.amount === "string" ? p.amount : "",
@@ -517,9 +534,51 @@ function blockSettings(
       return [row, { key: "set", kind: "cells", value: set, table: str(p.table), vars }];
     }
     case "pay.transfer":
-      return [text("title", false), amount, currency, text("to", false), text("text")];
-    case "pay.invoice":
-      return [text("title", false), amount, text("description")];
+      return [text("title", false), amount, currency, text("to", false), text("text"), ...waiting];
+    case "pay.invoice": {
+      const stars = str(p.currency, "XTR").toUpperCase() === "XTR";
+      if (p.monthly === true)
+        return [text("title", false), number("amount", 1, STARS_MONTHLY_MAX), text("description")];
+      if (stars) return [text("title", false), amount, text("description"), ...waiting];
+      return [
+        text("title", false),
+        amount,
+        currency,
+        {
+          key: "provider",
+          kind: "select",
+          value: str(p.provider),
+          options: ["", ...ACQUIRER_KEYS],
+          of: "way",
+        },
+        text("description"),
+        ...waiting,
+      ];
+    }
+    case "pay.terms":
+      return [
+        amount,
+        // Звёзды в расчёт приходят от самого счёта: сменить их здесь значит сломать оплату.
+        ...(p.currency === "XTR" ? [] : [currency]),
+        { key: "delivery", kind: "ways", value: readWays(p.delivery ?? []) ?? [] },
+        number("discountPercent", 1, 100),
+        ...(p.discountPercent ? [number("discountFrom", 0, 1_000_000_000)] : []),
+        { key: "promo", kind: "bool", value: typeof p.promo === "string" },
+        { key: "gifts", kind: "bool", value: typeof p.gifts === "string" },
+        { key: "tips", kind: "plain", value: Array.isArray(p.tips) ? p.tips.join(", ") : "" },
+        number("prepay", 1, 99),
+      ];
+    case "gift.issue":
+      return [
+        {
+          ...amount,
+          value: amount.value === "" ? PAID_SUM : amount.value,
+          vars: [known("payment.amount", "number", null, "payment.amount"), ...numbers],
+        },
+        currency,
+        { key: "giftDays", kind: "number", value: num(p.days), min: 1, max: 3650 },
+        text("text"),
+      ];
     case "access.invite":
       return [line("channel"), number("days", 1, 3650), text("text")];
     case "access.revoke":
@@ -575,6 +634,7 @@ export type SettingValue =
   | LocalText
   | Media
   | Record<string, string>
+  | Way[]
   | null;
 
 /** Пустой текст на всех языках — владелец его убрал: блок скажет обычное. */
@@ -736,7 +796,17 @@ function setParam(
       if (typeof value === "number") return value > 0 ? wrote(value) : null;
       return setting.vars.some((v) => `{${v.ref}}` === value) ? wrote(value) : null;
     }
+    case "ways": {
+      const list = readWays(value);
+      return list && wrote(list.length ? list : undefined);
+    }
     case "bool":
+      if (step.block === "pay.terms" && (key === "promo" || key === "gifts")) {
+        if (value !== true) return wrote(undefined);
+        const made = key === "promo" ? promoTable(spec) : giftTable(spec);
+        const params = { ...rest, [key]: made.key };
+        return put(made.spec, id, { ...step, params });
+      }
       // Искать «любую строку любого клиента» нельзя: без своих строк нужен столбец.
       if (step.block === "table.find" && key === "mine" && value !== true && !rest.by)
         return wrote(undefined, { by: columnsOf(spec, str(rest.table))[0] });
@@ -744,6 +814,10 @@ function setParam(
     case "plain": {
       const v = str(value).trim();
       if (!v) return wrote(undefined);
+      if (key === "tips") {
+        const list = readTips(v);
+        return list && wrote(list);
+      }
       // Каждый кусок обязан быть понятен: молча пропущенный отпуск обернётся записью.
       const parts = v.split(/[,;\n]/).filter((x) => x.trim());
       const read = key === "breaks" ? breaksOf(v) : daysOffOf(v);
@@ -781,8 +855,13 @@ function setParam(
     case "number":
       if (key === "days" && step.block === "access.invite")
         return setAccessDays(spec, id, step, value as number | null);
+      if (key === "giftDays") {
+        const { days: _d, ...bare } = rest;
+        return put(spec, id, { ...step, params: value ? { ...bare, days: value } : bare });
+      }
       return wrote(value ?? undefined);
     case "select": {
+      if (key === "currency") return syncCurrency(wrote(value), id, String(value));
       if (step.block === "table.show" && key === "table") {
         const { where: _w, sort: _s, desc: _d, mine: _m, ...plain } = rest;
         const fields = spec.tables[String(value)]!.fields;
@@ -925,7 +1004,7 @@ export interface ConditionChoice {
   /** Варианты ответа, если их список известен. */
   options: Array<{ value: string; text: LocalText }> | null;
   /** Не ответ клиента: метка, счётчик, время дня, день недели. */
-  as?: "tags" | "calc" | "clock" | "day" | "many";
+  as?: "tags" | "calc" | "clock" | "day" | "many" | "buyer";
 }
 
 const FIELD_NAME = /^[a-z][a-z0-9_]{0,39}$/;
@@ -1001,6 +1080,17 @@ function worldChoices(spec: BotSpec): ConditionChoice[] {
       as: part,
     }));
   return [
+    // Платил ли клиент хоть раз: без оплаты в боте спрашивать не о чем.
+    ...(spec.payments
+      ? [
+          {
+            name: "buyer.n",
+            info: known("buyer.n", "number", null, "buyer.n"),
+            options: null,
+            as: "buyer" as const,
+          },
+        ]
+      : []),
     ...named("tags", spec.tags),
     ...named("calc", spec.counters),
     ...(["clock", "day"] as const).map((as) => ({
@@ -1051,7 +1141,7 @@ export interface ConditionChange {
 /** Какие сравнения имеют смысл для такого ответа. */
 export function conditionOps(v: ConditionChoice): ConditionOp[] {
   if (v.as === "tags" || v.as === "many" || v.info.kind === "place") return ["set", "unset"];
-  if (v.as === "clock") return ["gte", "lt"];
+  if (v.as === "clock" || v.as === "buyer") return ["gte", "lt"];
   if (v.as === "day") return ["eq", "ne", "gte", "lte"];
   if (v.options) return ["eq", "ne", "set", "unset"];
   if (v.info.kind === "number") return ["gte", "lte", "eq"];
@@ -1075,6 +1165,7 @@ export function nextCondition(
   const want = change.op ?? (was === about.name ? (now!.op as ConditionOp) : undefined);
   const op = want && ops.includes(want) ? want : ops[0]!;
   if (op === "set" || op === "unset") return { ...at, op };
+  if (about.as === "buyer") return { ...at, op, value: 1 };
   const same = was === about.name;
   const raw = change.value ?? (same && now?.value !== undefined ? String(now.value) : "");
   if (about.options) {
@@ -1249,6 +1340,7 @@ export function tableUsers(spec: BotSpec, key: string): string[] {
     "ticket.issue": "tickets",
     "invite.link": "invites",
     "invite.credit": "invites",
+    "gift.issue": "gifts",
   };
   return Object.entries(spec.steps).flatMap(([id, s]) => {
     const uses =
@@ -1258,7 +1350,8 @@ export function tableUsers(spec: BotSpec, key: string): string[] {
           ? s.table === key
           : s.type === "block"
             ? str(s.params?.table, usual[s.block]) === key ||
-              (s.block === "shop.cart" && str(s.params?.ordersTable, "orders") === key)
+              (s.block === "shop.cart" && str(s.params?.ordersTable, "orders") === key) ||
+              (s.block === "pay.terms" && [s.params?.promo, s.params?.gifts].includes(key))
             : false;
     return uses ? [id] : [];
   });
@@ -1317,6 +1410,10 @@ export function removeColumn(spec: BotSpec, key: string, field: string): BotSpec
       ["name", "price", "description", "photo", "status", s.params?.stock].includes(field)
     )
       return null;
+    if (s.block === "pay.terms" && s.params?.promo === key && PROMO_FIELDS.includes(field))
+      return null;
+    if (["pay.terms", "gift.issue"].includes(s.block) && s.params?.promo !== key)
+      if (GIFT_FIELDS.includes(field)) return null;
     if (s.block === "booking.slots" && ["date", "time", "status"].includes(field)) return null;
     if (s.block.startsWith("table.") && JSON.stringify(s.params).includes(`"${field}"`))
       return null;

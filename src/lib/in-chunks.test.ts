@@ -55,6 +55,10 @@ const ALLOWED: Record<string, string[]> = {
     `${FIXED} (таблицы денег: счета и оплаты)`,
     "магазины конструктора: scope приходит кусками от крона retention",
   ],
+  "src/app/admin/builder-money.server.ts": [
+    `${FIXED} (таблицы денег одного бота)`,
+    `${FIXED} (таблицы денег одного бота)`,
+  ],
   "src/app/admin/builder-rows.server.ts": ["клиенты сотрудника: parts уже нарезаны по CHUNK"],
   "src/app/admin/orders.functions.ts": [`${PAGE} (заказы из «Не доставлено», ≤ 200)`],
   "src/app/admin/invoice.server.ts": [FEW],

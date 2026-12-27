@@ -3,6 +3,7 @@ import { filledByBot, freeId, home, setLink, stepLinks, tidyPayments, usedVars }
 import { insertButton, MAX_BUTTONS, settleStep } from "./buttons";
 import { changeable, findable, withStatuses } from "./columns";
 import { addName, type Named } from "./logic";
+import { giftTable, newWay, takesMoney } from "./pay";
 import { rowVars } from "./settings";
 import { starter, starterOne, type StarterKey } from "./starter";
 import { paidBefore, stepsBefore, varsBefore, type VarInfo } from "./vars";
@@ -40,8 +41,12 @@ export const PALETTE = {
     "booking_master",
     "bookings",
     "shop",
+    "terms",
     "transfer",
+    "card",
     "stars",
+    "monthly",
+    "gift",
     "seats",
     "ticket",
     "access",
@@ -103,8 +108,12 @@ const BUTTON: Record<StepKind, StarterKey> = {
   change: "goMore",
   drop: "goMore",
   shop: "goShop",
+  terms: "goPay",
   transfer: "goPay",
+  card: "goPay",
   stars: "goPay",
+  monthly: "goWeekly",
+  gift: "goGift",
   seats: "goSeats",
   ticket: "goTicket",
   access: "goAccess",
@@ -223,10 +232,11 @@ interface Chain {
   lastSlot?: string;
 }
 
-/** Сумма счёта: итог мест или заказа, цена выбранной строки, иначе число, которое впишут. */
+/** Сумма счёта: готовый расчёт, итог мест или заказа, цена выбранной строки, иначе число, которое впишут. */
 function amount(b: Sheet): string | number {
   const has = (ref: string) => b.vars.find((v) => v.ref === ref);
-  const total = has("seats.total") ?? has("order.total");
+  const bill = [...b.vars].reverse().find((v) => v.key === "bill.now");
+  const total = bill ?? has("seats.total") ?? has("order.total");
   if (total) return `{${total.ref}}`;
   for (const v of [...b.vars].reverse()) {
     const step = v.from ? b.spec.steps[v.from] : undefined;
@@ -262,6 +272,19 @@ function transfer(b: Sheet, to: string, title = b.text("payTitle"), sum = amount
   return { id, last: thanks };
 }
 
+/** Счёт картой или Звёздами: дальше разговор идёт сам, когда деньги пришли. */
+function invoice(b: Sheet, params: Record<string, unknown>): Chain {
+  const onFail = b.human();
+  const thanks = b.step({ type: "message", text: b.text("paid"), next: b.cont });
+  const id = b.step({
+    type: "block",
+    block: "pay.invoice",
+    params: { product: "item", ...params, onPaid: confirmSeats(b, thanks) },
+    onFail,
+  });
+  return { id, last: thanks };
+}
+
 function owned(b: Sheet): { table: string; label: string } {
   const filled = filledByBot(b.spec);
   for (const [key, t] of Object.entries(b.spec.tables)) {
@@ -279,11 +302,26 @@ function owned(b: Sheet): { table: string; label: string } {
 /** Имя клиента и его ответы. */
 const answers = (vars: VarInfo[]) => ["user.name", ...picked(vars).map((v) => v.ref)];
 
+/** Это в записку и таблицу само не идёт: промежуточные числа и то, что видно в журнале оплат. */
+const HIDDEN = new Set([
+  "invoice.currency",
+  "invoice.amount",
+  "invite.count",
+  "bill.now",
+  "bill.discount",
+  "bill.delivery",
+  "bill.tip",
+  "bill.code",
+  "gift.code",
+  "gift.sum",
+  "gift.until",
+]);
+
 /** Из выбранной строки таблицы в записку и таблицу идёт её название, а не все столбцы. */
 function picked(vars: VarInfo[]): VarInfo[] {
   const rows = new Set<string>();
   return vars.filter(answerKind).filter((v) => {
-    if (v.key) return !["invoice.currency", "invoice.amount", "invite.count"].includes(v.key);
+    if (v.key) return !HIDDEN.has(v.key);
     const [name, field] = v.ref.split(".");
     if (!field || field === "map") return true;
     if (rows.has(name!)) return false;
@@ -313,6 +351,10 @@ const SYS_LABEL: Record<string, StarterKey> = {
   "seats.total": "total",
   "seats.count": "number",
   "ticket.number": "number",
+  "bill.total": "total",
+  "bill.rest": "rest",
+  "bill.delivery_name": "delivery",
+  "bill.address": "address",
 };
 
 const ask = (input: Extract<Step, { type: "ask" }>["input"], text: StarterKey, name: string) =>
@@ -568,22 +610,72 @@ const BUILD: Record<StepKind, (b: Sheet, o: AddOptions) => Chain | null> = {
 
   transfer: (b) => transfer(b, b.cont),
 
-  stars: (b) => {
-    const onFail = b.human();
-    const thanks = b.step({ type: "message", text: b.text("paid"), next: b.cont });
+  card: (b) => invoice(b, { title: b.text("payTitle"), amount: amount(b), currency: "KZT" }),
+
+  stars: (b) => invoice(b, { title: b.text("payTitle"), amount: 100, currency: "XTR" }),
+
+  monthly: (b) =>
+    invoice(b, { title: b.text("monthlyTitle"), amount: 100, currency: "XTR", monthly: true }),
+
+  terms: (b) => {
+    const saveAs = b.saveAs("bill");
+    const now = `{${saveAs}.now}`;
+    const pay = b.spec.steps[b.cont];
+    const params = (sum: unknown, currency: unknown) => ({
+      amount: sum,
+      currency,
+      ...(b.vars.some((v) => v.key === "order.total")
+        ? { delivery: [newWay(b.spec, []), newWay(b.spec, [newWay(b.spec, [])])] }
+        : {}),
+      saveAs,
+    });
+    // Оплата уже стоит дальше: она возьмёт итог расчёта вместо прежней суммы.
+    if (takesMoney(pay) && !pay.params?.monthly && !/\.now\}$/.test(String(pay.params?.amount))) {
+      const next = { ...pay, params: { ...pay.params, amount: now } };
+      const into = Object.values(b.spec.steps).flatMap((s) =>
+        stepLinks(s).filter((l) => l.to === b.cont),
+      );
+      const onFail = b.human();
+      // В ту же оплату приходят и другим путём, без расчёта: ему остаётся прежняя.
+      const to = into.length > 1 ? b.step(next) : b.cont;
+      if (to === b.cont) b.spec = { ...b.spec, steps: { ...b.spec.steps, [to]: next } };
+      const currency = pay.params?.currency ?? (pay.block === "pay.invoice" ? "XTR" : "KZT");
+      return {
+        id: b.step({
+          type: "block",
+          block: "pay.terms",
+          params: params(pay.params?.amount, currency),
+          next: to,
+          onFail,
+        }),
+      };
+    }
+    const sum = amount(b);
+    const paid = transfer(b, b.cont, undefined, now);
     const id = b.step({
       type: "block",
-      block: "pay.invoice",
-      params: {
-        product: "item",
-        title: b.text("payTitle"),
-        amount: 100,
-        currency: "XTR",
-        onPaid: confirmSeats(b, thanks),
-      },
+      block: "pay.terms",
+      params: params(sum, "KZT"),
+      next: paid.id,
+      onFail: b.human(),
+    });
+    return { id, last: paid.last! };
+  },
+
+  gift: (b) => {
+    const onFail = b.human();
+    const { spec, key } = giftTable(b.spec);
+    b.spec = spec;
+    const issue = b.step({
+      type: "block",
+      block: "gift.issue",
+      params: { table: key },
+      next: b.cont,
       onFail,
     });
-    return { id, last: thanks };
+    // Сертификат выдаётся только за деньги: без оплаты сначала встаёт перевод.
+    if (b.paid) return { id: issue };
+    return { id: transfer(b, issue, b.text("giftTitle"), 5000).id, last: issue };
   },
 
   seats: (b) => {

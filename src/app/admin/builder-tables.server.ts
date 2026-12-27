@@ -24,6 +24,7 @@ const SYSTEM: Record<string, string[]> = {
   orders: ["number", "items", "total", "currency", "delivery_name", "address", "client", "status"],
   invoices: ["id", "title", "amount", "currency", "code", "rest", "status"],
   tickets: ["number", "event", "holder", "status", "used_at"],
+  gifts: ["code", "amount", "left", "currency", "until", "status"],
   invites: ["referrer", "invitee_name", "at"],
   payments: [
     "amount",

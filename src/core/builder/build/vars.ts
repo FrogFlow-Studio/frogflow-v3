@@ -22,6 +22,12 @@ const OUTPUT = {
   "seats.pick": ["seats", ["list"], ["count", "total"]],
   "ticket.issue": ["ticket", ["number"], []],
   "invite.link": ["invite", [], ["count"]],
+  "pay.terms": [
+    "bill",
+    ["delivery_name", "address", "code"],
+    ["now", "total", "rest", "discount", "delivery", "tip"],
+  ],
+  "gift.issue": ["gift", ["code", "sum", "until"], []],
   "pay.transfer": ["invoice", ["currency"], ["amount"]],
   "pay.invoice": ["invoice", ["currency"], ["amount"]],
 } as const;
@@ -48,6 +54,20 @@ export const SYS_VARS = [
   "invite.count",
   "invoice.currency",
   "invoice.amount",
+  "bill.now",
+  "bill.total",
+  "bill.rest",
+  "bill.discount",
+  "bill.delivery",
+  "bill.delivery_name",
+  "bill.address",
+  "bill.tip",
+  "bill.code",
+  "gift.code",
+  "gift.sum",
+  "gift.until",
+  "payment.amount",
+  "buyer.n",
 ] as const;
 export type SysVar = (typeof SYS_VARS)[number];
 
@@ -61,7 +81,12 @@ export function stepsBefore(spec: BotSpec, id: string): Set<string> {
   const paid = spec.payments?.onPaid;
   if (paid)
     for (const [from, step] of Object.entries(spec.steps))
-      if (step.type === "block" && step.block.startsWith("pay.") && !step.params?.onPaid)
+      if (
+        step.type === "block" &&
+        step.block.startsWith("pay.") &&
+        step.block !== "pay.terms" &&
+        !step.params?.onPaid
+      )
         into.set(paid, [...(into.get(paid) ?? []), from]);
   const seen = new Set<string>();
   const queue = [...(into.get(id) ?? [])];
@@ -77,7 +102,7 @@ export function stepsBefore(spec: BotSpec, id: string): Set<string> {
 export function paidBefore(spec: BotSpec, id: string): boolean {
   const before = new Set([id, ...stepsBefore(spec, id)]);
   const after = (s: Step) =>
-    s.type === "block" && s.block.startsWith("pay.")
+    s.type === "block" && s.block.startsWith("pay.") && s.block !== "pay.terms"
       ? ((s.params?.onPaid as string | undefined) ?? spec.payments?.onPaid)
       : undefined;
   return [...before].some((b) => {
@@ -111,6 +136,29 @@ const NIGHTS: Record<Lang, string> = {
 /** «Когда заезд: сколько ночей». */
 const withWord = (text: LocalText, word: Record<Lang, string>): LocalText =>
   Object.fromEntries(Object.entries(text).map(([l, v]) => [l, `${v}: ${word[l as Lang]}`]));
+
+/** Расчёт знает только то, что в нём включили: пустые строки в записке владельцу не нужны. */
+function counted(p: Record<string, unknown>, key: SysVar): boolean {
+  const ways = Array.isArray(p.delivery) ? (p.delivery as Array<{ ask?: string }>) : [];
+  const codes = !!(p.promo || p.gifts);
+  switch (key) {
+    case "bill.delivery":
+    case "bill.delivery_name":
+      return ways.length > 0;
+    case "bill.address":
+      return ways.some((w) => w.ask === "address");
+    case "bill.code":
+      return codes;
+    case "bill.tip":
+      return Array.isArray(p.tips) && p.tips.length > 0;
+    case "bill.rest":
+      return typeof p.prepay === "number" && p.prepay > 0 && p.prepay < 100;
+    case "bill.discount":
+      return codes || !!p.discountPercent;
+    default:
+      return true;
+  }
+}
 
 export function stepVars(spec: BotSpec, id: string): VarInfo[] {
   const step = spec.steps[id];
@@ -169,7 +217,8 @@ export function stepVars(spec: BotSpec, id: string): VarInfo[] {
     label: null,
     key: `${def}.${field}` as SysVar,
   });
-  return [...texts.map(info("text")), ...numbers.map(info("number"))];
+  const all = [...texts.map(info("text")), ...numbers.map(info("number"))];
+  return step.block === "pay.terms" ? all.filter((v) => counted(step.params ?? {}, v.key!)) : all;
 }
 
 const counterVars = (spec: BotSpec): VarInfo[] =>
