@@ -362,6 +362,16 @@ describe("админка «Классы и недели»", () => {
     );
   });
 
+  it("без способа оплаты подсказка запуска просит его добавить; выключенный не считается", async () => {
+    const { ctx, db } = withConfig("aat_subs_bot");
+    db.tables.payment_methods = [];
+    expect((await gradeSubsPage(ctx, WED2)).setup.payOk).toBe(false);
+    db.tables.payment_methods = [{ id: "pm1", bot_id: T, country_code: "KZ", is_active: false }];
+    expect((await gradeSubsPage(ctx, WED2)).setup.payOk).toBe(false);
+    db.tables.payment_methods = [{ id: "pm1", bot_id: T, country_code: "KZ", is_active: true }];
+    expect((await gradeSubsPage(ctx, WED2)).setup.payOk).toBe(true);
+  });
+
   it("сообщение подписчикам: каждому один раз, заблокировавший отмечен и дальше пропускается", async () => {
     const { ctx, db } = withConfig("aat_subs_bot");
     sentTg.length = 0;

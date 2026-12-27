@@ -98,6 +98,9 @@ export const ru = {
   "gradeSubs.launch.fixed": "Ссылки поставлены: {n}.",
   "gradeSubs.launch.ready": "Всё готово: бот продаёт подписки.",
   "gradeSubs.goChannels": "Открыть «Каналы»",
+  "gradeSubs.launch.pay": "Добавьте способ оплаты: без него подписку не купить.",
+  "gradeSubs.launch.payOk": "Оплата настроена.",
+  "gradeSubs.goPayments": "Открыть «Оплату»",
   "gradeSubs.protect": "Запретить пересылку и сохранение файлов",
   "gradeSubs.protectHint":
     "Файлы нельзя будет переслать, скачать и распечатать. Если задания печатают, оставьте выключенным.",
@@ -252,6 +255,9 @@ export const kk: SectionDict<typeof ru> = {
   "gradeSubs.launch.fixed": "Сілтемелер қойылды: {n}.",
   "gradeSubs.launch.ready": "Бәрі дайын: бот жазылымдарды сатады.",
   "gradeSubs.goChannels": "«Арналарды» ашу",
+  "gradeSubs.launch.pay": "Төлем тәсілін қосыңыз: онсыз жазылымды сатып алу мүмкін емес.",
+  "gradeSubs.launch.payOk": "Төлем бапталған.",
+  "gradeSubs.goPayments": "«Төлемді» ашу",
   "gradeSubs.protect": "Файлдарды бөлісуге және сақтауға тыйым салу",
   "gradeSubs.protectHint":
     "Файлдарды бөлісу, жүктеп алу және басып шығару мүмкін болмайды. Тапсырмаларды басып шығарса, өшірулі қалдырыңыз.",
@@ -406,6 +412,9 @@ export const en: SectionDict<typeof ru> = {
   "gradeSubs.launch.fixed": "Links added: {n}.",
   "gradeSubs.launch.ready": "All set: the bot is selling subscriptions.",
   "gradeSubs.goChannels": "Open Channels",
+  "gradeSubs.launch.pay": "Add a payment method: without it no one can buy a subscription.",
+  "gradeSubs.launch.payOk": "Payments are set up.",
+  "gradeSubs.goPayments": "Open Payments",
   "gradeSubs.protect": "Block forwarding and saving files",
   "gradeSubs.protectHint":
     "Files can't be forwarded, downloaded or printed. If families print the tasks, leave this off.",
@@ -561,6 +570,9 @@ export const uz: SectionDict<typeof ru> = {
   "gradeSubs.launch.fixed": "Havolalar qo‘yildi: {n}.",
   "gradeSubs.launch.ready": "Hammasi tayyor: bot obunalarni sotmoqda.",
   "gradeSubs.goChannels": "«Kanallar»ni ochish",
+  "gradeSubs.launch.pay": "To‘lov usulini qo‘shing: usiz obunani sotib olib bo‘lmaydi.",
+  "gradeSubs.launch.payOk": "To‘lov sozlangan.",
+  "gradeSubs.goPayments": "«To‘lov»ni ochish",
   "gradeSubs.protect": "Fayllarni ulashish va saqlashni taqiqlash",
   "gradeSubs.protectHint":
     "Fayllarni ulashib, yuklab olib va chop etib bo‘lmaydi. Vazifalar chop etilsa, o‘chiq qoldiring.",

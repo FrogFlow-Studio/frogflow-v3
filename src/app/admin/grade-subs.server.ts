@@ -103,6 +103,8 @@ export type GradeStats = {
 export type GradeSetup = {
   bot: string | null;
   tokenOk: boolean;
+  /** Есть чем заплатить: способ оплаты с реквизитами, Kaspi Pay или Robokassa. */
+  payOk: boolean;
   quarters: boolean;
   classOpen: boolean;
   /** Открытые классы без единого товара. */
@@ -236,11 +238,33 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
     counts,
     subscribers: subs,
     stats,
-    setup: gradeSetup(ctx, cfg, products),
+    setup: gradeSetup(ctx, cfg, products, await canTakePayment(ctx)),
   };
 }
 
-function gradeSetup(ctx: TenantContext, cfg: GradeConfig, products: GradeProduct[]): GradeSetup {
+/**
+ * Может ли магазин принять оплату подписки: активный способ оплаты
+ * (реквизиты, чек) или готовая касса Kaspi Pay / Robokassa. Без этого
+ * покупатель дойдёт до «Купить» и упрётся в пустой выбор оплаты.
+ */
+async function canTakePayment(ctx: TenantContext): Promise<boolean> {
+  const { count, error } = await ctx.db
+    .from("payment_methods")
+    .select("id", { count: "exact", head: true })
+    .eq("is_active", true);
+  if (error) throw serverFailure(`Способы оплаты: ${error.message}`);
+  if ((count ?? 0) > 0) return true;
+  const { kaspiApipayFor, robokassaFor } = await import("@/core/payments/payment");
+  if ((await kaspiApipayFor(ctx)).ready) return true;
+  return (await robokassaFor(ctx)).ready;
+}
+
+function gradeSetup(
+  ctx: TenantContext,
+  cfg: GradeConfig,
+  products: GradeProduct[],
+  payOk: boolean,
+): GradeSetup {
   const byId = new Map(products.map((p) => [p.id, p]));
   const badLinks: string[] = [];
   for (const c of cfg.classes)
@@ -253,6 +277,7 @@ function gradeSetup(ctx: TenantContext, cfg: GradeConfig, products: GradeProduct
   return {
     bot: ctx.tenant.settings.telegram?.username ?? null,
     tokenOk: Boolean(ctx.tenant.telegramTokenEnc),
+    payOk,
     quarters: cfg.quarters.length > 0,
     classOpen: cfg.classes.some((c) => c.open),
     noProducts: cfg.classes

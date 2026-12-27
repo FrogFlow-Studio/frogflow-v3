@@ -781,6 +781,15 @@ function Launch({ data, t }: { data: Data; t: AdminT }) {
         </Link>
       ),
     },
+    {
+      ok: setup.payOk,
+      text: t(setup.payOk ? "gradeSubs.launch.payOk" : "gradeSubs.launch.pay"),
+      action: setup.payOk ? undefined : (
+        <Link to="/admin/settings" hash="payment-methods" className="btn-secondary text-xs">
+          {t("gradeSubs.goPayments")}
+        </Link>
+      ),
+    },
     { ok: setup.quarters, text: t("gradeSubs.launch.quarters") },
     { ok: setup.classOpen, text: t("gradeSubs.launch.open") },
     ...setup.noProducts.map((id) => ({
