@@ -10,6 +10,8 @@ export const ru = {
   "customer.email": "Почта",
   "customer.language": "Язык",
   "customer.country": "Страна",
+  "customer.countryHint":
+    "Покупатель ошибся при выборе? Смените страну: цены и оплата в боте пойдут по ней.",
   "customer.points": "Баллы",
   "customer.since": "С нами с",
   "customer.consultantReplied": "Последний ответ консультанта",
@@ -69,6 +71,8 @@ export const kk: SectionDict<typeof ru> = {
   "customer.email": "Пошта",
   "customer.language": "Тіл",
   "customer.country": "Ел",
+  "customer.countryHint":
+    "Сатып алушы қате таңдады ма? Елді ауыстырыңыз: боттағы бағалар мен төлем соған сай болады.",
   "customer.points": "Ұпайлар",
   "customer.since": "Бізбен бірге",
   "customer.consultantReplied": "Кеңесшінің соңғы жауабы",
@@ -128,6 +132,8 @@ export const en: SectionDict<typeof ru> = {
   "customer.email": "Email",
   "customer.language": "Language",
   "customer.country": "Country",
+  "customer.countryHint":
+    "Did the buyer pick the wrong one? Change the country: prices and payment in the bot will follow it.",
   "customer.points": "Points",
   "customer.since": "Customer since",
   "customer.consultantReplied": "Consultant's last reply",
@@ -187,6 +193,8 @@ export const uz: SectionDict<typeof ru> = {
   "customer.email": "Pochta",
   "customer.language": "Til",
   "customer.country": "Mamlakat",
+  "customer.countryHint":
+    "Xaridor xato tanladimi? Davlatni almashtiring: botdagi narxlar va to‘lov shunga ko‘ra bo‘ladi.",
   "customer.points": "Ballar",
   "customer.since": "Biz bilan",
   "customer.consultantReplied": "Maslahatchining oxirgi javobi",

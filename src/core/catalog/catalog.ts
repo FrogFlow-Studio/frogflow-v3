@@ -1,3 +1,4 @@
+import type { MaterialMeta } from "./material-meta";
 import { serverFailure } from "@/lib/server-failure";
 import { inChunks } from "@/lib/in-chunks";
 import { pageAll } from "@/core/db/page";
@@ -30,6 +31,8 @@ export type Product = ProductRow & {
   product_images: ProductImage[] | null;
   product_variants: ProductVariant[] | null;
   product_material_files: ProductMaterialFile[] | null;
+  /** Привязка файлов к вариантам и описания (core/catalog/material-meta), где подгружена. */
+  material_meta?: MaterialMeta | null;
 };
 
 /** Один select на все места, где нужен товар целиком: карточка, корзина, заказ. */
@@ -121,11 +124,14 @@ export async function getProduct(ctx: TenantContext, id: string): Promise<Produc
   return product;
 }
 
-/** Поисковая фраза → ilike-шаблон; спецсимволы PostgREST-фильтра гасятся. */
+/**
+ * Поисковая фраза → ilike-шаблон. Спецсимволы фильтра PostgREST становятся «_»
+ * (один любой символ), сам «_» остаётся: «товар_1» ищется как написан.
+ */
 export function searchPattern(query: string): string | null {
   const q = query
     .trim()
-    .replace(/[%_,()]/g, " ")
+    .replace(/[%*,()"\\]/g, "_")
     .slice(0, 80);
   return q ? `%${q}%` : null;
 }

@@ -17,10 +17,11 @@ test("карточка товара одной страницей: оглавл�
   // Вкладок нет, оглавление есть, все разделы на одной странице.
   await expect(page.getByRole("tablist")).toHaveCount(0);
   const toc = page.getByRole("navigation", { name: "Разделы карточки", exact: true });
-  for (const n of ["Основное", "Фото", "Цена", "Склад", "Варианты"])
+  for (const n of ["Основное", "Фото", "Цена", "Что получит покупатель"])
     await expect(toc.getByRole("link", { name: n, exact: true })).toBeVisible();
   await expect(page.locator("#sec-price")).toBeVisible();
-  await expect(page.locator("#sec-stock")).toBeVisible();
+  // Склад — только у физического товара (или если остаток уже задан).
+  await expect(page.locator("#sec-stock")).toBeHidden();
   await expect(page.getByLabel("Базовая цена", { exact: true })).toBeVisible();
 
   // Готовность: пока ничего не заполнено, не хватает названия и цены.

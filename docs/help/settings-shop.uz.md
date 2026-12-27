@@ -51,7 +51,7 @@ Maydonlar «Sodiqlik dasturi» moduli bo‘lganda ko‘rinadi.
 
 Maydon «Ko‘p tillilik» moduli bo‘lganda ko‘rinadi.
 
-- «Topshirishda so‘rash» — Telegram’da bot topshirishda har bir pozitsiya uchun tilni tugma bilan so‘raydi; Instagram va WhatsApp’da xaridor barcha tillarni oladi.
+- «Topshirishda so‘rash» — Telegram’da bot topshirishda har bir pozitsiya uchun tilni tugma bilan so‘raydi; Instagram, WhatsApp va saytda xaridor buyurtma sahifasiga havola oladi va u yerda bitta tilni tanlaydi; xat tanlangan tilda yuboriladi.
 - «Rasmiylashtirishdan oldin so‘rash (barcha tillar narxi bilan)» — xaridor tilni savatdayoq tanlaydi va «barcha tillar»ni olishi mumkin: shunda pozitsiya mahsulotning tillari qancha bo‘lsa, shuncha barobar qimmat turadi.
 
 ## Ko‘rsatma va topshirish xabariga qo‘shimcha {#shop-texts}

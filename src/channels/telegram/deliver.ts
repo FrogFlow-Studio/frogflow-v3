@@ -71,7 +71,18 @@ export function telegramMaterialSender(
     let allOk = true;
     for (let i = 0; i < materials.length; i++) {
       const mat = materials[i]!;
-      const caption = i === 0 ? `📁 <b>${escapeHtml(item.name_snapshot)}</b>` : "";
+      // Описание файла от продавца (core/catalog/material-meta) — под названием товара.
+      const note = typeof mat.note === "string" ? mat.note.trim() : "";
+      const caption =
+        i === 0 || note
+          ? [
+              i === 0 ? `📁 <b>${escapeHtml(item.name_snapshot)}</b>` : "",
+              note ? `<i>${escapeHtml(note)}</i>` : "",
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : "";
+      const plainCaption = note ? `${item.name_snapshot}\n${note}` : item.name_snapshot;
       let ok = false;
       if (mat.url && mat.lessonsInBot) {
         // Курс проходят в боте: одно понятное сообщение и кнопка первого урока (showLesson).
@@ -104,7 +115,7 @@ export function telegramMaterialSender(
             const r = await api.call("sendDocument", {
               chat_id: chatId,
               document: url,
-              caption: item.name_snapshot,
+              caption: plainCaption,
             });
             ok = r.ok;
           }
@@ -117,7 +128,7 @@ export function telegramMaterialSender(
             const data = await download(url, left(DOWNLOAD_TIMEOUT_MS));
             const timeoutMs = left(UPLOAD_TIMEOUT_MS);
             if (data && timeoutMs >= MIN_SLOT_MS)
-              ok = await uploadFile(api, chatId, item.name_snapshot, name, ext, data, timeoutMs);
+              ok = await uploadFile(api, chatId, plainCaption, name, ext, data, timeoutMs);
           }
           if (!ok) {
             const mb = size ? ` (${Math.round(size / MB)} МБ)` : "";

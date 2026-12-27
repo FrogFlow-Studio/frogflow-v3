@@ -86,6 +86,8 @@ export type CustomerCard = {
   email: string | null;
   language: string | null;
   country: string | null;
+  /** Код страны покупателя (KZ, RU…) — для смены страны в карточке. */
+  countryCode: string | null;
   /** День рождения «MM-DD» (core/funnel/birthday). */
   birthday: string | null;
   points: number;
@@ -222,6 +224,7 @@ export async function customerCard(
     email: u.email,
     language: typeof state.locale === "string" ? state.locale : u.language_code,
     country: typeof state.country_name === "string" ? state.country_name : null,
+    countryCode: typeof state.country_code === "string" ? state.country_code : null,
     birthday: typeof state.birthday === "string" ? state.birthday : null,
     points: Number(u.loyalty_points) || 0,
     createdAt: u.created_at,

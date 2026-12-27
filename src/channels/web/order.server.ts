@@ -101,7 +101,12 @@ async function deliverAndReport(ctx: TenantContext, order: OrderWithItems): Prom
       ? await deliverWebOrder(ctx, order.id)
       : await deliverOrder(ctx, order.id, (await invoiceLinkSender(ctx, order)).send, {
           lang: ctx.tenant.settings.default_locale ?? "ru",
-          allWhenAmbiguous: true,
+          // Покупатель на странице заказа: язык файлов выберет там.
+          ask: (await import("@/core/storefront/language-pick")).orderPageLanguageAsker(
+            ctx,
+            order.id,
+            ctx.tenant.settings.default_locale ?? "ru",
+          ),
         });
   if (r.failed > 0) await notifyDeliveryFailure(ctx, order, r);
   await notifyReferralReward(ctx, r.referral);

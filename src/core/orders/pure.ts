@@ -129,6 +129,19 @@ export function materialDownloadName(
   );
 }
 
+/**
+ * Подпись файла покупателю: имя (или запасное) и описание продавца, если есть
+ * (core/catalog/material-meta) — «Тетрадь — для 1 класса».
+ */
+export function materialLabel(
+  mat: Pick<MaterialSnapshot, "name" | "note">,
+  fallback: string,
+): string {
+  const name = mat.name?.trim() || fallback;
+  const note = typeof mat.note === "string" ? mat.note.trim() : "";
+  return note ? `${name} — ${note}` : name;
+}
+
 export function itemLanguages(item: OrderItemRow): Locale[] {
   return (["ru", "kk", "en", "uz"] as const).filter((l) => itemMaterials(item, l).length > 0);
 }

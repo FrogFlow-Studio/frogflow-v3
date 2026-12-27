@@ -311,7 +311,7 @@ export const invoiceProductsFn = createServerFn({ method: "GET" })
         "id, name, price, currency, fulfillment_kind, product_variants(id, name, price, sort_order)",
       )
       .eq("is_active", true);
-    const term = data.q.trim().replace(/[%_,()]/g, " ");
+    const term = data.q.trim().replace(/[%*,()"\\]/g, "_");
     if (term) q = q.ilike("name", `%${term}%`);
     const { data: rows, error } = await q.order("sort_order").order("name").limit(INVOICE_PAGE);
     if (error) throw serverFailure(error.message);

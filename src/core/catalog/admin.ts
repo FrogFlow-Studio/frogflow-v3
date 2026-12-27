@@ -18,7 +18,7 @@ import type { VariantMaterialsMap } from "./variant-materials";
 import type { Locale } from "@/core/i18n/locale";
 import { pickerTerm } from "./picker";
 import { toJson } from "@/core/json";
-import { isCourseProduct } from "@/core/courses/marker";
+import { COURSE_MARKER_URL, isCourseProduct } from "@/core/courses/marker";
 import { TOPIC_MARK } from "./topics";
 import { changesCatalog } from "./active-cache";
 
@@ -146,13 +146,19 @@ export type ProductListOpts = {
   lang?: ProductLangFilter | null;
   /** Только товары без темы для «Похожих» (core/catalog/topics) — что ещё не размечено. */
   noTopic?: boolean;
+  /** Только товары или только курсы (курс помечен COURSE_MARKER_URL в file_url). */
+  type?: ProductListType;
   offset?: number;
 };
+
+export const PRODUCT_LIST_TYPES = ["goods", "courses"] as const;
+export type ProductListType = (typeof PRODUCT_LIST_TYPES)[number];
 
 type Filterable<Q> = {
   or(filters: string): Q;
   contains(column: "category_ids", value: string): Q;
   eq(column: "is_active", value: boolean): Q;
+  eq(column: "file_url", value: string): Q;
   not(column: "keywords", operator: "ilike", value: string): Q;
 };
 
@@ -171,6 +177,9 @@ function productFilter(opts: ProductListOpts) {
     if (opts.categoryId) r = r.contains("category_ids", JSON.stringify([opts.categoryId]));
     if (opts.onlyInactive) r = r.eq("is_active", false);
     if (opts.noTopic) r = r.not("keywords", "ilike", `%${TOPIC_MARK}%`);
+    if (opts.type === "courses") r = r.eq("file_url", COURSE_MARKER_URL);
+    // file_url у товара обычно пуст: «не равно» в SQL пустые строки не берёт.
+    if (opts.type === "goods") r = r.or(`file_url.is.null,file_url.neq.${COURSE_MARKER_URL}`);
     return r;
   };
 }
@@ -378,6 +387,9 @@ export async function getProductForAdmin(ctx: TenantContext, id: string): Promis
   if (dataError) throw serverFailure(`Каталог: ${dataError.message}`);
   if (!data) return null;
   const prod = data as Product;
+  // Привязка файлов к вариантам и описания — без них форма сохранила бы файлы «для всех».
+  const { getMaterialMeta } = await import("./material-meta.server");
+  prod.material_meta = await getMaterialMeta(ctx, id);
   if (prod.product_variants?.length) {
     const { getVariantMaterials, resolveVariantMaterial } = await import("./variant-materials");
     const vm = await getVariantMaterials(ctx, id);
@@ -568,11 +580,20 @@ async function setProductMaterialsImpl(
   ]);
   if (hadError) throw serverFailure(`Каталог: ${hadError.message}`);
   if (legacyError) throw serverFailure(`Каталог: ${legacyError.message}`);
+  // Старый файл варианта (variant_materials) переезжает в файлы товара — он тоже «уже записан».
+  const { variantMaterialsKey, parseVariantMaterials } = await import("./variant-materials");
+  const { getSettingStrict } = await import("@/core/settings/settings");
+  const variantFiles = Object.values(
+    parseVariantMaterials(await getSettingStrict(ctx, variantMaterialsKey(productId))),
+  ).map((v) => v.filePath);
   // Старый файл v1 из полей товара (editableMaterials) — тоже «уже записан у строки».
   const stored = new Set(
-    [...(had ?? []).map((r) => r.file_path), legacy?.file_path, legacy?.file_path_kz].filter(
-      (k): k is string => Boolean(k),
-    ),
+    [
+      ...(had ?? []).map((r) => r.file_path),
+      legacy?.file_path,
+      legacy?.file_path_kz,
+      ...variantFiles,
+    ].filter((k): k is string => Boolean(k)),
   );
   for (const f of files)
     if (!isAdminInputStorageKey(ctx.tenant.id, f.filePath, stored))

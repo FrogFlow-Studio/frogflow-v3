@@ -1656,8 +1656,16 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/customers.functions",
   "method": "GET",
   "doc": "Покупатели магазина с поиском (имя, телефон, username).",
-  "hint": "Страница: /admin/customers «Покупатели»; /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/admin (listCustomers)",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/admin (listCustomers)",
   "input": "z.object({ q: z.string().optional() }).parse(d ?? {})"
+ },
+ {
+  "name": "customersPageFn",
+  "file": "admin/customers.functions",
+  "method": "GET",
+  "doc": "Страница «Покупатели»: до 200 самых новых под поиск и сколько подошло всего.",
+  "hint": "Страница: /admin/customers «Покупатели». Зовёт core/orders/admin (searchCustomers)",
+  "input": "z.object({ q: z.string().max(200).optional() }).parse(d ?? {})"
  },
  {
   "name": "blockedListFn",
@@ -1706,6 +1714,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "doc": "День рождения покупателя из карточки (core/funnel/birthday); пусто — убрать.",
   "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/funnel/birthday (parseBirthday, setCustomerBirthday); core/customers/customers (getCustomer)",
   "input": "z.object({ key: z.string().min(1).max(200), birthday: z.string().max(20) })"
+ },
+ {
+  "name": "customerCountriesFn",
+  "file": "admin/customers.functions",
+  "method": "GET",
+  "doc": "Страны оплаты магазина — для смены страны покупателя в карточке.",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/order-model (listActivePaymentMethods)",
+  "input": ""
+ },
+ {
+  "name": "saveCustomerCountryFn",
+  "file": "admin/customers.functions",
+  "method": "POST",
+  "doc": "Сменить страну покупателя (выбрал не ту в боте): цены и оплата пойдут по новой.",
+  "hint": "Страница: /admin/customers_/$key «Карточка покупателя». Зовёт core/orders/order-model (listActivePaymentMethods); core/customers/customers (getCustomer, setCustomerCountry)",
+  "input": "z.object({ key: z.string().min(1).max(200), code: z.string().min(1).max(10) })"
  },
  {
   "name": "setBlockedFn",
@@ -2681,7 +2705,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "GET",
   "doc": "Список товаров магазина: поиск q по названию и ключевым словам, категория, скрытые, сортировка; страницы по offset.",
   "hint": "Страница: /admin/products. Зовёт core/settings/payment-methods (listPaymentMethods); core/stock/forecast (forecastFor); core/catalog/topics.server (listShopTopics)",
-  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
+  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), type: z.enum([\"goods\", \"courses\"]).optional(), offset: z.number().int().min(0).max(1_000_000).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },
  {
   "name": "productPickerFn",
@@ -2744,8 +2768,8 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/products.functions",
   "method": "POST",
   "doc": "Карточка товара целиком (создать с id: null или переписать всю). Для правки цены, остатка, названия — editProductFn.",
-  "hint": "Страница: /admin/products_/$id; /admin/products_/new-course «Новый курс». Зовёт core/notify/budget (requestBudget); core/catalog/topics (joinKeywords); core/catalog/low-stock (saveProductThreshold)",
-  "input": "z.object({ id: uuid.nullable(), product: productInput }); где uuid = z.string().uuid(); productInput = z.object({ name: z.string().min(1).max(200), description: z.string().max(4000).default(\"\"), keywords: z.string().max(1000).default(\"\"), /** Темы для «Похожих» (core/catalog/topics); не передали — ключевые слова пишутся как есть. */ topics: z.array(z.string().max(200)).max(20).optional(), price: z.number().min(0), currency: z.string().length(3), countryPrices: z.record(z.string(), z.number().positive()).default({}), categoryIds: z.array(uuid).default([]), isActive: z.boolean().default(true), sortOrder: z.number().int().default(0), fulfillmentKind: z.enum([\"digital\", \"physical\"]), stockQuantity: z.number().int().min(0).nullable().default(null), leadTimeDays: z.number().int().min(0).nullable().default(null), images: z.array(z.string().min(1)).max(20).default([]), materials: z .array( z.object({ language: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), filePath: z.string().min(1), fileName: z.string().nullable(), }), ) .max(50) .default([]), variants: z .array( z.object({ name: z.string().min(1).max(80), price: z.number().min(0), filePath: z.string().nullable().optional(), fileName: z.string().nullable().optional(), }), ) .max(30) .default([]), /** Предупредить продавцу, когда остаток ≤ этого числа; null — порог магазина (core/catalog/low-stock). */ lowStockAt: z.number().int().min(0).max(100_000).nullable().default(null), /** Предзаказ при нехватке остатка (core/preorder): только физический …"
+  "hint": "Страница: /admin/products_/$id; /admin/products_/new-course «Новый курс». Зовёт core/notify/budget (requestBudget); core/catalog/topics (joinKeywords); core/catalog/material-meta (checkVariantFiles)",
+  "input": "z.object({ id: uuid.nullable(), product: productInput }); где uuid = z.string().uuid(); productInput = z.object({ name: z.string().min(1).max(200), description: z.string().max(4000).default(\"\"), keywords: z.string().max(1000).default(\"\"), /** Темы для «Похожих» (core/catalog/topics); не передали — ключевые слова пишутся как есть. */ topics: z.array(z.string().max(200)).max(20).optional(), price: z.number().min(0), currency: z.string().length(3), countryPrices: z.record(z.string(), z.number().positive()).default({}), categoryIds: z.array(uuid).default([]), isActive: z.boolean().default(true), sortOrder: z.number().int().default(0), fulfillmentKind: z.enum([\"digital\", \"physical\"]), stockQuantity: z.number().int().min(0).nullable().default(null), leadTimeDays: z.number().int().min(0).nullable().default(null), images: z.array(z.string().min(1)).max(20).default([]), materials: z .array( z.object({ language: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), filePath: z.string().min(1), fileName: z.string().nullable(), /** Вариант, которому достаётся файл (название); null — для всех (core/catalog/material-meta). */ variant: z.string().max(80).nullable().default(null), /** Короткое описание файла — подпись при выдаче. */ note: z.string().max(120).nullable().default(null), }), ) .max(50) .default([]), variants: z .array( z.object({ name: z.string().min(1).max(80), price: z.number().min(0), filePath: z.string().nullable().optional(), fileName: z.string().nullable().optional(), }), ) .max(30) .default(…"
  },
  {
   "name": "deleteProductFn",
@@ -2777,7 +2801,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "GET",
   "doc": "id товаров по фильтру (поиск, категория, скрытые) — для массовых действий.",
   "hint": "Страница: /admin/products. Зовёт core/catalog/admin (listProductIdsForAdmin)",
-  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
+  "input": "z .object({ q: z.string().optional(), categoryId: uuid.nullable().optional(), onlyInactive: z.boolean().optional(), sort: productSort, lang: productLang, noTopic: z.boolean().optional(), type: z.enum([\"goods\", \"courses\"]).optional(), }) .parse(d ?? {}),; где uuid = z.string().uuid(); productSort = z.enum([\"catalog\", \"new\", \"old\", \"name\", \"price\"]).optional(); productLang = z .object({ lang: z.enum([\"ru\", \"kk\", \"en\", \"uz\"]), has: z.boolean() }) .nullable() .optional()"
  },
  {
   "name": "bulkProductsFn",

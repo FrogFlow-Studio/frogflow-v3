@@ -12,6 +12,7 @@ import {
   itemLanguages,
   itemMaterials,
   materialDownloadName,
+  materialLabel,
   parseDeliveredLanguages,
   signedFileUrl,
   type OrderWithItems,
@@ -62,7 +63,7 @@ export async function emailOrderMaterials(
                 materialDownloadName(mat, item.name_snapshot, list),
               )
             : null);
-        if (url) files.push({ name: mat.name ?? item.name_snapshot, url });
+        if (url) files.push({ name: materialLabel(mat, item.name_snapshot), url });
       }
     }
   }

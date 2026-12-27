@@ -14,7 +14,7 @@ The section is not available to the accountant. A manager and above can change t
 
 ## Customer list {#list}
 
-Columns: "Customer", "Channel", "Contacts", "Points", "Since". Without a search the 200 newest are shown; find the rest with the "Name, @username, phone" search. The name opens the customer card.
+Columns: "Customer", "Channel", "Contacts", "Points", "Since". Without a search the 200 newest are shown; find the rest with the "Name, @username, phone" search. Search understands first and last name in any order, a username with or without "@", email, a phone in any format (+7 777…, 8 777…, the last digits), Telegram ID and a key like "tg:…". If more than 200 match, the total is shown above the list. The name opens the customer card.
 
 ## Export to Excel {#export}
 
@@ -50,6 +50,10 @@ Opens from the name in the list or from "Inbox". At the top — "Open conversati
 - "Purchases": how many orders are paid, the purchase total, the first and last purchase.
 - "Referrals": who invited this buyer and whom they invited.
 - "Reviews", "Orders", "Requests", "Pipeline leads", "Recent messages" — with links.
+
+## Country {#country}
+
+If the buyer picked the wrong country in the bot by mistake, change it in the card: the list holds the countries of the shop's payment methods. The bot shows prices and payment for the new country right away. Orders already placed do not change.
 
 ## Birthday {#birthday}
 

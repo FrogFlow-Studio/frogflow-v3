@@ -2,7 +2,7 @@ import type { Locale } from "@/core/i18n/locale";
 import { sendRetrying429 } from "./rate-limit-retry";
 import type { MaterialSender } from "@/core/orders/orders";
 import { signedFileUrl } from "@/core/orders/orders";
-import { materialDownloadName } from "@/core/orders/pure";
+import { materialDownloadName, materialLabel } from "@/core/orders/pure";
 import type { ZernioTransport } from "./api.server";
 import { COPY } from "@/channels/telegram/copy";
 import { classifyZernioFailure, isAttachmentRejected } from "./errors";
@@ -85,7 +85,8 @@ export function zernioMaterialSender(
       }
       if (mat.path && !mat.url) expiring = true;
       links.push({ name: mat.name ?? null, url });
-      lines.push(`${mat.name ? `${mat.name}: ` : ""}${url}`);
+      const label = mat.note ? materialLabel(mat, item.name_snapshot) : mat.name;
+      lines.push(`${label ? `${label}: ` : ""}${url}`);
     }
     const tail: string[] = [];
     if (documents) tail.push(`\n${m.deliveryFilesAbove}`);

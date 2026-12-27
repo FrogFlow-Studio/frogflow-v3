@@ -14,7 +14,7 @@ Bo‘lim buxgalterga mavjud emas. Biror narsani o‘zgartirishni menejer va unda
 
 ## Xaridorlar ro‘yxati {#list}
 
-Ustunlar: «Xaridor», «Kanal», «Aloqa», «Ballar», «Biz bilan». Qidiruvsiz eng yangi 200 kishi ko‘rsatiladi; qolganlarini «Ism, @username, telefon» qidiruvi orqali topasiz. Ism xaridor kartasini ochadi.
+Ustunlar: «Xaridor», «Kanal», «Aloqa», «Ballar», «Biz bilan». Qidiruvsiz eng yangi 200 kishi ko‘rsatiladi; qolganlarini «Ism, @username, telefon» qidiruvi orqali topasiz. Qidiruv ism va familiyani istalgan tartibda, nikni «@» bilan yoki usiz, pochtani, istalgan yozuvdagi telefonni (+7 777…, 8 777…, oxirgi raqamlar), Telegram ID va «tg:…» ko‘rinishidagi kalitni tushunadi. 200 dan ko‘p mos kelsa, ro‘yxat ustida jami nechta ekani yoziladi. Ism xaridor kartasini ochadi.
 
 ## Excel’ga yuklab olish {#export}
 
@@ -50,6 +50,10 @@ Ro‘yxatdagi ism orqali yoki «Kiruvchi» ichidan ochiladi. Yuqorida — «Suhb
 - «Xaridlar»: nechta buyurtma to‘langan, xaridlar summasi, birinchi va oxirgi xarid.
 - «Referallar»: bu xaridorni kim taklif qilgani va u kimni taklif qilgani.
 - «Sharhlar», «Buyurtmalar», «Murojaatlar», «Voronka arizalari», «Oxirgi xabarlar» — havolalari bilan.
+
+## Davlat {#country}
+
+Agar xaridor botda tasodifan boshqa davlatni tanlagan bo‘lsa, uni kartada almashtiring: ro‘yxatda do‘kon to‘lov usullari davlatlari. Bot darhol yangi davlat narxlari va to‘lovini ko‘rsatadi. Avval yaratilgan buyurtmalar o‘zgarmaydi.
 
 ## Tug‘ilgan kun {#birthday}
 

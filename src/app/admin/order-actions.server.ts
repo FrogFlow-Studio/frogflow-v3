@@ -284,8 +284,11 @@ export async function runOrderAction(
         // Заказ с сайта: материалы — на странице заказа и копией на почту.
         const { webMaterialSender } = await import("@/core/storefront/web-order");
         sender = webMaterialSender;
-        opts = { lang: buyerLocale, allWhenAmbiguous: true, actor };
+        const { orderPageLanguageAsker } = await import("@/core/storefront/language-pick");
+        opts = { lang: buyerLocale, ask: orderPageLanguageAsker(ctx, id, buyerLocale), actor };
       } else if (orderChannel(order.platform) !== "telegram") {
+        // Язык файлов — на странице заказа; в переписку — ссылка на неё.
+        let notify: ((text: string) => Promise<boolean>) | undefined;
         const { isInvoiceLink } = await import("@/core/orders/invoice-link");
         if (await isInvoiceLink(ctx, order.id)) {
           // Счёт ссылкой: выдача на страницу заказа, в диалог — копия.
@@ -304,10 +307,17 @@ export async function runOrderAction(
             };
           const d = await zernioDeliverySender(ctx, target, order);
           sender = d.send;
+          const { sendToZernioTarget } = await import("@/channels/zernio/outbound.server");
+          notify = (text) => sendToZernioTarget(target, text);
           // Окно 24 часа закрыто: причина и что ушло покупателю — продавцу в ответ.
           channelNotes = d.notes;
         }
-        opts = { lang: buyerLocale, allWhenAmbiguous: true, actor };
+        const { orderPageLanguageAsker } = await import("@/core/storefront/language-pick");
+        opts = {
+          lang: buyerLocale,
+          ask: orderPageLanguageAsker(ctx, id, buyerLocale, notify),
+          actor,
+        };
       }
       const r = await deliverOrder(ctx, id, sender, opts);
       if (r.failed === 0) await decided();

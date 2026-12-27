@@ -192,7 +192,8 @@ describe("чек с сайта", () => {
     expect(await receiveWebProof(ctx, 9, file)).toEqual({ ok: true, result: "delivered" });
     expect(coreDeliver).toHaveBeenCalledWith(ctx, 9, expect.any(Function), {
       lang: "ru",
-      allWhenAmbiguous: true,
+      // Язык файлов — выбором на странице заказа, не все языки сразу.
+      ask: expect.any(Function),
     });
     expect(zernioCopy).toHaveBeenCalledTimes(1);
     expect(deliver).not.toHaveBeenCalled();

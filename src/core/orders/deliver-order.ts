@@ -391,11 +391,21 @@ export const LANGUAGE_PICK_STATUSES = ["paid", "delivering", "delivered"] as con
  */
 export async function completeLanguageDelivery(
   ctx: TenantContext,
-  p: { orderId: number; itemId: string; lang: Locale; telegramId: number },
+  p: {
+    orderId: number;
+    itemId: string;
+    lang: Locale;
+    /** Ответ кнопкой в Telegram: заказ должен быть этого покупателя. */
+    telegramId?: number;
+    /** Выбор на странице заказа: владение уже доказано подписанной ссылкой. */
+    viaOrderPage?: boolean;
+  },
   send: MaterialSender,
 ): Promise<LanguagePickResult> {
   const order = await getOrder(ctx, p.orderId);
-  if (!order || order.telegram_id !== p.telegramId) return { status: "not_found" };
+  if (!order) return { status: "not_found" };
+  if (p.telegramId !== undefined ? order.telegram_id !== p.telegramId : !p.viaOrderPage)
+    return { status: "not_found" };
   // Кнопку языка можно подделать: файлы — только по оплаченному заказу в выдаче.
   if (!(LANGUAGE_PICK_STATUSES as readonly string[]).includes(order.status))
     return { status: "not_found" };
@@ -407,8 +417,23 @@ export async function completeLanguageDelivery(
   if (delivered.size > 0 && order.delivery_lang_choice !== "all") return { status: "already" };
   const materials = itemMaterials(item, p.lang);
   if (materials.length === 0) return { status: "no_materials" };
+  // «Один раз»: язык отмечается условной записью до отправки — двойной клик,
+  // кнопка в боте и страница заказа одновременно выдадут файл только одному.
+  const next = addDeliveredLanguage(item.delivered_language, p.lang);
+  const claim = ctx.db.from("order_items").update({ delivered_language: next }).eq("id", item.id);
+  const { data: won, error: claimErr } = await (
+    item.delivered_language == null
+      ? claim.is("delivered_language", null)
+      : claim.eq("delivered_language", item.delivered_language)
+  ).select("id");
+  if (claimErr) {
+    console.error(`[orders] язык позиции ${item.id} не записан: ${claimErr.message}`);
+    return { status: "failed" };
+  }
+  if (!won?.length) return { status: "already" };
   const course = item.delivered_language ? [] : await courseLink(ctx, item);
   const payload = [...(await protectMaterials(ctx, order, materials)), ...course];
+  // Сбой отправки язык не снимает: файл мог дойти, повтор — через «Выдать» у продавца.
   const r = payload.length ? await send(item, payload) : "failed";
   if (r !== "sent") {
     await recordOrderEvent(ctx, p.orderId, "item_failed", {
@@ -418,7 +443,6 @@ export async function completeLanguageDelivery(
     });
     return { status: "failed" };
   }
-  await markDelivered(ctx, item, item.delivered_language, p.lang);
   await recordOrderEvent(ctx, p.orderId, "item_sent", { name: item.name_snapshot, lang: p.lang });
   const multi = ctx.tenant.modules.multi_language;
   const stillPending = order.order_items.some((it) =>

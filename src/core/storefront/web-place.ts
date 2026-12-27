@@ -1,4 +1,5 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
+import { orderPageLanguageAsker } from "./language-pick";
 import { type Customer } from "@/core/customers/customers";
 import { clearCart, listCart } from "@/core/cart/cart";
 import { importItems, type HandoffItem } from "./handoff";
@@ -150,10 +151,11 @@ export function deliverWebOrder(
   orderId: number,
   actor?: string,
 ): Promise<DeliverResult> {
-  // Спросить язык негде — при нескольких языках отдаём все.
+  // Покупатель на странице заказа: язык файлов выберет там, все языки сразу не уходят.
+  const lang = ctx.tenant.settings.default_locale ?? "ru";
   return deliverOrder(ctx, orderId, webMaterialSender, {
-    lang: ctx.tenant.settings.default_locale ?? "ru",
-    allWhenAmbiguous: true,
+    lang,
+    ask: orderPageLanguageAsker(ctx, orderId, lang),
     ...(actor ? { actor } : {}),
   });
 }

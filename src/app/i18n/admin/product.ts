@@ -52,6 +52,16 @@ export const ru = {
   "product.card.kind": "Тип и наличие",
   "product.kindDigital": "Цифровой: файлы после оплаты",
   "product.kindPhysical": "Физический: доставка или самовывоз",
+  "product.kindCourse": "Курс: уроки после оплаты",
+  "product.fileVariantAll": "Для всех вариантов",
+  "product.fileVariantLabel": "Кому выдать файл",
+  "product.fileNote": "Короткое описание (необязательно), например «Тетрадь, 1 класс»",
+  "product.filesVariantsHint":
+    "Файл «для всех вариантов» получает покупатель любого варианта; файл с вариантом — только купивший этот вариант, на своём языке.",
+  "product.variantNoFiles":
+    "Нет файлов у варианта: {names}. Добавьте ему файл или файл «для всех вариантов».",
+  "product.variantDeleteFiles":
+    "К варианту «{name}» привязано файлов: {n}. Удалить вариант вместе с этими файлами?",
   "product.stock": "Остаток",
   "product.stockHint": "Пусто — не учитывать.",
   "product.waiting": "Ждут поступления: {n} — напишем им, как только остаток станет больше нуля.",
@@ -263,6 +273,21 @@ export const ru = {
   "products.col.stock": "Остаток",
   "products.col.ready": "Готовность",
   "product.tab.stock": "Склад",
+  "product.tab.deliver": "Что получит покупатель",
+  "product.tab.course": "Уроки курса",
+  "product.tab.tariffs": "Тарифы",
+  "product.card.deliver": "Что получит покупатель",
+  "product.deliverHint":
+    "Загрузите файлы на каждом языке, на котором продаёте: покупатель получит файлы своего языка.",
+  "product.deliverHintVariants":
+    "Покупатель выбирает вариант и получает на своём языке файлы «для всех вариантов» и файлы своего варианта.",
+  "product.deliverNoFile": "Нет файла",
+  "product.deliverAddFile": "+ Файл",
+  "product.deliverNameFirst": "Назовите вариант, чтобы добавить ему файлы.",
+  "product.fileNoteLabel": "Описание файла",
+  "product.fileRemove": "Убрать файл",
+  "product.variantPrice": "Цена варианта",
+  "product.variantRemove": "Убрать вариант",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -314,6 +339,16 @@ export const kk: SectionDict<typeof ru> = {
   "product.card.kind": "Түрі және қолжетімділігі",
   "product.kindDigital": "Цифрлық: төлемнен кейін файлдар",
   "product.kindPhysical": "Физикалық: жеткізу немесе өзі алып кету",
+  "product.kindCourse": "Курс: төлемнен кейін сабақтар",
+  "product.fileVariantAll": "Барлық нұсқаларға",
+  "product.fileVariantLabel": "Файлды кімге беру",
+  "product.fileNote": "Қысқаша сипаттама (міндетті емес), мысалы «Дәптер, 1-сынып»",
+  "product.filesVariantsHint":
+    "«Барлық нұсқаларға» файлын кез келген нұсқаның сатып алушысы алады; нұсқасы бар файлды — тек сол нұсқаны сатып алған, өз тілінде.",
+  "product.variantNoFiles":
+    "Нұсқада файл жоқ: {names}. Оған файл немесе «барлық нұсқаларға» файл қосыңыз.",
+  "product.variantDeleteFiles":
+    "«{name}» нұсқасына байланған файлдар: {n}. Нұсқаны осы файлдармен бірге жою керек пе?",
   "product.stock": "Қалдық",
   "product.stockHint": "Бос болса — есепке алынбайды.",
   "product.waiting": "Түсуін күтеді: {n} — қалдық нөлден асқанда оларға жазамыз.",
@@ -524,6 +559,21 @@ export const kk: SectionDict<typeof ru> = {
   "products.col.stock": "Қалдық",
   "products.col.ready": "Дайындық",
   "product.tab.stock": "Қойма",
+  "product.tab.deliver": "Сатып алушы не алады",
+  "product.tab.course": "Курс сабақтары",
+  "product.tab.tariffs": "Тарифтер",
+  "product.card.deliver": "Сатып алушы не алады",
+  "product.deliverHint":
+    "Сататын әр тілде файл жүктеңіз: сатып алушы өз тіліндегі файлдарды алады.",
+  "product.deliverHintVariants":
+    "Сатып алушы нұсқаны таңдайды және өз тілінде «барлық нұсқаларға» арналған файлдар мен өз нұсқасының файлдарын алады.",
+  "product.deliverNoFile": "Файл жоқ",
+  "product.deliverAddFile": "+ Файл",
+  "product.deliverNameFirst": "Файл қосу үшін нұсқаға атау беріңіз.",
+  "product.fileNoteLabel": "Файл сипаттамасы",
+  "product.fileRemove": "Файлды алып тастау",
+  "product.variantPrice": "Нұсқа бағасы",
+  "product.variantRemove": "Нұсқаны алып тастау",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -575,6 +625,16 @@ export const en: SectionDict<typeof ru> = {
   "product.card.kind": "Type and availability",
   "product.kindDigital": "Digital: files after payment",
   "product.kindPhysical": "Physical: delivery or pickup",
+  "product.kindCourse": "Course: lessons after payment",
+  "product.fileVariantAll": "For all options",
+  "product.fileVariantLabel": "Who gets the file",
+  "product.fileNote": "Short description (optional), e.g. “Workbook, grade 1”",
+  "product.filesVariantsHint":
+    "A file “for all options” goes to buyers of any option; a file with an option goes only to buyers of that option, in their language.",
+  "product.variantNoFiles":
+    "No files for the option: {names}. Add a file for it or a file “for all options”.",
+  "product.variantDeleteFiles":
+    "{n} file(s) are linked to the option “{name}”. Delete the option together with these files?",
   "product.stock": "Stock",
   "product.stockHint": "Leave empty to not track.",
   "product.waiting": "Waiting: {n} — they will be messaged once stock is above zero.",
@@ -786,6 +846,21 @@ export const en: SectionDict<typeof ru> = {
   "products.col.stock": "Stock",
   "products.col.ready": "Readiness",
   "product.tab.stock": "Stock",
+  "product.tab.deliver": "What the buyer gets",
+  "product.tab.course": "Course lessons",
+  "product.tab.tariffs": "Plans",
+  "product.card.deliver": "What the buyer gets",
+  "product.deliverHint":
+    "Upload files in every language you sell in: the buyer gets the files in their language.",
+  "product.deliverHintVariants":
+    "The buyer picks a variant and gets, in their language, the files for all variants plus the files of their variant.",
+  "product.deliverNoFile": "No file",
+  "product.deliverAddFile": "+ File",
+  "product.deliverNameFirst": "Name the variant to add files to it.",
+  "product.fileNoteLabel": "File description",
+  "product.fileRemove": "Remove file",
+  "product.variantPrice": "Variant price",
+  "product.variantRemove": "Remove variant",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -837,6 +912,16 @@ export const uz: SectionDict<typeof ru> = {
   "product.card.kind": "Turi va mavjudligi",
   "product.kindDigital": "Raqamli: to‘lovdan keyin fayllar",
   "product.kindPhysical": "Jismoniy: yetkazib berish yoki olib ketish",
+  "product.kindCourse": "Kurs: to‘lovdan keyin darslar",
+  "product.fileVariantAll": "Barcha variantlar uchun",
+  "product.fileVariantLabel": "Faylni kimga berish",
+  "product.fileNote": "Qisqa tavsif (ixtiyoriy), masalan «Daftar, 1-sinf»",
+  "product.filesVariantsHint":
+    "«Barcha variantlar uchun» faylini istalgan variant xaridori oladi; variantli faylni — faqat shu variantni sotib olgan, o‘z tilida.",
+  "product.variantNoFiles":
+    "Variantda fayl yo‘q: {names}. Unga fayl yoki «barcha variantlar uchun» fayl qo‘shing.",
+  "product.variantDeleteFiles":
+    "«{name}» variantiga bog‘langan fayllar: {n}. Variantni shu fayllar bilan birga o‘chirasizmi?",
   "product.stock": "Qoldiq",
   "product.stockHint": "Bo‘sh bo‘lsa — hisobga olinmaydi.",
   "product.waiting": "Kutmoqda: {n} — qoldiq noldan oshishi bilan ularga yozamiz.",
@@ -1047,4 +1132,19 @@ export const uz: SectionDict<typeof ru> = {
   "products.col.stock": "Qoldiq",
   "products.col.ready": "Tayyorlik",
   "product.tab.stock": "Ombor",
+  "product.tab.deliver": "Xaridor nima oladi",
+  "product.tab.course": "Kurs darslari",
+  "product.tab.tariffs": "Tariflar",
+  "product.card.deliver": "Xaridor nima oladi",
+  "product.deliverHint":
+    "Sotadigan har bir tilda fayl yuklang: xaridor o‘z tilidagi fayllarni oladi.",
+  "product.deliverHintVariants":
+    "Xaridor variantni tanlaydi va o‘z tilida «barcha variantlar uchun» fayllarni hamda o‘z variantining fayllarini oladi.",
+  "product.deliverNoFile": "Fayl yo‘q",
+  "product.deliverAddFile": "+ Fayl",
+  "product.deliverNameFirst": "Fayl qo‘shish uchun variantga nom bering.",
+  "product.fileNoteLabel": "Fayl tavsifi",
+  "product.fileRemove": "Faylni olib tashlash",
+  "product.variantPrice": "Variant narxi",
+  "product.variantRemove": "Variantni olib tashlash",
 };

@@ -279,6 +279,8 @@ const ru = {
   "order.waitingSeller": "Продавец подтвердит заказ и свяжется с вами.",
   "order.waiting": "Чек у продавца на проверке — материалы появятся здесь.",
   "order.materials": "Ваши материалы",
+  "order.langPick.title": "Выберите язык материалов",
+  "order.langPick.hint": "Файлы придут на одном выбранном языке. Изменить выбор потом нельзя.",
   "order.linkHint":
     "Ссылки на файлы действуют сутки — откройте страницу снова, чтобы получить новые.",
   "checkout.fulfillment.title": "Получение",
@@ -882,6 +884,8 @@ const kk: Dict = {
   "order.waitingSeller": "Сатушы тапсырысты растап, сізбен байланысады.",
   "order.waiting": "Чекті сатушы тексеріп жатыр — материалдар осында пайда болады.",
   "order.materials": "Сіздің материалдарыңыз",
+  "order.langPick.title": "Материалдардың тілін таңдаңыз",
+  "order.langPick.hint": "Файлдар таңдалған бір тілде келеді. Кейін таңдауды өзгерту мүмкін емес.",
   "order.linkHint":
     "Файл сілтемелері бір тәулік жұмыс істейді — жаңаларын алу үшін бетті қайта ашыңыз.",
   "checkout.fulfillment.title": "Алу тәсілі",
@@ -1477,6 +1481,9 @@ const en: Dict = {
   "order.waitingSeller": "The seller will confirm the order and contact you.",
   "order.waiting": "The seller is checking your receipt — materials will appear here.",
   "order.materials": "Your materials",
+  "order.langPick.title": "Choose the language of your materials",
+  "order.langPick.hint":
+    "The files come in the one language you choose. You can't change it later.",
   "order.linkHint": "File links work for one day — reopen the page to get new ones.",
   "checkout.fulfillment.title": "Receiving",
   "checkout.fulfillment.pickup": "Pickup",
@@ -2072,6 +2079,9 @@ const uz: Dict = {
   "order.waitingSeller": "Sotuvchi buyurtmani tasdiqlaydi va siz bilan bog‘lanadi.",
   "order.waiting": "Chekni sotuvchi tekshirmoqda — materiallar shu yerda paydo bo‘ladi.",
   "order.materials": "Sizning materiallaringiz",
+  "order.langPick.title": "Materiallar tilini tanlang",
+  "order.langPick.hint":
+    "Fayllar tanlangan bitta tilda keladi. Keyin tanlovni o‘zgartirib bo‘lmaydi.",
   "order.linkHint":
     "Fayl havolalari bir kun ishlaydi — yangilarini olish uchun sahifani qayta oching.",
   "checkout.fulfillment.title": "Qabul qilish",

@@ -196,3 +196,31 @@ describe("фильтр «Язык материалов»", () => {
     expect(rows[0]!.langs).toContain("ru");
   });
 });
+
+describe("вкладки «Товары / Курсы»", () => {
+  // 1–2 курсы, 3 — товар со старой ссылкой-файлом, 4 — товар без file_url.
+  const mixed = () =>
+    shop(4, (n) => ({
+      name: n <= 2 ? `Курс ${n}` : `Прописи ${n}`,
+      file_url: n <= 2 ? COURSE_MARKER_URL : n === 3 ? "https://example.com/3.pdf" : null,
+    }));
+
+  it("«Курсы» — только помеченные курсы, «Товары» — все остальные, включая пустой file_url", async () => {
+    const { ctx } = mixed();
+    const courses = await listProductsForAdmin(ctx, { type: "courses" });
+    expect(courses.rows.map((r) => r.id)).toEqual([id(1), id(2)]);
+    expect(courses.total).toBe(2);
+    const goods = await listProductsForAdmin(ctx, { type: "goods" });
+    expect(goods.rows.map((r) => r.id)).toEqual([id(3), id(4)]);
+    expect(goods.total).toBe(2);
+    expect(await listProductIdsForAdmin(ctx, { type: "goods" })).toEqual([id(3), id(4)]);
+  });
+
+  it("вкладка и поиск работают вместе", async () => {
+    const { ctx } = mixed();
+    const r = await listProductsForAdmin(ctx, { type: "goods", q: "Курс" });
+    expect(r.rows).toEqual([]);
+    const c = await listProductsForAdmin(ctx, { type: "courses", q: "Курс 2" });
+    expect(c.rows.map((x) => x.id)).toEqual([id(2)]);
+  });
+});

@@ -107,7 +107,23 @@ export async function adminDecision(
     orderId,
     sender,
     zernioTarget || web
-      ? { lang: buyerLocale, allWhenAmbiguous: true, actor: "admin" }
+      ? {
+          lang: buyerLocale,
+          // Язык — на странице заказа; в Direct/WhatsApp — сообщение со ссылкой на неё.
+          ask: (await import("@/core/storefront/language-pick")).orderPageLanguageAsker(
+            ctx,
+            orderId,
+            buyerLocale,
+            zernioTarget
+              ? async (text) =>
+                  (await import("@/channels/zernio/outbound.server")).sendToZernioTarget(
+                    zernioTarget,
+                    text,
+                  )
+              : undefined,
+          ),
+          actor: "admin",
+        }
       : {
           lang: buyerLocale,
           ask: telegramLanguageAsker(api, order.telegram_id, m),

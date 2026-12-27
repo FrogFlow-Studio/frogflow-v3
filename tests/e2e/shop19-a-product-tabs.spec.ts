@@ -13,8 +13,11 @@ test("карточка товара: разделы, сохранение и п�
 
   await page.goto("/admin/products/new");
   const tabs = page.getByRole("navigation", { name: "Разделы карточки", exact: true });
-  for (const n of ["Основное", "Цена", "Склад", "Фото", "Варианты"])
+  // Разделы зависят от типа: у товара с файлами — «Что получит покупатель», без склада и вариантов.
+  for (const n of ["Основное", "Фото", "Цена", "Что получит покупатель"])
     await expect(tabs.getByRole("link", { name: n, exact: true })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Склад", exact: true })).toHaveCount(0);
+  await expect(tabs.getByRole("link", { name: "Варианты", exact: true })).toHaveCount(0);
   // Без модулей «Наборы» и «Допродажа» этих разделов нет.
   await expect(tabs.getByRole("link", { name: "Набор", exact: true })).toHaveCount(0);
   await expect(tabs.getByRole("link", { name: "Продвижение", exact: true })).toHaveCount(0);
@@ -26,6 +29,12 @@ test("карточка товара: разделы, сохранение и п�
   await page.getByLabel("Название", { exact: true }).fill("Товар А5");
   // Тип «физический», чтобы не требовать файл.
   await page.getByLabel("Физический: доставка или самовывоз", { exact: true }).check();
+  // У физического товара — склад и варианты, а «Что получит покупатель» уходит.
+  for (const n of ["Склад", "Варианты"])
+    await expect(tabs.getByRole("link", { name: n, exact: true })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Что получит покупатель", exact: true })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]{36}$/);
 

@@ -113,7 +113,13 @@ describe("форма админки и список товаров видят с
 
   it("файл только в products.file_path — одна строка ru в форме и 1 в списке", () => {
     expect(editableMaterials(v1)).toEqual([
-      { language: "ru", filePath: "1786287439581-c8fvy2.pdf", fileName: "Фотобутафория.pdf" },
+      {
+        language: "ru",
+        filePath: "1786287439581-c8fvy2.pdf",
+        fileName: "Фотобутафория.pdf",
+        variant: null,
+        note: null,
+      },
     ]);
     expect(materialCount(v1)).toBe(1);
   });

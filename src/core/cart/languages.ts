@@ -23,7 +23,7 @@ export async function cartLanguageChoices(
   const set = new Set<Locale>();
   for (const it of await listCart(ctx, customer)) {
     if (!it.products || it.products.fulfillment_kind === "physical") continue;
-    for (const l of materialLanguages(it.products)) set.add(l);
+    for (const l of materialLanguages(it.products, it.product_variants?.name ?? null)) set.add(l);
   }
   return MATERIAL_LANGUAGES.filter((l) => set.has(l));
 }

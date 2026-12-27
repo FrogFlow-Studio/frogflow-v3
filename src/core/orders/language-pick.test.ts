@@ -63,3 +63,42 @@ describe("выбор языка файла", () => {
     expect((await pick(ctx, "ru")).status).toBe("not_found");
   });
 });
+
+describe("выбор языка на странице заказа (Instagram, WhatsApp, сайт)", () => {
+  const viaPage = (
+    ctx: TenantContext,
+    lang: "ru" | "kk",
+    send: Parameters<typeof completeLanguageDelivery>[2],
+  ) => completeLanguageDelivery(ctx, { orderId: 7, itemId: "it1", lang, viaOrderPage: true }, send);
+
+  it("выдаёт только выбранный язык и закрывает заказ", async () => {
+    const ctx = shop({ platform: "instagram" }, null);
+    const send = vi.fn(async () => "sent" as const);
+    const r = await viaPage(ctx, "kk", send);
+    expect(r).toMatchObject({ status: "sent", completed: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    const sentPaths = (send.mock.calls[0] as unknown as [unknown, Array<{ path?: string }>])[1].map(
+      (m) => m.path,
+    );
+    expect(sentPaths).toEqual([`${BOT}/kk.pdf`]);
+    const db = (ctx as unknown as { db: ReturnType<typeof fakeDb> }).db;
+    expect(db.tables.order_items![0]!.delivered_language).toBe("kk");
+    expect(db.tables.orders![0]!.status).toBe("delivered");
+  });
+
+  it("без признака страницы и без Telegram — как нет заказа", async () => {
+    const ctx = shop({}, null);
+    const send = vi.fn(async () => "sent" as const);
+    const r = await completeLanguageDelivery(ctx, { orderId: 7, itemId: "it1", lang: "ru" }, send);
+    expect(r.status).toBe("not_found");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("гонка: два выбора одновременно (два языка, двойной клик) — файл получает один", async () => {
+    const ctx = shop({ platform: "instagram" }, null);
+    const send = vi.fn(async () => "sent" as const);
+    const [a, b] = await Promise.all([viaPage(ctx, "ru", send), viaPage(ctx, "kk", send)]);
+    expect([a.status, b.status].sort()).toEqual(["already", "sent"]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});

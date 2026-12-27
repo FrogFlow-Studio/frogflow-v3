@@ -1,4 +1,5 @@
 import { isLocale, type Locale } from "@/core/i18n/locale";
+import { fileForVariant, fileMeta, type MaterialMeta } from "./material-meta";
 
 /**
  * Файлы материала — в одном виде для всех, кто их снимает в заказ.
@@ -19,6 +20,8 @@ export type MaterialSnapshot = {
    * id позиции заказа — Telegram рисует «Курс открыт ✅» с кнопкой первого урока.
    */
   lessonsInBot?: string;
+  /** Короткое описание файла от продавца (core/catalog/material-meta) — подпись при выдаче. */
+  note?: string;
 };
 
 export type ProductWithFiles = {
@@ -35,6 +38,8 @@ export type ProductWithFiles = {
     file_name?: string | null;
     sort_order?: number | null;
   }> | null;
+  /** Привязка файлов к вариантам и описания (app_settings material_meta:<id>), если загружены. */
+  material_meta?: MaterialMeta | null;
   product_variants?: Array<{
     id?: string;
     name?: string | null;
@@ -51,14 +56,33 @@ export const MATERIAL_LANGUAGES: readonly Locale[] = ["ru", "kk", "en", "uz"];
 export const MATERIAL_COLUMNS =
   "fulfillment_kind, file_path, file_name, file_path_kz, file_name_kz, file_url, file_url_kz, product_material_files(language, file_path, file_name, sort_order)";
 
+/**
+ * Файлы товара на языке. `variant` — для покупателя варианта: файлы «для
+ * всех» и файлы этого варианта (core/catalog/material-meta); не передан —
+ * все файлы товара.
+ */
 export function materialsForProduct(
   product: ProductWithFiles | null | undefined,
   lang: Locale,
+  variant?: string | null,
 ): MaterialSnapshot[] {
+  const meta = product?.material_meta;
   const rows = (product?.product_material_files ?? [])
-    .filter((f) => (f.language ?? "ru") === lang && f.file_path)
+    .filter(
+      (f) =>
+        (f.language ?? "ru") === lang && f.file_path && fileForVariant(meta, f.file_path, variant),
+    )
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-    .map((f) => ({ path: f.file_path ?? null, name: f.file_name ?? null, url: null }));
+    .map((f) => {
+      const note = fileMeta(meta, f.file_path)?.note;
+      const m: MaterialSnapshot = {
+        path: f.file_path ?? null,
+        name: f.file_name ?? null,
+        url: null,
+      };
+      if (note) m.note = note;
+      return m;
+    });
   if (rows.length) return rows;
   if (lang === "ru" && (product?.file_path || product?.file_url)) {
     return [
@@ -88,33 +112,61 @@ export function materialsForProduct(
  * «нет файла» и не давала сохранить товар, хотя бот его продаёт и выдаёт.
  * Ссылка file_url в форму не попадает: у формы есть только файлы хранилища.
  */
+export type EditableMaterial = {
+  language: Locale;
+  filePath: string;
+  fileName: string | null;
+  /** Вариант, которому достаётся файл; null — для всех вариантов. */
+  variant: string | null;
+  note: string | null;
+};
+
+/**
+ * Файлы товара для формы админки. Старый одиночный файл варианта
+ * (app_settings variant_materials, до material_meta) показывается среди
+ * файлов как русский, уже привязанный к своему варианту: после сохранения
+ * карточки он живёт вместе с остальными, а выдача не меняется.
+ */
 export function editableMaterials(
   product: ProductWithFiles | null | undefined,
-): Array<{ language: Locale; filePath: string; fileName: string | null }> {
-  const rows = (product?.product_material_files ?? [])
+): EditableMaterial[] {
+  const meta = product?.material_meta;
+  const withMeta = (language: Locale, filePath: string, fileName: string | null) => {
+    const m = fileMeta(meta, filePath);
+    return { language, filePath, fileName, variant: m?.variant ?? null, note: m?.note ?? null };
+  };
+  let out: EditableMaterial[] = (product?.product_material_files ?? [])
     .filter((f) => f.file_path)
     .slice()
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-    .map((f) => ({
-      language: isLocale(f.language) ? f.language : ("ru" as Locale),
-      filePath: f.file_path!,
-      fileName: f.file_name ?? null,
-    }));
-  if (rows.length) return rows;
-  const legacy: Array<{ language: Locale; filePath: string; fileName: string | null }> = [];
-  if (product?.file_path)
-    legacy.push({
+    .map((f) =>
+      withMeta(
+        isLocale(f.language) ? f.language : ("ru" as Locale),
+        f.file_path!,
+        f.file_name ?? null,
+      ),
+    );
+  if (out.length === 0) {
+    if (product?.file_path) out.push(withMeta("ru", product.file_path, product.file_name ?? null));
+    if (product?.file_path_kz)
+      out.push(withMeta("kk", product.file_path_kz, product.file_name_kz ?? null));
+  }
+  const seen = new Set(out.map((m) => m.filePath));
+  const fromVariants: EditableMaterial[] = [];
+  for (const v of product?.product_variants ?? []) {
+    const path = v.file_path ?? v.filePath ?? null;
+    if (!path || seen.has(path) || !v.name?.trim()) continue;
+    seen.add(path);
+    fromVariants.push({
       language: "ru",
-      filePath: product.file_path,
-      fileName: product.file_name ?? null,
+      filePath: path,
+      fileName: v.file_name ?? v.fileName ?? null,
+      variant: v.name.trim(),
+      note: null,
     });
-  if (product?.file_path_kz)
-    legacy.push({
-      language: "kk",
-      filePath: product.file_path_kz,
-      fileName: product.file_name_kz ?? null,
-    });
-  return legacy;
+  }
+  out = [...out, ...fromVariants];
+  return out;
 }
 
 /** Сколько файлов выдаст товар по всем языкам — с учётом старых полей v1 и файлов вариантов. */
@@ -126,8 +178,13 @@ export function materialCount(product: ProductWithFiles | null | undefined): num
   return base + variantFiles;
 }
 
-export function materialLanguages(product: ProductWithFiles | null | undefined): Locale[] {
-  const base = MATERIAL_LANGUAGES.filter((l) => materialsForProduct(product, l).length > 0);
+export function materialLanguages(
+  product: ProductWithFiles | null | undefined,
+  variant?: string | null,
+): Locale[] {
+  const base = MATERIAL_LANGUAGES.filter(
+    (l) => materialsForProduct(product, l, variant).length > 0,
+  );
   if (
     base.length === 0 &&
     product?.product_variants?.some((v) => Boolean(v.file_path || v.filePath))

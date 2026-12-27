@@ -3,7 +3,7 @@ import { canEdit } from "@/core/auth/roles";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { blockedListFn, customersFn, setBlockedFn } from "@/app/admin/customers.functions";
+import { blockedListFn, customersPageFn, setBlockedFn } from "@/app/admin/customers.functions";
 import { adminT, intlLocale } from "@/app/i18n/admin";
 import { CustomerSegments } from "@/app/admin/customer-segments";
 import { EmptyState } from "@/app/ui/states";
@@ -14,14 +14,14 @@ export const Route = createFileRoute("/admin/_authed/customers")({
   validateSearch: z.object({ q: z.string().optional() }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [rows, blocked] = await Promise.all([customersFn({ data: deps }), blockedListFn()]);
-    return { rows, blocked };
+    const [page, blocked] = await Promise.all([customersPageFn({ data: deps }), blockedListFn()]);
+    return { rows: page.rows, total: page.total, blocked };
   },
   component: CustomersPage,
 });
 
 function CustomersPage() {
-  const { rows, blocked } = Route.useLoaderData();
+  const { rows, total, blocked } = Route.useLoaderData();
   useTimedRefresh();
   const { shop } = Route.useRouteContext();
   const t = adminT(shop.locale);
@@ -50,7 +50,11 @@ function CustomersPage() {
     <>
       <PageTitle
         title={t("customers.title")}
-        subtitle={t("customers.shown", { n: rows.length })}
+        subtitle={
+          total > rows.length
+            ? t("customers.shownOf", { n: rows.length, total })
+            : t("customers.shown", { n: rows.length })
+        }
         actions={
           // Контакты выгружают только владелец и менеджер (сервер проверяет то же).
           shop.modules.excel_export &&

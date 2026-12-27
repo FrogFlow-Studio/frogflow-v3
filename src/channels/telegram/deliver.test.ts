@@ -88,6 +88,25 @@ describe("telegramMaterialSender", () => {
     expect(calls.map((c) => c.method)).toEqual(["sendDocument"]);
     vi.unstubAllGlobals();
   });
+
+  it("описание файла от продавца — в подписи документа под названием товара", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { api, calls } = fakeApi();
+    const send = telegramMaterialSender(api, 42, COPY.ru);
+    const r = await send({ name_snapshot: "Наглядность" } as never, [
+      { path: "t/a.pdf", name: "1 класс.pdf", url: null, note: "Цифры, наглядность" },
+      { path: "t/b.pdf", name: "Обложка.pdf", url: null },
+    ]);
+    expect(r).toBe("sent");
+    expect(calls.map((c) => c.payload.caption)).toEqual([
+      "Наглядность\nЦифры, наглядность",
+      "Наглядность",
+    ]);
+    vi.unstubAllGlobals();
+  });
 });
 
 const MB = 1024 * 1024;

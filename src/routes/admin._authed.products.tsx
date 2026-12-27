@@ -50,6 +50,7 @@ function listQuery(s: {
   sort?: Sort;
   lang?: string;
   notopic?: boolean;
+  type?: "goods" | "courses";
 }) {
   return {
     q: s.q,
@@ -58,6 +59,7 @@ function listQuery(s: {
     sort: s.sort,
     lang: langFilter(s.lang),
     noTopic: s.notopic,
+    type: s.type,
   };
 }
 
@@ -69,6 +71,7 @@ export const Route = createFileRoute("/admin/_authed/products")({
     sort: z.enum(SORTS).optional(),
     lang: z.string().optional(),
     notopic: z.boolean().optional(),
+    type: z.enum(["goods", "courses"]).optional(),
   }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => productsFn({ data: listQuery(deps) }),
@@ -186,7 +189,7 @@ function ProductsPage() {
     });
   // Порядок перетаскиванием — когда виден весь каталог без фильтров: иначе
   // перенумерованная часть перемешалась бы с невидимыми товарами.
-  const filtered = Boolean(s.q || s.category || s.inactive || s.notopic || lf);
+  const filtered = Boolean(s.q || s.category || s.inactive || s.notopic || lf || s.type);
   const canReorder = canEdit(shop.role) && !filtered && sort === "catalog" && !hasMore;
   const [drag, setDrag] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -234,6 +237,32 @@ function ProductsPage() {
           <SheetCard t={t} locale={shop.locale} onDone={() => router.invalidate()} />
           <ImportCard t={t} onDone={() => router.invalidate()} />
         </>
+      )}
+      {/* Курсы и товары с файлами в одном каталоге: вкладки отбирают одно из двух. */}
+      {shop.modules.courses && !school && (
+        <nav aria-label={t("products.typeTabs")} className="mb-3 flex gap-1 border-b border-line">
+          {([undefined, "goods", "courses"] as const).map((v) => (
+            <Link
+              key={v ?? "all"}
+              to="/admin/products"
+              search={(p) => ({ ...(p as typeof s), type: v })}
+              aria-current={s.type === v ? "page" : undefined}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+                s.type === v
+                  ? "border-accent font-medium text-fg"
+                  : "border-transparent text-muted hover:text-fg"
+              }`}
+            >
+              {t(
+                v === "goods"
+                  ? "products.typeGoods"
+                  : v === "courses"
+                    ? "products.typeCourses"
+                    : "products.typeAll",
+              )}
+            </Link>
+          ))}
+        </nav>
       )}
       <form
         className="mb-4 flex flex-wrap gap-2"
