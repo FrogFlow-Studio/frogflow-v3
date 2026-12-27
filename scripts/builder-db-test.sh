@@ -34,10 +34,12 @@ GRANT anon, authenticated, service_role, tenant_bot TO authenticator;
 ALTER ROLE authenticator SET pgrst.db_schemas = 'public, graphql_public, v4';
 CREATE TABLE public.bots (id uuid PRIMARY KEY);
 INSERT INTO public.bots VALUES ('00000000-0000-4000-8000-00000000000a'), ('00000000-0000-4000-8000-00000000000b');
+CREATE TABLE public.app_settings (bot_id uuid NOT NULL, key text NOT NULL, value text, updated_at timestamptz, UNIQUE (bot_id, key));
 CREATE FUNCTION public.current_bot_id() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'bot_id', '')::uuid $$;
 CREATE SCHEMA graphql_public; CREATE SCHEMA v4;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, tenant_bot;
+GRANT ALL ON public.app_settings TO service_role, tenant_bot;
 SQL
 schemas() { sql -Atc "select setconfig from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where rolname = 'authenticator'"; }
 before=$(schemas)

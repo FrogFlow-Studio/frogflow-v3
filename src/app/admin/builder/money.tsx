@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { builderMoneyFn } from "@/app/admin/builder-clients.functions";
 import { Card, Empty, ErrorBox, Stat } from "@/app/ui";
-import { formatMoneyUi } from "@/core/money/money";
 import { wayTitle } from "./labels";
-import type { Screen } from "./shared";
+import { sumUi, type Screen } from "./shared";
 
 type Report = Awaited<ReturnType<typeof builderMoneyFn>>;
 type Part = Report["currencies"][number]["days"][number];
@@ -78,7 +77,7 @@ export function MoneyCard({ s }: { s: Screen }) {
       {report && !report.currencies.length ? <Empty>{s.t("builder.money.empty")}</Empty> : null}
       <div className="space-y-6">
         {report?.currencies.map((c) => {
-          const sum = (n: number) => formatMoneyUi(n, c.currency);
+          const sum = (n: number) => sumUi(n, c.currency);
           const table = (head: string, rows: Part[], label: (key: string) => string) => (
             <Parts s={s} head={head} rows={rows} label={label} sum={sum} />
           );

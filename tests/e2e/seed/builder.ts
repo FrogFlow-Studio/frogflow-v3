@@ -16,10 +16,12 @@ export function seedBuilder(db: StubDb, now: string) {
     ...Object.values(F.BUILDER_COMFORT),
     ...Object.values(F.BUILDER_CLIENTS),
     ...Object.values(F.BUILDER_ROWS),
+    ...Object.values(F.BUILDER_PAY),
   ];
   const withClients = [
     ...Object.values(F.BUILDER_CLIENTS),
     ...Object.values(F.BUILDER_ROWS),
+    ...Object.values(F.BUILDER_PAY),
   ] as Array<(typeof shops)[number]>;
   shops.forEach((s, i) => {
     add(db, "bots", [
@@ -68,6 +70,7 @@ export function seedBuilder(db: StubDb, now: string) {
     ...more,
   });
   Object.values(F.BUILDER_ROWS).forEach((x, i) => seedRows(db, x.id, now, 90_000 + i * 100));
+  Object.values(F.BUILDER_PAY).forEach((x, i) => seedPay(db, x.id, now, 91_000 + i * 100));
   add(db, "versions", [
     {
       bot_id: F.BUILDER_LIVE.id,
@@ -351,6 +354,75 @@ function seedRows(db: StubDb, bot: string, now: string, from: number) {
       bot_id: bot,
       table_key: "requests",
       data: { id: `Z-${i + 1}`, chat_id: String(chat), name, ...data },
+      created_at: now,
+    })),
+  );
+}
+
+/** Мастер-класс за перевод: одна оплата Звёздами, одна переводом. */
+function seedPay(db: StubDb, bot: string, now: string, from: number) {
+  const ru = (text: string) => ({ ru: text });
+  const spec = {
+    specVersion: 1,
+    bot: { name: "Мастер-класс", languages: ["ru"], defaultLanguage: "ru" },
+    start: "hello",
+    tables: {},
+    steps: {
+      hello: {
+        type: "message",
+        text: ru("Мастер-класс по керамике в субботу."),
+        buttons: [{ text: ru("Купить место"), go: "pay" }],
+      },
+      pay: {
+        type: "block",
+        block: "pay.transfer",
+        params: {
+          product: "class",
+          title: ru("Мастер-класс"),
+          amount: 12000,
+          currency: "KZT",
+          to: "Kaspi +7 701 000 00 00",
+        },
+        next: "wait",
+      },
+      wait: { type: "end", text: ru("Проверим оплату и напишем.") },
+      paid: { type: "end", text: ru("Оплата пришла. Ждём вас!") },
+    },
+    payments: { onPaid: "paid", table: "payments" },
+  };
+  add(db, "versions", [{ bot_id: bot, version: 1, spec, created_at: now, created_by: "admin" }]);
+  const people: Array<[number, string, Row]> = [
+    [500003001, "Алия", { amount: 250, currency: "XTR", provider: "stars", charge_id: "e2e-star" }],
+    [500003002, "Марат", { amount: 12000, currency: "KZT", provider: "kaspi" }],
+  ];
+  add(
+    db,
+    "conversations",
+    people.map(([chat, name]) => ({
+      bot_id: bot,
+      chat_id: String(chat),
+      lang: "ru",
+      waiting: null,
+      mode: "bot",
+      vars: { user: { id: chat, name } },
+      rev: 1,
+      updated_at: now,
+    })),
+  );
+  add(
+    db,
+    "records",
+    people.map(([chat, , data], i) => ({
+      id: from + i,
+      bot_id: bot,
+      table_key: "payments",
+      data: {
+        id: `P-${i + 1}`,
+        chat_id: String(chat),
+        product: "Мастер-класс",
+        status: "paid",
+        ...data,
+      },
       created_at: now,
     })),
   );

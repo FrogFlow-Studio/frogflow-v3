@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { builderReportFn } from "@/app/admin/builder-clients.functions";
 import { Card, Empty, ErrorBox, Stat } from "@/app/ui";
-import { formatMoneyUi } from "@/core/money/money";
 import { MoneyCard } from "./money";
-import type { Screen } from "./shared";
+import { sumUi, type Screen } from "./shared";
 
 type Report = Awaited<ReturnType<typeof builderReportFn>>;
 const PERIODS = [7, 30, 90, null] as const;
 
 export const sumsText = (sums: Array<{ currency: string; amount: number }>) =>
-  sums.map((x) => formatMoneyUi(x.amount, x.currency)).join(", ");
+  sums.map((x) => sumUi(x.amount, x.currency)).join(", ");
 
 /** Путь клиентов: сколько дошло до каждого шага, где уходят, откуда пришли и что принесли. */
 export function ReportTab({ s, onStep }: { s: Screen; onStep: (id: string) => void }) {

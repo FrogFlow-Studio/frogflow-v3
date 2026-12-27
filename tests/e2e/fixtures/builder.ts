@@ -38,6 +38,11 @@ export const BUILDER_CLIENTS = {
   desktop: shop("d", "clients-desktop"),
   phone: shop("e", "clients-phone"),
 } as const;
+/** Запущенный бот, который продаёт: расчёт, возврат, отчёт по деньгам (builder-pay.spec.ts). */
+export const BUILDER_PAY = {
+  desktop: { ...shop("f", "pay-desktop"), id: "e2e25120-0000-4000-8000-0000000000f1" },
+  phone: { ...shop("f", "pay-phone"), id: "e2e25120-0000-4000-8000-0000000000f2" },
+} as const;
 /** Запущенный бот с заявками: доска, правка, файл с заявками (builder-rows.spec.ts). */
 export const BUILDER_ROWS = {
   desktop: shop("f", "rows-desktop"),

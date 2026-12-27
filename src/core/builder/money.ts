@@ -68,7 +68,9 @@ export function moneyOf(rows: MoneyRow[], tz: string, byMonth = false): MoneyTot
     t.products.sort((a, b) => net(b) - net(a));
     t.ways.sort((a, b) => net(b) - net(a));
   }
-  return [...all.values()].sort((a, b) => b.count - a.count);
+  return [...all.values()].sort(
+    (a, b) => b.count - a.count || Number(a.currency === "XTR") - Number(b.currency === "XTR"),
+  );
 }
 
 function part(list: MoneyPart[], key: string): MoneyPart {

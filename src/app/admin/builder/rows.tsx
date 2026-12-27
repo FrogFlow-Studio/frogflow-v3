@@ -36,7 +36,7 @@ export function BotTables({ s, onClient }: { s: Screen; onClient?: (chat: string
   const load = useAction(async () => {
     const r = await builderTablesFn();
     setData(r);
-    setOpen((o) => o ?? r.tables[0]?.key ?? null);
+    setOpen((o) => o ?? (r.tables.find((t) => t.count > 0) ?? r.tables[0])?.key ?? null);
   });
   const staff = useAction(async (on: boolean) => {
     await setStaffOwnFn({ data: { on } });

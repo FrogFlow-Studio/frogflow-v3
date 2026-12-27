@@ -39,6 +39,9 @@ const SYSTEM: Record<string, string[]> = {
   ],
 };
 
+/** Столбцы блоков, в которых деньги: показываем как суммы, фильтруем как числа. */
+const SUMS = new Set(["amount", "rest", "total", "refunded", "left"]);
+
 export interface BotColumn extends Pick<Field, "type" | "options" | "ref"> {
   key: string;
   /** Название из описания; null — столбец блока, его подписывает экран. */
@@ -79,7 +82,12 @@ export function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
   const role = roles.find((r) => r !== "own") ?? "own";
   // Таблица платежей может называться иначе, столбцы у неё те же.
   const system = all.some((s) => s.payments?.table === key) ? SYSTEM.payments! : SYSTEM[key];
-  const plain = (k: string): BotColumn => ({ key: k, label: null, type: "text", edit: false });
+  const plain = (k: string): BotColumn => ({
+    key: k,
+    label: null,
+    type: SUMS.has(k) ? "money" : "text",
+    edit: false,
+  });
   // Бот со старым описанием: столбца в нём нет, а статус у записей и заказов есть всегда.
   const status = (): BotColumn =>
     all.length && (role === "booking" || role === "order")

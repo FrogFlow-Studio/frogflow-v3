@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { refundBotPaymentFn } from "@/app/admin/builder-clients.functions";
 import { ErrorBox, useAction } from "@/app/ui";
-import { formatMoneyUi } from "@/core/money/money";
-import type { Screen } from "./shared";
+import { sumUi, type Screen } from "./shared";
 
 export interface Refundable {
   id: number;
@@ -24,7 +23,7 @@ export function RefundForm({
   const { left, was, currency, stars } = row.refund;
   const [text, setText] = useState(String(left));
   const amount = Number(text.replace(/\s/g, "").replace(",", "."));
-  const sum = formatMoneyUi(left, currency);
+  const sum = sumUi(left, currency);
   const send = useAction(async () => {
     const r = await refundBotPaymentFn({ data: { id: row.id, amount, was } });
     onDone(s.t(r.stillRenews ? "builder.refund.renews" : "builder.refund.done"));
