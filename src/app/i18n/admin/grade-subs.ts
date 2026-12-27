@@ -19,7 +19,7 @@ export const ru = {
   "gradeSubs.cellEmpty": "Пусто: {subject}, неделя {n}",
   "gradeSubs.cellCount": "{subject}, неделя {n}: материалов {count}",
   "gradeSubs.weekEmptyWarn":
-    "Неделя {n} ({dates}) открывается, а материалов нет ни по одному предмету. Подписчики получат уведомление, только когда появится хотя бы один файл.",
+    "В неделе {n} ({dates}) ещё нет файлов. Подписчикам придёт уведомление, когда появится первый файл.",
   "gradeSubs.noSubjects": "У класса нет предметов. Добавьте их во вкладке «Настройка».",
   "gradeSubs.editTitle": "{subject} · неделя {n} ({dates})",
   "gradeSubs.files": "Файлы",
@@ -47,6 +47,8 @@ export const ru = {
   "gradeSubs.openTime": "Во сколько открывается неделя",
   "gradeSubs.openTimeHint": "В первый день недели, по времени магазина ({tz}).",
   "gradeSubs.quarters": "Четверти",
+  "gradeSubs.untilDay": "до {d}",
+  "gradeSubs.weekCard": "Неделя и файлы",
   "gradeSubs.quartersHint":
     "Даты задаёте вы: начало недели 1, число недель и каникулы. Каникулы не съедают оплаченный срок.",
   "gradeSubs.quarterTitle": "Название",
@@ -188,7 +190,7 @@ export const kk: SectionDict<typeof ru> = {
   "gradeSubs.cellEmpty": "Бос: {subject}, {n}-апта",
   "gradeSubs.cellCount": "{subject}, {n}-апта: {count} материал",
   "gradeSubs.weekEmptyWarn":
-    "{n}-апта ({dates}) ашылады, бірақ бірде-бір пән бойынша материал жоқ. Жазылушылар хабарламаны кемінде бір файл пайда болғанда ғана алады.",
+    "{n}-аптада ({dates}) әзірге файл жоқ. Жазылушыларға алғашқы файл қосылғанда хабарлама келеді.",
   "gradeSubs.noSubjects": "Сыныпта пән жоқ. Оларды «Баптау» қойындысында қосыңыз.",
   "gradeSubs.editTitle": "{subject} · {n}-апта ({dates})",
   "gradeSubs.files": "Файлдар",
@@ -216,6 +218,8 @@ export const kk: SectionDict<typeof ru> = {
   "gradeSubs.openTime": "Апта қай уақытта ашылады",
   "gradeSubs.openTimeHint": "Аптаның бірінші күні, дүкен уақытымен ({tz}).",
   "gradeSubs.quarters": "Тоқсандар",
+  "gradeSubs.untilDay": "{d} дейін",
+  "gradeSubs.weekCard": "Апта және файлдар",
   "gradeSubs.quartersHint":
     "Күндерді өзіңіз бересіз: 1-аптаның басы, апталар саны және демалыс. Демалыс төленген мерзімді жемейді.",
   "gradeSubs.quarterTitle": "Атауы",
@@ -356,7 +360,7 @@ export const en: SectionDict<typeof ru> = {
   "gradeSubs.cellEmpty": "Empty: {subject}, week {n}",
   "gradeSubs.cellCount": "{subject}, week {n}: {count} materials",
   "gradeSubs.weekEmptyWarn":
-    "Week {n} ({dates}) is opening, but no subject has materials. Subscribers are notified only once at least one file is added.",
+    "Week {n} ({dates}) has no files yet. Subscribers get a notice once the first file is added.",
   "gradeSubs.noSubjects": "This grade has no subjects. Add them on the Setup tab.",
   "gradeSubs.editTitle": "{subject} · week {n} ({dates})",
   "gradeSubs.files": "Files",
@@ -384,6 +388,8 @@ export const en: SectionDict<typeof ru> = {
   "gradeSubs.openTime": "What time a week opens",
   "gradeSubs.openTimeHint": "On the first day of the week, in the shop's time zone ({tz}).",
   "gradeSubs.quarters": "Terms",
+  "gradeSubs.untilDay": "until {d}",
+  "gradeSubs.weekCard": "Week and files",
   "gradeSubs.quartersHint":
     "You set the dates: the start of week 1, the number of weeks and the holidays. Holidays do not use up paid time.",
   "gradeSubs.quarterTitle": "Title",
@@ -526,7 +532,7 @@ export const uz: SectionDict<typeof ru> = {
   "gradeSubs.cellEmpty": "Bo‘sh: {subject}, {n}-hafta",
   "gradeSubs.cellCount": "{subject}, {n}-hafta: {count} ta material",
   "gradeSubs.weekEmptyWarn":
-    "{n}-hafta ({dates}) ochilmoqda, lekin birorta fan bo‘yicha material yo‘q. Obunachilar kamida bitta fayl qo‘shilgandagina xabar oladi.",
+    "{n}-haftada ({dates}) hali fayl yo‘q. Birinchi fayl qo‘shilganda obunachilarga xabar boradi.",
   "gradeSubs.noSubjects": "Sinfda fan yo‘q. Ularni «Sozlash» bo‘limida qo‘shing.",
   "gradeSubs.editTitle": "{subject} · {n}-hafta ({dates})",
   "gradeSubs.files": "Fayllar",
@@ -554,6 +560,8 @@ export const uz: SectionDict<typeof ru> = {
   "gradeSubs.openTime": "Hafta soat nechada ochiladi",
   "gradeSubs.openTimeHint": "Haftaning birinchi kuni, do‘kon vaqti bilan ({tz}).",
   "gradeSubs.quarters": "Choraklar",
+  "gradeSubs.untilDay": "{d} gacha",
+  "gradeSubs.weekCard": "Hafta va fayllar",
   "gradeSubs.quartersHint":
     "Sanalarni o‘zingiz belgilaysiz: 1-hafta boshi, haftalar soni va ta’tillar. Ta’til to‘langan muddatni yemaydi.",
   "gradeSubs.quarterTitle": "Nomi",

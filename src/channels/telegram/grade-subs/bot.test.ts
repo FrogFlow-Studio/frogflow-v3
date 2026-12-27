@@ -360,6 +360,21 @@ describe("бот подписок по классам", () => {
     expect(s.sent().at(-1)?.text).toBe(
       "Эта неделя не входит в подписку. Продлите её, чтобы открыть.",
     );
+    // Рядом кнопка «Продлить»: ведёт на экран класса с покупкой.
+    expect(callbacks(s.sent().at(-1))).toEqual(["gs:c:c1"]);
+  });
+
+  it("прошедшая неоплаченная неделя: продление её не откроет, кнопка ведёт к четверти", async () => {
+    at(WEEK2_WED);
+    const s = shop();
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:1"));
+    expect(s.sent("sendDocument")).toHaveLength(0);
+    const last = s.sent().at(-1);
+    expect(last?.text).toBe(
+      "Эта неделя уже прошла. Прошедшие недели открывает подписка на всю четверть.",
+    );
+    expect(buttons(last)).toEqual(["Купить четверть"]);
+    expect(callbacks(last)).toEqual([`prod:${P_Q}`]);
   });
 
   it("чек ещё не подтверждён — неделя закрыта", async () => {

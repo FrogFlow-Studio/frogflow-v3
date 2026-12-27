@@ -164,6 +164,7 @@ export function subjectScreen(
   ];
   const acc = v.access.get(cls.id);
   if (active(v, acc)) lines.push(c.classUntil(untilText(v, acc)!));
+  lines.push("", c.legend);
   const nowIdx = weekIndexAt(v.weeks, v.now);
   const nowWeek = nowIdx >= 0 ? v.weeks[nowIdx] : undefined;
   const keyboard: Button[][] = weeks.map((w) => {
@@ -199,7 +200,8 @@ export function subjectScreen(
 
 export type WeekTap =
   | { kind: "open"; week: Week; title: string }
-  | { kind: "locked" | "holiday"; text: string }
+  | { kind: "locked"; text: string; keyboard: Button[][] }
+  | { kind: "holiday"; text: string }
   | { kind: "soon"; text: string }
   | { kind: "missing" };
 
@@ -217,7 +219,27 @@ export function weekTap(
   if (!subject || !week) return { kind: "missing" };
   const st = weekState(week, new Set(v.access.get(cls.id)?.weeks ?? []), v.now);
   if (st === "holiday") return { kind: "holiday", text: c.stHoliday };
-  if (st === "locked") return { kind: "locked", text: c.weekLocked };
+  if (st === "locked") {
+    // Сразу кнопка к покупке: родитель не ищет, где продлить. Прошедшую неделю
+    // продление не открывает (оно идёт вперёд), её открывает только четверть.
+    const cur = weekIndexAt(v.weeks, v.now);
+    if (cur >= 0 && week.index < cur) {
+      const qp = cls.products.quarter;
+      const sameQuarter = v.weeks[cur]!.quarterId === week.quarterId;
+      return cls.open && qp && sameQuarter
+        ? {
+            kind: "locked",
+            text: c.weekPastQuarter,
+            keyboard: [[{ text: c.buyQuarter, callback_data: `prod:${qp}` }]],
+          }
+        : { kind: "locked", text: c.weekPast, keyboard: [] };
+    }
+    return {
+      kind: "locked",
+      text: c.weekLocked,
+      keyboard: cls.open ? [[{ text: c.renew, callback_data: `gs:c:${cls.id}` }]] : [],
+    };
+  }
   if (st === "soon")
     return { kind: "soon", text: c.weekSoon(dayMonth(week.startsAt, v.locale, v.tz)) };
   return { kind: "open", week, title: c.weekFile(subject.title, week.no) };

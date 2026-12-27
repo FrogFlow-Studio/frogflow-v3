@@ -28,9 +28,13 @@ export type GradeCopy = {
   stHoliday: string;
   /** Отметка текущей недели в списке недель. */
   nowMark: string;
+  /** Подпись к значкам над списком недель. */
+  legend: string;
   subjectTitle: (cls: string, subject: string, quarter: string) => string;
   weekEmpty: string;
   weekLocked: string;
+  weekPast: string;
+  weekPastQuarter: string;
   weekSoon: (when: string) => string;
   weekFile: (subject: string, no: number) => string;
   prevQuarter: string;
@@ -68,9 +72,12 @@ const ru: GradeCopy = {
   weekLabel: (n, d) => `Неделя ${n} · ${d}`,
   stHoliday: "каникулы",
   nowMark: "сейчас",
+  legend: "✅ открыта · ⏳ скоро откроется · 🔒 не оплачена",
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "В этой неделе пока нет файлов по предмету.",
   weekLocked: "Эта неделя не входит в подписку. Продлите её, чтобы открыть.",
+  weekPast: "Эта неделя уже прошла и в вашу подписку не входит.",
+  weekPastQuarter: "Эта неделя уже прошла. Прошедшие недели открывает подписка на всю четверть.",
   weekSoon: (w) => `Неделя откроется ${w}.`,
   weekFile: (s, n) => `${s} · неделя ${n}`,
   prevQuarter: "◀ Прошлая четверть",
@@ -111,9 +118,12 @@ const kk: GradeCopy = {
   weekLabel: (n, d) => `${n}-апта · ${d}`,
   stHoliday: "демалыс",
   nowMark: "қазір",
+  legend: "✅ ашық · ⏳ жақында ашылады · 🔒 төленбеген",
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "Бұл аптада пән бойынша әзірге файл жоқ.",
   weekLocked: "Бұл апта жазылымға кірмейді. Ашу үшін жазылымды ұзартыңыз.",
+  weekPast: "Бұл апта өтіп кетті және жазылымыңызға кірмейді.",
+  weekPastQuarter: "Бұл апта өтіп кетті. Өткен апталарды бүкіл тоқсанға жазылым ашады.",
   weekSoon: (w) => `Апта ${w} ашылады.`,
   weekFile: (s, n) => `${s} · ${n}-апта`,
   prevQuarter: "◀ Өткен тоқсан",
@@ -154,9 +164,12 @@ const en: GradeCopy = {
   weekLabel: (n, d) => `Week ${n} · ${d}`,
   stHoliday: "holidays",
   nowMark: "now",
+  legend: "✅ open · ⏳ opens soon · 🔒 not paid",
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "No files for this subject this week yet.",
   weekLocked: "This week is not in your subscription. Renew to open it.",
+  weekPast: "This week has passed and is not in your subscription.",
+  weekPastQuarter: "This week has passed. Past weeks open with a subscription for the whole term.",
   weekSoon: (w) => `This week opens ${w}.`,
   weekFile: (s, n) => `${s} · week ${n}`,
   prevQuarter: "◀ Previous term",
@@ -197,9 +210,12 @@ const uz: GradeCopy = {
   weekLabel: (n, d) => `${n}-hafta · ${d}`,
   stHoliday: "ta’til",
   nowMark: "hozir",
+  legend: "✅ ochiq · ⏳ tez orada ochiladi · 🔒 to‘lanmagan",
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "Bu haftada fan bo'yicha hali fayl yo'q.",
   weekLocked: "Bu hafta obunaga kirmaydi. Ochish uchun obunani uzaytiring.",
+  weekPast: "Bu hafta o‘tib ketdi va obunangizga kirmaydi.",
+  weekPastQuarter: "Bu hafta o‘tib ketdi. O‘tgan haftalarni butun chorakka obuna ochadi.",
   weekSoon: (w) => `Hafta ${w} ochiladi.`,
   weekFile: (s, n) => `${s} · ${n}-hafta`,
   prevQuarter: "◀ O'tgan chorak",

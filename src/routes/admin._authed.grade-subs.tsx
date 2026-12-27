@@ -198,7 +198,7 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
         )}
       </div>
       {warn && cls.subjects.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 rounded-lg border border-line border-l-4 border-l-warn bg-surface px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <span>
             {t("gradeSubs.weekEmptyWarn", { n: warn.no, dates: weekDates(warn, locale) })}
           </span>
@@ -666,7 +666,7 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
         void save.run().catch(() => {});
       }}
     >
-      <Card>
+      <Card title={t("gradeSubs.weekCard")}>
         <div className="p-4">
           <Field
             label={t("gradeSubs.openTime")}
@@ -1240,7 +1240,10 @@ function SubscriberRow({
         <span className="text-muted">{t("gradeSubs.paidWeeks", { n: s.paidWeeks })}</span>
         <span>
           {/* Последний день доступа — накануне открытия следующей недели. */}
-          {s.until != null && day(s.until - 86_400_000)}{" "}
+          {s.until != null &&
+            (active
+              ? t("gradeSubs.untilDay", { d: day(s.until - 86_400_000) })
+              : day(s.until - 86_400_000))}{" "}
           <Badge tone={active ? "ok" : "neutral"}>
             {active ? t("gradeSubs.active") : t("gradeSubs.ended")}
           </Badge>

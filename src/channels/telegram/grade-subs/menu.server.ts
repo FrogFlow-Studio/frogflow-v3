@@ -83,7 +83,13 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
     const tap = weekTap(v, cls, subjectId, quarterId, Number(no));
     if (tap.kind === "missing") return show(b, classScreen(v, cls), messageId);
     if (tap.kind !== "open") {
-      await b.api.call("sendMessage", { chat_id: b.chatId, text: tap.text });
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: tap.text,
+        ...(tap.kind === "locked" && tap.keyboard.length
+          ? { reply_markup: { inline_keyboard: tap.keyboard } }
+          : {}),
+      });
       return;
     }
     const mats = await readWeekMaterials(b.ctx, cls.id, subjectId, tap.week.key);
