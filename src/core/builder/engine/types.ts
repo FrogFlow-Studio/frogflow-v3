@@ -1,4 +1,4 @@
-import type { Lang, Media } from "@/core/builder/spec";
+import type { BotSpec, Lang, Media } from "@/core/builder/spec";
 import type { Mark } from "@/core/builder/spec/markup";
 import type { OwnerTexts } from "./owner-texts";
 
@@ -41,6 +41,8 @@ export type Inbound =
   | ({ kind: "seller_reply" } & Who)
   /** Продавец отменил запись клиента. */
   | ({ kind: "booking_cancel"; booking: string } & Who)
+  /** Продавец поменял столбцы строки этого клиента. О новом статусе бот пишет сам. */
+  | ({ kind: "row_set"; table: string; id: string; set: Row } & Who)
   /** Нажата кнопка рассылки, которая ведёт в шаг бота. Шаг берётся из самой рассылки. */
   | ({ kind: "jump"; step: string } & Who)
   /** Продавец вернул клиента боту. */
@@ -191,7 +193,8 @@ export interface Commit {
   rows: Array<{ table: string; row: Row }>;
   /** Дописать поля строкам, у которых поле id равно указанному. */
   updates: Array<{ table: string; id: string; set: Row }>;
-  jobs: Array<{ op: "put"; job: Job } | { op: "cancel"; key: string }>;
+  /** vars — готовый снимок для задачи; без него берутся нынешние ответы. */
+  jobs: Array<{ op: "put"; job: Job; vars?: string } | { op: "cancel"; key: string }>;
 }
 
 /** Хранилище данных одного бота. */
@@ -283,6 +286,8 @@ export interface Effects {
   kicks: Array<{ channel: string; userId: string; failNote: string }>;
   /** Ключи клиента, которые освободятся: время отменённой записи. */
   free: string[];
+  /** Ключи, занятые в этом событии: не сохранилось событие — они свободны. */
+  claimed: string[];
 }
 
 export interface BlockContext {
@@ -300,6 +305,14 @@ export interface BlockContext {
   callback: (payload: string) => string;
   effects: Effects;
   params: Record<string, unknown>;
+  /** Код этого шага. */
+  step: string;
+  /** Параметры другого шага-блока; null — такого шага больше нет. */
+  blockParams: (step: string) => Record<string, unknown> | null;
+  /** Свежая строка таблицы, из которой клиент выбирал переменную name. */
+  findRow: (name: string, fits: (row: Row) => boolean) => Promise<Row | null>;
+  /** Таблицы бота: виды столбцов и их варианты. */
+  tables: BotSpec["tables"];
   t: (text: Partial<Record<Lang, string>>) => string;
   /** Подстановка для таблиц: ответы кнопкой словами, на основном языке бота. */
   stored: (template: string) => string;

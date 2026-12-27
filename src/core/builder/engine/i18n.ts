@@ -44,6 +44,20 @@ export const SYSTEM = {
     en: "An administrator is answering you now. Write here or go back to the bot.",
     ky: "Азыр сизге администратор жооп берет. Ушул жерге жазыңыз же ботко кайтыңыз.",
   },
+  timeFreed: {
+    ru: "Освободилось время для записи. Успейте выбрать, пока его не заняли.",
+    kk: "Жазылуға уақыт босады. Бос тұрғанда таңдап үлгеріңіз.",
+    uz: "Yozilish uchun vaqt bo'shadi. Band bo'lmasidan tanlab oling.",
+    en: "A booking time has opened up. Pick it before someone else does.",
+    ky: "Жазылууга убакыт бошоду. Ээленгиче тандап алыңыз.",
+  },
+  pickTime: {
+    ru: "Выбрать время",
+    kk: "Уақыт таңдау",
+    uz: "Vaqt tanlash",
+    en: "Pick a time",
+    ky: "Убакыт тандоо",
+  },
   bookingCancelled: {
     ru: "К сожалению, ваша запись отменена",
     kk: "Өкінішке қарай, жазылуыңыз тоқтатылды",

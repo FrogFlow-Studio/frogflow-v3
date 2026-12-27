@@ -1028,6 +1028,7 @@ export const ru = {
   "builder.mail.issue.past": "Это время уже прошло. Выберите другое.",
   "builder.mail.issue.media": "Голос и кружок в рассылку не ставятся: у них нет подписи.",
   "builder.report.finished": "Дошли до конца здесь: {n}",
+  "builder.issue.bad_column": "у столбца не заданы варианты или ошибка в расчёте",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -2057,6 +2058,7 @@ export const kk: SectionDict<typeof ru> = {
   "builder.mail.issue.past": "Бұл уақыт өтіп кетті. Басқасын таңдаңыз.",
   "builder.mail.issue.media": "Дауыс пен дөңгелек бейне таратуға қойылмайды: оларда жазу жоқ.",
   "builder.report.finished": "Осында соңына жетті: {n}",
+  "builder.issue.bad_column": "бағанның нұсқалары жоқ немесе есебі қате",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -3094,6 +3096,7 @@ export const en: SectionDict<typeof ru> = {
   "builder.mail.issue.past": "That time has passed. Choose another.",
   "builder.mail.issue.media": "Voice and round videos cannot be broadcast: they have no caption.",
   "builder.report.finished": "Finished here: {n}",
+  "builder.issue.bad_column": "the column has no options or its calculation is wrong",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -4143,4 +4146,5 @@ export const uz: SectionDict<typeof ru> = {
   "builder.mail.issue.past": "Bu vaqt oʻtib ketgan. Boshqasini tanlang.",
   "builder.mail.issue.media": "Ovozli va dumaloq video tarqatmaga qoʻyilmaydi: ularda izoh yoʻq.",
   "builder.report.finished": "Shu yerda oxiriga yetdi: {n}",
+  "builder.issue.bad_column": "ustunda variantlar yoʻq yoki hisobida xato",
 };

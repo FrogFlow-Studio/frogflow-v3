@@ -37,6 +37,10 @@ export const BLOCK_PARAMS = {
     resource: z.string().max(200).optional(),
     service: z.string().max(80).optional(),
     durationField: Id.optional(),
+    breaks: z.string().max(300).optional(),
+    daysOff: z.string().max(1000).optional(),
+    daysOffField: Id.optional(),
+    waitlist: z.boolean().optional(),
     durationMinutes: Minutes.optional(),
     stepMinutes: Minutes.min(5).optional(),
     workDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
@@ -56,6 +60,8 @@ export const BLOCK_PARAMS = {
   "shop.cart": z.strictObject({
     table: Id.optional(),
     ordersTable: Id.optional(),
+    /** Столбец «сколько завезли»: бот не продаст больше. */
+    stock: Id.optional(),
     currency: z.enum(["KZT", "KGS", "UZS", "RUB", "USD"]).optional(),
     saveAs: Id.optional(),
     storefront: z.boolean().optional(),
@@ -129,6 +135,21 @@ export const BLOCK_PARAMS = {
     text: LocalText.optional(),
     empty: LocalText.optional(),
   }),
+  "table.find": z.strictObject({
+    table: Id,
+    by: Id.optional(),
+    value: z.string().max(200).optional(),
+    mine: z.boolean().optional(),
+    label: Id.optional(),
+    text: LocalText.optional(),
+    saveAs: Id,
+  }),
+  "table.change": z.strictObject({
+    table: Id,
+    row: Id,
+    set: z.record(Id, z.string().max(1000)),
+  }),
+  "table.drop": z.strictObject({ table: Id, row: Id }),
   "ticket.issue": z.strictObject({
     table: Id.optional(),
     event: z.string().max(200).optional(),

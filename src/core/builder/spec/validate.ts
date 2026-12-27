@@ -1,5 +1,13 @@
 import { runFormula } from "./formula";
-import { BotSpec, type Button, type Condition, type LocalText, type Step } from "./schema";
+import {
+  BotSpec,
+  type Button,
+  type Condition,
+  type Field,
+  type LocalText,
+  type Step,
+  type Table,
+} from "./schema";
 
 export type IssueCode =
   | "schema"
@@ -34,6 +42,7 @@ export type IssueCode =
   | "unknown_tag"
   | "unknown_counter"
   | "bad_formula"
+  | "bad_column"
   | "link_reserved"
   | "endless_loop";
 
@@ -177,6 +186,11 @@ function produces(step: Step): string[] {
   }
   return [];
 }
+
+const TEMPLATE_VARS = /\{([a-z][a-z0-9_]*)(?:\.([a-z][a-z0-9_]*))?(?:\|[^{}]*)?\}/g;
+/** Столбцы, которые есть у строки и без описания: их пишет сам бот. */
+const known = (table: Table, field: string) =>
+  Object.hasOwn(table.fields, field) || ["id", "client", "total", "items"].includes(field);
 
 const VAR_RE = /\{([a-z][a-z0-9_]*)(?:\.[a-z][a-z0-9_]*)?(?:\|[^{}]*)?\}/g;
 
@@ -430,6 +444,29 @@ export function validateSpec(input: unknown): ValidationResult {
           `tables.${tableId}.fields.${fieldId}`,
           "Ссылка на несуществующую таблицу",
         );
+      else fieldIssues(table, field, `tables.${tableId}.fields.${fieldId}`);
+
+  function fieldIssues(table: Table, field: Field, path: string) {
+    if (["status", "list", "tag"].includes(field.type)) {
+      const values = (field.options ?? []).map((o) => o.value);
+      if (!values.length) add("bad_column", path, "У столбца нет ни одного варианта");
+      if (new Set(values).size !== values.length)
+        add("bad_column", path, "Варианты столбца повторяются");
+      for (const o of field.options ?? [])
+        for (const text of Object.values(o.say ?? {}))
+          for (const m of text.matchAll(TEMPLATE_VARS))
+            if (m[1] !== "user" && (m[1] !== "row" || (m[2] && !known(table, m[2]))))
+              add("unknown_variable", path, `В сообщении о статусе нет {${m[1]}}`);
+    }
+    if (field.type === "calc") {
+      const names = [...(field.expr ?? "").matchAll(TEMPLATE_VARS)].map((m) => m[1]!);
+      if (!field.expr || runFormula(field.expr, {}) === null)
+        add("bad_column", path, "Формула столбца не считается");
+      for (const n of names)
+        if (!Object.hasOwn(table.fields, n) || table.fields[n] === field)
+          add("bad_column", path, `В формуле нет столбца {${n}}`);
+    }
+  }
 
   // Достижимость: от start, от команд и от шага после оплаты.
   const reachable = new Set<string>();

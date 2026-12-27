@@ -22,6 +22,17 @@ export const FieldType = z.enum([
   "datetime",
   "bool",
   "ref",
+  /** Путь строки: «новая», «в работе», «готово». */
+  "status",
+  /** Один вариант из списка. */
+  "list",
+  /** Несколько меток сразу. */
+  "tag",
+  "link",
+  "photo",
+  "file",
+  /** Считается сам из других столбцов строки. */
+  "calc",
 ]);
 export type FieldType = z.infer<typeof FieldType>;
 
@@ -31,6 +42,24 @@ export const Field = z.object({
   required: z.boolean().optional(),
   /** Для type = "ref": на какую таблицу ссылается поле. */
   ref: Id.optional(),
+  /**
+   * Для status, list и tag: варианты. В строке лежит value. Первый статус получает новая строка;
+   * say — что бот напишет клиенту, когда его строку перевели сюда, {row.поле} — её столбцы.
+   */
+  options: z
+    .array(
+      z.object({
+        value: z.string().regex(/^[a-z0-9_]{1,40}$/),
+        text: LocalText,
+        color: z.enum(["gray", "blue", "green", "yellow", "red"]).optional(),
+        say: LocalText.optional(),
+      }),
+    )
+    .min(1)
+    .max(30)
+    .optional(),
+  /** Для type = "calc": формула над столбцами этой же строки, например {price} * {qty}. */
+  expr: z.string().min(1).max(300).optional(),
 });
 export type Field = z.infer<typeof Field>;
 

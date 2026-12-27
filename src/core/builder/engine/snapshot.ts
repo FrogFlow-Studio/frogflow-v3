@@ -57,7 +57,7 @@ export interface Every {
   day: number;
   left?: number;
 }
-type Waiting = { at: string; vars: string; every?: Every };
+type Waiting = { at: string; vars: string; every?: Every; step?: string };
 type Later = Record<string, Waiting>;
 
 /** Запоминает переменные для новых задач и забывает отменённые. */
@@ -70,7 +70,12 @@ export function noteJobs(conv: Conversation, jobs: Commit["jobs"], now: Date) {
   );
   for (const j of jobs)
     if (j.op === "cancel") delete next[j.key];
-    else next[j.job.key] = { at: j.job.at, vars: snapshot(conv.vars) };
+    else
+      next[j.job.key] = {
+        at: j.job.at,
+        vars: j.vars ?? snapshot(conv.vars),
+        step: j.job.step,
+      };
   if (Object.keys(next).length) conv.vars[LATER] = JSON.stringify(next);
   else delete conv.vars[LATER];
 }
@@ -97,6 +102,33 @@ export const jobsAbout = (conv: Conversation, id: string): string[] =>
       ),
     )
     .map(([key]) => key);
+
+/**
+ * Запись перенесли на by миллисекунд: напоминания о ней едут следом и говорят о новом времени.
+ * Чей срок уже прошёл, снимаем: напоминать задним числом нечего.
+ */
+export function moveJobs(
+  conv: Conversation,
+  id: string,
+  by: number,
+  set: Row,
+  now: Date,
+): Commit["jobs"] {
+  const all = parse<Later>(conv.vars[LATER]) ?? {};
+  return jobsAbout(conv, id).map((key) => {
+    const { at, step, vars } = all[key]!;
+    const next = Date.parse(at) + by;
+    if (!step || !(next > now.getTime())) return { op: "cancel", key };
+    const moved = Object.fromEntries(
+      Object.entries(parse<Vars>(vars) ?? {}).map(([k, v]) => [
+        k,
+        typeof v === "object" && v !== null && v.id === id ? { ...v, ...set } : v,
+      ]),
+    );
+    const job = { key, chatId: conv.chatId, step, at: new Date(next).toISOString() };
+    return { op: "put", job, vars: JSON.stringify(moved) };
+  });
+}
 
 /** Снимок сработавшей задачи; второй раз он не нужен. */
 export function takeLater(conv: Conversation, key: string): Waiting | null {

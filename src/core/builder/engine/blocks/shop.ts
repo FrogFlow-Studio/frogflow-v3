@@ -1,6 +1,7 @@
 import { SYSTEM } from "../i18n";
 import { money } from "../money";
 import type { Block, BlockContext, Inbound, OutButton, Row } from "../types";
+import { giveBack, leftOf, soldUnits, stockOf, takeUnits } from "./stock";
 
 /**
  * Блок «shop.cart»: каталог, карточка товара, корзина, оформление заказа.
@@ -30,6 +31,14 @@ interface Item {
 }
 
 const T = {
+  left: { ru: "Осталось", kk: "Қалды", uz: "Qoldi", en: "Left", ky: "Калды" },
+  gone: {
+    ru: "закончилось",
+    kk: "таусылды",
+    uz: "tugadi",
+    en: "sold out",
+    ky: "түгөндү",
+  },
   catalog: { ru: "Каталог", kk: "Каталог", uz: "Katalog", en: "Catalog", ky: "Каталог" },
   add: { ru: "В корзину", kk: "Себетке", uz: "Savatga", en: "Add to cart", ky: "Себетке" },
   added: {
@@ -102,6 +111,7 @@ function params(ctx: BlockContext) {
     ordersTable: str(p.ordersTable, "orders"),
     currency: str(p.currency, "KZT"),
     saveAs: str(p.saveAs, "order"),
+    stock: typeof p.stock === "string" && p.stock ? p.stock : null,
     storefront: p.storefront === true && Boolean(ctx.appBase),
   };
 }
@@ -155,10 +165,15 @@ async function showCatalog(
     say(ctx, ctx.t(T.noProducts));
     return "fail" as const;
   }
+  const sold = p.stock ? await soldUnits(ctx.store, p.table) : null;
+  const out = (x: { r: Row; i: string }) => {
+    const total = stockOf(x.r, p.stock);
+    return total !== null && !leftOf(total, sold?.get(x.i)) ? ` (${ctx.t(T.gone)})` : "";
+  };
   const n = count(readCart(ctx));
   say(ctx, (prefix ? prefix + "\n" : "") + ctx.t(T.catalog), [
     ...items.map((x) => ({
-      text: `${x.r.name}, ${money(x.price!, p.currency)}`,
+      text: `${x.r.name}, ${money(x.price!, p.currency)}${out(x)}`,
       data: ctx.callback(`p:${x.i}`),
     })),
     ...(more ? [{ text: ctx.t(SYSTEM.more), data: ctx.callback(`l:${offset + PAGE}`) }] : []),
@@ -224,11 +239,15 @@ async function showProduct(ctx: BlockContext, p: ReturnType<typeof params>, i: s
   const desc = typeof row.description === "string" && row.description ? `\n${row.description}` : "";
   const photo =
     typeof row.photo === "string" && /^https:\/\//.test(row.photo) ? row.photo : undefined;
+  const total = stockOf(row, p.stock);
+  const left =
+    total === null ? null : leftOf(total, (await soldUnits(ctx.store, p.table, i)).get(i));
+  const rest = left === null ? "" : left ? `\n${ctx.t(T.left)}: ${left}` : `\n(${ctx.t(T.gone)})`;
   say(
     ctx,
-    `${row.name}\n${money(price, p.currency)}${desc}`,
+    `${row.name}\n${money(price, p.currency)}${rest}${desc}`,
     [
-      { text: ctx.t(T.add), data: ctx.callback(`a:${i}`) },
+      ...(left === 0 ? [] : [{ text: ctx.t(T.add), data: ctx.callback(`a:${i}`) }]),
       { text: ctx.t(T.back), data: ctx.callback("l") },
     ],
     photo,
@@ -283,6 +302,32 @@ async function checkout(ctx: BlockContext, p: ReturnType<typeof params>) {
     writeCart(ctx, fresh);
     return showCart(ctx, p, ctx.t(T.changed));
   }
+  // Штуки занимаем до номера заказа: не хватило, и заказа нет.
+  const units: string[] = [];
+  const short: string[] = [];
+  const kept: Item[] = [];
+  for (const it of fresh) {
+    const row = await ctx.store.getRecord(p.table, it.i);
+    const total = row ? stockOf(row, p.stock) : null;
+    const took = total === null ? null : await takeUnits(ctx, p.table, it.i, it.qty, total);
+    if (took && "left" in took) {
+      short.push(
+        took.left
+          ? `${it.name}: ${ctx.t(T.left).toLowerCase()} ${took.left}`
+          : `${it.name}: ${ctx.t(T.gone)}`,
+      );
+      if (took.left) kept.push({ ...it, qty: took.left });
+      continue;
+    }
+    units.push(...(took?.keys ?? []));
+    kept.push(it);
+  }
+  if (short.length) {
+    await giveBack(ctx, units);
+    writeCart(ctx, kept);
+    const why = short.join("\n");
+    return readCart(ctx).length ? showCart(ctx, p, why) : showCatalog(ctx, p, why);
+  }
   const number = await ctx.store.nextSeq("order");
   const total = fresh.reduce((s, it) => s + it.price * it.qty, 0);
   const itemsText = fresh.map((it) => `${it.name} × ${it.qty}`).join(", ");
@@ -293,7 +338,13 @@ async function checkout(ctx: BlockContext, p: ReturnType<typeof params>) {
   ctx.conv.vars[p.saveAs] = order;
   ctx.effects.rows.push({
     table: p.ordersTable,
-    row: { ...order, client, items_json: JSON.stringify(fresh), chat_id: ctx.conv.chatId },
+    row: {
+      ...order,
+      client,
+      items_json: JSON.stringify(fresh),
+      chat_id: ctx.conv.chatId,
+      ...(units.length ? { units: JSON.stringify(units) } : {}),
+    },
   });
   writeCart(ctx, []);
   return "next" as const;

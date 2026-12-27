@@ -1,4 +1,5 @@
 import { botFor } from "@/core/builder/test-chat.server";
+import { leftOf, soldUnits, stockOf } from "@/core/builder/engine/blocks/stock";
 import { validateInitData } from "@/core/storefront/init-data";
 import { servedByV2 } from "@/core/tenant/directory";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -40,6 +41,8 @@ export async function storeLayout(ctx: TenantContext, initData: string): Promise
     typeof step.params.currency === "string" && CURRENCIES.has(step.params.currency)
       ? step.params.currency
       : "KZT";
+  const stock = typeof step.params.stock === "string" ? step.params.stock : null;
+  const sold = stock ? await soldUnits(store, table) : null;
   const products: StoreProduct[] = [];
   // Постранично до конца таблицы: витрина без молчаливой обрезки.
   for (let offset = 0; ; offset += 200) {
@@ -47,6 +50,8 @@ export async function storeLayout(ctx: TenantContext, initData: string): Promise
     for (const { id, row } of page) {
       const price = row.price;
       if (typeof price !== "number" || !Number.isFinite(price) || price < 0 || !row.name) continue;
+      const total = stockOf(row, stock);
+      if (total !== null && !leftOf(total, sold?.get(id))) continue;
       products.push({
         id,
         name: String(row.name),

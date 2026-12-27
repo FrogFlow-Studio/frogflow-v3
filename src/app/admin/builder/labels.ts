@@ -208,6 +208,7 @@ const ISSUES = [
   "unknown_tag",
   "unknown_counter",
   "bad_formula",
+  "bad_column",
   "link_reserved",
   "endless_loop",
 ] as const;

@@ -3,6 +3,8 @@ import type { BotSpec, Step } from "./schema";
 /** Блоки, после которых бот сразу идёт дальше, не дожидаясь клиента. */
 const PASSING = new Set([
   "table.show",
+  "table.change",
+  "table.drop",
   "ticket.issue",
   "access.invite",
   "access.revoke",

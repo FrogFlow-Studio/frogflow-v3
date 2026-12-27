@@ -9,6 +9,7 @@ import type {
   Outbox,
   Row,
 } from "../engine";
+import { DROPPED } from "../engine/blocks/rows";
 
 /** Хранилище в памяти с той же условной записью, что и настоящее. */
 export class MemoryStore implements BotStore {
@@ -40,16 +41,17 @@ export class MemoryStore implements BotStore {
   async listRecords(table: string, page: { offset: number; limit: number }) {
     return (this.tables.get(table) ?? [])
       .map((row, i) => ({ id: String(i + 1), row: { ...row } }))
+      .filter((r) => !r.row[DROPPED])
       .slice(page.offset, page.offset + page.limit);
   }
 
   async getRecord(table: string, recordId: string) {
     const row = (this.tables.get(table) ?? [])[Number(recordId) - 1];
-    return row ? { ...row } : null;
+    return row && !row[DROPPED] ? { ...row } : null;
   }
 
   async findRows(table: string, id: string) {
-    return (await this.listRows(table)).filter((r) => r.id === id);
+    return (await this.listRows(table)).filter((r) => r.id === id && !r[DROPPED]);
   }
 
   async ownerOf(key: string) {

@@ -22,12 +22,14 @@ import { render } from "./template";
 import { clockAfter, isoToday, localDay, nextRepeat, nowVar } from "./clock";
 import { findWord } from "./words";
 import { FRIEND_LINK, stepTargets } from "@/core/builder/spec";
+import { firstStatus, rowWords, withCalc } from "@/core/builder/spec/cells";
 import { runFormula } from "@/core/builder/spec/formula";
 import { parseMarkup, shield } from "@/core/builder/spec/markup";
 import { builtinBlocks } from "./blocks/index";
-import { BOOKED, cancelBooking } from "./blocks/booking";
+import { BOOKED, WAITS, cancelBooking, freedResource, waitsOf } from "./blocks/booking";
 import { INVITED_BY } from "./blocks/invite";
 import { INVOICES, transferButton } from "./blocks/pay";
+import { unitsOf } from "./blocks/stock";
 import { seatsBack, seatsReported } from "./blocks/seats";
 import { jobsOf, keepLater, noteJobs, overlay, savedVar, takeLater } from "./snapshot";
 import type {
@@ -56,6 +58,8 @@ const PICK_PAGE = 20;
 
 /** Задача «удалить сообщения»: вместо шага в ней номера сообщений. */
 const ERASE = "!erase:";
+/** Задача «освободилось время»: !wait:<номер ожидания>. */
+const WAIT = "!wait:";
 
 /** По сколько строк таблицы читаем для карточек. */
 const CARDS_PAGE = 200;
@@ -92,6 +96,7 @@ const NOT_CLIENT = new Set<Inbound["kind"]>([
   "payment",
   "transfer_missing",
   "booking_cancel",
+  "row_set",
   "seller_reply",
   "release",
 ]);
@@ -111,6 +116,7 @@ const KEEP_ON_START = [
   "_tickets",
   "_hold",
   "_later",
+  WAITS,
   "_transfer",
   "_kb",
   MENU,
@@ -173,6 +179,7 @@ export type HandleResult =
       transfer?: "paid" | "already" | "asked" | "unknown";
       /** Отменила ли запись кнопка продавца. */
       cancelled?: boolean;
+      changed?: boolean;
     }
   /** Разговор успел измениться параллельно (повтор события, двойное нажатие): ничего не отправлено. */
   | { status: "conflict" };
@@ -210,6 +217,8 @@ export function createEngine(opts: EngineOptions) {
   const periods = new Set<string>();
   /** Известное не спрашиваем и после нового /start. */
   const known = new Set<string>();
+  /** Переменные, где лежит строка таблицы: её статусы и списки людям показываем словами. */
+  const rowsOf = new Map<string, string>();
   const option = (name: string, ...list: Array<{ value: string; text: LocalText }>) =>
     options.set(name, [...(options.get(name) ?? []), ...list]);
   for (const step of Object.values(spec.steps)) {
@@ -220,6 +229,10 @@ export function createEngine(opts: EngineOptions) {
       if (step.input === "period") periods.add(step.saveAs);
       if (step.known) known.add(step.saveAs);
     }
+    if ((step.type === "pick" || step.type === "cards") && step.from)
+      rowsOf.set(step.saveAs, step.from);
+    if (step.type === "block" && step.block === "table.find")
+      rowsOf.set(String(step.params?.saveAs), String(step.params?.table));
     if (step.type === "cards")
       option(
         step.saveAs,
@@ -257,6 +270,10 @@ export function createEngine(opts: EngineOptions) {
         ...(human ? { from: humanDate(from), to: humanDate(to) } : {}),
         _text: humanPeriod({ from, to }),
       };
+    }
+    for (const [name, table] of human ? rowsOf : []) {
+      const row = vars[name];
+      if (isRow(row)) out[name] = rowWords(spec.tables[table], row, lang);
     }
     for (const name of human ? dates : []) {
       const d = vars[name];
@@ -401,6 +418,7 @@ export function createEngine(opts: EngineOptions) {
       invoices: [],
       kicks: [],
       free: [],
+      claimed: [],
     };
     const t = (text: LocalText) =>
       render(translate(text, conv.lang), worded(conv.vars, conv.lang, true));
@@ -430,6 +448,8 @@ export function createEngine(opts: EngineOptions) {
     const name = user && typeof user === "object" ? user.name : null;
     const who = name ? `${name} (${conv.chatId})` : conv.chatId;
     let cancelled: boolean | undefined;
+    /** Поменялась ли строка по просьбе продавца. */
+    let changed: boolean | undefined;
     let transfer: "paid" | "already" | "asked" | "unknown" | undefined;
     const say = (text: string, buttons?: OutButton[]) =>
       fx.messages.push({ chatId: conv.chatId, text, ...(buttons?.length ? { buttons } : {}) });
@@ -1136,6 +1156,9 @@ export function createEngine(opts: EngineOptions) {
           for (const [field, tpl] of Object.entries(step.values)) row[field] = stored(tpl);
           // Чья это строка: по ней её видно в карточке клиента, и ему можно написать о ней.
           row.chat_id ??= conv.chatId;
+          // Номер нужен, чтобы строку потом могли поменять бот и продавец.
+          row.id ??= `r${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
+          for (const [f, v] of Object.entries(firstStatus(spec.tables[step.table]))) row[f] ||= v;
           fx.rows.push({ table: step.table, row });
           return step.next;
         }
@@ -1245,6 +1268,22 @@ export function createEngine(opts: EngineOptions) {
           effects: fx,
           owner,
           params: step.params ?? {},
+          tables: spec.tables,
+          step: id,
+          blockParams: (other) => {
+            const s = Object.hasOwn(spec.steps, other) ? spec.steps[other] : undefined;
+            return s?.type === "block" ? (s.params ?? {}) : null;
+          },
+          findRow: async (name, fits) => {
+            const table = rowsOf.get(name);
+            for (let offset = 0; table; offset += 200) {
+              const page = await store.listRecords(table, { offset, limit: 200 });
+              const found = page.find((r) => fits(r.row));
+              if (found) return found.row;
+              if (page.length < 200) break;
+            }
+            return null;
+          },
           t: (x) => t(x),
           stored,
           now: now(),
@@ -1261,6 +1300,43 @@ export function createEngine(opts: EngineOptions) {
       }
       if (outcome === "fail") return step.onFail;
       return step.next;
+    }
+
+    /**
+     * Продавец правит строку клиента. Строку читаем заново под версией разговора: повторное
+     * нажатие видит уже новый статус и второго сообщения не шлёт.
+     */
+    async function setRow(ev: Extract<Inbound, { kind: "row_set" }>): Promise<boolean> {
+      const row = (await store.findRows(ev.table, ev.id))[0];
+      if (!row) return false;
+      const set = Object.fromEntries(
+        Object.entries(ev.set).filter(([k, v]) => (row[k] ?? null) !== v),
+      );
+      if (!Object.keys(set).length) return false;
+      const units = unitsOf(row);
+      // Отмена записи из таблицы: то же, что кнопка «Отменить», время снова свободно.
+      const booked = set.status === "cancelled" && cancelBooking(conv, fx, ev.id, "seller", now());
+      if (units.length && "status" in set) {
+        // Товар отменённого заказа уже в продаже: вернуть заказ в работу нельзя.
+        if (row.status === "cancelled") return false;
+        if (set.status === "cancelled") fx.free.push(...units);
+      }
+      const table = spec.tables[ev.table];
+      fx.updates.push({ table: ev.table, id: ev.id, set });
+      const now_ = rowWords(table, withCalc(table, { ...row, ...set }), conv.lang);
+      for (const [key, v] of Object.entries(set)) {
+        const to = table?.fields[key]?.options?.find((o) => o.value === v);
+        if (table?.fields[key]?.type !== "status" || !to?.say) continue;
+        const src = render(
+          translate(to.say, conv.lang),
+          { ...worded(conv.vars, conv.lang, true), row: now_ },
+          shield,
+        );
+        const { text, marks } = parseMarkup(src);
+        fx.messages.push({ chatId: conv.chatId, text, ...(marks.length ? { marks } : {}) });
+      }
+      if (booked && !fx.messages.length) say(`${t(SYSTEM.bookingCancelled)}: ${booked}.`);
+      return true;
     }
 
     /** Ответ приложения внутри чата достаётся только блоку, который его ждёт. */
@@ -1582,7 +1658,7 @@ export function createEngine(opts: EngineOptions) {
         } else {
           const row = await store.getRecord(step.from ?? "", index);
           if (!row) return;
-          conv.vars[step.saveAs] = row;
+          conv.vars[step.saveAs] = withCalc(spec.tables[step.from ?? ""], row);
         }
         return advance(step.next);
       }
@@ -1601,7 +1677,7 @@ export function createEngine(opts: EngineOptions) {
       if (kind === "p" && step?.type === "pick") {
         const row = await store.getRecord(step.from, String(i));
         if (!row) return;
-        conv.vars[step.saveAs] = row;
+        conv.vars[step.saveAs] = withCalc(spec.tables[step.from], row);
         return advance(step.next);
       }
     }
@@ -1716,9 +1792,13 @@ export function createEngine(opts: EngineOptions) {
         } else continue;
         delete conv.vars._kb;
       }
-      const fromClient = !["timer", "payment", "transfer_missing", "booking_cancel"].includes(
-        event.kind,
-      );
+      const fromClient = ![
+        "timer",
+        "payment",
+        "transfer_missing",
+        "booking_cancel",
+        "row_set",
+      ].includes(event.kind);
       const asked = fx.messages.some((m) => m.request);
       if (!menu || !fromClient || conv.mode !== "bot" || !fx.messages.length || asked) return;
       if (!stale && !conv.vars._kb && conv.vars[MENU] === sign) return;
@@ -1734,7 +1814,9 @@ export function createEngine(opts: EngineOptions) {
     /** Клиент что-то сделал: прошлое «вы ещё здесь?» снимаем, а где он остановился, ставим новое. */
     function nudge(): void {
       const moved = conv.waiting !== (loaded?.waiting ?? null);
-      const own = ["timer", "payment", "transfer_missing", "booking_cancel"].includes(event.kind);
+      const own = ["timer", "payment", "transfer_missing", "booking_cancel", "row_set"].includes(
+        event.kind,
+      );
       // Напоминание не заводит следующее: иначе два вопроса торопили бы клиента вечно.
       if (own && (!moved || (event.kind === "timer" && event.jobKey === nudgeKey))) return;
       const step = conv.waiting && conv.mode === "bot" ? spec.steps[conv.waiting] : undefined;
@@ -1757,7 +1839,7 @@ export function createEngine(opts: EngineOptions) {
       const live =
         ev.kind === "callback"
           ? ev.data === "home" ||
-            /^(g|s|back|n|y):/.test(ev.data) ||
+            /^(g|s|back|n|y|w):/.test(ev.data) ||
             ev.data.split(":")[1] === conv.waiting
           : (ev.kind === "poll" || ev.kind === "web_app") && conv.waiting !== null;
       if (live) conv.mode = "bot";
@@ -1778,7 +1860,15 @@ export function createEngine(opts: EngineOptions) {
     } else if (event.kind === "transfer_missing") await transferMissing(event.invoiceId);
     else if (event.kind === "callback" && (event.data === SUB_OFF || event.data === SUB_ON))
       subscribe(event.data === SUB_ON);
-    else if (event.kind === "jump") {
+    else if (event.kind === "callback" && event.data.startsWith("w:")) {
+      // «Освободилось время»: возвращаем к тому же мастеру и услуге, что были тогда.
+      const wait = waitsOf(conv)[event.data.slice(2)];
+      conv.mode = "bot";
+      setReturns([]);
+      leaveForm();
+      if (wait) overlay(conv, wait.vars);
+      await advance(wait && Object.hasOwn(spec.steps, wait.step) ? wait.step : spec.start);
+    } else if (event.kind === "jump") {
       // Кнопка рассылки: как пункт меню. Шаг могли убрать уже после отправки, тогда начало.
       conv.mode = "bot";
       setReturns([]);
@@ -1792,10 +1882,20 @@ export function createEngine(opts: EngineOptions) {
       if (what) say(`${t(SYSTEM.bookingCancelled)}: ${what}.`);
       note();
       cancelled = what !== null;
+    } else if (event.kind === "row_set") {
+      if (!(await setRow(event))) return { status: "ok", sent: 0, failed: 0, changed: false };
+      changed = true;
     } else if (event.kind === "seller_reply") conv.mode = "operator";
     else if (event.kind === "release") {
       // Второе нажатие не начинает разговор клиента заново.
       if (conv.mode === "operator") await resume();
+    } else if (event.kind === "timer" && event.step.startsWith(WAIT)) {
+      const id = event.step.slice(WAIT.length);
+      const wait = waitsOf(conv)[id];
+      if (!wait) return { status: "ok", sent: 0, failed: 0 };
+      // Очередь закончилась: про следующее свободное время пишем, только если попросит снова.
+      fx.free.push(`wait:${wait.res}:${id}`);
+      say(t(SYSTEM.timeFreed), [{ text: t(SYSTEM.pickTime), data: `w:${id}` }]);
     } else if (event.kind === "timer") {
       if (!spec.steps[event.step]) return { status: "ok", sent: 0, failed: 0 };
       if (event.jobKey === nudgeKey) {
@@ -1900,9 +2000,13 @@ export function createEngine(opts: EngineOptions) {
       updates: fx.updates,
       jobs,
     });
-    if (!saved) return { status: "conflict" };
+    if (!saved) {
+      for (const key of fx.claimed) await store.release(key, conv.chatId);
+      return { status: "conflict" };
+    }
     // Время освобождаем только после сохранения: сорвавшаяся отмена не должна отдать его другому.
     for (const key of fx.free) await store.release(key, conv.chatId);
+    await callWaiting(new Set(fx.free.flatMap((k) => freedResource(k) ?? [])), conv.chatId);
     // Разговор уже сохранён: упавшая отправка не отменяет остальные и не повторяется вслепую
     // (сообщение могло дойти). Сколько не ушло, видно в результате.
     let sent = 0;
@@ -1973,6 +2077,7 @@ export function createEngine(opts: EngineOptions) {
       failed,
       ...(transfer ? { transfer } : {}),
       ...(cancelled === undefined ? {} : { cancelled }),
+      ...(changed === undefined ? {} : { changed }),
     };
   }
 
@@ -2043,6 +2148,22 @@ export function createEngine(opts: EngineOptions) {
     if (r.transfer === "paid") return owner.transferConfirmed(id);
     if (r.transfer === "asked") return owner.transferAsked(id);
     return r.transfer === "already" ? owner.transferAlready(id) : owner.transferUnknown;
+  }
+
+  /** Освободилось время: всем, кто его ждал, ставим по одной задаче. Кто освободил, тому не пишем. */
+  async function callWaiting(resources: Set<string>, by: string): Promise<void> {
+    for (const res of resources)
+      for (const key of await store.claimedKeys(`wait:${res}:`)) {
+        const chatId = await store.ownerOf(key);
+        const id = key.slice(`wait:${res}:`.length);
+        if (!chatId || chatId === by || id.includes(":")) continue;
+        await store.restoreJob({
+          key: `${chatId}:wait:${id}`,
+          chatId,
+          step: `${WAIT}${id}`,
+          at: now().toISOString(),
+        });
+      }
   }
 
   /**

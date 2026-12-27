@@ -28,6 +28,7 @@ export interface OwnerTexts {
   seatsLost(seats: string, who: string): string;
   scanButton: string;
   bookingCancelled(what: string, who: string): string;
+  bookingMoved(from: string, to: string, who: string): string;
   cancelDone: string;
   cancelAlready: string;
   cancelPast: string;
@@ -51,6 +52,7 @@ export interface OwnerTexts {
 
 export const OWNER: Record<Lang, OwnerTexts> = {
   ru: {
+    bookingMoved: (from, to, who) => `Клиент ${who} перенёс запись: было ${from}, стало ${to}.`,
     bookingCancelled: (what, who) => `Клиент ${who} отменил запись ${what}. Время снова свободно.`,
     cancelDone: "Запись отменена, время свободно, клиент получил сообщение.",
     cancelAlready: "Эта запись уже отменена.",
@@ -102,6 +104,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} оплатил, но места ${seats} уже занял другой: бронь истекла до оплаты. Свяжитесь с клиентом.`,
   },
   kk: {
+    bookingMoved: (from, to, who) => `${who} клиенті жазылуды ауыстырды: ${from} орнына ${to}.`,
     bookingCancelled: (what, who) =>
       `${who} клиенті жазылудан бас тартты: ${what}. Уақыт қайтадан бос.`,
     cancelDone: "Жазылу тоқтатылды, уақыт бос, клиентке хабар жіберілді.",
@@ -155,6 +158,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Клиент ${who} төледі, бірақ ${seats} орындарын басқа біреу алып қойды: бронь төлемге дейін бітті. Клиентпен байланысыңыз.`,
   },
   uz: {
+    bookingMoved: (from, to, who) => `Mijoz ${who} yozuvni ko'chirdi: ${from} o'rniga ${to}.`,
     bookingCancelled: (what, who) => `Mijoz ${who} yozuvni bekor qildi: ${what}. Vaqt yana bo'sh.`,
     cancelDone: "Yozuv bekor qilindi, vaqt bo'sh, mijozga xabar yuborildi.",
     cancelAlready: "Bu yozuv allaqachon bekor qilingan.",
@@ -207,6 +211,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Mijoz ${who} to'ladi, lekin ${seats} joylarni boshqa kishi band qildi: bron to'lovdan oldin tugadi. Mijoz bilan bog'laning.`,
   },
   en: {
+    bookingMoved: (from, to, who) => `Customer ${who} moved the booking from ${from} to ${to}.`,
     bookingCancelled: (what, who) =>
       `Customer ${who} cancelled the booking ${what}. The time is free again.`,
     cancelDone: "The booking is cancelled, the time is free, and the customer got a message.",
@@ -262,6 +267,7 @@ export const OWNER: Record<Lang, OwnerTexts> = {
       `Customer ${who} paid, but seats ${seats} were taken by someone else: the hold expired before payment. Please contact the customer.`,
   },
   ky: {
+    bookingMoved: (from, to, who) => `${who} кардары жазылууну жылдырды: ${from} ордуна ${to}.`,
     bookingCancelled: (what, who) =>
       `${who} кардары жазылууну жокко чыгарды: ${what}. Убакыт кайра бош.`,
     cancelDone: "Жазылуу жокко чыгарылды, убакыт бош, кардарга билдирүү жөнөтүлдү.",

@@ -1,4 +1,5 @@
 import type { Lang } from "@/core/builder/spec";
+import { rowWords, withCalc } from "@/core/builder/spec/cells";
 import type { Block, BlockContext, Row, Value } from "../types";
 
 /**
@@ -66,7 +67,7 @@ async function allRows(ctx: BlockContext, table: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let offset = 0; ; offset += 200) {
     const page = await ctx.store.listRecords(table, { offset, limit: 200 });
-    out.push(...page.map((r) => r.row));
+    out.push(...page.map((r) => withCalc(ctx.tables[table], r.row)));
     if (page.length < 200) break;
   }
   return out;
@@ -109,7 +110,8 @@ export const tableShow: Block = {
       return "next";
     }
     const limit = typeof p.limit === "number" && p.limit >= 1 ? Math.min(p.limit, 30) : 15;
-    let shown = rows.slice(0, limit).map((r) => columns.map((c) => cell(r[c])));
+    const words = rows.slice(0, limit).map((r) => rowWords(ctx.tables[table], r, ctx.conv.lang));
+    let shown = words.map((r) => columns.map((c) => cell(r[c])));
     let mono = monoTable(headers, shown);
     while (mono.length > MONO_LIMIT && shown.length > 1) {
       shown = shown.slice(0, -1);

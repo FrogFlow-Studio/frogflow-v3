@@ -1,3 +1,4 @@
+import { DROPPED } from "./engine/blocks/rows";
 import type { Db } from "@/core/db/client.server";
 import { serverFailure } from "@/lib/server-failure";
 import type { Lang } from "./spec";
@@ -56,6 +57,7 @@ export function builderStore(ctx: { db: Db; tenant: { id: string } }): BotStore 
           .select("id, data")
           .eq("bot_id", bot)
           .eq("table_key", table)
+          .is(`data->${DROPPED}`, null)
           .order("id")
           .range(offset, offset + limit - 1),
         "строки таблицы",
@@ -72,6 +74,7 @@ export function builderStore(ctx: { db: Db; tenant: { id: string } }): BotStore 
           .eq("bot_id", bot)
           .eq("table_key", table)
           .eq("id", Number(recordId))
+          .is(`data->${DROPPED}`, null)
           .maybeSingle(),
         "строка таблицы",
       );
@@ -86,6 +89,7 @@ export function builderStore(ctx: { db: Db; tenant: { id: string } }): BotStore 
           .eq("bot_id", bot)
           .eq("table_key", table)
           .eq("ref", id.slice(0, 200))
+          .is(`data->${DROPPED}`, null)
           .order("id"),
         "поиск строки",
       );
