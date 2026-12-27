@@ -343,6 +343,68 @@ const ru = {
   "niche.kaspi.a1": "Бот сам присылает реквизиты и сумму",
   "niche.kaspi.a2": "Бот сверяет чек с заказом и отсеивает повторный",
   "niche.kaspi.a3": "У каждого заказа видно, ждёт он оплаты или оплачен",
+  "niche.builder.link": "Свой бот под любое дело",
+  "niche.builder.title": "Конструктор Telegram-ботов без программиста — FrogFlow",
+  "niche.builder.description":
+    "Соберите бота для записи, билетов, заявок или опроса из готовых шагов и проверьте его до запуска. Первые {days} дней бесплатно.",
+  "niche.builder.h1": "Соберите своего бота в Telegram без программиста",
+  "niche.builder.lead":
+    "Запись к мастеру, билеты на вечеринку, заявки на ремонт, опрос гостей. Складываете бота из готовых шагов, пробуете и запускаете. На этой странице работает настоящий бот: пройдите его как клиент.",
+  "niche.builder.cta": "Собрать своего бота",
+  "niche.builder.f1.title": "Разговор и кнопки",
+  "niche.builder.f1.text":
+    "Сообщения с фото и видео, цветные кнопки, вопросы и развилки по ответам клиента. Порядок меняете сами.",
+  "niche.builder.f2.title": "Запись, билеты, оплата",
+  "niche.builder.f2.text":
+    "Занятое время второй раз не продаётся, билет приходит с QR-кодом. Перевод подтверждаете вы одной кнопкой, оплату картой проверяет ваша касса.",
+  "niche.builder.f3.title": "Свои таблицы",
+  "niche.builder.f3.text":
+    "Услуги, афиша и цены правите в таблице, бот показывает их клиентам. Заявки и записи складываются рядом, их можно выгрузить в Excel.",
+  "niche.builder.f4.title": "Клиенты и рассылки",
+  "niche.builder.f4.text":
+    "Видно, кто что ответил и на каком шаге остановился. Рассылка уходит всем или только тем, у кого есть нужная метка.",
+  "niche.builder.b1": "Записи и заявки теряются в переписке",
+  "niche.builder.b2": "Одни и те же вопросы каждый день",
+  "niche.builder.b3": "Программист просит техзадание и недели",
+  "niche.builder.a1": "Каждая заявка в таблице и у вас в Telegram",
+  "niche.builder.a2": "Бот отвечает и ночью, а сложное передаёт вам",
+  "niche.builder.a3": "Меняете бота сами, прежнюю версию можно вернуть",
+  "niche.builder.stepsTitle": "Как собрать бота",
+  "niche.builder.s1.title": "Начните с чистого листа или с примера",
+  "niche.builder.s1.text":
+    "В регистрации выберите «Свой бот». Внутри есть готовые боты: запись, билеты, магазин, кафе, курсы и другие.",
+  "niche.builder.s2.title": "Добавьте шаги и попробуйте",
+  "niche.builder.s2.text":
+    "Рядом со схемой телефон: каждую правку видно сразу, клиентам ничего не уходит.",
+  "niche.builder.s3.title": "Подключите Telegram и запустите",
+  "niche.builder.s3.text":
+    "Вставьте токен из @BotFather. Если что-то не заполнено, конструктор покажет, где именно.",
+  "niche.builder.priceTitle": "Сколько стоит",
+  "niche.builder.priceText": "Первые {days} дней бесплатно. Дальше действуют тарифы FrogFlow.",
+  "niche.builder.priceLink": "Посмотреть тарифы",
+  "niche.builder.q1.q": "Нужно ли уметь программировать?",
+  "niche.builder.q1.a": "Нет. Вы пишете тексты, выбираете шаги и кнопки. Кода в конструкторе нет.",
+  "niche.builder.q2.q": "Бот сам проверит перевод на карту?",
+  "niche.builder.q2.a":
+    "Нет, деньги видите только вы. Бот пришлёт вам сообщение с кнопками, вы проверите поступление в банке, и после «Деньги пришли» клиент получит своё.",
+  "niche.builder.q3.q": "Можно ли собрать бота с ИИ?",
+  "niche.builder.q3.a":
+    "Да, после подключения тарифа: опишите бота словами, ИИ соберёт черновик, вы его поправите. Работа ИИ оплачивается отдельно, с ИИ-баланса. На бесплатной неделе бот собирается руками.",
+  "niche.builder.q4.q": "У меня уже есть бот в Telegram",
+  "niche.builder.q4.a":
+    "Его имя и подписчики останутся: вставьте токен этого бота. Прежний сервис перестанет получать его сообщения, а разговор нужно собрать в конструкторе заново.",
+  "niche.builder.demo.pick": "Какого бота попробовать",
+  "niche.builder.demo.booking": "Запись",
+  "niche.builder.demo.tickets": "Билеты",
+  "niche.builder.demo.survey": "Опрос",
+  "niche.builder.demo.name": "Ваш бот",
+  "niche.builder.demo.again": "Начать заново",
+  "niche.builder.demo.chat": "Разговор с ботом",
+  "niche.builder.demo.write": "Сообщение",
+  "niche.builder.demo.contact": "Отправить номер",
+  "niche.builder.demo.owner": "Вам в Telegram",
+  "niche.builder.demo.note":
+    "Это проба на странице: никому ничего не уходит и ничего не сохраняется.",
 } as const;
 
 export type LandingKey = keyof typeof ru;
@@ -694,6 +756,68 @@ const kk: Dict = {
   "niche.kaspi.a1": "Бот деректемелер мен соманы өзі жібереді",
   "niche.kaspi.a2": "Бот чекті тапсырыспен салыстырып, қайталанғанын өткізбейді",
   "niche.kaspi.a3": "Әр тапсырыстың төлем күтіп тұрғаны не төленгені көрінеді",
+  "niche.builder.link": "Кез келген іске өз ботыңыз",
+  "niche.builder.title": "Бағдарламашысыз Telegram-бот конструкторы — FrogFlow",
+  "niche.builder.description":
+    "Жазылуға, билетке, өтінімге немесе сауалнамаға арналған ботты дайын қадамдардан құрап, іске қоспай тұрып тексеріңіз. Алғашқы {days} күн тегін.",
+  "niche.builder.h1": "Telegram-да өз ботыңызды бағдарламашысыз құрастырыңыз",
+  "niche.builder.lead":
+    "Шеберге жазылу, кешке билет, жөндеуге өтінім, қонақтар сауалнамасы. Ботты дайын қадамдардан құрап, сынап, іске қосасыз. Осы бетте нағыз бот жұмыс істеп тұр: одан клиент ретінде өтіп көріңіз.",
+  "niche.builder.cta": "Өз ботымды құрастыру",
+  "niche.builder.f1.title": "Әңгіме және батырмалар",
+  "niche.builder.f1.text":
+    "Фото мен видеосы бар хабарламалар, түрлі түсті батырмалар, сұрақтар және клиент жауабына қарай тармақтар. Ретін өзіңіз өзгертесіз.",
+  "niche.builder.f2.title": "Жазылу, билет, төлем",
+  "niche.builder.f2.text":
+    "Алынған уақыт екінші рет сатылмайды, билет QR-кодпен келеді. Аударымды сіз бір батырмамен растайсыз, картамен төлемді сіздің кассаңыз тексереді.",
+  "niche.builder.f3.title": "Өз кестелеріңіз",
+  "niche.builder.f3.text":
+    "Қызмет, афиша мен бағаны кестеде түзетесіз, бот оларды клиенттерге көрсетеді. Өтінімдер мен жазылулар қасында жиналады, Excel-ге шығаруға болады.",
+  "niche.builder.f4.title": "Клиенттер және таратулар",
+  "niche.builder.f4.text":
+    "Кім не жауап бергені және қай қадамда тоқтағаны көрінеді. Тарату бәріне немесе керек белгісі барларға ғана кетеді.",
+  "niche.builder.b1": "Жазылу мен өтінімдер хат ішінде жоғалады",
+  "niche.builder.b2": "Күн сайын бір сұрақтар",
+  "niche.builder.b3": "Бағдарламашы техтапсырма мен апталар сұрайды",
+  "niche.builder.a1": "Әр өтінім кестеде және Telegram-ыңызда",
+  "niche.builder.a2": "Бот түнде де жауап береді, күрделісін сізге береді",
+  "niche.builder.a3": "Ботты өзіңіз өзгертесіз, бұрынғы нұсқаны қайтаруға болады",
+  "niche.builder.stepsTitle": "Ботты қалай құрастыруға болады",
+  "niche.builder.s1.title": "Таза беттен немесе үлгіден бастаңыз",
+  "niche.builder.s1.text":
+    "Тіркелуде «Өз ботым» тармағын таңдаңыз. Ішінде дайын боттар бар: жазылу, билет, дүкен, кафе, курстар және басқалар.",
+  "niche.builder.s2.title": "Қадамдарды қосып, сынап көріңіз",
+  "niche.builder.s2.text":
+    "Сызбаның жанында телефон бар: әр түзету бірден көрінеді, клиенттерге ештеңе кетпейді.",
+  "niche.builder.s3.title": "Telegram-ды қосып, іске қосыңыз",
+  "niche.builder.s3.text":
+    "@BotFather токенін қойыңыз. Бірдеңе толтырылмаса, конструктор қай жерде екенін көрсетеді.",
+  "niche.builder.priceTitle": "Қанша тұрады",
+  "niche.builder.priceText": "Алғашқы {days} күн тегін. Одан кейін FrogFlow тарифтері қолданылады.",
+  "niche.builder.priceLink": "Тарифтерді көру",
+  "niche.builder.q1.q": "Бағдарламалай білу керек пе?",
+  "niche.builder.q1.a":
+    "Жоқ. Мәтін жазып, қадамдар мен батырмаларды таңдайсыз. Конструкторда код жоқ.",
+  "niche.builder.q2.q": "Бот картаға аударымды өзі тексере ме?",
+  "niche.builder.q2.a":
+    "Жоқ, ақшаны тек сіз көресіз. Бот сізге батырмалары бар хабарлама жібереді, түсімді банктен тексересіз, «Ақша түсті» дегеннен кейін клиент өзінікін алады.",
+  "niche.builder.q3.q": "Ботты ЖИ көмегімен құрастыруға бола ма?",
+  "niche.builder.q3.a":
+    "Иә, тариф қосылғаннан кейін: ботты сөзбен сипаттаңыз, ЖИ жобасын құрастырады, сіз түзетесіз. ЖИ жұмысы бөлек, ЖИ балансынан төленеді. Тегін аптада бот қолмен құрастырылады.",
+  "niche.builder.q4.q": "Менің Telegram-да ботым бар",
+  "niche.builder.q4.a":
+    "Оның аты мен жазылушылары қалады: сол боттың токенін қойыңыз. Бұрынғы сервис оның хабарламаларын алмайды, ал әңгімені конструкторда қайта құрастыру керек.",
+  "niche.builder.demo.pick": "Қай ботты сынау",
+  "niche.builder.demo.booking": "Жазылу",
+  "niche.builder.demo.tickets": "Билеттер",
+  "niche.builder.demo.survey": "Сауалнама",
+  "niche.builder.demo.name": "Сіздің ботыңыз",
+  "niche.builder.demo.again": "Қайта бастау",
+  "niche.builder.demo.chat": "Ботпен әңгіме",
+  "niche.builder.demo.write": "Хабарлама",
+  "niche.builder.demo.contact": "Нөмірді жіберу",
+  "niche.builder.demo.owner": "Сізге Telegram-да",
+  "niche.builder.demo.note": "Бұл беттегі сынақ: ешкімге ештеңе кетпейді және ештеңе сақталмайды.",
 };
 
 const en: Dict = {
@@ -1039,6 +1163,68 @@ const en: Dict = {
   "niche.kaspi.a1": "The bot sends payment details and the total itself",
   "niche.kaspi.a2": "The bot matches the receipt to the order and rejects a reused one",
   "niche.kaspi.a3": "Every order shows whether it awaits payment or is paid",
+  "niche.builder.link": "Your own bot for any business",
+  "niche.builder.title": "Telegram bot builder, no developer needed — FrogFlow",
+  "niche.builder.description":
+    "Build a bot for bookings, tickets, requests or surveys from ready steps and test it before launch. First {days} days free.",
+  "niche.builder.h1": "Build your own Telegram bot without a developer",
+  "niche.builder.lead":
+    "Appointments, party tickets, repair requests, guest surveys. You put the bot together from ready steps, try it and launch it. There is a working bot on this page: go through it as a client.",
+  "niche.builder.cta": "Build my bot",
+  "niche.builder.f1.title": "Conversation and buttons",
+  "niche.builder.f1.text":
+    "Messages with photos and video, coloured buttons, questions and branches that follow the client’s answers. You set the order.",
+  "niche.builder.f2.title": "Bookings, tickets, payment",
+  "niche.builder.f2.text":
+    "A taken time is never sold twice, and tickets come with a QR code. You confirm a transfer with one button; card payments are checked by your payment provider.",
+  "niche.builder.f3.title": "Your own tables",
+  "niche.builder.f3.text":
+    "Edit services, events and prices in a table and the bot shows them to clients. Requests and bookings collect next to it and export to Excel.",
+  "niche.builder.f4.title": "Clients and broadcasts",
+  "niche.builder.f4.text":
+    "See who answered what and where they stopped. Send a broadcast to everyone or only to people with a certain tag.",
+  "niche.builder.b1": "Bookings and requests get lost in chats",
+  "niche.builder.b2": "The same questions every day",
+  "niche.builder.b3": "A developer needs a specification and weeks",
+  "niche.builder.a1": "Every request is in a table and in your Telegram",
+  "niche.builder.a2": "The bot replies at night too and hands hard questions to you",
+  "niche.builder.a3": "You change the bot yourself and can restore an earlier version",
+  "niche.builder.stepsTitle": "How to build a bot",
+  "niche.builder.s1.title": "Start from a blank page or an example",
+  "niche.builder.s1.text":
+    "Choose “Custom bot” when you sign up. Ready bots are inside: bookings, tickets, shop, cafe, courses and more.",
+  "niche.builder.s2.title": "Add steps and try them",
+  "niche.builder.s2.text":
+    "There is a phone next to the flow: every change shows at once and nothing goes to clients.",
+  "niche.builder.s3.title": "Connect Telegram and launch",
+  "niche.builder.s3.text":
+    "Paste the token from @BotFather. If something is not filled in, the builder shows exactly where.",
+  "niche.builder.priceTitle": "What it costs",
+  "niche.builder.priceText": "The first {days} days are free. After that FrogFlow plans apply.",
+  "niche.builder.priceLink": "See the plans",
+  "niche.builder.q1.q": "Do I need to code?",
+  "niche.builder.q1.a":
+    "No. You write the texts and choose steps and buttons. There is no code in the builder.",
+  "niche.builder.q2.q": "Does the bot check card transfers itself?",
+  "niche.builder.q2.a":
+    "No, only you can see the money. The bot sends you a message with buttons, you check your bank, and once you confirm, the client gets what they paid for.",
+  "niche.builder.q3.q": "Can AI build the bot?",
+  "niche.builder.q3.a":
+    "Yes, once you are on a plan: describe the bot in words, AI makes a draft and you edit it. AI work is paid separately from an AI balance. During the free week you build by hand.",
+  "niche.builder.q4.q": "I already have a Telegram bot",
+  "niche.builder.q4.a":
+    "Its name and subscribers stay: paste that bot’s token. The previous service stops getting its messages, and you rebuild the conversation in the builder.",
+  "niche.builder.demo.pick": "Which bot to try",
+  "niche.builder.demo.booking": "Bookings",
+  "niche.builder.demo.tickets": "Tickets",
+  "niche.builder.demo.survey": "Survey",
+  "niche.builder.demo.name": "Your bot",
+  "niche.builder.demo.again": "Start over",
+  "niche.builder.demo.chat": "Chat with the bot",
+  "niche.builder.demo.write": "Message",
+  "niche.builder.demo.contact": "Share number",
+  "niche.builder.demo.owner": "To you in Telegram",
+  "niche.builder.demo.note": "This is a trial on the page: nothing is sent to anyone or saved.",
 };
 
 const uz: Dict = {
@@ -1385,6 +1571,68 @@ const uz: Dict = {
   "niche.kaspi.a1": "Bot rekvizitlar va summani o‘zi yuboradi",
   "niche.kaspi.a2": "Bot chekni buyurtma bilan solishtiradi va takrorlanganini o‘tkazmaydi",
   "niche.kaspi.a3": "Har bir buyurtmada to‘lov kutilyaptimi yoki to‘langanmi, ko‘rinadi",
+  "niche.builder.link": "Har qanday ish uchun o‘z botingiz",
+  "niche.builder.title": "Dasturchisiz Telegram bot konstruktori — FrogFlow",
+  "niche.builder.description":
+    "Yozilish, chipta, ariza yoki so‘rovnoma uchun botni tayyor qadamlardan yig‘ing va ishga tushirishdan oldin sinang. Dastlabki {days} kun bepul.",
+  "niche.builder.h1": "Telegram’da o‘z botingizni dasturchisiz yig‘ing",
+  "niche.builder.lead":
+    "Ustaga yozilish, bazmga chipta, ta’mirga ariza, mehmonlar so‘rovnomasi. Botni tayyor qadamlardan yig‘asiz, sinaysiz va ishga tushirasiz. Shu sahifada haqiqiy bot ishlayapti: undan mijoz sifatida o‘tib ko‘ring.",
+  "niche.builder.cta": "O‘z botimni yig‘ish",
+  "niche.builder.f1.title": "Suhbat va tugmalar",
+  "niche.builder.f1.text":
+    "Surat va videoli xabarlar, rangli tugmalar, savollar va mijoz javobiga qarab tarmoqlar. Tartibni o‘zingiz o‘zgartirasiz.",
+  "niche.builder.f2.title": "Yozilish, chipta, to‘lov",
+  "niche.builder.f2.text":
+    "Band vaqt ikkinchi marta sotilmaydi, chipta QR-kod bilan keladi. O‘tkazmani siz bitta tugma bilan tasdiqlaysiz, karta to‘lovini kassangiz tekshiradi.",
+  "niche.builder.f3.title": "O‘z jadvallaringiz",
+  "niche.builder.f3.text":
+    "Xizmat, afisha va narxlarni jadvalda tuzatasiz, bot ularni mijozlarga ko‘rsatadi. Arizalar va yozilishlar yonida yig‘iladi, Excel’ga chiqarish mumkin.",
+  "niche.builder.f4.title": "Mijozlar va tarqatmalar",
+  "niche.builder.f4.text":
+    "Kim nima javob bergani va qaysi qadamda to‘xtagani ko‘rinadi. Tarqatma hammaga yoki faqat kerakli belgisi borlarga ketadi.",
+  "niche.builder.b1": "Yozilish va arizalar yozishmada yo‘qoladi",
+  "niche.builder.b2": "Har kuni bir xil savollar",
+  "niche.builder.b3": "Dasturchi texnik topshiriq va haftalar so‘raydi",
+  "niche.builder.a1": "Har bir ariza jadvalda va Telegram’ingizda",
+  "niche.builder.a2": "Bot kechasi ham javob beradi, murakkabini sizga beradi",
+  "niche.builder.a3": "Botni o‘zingiz o‘zgartirasiz, avvalgi versiyani qaytarish mumkin",
+  "niche.builder.stepsTitle": "Botni qanday yig‘ish mumkin",
+  "niche.builder.s1.title": "Toza varaqdan yoki namunadan boshlang",
+  "niche.builder.s1.text":
+    "Ro‘yxatdan o‘tishda «O‘z botim»ni tanlang. Ichida tayyor botlar bor: yozilish, chipta, do‘kon, kafe, kurslar va boshqalar.",
+  "niche.builder.s2.title": "Qadamlarni qo‘shib, sinab ko‘ring",
+  "niche.builder.s2.text":
+    "Sxema yonida telefon bor: har bir tuzatish darhol ko‘rinadi, mijozlarga hech narsa ketmaydi.",
+  "niche.builder.s3.title": "Telegram’ni ulab, ishga tushiring",
+  "niche.builder.s3.text":
+    "@BotFather tokenini qo‘ying. Biror narsa to‘ldirilmagan bo‘lsa, konstruktor aynan qayerdaligini ko‘rsatadi.",
+  "niche.builder.priceTitle": "Qancha turadi",
+  "niche.builder.priceText": "Dastlabki {days} kun bepul. Keyin FrogFlow tariflari amal qiladi.",
+  "niche.builder.priceLink": "Tariflarni ko‘rish",
+  "niche.builder.q1.q": "Dasturlashni bilish kerakmi?",
+  "niche.builder.q1.a":
+    "Yo‘q. Matn yozasiz, qadam va tugmalarni tanlaysiz. Konstruktorda kod yo‘q.",
+  "niche.builder.q2.q": "Bot kartaga o‘tkazmani o‘zi tekshiradimi?",
+  "niche.builder.q2.a":
+    "Yo‘q, pulni faqat siz ko‘rasiz. Bot sizga tugmali xabar yuboradi, tushumni bankda tekshirasiz va tasdiqlaganingizdan so‘ng mijoz o‘zinikini oladi.",
+  "niche.builder.q3.q": "Botni SI yordamida yig‘sa bo‘ladimi?",
+  "niche.builder.q3.a":
+    "Ha, tarif ulangandan so‘ng: botni so‘z bilan tasvirlang, SI qoralamasini yig‘adi, siz tuzatasiz. SI ishi alohida, SI balansidan to‘lanadi. Bepul haftada bot qo‘lda yig‘iladi.",
+  "niche.builder.q4.q": "Menda Telegram’da bot bor",
+  "niche.builder.q4.a":
+    "Uning nomi va obunachilari qoladi: o‘sha bot tokenini qo‘ying. Avvalgi xizmat uning xabarlarini olmaydi, suhbatni esa konstruktorda qaytadan yig‘ish kerak.",
+  "niche.builder.demo.pick": "Qaysi botni sinash",
+  "niche.builder.demo.booking": "Yozilish",
+  "niche.builder.demo.tickets": "Chiptalar",
+  "niche.builder.demo.survey": "So‘rovnoma",
+  "niche.builder.demo.name": "Sizning botingiz",
+  "niche.builder.demo.again": "Qaytadan boshlash",
+  "niche.builder.demo.chat": "Bot bilan suhbat",
+  "niche.builder.demo.write": "Xabar",
+  "niche.builder.demo.contact": "Raqamni yuborish",
+  "niche.builder.demo.owner": "Sizga Telegram’da",
+  "niche.builder.demo.note": "Bu sahifadagi sinov: hech kimga hech narsa ketmaydi va saqlanmaydi.",
 };
 
 const DICTS: Record<Locale, Dict> = { ru, kk, en, uz };

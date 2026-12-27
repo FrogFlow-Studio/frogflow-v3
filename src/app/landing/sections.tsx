@@ -186,26 +186,34 @@ export function Header({
 const DEFAULT_WRAP = "mx-auto w-full max-w-[1440px] px-4 xl:px-8";
 type BlockLook = { wrap?: string; Title?: (p: { children: ReactNode }) => ReactNode };
 
+/** Свои шаги страницы: у конструктора нет товаров и витрины. */
+export type OwnSteps = { title: string; steps: Array<{ title: string; text: string }> };
+
 export function Steps({
   t,
   wrap = DEFAULT_WRAP,
   Title = SectionTitle,
-}: { t: LandingT } & BlockLook) {
+  own,
+}: { t: LandingT; own?: OwnSteps } & BlockLook) {
   return (
     <section id="how" className="scroll-mt-20 border-y border-line bg-surface">
       <div className={`${wrap} py-16`}>
-        <Title>{t("steps.title")}</Title>
+        <Title>{own?.title ?? t("steps.title")}</Title>
         <ol className="mt-9 grid gap-0.5 overflow-hidden rounded-3xl bg-line md:grid-cols-3">
           {([1, 2, 3] as const).map((n) => (
             <li key={n} className="grid content-start gap-2 bg-bg p-7">
               <span className="font-display text-4xl leading-none font-bold text-accent">{n}</span>
-              <span className="text-sm font-semibold text-accent">
-                {t(`steps.${n}.time` as LandingKey)}
-              </span>
+              {!own && (
+                <span className="text-sm font-semibold text-accent">
+                  {t(`steps.${n}.time` as LandingKey)}
+                </span>
+              )}
               <h3 className="font-display text-xl leading-tight">
-                {t(`steps.${n}.title` as LandingKey)}
+                {own?.steps[n - 1]?.title ?? t(`steps.${n}.title` as LandingKey)}
               </h3>
-              <p className="text-sm text-muted">{t(`steps.${n}.text` as LandingKey)}</p>
+              <p className="text-sm text-muted">
+                {own?.steps[n - 1]?.text ?? t(`steps.${n}.text` as LandingKey)}
+              </p>
             </li>
           ))}
         </ol>
@@ -470,20 +478,26 @@ export function Pricing({
   );
 }
 
-export function Faq({ t }: { t: LandingT }) {
+export function Faq({ t, own }: { t: LandingT; own?: Array<{ q: string; a: string }> }) {
+  const list =
+    own ??
+    ([1, 2, 3, 4, 5] as const).map((n) => ({
+      q: t(`faq.${n}.q` as LandingKey),
+      a: t(`faq.${n}.a` as LandingKey),
+    }));
   return (
     <section id="faq" className="mx-auto w-full max-w-3xl scroll-mt-20 px-4 py-16">
       <SectionTitle>{t("faq.title")}</SectionTitle>
       <div className="mt-6 border-b border-line">
-        {([1, 2, 3, 4, 5] as const).map((n) => (
-          <details key={n} className="group border-t border-line" open={n === 1}>
+        {list.map((x, i) => (
+          <details key={x.q} className="group border-t border-line" open={i === 0}>
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold [&::-webkit-details-marker]:hidden">
-              {t(`faq.${n}.q` as LandingKey)}
+              {x.q}
               <span className="text-xl text-muted group-open:rotate-45 motion-safe:transition-transform">
                 +
               </span>
             </summary>
-            <p className="pb-4 text-muted">{t(`faq.${n}.a` as LandingKey)}</p>
+            <p className="pb-4 text-muted">{x.a}</p>
           </details>
         ))}
       </div>
@@ -528,7 +542,7 @@ export function FinalCta({ t, signup, page }: { t: LandingT; signup: boolean; pa
                 search={signupSearch(page)}
                 className="btn-primary px-5 py-2.5 text-base"
               >
-                {t("final.cta")}
+                {page === "builder" ? t("niche.builder.cta") : t("final.cta")}
               </Link>
             )}
             <Link to="/admin/login" className="btn-secondary px-5 py-2.5 text-base">

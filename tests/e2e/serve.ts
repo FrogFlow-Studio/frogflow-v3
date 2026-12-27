@@ -40,6 +40,7 @@ const app = spawn(process.execPath, [".output/server/index.mjs"], {
     WEBHOOK_SECRET,
     CRON_SECRET: "e2e-cron-secret-0000",
     SIGNUP_ENABLED: "1",
+    BUILDER_SIGNUP: "1",
   },
 });
 app.on("exit", (code) => process.exit(code ?? 1));

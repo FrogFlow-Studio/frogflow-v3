@@ -1,12 +1,12 @@
 import { publicHeaders } from "@/app/cache-policy";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { rememberWebSource } from "@/app/storefront/source";
 import { loadGoogleAds } from "@/app/landing/google-ads";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
-import { landingT, type LandingKey } from "@/app/i18n/landing";
+import { landingT, type LandingKey, type LandingT } from "@/app/i18n/landing";
 import { DEMO_URL, TRIAL_DAYS } from "@/app/landing/config";
 import {
   NICHE_PRICING,
@@ -47,6 +47,8 @@ export const Route = createFileRoute("/for/$niche")({
     if (!isNichePage(niche) || !nichePageOpen(niche)) throw notFound();
     // Как на главной: сбой запроса не роняет страницу.
     const res = await signupEnabledFn().catch(() => null);
+    // «Свой бот» в регистрации закрыт — обещать конструктор нечестно.
+    if (niche === "builder" && res && !res.builder) throw notFound();
     const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
     return { signup: res?.enabled === true, locale, niche };
   },
@@ -85,6 +87,22 @@ export const Route = createFileRoute("/for/$niche")({
   component: NichePageView,
 });
 
+const BotDemo = lazy(() => import("@/app/landing/bot-demo"));
+
+/** Живой бот грузится отдельно и только в браузере: место под него занято сразу. */
+function Demo({ t, locale }: { t: LandingT; locale: Locale }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const place = <div className="mx-auto min-h-[660px] w-full max-w-sm" aria-hidden />;
+  return ready ? (
+    <Suspense fallback={place}>
+      <BotDemo t={t} locale={locale} />
+    </Suspense>
+  ) : (
+    place
+  );
+}
+
 function NichePageView() {
   const { signup, locale, niche } = Route.useLoaderData();
   const t = landingT(locale);
@@ -97,49 +115,59 @@ function NichePageView() {
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
   useEffect(() => loadGoogleAds(), []);
   const tier = niche === "courses" ? coursesFromTier() : null;
+  const own = niche === "builder";
 
   return (
     <div className="theme-night flex min-h-screen flex-col bg-bg text-fg">
       <Header t={t} locale={locale} niche={niche} />
 
       <main>
-        <section className="mx-auto w-full max-w-[1440px] px-4 xl:px-8 pt-10 pb-14 md:pt-16 md:pb-20">
-          <h1 className="max-w-3xl font-display text-3xl leading-[1.15] font-bold tracking-tight text-balance md:text-[42px]">
-            {k("h1")}
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg text-muted">{k("lead")}</p>
-          {tier && (
-            <p className="mt-3 text-sm font-semibold text-accent">
-              {t("niche.courses.fromTier", { tier: TIER_TITLES[tier] })}
-            </p>
-          )}
-          <div className="mt-7 flex flex-wrap gap-3">
-            {signup ? (
-              <Link
-                to="/signup"
-                search={signupSearch(niche)}
-                className="btn-primary px-5 py-3 text-base"
-              >
-                {trialCoversNiche(niche)
-                  ? t("hero.ctaSignup", { days: TRIAL_DAYS })
-                  : t("final.cta")}
-              </Link>
-            ) : (
-              <Link to="/admin/login" className="btn-primary px-5 py-3 text-base">
-                {t("hero.ctaLogin")}
-              </Link>
+        <section
+          className={`mx-auto w-full max-w-[1440px] px-4 xl:px-8 pt-10 pb-14 md:pt-16 md:pb-20 ${
+            own ? "grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]" : ""
+          }`}
+        >
+          <div>
+            <h1 className="max-w-3xl font-display text-3xl leading-[1.15] font-bold tracking-tight text-balance md:text-[42px]">
+              {k("h1")}
+            </h1>
+            <p className="mt-5 max-w-2xl text-lg text-muted">{k("lead")}</p>
+            {tier && (
+              <p className="mt-3 text-sm font-semibold text-accent">
+                {t("niche.courses.fromTier", { tier: TIER_TITLES[tier] })}
+              </p>
             )}
-            {DEMO_URL && (
-              <a
-                href={DEMO_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary px-5 py-3 text-base"
-              >
-                {t("hero.ctaDemo")}
-              </a>
-            )}
+            <div className="mt-7 flex flex-wrap gap-3">
+              {signup ? (
+                <Link
+                  to="/signup"
+                  search={signupSearch(niche)}
+                  className="btn-primary px-5 py-3 text-base"
+                >
+                  {own
+                    ? k("cta")
+                    : trialCoversNiche(niche)
+                      ? t("hero.ctaSignup", { days: TRIAL_DAYS })
+                      : t("final.cta")}
+                </Link>
+              ) : (
+                <Link to="/admin/login" className="btn-primary px-5 py-3 text-base">
+                  {t("hero.ctaLogin")}
+                </Link>
+              )}
+              {DEMO_URL && !own && (
+                <a
+                  href={DEMO_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary px-5 py-3 text-base"
+                >
+                  {t("hero.ctaDemo")}
+                </a>
+              )}
+            </div>
           </div>
+          {own && <Demo t={t} locale={locale} />}
         </section>
 
         <section className="border-y border-line bg-surface">
@@ -184,9 +212,40 @@ function NichePageView() {
           </div>
         </section>
 
-        <Steps t={t} />
-        <Pricing t={t} signup={signup} niche={NICHE_PRICING[niche]} page={niche} />
-        <Faq t={t} />
+        <Steps
+          t={t}
+          {...(own && {
+            own: {
+              title: k("stepsTitle"),
+              steps: [1, 2, 3].map((n) => ({ title: k(`s${n}.title`), text: k(`s${n}.text`) })),
+            },
+          })}
+        />
+        {own ? (
+          <section
+            id="pricing"
+            className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-4 xl:px-8 pt-16"
+          >
+            <SectionTitle>{k("priceTitle")}</SectionTitle>
+            <p className="mt-4 max-w-2xl text-lg text-muted">
+              {k("priceText", { days: TRIAL_DAYS })}
+            </p>
+            <Link
+              to="/"
+              search={{ lang: locale === "ru" ? undefined : locale }}
+              hash="pricing"
+              className="mt-3 inline-block font-semibold text-accent underline underline-offset-4"
+            >
+              {k("priceLink")}
+            </Link>
+          </section>
+        ) : (
+          <Pricing t={t} signup={signup} niche={NICHE_PRICING[niche]} page={niche} />
+        )}
+        <Faq
+          t={t}
+          {...(own && { own: [1, 2, 3, 4].map((n) => ({ q: k(`q${n}.q`), a: k(`q${n}.a`) })) })}
+        />
 
         <section className="mx-auto w-full max-w-[1440px] px-4 xl:px-8 pb-16">
           <h2 className="font-semibold">{t("niche.others")}</h2>
