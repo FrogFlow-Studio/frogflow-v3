@@ -11,6 +11,7 @@ import {
 } from "./clients";
 import { builderDb } from "./db";
 import type { Row, Vars } from "./engine";
+import { DROPPED } from "./engine/blocks/rows";
 import { GONE, OFF, PAID, SEEN, SINCE, SOURCE } from "./engine/engine";
 import type { BotSpec, Lang } from "./spec";
 
@@ -179,6 +180,7 @@ export async function clientRows(
     .select("id, table_key, data, created_at")
     .eq("bot_id", ctx.tenant.id)
     .eq("data->>chat_id", chat)
+    .is(`data->${DROPPED}` as "id", null as never)
     .order("id", { ascending: false })
     .limit(ROWS_PAGE + 1);
   if (error) throw fail("строки клиента", error);
@@ -252,7 +254,7 @@ export async function chatLog(
 export async function chatFile(
   ctx: Ctx,
   line: number,
-): Promise<{ file: string; kind: string } | null> {
+): Promise<{ file: string; chat: string } | null> {
   const { data, error } = await builderDb(ctx.db)
     .from("records")
     .select("data")
@@ -261,8 +263,8 @@ export async function chatFile(
     .eq("id", line)
     .maybeSingle();
   if (error) throw fail("файл клиента", error);
-  const { file, kind } = data?.data ?? {};
-  return typeof file === "string" ? { file, kind: String(kind ?? "document") } : null;
+  const { file, chat_id } = data?.data ?? {};
+  return typeof file === "string" ? { file, chat: String(chat_id ?? "") } : null;
 }
 
 /* ── отчёты ─────────────────────────────────────────────────────────── */

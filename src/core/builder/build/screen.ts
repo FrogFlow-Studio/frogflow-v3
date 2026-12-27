@@ -1,5 +1,6 @@
 import type { BotSpec, FieldType, Lang, LocalText, Step } from "../spec";
 import type { AskInput } from "../spec/answers";
+import { readCell } from "../spec/cells";
 import { newField } from "./columns";
 import { filledByBot, freeId, retarget, usedVars } from "./edit";
 
@@ -45,19 +46,6 @@ export function setChoiceText(
 
 type Cell = string | number | boolean | null;
 
-/** Значение ячейки по типу поля. undefined — так записать нельзя (буквы в цене). */
-function cellValue(type: FieldType, raw: string): Cell | undefined {
-  const v = raw.trim();
-  if (!v) return null;
-  if (type === "number" || type === "money") {
-    const n = Number(v.replace(/[\s\u00a0]/g, "").replace(",", "."));
-    return Number.isFinite(n) ? n : undefined;
-  }
-  if (type === "calc") return undefined;
-  if (type === "bool") return ["1", "да", "yes", "true", "иә", "ha"].includes(v.toLowerCase());
-  return v;
-}
-
 /** Таблица, которую ведёт владелец (услуги, события): её строки лежат в описании. */
 const ownerTable = (spec: BotSpec, key: string) =>
   spec.tables[key] && !filledByBot(spec).has(key) ? spec.tables[key] : undefined;
@@ -78,7 +66,7 @@ export function setCell(
   const f = table?.fields[field];
   const rows = table?.rows ?? [];
   if (!table || !f || !rows[row]) return null;
-  const value = cellValue(f.type, raw);
+  const value = readCell(f, raw);
   if (value === undefined) return null;
   return withRows(
     spec,
@@ -92,6 +80,23 @@ export function addRow(spec: BotSpec, key: string): BotSpec | null {
   if (!table) return null;
   const empty = Object.fromEntries(Object.keys(table.fields).map((f) => [f, null]));
   return withRows(spec, key, [...(table.rows ?? []), empty]);
+}
+
+/** Сколько строк держит своя таблица: больше боту незачем носить с собой в описании. */
+export const OWNER_ROWS = 500;
+
+/** Строки из файла в конец таблицы; пустые строки, заведённые заранее, уходят. */
+export function addRows(
+  spec: BotSpec,
+  key: string,
+  rows: Array<Record<string, Cell>>,
+): BotSpec | null {
+  const table = ownerTable(spec, key);
+  if (!table) return null;
+  const empty = Object.fromEntries(Object.keys(table.fields).map((f) => [f, null]));
+  const kept = (table.rows ?? []).filter((r) => Object.values(r).some((v) => v !== null));
+  const next = [...kept, ...rows.map((r) => ({ ...empty, ...r }))];
+  return next.length > OWNER_ROWS ? null : withRows(spec, key, next);
 }
 
 export function removeRow(spec: BotSpec, key: string, row: number): BotSpec | null {

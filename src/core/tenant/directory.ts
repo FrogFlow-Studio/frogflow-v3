@@ -6,6 +6,7 @@ import { MODULE_KEYS, type ModuleKey } from "@/core/modules/registry";
 import { VERTICALS, type VerticalKey } from "@/core/verticals/registry";
 import type { Database } from "@/core/db-types";
 import type {
+  BuilderView,
   AdminInvite,
   BillingSettings,
   BotStatus,
@@ -84,8 +85,6 @@ export function settingsFromJson(json: unknown): TenantSettings {
     Array.isArray(v)
       ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim())
       : undefined;
-  const obj = (v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   const tg = obj(s.telegram);
   const zr = obj(s.zernio);
   const adm = obj(s.admin);
@@ -116,6 +115,8 @@ export function settingsFromJson(json: unknown): TenantSettings {
       commands_v: str(tg.commands_v),
     },
     builder: parseBuilder(obj(s.builder)),
+    builder_staff_own: s.builder_staff_own === true,
+    builder_views: parseBuilderViews(obj(s.builder_views)),
     builder_test: parseBuilderTest(obj(s.builder_test)),
     builder_on: s.builder_on === true,
     builder_only: s.builder_only === true,
@@ -444,6 +445,33 @@ function billingFromJson(json: unknown): BillingSettings | undefined {
 function parseBuilder(v: Record<string, unknown>): { live_version: number } | undefined {
   const n = v.live_version;
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? { live_version: n } : undefined;
+}
+
+/** Сохранённые виды таблиц: битый вид пропускаем, остальные живут. */
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+function parseBuilderViews(v: Record<string, unknown>): Record<string, BuilderView[]> | undefined {
+  const text = (x: unknown): x is string => typeof x === "string";
+  const out: Record<string, BuilderView[]> = {};
+  for (const [table, list] of Object.entries(v)) {
+    if (!Array.isArray(list)) continue;
+    out[table] = list.map(obj).flatMap((x) => {
+      if (!text(x.title) || !x.title) return [];
+      const sort = obj(x.sort);
+      const where = Object.entries(obj(x.where)).filter((e): e is [string, string] => text(e[1]));
+      return [
+        {
+          title: x.title,
+          board: x.board === true,
+          ...(text(x.q) && x.q ? { q: x.q } : {}),
+          ...(where.length ? { where: Object.fromEntries(where) } : {}),
+          ...(text(sort.column) ? { sort: { column: sort.column, desc: sort.desc === true } } : {}),
+        },
+      ];
+    });
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 function parseBuilderTest(

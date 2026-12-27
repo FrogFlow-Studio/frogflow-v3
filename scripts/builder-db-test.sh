@@ -63,4 +63,5 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 BUILDER_TEST_API="http://127.0.0.1:$APIPORT" BUILDER_TEST_SECRET="$SECRET" \
-  npx vitest run --no-file-parallelism --project unit tests/builder/store-db.test.ts tests/builder/clients-db.test.ts "$@"
+  npx vitest run --no-file-parallelism --project unit tests/builder/store-db.test.ts tests/builder/clients-db.test.ts \
+  tests/builder/rows-db.test.ts "$@"

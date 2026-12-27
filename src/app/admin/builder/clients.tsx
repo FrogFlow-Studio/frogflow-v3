@@ -40,12 +40,23 @@ const when = (iso: string | null, locale: string) =>
     : "";
 
 /** Клиенты бота: список слева, переписка и карточка справа. На телефоне карточка сверху списка. */
-export function ClientsTab({ s, spec, canErase }: { s: Screen; spec: BotSpec; canErase: boolean }) {
+export function ClientsTab({
+  s,
+  spec,
+  canErase,
+  start,
+}: {
+  s: Screen;
+  spec: BotSpec;
+  canErase: boolean;
+  /** Чью карточку открыть сразу: сюда приходят из строки таблицы. */
+  start?: string | undefined;
+}) {
   const [view, setView] = useState<(typeof VIEWS)[number]>("all");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<ClientFilter>({});
   const [list, setList] = useState<List | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(start ?? null);
   const [error, setError] = useState<unknown>(null);
   const [turn, setTurn] = useState(0);
   const word = useDeferredValue(q);
@@ -393,7 +404,7 @@ function ClientCard({
                     <Facts
                       list={r.cells.map((x) => [
                         columnTitle(s.t, x.key, x.label, s.locale),
-                        cellText(s.t, x.key, x.label, x.text),
+                        cellText(s.t, x, x.text, s.locale),
                       ])}
                     />
                   </li>

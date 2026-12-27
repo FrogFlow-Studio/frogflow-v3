@@ -3,7 +3,8 @@ import type { AdminKey } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
 import { NEW_BUTTON } from "@/core/builder/build/palette";
 import { varsBefore, type VarInfo } from "@/core/builder/build/vars";
-import type { BotSpec, Lang, LocalText, Step } from "@/core/builder/spec";
+import type { BotSpec, Field, Lang, LocalText, Step } from "@/core/builder/spec";
+import { cellWords } from "@/core/builder/spec/cells";
 
 /**
  * Подписи раздела «Свой бот»: что показать вместо ключей описания. Общие для экрана и выгрузки
@@ -78,10 +79,20 @@ const STATUSES = new Set([
   "cancelled",
   "new",
 ]);
-export const cellText = (t: T, key: string, label: LocalText | null, value: string): string =>
-  key === "status" && !label && STATUSES.has(value)
-    ? t(`builder.status.${value}` as AdminKey)
-    : value;
+export function cellText(t: T, c: CellColumn, value: string, locale: Locale): string {
+  if (c.options)
+    return String(
+      cellWords({ type: c.type ?? "list", options: c.options } as Field, value, locale as Lang) ??
+        "",
+    );
+  if (c.key === "status" && !c.label && STATUSES.has(value))
+    return t(`builder.status.${value}` as AdminKey);
+  if (c.type === "bool" && value) return t(value === "true" ? "builder.yes" : "builder.no");
+  return value;
+}
+type CellColumn = { key: string; label: LocalText | null } & Partial<
+  Pick<Field, "type" | "options">
+>;
 
 /** Готовый блок называется так же, как в списке «Добавить шаг». */
 const BLOCK_KIND: Record<string, string> = {

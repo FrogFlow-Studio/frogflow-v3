@@ -9,6 +9,15 @@ import type { Collection } from "@/core/storefront/collections";
 
 export type BotStatus = "active" | "paused" | "suspended";
 
+/** Сохранённый вид таблицы «Своего бота»: отбор, порядок и доска под одним именем. */
+export type BuilderView = {
+  title: string;
+  board: boolean;
+  q?: string | undefined;
+  where?: Record<string, string> | undefined;
+  sort?: { column: string; desc: boolean } | undefined;
+};
+
 /**
  * Настройки клиента в `bots.settings` (jsonb). Схема базы не меняется —
  * всё, что v2 нужно знать о клиенте сверх колонок `bots`, лежит здесь.
@@ -38,6 +47,10 @@ export type TenantSettings = {
    * клиентам. Нет — бот обычный, магазинный. Пишут запуск и возврат на странице «Свой бот».
    */
   builder?: { live_version: number };
+  /** «Свой бот»: менеджер видит только закреплённых за ним клиентов и их строки. */
+  builder_staff_own?: boolean;
+  /** Сохранённые виды таблиц «Своего бота»: таблица → отборы. Пишет раздел «Данные». */
+  builder_views?: Record<string, BuilderView[]>;
   /**
    * Проверочная ссылка конструктора (core/builder/test-chat.server.ts): кто вошёл по ней,
    * говорит с черновиком. После until не действует.

@@ -50,8 +50,7 @@ const {
   startTemplate,
   undoBuilder,
 } = await import("./builder.server");
-const { builderCsv, builderRows, builderTables, confirmTransfer } =
-  await import("./builder-tables.server");
+const { builderCsv, builderTables, confirmTransfer } = await import("./builder-tables.server");
 
 const BOT = "11111111-1111-1111-1111-111111111111";
 
@@ -416,7 +415,7 @@ describe("таблицы", () => {
     return s;
   };
 
-  it("показывает только то, что пишет бот, страницами и без служебных полей", async () => {
+  it("показывает только таблицы, которые пишет бот", async () => {
     const s = await live();
     s.conversations.push(
       { bot_id: BOT, chat_id: "555" },
@@ -426,17 +425,11 @@ describe("таблицы", () => {
     const { tables, people } = await builderTables(s.ctx);
     expect(tables.map((t) => [t.key, t.count])).toEqual([["requests", 60]]);
     expect(people).toBe(2);
-    const first = await builderRows(s.ctx, "requests");
-    expect(first).toMatchObject({ more: true, rows: { length: 50 } });
-    expect(first.rows[0]).toMatchObject({ id: 60, cells: { name: "=К60" } });
-    expect(JSON.stringify(first)).not.toContain("555");
-    const rest = await builderRows(s.ctx, "requests", first.rows.at(-1)!.id);
-    expect(rest).toMatchObject({ more: false, rows: { length: 10 } });
   });
 
   it("Excel получает все строки, формулы обезврежены, время по магазину", async () => {
     const s = await live();
-    const { csv, count } = await builderCsv(s.ctx, "requests", (k, l) => l?.ru ?? k);
+    const { csv, count } = await builderCsv(s.ctx, { table: "requests" }, (k, l) => l?.ru ?? k);
     expect(count).toBe(60);
     expect(csv).toContain("at;Услуга;Имя;Телефон");
     expect(csv).toContain("2026-12-25 11:00;Стрижка;'=К1;'+7701");

@@ -265,6 +265,18 @@ export const ru = {
   "err.builder.mailIssues": "Рассылка не готова: проверьте текст, кнопки и время.",
   "err.builder.mailStep":
     "Кнопка ведёт в шаг, которого нет в запущенном боте. Запустите новую версию бота.",
+  "err.builder.noRow": "Этой строки уже нет. Обновите страницу.",
+  "err.builder.lockedCell": "Этот столбец ведёт бот, руками его не поменять.",
+  "err.builder.badCell":
+    "Такое значение в этот столбец не подходит. Проверьте и попробуйте ещё раз.",
+  "err.builder.notYours":
+    "Этот клиент закреплён не за вами. Попросите администратора передать его вам.",
+  "err.builder.busyRows": "Таблицу правят сразу несколько человек. Повторите.",
+  "err.builder.paidByHand":
+    "«Оплачен» ставит бот, когда деньги подтверждены. Нажмите «Деньги пришли» у счёта.",
+  "err.builder.cancelledRow":
+    "Отменённое не вернуть: товар и время уже свободны для других. Оформите заново.",
+  "err.builder.busyClient": "Клиент сейчас пишет боту. Повторите через пару секунд.",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -528,6 +540,16 @@ export const kk: SectionDict<typeof ru> = {
   "err.builder.mailIssues": "Тарату дайын емес: мәтінді, батырмаларды және уақытты тексеріңіз.",
   "err.builder.mailStep":
     "Түйме іске қосылған ботта жоқ қадамға апарады. Боттың жаңа нұсқасын іске қосыңыз.",
+  "err.builder.noRow": "Бұл жол енді жоқ. Бетті жаңартыңыз.",
+  "err.builder.lockedCell": "Бұл бағанды бот жүргізеді, қолмен өзгертуге болмайды.",
+  "err.builder.badCell": "Мұндай мән бұл бағанға сәйкес келмейді. Тексеріп, қайта көріңіз.",
+  "err.builder.notYours": "Бұл клиент сізге бекітілмеген. Әкімшіден оны сізге беруін сұраңыз.",
+  "err.builder.busyRows": "Кестені бірнеше адам қатар өзгертіп жатыр. Қайталаңыз.",
+  "err.builder.paidByHand":
+    "«Төленді» дегенді ақша расталғанда бот қояды. Шоттың жанындағы «Ақша келді» түймесін басыңыз.",
+  "err.builder.cancelledRow":
+    "Бас тартылғанды қайтару мүмкін емес: тауар мен уақыт басқаларға ашық. Қайта рәсімдеңіз.",
+  "err.builder.busyClient": "Клиент қазір ботқа жазып жатыр. Бірнеше секундтан кейін қайталаңыз.",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -794,6 +816,18 @@ export const en: SectionDict<typeof ru> = {
   "err.builder.mailIssues": "The broadcast is not ready: check the text, buttons and time.",
   "err.builder.mailStep":
     "A button leads to a step the running bot does not have. Launch the new version of the bot.",
+  "err.builder.noRow": "This row no longer exists. Refresh the page.",
+  "err.builder.lockedCell": "The bot fills this column, so it can’t be edited by hand.",
+  "err.builder.badCell": "This value doesn’t fit the column. Check it and try again.",
+  "err.builder.notYours":
+    "This client is assigned to someone else. Ask an administrator to hand them over to you.",
+  "err.builder.busyRows": "Several people are editing this table at once. Try again.",
+  "err.builder.paidByHand":
+    "The bot marks an order as paid once the money is confirmed. Press the “money received” button on the invoice.",
+  "err.builder.cancelledRow":
+    "A cancelled record can’t be restored: its item and time are already free for others. Create a new one.",
+  "err.builder.busyClient":
+    "The client is messaging the bot right now. Try again in a couple of seconds.",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -1067,4 +1101,15 @@ export const uz: SectionDict<typeof ru> = {
   "err.builder.mailIssues": "Tarqatma tayyor emas: matn, tugmalar va vaqtni tekshiring.",
   "err.builder.mailStep":
     "Tugma ishga tushirilgan botda yoʻq qadamga olib boradi. Botning yangi versiyasini ishga tushiring.",
+  "err.builder.noRow": "Bu qator endi yo‘q. Sahifani yangilang.",
+  "err.builder.lockedCell": "Bu ustunni bot yuritadi, qo‘lda o‘zgartirib bo‘lmaydi.",
+  "err.builder.badCell": "Bunday qiymat bu ustunga mos emas. Tekshirib, qayta urinib ko‘ring.",
+  "err.builder.notYours":
+    "Bu mijoz sizga biriktirilmagan. Administratordan uni sizga berishini so‘rang.",
+  "err.builder.busyRows": "Jadvalni bir vaqtda bir necha kishi tahrirlamoqda. Qaytadan urining.",
+  "err.builder.paidByHand":
+    "«To‘langan» holatini pul tasdiqlanganda bot qo‘yadi. Hisob yonidagi «Pul keldi» tugmasini bosing.",
+  "err.builder.cancelledRow":
+    "Bekor qilinganni qaytarib bo‘lmaydi: tovar va vaqt boshqalar uchun bo‘shagan. Qaytadan rasmiylashtiring.",
+  "err.builder.busyClient": "Mijoz hozir botga yozmoqda. Bir necha soniyadan so‘ng qaytaring.",
 };

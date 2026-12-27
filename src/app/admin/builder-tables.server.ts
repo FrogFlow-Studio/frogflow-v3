@@ -1,15 +1,17 @@
 import { filledByBot } from "@/core/builder/build/edit";
 import { readDraft } from "@/core/builder/build/draft.server";
 import { builderDb } from "@/core/builder/db";
-import { INVOICES, type Row } from "@/core/builder/engine";
+import { changeable, tableRole, usualStatuses } from "@/core/builder/build/columns";
+import type { Row } from "@/core/builder/engine";
+import { DROPPED } from "@/core/builder/engine/blocks/rows";
 import { loadSpec } from "@/core/builder/live.server";
-import type { BotSpec, LocalText } from "@/core/builder/spec";
-import { pageAll } from "@/core/db/page";
+import type { BotSpec, Field, LocalText } from "@/core/builder/spec";
 import { shopDateTime, toCsv } from "@/core/export/csv";
 import { UserError } from "@/core/i18n/user-error";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { serverFailure } from "@/lib/server-failure";
 import { assertBuilderOn } from "./builder.server";
+import type { RowQuery } from "./builder-rows.server";
 
 /**
  * Таблицы «Своего бота» в админке: что записал бот. Строки, которые ведёт сам владелец (услуги,
@@ -25,13 +27,23 @@ const SYSTEM: Record<string, string[]> = {
   invites: ["referrer", "invitee_name", "at"],
   payments: ["amount", "currency", "product", "provider", "invoice_id", "status", "confirmed_by"],
 };
-const PAGE = 50;
+
+export interface BotColumn extends Pick<Field, "type" | "options" | "ref"> {
+  key: string;
+  /** Название из описания; null — столбец блока, его подписывает экран. */
+  label: LocalText | null;
+  /** Можно ли поменять клетку руками. */
+  edit: boolean;
+}
 
 export interface BotTable {
   key: string;
-  /** Название из описания; null — таблица блока, её подписывает экран. */
   label: LocalText | null;
-  columns: Array<{ key: string; label: LocalText | null }>;
+  columns: BotColumn[];
+  /** Кто ведёт строки: записи, заказы и деньги бот заводит только сам. */
+  role: "booking" | "order" | "money" | "own";
+  /** Можно ли завести, загрузить и убрать строку руками. */
+  own: boolean;
   count: number;
 }
 
@@ -46,35 +58,51 @@ export async function specs(ctx: TenantContext): Promise<BotSpec[]> {
   return [...(draft ? [draft] : []), ...(live ? [live] : [])];
 }
 
-const bookingTables = (all: BotSpec[]) =>
-  new Set(
-    all
-      .flatMap((s) => Object.values(s.steps))
-      .flatMap((s) =>
-        s.type === "block" && s.block === "booking.slots"
-          ? [typeof s.params?.table === "string" ? s.params.table : "bookings"]
-          : [],
-      ),
-  );
+/** Столбцы, по которым бот узнаёт запись, заказ или строку: их руками не меняют. */
+const KEPT = new Set(["id", "key", "date", "time", "starts_at", "number", "total", "items"]);
 
 export function describe(all: BotSpec[], key: string): Omit<BotTable, "count"> {
-  const own = all.map((s) => s.tables[key]).find(Boolean);
+  const spec = all.find((s) => s.tables[key]);
+  const own = spec?.tables[key];
+  const roles = all.map((s) => tableRole(s, key));
+  const role = roles.find((r) => r !== "own") ?? "own";
   // Таблица платежей может называться иначе, столбцы у неё те же.
   const system = all.some((s) => s.payments?.table === key) ? SYSTEM.payments! : SYSTEM[key];
+  const plain = (k: string): BotColumn => ({ key: k, label: null, type: "text", edit: false });
+  // Бот со старым описанием: столбца в нём нет, а статус у записей и заказов есть всегда.
+  const status = (): BotColumn =>
+    all.length && (role === "booking" || role === "order")
+      ? { ...plain("status"), type: "status", options: usualStatuses(all[0]!, role), edit: true }
+      : plain("status");
+  const add = (k: string) => (k === "status" ? status() : plain(k));
   const columns = own
     ? [
-        ...Object.entries(own.fields).map(([k, f]) => ({ key: k, label: f.label })),
+        ...Object.entries(own.fields).map(([k, f]) => ({
+          key: k,
+          label: f.label,
+          type: f.type,
+          ...(f.options ? { options: f.options } : {}),
+          ...(f.ref ? { ref: f.ref } : {}),
+          edit: role !== "money" && f.type !== "calc" && (role === "own" || !KEPT.has(k)),
+        })),
         // Кто записан и не отменил ли: это бот пишет всегда, даже если столбца в описании нет.
-        ...(bookingTables(all).has(key) ? ["client", "status"] : [])
+        ...(role === "booking" ? ["client", "status"] : role === "order" ? (system ?? []) : [])
           .filter((k) => !own.fields[k])
-          .map((k) => ({ key: k, label: null })),
+          .map(add),
       ]
-    : (system ?? []).map((k) => ({ key: k, label: null }));
-  return { key, label: own?.label ?? null, columns };
+    : (system ?? []).map(add);
+  return {
+    key,
+    label: own?.label ?? null,
+    columns,
+    role,
+    own: role === "own" && all.some((s) => changeable(s).includes(key)),
+  };
 }
 
 export async function builderTables(
   ctx: TenantContext,
+  mine: string | null = null,
 ): Promise<{ tables: BotTable[]; people: number }> {
   assertBuilderOn(ctx);
   const all = await specs(ctx);
@@ -83,11 +111,19 @@ export async function builderTables(
   const [tables, people] = await Promise.all([
     Promise.all(
       keys.map(async (key) => {
+        if (mine) {
+          const { builderRows } = await import("./builder-rows.server");
+          return {
+            ...describe(all, key),
+            count: (await builderRows(ctx, { table: key }, mine)).total,
+          };
+        }
         const { count, error } = await db
           .from("records")
           .select("id", { count: "exact", head: true })
           .eq("bot_id", ctx.tenant.id)
-          .eq("table_key", key);
+          .eq("table_key", key)
+          .is(`data->${DROPPED}` as "id", null as never);
         if (error) throw serverFailure(`Конструктор, таблицы: ${error.message}`);
         return { ...describe(all, key), count: count ?? 0 };
       }),
@@ -112,73 +148,25 @@ export const cellOf = (row: Row, key: string) => {
   return v === undefined || v === null || typeof v === "object" ? "" : String(v);
 };
 
-/** Страница строк: только показанные столбцы, служебные поля наружу не идут. */
-export async function builderRows(ctx: TenantContext, key: string, before?: number) {
-  assertBuilderOn(ctx);
-  const all = await specs(ctx);
-  const { columns } = describe(all, key);
-  const bookings = bookingTables(all).has(key);
-  let q = builderDb(ctx.db)
-    .from("records")
-    .select("id, data, created_at")
-    .eq("bot_id", ctx.tenant.id)
-    .eq("table_key", key)
-    .order("id", { ascending: false })
-    .limit(PAGE + 1);
-  if (before) q = q.lt("id", before);
-  const { data, error } = await q;
-  if (error) throw serverFailure(`Конструктор, строки: ${error.message}`);
-  return {
-    rows: data.slice(0, PAGE).map((r) => ({
-      id: r.id,
-      at: r.created_at,
-      cells: Object.fromEntries(columns.map((c) => [c.key, cellOf(r.data, c.key)])),
-      /** Клиент сообщил о переводе, и продавец ещё не ответил. */
-      waiting:
-        key === INVOICES && r.data.method === "transfer" && r.data.status === "reported"
-          ? String(r.data.id)
-          : null,
-      /** Предстоящая запись: её можно отменить. */
-      booking:
-        bookings &&
-        r.data.status === "booked" &&
-        typeof r.data.id === "string" &&
-        Date.parse(String(r.data.starts_at)) > Date.now()
-          ? r.data.id
-          : null,
-    })),
-    more: data.length > PAGE,
-  };
-}
-
-/** Вся таблица для Excel. title подписывает столбцы, у которых нет названия в описании. */
+/** Вся таблица для Excel по тому же отбору, что на экране. title и word подписывает экран. */
 export async function builderCsv(
   ctx: TenantContext,
-  key: string,
+  query: RowQuery,
   title: (column: string, label: LocalText | null) => string,
-  word: (column: string, label: LocalText | null, value: string) => string = (_c, _l, v) => v,
+  word: (column: BotColumn, value: string) => string = (_c, v) => v,
+  mine: string | null = null,
 ): Promise<{ csv: string; count: number }> {
   assertBuilderOn(ctx);
-  const { columns } = describe(await specs(ctx), key);
-  const db = builderDb(ctx.db);
-  const rows = await pageAll<{ id: number; data: Row; created_at: string }>(
-    (from, to) =>
-      db
-        .from("records")
-        .select("id, data, created_at")
-        .eq("bot_id", ctx.tenant.id)
-        .eq("table_key", key)
-        .order("id")
-        .range(from, to),
-    "Конструктор, выгрузка",
-  );
+  const { columns } = describe(await specs(ctx), query.table);
+  const { allRows } = await import("./builder-rows.server");
+  const rows = await allRows(ctx, query, mine);
   const head = [title("at", null), ...columns.map((c) => title(c.key, c.label))];
   return {
     csv: toCsv(
       head,
       rows.map((r) => [
         shopDateTime(r.created_at, ctx.timezone),
-        ...columns.map((c) => word(c.key, c.label, cellOf(r.data, c.key))),
+        ...columns.map((c) => word(c, cellOf(r.data, c.key))),
       ]),
     ),
     count: rows.length,

@@ -1,3 +1,4 @@
+import { fromStored } from "./spec/order";
 import type { Db } from "@/core/db/client.server";
 import { serverFailure } from "@/lib/server-failure";
 import { validateSpec, type BotSpec } from "./spec";
@@ -23,7 +24,7 @@ export async function loadSpec(
     .maybeSingle();
   if (error) throw serverFailure(`Конструктор, описание бота: ${error.message}`);
   if (!data) throw serverFailure(`Конструктор: нет версии ${version}`);
-  const r = validateSpec(data.spec);
+  const r = validateSpec(fromStored(data.spec));
   if (!r.ok)
     throw serverFailure(
       `Конструктор: версия ${version} не проходит проверку (${r.issues[0]?.path}: ${r.issues[0]?.message})`,

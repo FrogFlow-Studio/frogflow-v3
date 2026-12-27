@@ -1,3 +1,4 @@
+import type { TenantContext } from "@/core/tenant/resolve.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod/v4";
 import { MailBody, MailFilter } from "@/core/builder/mail";
@@ -13,6 +14,13 @@ const adminLevel = async () => (await import("@/app/auth/guards.server")).requir
 const server = () => import("./builder-clients.server");
 const actor = async () => (await import("@/app/auth/guards.server")).adminActor();
 const login = async () => (await actor()).replace(/^admin:/, "");
+
+/** Сотрудник «только своё» чужого клиента не откроет, не ответит ему и не поменяет. */
+const onlyMine = async (ctx: TenantContext, chat: string) => {
+  const { staffScope } = await import("./builder-scope.server");
+  const { assertClientMine } = await import("./builder-rows.server");
+  await assertClientMine(ctx, chat, await staffScope(ctx));
+};
 
 const chat = z.string().regex(/^\d{1,20}$/);
 const mailId = z.string().regex(/^[a-z0-9]{6,20}$/);
@@ -31,7 +39,8 @@ export const builderClientsFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const ctx = await manager();
     const { offset, mine, ...query } = data;
-    const to = mine ? await login() : undefined;
+    const { staffScope } = await import("./builder-scope.server");
+    const to = mine ? await login() : ((await staffScope(ctx)) ?? undefined);
     return (await server()).builderClients(ctx, { ...query, to }, offset);
   });
 
@@ -40,6 +49,7 @@ export const builderClientFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ chat, locale: z.string().max(5) }).parse(d))
   .handler(async ({ data }) => {
     const ctx = await manager();
+    await onlyMine(ctx, data.chat);
     return (await server()).builderClient(ctx, data.chat, data.locale);
   });
 
@@ -48,6 +58,7 @@ export const builderChatLogFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ chat, before: z.number().int().positive() }).parse(d))
   .handler(async ({ data }) => {
     const ctx = await manager();
+    await onlyMine(ctx, data.chat);
     return (await server()).builderChatLog(ctx, data.chat, data.before);
   });
 
@@ -61,6 +72,7 @@ export const replyToBotClientFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await manager();
+    await onlyMine(ctx, data.chat);
     const { chat: to, ...msg } = data;
     return { result: await (await server()).replyToClient(ctx, to, msg, await login()) };
   });
@@ -70,6 +82,7 @@ export const returnBotClientFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ chat }).parse(d))
   .handler(async ({ data }) => {
     const ctx = await manager();
+    await onlyMine(ctx, data.chat);
     return { text: await (await server()).returnClient(ctx, data.chat, await actor()) };
   });
 
@@ -94,6 +107,7 @@ export const changeBotClientFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await manager();
+    await onlyMine(ctx, data.chat);
     await (await server()).changeClient(ctx, data.chat, data.change);
   });
 

@@ -440,6 +440,22 @@ export async function builderOwnerAction(
   }
 }
 
+/** Продавец поменял статус строки в панели: клиент узнаёт об этом от бота. */
+export async function builderRowSet(
+  ctx: TenantContext,
+  api: TelegramApi,
+  version: number,
+  change: Omit<Extract<Inbound, { kind: "row_set" }>, "kind">,
+): Promise<{ status: "ok" | "conflict"; changed: boolean }> {
+  const engine = await engineFor(ctx, api, version);
+  try {
+    const r = await engine.process({ kind: "row_set", ...change });
+    return { status: r.status, changed: r.status === "ok" && r.changed === true };
+  } finally {
+    await engine.flush();
+  }
+}
+
 async function preCheckout(
   ctx: TenantContext,
   api: TelegramApi,

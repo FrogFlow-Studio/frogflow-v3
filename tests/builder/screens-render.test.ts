@@ -80,7 +80,7 @@ describe("экраны «Своего бота» рисуются", () => {
               onChange: noop,
             }),
           ),
-          renderToString(createElement(DataTab, { s, spec, onChange: noop })),
+          renderToString(createElement(DataTab, { s, spec, onChange: noop, onClient: noop })),
         ].join("");
         // Ключ, которого нет в словаре, adminT отдаёт как есть: «builder.…» на экране.
         expect(html, `${id}/${locale}`).not.toMatch(/builder\.[a-z]/);

@@ -9,6 +9,7 @@ import { BotSettings } from "./bot";
 import { MenuEditor } from "./buttons";
 import { ClientsTab } from "./clients";
 import { DataTab } from "./data";
+import { BotTables } from "./rows";
 import { LaunchTab } from "./launch";
 import { LogicPanel } from "./logic";
 import { Phone } from "./phone";
@@ -64,14 +65,17 @@ function PeopleTab({
   spec,
   tab,
   onStep,
+  client,
 }: {
   s: Screen;
   view: BuilderView;
   spec: BotSpec;
   tab: Tab;
   onStep: (id: string) => void;
+  client?: string | undefined;
 }) {
-  if (tab === "clients") return <ClientsTab s={s} spec={spec} canErase={view.canLaunch} />;
+  if (tab === "clients")
+    return <ClientsTab s={s} spec={spec} canErase={view.canLaunch} start={client} />;
   if (tab === "mail")
     return (
       <MailTab
@@ -104,13 +108,38 @@ export function RunningBot({
     () => (view.liveSpec ? (JSON.parse(view.liveSpec) as BotSpec) : null),
     [view.liveSpec],
   );
+  const [client, setClient] = useState<string>();
   if (!spec) return children;
-  const people = PEOPLE.includes(tab);
+  const people = tab === "data" || PEOPLE.includes(tab);
+  const go = (t: Tab) => {
+    setClient(undefined);
+    setTab(t);
+  };
   return (
     <div className="space-y-4">
-      <TabBar s={s} tabs={["scheme", ...PEOPLE]} tab={people ? tab : "scheme"} setTab={setTab} />
-      {people ? (
-        <PeopleTab s={s} view={view} spec={spec} tab={tab} onStep={() => setTab("scheme")} />
+      <TabBar
+        s={s}
+        tabs={["scheme", "data", ...PEOPLE]}
+        tab={people ? tab : "scheme"}
+        setTab={go}
+      />
+      {tab === "data" ? (
+        <BotTables
+          s={s}
+          onClient={(chat) => {
+            setClient(chat);
+            setTab("clients");
+          }}
+        />
+      ) : people ? (
+        <PeopleTab
+          s={s}
+          view={view}
+          spec={spec}
+          tab={tab}
+          client={client}
+          onStep={() => setTab("scheme")}
+        />
       ) : (
         children
       )}
@@ -148,6 +177,8 @@ export function Workspace({
   // Пустой лист: первым делом список шагов, из которых собирают бота.
   const [adding, setAdding] = useState(() => isBlank(base));
   const [place, setPlace] = useState<Place | null>(null);
+  /** Чью карточку открыть во вкладке «Клиенты»: пришли из строки таблицы. */
+  const [client, setClient] = useState<string>();
   const middle = useRef<HTMLDivElement>(null);
   const [lang, setLang] = useState<Lang>(
     base.bot.languages.includes(s.locale as Lang) ? (s.locale as Lang) : base.bot.defaultLanguage,
@@ -224,7 +255,15 @@ export function Workspace({
           {s.t("builder.startOver")}
         </button>
       </div>
-      <TabBar s={s} tabs={TABS} tab={tab} setTab={setTab} />
+      <TabBar
+        s={s}
+        tabs={TABS}
+        tab={tab}
+        setTab={(t) => {
+          setClient(undefined);
+          setTab(t);
+        }}
+      />
 
       {EDITS.includes(tab) && (
         <SaveBar
@@ -353,12 +392,24 @@ export function Workspace({
           </Card>
         </>
       )}
-      {tab === "data" && <DataTab key={d.epoch} s={s} spec={local} onChange={change} />}
+      {tab === "data" && (
+        <DataTab
+          key={d.epoch}
+          s={s}
+          spec={local}
+          onChange={change}
+          onClient={(chat) => {
+            setClient(chat);
+            setTab("clients");
+          }}
+        />
+      )}
       <PeopleTab
         s={s}
         view={view}
         spec={local}
         tab={tab}
+        client={client}
         onStep={(id) => {
           select(id);
           setTab("scheme");

@@ -33,6 +33,7 @@ import { adminT } from "@/app/i18n/admin";
 import type { Locale } from "@/core/i18n/locale";
 import { assertBuilderOn } from "./builder.server";
 import { stepTitle } from "./builder/labels";
+import { assertClientMine, rowFile } from "./builder-rows.server";
 import { cellOf, describe, specs } from "./builder-tables.server";
 
 /** Клиенты, переписка, рассылки и отчёты «Своего бота» в админке. */
@@ -180,15 +181,32 @@ export async function eraseBotClient(ctx: TenantContext, chat: string) {
 }
 
 /** Файл, который прислал клиент: отдаём потоком, номер файла наружу не выходит. */
-export async function clientFile(
-  ctx: TenantContext,
-  line: number,
-): Promise<{ body: ReadableStream<Uint8Array> | null; kind: string; ext: string } | null> {
+export async function clientFile(ctx: TenantContext, line: number, mine: string | null = null) {
   assertBuilderOn(ctx);
   const found = await chatFile(ctx, line);
-  if (!found || !ctx.tenant.telegramTokenEnc) return null;
+  if (!found) return null;
+  await assertClientMine(ctx, found.chat, mine);
+  return download(ctx, found.file);
+}
+
+/** Фото или файл из клетки таблицы, если клиент прислал его боту. */
+export async function cellFile(
+  ctx: TenantContext,
+  row: number,
+  field: string,
+  mine: string | null = null,
+) {
+  const file = await rowFile(ctx, row, field, mine);
+  return file ? download(ctx, file) : null;
+}
+
+async function download(
+  ctx: TenantContext,
+  file: string,
+): Promise<{ body: ReadableStream<Uint8Array> | null; ext: string } | null> {
+  if (!ctx.tenant.telegramTokenEnc) return null;
   const api = await telegram(ctx);
-  const info = await api.call<{ file_path?: string }>("getFile", { file_id: found.file });
+  const info = await api.call<{ file_path?: string }>("getFile", { file_id: file });
   const path = info.result?.file_path;
   if (!info.ok || !path) return null;
   const res = await fetch(api.fileUrl(path), { signal: AbortSignal.timeout(60_000) });
@@ -197,7 +215,7 @@ export async function clientFile(
     return null;
   }
   const ext = /\.([a-z0-9]{1,8})$/i.exec(path)?.[1]?.toLowerCase() ?? "bin";
-  return { body: res.body, kind: found.kind, ext };
+  return { body: res.body, ext };
 }
 
 /* ── рассылки ───────────────────────────────────────────────────────── */

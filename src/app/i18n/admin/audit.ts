@@ -245,6 +245,13 @@ export const ru = {
   "audit.action.testBotMailFn": "прислал себе рассылку своего бота на пробу",
   "audit.action.startBotMailFn": "отправил рассылку своего бота",
   "audit.action.cancelBotMailFn": "остановил рассылку своего бота",
+  "audit.action.saveBotRowFn": "Изменил строку в таблице бота",
+  "audit.action.addBotRowFn": "Добавил строку в таблицу бота",
+  "audit.action.dropBotRowFn": "Убрал строку из таблицы бота",
+  "audit.action.readBotSheetFn": "Открыл файл для загрузки в таблицу бота",
+  "audit.action.importBotRowsFn": "Загрузил строки в таблицу бота",
+  "audit.action.saveBotViewsFn": "Изменил виды таблицы бота",
+  "audit.action.setStaffOwnFn": "Изменил, чьи строки видит сотрудник",
 } as const;
 
 export const kk: SectionDict<typeof ru> = {
@@ -491,6 +498,13 @@ export const kk: SectionDict<typeof ru> = {
   "audit.action.testBotMailFn": "өз ботының таратуын сынап жіберді",
   "audit.action.startBotMailFn": "өз ботының таратуын жіберді",
   "audit.action.cancelBotMailFn": "өз ботының таратуын тоқтатты",
+  "audit.action.saveBotRowFn": "Бот кестесіндегі жолды өзгертті",
+  "audit.action.addBotRowFn": "Бот кестесіне жол қосты",
+  "audit.action.dropBotRowFn": "Бот кестесінен жолды алып тастады",
+  "audit.action.readBotSheetFn": "Бот кестесіне жүктеу үшін файл ашты",
+  "audit.action.importBotRowsFn": "Бот кестесіне жолдар жүктеді",
+  "audit.action.saveBotViewsFn": "Бот кестесінің көріністерін өзгертті",
+  "audit.action.setStaffOwnFn": "Қызметкер кімнің жолдарын көретінін өзгертті",
 };
 
 export const en: SectionDict<typeof ru> = {
@@ -738,6 +752,13 @@ export const en: SectionDict<typeof ru> = {
   "audit.action.testBotMailFn": "sent a test of a custom bot broadcast",
   "audit.action.startBotMailFn": "sent a custom bot broadcast",
   "audit.action.cancelBotMailFn": "stopped a custom bot broadcast",
+  "audit.action.saveBotRowFn": "Edited a bot table row",
+  "audit.action.addBotRowFn": "Added a bot table row",
+  "audit.action.dropBotRowFn": "Removed a bot table row",
+  "audit.action.readBotSheetFn": "Opened a file to import into a bot table",
+  "audit.action.importBotRowsFn": "Imported rows into a bot table",
+  "audit.action.saveBotViewsFn": "Changed bot table views",
+  "audit.action.setStaffOwnFn": "Changed which records staff can see",
 };
 
 export const uz: SectionDict<typeof ru> = {
@@ -986,4 +1007,11 @@ export const uz: SectionDict<typeof ru> = {
   "audit.action.testBotMailFn": "oʻz boti tarqatmasini sinab yubordi",
   "audit.action.startBotMailFn": "oʻz boti tarqatmasini yubordi",
   "audit.action.cancelBotMailFn": "oʻz boti tarqatmasini toʻxtatdi",
+  "audit.action.saveBotRowFn": "Bot jadvalidagi qatorni o‘zgartirdi",
+  "audit.action.addBotRowFn": "Bot jadvaliga qator qo‘shdi",
+  "audit.action.dropBotRowFn": "Bot jadvalidan qatorni olib tashladi",
+  "audit.action.readBotSheetFn": "Bot jadvaliga yuklash uchun fayl ochdi",
+  "audit.action.importBotRowsFn": "Bot jadvaliga qatorlar yukladi",
+  "audit.action.saveBotViewsFn": "Bot jadvali ko‘rinishlarini o‘zgartirdi",
+  "audit.action.setStaffOwnFn": "Xodim kimning qatorlarini ko‘rishini o‘zgartirdi",
 };

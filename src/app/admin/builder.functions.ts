@@ -10,7 +10,6 @@ const manager = async () => (await import("@/app/auth/guards.server")).requireAd
 const adminLevel = async () => (await import("@/app/auth/guards.server")).requireAdminRole("admin");
 
 const draftId = z.string().min(1).max(60);
-const tableKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 
 /** Черновик своего бота: вопросы ИИ, готовность, проверки, версия в работе. */
 export const builderStateFn = createServerFn({ method: "GET" }).handler(async () => {
@@ -154,19 +153,17 @@ export const builderVersionsFn = createServerFn({ method: "GET" })
 export const builderTablesFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await manager();
   const { builderTables } = await import("./builder-tables.server");
-  return builderTables(ctx);
+  const { adminRole } = await import("@/app/auth/guards.server");
+  const { roleAllows } = await import("@/core/auth/roles");
+  const { staffScope } = await import("./builder-scope.server");
+  const settings = ctx.tenant.settings;
+  return {
+    ...(await builderTables(ctx, await staffScope(ctx))),
+    views: settings.builder_views ?? {},
+    staffOwn: settings.builder_staff_own === true,
+    canManage: roleAllows(await adminRole(), "admin"),
+  };
 });
-
-/** Строки одной таблицы своего бота, от новых к старым. */
-export const builderRowsFn = createServerFn({ method: "GET" })
-  .validator((d: unknown) =>
-    z.object({ table: tableKey, before: z.number().int().positive().optional() }).parse(d),
-  )
-  .handler(async ({ data }) => {
-    const ctx = await manager();
-    const { builderRows } = await import("./builder-tables.server");
-    return builderRows(ctx, data.table, data.before);
-  });
 
 /** Отметить перевод клиента своего бота: деньги пришли или не пришли. Клиент получит ответ. */
 export const confirmTransferFn = createServerFn({ method: "POST" })
@@ -177,6 +174,9 @@ export const confirmTransferFn = createServerFn({ method: "POST" })
     const ctx = await manager();
     const { adminActor } = await import("@/app/auth/guards.server");
     const { confirmTransfer } = await import("./builder-tables.server");
+    const { assertRefMine } = await import("./builder-rows.server");
+    const { staffScope } = await import("./builder-scope.server");
+    await assertRefMine(ctx, "invoices", data.invoice, await staffScope(ctx));
     return { text: await confirmTransfer(ctx, data.invoice, data.came, await adminActor()) };
   });
 
@@ -187,6 +187,9 @@ export const cancelBookingFn = createServerFn({ method: "POST" })
     const ctx = await manager();
     const { adminActor } = await import("@/app/auth/guards.server");
     const { cancelBookingRow } = await import("./builder-tables.server");
+    const { assertRefMine } = await import("./builder-rows.server");
+    const { staffScope } = await import("./builder-scope.server");
+    await assertRefMine(ctx, null, data.booking, await staffScope(ctx));
     return { text: await cancelBookingRow(ctx, data.booking, await adminActor()) };
   });
 

@@ -166,11 +166,14 @@ export const Route = createFileRoute("/api/admin/export/$kind")({
             ]);
           const locale = await sellerLocale(ctx);
           const t = adminT(locale);
+          const { staffScope } = await import("@/app/admin/builder-scope.server");
+          const { rowQueryOf } = await import("@/app/admin/builder/view");
           result = await builderCsv(
             ctx,
-            table,
+            { ...rowQueryOf(url.searchParams), table },
             (key, label) => columnTitle(t, key, label, locale),
-            (key, label, value) => cellText(t, key, label, value),
+            (column, value) => cellText(t, column, value, locale),
+            await staffScope(ctx),
           );
           name = `bot-${table}.csv`;
         } else if (params.kind === "customers") {

@@ -288,7 +288,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder-clients.functions",
   "method": "GET",
   "doc": "Клиенты своего бота: поиск, отбор по метке, покупке, языку и давности.",
-  "hint": "Зовёт app/admin/builder-clients.server (builderClients)",
+  "hint": "Зовёт app/admin/builder-scope.server (staffScope); app/admin/builder-clients.server (builderClients)",
   "input": "MailFilter.extend({ q: z.string().max(100).optional(), waiting: z.boolean().optional(), mine: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000), })"
  },
  {
@@ -412,6 +412,78 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z .object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).nullable(), locale: z.enum(SUPPORTED_LOCALES), })"
  },
  {
+  "name": "builderRowsFn",
+  "file": "admin/builder-rows.functions",
+  "method": "GET",
+  "doc": "Строки одной таблицы своего бота: поиск, отбор по статусу и порядок.",
+  "hint": "Зовёт app/admin/builder-rows.server (builderRows)",
+  "input": "Filter.extend({ table: name, offset: z.number().int().min(0).max(1_000_000).optional() }).parse( d, ),; где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); Filter = z.object({ q: z.string().max(100).optional(), where: z.record(name, z.string().regex(/^[\\w-]{0,60}$/)).optional(), sort: z.object({ column: name, desc: z.boolean() }).optional(), })"
+ },
+ {
+  "name": "saveBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Поменять строку таблицы своего бота. О новом статусе клиенту пишет бот.",
+  "hint": "",
+  "input": "z.object({ table: name, id: rowId, set: cells }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); rowId = z.number().int().positive(); cells = z.record(name, z.string().max(4000))"
+ },
+ {
+  "name": "addBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Завести строку в таблице своего бота руками: клиент позвонил или пришёл сам.",
+  "hint": "",
+  "input": "z.object({ table: name, key: once, set: cells }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); cells = z.record(name, z.string().max(4000)); once = z.string().regex(/^p[a-z0-9]{8,24}$/)"
+ },
+ {
+  "name": "dropBotRowFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Убрать строку из таблицы своего бота.",
+  "hint": "Зовёт app/admin/builder-rows.server (dropBotRow)",
+  "input": "z.object({ table: name, id: rowId }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); rowId = z.number().int().positive()"
+ },
+ {
+  "name": "readBotSheetFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Служебная: файл Excel в текст, чтобы показать строки до загрузки.",
+  "hint": "Зовёт core/catalog/xlsx.server (xlsxToCsv)",
+  "input": "z.object({ xlsx: z.string().min(1).max(4_000_000) })"
+ },
+ {
+  "name": "importBotRowsFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Служебная: загрузить в таблицу своего бота строки из файла. Строки с ошибками пропускаются.",
+  "hint": "Зовёт app/admin/builder-rows.server (importRows)",
+  "input": "z.object({ table: name, key: once, csv: z.string().min(1).max(4_000_000) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/); once = z.string().regex(/^p[a-z0-9]{8,24}$/)"
+ },
+ {
+  "name": "botRefChoicesFn",
+  "file": "admin/builder-rows.functions",
+  "method": "GET",
+  "doc": "Служебная: строки связанной таблицы своего бота для выбора в клетке.",
+  "hint": "Зовёт app/admin/builder-rows.server (refChoices)",
+  "input": "z.object({ table: name, q: z.string().max(100) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
+ },
+ {
+  "name": "saveBotViewsFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Служебная: сохранённые виды таблицы своего бота (отбор, порядок, доска).",
+  "hint": "Зовёт core/tenant/resolve.server (patchTenantSettings)",
+  "input": "z.object({ table: name, views: z.array(View).max(12) }); где name = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
+ },
+ {
+  "name": "setStaffOwnFn",
+  "file": "admin/builder-rows.functions",
+  "method": "POST",
+  "doc": "Показывать ли сотруднику своего бота только закреплённых за ним клиентов и их заявки.",
+  "hint": "Зовёт core/tenant/resolve.server (patchTenantSettings)",
+  "input": "z.object({ on: z.boolean() })"
+ },
+ {
   "name": "builderStateFn",
   "file": "admin/builder.functions",
   "method": "GET",
@@ -520,23 +592,15 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "GET",
   "doc": "Таблицы своего бота: заявки, записи, гости, оплаты и сколько в каждой строк.",
-  "hint": "Страница: /admin «Обзор». Зовёт app/admin/builder-tables.server (builderTables)",
+  "hint": "Страница: /admin «Обзор». Зовёт app/admin/builder-tables.server (builderTables); core/auth/roles (roleAllows); app/admin/builder-scope.server (staffScope)",
   "input": ""
- },
- {
-  "name": "builderRowsFn",
-  "file": "admin/builder.functions",
-  "method": "GET",
-  "doc": "Строки одной таблицы своего бота, от новых к старым.",
-  "hint": "Зовёт app/admin/builder-tables.server (builderRows)",
-  "input": "z.object({ table: tableKey, before: z.number().int().positive().optional() }); где tableKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/)"
  },
  {
   "name": "confirmTransferFn",
   "file": "admin/builder.functions",
   "method": "POST",
   "doc": "Отметить перевод клиента своего бота: деньги пришли или не пришли. Клиент получит ответ.",
-  "hint": "Зовёт app/admin/builder-tables.server (confirmTransfer)",
+  "hint": "Зовёт app/admin/builder-tables.server (confirmTransfer); app/admin/builder-rows.server (assertRefMine); app/admin/builder-scope.server (staffScope)",
   "input": "z.object({ invoice: z.string().regex(/^\\w{1,40}$/), came: z.boolean() })"
  },
  {
@@ -544,7 +608,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "file": "admin/builder.functions",
   "method": "POST",
   "doc": "Отменить запись клиента своего бота. Клиент получит сообщение, время снова станет свободным.",
-  "hint": "Зовёт app/admin/builder-tables.server (cancelBookingRow)",
+  "hint": "Зовёт app/admin/builder-tables.server (cancelBookingRow); app/admin/builder-rows.server (assertRefMine); app/admin/builder-scope.server (staffScope)",
   "input": "z.object({ booking: z.string().regex(/^\\w{1,40}$/) })"
  },
  {
@@ -5078,6 +5142,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/bot-texts.functions": () => import("@/app/admin/bot-texts.functions"),
   "admin/broadcasts.functions": () => import("@/app/admin/broadcasts.functions"),
   "admin/builder-clients.functions": () => import("@/app/admin/builder-clients.functions"),
+  "admin/builder-rows.functions": () => import("@/app/admin/builder-rows.functions"),
   "admin/builder.functions": () => import("@/app/admin/builder.functions"),
   "admin/bundle.functions": () => import("@/app/admin/bundle.functions"),
   "admin/catalog.functions": () => import("@/app/admin/catalog.functions"),

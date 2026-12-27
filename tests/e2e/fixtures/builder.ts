@@ -38,3 +38,8 @@ export const BUILDER_CLIENTS = {
   desktop: shop("d", "clients-desktop"),
   phone: shop("e", "clients-phone"),
 } as const;
+/** Запущенный бот с заявками: доска, правка, файл с заявками (builder-rows.spec.ts). */
+export const BUILDER_ROWS = {
+  desktop: shop("f", "rows-desktop"),
+  phone: { ...shop("f", "rows-phone"), id: "e2e25120-0000-4000-8000-0000000000f0" },
+} as const;

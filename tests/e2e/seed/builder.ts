@@ -15,8 +15,12 @@ export function seedBuilder(db: StubDb, now: string) {
     F.BUILDER_LIVE,
     ...Object.values(F.BUILDER_COMFORT),
     ...Object.values(F.BUILDER_CLIENTS),
+    ...Object.values(F.BUILDER_ROWS),
   ];
-  const withClients = Object.values(F.BUILDER_CLIENTS) as Array<(typeof shops)[number]>;
+  const withClients = [
+    ...Object.values(F.BUILDER_CLIENTS),
+    ...Object.values(F.BUILDER_ROWS),
+  ] as Array<(typeof shops)[number]>;
   shops.forEach((s, i) => {
     add(db, "bots", [
       {
@@ -63,6 +67,7 @@ export function seedBuilder(db: StubDb, now: string) {
     next,
     ...more,
   });
+  Object.values(F.BUILDER_ROWS).forEach((x, i) => seedRows(db, x.id, now, 90_000 + i * 100));
   add(db, "versions", [
     {
       bot_id: F.BUILDER_LIVE.id,
@@ -104,7 +109,7 @@ export function seedBuilder(db: StubDb, now: string) {
     },
   ]);
 
-  for (const s of withClients) seedClients(db, s.id, now);
+  for (const s of Object.values(F.BUILDER_CLIENTS)) seedClients(db, s.id, now);
   builderRpc(db);
 }
 
@@ -255,6 +260,98 @@ function seedClients(db: StubDb, bot: string, now: string) {
     ].map((r, i) => ({
       id: (Number(bot.at(-1)) || bot.charCodeAt(bot.length - 1)) * 1000 + i,
       ...r,
+    })),
+  );
+}
+
+/** Заявки мастерской: статусы, расчёт, метки, фото от клиента (builder-rows.spec.ts). */
+function seedRows(db: StubDb, bot: string, now: string, from: number) {
+  const ru = (text: string) => ({ ru: text });
+  const option = (value: string, text: string, color: string, say?: string) => ({
+    value,
+    text: ru(text),
+    color,
+    ...(say ? { say: ru(say) } : {}),
+  });
+  const spec = {
+    specVersion: 1,
+    bot: { name: "Мастерская", languages: ["ru"], defaultLanguage: "ru" },
+    start: "name",
+    tables: {
+      requests: {
+        label: ru("Заявки"),
+        fields: {
+          name: { type: "text", label: ru("Имя") },
+          thing: { type: "text", label: ru("Что починить") },
+          stage: {
+            type: "status",
+            label: ru("Статус"),
+            options: [
+              option("new", "Новая", "blue"),
+              option("work", "В работе", "yellow"),
+              option("done", "Готово", "green", "{row.name}, готово. Можно забирать!"),
+            ],
+          },
+          hours: { type: "number", label: ru("Часы") },
+          rate: { type: "money", label: ru("Цена часа") },
+          sum: { type: "calc", label: ru("Сумма"), expr: "{hours} * {rate}" },
+          photo: { type: "photo", label: ru("Фото") },
+        },
+      },
+    },
+    steps: {
+      name: {
+        type: "ask",
+        text: ru("Как вас зовут?"),
+        input: "text",
+        saveAs: "name",
+        next: "thing",
+      },
+      thing: {
+        type: "ask",
+        text: ru("Что починить?"),
+        input: "text",
+        saveAs: "thing",
+        next: "keep",
+      },
+      keep: {
+        type: "save",
+        table: "requests",
+        values: { name: "{name}", thing: "{thing}" },
+        next: "bye",
+      },
+      bye: { type: "end", text: ru("Приняли, {name}!") },
+    },
+  };
+  add(db, "versions", [{ bot_id: bot, version: 1, spec, created_at: now, created_by: "admin" }]);
+  const people: Array<[number, string, Row]> = [
+    [500002001, "Алия", { thing: "Молния на куртке", stage: "new", photo: "e2e-client-photo" }],
+    [500002002, "Марат", { thing: "Подошва ботинок", stage: "work", hours: 2, rate: 4000 }],
+    [500002003, "Света", { thing: "Ремень сумки", stage: "done", hours: 1, rate: 4000 }],
+  ];
+  add(
+    db,
+    "conversations",
+    people.map(([chat, name]) => ({
+      bot_id: bot,
+      chat_id: String(chat),
+      lang: "ru",
+      waiting: null,
+      mode: "bot",
+      vars: { user: { id: chat, name }, name },
+      rev: 1,
+      updated_at: now,
+    })),
+  );
+  add(
+    db,
+    "records",
+    people.map(([chat, name, data], i) => ({
+      id: from + i,
+      bot_id: bot,
+      table_key: "requests",
+      data: { id: `Z-${i + 1}`, chat_id: String(chat), name, ...data },
+      created_at: now,
     })),
   );
 }

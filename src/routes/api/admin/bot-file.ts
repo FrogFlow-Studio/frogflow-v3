@@ -14,15 +14,23 @@ const INLINE: Record<string, string> = {
 };
 
 /**
- * Файл, который клиент прислал «Своему боту»: номер строки переписки → содержимое из Telegram.
+ * Файл, который клиент прислал «Своему боту»: номер строки переписки или клетка таблицы →
+ * содержимое из Telegram.
  * Доступ как у переписки: сессия менеджера и выше, строка своего магазина.
  */
 export const Route = createFileRoute("/api/admin/bot-file")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const line = Number(new URL(request.url).searchParams.get("line"));
-        if (!Number.isSafeInteger(line) || line < 1)
+        const query = new URL(request.url).searchParams;
+        // Строка переписки или клетка таблицы: row — номер строки, field — столбец.
+        const field = query.get("field");
+        const line = Number(query.get(field ? "row" : "line"));
+        if (
+          !Number.isSafeInteger(line) ||
+          line < 1 ||
+          (field && !/^[a-z][a-z0-9_]{0,39}$/.test(field))
+        )
           return new Response("not found", { status: 404 });
         const { requireAdminRole } = await import("@/app/auth/guards.server");
         const { isUserError } = await import("@/core/i18n/user-error");
@@ -35,8 +43,12 @@ export const Route = createFileRoute("/api/admin/bot-file")({
             : new Response("unauthorized", { status: 401 });
         }
         try {
-          const { clientFile } = await import("@/app/admin/builder-clients.server");
-          const file = await clientFile(ctx, line);
+          const { cellFile, clientFile } = await import("@/app/admin/builder-clients.server");
+          const { staffScope } = await import("@/app/admin/builder-scope.server");
+          const mine = await staffScope(ctx);
+          const file = field
+            ? await cellFile(ctx, line, field, mine)
+            : await clientFile(ctx, line, mine);
           if (!file) return new Response("not found", { status: 404 });
           const type = INLINE[file.ext];
           return new Response(file.body, {

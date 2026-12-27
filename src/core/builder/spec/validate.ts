@@ -358,6 +358,14 @@ export function validateSpec(input: unknown): ValidationResult {
         add("transfer_details_required", at, "Не указано, куда переводить деньги");
     }
 
+    if (
+      step.type === "block" &&
+      step.block === "table.find" &&
+      !step.params?.mine &&
+      !(step.params?.by && step.params.value)
+    )
+      add("block_params", at, "Не указано, по какому столбцу и ответу искать строку");
+
     if (step.type === "notify_owner" && step.photo && !knownVars.has(step.photo))
       add("unknown_variable", `${at}.photo`, `Переменная {${step.photo}} нигде не задаётся`);
 
