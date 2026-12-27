@@ -112,7 +112,10 @@ test("данные: доска, статус с сообщением, своя �
   await expect(table.locator("tbody tr")).toHaveCount(2);
 
   // Из строки в карточку клиента.
-  await table.getByRole("row", { name: /Марат/ }).getByRole("button", { name: "Открыть" }).click();
+  await table
+    .getByRole("row", { name: /Марат/ })
+    .getByRole("button", { name: "Открыть", exact: true })
+    .click();
   await button("Карточка клиента").click();
   await expect(page.getByRole("log", { name: "Переписка", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
