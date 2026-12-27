@@ -197,6 +197,20 @@ describe("бот подписок по классам", () => {
     ]);
   });
 
+  it("без подписки кнопки покупки стоят над предметами", async () => {
+    at(WEEK2_WED);
+    const s = shop({ orderStatus: "awaiting_confirmation" });
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:c:c1"));
+    const screen = s.sent().at(-1)!;
+    expect(screen.text).toContain("Подписки пока нет.");
+    expect(buttons(screen).slice(0, 3)).toEqual([
+      "Купить неделю",
+      "Купить месяц",
+      "Купить четверть",
+    ]);
+    expect(callbacks(screen).slice(3)).toEqual(["gs:s:c1:math", "gs:s:c1:rus", "gs:h"]);
+  });
+
   it("предмет: недели четверти с состоянием", async () => {
     at(WEEK2_WED);
     const s = shop();

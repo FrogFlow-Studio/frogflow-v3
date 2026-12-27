@@ -125,9 +125,10 @@ export function classScreen(v: View, cls: GradeClass): Screen {
     text: s.title,
     callback_data: `gs:s:${cls.id}:${s.id}`,
   }));
-  const keyboard = [...pairs(subjects)];
   // Кнопки покупки по одной в ряд: «Купить четверть» в три колонки на телефоне обрезается.
-  for (const b of buy) keyboard.push([b]);
+  // Без подписки главное — купить: покупка сверху; с подпиской — предметы сверху.
+  const buyRows = buy.map((b) => [b]);
+  const keyboard = isActive ? [...pairs(subjects), ...buyRows] : [...buyRows, ...pairs(subjects)];
   keyboard.push([{ text: c.toClasses, callback_data: "gs:h" }]);
   return { text: lines.join("\n"), keyboard };
 }

@@ -569,15 +569,17 @@ function WeekEditor({
               {t("gradeSubs.addLink")}
             </button>
           </section>
-          <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-surface px-4 py-3">
-            <button className="btn-primary" disabled={save.busy || upload.busy}>
-              {t("gradeSubs.save")}
-            </button>
-            {saved && <span className="text-sm text-ok">{t("gradeSubs.saved")}</span>}
-            {dirty && !saved && (
-              <span className="text-xs text-muted">{t("gradeSubs.notSaved")}</span>
-            )}
-            <span className="ml-auto flex gap-1">
+          <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-line bg-surface px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+            <span className="flex items-center gap-3">
+              <button className="btn-primary" disabled={save.busy || upload.busy}>
+                {t("gradeSubs.save")}
+              </button>
+              {saved && <span className="text-sm text-ok">{t("gradeSubs.saved")}</span>}
+              {dirty && !saved && (
+                <span className="text-xs text-muted">{t("gradeSubs.notSaved")}</span>
+              )}
+            </span>
+            <span className="grid grid-cols-2 gap-1 sm:ml-auto sm:flex">
               <button
                 type="button"
                 className="btn-ghost text-sm"
