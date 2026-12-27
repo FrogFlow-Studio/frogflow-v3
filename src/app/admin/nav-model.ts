@@ -64,6 +64,8 @@ export type NavShop = {
    * рабочее место конструктора. Страницы магазина по прямой ссылке открываются.
    */
   builderOnly?: boolean;
+  /** Подписки по классам (персональный модуль, settings.grade_subs): «Классы и недели». */
+  gradeSubs?: boolean;
 };
 
 export type AdminNav = {
@@ -244,6 +246,7 @@ function buildNav(shop: NavShop): AdminNav {
     id: "learning",
     label: "nav.groupLearning",
     items: compact<NavItem>([
+      shop.gradeSubs && { to: "/admin/grade-subs", label: "gradeSubs.nav" },
       m.courses && { to: "/admin/students", label: "nav.students" },
       m.courses && homework,
     ]),
@@ -410,6 +413,16 @@ function buildNav(shop: NavShop): AdminNav {
     ]).slice(0, 4);
     const pinned = ["/admin/consultant", "/admin/pricelist", "/admin/chat"];
     return { overview, groups, primary, pinned };
+  }
+  if (shop.gradeSubs) {
+    // Подписки по классам: «Классы и недели» — главная работа, сразу под «Обзором».
+    const grade = learning.items.find((i) => i.to === "/admin/grade-subs")!;
+    return {
+      overview,
+      groups,
+      primary: [overview, grade, orders, products],
+      pinned: ["/admin/grade-subs", "/admin/orders", "/admin/chat"],
+    };
   }
   return { overview, groups, primary: [overview, orders, products, fourth] };
 }

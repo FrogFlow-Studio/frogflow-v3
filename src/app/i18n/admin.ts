@@ -39,6 +39,7 @@ import * as quiz from "./admin/quiz";
 import * as builder from "./admin/builder";
 import * as reviews from "./admin/reviews";
 import * as botLook from "./admin/bot-look";
+import * as gradeSubs from "./admin/grade-subs";
 import * as botPreview from "./admin/bot-preview";
 import * as botTexts from "./admin/bot-texts";
 import * as chatReason from "./admin/chat-reason";
@@ -535,6 +536,7 @@ const ru = {
   ...builder.ru,
   ...reviews.ru,
   ...botLook.ru,
+  ...gradeSubs.ru,
   ...botPreview.ru,
   ...botTexts.ru,
   ...chatReason.ru,
@@ -1799,6 +1801,7 @@ const kk: Dict = {
   ...builder.kk,
   ...reviews.kk,
   ...botLook.kk,
+  ...gradeSubs.kk,
   ...botPreview.kk,
   ...botTexts.kk,
   ...chatReason.kk,
@@ -1902,6 +1905,7 @@ const en: Dict = {
   ...builder.en,
   ...reviews.en,
   ...botLook.en,
+  ...gradeSubs.en,
   ...botPreview.en,
   ...botTexts.en,
   ...chatReason.en,
@@ -2005,6 +2009,7 @@ const uz: Dict = {
   ...builder.uz,
   ...reviews.uz,
   ...botLook.uz,
+  ...gradeSubs.uz,
   ...botPreview.uz,
   ...botTexts.uz,
   ...chatReason.uz,

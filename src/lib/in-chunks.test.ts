@@ -51,6 +51,12 @@ const PAGE = "список из одной страницы чтения (не �
 const FEW = "список из позиций одного заказа или одного покупателя — единицы";
 
 const ALLOWED: Record<string, string[]> = {
+  "src/core/grade-subs/store.server.ts": [
+    "товары подписок из настройки: не больше 3 на класс, классов до 12 (CLASSES_MAX) — до 36",
+  ],
+  "src/app/admin/grade-subs.server.ts": [
+    "товары подписок из настройки: не больше 3 на класс, классов до 12 (CLASSES_MAX) — до 36",
+  ],
   "src/core/builder/clients.server.ts": [
     `${FIXED} (таблицы денег: счета и оплаты)`,
     "магазины конструктора: scope приходит кусками от крона retention",

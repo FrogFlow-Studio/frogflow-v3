@@ -266,10 +266,14 @@ export const Route = createFileRoute("/api/cron/$job")({
             case "course-lives": {
               // Напоминания об эфирах потока за сутки и за час: сетка в 10 минут.
               const { runCourseLives } = await import("@/channels/telegram/jobs");
+              // Там же — сообщения подписок по классам (персональный модуль, settings.grade_subs).
+              const { runGradeSubs } = await import("@/channels/telegram/jobs");
               await eachWithin(ordered, budget, skipped, async (t) => {
-                if (!t.modules.courses) return;
+                const grade = t.settings.grade_subs === true;
+                if (!t.modules.courses && !grade) return;
                 try {
-                  results[t.id] = await runCourseLives(t);
+                  const lives = t.modules.courses ? await runCourseLives(t) : undefined;
+                  results[t.id] = grade ? { lives, gradeSubs: await runGradeSubs(t) } : lives;
                 } catch (e) {
                   results[t.id] = await tenantFailure(t.id, e);
                 }

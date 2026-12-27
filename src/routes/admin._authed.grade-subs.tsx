@@ -1,0 +1,765 @@
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import {
+  gradeSubsFn,
+  gradeWeekFn,
+  saveGradeSubsFn,
+  saveGradeWeekFn,
+} from "@/app/admin/grade-subs.functions";
+import { uploadFile } from "@/app/admin/upload-client";
+import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
+import { Badge, Card, Empty, ErrorBox, Field, PageTitle, Switch, useAction } from "@/app/ui";
+import { PERIODS, type GradeClass, type GradeConfig, type Quarter } from "@/core/grade-subs/model";
+
+/**
+ * «Классы и недели» — персональный модуль подписок по классам (AATeach):
+ * сетка «предмет × неделя» с файлами, настройка четвертей, классов и товаров,
+ * список подписчиков. Открыт только магазину с settings.grade_subs.
+ */
+export const Route = createFileRoute("/admin/_authed/grade-subs")({
+  beforeLoad: ({ context }) => {
+    if (!context.shop.gradeSubs) throw redirect({ to: "/admin" });
+  },
+  loader: () => gradeSubsFn(),
+  component: GradeSubsPage,
+});
+
+type Data = Awaited<ReturnType<typeof gradeSubsFn>>;
+type WeekRow = Data["weeks"][number];
+type Tab = "materials" | "setup" | "subscribers";
+
+function GradeSubsPage() {
+  const data = Route.useLoaderData();
+  const { shop } = Route.useRouteContext();
+  const t = adminT(shop.locale);
+  const [tab, setTab] = useState<Tab>(
+    data.cfg.classes.length && data.cfg.quarters.length ? "materials" : "setup",
+  );
+  const tabs: Array<[Tab, string]> = [
+    ["materials", t("gradeSubs.tabMaterials")],
+    ["setup", t("gradeSubs.tabSetup")],
+    ["subscribers", t("gradeSubs.tabSubscribers", { n: data.subscribers.length })],
+  ];
+  return (
+    <>
+      <PageTitle title={t("gradeSubs.title")} subtitle={t("gradeSubs.subtitle")} />
+      <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-line">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+              tab === id ? "border-accent font-semibold text-fg" : "border-transparent text-muted"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "materials" && <Materials data={data} t={t} locale={intlLocale(shop.locale)} />}
+      {tab === "setup" && <Setup data={data} t={t} />}
+      {tab === "subscribers" && <Subscribers data={data} t={t} locale={intlLocale(shop.locale)} />}
+    </>
+  );
+}
+
+/** «18–22 янв.»: пн–пт недели в поясе магазина. */
+function weekDates(w: WeekRow, locale: string): string {
+  const from = new Date(`${w.day}T12:00:00Z`);
+  const to = new Date(from.getTime() + 4 * 86_400_000);
+  const d = (x: Date, o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...o }).format(x);
+  return from.getUTCMonth() === to.getUTCMonth()
+    ? `${d(from, { day: "numeric" })}–${d(to, { day: "numeric", month: "short" })}`
+    : `${d(from, { day: "numeric", month: "short" })} – ${d(to, { day: "numeric", month: "short" })}`;
+}
+
+function Chips<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+}: {
+  items: Array<{ id: T; title: string }>;
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={label}>
+      <span className="mr-1 text-xs text-muted">{label}</span>
+      {items.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          role="radio"
+          aria-checked={value === x.id}
+          onClick={() => onChange(x.id)}
+          className={`rounded-full border px-3 py-1 text-sm ${
+            value === x.id ? "border-accent bg-accent/10 font-medium text-accent" : "border-line"
+          }`}
+        >
+          {x.title}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string }) {
+  const { cfg, weeks, now } = data;
+  const current = weeks.find((w) => w.startsAt <= now && now < w.endsAt);
+  const [classId, setClassId] = useState(cfg.classes[0]?.id ?? "");
+  const [quarterId, setQuarterId] = useState(
+    current?.quarterId ??
+      cfg.quarters.find((q) => weeks.some((w) => w.quarterId === q.id && w.endsAt > now))?.id ??
+      cfg.quarters[0]?.id ??
+      "",
+  );
+  const [cell, setCell] = useState<{ subjectId: string; week: WeekRow } | null>(null);
+  const [counts, setCounts] = useState(data.counts);
+  if (!cfg.classes.length || !cfg.quarters.length)
+    return <Empty>{t("gradeSubs.emptySetup")}</Empty>;
+  const cls = cfg.classes.find((c) => c.id === classId) ?? cfg.classes[0]!;
+  const qWeeks = weeks.filter((w) => w.quarterId === quarterId);
+  const countOf = (subjectId: string, w: WeekRow) => counts[`${cls.id}:${subjectId}:${w.key}`] ?? 0;
+  const weekEmpty = (w: WeekRow) => cls.subjects.every((s) => countOf(s.id, w) === 0);
+  // Предупреждение: неделя уже открыта или откроется в ближайшие 3 дня, а файлов нет.
+  const warn = qWeeks.find(
+    (w) => !w.holiday && w.endsAt > now && w.startsAt - now < 3 * 86_400_000 && weekEmpty(w),
+  );
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2">
+        <Chips
+          label={t("gradeSubs.class")}
+          items={cfg.classes}
+          value={cls.id}
+          onChange={(v) => (setClassId(v), setCell(null))}
+        />
+        <Chips
+          label={t("gradeSubs.quarter")}
+          items={cfg.quarters}
+          value={quarterId}
+          onChange={(v) => (setQuarterId(v), setCell(null))}
+        />
+      </div>
+      {warn && cls.subjects.length > 0 && (
+        <div className="rounded-lg border border-warn/40 bg-warn/15 px-4 py-3 text-sm">
+          {t("gradeSubs.weekEmptyWarn", { n: warn.no, dates: weekDates(warn, locale) })}
+        </div>
+      )}
+      {cls.subjects.length === 0 ? (
+        <Empty>{t("gradeSubs.noSubjects")}</Empty>
+      ) : (
+        <div className="card overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                <th className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-medium">
+                  {t("gradeSubs.subject")}
+                </th>
+                {qWeeks.map((w) => {
+                  const isNow = current?.key === w.key;
+                  return (
+                    <th
+                      key={w.key}
+                      scope="col"
+                      className={`min-w-20 px-2 py-2 text-center font-medium ${w.holiday ? "text-muted" : ""}`}
+                    >
+                      <div>{w.no}</div>
+                      <div className="text-[11px] font-normal text-muted">
+                        {w.holiday ? t("gradeSubs.holiday") : weekDates(w, locale)}
+                      </div>
+                      {isNow && <Badge tone="accent">{t("gradeSubs.now")}</Badge>}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {cls.subjects.map((s) => (
+                <tr key={s.id} className="border-t border-line">
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal"
+                  >
+                    {s.title}
+                  </th>
+                  {qWeeks.map((w) => {
+                    if (w.holiday)
+                      return (
+                        <td key={w.key} className="bg-line/30 text-center text-muted">
+                          ·
+                        </td>
+                      );
+                    const n = countOf(s.id, w);
+                    const picked = cell?.subjectId === s.id && cell.week.key === w.key;
+                    return (
+                      <td key={w.key} className="p-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setCell({ subjectId: s.id, week: w })}
+                          aria-label={
+                            n
+                              ? t("gradeSubs.cellCount", { subject: s.title, n: w.no, count: n })
+                              : t("gradeSubs.cellEmpty", { subject: s.title, n: w.no })
+                          }
+                          className={`h-9 w-full rounded-md border text-sm tabular-nums ${
+                            picked
+                              ? "border-accent ring-2 ring-accent/30"
+                              : n
+                                ? "border-ok/30 bg-ok/10 text-ok"
+                                : "border-dashed border-line text-muted"
+                          }`}
+                        >
+                          {n || "+"}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {cell && (
+        <WeekEditor
+          key={`${cls.id}:${cell.subjectId}:${cell.week.key}`}
+          t={t}
+          classId={cls.id}
+          subject={cls.subjects.find((s) => s.id === cell.subjectId)!}
+          week={cell.week}
+          dates={weekDates(cell.week, locale)}
+          onClose={() => setCell(null)}
+          onSaved={(n) =>
+            setCounts((c) => ({ ...c, [`${cls.id}:${cell.subjectId}:${cell.week.key}`]: n }))
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+type FileRow = { path: string; name: string; size: number | null };
+type LinkRow = { title: string; url: string };
+
+function WeekEditor({
+  t,
+  classId,
+  subject,
+  week,
+  dates,
+  onClose,
+  onSaved,
+}: {
+  t: AdminT;
+  classId: string;
+  subject: { id: string; title: string };
+  week: WeekRow;
+  dates: string;
+  onClose: () => void;
+  onSaved: (count: number) => void;
+}) {
+  const at = { classId, subjectId: subject.id, weekKey: week.key };
+  const [files, setFiles] = useState<FileRow[] | null>(null);
+  const [links, setLinks] = useState<LinkRow[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const load = useAction(async () => {
+    const m = await gradeWeekFn({ data: at });
+    setFiles(m.files);
+    setLinks(m.links);
+  });
+  useEffect(() => {
+    void load.run().catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const upload = useAction(async (list: FileList) => {
+    const added: FileRow[] = [];
+    for (const file of Array.from(list)) {
+      setProgress(t("gradeSubs.uploading", { name: file.name }));
+      const path = await uploadFile("file", file, t, (status) =>
+        t("gradeSubs.uploadFailed", { status }),
+      );
+      added.push({ path, name: file.name, size: file.size });
+    }
+    setProgress(null);
+    setFiles((f) => [...(f ?? []), ...added]);
+    setSaved(false);
+  });
+  const save = useAction(async () => {
+    const m = await saveGradeWeekFn({
+      data: {
+        ...at,
+        files: files ?? [],
+        links: links.filter((l) => l.title.trim() || l.url.trim()),
+      },
+    });
+    setFiles(m.files);
+    setLinks(m.links);
+    setSaved(true);
+    onSaved(m.files.length + m.links.length);
+  });
+  return (
+    <Card
+      title={t("gradeSubs.editTitle", { subject: subject.title, n: week.no, dates })}
+      actions={
+        <button type="button" className="btn-ghost text-xs" onClick={onClose}>
+          {t("gradeSubs.close")}
+        </button>
+      }
+    >
+      <ErrorBox error={load.error ?? upload.error ?? save.error} />
+      {files === null ? (
+        <div className="h-16 animate-pulse rounded-md bg-line/40" />
+      ) : (
+        <form
+          className="space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save.run().catch(() => {});
+          }}
+        >
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">{t("gradeSubs.files")}</h3>
+            <p className="text-xs text-muted">{t("gradeSubs.filesHint")}</p>
+            <ul className="space-y-1">
+              {files.map((f, i) => (
+                <li
+                  key={f.path}
+                  className="flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm"
+                >
+                  <span className="truncate">{f.name}</span>
+                  <button
+                    type="button"
+                    className="btn-ghost text-xs text-danger"
+                    aria-label={t("gradeSubs.removeOf", { name: f.name })}
+                    onClick={() => (setFiles(files.filter((_, j) => j !== i)), setSaved(false))}
+                  >
+                    {t("gradeSubs.remove")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <label className="btn-secondary inline-flex cursor-pointer">
+              {upload.busy ? progress : t("gradeSubs.upload")}
+              <input
+                type="file"
+                multiple
+                className="sr-only"
+                disabled={upload.busy}
+                onChange={(e) => {
+                  const list = e.target.files;
+                  if (list?.length) void upload.run(list).catch(() => setProgress(null));
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">{t("gradeSubs.links")}</h3>
+            <p className="text-xs text-muted">{t("gradeSubs.linksHint")}</p>
+            {links.map((l, i) => (
+              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                <input
+                  className="input"
+                  aria-label={t("gradeSubs.linkTitle")}
+                  placeholder={t("gradeSubs.linkTitle")}
+                  maxLength={80}
+                  value={l.title}
+                  onChange={(e) => (
+                    setLinks(links.map((x, j) => (j === i ? { ...x, title: e.target.value } : x))),
+                    setSaved(false)
+                  )}
+                />
+                <input
+                  className="input"
+                  type="url"
+                  aria-label={t("gradeSubs.linkUrl")}
+                  placeholder="https://"
+                  value={l.url}
+                  onChange={(e) => (
+                    setLinks(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x))),
+                    setSaved(false)
+                  )}
+                />
+                <button
+                  type="button"
+                  className="btn-ghost text-xs text-danger"
+                  onClick={() => (setLinks(links.filter((_, j) => j !== i)), setSaved(false))}
+                >
+                  {t("gradeSubs.remove")}
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn-ghost text-sm"
+              onClick={() => setLinks([...links, { title: "", url: "" }])}
+            >
+              {t("gradeSubs.addLink")}
+            </button>
+          </section>
+          <div className="flex items-center gap-3">
+            <button className="btn-primary" disabled={save.busy || upload.busy}>
+              {t("gradeSubs.save")}
+            </button>
+            {saved && <span className="text-sm text-ok">{t("gradeSubs.saved")}</span>}
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+/** Новый короткий id: префикс и первый свободный номер (идёт в callback_data бота). */
+function nextId(prefix: string, taken: readonly string[]): string {
+  for (let n = 1; ; n++) if (!taken.includes(`${prefix}${n}`)) return `${prefix}${n}`;
+}
+
+type QuarterDraft = Omit<Quarter, "holidays"> & { holidays: string };
+
+function Setup({ data, t }: { data: Data; t: AdminT }) {
+  const router = useRouter();
+  const [openTime, setOpenTime] = useState(data.cfg.openTime);
+  const [quarters, setQuarters] = useState<QuarterDraft[]>(
+    data.cfg.quarters.map((q) => ({ ...q, holidays: q.holidays.join(", ") })),
+  );
+  const [classes, setClasses] = useState<GradeClass[]>(data.cfg.classes);
+  const [saved, setSaved] = useState(false);
+  const touch = () => setSaved(false);
+  const setQ = (i: number, patch: Partial<QuarterDraft>) => (
+    setQuarters((x) => x.map((q, j) => (j === i ? { ...q, ...patch } : q))),
+    touch()
+  );
+  const setC = (i: number, patch: Partial<GradeClass>) => (
+    setClasses((x) => x.map((c, j) => (j === i ? { ...c, ...patch } : c))),
+    touch()
+  );
+  const save = useAction(async () => {
+    const config: GradeConfig = {
+      openTime,
+      quarters: quarters.map((q) => ({
+        ...q,
+        weeks: Number(q.weeks),
+        holidays: q.holidays
+          .split(/[,;\s]+/)
+          .map((x) => Number(x))
+          .filter((n) => Number.isInteger(n) && n > 0),
+      })),
+      classes,
+    };
+    await saveGradeSubsFn({ data: { config } });
+    setSaved(true);
+    await router.invalidate();
+  });
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save.run().catch(() => {});
+      }}
+    >
+      <Card>
+        <div className="p-4">
+          <Field
+            label={t("gradeSubs.openTime")}
+            hint={t("gradeSubs.openTimeHint", { tz: data.timezone })}
+          >
+            <input
+              className="input w-32"
+              type="time"
+              required
+              value={openTime}
+              onChange={(e) => (setOpenTime(e.target.value), touch())}
+            />
+          </Field>
+        </div>
+      </Card>
+      <Card title={t("gradeSubs.quarters")}>
+        <div className="space-y-4 p-4">
+          <p className="text-xs text-muted">{t("gradeSubs.quartersHint")}</p>
+          {quarters.map((q, i) => (
+            <div
+              key={q.id}
+              className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-[2fr_1.4fr_0.8fr_1.4fr_auto] sm:items-end"
+            >
+              <Field label={t("gradeSubs.quarterTitle")}>
+                <input
+                  className="input"
+                  required
+                  maxLength={60}
+                  value={q.title}
+                  onChange={(e) => setQ(i, { title: e.target.value })}
+                />
+              </Field>
+              <Field label={t("gradeSubs.quarterStart")}>
+                <input
+                  className="input"
+                  type="date"
+                  required
+                  value={q.start}
+                  onChange={(e) => setQ(i, { start: e.target.value })}
+                />
+              </Field>
+              <Field label={t("gradeSubs.quarterWeeks")}>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={16}
+                  required
+                  value={q.weeks}
+                  onChange={(e) => setQ(i, { weeks: Number(e.target.value) })}
+                />
+              </Field>
+              <Field
+                label={t("gradeSubs.quarterHolidays")}
+                hint={t("gradeSubs.quarterHolidaysHint")}
+              >
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  value={q.holidays}
+                  onChange={(e) => setQ(i, { holidays: e.target.value })}
+                />
+              </Field>
+              <button
+                type="button"
+                className="btn-ghost text-xs text-danger"
+                onClick={() => (setQuarters(quarters.filter((_, j) => j !== i)), touch())}
+              >
+                {t("gradeSubs.removeQuarter")}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={quarters.length >= 8}
+            onClick={() => (
+              setQuarters([
+                ...quarters,
+                {
+                  id: nextId(
+                    "q",
+                    quarters.map((q) => q.id),
+                  ),
+                  title: "",
+                  start: "",
+                  weeks: 9,
+                  holidays: "",
+                },
+              ]),
+              touch()
+            )}
+          >
+            {t("gradeSubs.addQuarter")}
+          </button>
+        </div>
+      </Card>
+      <Card title={t("gradeSubs.classes")}>
+        <div className="space-y-4 p-4">
+          <p className="text-xs text-muted">{t("gradeSubs.classesHint")}</p>
+          {data.products.length === 0 && (
+            <div className="rounded-lg border border-warn/40 bg-warn/15 px-4 py-3 text-sm">
+              {t("gradeSubs.noProducts")}
+            </div>
+          )}
+          {classes.map((c, i) => (
+            <div key={c.id} className="space-y-3 rounded-lg border border-line p-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-48 flex-1">
+                  <Field label={t("gradeSubs.classTitle")}>
+                    <input
+                      className="input"
+                      required
+                      maxLength={60}
+                      value={c.title}
+                      onChange={(e) => setC(i, { title: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <label className="flex items-center gap-2 pb-2 text-sm">
+                  <Switch
+                    checked={c.open}
+                    onChange={(v) => setC(i, { open: v })}
+                    label={t("gradeSubs.classOpen")}
+                  />
+                  <span>
+                    {t("gradeSubs.classOpen")}
+                    <span className="block text-xs text-muted">{t("gradeSubs.classOpenHint")}</span>
+                  </span>
+                </label>
+              </div>
+              <div>
+                <div className="label">{t("gradeSubs.subjects")}</div>
+                <div className="space-y-2">
+                  {c.subjects.map((s, k) => (
+                    <div key={s.id} className="flex gap-2">
+                      <input
+                        className="input"
+                        required
+                        maxLength={60}
+                        aria-label={t("gradeSubs.subjectTitle")}
+                        value={s.title}
+                        onChange={(e) =>
+                          setC(i, {
+                            subjects: c.subjects.map((x, j) =>
+                              j === k ? { ...x, title: e.target.value } : x,
+                            ),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn-ghost text-xs text-danger"
+                        aria-label={t("gradeSubs.removeOf", { name: s.title })}
+                        onClick={() => setC(i, { subjects: c.subjects.filter((_, j) => j !== k) })}
+                      >
+                        {t("gradeSubs.remove")}
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="btn-ghost text-sm"
+                    disabled={c.subjects.length >= 20}
+                    onClick={() =>
+                      setC(i, {
+                        subjects: [
+                          ...c.subjects,
+                          {
+                            id: nextId(
+                              "s",
+                              c.subjects.map((s) => s.id),
+                            ),
+                            title: "",
+                          },
+                        ],
+                      })
+                    }
+                  >
+                    {t("gradeSubs.addSubject")}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div className="label">{t("gradeSubs.products")}</div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {PERIODS.map((p) => (
+                    <Field key={p} label={t(`gradeSubs.period.${p}`)}>
+                      <select
+                        className="input"
+                        value={c.products[p] ?? ""}
+                        onChange={(e) =>
+                          setC(i, {
+                            products: { ...c.products, [p]: e.target.value || undefined },
+                          })
+                        }
+                      >
+                        <option value="">{t("gradeSubs.noProduct")}</option>
+                        {data.products.map((pr) => (
+                          <option key={pr.id} value={pr.id}>
+                            {pr.name} · {pr.price.toLocaleString("ru-RU")} {pr.currency}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-ghost text-xs text-danger"
+                onClick={() => (setClasses(classes.filter((_, j) => j !== i)), touch())}
+              >
+                {t("gradeSubs.removeClass")}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={classes.length >= 12}
+            onClick={() => (
+              setClasses([
+                ...classes,
+                {
+                  id: nextId(
+                    "c",
+                    classes.map((c) => c.id),
+                  ),
+                  title: "",
+                  subjects: [],
+                  products: {},
+                  open: true,
+                },
+              ]),
+              touch()
+            )}
+          >
+            {t("gradeSubs.addClass")}
+          </button>
+          <p className="text-xs text-muted">{t("gradeSubs.removeWarn")}</p>
+        </div>
+      </Card>
+      <ErrorBox error={save.error} />
+      <div className="flex items-center gap-3">
+        <button className="btn-primary" disabled={save.busy}>
+          {t("gradeSubs.save")}
+        </button>
+        {saved && <span className="text-sm text-ok">{t("gradeSubs.saved")}</span>}
+      </div>
+    </form>
+  );
+}
+
+function Subscribers({ data, t, locale }: { data: Data; t: AdminT; locale: string }) {
+  if (!data.subscribers.length) return <Empty>{t("gradeSubs.subscribersEmpty")}</Empty>;
+  const titleOf = new Map(data.cfg.classes.map((c) => [c.id, c.title]));
+  const day = (ms: number) =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone: data.timezone,
+      day: "numeric",
+      month: "long",
+    }).format(new Date(ms - 86_400_000));
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-muted">
+            <th className="px-3 py-2 font-medium">{t("gradeSubs.subscriber")}</th>
+            <th className="px-3 py-2 font-medium">{t("gradeSubs.class")}</th>
+            <th className="px-3 py-2 font-medium">{t("gradeSubs.until")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.subscribers.map((s) => {
+            const active = s.until != null && s.until > data.now;
+            return (
+              <tr key={`${s.telegramId}:${s.classId}`} className="border-t border-line">
+                <td className="px-3 py-2">
+                  {s.name}
+                  {s.username && <span className="ml-1 text-muted">@{s.username}</span>}
+                </td>
+                <td className="px-3 py-2">{titleOf.get(s.classId) ?? s.classId}</td>
+                <td className="px-3 py-2">
+                  {s.until != null && day(s.until)}{" "}
+                  <Badge tone={active ? "ok" : "neutral"}>
+                    {active ? t("gradeSubs.active") : t("gradeSubs.ended")}
+                  </Badge>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
