@@ -31,9 +31,18 @@ test("классы и недели: сетка, правка недели, на�
   await page.getByRole("textbox", { name: "Ссылка", exact: true }).fill("https://youtu.be/prop");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
+  // Файлы недели открываются боковой панелью поверх сетки; закрыли — видно число.
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByRole("button", { name: "Следующая неделя", exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await expect(panel).toBeHidden();
   await expect(page.getByRole("button", { name: filledCell, exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Настройка", exact: true }).click();
+  // Классы свёрнуты в строку со сводкой: цены в тенге видны без раскрытия.
+  const cls = page.locator("summary").filter({ hasText: "1 класс" });
+  await expect(cls).toContainText("месяц 7 000 ₸");
+  await cls.click();
   await expect(
     page.getByRole("combobox", { name: "Месяц (4 недели)", exact: true }).first(),
   ).toHaveValue(F.GS_PRODUCT_IDS[1]);

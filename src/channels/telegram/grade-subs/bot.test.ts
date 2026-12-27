@@ -202,9 +202,11 @@ describe("бот подписок по классам", () => {
     const s = shop();
     await handleTelegramUpdate(s.ctx, s.api, press("gs:s:c1:math"));
     const labels = buttons(s.sent().at(-1));
-    expect(labels[0]).toBe("Неделя 1 · 11–15 янв. · 🔒");
-    expect(labels[1]).toBe("Неделя 2 · 18–22 янв. · открыта");
-    expect(labels[5]).toMatch(/^Неделя 6 .* · каникулы$/);
+    expect(labels[0]).toBe("🔒 Неделя 1 · 11–15 янв.");
+    // Идущая неделя отмечена «сейчас».
+    expect(labels[1]).toBe("✅ Неделя 2 · 18–22 янв. · сейчас");
+    expect(labels[2]).toBe("🔒 Неделя 3 · 25–29 янв.");
+    expect(labels[5]).toMatch(/^🌴 Неделя 6 .* · каникулы$/);
   });
 
   it("открытая оплаченная неделя: файл документом и ссылка; чужой файл не уходит", async () => {
@@ -300,9 +302,10 @@ describe("бот подписок по классам", () => {
     const s = shop({ orderAt: "2027-01-23T07:00:00Z" });
     await handleTelegramUpdate(s.ctx, s.api, press("gs:s:c1:math"));
     const labels = buttons(s.sent().at(-1));
-    expect(labels[1]).toBe("Неделя 2 · 18–22 янв. · открыта");
-    expect(labels[2]).toBe("Неделя 3 · 25–29 янв. · открыта");
-    expect(labels[3]).toMatch(/· 🔒$/);
+    expect(labels[1]).toBe("✅ Неделя 2 · 18–22 янв.");
+    // В субботу «сейчас» уже следующая неделя: на неё и готовятся.
+    expect(labels[2]).toBe("✅ Неделя 3 · 25–29 янв. · сейчас");
+    expect(labels[3]).toMatch(/^🔒 /);
   });
 
   it("ручная выдача продавца открывает недели, перенос в другой класс закрывает прежний", async () => {
@@ -329,8 +332,8 @@ describe("бот подписок по классам", () => {
     expect(
       buttons(s.sent().at(-1))
         .slice(1, 5)
-        .map((l) => l.split(" · ").at(-1)),
-    ).toEqual(["открыта", "скоро", "скоро", "🔒"]);
+        .map((l) => l.split(" ")[0]),
+    ).toEqual(["✅", "⏳", "⏳", "🔒"]);
 
     const moved = shop({
       extra: [

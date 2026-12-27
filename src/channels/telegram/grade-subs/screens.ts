@@ -126,16 +126,18 @@ export function classScreen(v: View, cls: GradeClass): Screen {
     callback_data: `gs:s:${cls.id}:${s.id}`,
   }));
   const keyboard = [...pairs(subjects)];
-  if (buy.length) keyboard.push(buy);
+  // Кнопки покупки по одной в ряд: «Купить четверть» в три колонки на телефоне обрезается.
+  for (const b of buy) keyboard.push([b]);
   keyboard.push([{ text: c.toClasses, callback_data: "gs:h" }]);
   return { text: lines.join("\n"), keyboard };
 }
 
-const STATE_TEXT: Record<WeekState, keyof GradeCopy> = {
-  open: "stOpen",
-  soon: "stSoon",
-  locked: "stLocked",
-  holiday: "stHoliday",
+/** Значок состояния недели в начале кнопки: видно с одного взгляда, без чтения хвоста. */
+const STATE_ICON: Record<WeekState, string> = {
+  open: "✅",
+  soon: "⏳",
+  locked: "🔒",
+  holiday: "🌴",
 };
 
 /** Четверть, которую показать по умолчанию: та, что идёт (или ближайшая). */
@@ -162,11 +164,20 @@ export function subjectScreen(
   ];
   const acc = v.access.get(cls.id);
   if (active(v, acc)) lines.push(c.classUntil(untilText(v, acc)!));
+  const nowIdx = weekIndexAt(v.weeks, v.now);
+  const nowWeek = nowIdx >= 0 ? v.weeks[nowIdx] : undefined;
   const keyboard: Button[][] = weeks.map((w) => {
     const st = weekState(w, paid, v.now);
+    const label = c.weekLabel(w.no, weekDates(w.day, v.locale));
+    const tail =
+      st === "holiday"
+        ? ` · ${c.stHoliday}`
+        : nowWeek && nowWeek.quarterId === w.quarterId && nowWeek.no === w.no
+          ? ` · ${c.nowMark}`
+          : "";
     return [
       {
-        text: `${c.weekLabel(w.no, weekDates(w.day, v.locale))} · ${c[STATE_TEXT[st]] as string}`,
+        text: `${STATE_ICON[st]} ${label}${tail}`,
         callback_data: `gs:w:${cls.id}:${subject.id}:${quarter.id}:${w.no}`,
       },
     ];
