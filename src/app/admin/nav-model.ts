@@ -414,6 +414,16 @@ function buildNav(shop: NavShop): AdminNav {
     const pinned = ["/admin/consultant", "/admin/pricelist", "/admin/chat"];
     return { overview, groups, primary, pinned };
   }
+  if (shop.gradeSubs) {
+    // Подписки по классам: «Классы и недели» — главная работа, сразу под «Обзором».
+    const grade = learning.items.find((i) => i.to === "/admin/grade-subs")!;
+    return {
+      overview,
+      groups,
+      primary: [overview, grade, orders, products],
+      pinned: ["/admin/grade-subs", "/admin/orders", "/admin/chat"],
+    };
+  }
   return { overview, groups, primary: [overview, orders, products, fourth] };
 }
 

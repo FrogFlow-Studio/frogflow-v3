@@ -45,6 +45,7 @@ const TWICE: Record<string, Evidence> = {
   },
   // course-lives
   courseLives: { test: ["src/core/courses/live-remind.test.ts"] },
+  gradeSubs: { test: ["src/core/grade-subs/notify.server.test.ts"] },
   // vip
   vip: { test: ["src/core/vip/cron-twice.test.ts"] },
   // giveaways
