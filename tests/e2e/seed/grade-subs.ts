@@ -14,6 +14,9 @@ function lastMonday(now: string): string {
   return new Date(d.getTime() - back * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** Группа «Несколько ботов»: магазин подписок и основной магазин одного продавца. */
+const GROUP = "e2e9c500-0000-4000-8000-0000000000ff";
+
 export function seedGradeSubs(db: StubDb, now: string) {
   const own = <T extends object>(r: T) => ({ bot_id: F.GS_SHOP_ID, ...r });
   add(db, "bots", [
@@ -22,12 +25,13 @@ export function seedGradeSubs(db: StubDb, now: string) {
       bot_name: F.GS_SHOP_NAME,
       status: "active",
       vertical: "digital",
-      modules: { shop: true, dashboard: true },
+      modules: { shop: true, dashboard: true, multi_bot: true },
       settings: {
         served_by: "v2",
         default_locale: "ru",
         slug: "e2e-grade-subs",
         grade_subs: true,
+        multi_bot: { group: GROUP },
         telegram: { username: "e2e_gs_bot", webhook_ok: true },
         admin: { username: F.GS_SELLER_LOGIN, password_hash: hash(F.GS_SELLER_PASSWORD) },
       },
@@ -165,6 +169,71 @@ export function seedGradeSubs(db: StubDb, now: string) {
       name_snapshot: F.GS_PRODUCT_NAMES[1],
       quantity: 1,
       price_snapshot: 7000,
+    }),
+  ]);
+
+  // Основной магазин той же группы: тот же покупатель купил и здесь (общая аналитика).
+  const main = <T extends object>(r: T) => ({ bot_id: F.GS_MAIN_ID, ...r });
+  add(db, "bots", [
+    {
+      id: F.GS_MAIN_ID,
+      bot_name: F.GS_MAIN_NAME,
+      status: "active",
+      vertical: "digital",
+      modules: { shop: true, dashboard: true, multi_bot: true },
+      settings: {
+        served_by: "v2",
+        default_locale: "ru",
+        slug: "e2e-grade-main",
+        multi_bot: { group: GROUP },
+      },
+      paused_message: null,
+      owner_telegram_id: 500000951,
+      owner_name: "Анастасия Е2Е",
+      app_url: null,
+      archived_at: null,
+      bot_token: encrypt("700000952:E2E-gs-main-token", F.SECRETS_KEY),
+      subscription_plan: "business",
+      subscription_expires_at: null,
+      created_at: now,
+    },
+  ]);
+  add(db, "app_settings", [main({ key: "shop_name", value: F.GS_MAIN_NAME, updated_at: now })]);
+  add(db, "bot_users", [
+    main({
+      user_key: "tg_595959",
+      platform: "telegram",
+      telegram_id: 595959,
+      first_name: F.GS_BUYER_NAME,
+      last_name: null,
+      username: "aigerim_e2e",
+      language_code: "ru",
+      contact_phone: null,
+      email: null,
+      loyalty_points: 0,
+      opt_out: false,
+      state: {},
+      metadata: {},
+      created_at: now,
+      updated_at: now,
+    }),
+  ]);
+  add(db, "orders", [
+    main({
+      id: 95902,
+      order_no: 1,
+      display_no: null,
+      status: "delivered",
+      platform: "telegram",
+      telegram_id: 595959,
+      user_key: "tg_595959",
+      display_name: F.GS_BUYER_NAME,
+      username: null,
+      total: 5000,
+      currency: "KZT",
+      fulfillment_kind: "digital",
+      created_at: now,
+      updated_at: now,
     }),
   ]);
 }

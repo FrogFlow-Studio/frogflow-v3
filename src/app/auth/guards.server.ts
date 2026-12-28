@@ -104,6 +104,18 @@ export async function adminShops(): Promise<{ current: string; shops: Tenant[] }
   return { current: ctx.tenant.id, shops: groupShops(await tenantDirectory(), home) };
 }
 
+/**
+ * Контексты всех магазинов группы для общей аналитики: только владелец и только
+ * магазины, куда он и так может переключиться (canSwitchShop). Остальным — свой.
+ * Бухгалтеру закрыто (currentAdmin без accountant).
+ */
+export async function adminGroupContexts(): Promise<TenantContext[]> {
+  const { ctx, role, home } = await currentAdmin();
+  if (role !== "owner") return [ctx];
+  const { tenantDirectory } = await import("@/core/tenant/resolve.server");
+  return groupShops(await tenantDirectory(), home).map(tenantContext);
+}
+
 /** Перейти в другой магазин группы. Только владелец и только в свою группу. */
 export async function switchAdminShop(botId: string): Promise<void> {
   const { role, home } = await currentAdmin();

@@ -1,7 +1,7 @@
 import { FirstWeekCard } from "@/app/admin/first-week-card";
 import { useShopAssistantLanding } from "@/app/admin/assistant-window";
 import { TrialOrder } from "@/app/admin/trial-order";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   applyNicheTemplateFn,
@@ -44,6 +44,10 @@ import { sheetCsvUrl } from "@/core/catalog/sheet";
 import { PRINT3D_AUTO_KEY, PRINT3D_SHEET_KEY } from "@/core/print3d/sheet";
 
 export const Route = createFileRoute("/admin/_authed/")({
+  // Магазин подписок по классам: его обзор — «Классы и недели» (короткое меню, Яков 28.12).
+  beforeLoad: ({ context }) => {
+    if (context.shop.gradeSubs) throw redirect({ to: "/admin/grade-subs" });
+  },
   loader: async ({ context }) => {
     if (context.shop.vertical === "print3d") {
       const settings = roleAllows(context.shop.role, "admin")

@@ -14,3 +14,6 @@ export const GS_PRODUCT_NAMES = [
   "1 класс · четверть",
 ] as const;
 export const GS_BUYER_NAME = "Айгерим Е2Е";
+/** Основной магазин той же группы («Несколько ботов»): для общей аналитики. */
+export const GS_MAIN_ID = "e2e9c500-0000-4000-8000-000000000002";
+export const GS_MAIN_NAME = "Основной магазин Е2Е";
