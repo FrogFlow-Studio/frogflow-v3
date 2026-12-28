@@ -3164,6 +3164,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) })"
  },
  {
+  "name": "groupAnalyticsFn",
+  "file": "admin/sales-analytics.functions",
+  "method": "GET",
+  "doc": "Общая аналитика магазинов группы («Несколько ботов»): только владельцу, null — магазин один. Каждый магазин читается под своим ключом, складывает сервер.",
+  "hint": "Страница: /admin/analytics «Аналитика». Зовёт app/admin/group-analytics.server (groupAnalytics)",
+  "input": "z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) })"
+ },
+ {
   "name": "customerSegmentsFn",
   "file": "admin/segments.functions",
   "method": "GET",

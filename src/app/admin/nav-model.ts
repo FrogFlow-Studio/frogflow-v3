@@ -415,12 +415,28 @@ function buildNav(shop: NavShop): AdminNav {
     return { overview, groups, primary, pinned };
   }
   if (shop.gradeSubs) {
-    // Подписки по классам: «Классы и недели» — главная работа, сразу под «Обзором».
+    // Магазин подписок по классам (Яков 28.12): короткое меню. Остаётся то, чем
+    // работают с подписками: классы, заказы и подписчики, три товара-срока, рассылки
+    // и купоны, аналитика, помощь, настройки. Каталог, Instagram, VIP и прочее — у
+    // основного магазина. «Обзор» — это и есть «Классы и недели» (туда же ведёт /admin).
     const grade = learning.items.find((i) => i.to === "/admin/grade-subs")!;
+    const keep = (g: NavGroup, paths: readonly string[]): NavGroup => ({
+      ...g,
+      items: g.items.filter((i) => paths.includes(i.to) && !i.hash),
+    });
+    const short = [
+      { ...learning, items: [grade] },
+      keep(sales, ["/admin/orders", "/admin/notifications", "/admin/customers", "/admin/chat"]),
+      keep(catalog, ["/admin/products"]),
+      keep(marketing, ["/admin/broadcasts", "/admin/discounts"]),
+      analytics,
+      help,
+      settings,
+    ].filter((g) => g.items.length > 0);
     return {
-      overview,
-      groups,
-      primary: [overview, grade, orders, products],
+      overview: grade,
+      groups: short,
+      primary: compact<NavItem>([grade, orders, analytics.items[0], products]),
       pinned: ["/admin/grade-subs", "/admin/orders", "/admin/chat"],
     };
   }

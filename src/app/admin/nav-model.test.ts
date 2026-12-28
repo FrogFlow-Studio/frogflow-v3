@@ -26,6 +26,44 @@ const labels = (s: NavShop) =>
   );
 
 describe("меню админки", () => {
+  it("магазин подписок по классам: короткое меню, обзор — «Классы и недели»", () => {
+    const subs = shop({
+      vertical: "digital",
+      gradeSubs: true,
+      modules: {
+        shop: true,
+        coupons: true,
+        dashboard: true,
+        broadcasts: true,
+        instagram: true,
+        vip: true,
+        web_storefront: true,
+        courses: true,
+      },
+    });
+    const nav = buildAdminNav(subs);
+    const all = labels(subs);
+    expect(nav.overview.to).toBe("/admin/grade-subs");
+    expect(all[0]).toBe("/admin/grade-subs");
+    for (const p of ["/admin/orders", "/admin/products", "/admin/broadcasts", "/admin/analytics"])
+      expect(all).toContain(p);
+    for (const p of [
+      "/admin/categories",
+      "/admin/collections",
+      "/admin/instagram",
+      "/admin/vip",
+      "/admin/students",
+      "/admin/share",
+    ])
+      expect(all).not.toContain(p);
+    expect(nav.primary.map((i) => i.to)).toEqual([
+      "/admin/grade-subs",
+      "/admin/orders",
+      "/admin/analytics",
+      "/admin/products",
+    ]);
+  });
+
   it("«Свой бот» — только магазину с открытым разделом и не ниже менеджера", () => {
     expect(labels(shop())).not.toContain("/admin/builder");
     expect(labels(shop({ builder: true }))).toContain("/admin/builder");

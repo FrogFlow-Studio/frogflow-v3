@@ -83,3 +83,19 @@ export const analyticsFn = createServerFn({ method: "GET" })
       accountant,
     );
   });
+
+/**
+ * Общая аналитика магазинов группы («Несколько ботов»): только владельцу, null —
+ * магазин один. Каждый магазин читается под своим ключом, складывает сервер.
+ */
+export const groupAnalyticsFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) =>
+    z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { requireAdmin, adminGroupContexts } = await import("@/app/auth/guards.server");
+    await requireAdmin();
+    const ctxs = await adminGroupContexts();
+    const { groupAnalytics } = await import("./group-analytics.server");
+    return groupAnalytics(ctxs, data.days);
+  });

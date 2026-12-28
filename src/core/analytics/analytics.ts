@@ -82,6 +82,18 @@ const add = (m: Map<string, Money>, k: string, revenue: number) => {
  * суммы видны разбивкой по валютам; валюта без курса в плитки не входит.
  */
 export async function analytics(ctx: TenantContext, days: number): Promise<Analytics> {
+  return (await analyticsWithBuyers(ctx, days)).a;
+}
+
+/**
+ * То же, что analytics, плюс Telegram-номера покупателей текущего периода: для
+ * общей аналитики магазинов одной группы (кто купил в обоих). Номера наружу,
+ * в браузер, не уходят — их сводит сервер.
+ */
+export async function analyticsWithBuyers(
+  ctx: TenantContext,
+  days: number,
+): Promise<{ a: Analytics; buyerIds: number[] }> {
   const now = new Date();
   const tz = ctx.timezone;
   const keys = dayKeys(days, tz, now);
@@ -216,7 +228,7 @@ export async function analytics(ctx: TenantContext, days: number): Promise<Analy
   const scale = main.scale;
   const byPlatform = main.byPlatform;
 
-  return {
+  const a: Analytics = {
     days,
     currency,
     byCurrency: orderedCurrencies(summary, currency).map((c) => ({
@@ -243,4 +255,5 @@ export async function analytics(ctx: TenantContext, days: number): Promise<Analy
       .map(([status, orders]) => ({ status, orders }))
       .sort((a, b) => b.orders - a.orders),
   };
+  return { a, buyerIds: [...buyers.cur] };
 }
