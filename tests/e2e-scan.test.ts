@@ -28,6 +28,14 @@ describe("getByRole с name", () => {
     ].join("\n");
     expect(looseRoleNames(src)).toBe(1);
   });
+
+  it("имя шаблонной строкой с ${...}: exact после подстановки виден", () => {
+    const src = [
+      'page.getByRole("button", { name: `Пусто: ${subject}, неделя 2`, exact: true })',
+      'page.getByRole("button", { name: `${subject}, неделя 2` })',
+    ].join("\n");
+    expect(looseRoleNames(src)).toBe(1);
+  });
 });
 
 describe("общий seed.ts", () => {
