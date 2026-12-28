@@ -147,7 +147,7 @@ async function callTutor(
   const none = { kind: "unavailable" as const, a: "", answer: "" };
   const apiKey = platformAiKey();
   if (!model && (!apiKey || previewReadonly())) return none;
-  const { aiReserve, aiSettle } = await import("@/core/ai/balance");
+  const { aiReserve, aiSettle, aiRelease } = await import("@/core/ai/balance");
   const hold = await aiReserve(ctx, "tutor", TUTOR_RESERVE_USD);
   if (typeof hold === "string") return none;
   try {
@@ -156,9 +156,21 @@ async function callTutor(
     const text = r.text.slice(0, TUTOR_ANSWER_MAX);
     return text ? { kind: "answer", a: text, answer: text } : none;
   } catch (e) {
-    // Вызов мог дойти и списаться: бронь остаётся расходом, без повтора.
     console.error(`[tutor:${ctx.tenant.id}] модель: ${String(e)}`);
-    await aiSettle(ctx, hold, TUTOR_RESERVE_USD);
+    // 4xx (кроме 408/429) точно отвергнуты до генерации — возвращаем бронь клиенту;
+    // при таймауте/5xx/обрыве вызов мог дойти, поэтому оставляем бронь расходом.
+    const status = (e as { status?: unknown } | null)?.status;
+    if (
+      typeof status === "number" &&
+      status >= 400 &&
+      status < 500 &&
+      status !== 408 &&
+      status !== 429
+    ) {
+      await aiRelease(ctx, hold);
+    } else {
+      await aiSettle(ctx, hold, TUTOR_RESERVE_USD);
+    }
     return none;
   }
 }

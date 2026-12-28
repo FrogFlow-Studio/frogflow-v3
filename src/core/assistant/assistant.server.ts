@@ -172,10 +172,14 @@ async function callAssist(
     });
   } catch (e) {
     await aiRelease(ctx, hold);
-    // Модель не ответила — дневная бронь в долларах тоже не нужна.
+    // Модель не ответила — дневная бронь в долларах и слот черновиков не расходуются.
     await updateSettingAtomic(ctx, CONSULTANT_KEYS.daily, (raw) =>
       settleRaw(raw, date, RESERVE_USD, 0),
     ).catch(() => {});
+    await updateSettingAtomic(ctx, DAILY_KEY, (raw) => {
+      const mine = parseAssistDaily(raw, date);
+      return mine.count > 0 ? JSON.stringify({ date, count: mine.count - 1 }) : null;
+    }).catch(() => {});
     const { reportError } = await import("@/lib/errors");
     await reportError(e, { where: "assistant", botId: ctx.tenant.id });
     throw new UserError("err.assist.failed", "ИИ-помощник не ответил. Попробуйте ещё раз.");

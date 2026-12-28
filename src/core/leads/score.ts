@@ -4,7 +4,7 @@
  */
 import type { LeadStage } from "./leads";
 
-export const LEAD_SCORE_MODEL = "claude-haiku-4-5";
+export const LEAD_SCORE_MODEL = "claude-haiku-5-5";
 
 export type LeadThresholds = { qualifyMinScore: number; rejectMaxScore: number };
 

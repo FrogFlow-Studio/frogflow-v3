@@ -3,7 +3,7 @@
  * и стоимость. Без сети и базы.
  */
 
-export const SMART_SEARCH_MODEL = "claude-haiku-4-5";
+export const SMART_SEARCH_MODEL = "claude-haiku-5-5";
 export const DAILY_LIMIT = 200;
 /**
  * Дневной предел расходов на бота в долларах. Счётчик запросов один не
@@ -27,16 +27,25 @@ export const COOLDOWN_SECONDS = 45;
 export const MAX_CANDIDATES = 600;
 export const MAX_QUERY_LEN = 200;
 
-/** Цены Haiku 4.5 за миллион токенов (обычный ввод/вывод, без кеша). */
-export const INPUT_USD_PER_MTOK = 1;
-export const OUTPUT_USD_PER_MTOK = 5;
+/** Цены Haiku 5.5 за миллион токенов (ввод/вывод/кеш). */
+export const INPUT_USD_PER_MTOK = 0.1;
+export const OUTPUT_USD_PER_MTOK = 0.5;
+export const CACHE_WRITE_USD_PER_MTOK = 0.125;
+export const CACHE_READ_USD_PER_MTOK = 0.01;
 
-export type TokenUsage = { inputTokens: number; outputTokens: number };
+export type TokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  cacheWriteTokens?: number;
+  cacheReadTokens?: number;
+};
 
 export function estimateUsd(u: TokenUsage): number {
   return (
     (Math.max(0, u.inputTokens) * INPUT_USD_PER_MTOK +
-      Math.max(0, u.outputTokens) * OUTPUT_USD_PER_MTOK) /
+      Math.max(0, u.outputTokens) * OUTPUT_USD_PER_MTOK +
+      Math.max(0, u.cacheWriteTokens ?? 0) * CACHE_WRITE_USD_PER_MTOK +
+      Math.max(0, u.cacheReadTokens ?? 0) * CACHE_READ_USD_PER_MTOK) /
     1_000_000
   );
 }
@@ -142,13 +151,22 @@ export function domainHint(vertical: string): string {
 
 export type Candidate = { id: string; name: string; description: string; keywords: string };
 
-export function buildPrompt(vertical: string, query: string, candidates: Candidate[]): string {
+/** Статичный системный блок с каталогом — кешируется между поисковыми запросами магазина. */
+export function buildCatalogSystem(vertical: string, candidates: Candidate[]): string {
   return (
-    `${domainHint(vertical)} Запрос: "${query}"\n\n` +
+    `${domainHint(vertical)}\n\n` +
     `Список товаров (JSON):\n${JSON.stringify(candidates)}\n\n` +
-    `Выбери id товаров, которые реально подходят под запрос по смыслу — не только по точному ` +
+    `Выбери id товаров, которые реально подходят под запрос покупателя по смыслу — не только по точному ` +
     `совпадению слов. Если ничего не подходит, верни пустой список. Отвечай СТРОГО одним JSON-` +
     `объектом без пояснений, в формате {"ids": ["id1", "id2"]}, id упорядочены по убыванию ` +
     `релевантности.`
   );
+}
+
+export function buildUserQuery(query: string): string {
+  return `Запрос покупателя: "${query}"`;
+}
+
+export function buildPrompt(vertical: string, query: string, candidates: Candidate[]): string {
+  return `${buildCatalogSystem(vertical, candidates)}\n\n${buildUserQuery(query)}`;
 }

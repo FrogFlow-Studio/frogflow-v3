@@ -136,26 +136,26 @@ export type TokenPrice = { in: number; out: number; cacheWrite?: number; cacheRe
 /** Haiku 4.5 — модель консультанта, помощника и умного поиска. */
 export const HAIKU_PRICE: TokenPrice = { in: 1, out: 5, cacheWrite: 2, cacheRead: 0.1 };
 
-/** Sonnet 5.5: `thinking: disabled` и принудительный инструмент — ошибка 400. */
-const SONNET_55 = /^claude-sonnet-5-5/;
-/** Opus 5.5: размышления всегда включены, по умолчанию effort medium; принудительный инструмент — 400. */
-const OPUS_55 = /^claude-opus-5-5/;
+/** Sonnet 5.5 / 5.6: `thinking: disabled` и принудительный инструмент — ошибка 400. */
+const SONNET_55_PLUS = /^claude-sonnet-5-[56]/;
+/** Opus 5.5 / 5.6: размышления всегда включены, по умолчанию effort medium; принудительный инструмент — 400. */
+const OPUS_55_PLUS = /^claude-opus-5-[56]/;
 
 /**
  * Sonnet 5 и Haiku 5.5 по умолчанию рассуждают — для чата это задержка, а не
  * качество. У Haiku 5.5 выключение допустимо при effort до high (по
- * умолчанию medium). Sonnet 5.5 не принимает `disabled`: самый низкий режим —
+ * умолчанию medium). Sonnet 5.5+ не принимает `disabled`: самый низкий режим —
  * `between_tools` (без размышлений) при effort не выше high.
  */
 export function modelParams(model: string): Record<string, unknown> {
-  if (SONNET_55.test(model))
+  if (SONNET_55_PLUS.test(model))
     return { thinking: { type: "between_tools" }, output_config: { effort: "high" } };
-  if (OPUS_55.test(model)) return { output_config: { effort: "medium" } };
+  if (OPUS_55_PLUS.test(model)) return { output_config: { effort: "medium" } };
   if (/^claude-(sonnet-5|haiku-5)/.test(model)) return { thinking: { type: "disabled" } };
   return {};
 }
 
 /** Принимает ли модель `tool_choice` `tool`/`any`; нет — только `auto` и подсказка. */
 export function forcedToolChoice(model: string): boolean {
-  return !SONNET_55.test(model) && !OPUS_55.test(model);
+  return !SONNET_55_PLUS.test(model) && !OPUS_55_PLUS.test(model);
 }
