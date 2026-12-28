@@ -4,7 +4,7 @@ import { z } from "zod";
 import { OG_IMAGE_META, OG_LOCALE, CONTACTS } from "@/app/landing/config";
 import { LEGAL, LEGAL_UI, LEGAL_UPDATED } from "@/app/landing/legal";
 import { LEGAL_META, isLegalDoc, legalUrl } from "@/app/landing/legal-links";
-import { LANDING_FONT_LINKS } from "@/app/landing/sections";
+import { landingFontLinks } from "@/app/landing/sections";
 import { ContentHero, ContentPage, TocText, dotDate } from "@/app/landing/content-page";
 import { withLang } from "@/app/landing/legal-links";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
@@ -18,16 +18,17 @@ import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 export const Route = createFileRoute("/legal/$doc")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: async ({ params, deps }) => {
+  staleTime: 5 * 60_000,
+  loader: async ({ params }) => {
     if (!isLegalDoc(params.doc)) throw notFound();
     const res = await signupEnabledFn().catch(() => null);
-    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { signup: res?.enabled === true, locale, doc: params.doc };
+    return { signup: res?.enabled === true, doc: params.doc };
   },
-  head: ({ loaderData }) => {
+  head: ({ match, loaderData }) => {
     if (!loaderData) return {};
-    const { locale, doc } = loaderData;
+    const raw = match.search.lang;
+    const locale: Locale = isLocale(raw) ? raw : "ru";
+    const { doc } = loaderData;
     const d = LEGAL_META[doc][locale];
     const url = legalUrl(doc, locale);
     return {
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/legal/$doc")({
           href: legalUrl(doc, l),
         })),
         { rel: "alternate", hrefLang: "x-default", href: legalUrl(doc, "ru") },
-        ...LANDING_FONT_LINKS,
+        ...landingFontLinks(locale),
       ],
     };
   },
@@ -58,7 +59,9 @@ export const Route = createFileRoute("/legal/$doc")({
 });
 
 function LegalView() {
-  const { signup, locale, doc } = Route.useLoaderData();
+  const { signup, doc } = Route.useLoaderData();
+  const { lang } = Route.useSearch();
+  const locale: Locale = isLocale(lang) ? lang : "ru";
   const d = LEGAL[doc][locale];
   const ui = LEGAL_UI[locale];
   return (

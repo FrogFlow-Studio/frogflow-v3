@@ -402,6 +402,7 @@ function ProductPage() {
                     height={frame.shape === "portrait" ? 800 : 640}
                     className={frame.img}
                     loading={i === 0 ? "eager" : "lazy"}
+                    fetchPriority={i === 0 ? "high" : undefined}
                     decoding="async"
                   />
                 </button>
@@ -423,6 +424,8 @@ function ProductPage() {
                 alt={p.name}
                 width={640}
                 height={frame.shape === "portrait" ? 800 : 640}
+                fetchPriority="high"
+                decoding="async"
                 className={`${frame.img} rounded-lg`}
               />
             </button>

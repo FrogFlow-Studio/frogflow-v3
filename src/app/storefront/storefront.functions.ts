@@ -39,25 +39,31 @@ export const storeInfoFn = createServerFn({ method: "GET" })
     const { webCheckoutSettings } = await import("@/core/storefront/web-order");
     const { shownOnMarketplace, marketplaceCity } = await import("@/core/marketplace/consent");
     const { parseTrust, TRUST_KEY } = await import("@/core/marketplace/trust");
+    const onMarket = shownOnMarketplace(ctx.tenant);
+    const needGift = giftSaleOpen(ctx) && storefrontOpen(ctx.tenant, "web_checkout");
+    const needQuiz = storefrontOpen(ctx.tenant, "quiz");
+    const [info, webCheckout, quiz, trustRaw] = await Promise.all([
+      storeInfo(ctx),
+      needGift ? webCheckoutSettings(ctx) : Promise.resolve({ enabled: false }),
+      needQuiz
+        ? import("@/core/quiz/quiz").then((m) => m.loadQuiz(ctx))
+        : Promise.resolve({ questions: [] }),
+      onMarket
+        ? import("@/core/settings/settings").then((m) => m.getSetting(ctx, TRUST_KEY))
+        : Promise.resolve(null),
+    ]);
     return {
-      ...(await storeInfo(ctx)),
+      ...info,
       /** Ссылка «Сертификат» в шапке: продажа сертификатов и оформление на сайте открыты. */
-      giftSale:
-        giftSaleOpen(ctx) &&
-        storefrontOpen(ctx.tenant, "web_checkout") &&
-        (await webCheckoutSettings(ctx)).enabled,
+      giftSale: needGift && webCheckout.enabled,
       /** Ссылка «Подобрать товар» на главной: модуль quiz включён и вопросы настроены. */
-      quiz:
-        storefrontOpen(ctx.tenant, "quiz") &&
-        (await (await import("@/core/quiz/quiz")).loadQuiz(ctx)).questions.length > 0,
+      quiz: needQuiz && quiz.questions.length > 0,
       paused: ctx.tenant.status !== "active",
       /** Магазин виден на площадке: у него есть плашка «Вы смотрите только магазин…» (П2). */
-      onMarket: shownOnMarketplace(ctx.tenant),
+      onMarket,
       marketCity: marketplaceCity(ctx.tenant),
       /** Цифры доверия по настоящим заказам (П3): считает крон площадки; нет записи — плашка без них. */
-      trust: shownOnMarketplace(ctx.tenant)
-        ? parseTrust(await (await import("@/core/settings/settings")).getSetting(ctx, TRUST_KEY))
-        : null,
+      trust: onMarket ? parseTrust(trustRaw) : null,
       /** Язык витрины — язык магазина; покупатель может сменить его через `?lang=`. */
       locale: (ctx.tenant.settings.default_locale ?? "ru") as Locale,
     };

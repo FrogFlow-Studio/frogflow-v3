@@ -130,6 +130,7 @@ const ru = {
   "seg.courses": "Доступ в закрытый канал и уроки по расписанию после оплаты.",
   "seg.instagram": "Комментарий под постом открывает Direct: каталог, заказ и оплата там же.",
   "seg.kaspi": "Реквизиты Kaspi, проверка чека и подтверждение одной кнопкой.",
+  "seg.builder": "Запись, билеты, заявки и опросы: соберите своего бота по шагам без программиста.",
   "chat.avatar": "А",
 };
 
@@ -263,6 +264,8 @@ const kk: Dict = {
   "seg.courses": "Төлемнен кейін жабық арнаға кіру және кесте бойынша сабақтар.",
   "seg.instagram": "Пост астындағы пікір Direct-ті ашады: каталог, тапсырыс және төлем сол жерде.",
   "seg.kaspi": "Kaspi деректемелері, чекті тексеру және бір батырмамен растау.",
+  "seg.builder":
+    "Жазылу, билеттер, өтінімдер мен сауалнамалар: өз ботыңызды бағдарламашысыз қадамдап жинаңыз.",
   "chat.avatar": "Ә",
 };
 
@@ -392,6 +395,8 @@ const en: Dict = {
   "seg.courses": "Private channel access and scheduled lessons after payment.",
   "seg.instagram": "A comment under a post opens Direct: catalog, order and payment right there.",
   "seg.kaspi": "Kaspi details, receipt checks and one-button confirmation.",
+  "seg.builder":
+    "Bookings, tickets, requests and surveys: build your own bot step by step with no code.",
   "chat.avatar": "A",
 };
 
@@ -520,6 +525,8 @@ const uz: Dict = {
   "seg.courses": "To‘lovdan keyin yopiq kanalga kirish va jadval bo‘yicha darslar.",
   "seg.instagram": "Post ostidagi izoh Direct’ni ochadi: katalog, buyurtma va to‘lov o‘sha yerda.",
   "seg.kaspi": "Kaspi rekvizitlari, chekni tekshirish va bitta tugma bilan tasdiqlash.",
+  "seg.builder":
+    "Yozilish, chiptalar, arizalar va so‘rovnomalar: dasturchisiz o‘z botingizni bosqichma-bosqich yig‘ing.",
   "chat.avatar": "A",
 };
 

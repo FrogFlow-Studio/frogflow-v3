@@ -16,7 +16,7 @@ import {
 } from "@/app/landing/articles";
 import { OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
 import type { NichePage } from "@/app/landing/niches";
-import { LANDING_FONT_LINKS, langSearch, signupSearch } from "@/app/landing/sections";
+import { landingFontLinks, langSearch, signupSearch } from "@/app/landing/sections";
 import {
   CONTENT_UI,
   ContentHero,
@@ -42,17 +42,18 @@ const SIGNUP_NICHE: Partial<Record<ArticleSlug, NichePage>> = { "online-school-b
 export const Route = createFileRoute("/blog/$slug")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: async ({ params, deps }) => {
+  staleTime: 5 * 60_000,
+  loader: async ({ params }) => {
     if (!isArticleSlug(params.slug)) throw notFound();
     // Как на главной: сбой запроса не роняет страницу.
     const res = await signupEnabledFn().catch(() => null);
-    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { signup: res?.enabled === true, locale, slug: params.slug };
+    return { signup: res?.enabled === true, slug: params.slug };
   },
-  head: ({ loaderData }) => {
+  head: ({ match, loaderData }) => {
     if (!loaderData) return {};
-    const { locale, slug } = loaderData;
+    const raw = match.search.lang;
+    const locale: Locale = isLocale(raw) ? raw : "ru";
+    const { slug } = loaderData;
     const a = ARTICLES[slug][locale];
     const url = articleUrl(slug, locale);
     return {
@@ -87,7 +88,7 @@ export const Route = createFileRoute("/blog/$slug")({
           href: articleUrl(slug, l),
         })),
         { rel: "alternate", hrefLang: "x-default", href: articleUrl(slug, "ru") },
-        ...LANDING_FONT_LINKS,
+        ...landingFontLinks(locale),
       ],
     };
   },
@@ -95,7 +96,9 @@ export const Route = createFileRoute("/blog/$slug")({
 });
 
 function ArticleView() {
-  const { signup, locale, slug } = Route.useLoaderData();
+  const { signup, slug } = Route.useLoaderData();
+  const { lang } = Route.useSearch();
+  const locale: Locale = isLocale(lang) ? lang : "ru";
   const t = landingT(locale);
   const a = ARTICLES[slug][locale];
   const ui = CONTENT_UI[locale];

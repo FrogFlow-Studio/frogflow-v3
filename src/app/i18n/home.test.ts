@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { HOME_KEYS, homeT } from "./home";
+import { HOME_KEYS, homeT, type HomeKey } from "./home";
 import { BRAND } from "@/app/landing/brand";
 import { CLIENTS } from "@/app/landing/config";
+import { openNichePages } from "@/app/landing/niches";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 
 describe("словарь главной", () => {
@@ -13,6 +14,18 @@ describe("словарь главной", () => {
         expect(s, `${l}: ${k}`).toBeTruthy();
         expect(s, `${l}: ${k}`).not.toBe(k);
         expect(s, `${l}: ${k}`).not.toContain("{brand}");
+      }
+    }
+  });
+
+  it("для каждой открытой ниши на главной есть описание seg.<niche> на всех языках", () => {
+    for (const l of SUPPORTED_LOCALES) {
+      const t = homeT(l, BRAND.name);
+      for (const p of openNichePages()) {
+        const key = `seg.${p}` as HomeKey;
+        const s = t(key);
+        expect(s, `${l}: ${key}`).toBeTruthy();
+        expect(s, `${l}: ${key}`).not.toBe(key);
       }
     }
   });

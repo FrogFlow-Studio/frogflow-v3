@@ -7,7 +7,8 @@
  */
 import { landingT, type LandingKey } from "@/app/i18n/landing";
 import { ARTICLES, ARTICLE_SLUGS, articleUrl } from "./articles";
-import { PLAN_PRICES, SETUP_FEES, SITE_URL, type PlanKey } from "./config";
+import { CASE_META, CASE_SLUGS, caseUrl } from "./cases-links";
+import { PLAN_PRICES, SETUP_FEES, SITE_URL, TRIAL_DAYS, type PlanKey } from "./config";
 import { LEGAL_DOCS, LEGAL_META, legalUrl } from "./legal-links";
 import { nichePageUrl, openNichePages } from "./niches";
 
@@ -18,11 +19,12 @@ const tenge = (n: number) => `${n.toLocaleString("en-US").replace(/,/g, " ")} KZ
 
 export function llmsTxt(): string {
   const t = landingT("en");
-  const niche = (p: string, k: string) => t(`niche.${p}.${k}` as LandingKey);
+  const niche = (p: string, k: string, vars?: Record<string, string | number>) =>
+    t(`niche.${p}.${k}` as LandingKey, vars);
   const lines: string[] = [
     "# FrogFlow",
     "",
-    `> ${t("meta.description")}`,
+    `> ${t("meta.description", { days: TRIAL_DAYS })}`,
     "",
     "FrogFlow (A FrogFlow Studio product) is a SaaS platform for small sellers in Kazakhstan and Central Asia: a Telegram bot for the shop, a web storefront, automatic replies in Instagram Direct and WhatsApp, order and payment intake (Kaspi, cards, transfers with receipt check), automatic delivery of digital goods and courses, and a seller panel. Interface and bots work in Russian, Kazakh, English and Uzbek.",
     "",
@@ -32,7 +34,8 @@ export function llmsTxt(): string {
     "## Use cases",
     "",
     ...openNichePages().map(
-      (p) => `- [${niche(p, "h1")}](${nichePageUrl(p, "en")}): ${niche(p, "description")}`,
+      (p) =>
+        `- [${niche(p, "h1")}](${nichePageUrl(p, "en")}): ${niche(p, "description", { days: TRIAL_DAYS })}`,
     ),
     "",
     "## Pricing (per month)",
@@ -42,6 +45,12 @@ export function llmsTxt(): string {
         `- ${PLAN_NAME[k]}: ${tenge(PLAN_PRICES[k])}, one-off setup ${tenge(SETUP_FEES[k])} (free when paying for 3 months or more)`,
     ),
     `- Details: ${SITE_URL}/?lang=en#pricing`,
+    "",
+    "## Case studies",
+    "",
+    ...CASE_SLUGS.map(
+      (s) => `- [${CASE_META[s].en.title}](${caseUrl(s, "en")}): ${CASE_META[s].en.description}`,
+    ),
     "",
     "## Articles",
     "",

@@ -67,15 +67,18 @@ export const MARKET_SITEMAP = "/sitemap-market.xml";
 export async function rootSitemapResponse(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const { APP_URL } = env();
-  if (isPlatformHost(url.host, APP_URL))
+  if (isPlatformHost(url.host, APP_URL)) {
+    const { directoryShops } = await import("@/core/marketplace/items.server");
+    const [shops, tenants] = await Promise.all([directoryShops(), directory()]);
     return new Response(
       sitemapIndexXml([
         `${APP_URL}${PAGES_SITEMAP}`,
-        `${APP_URL}${MARKET_SITEMAP}`,
-        ...platformSitemapLocs(await directory(), APP_URL),
+        ...(shops.size > 0 ? [`${APP_URL}${MARKET_SITEMAP}`] : []),
+        ...platformSitemapLocs(tenants, APP_URL),
       ]),
       { headers: XML },
     );
+  }
   const shop = shopForHost(await directory(), url.host, APP_URL);
   if (!shop || !storefrontOpen(shop, "catalog")) return notFound();
   return shopXml(shop, url.origin);

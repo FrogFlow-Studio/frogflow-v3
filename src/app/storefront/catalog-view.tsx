@@ -80,21 +80,6 @@ export const catalogDeps = (search: CatalogSearch) => ({
 });
 
 export const loadCatalog = async (slug: string, deps: ReturnType<typeof catalogDeps>) => {
-  const page = await storeCatalogPageFn({
-    data: {
-      slug,
-      q: deps.q,
-      category: deps.category,
-      sort: deps.sort,
-      lang: deps.lang,
-      stock: deps.stock === 1 ? true : undefined,
-      sale: deps.sale === 1 ? true : undefined,
-      bundles: deps.sets === 1 ? true : undefined,
-      min: deps.min,
-      max: deps.max,
-      offset: ((deps.page ?? 1) - 1) * STORE_PAGE,
-    },
-  });
   // Блоки главной (core/storefront/design) — только на «чистой» первой странице каталога.
   const plain =
     !deps.q &&
@@ -106,7 +91,24 @@ export const loadCatalog = async (slug: string, deps: ReturnType<typeof catalogD
     !deps.sets &&
     deps.min === undefined &&
     deps.max === undefined;
-  const sections = plain ? await storeShowcaseFn({ data: { slug } }) : [];
+  const [page, sections] = await Promise.all([
+    storeCatalogPageFn({
+      data: {
+        slug,
+        q: deps.q,
+        category: deps.category,
+        sort: deps.sort,
+        lang: deps.lang,
+        stock: deps.stock === 1 ? true : undefined,
+        sale: deps.sale === 1 ? true : undefined,
+        bundles: deps.sets === 1 ? true : undefined,
+        min: deps.min,
+        max: deps.max,
+        offset: ((deps.page ?? 1) - 1) * STORE_PAGE,
+      },
+    }),
+    plain ? storeShowcaseFn({ data: { slug } }) : Promise.resolve([]),
+  ]);
   return { ...page, sections };
 };
 
@@ -674,6 +676,7 @@ export function CatalogView({
                     className={`${frame.img} transition-transform group-hover:scale-[1.02]`}
                     // Первый ряд грузится сразу (это первая отрисовка), остальное — по мере прокрутки.
                     loading={i < 4 ? "eager" : "lazy"}
+                    fetchPriority={i === 0 ? "high" : undefined}
                     decoding="async"
                   />
                 ) : (

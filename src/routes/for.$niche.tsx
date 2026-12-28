@@ -21,7 +21,7 @@ import {
   FinalCta,
   Footer,
   Header,
-  LANDING_FONT_LINKS,
+  landingFontLinks,
   NicheLinks,
   Pricing,
   SectionTitle,
@@ -41,20 +41,21 @@ import { TIER_TITLES } from "@/core/plans/registry";
 export const Route = createFileRoute("/for/$niche")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: async ({ params, deps }) => {
+  staleTime: 5 * 60_000,
+  loader: async ({ params }) => {
     const niche = params.niche;
     if (!isNichePage(niche) || !nichePageOpen(niche)) throw notFound();
     // Как на главной: сбой запроса не роняет страницу.
     const res = await signupEnabledFn().catch(() => null);
     // «Свой бот» в регистрации закрыт — обещать конструктор нечестно.
     if (niche === "builder" && res && !res.builder) throw notFound();
-    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { signup: res?.enabled === true, locale, niche };
+    return { signup: res?.enabled === true, niche };
   },
-  head: ({ loaderData }) => {
+  head: ({ match, loaderData }) => {
     if (!loaderData) return {};
-    const { locale, niche } = loaderData;
+    const raw = match.search.lang;
+    const locale: Locale = isLocale(raw) ? raw : "ru";
+    const { niche } = loaderData;
     const t = landingT(locale);
     const title = t(`niche.${niche}.title` as LandingKey);
     const description = t(`niche.${niche}.description` as LandingKey, { days: TRIAL_DAYS });
@@ -80,7 +81,7 @@ export const Route = createFileRoute("/for/$niche")({
           href: nichePageUrl(niche, l),
         })),
         { rel: "alternate", hrefLang: "x-default", href: nichePageUrl(niche, "ru") },
-        ...LANDING_FONT_LINKS,
+        ...landingFontLinks(locale),
       ],
     };
   },
@@ -104,7 +105,9 @@ function Demo({ t, locale }: { t: LandingT; locale: Locale }) {
 }
 
 function NichePageView() {
-  const { signup, locale, niche } = Route.useLoaderData();
+  const { signup, niche } = Route.useLoaderData();
+  const { lang } = Route.useSearch();
+  const locale: Locale = isLocale(lang) ? lang : "ru";
   const t = landingT(locale);
   const k = (s: string, vars?: Record<string, string | number>) =>
     t(`niche.${niche}.${s}` as LandingKey, vars);
