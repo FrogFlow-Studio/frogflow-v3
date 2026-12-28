@@ -3,6 +3,8 @@
  * рекламы. Тексты — в `src/app/i18n/landing.ts` (`niche.<ниша>.*`), тарифы —
  * те же, что на главной, из реестра планов (`PricingNiche` → core/plans).
  */
+import { caseSitemapLocs } from "./cases-links";
+import { legalSitemapLocs } from "./legal-links";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 import { SIGNUP_PAGES, type SignupPage } from "@/core/signup/origin";
 import type { VerticalKey } from "@/core/verticals/registry";
@@ -86,5 +88,7 @@ export function landingSitemapLocs(): string[] {
     ...SUPPORTED_LOCALES.map(landingUrl),
     ...openNichePages().flatMap((p) => SUPPORTED_LOCALES.map((l) => nichePageUrl(p, l))),
     ...articleSitemapLocs(),
+    ...caseSitemapLocs(),
+    ...legalSitemapLocs(),
   ];
 }

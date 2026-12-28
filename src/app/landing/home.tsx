@@ -28,9 +28,9 @@ import {
   TRIAL_DAYS,
   formatTenge,
 } from "./config";
-import { ARTICLES, ARTICLE_SLUGS } from "./articles";
+import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX } from "./articles";
 import { openNichePages } from "./niches";
-import { NicheLinks, langSearch } from "./sections";
+import { CaseLinks, LegalLinks, NicheLinks, langSearch } from "./sections";
 import { delay } from "./motion";
 
 export type HomeProps = { t: HomeT; lt: LandingT; locale: Locale; signup: boolean };
@@ -1145,6 +1145,9 @@ export function HomeFooter({ t, lt, locale }: HomeProps) {
         />
         <div className="grid content-start gap-2 text-sm text-muted">
           <nav aria-label={lt("articles.linksLabel")} className="grid gap-2 [&>a]:w-fit">
+            <Link to="/blog" search={langSearch(locale)} className="hover:text-fg">
+              {BLOG_INDEX[locale].h1}
+            </Link>
             {ARTICLE_SLUGS.map((slug) => (
               <Link
                 key={slug}
@@ -1163,6 +1166,8 @@ export function HomeFooter({ t, lt, locale }: HomeProps) {
           <Link to="/admin/login" className="w-fit hover:text-fg">
             {t("footer.login")}
           </Link>
+          <CaseLinks locale={locale} className="grid gap-2 [&>a]:w-fit" />
+          <LegalLinks locale={locale} className="grid gap-2 [&>a]:w-fit" />
         </div>
       </div>
     </footer>

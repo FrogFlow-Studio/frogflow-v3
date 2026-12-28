@@ -1,4 +1,4 @@
-import { publicHeaders } from "@/app/cache-policy";
+import { landingHeaders } from "@/app/landing/page-headers";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { rememberWebSource } from "@/app/storefront/source";
 import {
   ARTICLES,
   ARTICLES_PUBLISHED,
+  ARTICLES_UPDATED,
   ARTICLE_SLUGS,
   articleUrl,
   isArticleSlug,
@@ -36,7 +37,7 @@ const SIGNUP_NICHE: Partial<Record<ArticleSlug, NichePage>> = { "online-school-b
  * /sitemap-pages.xml.
  */
 export const Route = createFileRoute("/blog/$slug")({
-  headers: publicHeaders,
+  headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
   loaderDeps: ({ search }) => ({ lang: search.lang }),
   loader: async ({ params, deps }) => {
@@ -71,6 +72,7 @@ export const Route = createFileRoute("/blog/$slug")({
             description: a.description,
             locale,
             published: ARTICLES_PUBLISHED,
+            modified: ARTICLES_UPDATED,
           }),
         ),
       ],

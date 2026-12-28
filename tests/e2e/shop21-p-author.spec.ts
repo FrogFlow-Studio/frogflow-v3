@@ -40,9 +40,8 @@ test("площадка → фильтр → магазин → «Вернуть�
 test("прямая ссылка на магазин: плашки с площадки нет", async ({ page }) => {
   await watch(page);
   await page.goto(`/s/${S.slug}`);
-  await expect(
-    page.getByRole("heading", { name: S.name, exact: true }).or(page.getByText(S.name).first()),
-  ).toBeVisible();
+  // Имя магазина — главный заголовок витрины (аудит 28.12: раньше h1 был «Каталог»).
+  await expect(page.getByRole("heading", { level: 1, name: S.name, exact: true })).toBeVisible();
   await expect(page.getByTestId("market-band")).toHaveCount(0);
 });
 

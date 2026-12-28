@@ -1,5 +1,6 @@
 import { NoPhoto } from "@/app/storefront/no-photo";
 import { publicHeaders } from "@/app/cache-policy";
+import { imageSrcSet } from "@/core/catalog/image-url";
 import { createFileRoute, Link, useLoaderData } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { storeProductFn } from "@/app/storefront/storefront.functions";
@@ -392,7 +393,17 @@ function ProductPage() {
                   onClick={() => setViewer({ set: "photos", i })}
                   aria-label={t("viewer.open")}
                 >
-                  <img src={src} alt={p.name} className={frame.img} />
+                  <img
+                    src={src}
+                    srcSet={imageSrcSet(src)}
+                    sizes="100vw"
+                    alt={p.name}
+                    width={640}
+                    height={frame.shape === "portrait" ? 800 : 640}
+                    className={frame.img}
+                    loading={i === 0 ? "eager" : "lazy"}
+                    decoding="async"
+                  />
                 </button>
               ))}
             </div>
@@ -405,7 +416,15 @@ function ProductPage() {
               aria-label={t("viewer.open")}
               data-testid="product-photo"
             >
-              <img src={p.images[img]} alt={p.name} className={`${frame.img} rounded-lg`} />
+              <img
+                src={p.images[img]}
+                srcSet={imageSrcSet(p.images[img])}
+                sizes="(min-width: 768px) 50vw, 100vw"
+                alt={p.name}
+                width={640}
+                height={frame.shape === "portrait" ? 800 : 640}
+                className={`${frame.img} rounded-lg`}
+              />
             </button>
           ) : landing ? null : (
             // Телефон: без фото поле не показываем — название и цена сразу сверху.
@@ -420,7 +439,14 @@ function ProductPage() {
                   onClick={() => setImg(i)}
                   className={`shrink-0 rounded border-2 ${i === img ? "border-accent" : "border-transparent"}`}
                 >
-                  <img src={src} alt="" className={`${frame.thumb} rounded`} />
+                  <img
+                    src={imageSrcSet(src) ? `${src}?w=320` : src}
+                    alt={t("viewer.photoN", { n: i + 1 })}
+                    width={64}
+                    height={64}
+                    loading="lazy"
+                    className={`${frame.thumb} rounded`}
+                  />
                 </button>
               ))}
             </div>
@@ -744,7 +770,17 @@ function ProductPage() {
                 className="card overflow-hidden"
               >
                 {r.images[0] ? (
-                  <img src={r.images[0]} alt="" className={frame.img} loading="lazy" />
+                  <img
+                    src={r.images[0]}
+                    srcSet={imageSrcSet(r.images[0])}
+                    sizes="(min-width: 640px) 25vw, 50vw"
+                    alt={r.name}
+                    width={640}
+                    height={frame.shape === "portrait" ? 800 : 640}
+                    className={frame.img}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ) : (
                   <div className={`${frame.box} bg-surface-2`} />
                 )}

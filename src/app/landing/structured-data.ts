@@ -5,7 +5,11 @@
  * и контакты прямо в выдаче.
  */
 import { MONTHLY_PRICE, PLAN_TIERS } from "@/core/plans/registry";
+import { BRAND } from "./brand";
 import { CONTACTS, SITE_URL } from "./config";
+
+/** Квадратный знак 512×512 — logo для Organization (Google требует от 112 px). */
+const LOGO = `${SITE_URL}/icon-512.png`;
 
 export function landingJsonLd(o: {
   url: string;
@@ -17,6 +21,7 @@ export function landingJsonLd(o: {
   const sameAs = [
     CONTACTS.telegram ? `https://t.me/${CONTACTS.telegram}` : null,
     CONTACTS.whatsapp ? `https://wa.me/${CONTACTS.whatsapp}` : null,
+    BRAND.studioUrl,
   ].filter((v): v is string => v !== null);
   const orgId = `${SITE_URL}/#organization`;
   return {
@@ -29,7 +34,8 @@ export function landingJsonLd(o: {
         name: "FrogFlow Studio",
         alternateName: "FrogFlow",
         url: `${SITE_URL}/`,
-        areaServed: "KZ",
+        logo: { "@type": "ImageObject", url: LOGO, width: 512, height: 512 },
+        areaServed: ["KZ", "KG", "UZ"],
         ...(sameAs.length ? { sameAs } : {}),
       },
       {
@@ -53,14 +59,16 @@ export function landingJsonLd(o: {
   };
 }
 
-/** Разметка статьи: заголовок, язык, дата и издатель (та же Organization, что на главной). */
+/** Разметка статьи: заголовок, язык, даты, картинка, автор и издатель (та же Organization, что на главной). */
 export function articleJsonLd(o: {
   url: string;
   headline: string;
   description: string;
   locale: string;
   published: string;
+  modified?: string;
 }): Record<string, unknown> {
+  const org = { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "FrogFlow" };
   return {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -70,6 +78,9 @@ export function articleJsonLd(o: {
     mainEntityOfPage: o.url,
     inLanguage: o.locale,
     datePublished: o.published,
-    publisher: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "FrogFlow" },
+    dateModified: o.modified ?? o.published,
+    image: `${SITE_URL}/og.png`,
+    author: org,
+    publisher: { ...org, logo: { "@type": "ImageObject", url: LOGO } },
   };
 }

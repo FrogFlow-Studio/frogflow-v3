@@ -1,4 +1,4 @@
-import { publicHeaders } from "@/app/cache-policy";
+import { landingHeaders } from "@/app/landing/page-headers";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
@@ -37,7 +37,7 @@ import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { loadGoogleAds } from "@/app/landing/google-ads";
 
 export const Route = createFileRoute("/")({
-  headers: publicHeaders,
+  headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
   loaderDeps: ({ search }) => ({ lang: search.lang }),
   loader: async ({ deps }) => {
