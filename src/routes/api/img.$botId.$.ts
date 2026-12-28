@@ -89,8 +89,10 @@ export const Route = createFileRoute("/api/img/$botId/$")({
           headers: {
             "content-type": type ?? "application/octet-stream",
             ...(type ? {} : { "content-disposition": "attachment" }),
-            // s-maxage: CDN Vercel держит копию сутки, функция и Storage не зовутся на каждый показ.
-            "cache-control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+            // 30 дней в браузере и на CDN Vercel: новое фото товара получает новый ключ
+            // (новый адрес), поэтому долгий кеш не показывает старую картинку (аудит 28.12).
+            "cache-control":
+              "public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=604800",
             "x-content-type-options": "nosniff",
           },
         });

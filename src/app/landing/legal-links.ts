@@ -21,6 +21,11 @@ export function legalUrl(doc: LegalDoc, locale: Locale): string {
   return locale === "ru" ? base : `${base}?lang=${locale}`;
 }
 
+/** Относительный адрес страницы на языке: русский — без параметра. */
+export function withLang(path: string, locale: Locale): string {
+  return locale === "ru" ? path : `${path}?lang=${locale}`;
+}
+
 export function legalSitemapLocs(): string[] {
   return LEGAL_DOCS.flatMap((d) => SUPPORTED_LOCALES.map((l) => legalUrl(d, l)));
 }

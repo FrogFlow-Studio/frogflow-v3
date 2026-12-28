@@ -85,3 +85,12 @@ function safeGet(store: Store, key: string): string | null {
     return null;
   }
 }
+
+/**
+ * Встроенный в `<head>` скрипт: до роутера и до SDK кладёт параметры запуска из
+ * hash в `__telegram__initParams`, как это делает сам telegram-web-app.js. Тогда
+ * SDK можно грузить `async` (не задерживает показ витрины в обычном браузере):
+ * даже если роутер успел сменить адрес, SDK возьмёт версию, платформу и
+ * initData из sessionStorage. Вне Telegram (нет tgWebAppData) ничего не делает.
+ */
+export const SAVE_LAUNCH_PARAMS_SCRIPT = `(function(){try{var h=location.hash.replace(/^#/,"");if(h.indexOf("tgWebAppData=")<0)return;var k=${JSON.stringify(SDK_PARAMS_KEY)},o={};try{o=JSON.parse(sessionStorage.getItem(k)||"{}")||{}}catch(e){}h.split("&").forEach(function(p){var i=p.indexOf("="),d=function(s){try{return decodeURIComponent(s.replace(/\\+/g,"%20"))}catch(e){return s}};if(i>0)o[d(p.slice(0,i))]=d(p.slice(i+1))});sessionStorage.setItem(k,JSON.stringify(o))}catch(e){}})();`;

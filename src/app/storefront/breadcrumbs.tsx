@@ -47,12 +47,16 @@ export function Breadcrumbs({
               <Link
                 to="/s/$slug/c/$category"
                 params={{ slug, category: c.categoryId }}
-                className="hover:underline"
+                className="inline-flex min-h-6 items-center hover:underline"
               >
                 {c.name}
               </Link>
             ) : (
-              <Link to="/s/$slug" params={{ slug }} className="hover:underline">
+              <Link
+                to="/s/$slug"
+                params={{ slug }}
+                className="inline-flex min-h-6 items-center hover:underline"
+              >
                 {i === 0 ? t("catalog.title") : c.name}
               </Link>
             )}

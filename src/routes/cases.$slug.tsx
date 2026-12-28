@@ -2,12 +2,14 @@ import { landingHeaders } from "@/app/landing/page-headers";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { z } from "zod";
-import { landingT } from "@/app/i18n/landing";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { CASES, CASES_UI } from "@/app/landing/cases";
 import { CASE_META, CASE_SLUGS, caseClient, caseUrl, isCaseSlug } from "@/app/landing/cases-links";
 import { CLIENTS_AS_OF, OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
-import { Footer, Header, LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { ContentHero, ContentPage, TocText } from "@/app/landing/content-page";
+import { WRAP } from "@/app/landing/home";
+import { withLang } from "@/app/landing/legal-links";
 import { rememberWebSource } from "@/app/storefront/source";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
@@ -60,103 +62,80 @@ export const Route = createFileRoute("/cases/$slug")({
 
 function CaseView() {
   const { signup, locale, slug } = Route.useLoaderData();
-  const t = landingT(locale);
   const c = CASES[slug][locale];
   const ui = CASES_UI[locale];
   const client = caseClient(slug);
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
 
-  return (
-    <div className="theme-night flex min-h-screen flex-col bg-bg text-fg">
-      <Header t={t} locale={locale} caseSlug={slug} />
-      <main>
-        <article className="mx-auto grid w-full max-w-5xl gap-10 px-4 pt-10 pb-14 md:grid-cols-[1fr_280px] md:pt-16">
-          <div>
-            <h1 className="font-display text-3xl leading-[1.15] font-bold tracking-tight text-balance md:text-[40px]">
-              {c.h1}
-            </h1>
-            <p className="mt-5 text-lg text-muted">{c.lead}</p>
-            {c.sections.map((s) => (
-              <section key={s.h} className="mt-10">
-                <h2 className="font-display text-xl leading-tight font-bold md:text-2xl">{s.h}</h2>
-                {s.p.map((text) => (
-                  <p key={text} className="mt-3 leading-relaxed">
-                    {text}
-                  </p>
-                ))}
-              </section>
-            ))}
-            <div className="mt-10">
-              {signup ? (
-                <Link to="/signup" className="btn-primary px-5 py-3 text-base">
-                  {ui.cta}
-                </Link>
-              ) : (
-                <Link to="/admin/login" className="btn-primary px-5 py-3 text-base">
-                  {t("hero.ctaLogin")}
-                </Link>
-              )}
-            </div>
-          </div>
-          <aside className="grid content-start gap-5 rounded-xl border border-line p-6">
-            {client?.stat && (
-              <div>
-                <div className="font-display text-4xl font-bold text-accent">
-                  {client.stat.value}
-                </div>
-                <div className="text-sm text-muted">{client.stat.label[locale]}</div>
-                <div className="mt-1 text-xs text-muted">
-                  {ui.asOf} {CLIENTS_AS_OF}
-                </div>
-              </div>
-            )}
-            {client?.url && (
-              <a
-                href={client.url}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-accent underline underline-offset-4"
-              >
-                {client.name}
-              </a>
-            )}
-            <div>
-              <h2 className="text-xs font-semibold tracking-widest text-muted uppercase">
-                {ui.setup}
-              </h2>
-              <ul className="mt-3 grid list-disc gap-2 pl-5 text-sm">
-                {c.setup.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </div>
-          </aside>
-        </article>
-        <nav
-          aria-label={ui.others}
-          className="mx-auto w-full max-w-5xl border-t border-line px-4 pt-6 pb-14"
+  // Главное на странице — цифра клиента: крупно, с лаймовой меткой, как «продаёт сам» на главной.
+  const stat = client?.stat && (
+    <div className="rounded-[32px] border border-line bg-surface p-7 shadow-sm md:p-9">
+      <p className="relative inline-block font-display text-[72px] leading-none md:text-[96px]">
+        <span className="relative z-10">{client.stat.value}</span>
+        <span
+          aria-hidden
+          className="ev-mark absolute inset-x-[-6px] bottom-[0.08em] z-0 h-[0.3em] -skew-x-12 rounded-sm bg-[var(--lime)]"
+        />
+      </p>
+      <p className="mt-3 text-lg font-semibold">{client.stat.label[locale]}</p>
+      <p className="mt-1 text-sm text-muted">
+        {ui.asOf} {CLIENTS_AS_OF}
+      </p>
+      {client.url && (
+        <a
+          href={client.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-6 inline-block font-semibold underline decoration-[var(--lime)] decoration-[3px] underline-offset-[6px] hover:decoration-[var(--ink)]"
         >
-          <h2 className="font-semibold">{ui.others}</h2>
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-accent">
-            {CASE_SLUGS.filter((s) => s !== slug).map((s) => (
-              <li key={s}>
-                <Link
-                  to="/cases/$slug"
-                  params={{ slug: s }}
-                  search={langSearch(locale)}
-                  className="underline underline-offset-4"
-                >
-                  {CASE_META[s][locale].link}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </main>
-      <Footer t={t} locale={locale} article />
+          {client.name}
+        </a>
+      )}
     </div>
+  );
+
+  return (
+    <ContentPage locale={locale} signup={signup} langHref={(l) => withLang(`/cases/${slug}`, l)}>
+      <ContentHero title={c.h1} lead={c.lead} aside={stat} />
+      <section className={`${WRAP} pt-12 md:pt-16`}>
+        <h2 className="text-sm font-semibold">{ui.setup}</h2>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {c.setup.map((x) => (
+            <li
+              key={x}
+              className="flex gap-3 rounded-2xl bg-[var(--lime-soft)] p-4 text-[15px] leading-snug"
+            >
+              <span aria-hidden className="mt-0.5 font-bold text-[var(--lime-ink)]">
+                ✓
+              </span>
+              {x}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <TocText
+        locale={locale}
+        sections={c.sections}
+        after={
+          <nav aria-label={ui.others} className="border-t border-line pt-8">
+            <h2 className="text-sm font-semibold">{ui.others}</h2>
+            <ul className="mt-4 grid gap-3">
+              {CASE_SLUGS.filter((s) => s !== slug).map((s) => (
+                <li key={s}>
+                  <Link
+                    to="/cases/$slug"
+                    params={{ slug: s }}
+                    search={langSearch(locale)}
+                    className="font-display text-xl underline decoration-[var(--lime)] decoration-[3px] underline-offset-[6px] hover:decoration-[var(--ink)]"
+                  >
+                    {CASE_META[s][locale].link}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        }
+      />
+    </ContentPage>
   );
 }

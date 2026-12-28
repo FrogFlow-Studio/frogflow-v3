@@ -108,7 +108,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
       link: "Telegram-дағы сатылым боты",
       title: "Telegram-дағы сатылым боты қалай жұмыс істейді",
       description:
-        "Telegram-дағы сатылым боты қалай жұмыс істейді: каталог, себет, реквизит бойынша төлем және чекті тексеру, төлемнен кейін файл беру. Бір кеште не баптауға болады.",
+        "Telegram-дағы сатылым боты қалай жұмыс істейді: каталог, себет, реквизит бойынша төлем, чекті тексеру, төлемнен кейін файл беру. Бір кеште не баптауға болады.",
       h1: "Telegram-дағы сатылым боты: қалай жұмыс істейді және дүкенге не береді",
       lead: "Сатылым боты — мессенджердің ішіндегі дүкен. Сатып алушы тауарды таңдап, төлейді және тапсырысын алады, ал сіз күні бойы жеке хабарламаларда отырмайсыз.",
       sections: [
@@ -212,7 +212,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
       link: "Telegram’dagi savdo boti",
       title: "Telegram savdo boti qanday ishlaydi — FrogFlow",
       description:
-        "Telegram’dagi savdo boti qanday ishlaydi: katalog, savat, rekvizit bo‘yicha to‘lov va chekni tekshirish, to‘lovdan keyin fayl yuborish. Bir kechada nimalarni sozlash mumkin.",
+        "Telegram’dagi savdo boti qanday ishlaydi: katalog, savat, rekvizit bo‘yicha to‘lov, chekni tekshirish, to‘lovdan keyin fayl. Bir kechada nimani sozlash mumkin.",
       h1: "Telegram’dagi savdo boti: u qanday ishlaydi va do‘konga nima beradi",
       lead: "Savdo boti — messenjer ichidagi do‘kon. Xaridor mahsulotni tanlaydi, to‘laydi va buyurtmasini oladi, siz esa kun bo‘yi shaxsiy xabarlarda o‘tirmaysiz.",
       sections: [
@@ -468,7 +468,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
       link: "Бот для онлайн-школы",
       title: "Бот для онлайн-школы в Telegram: курсы и уроки",
       description:
-        "Как запустить онлайн-школу в Telegram: оплата курса, доступ в закрытый канал, уроки по расписанию, домашние задания и проверка. Что делает бот, а что остаётся вам.",
+        "Как запустить онлайн-школу в Telegram: оплата курса, доступ в закрытый канал, уроки по расписанию, домашние задания. Что делает бот, а что остаётся вам.",
       h1: "Бот для онлайн-школы: продажа курсов, уроки и домашние задания в Telegram",
       lead: "Школе в мессенджере нужны четыре вещи: принять оплату, открыть доступ, вести учеников по урокам и проверять домашние задания. Бот берёт эту рутину на себя.",
       sections: [
@@ -519,7 +519,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
       link: "Онлайн-мектепке арналған бот",
       title: "Telegram-дағы онлайн-мектеп боты: курстар мен сабақтар",
       description:
-        "Telegram-да онлайн-мектепті қалай іске қосуға болады: курсқа төлем, жабық арнаға қолжетімділік, кесте бойынша сабақтар, үй тапсырмалары және тексеру. Бот не істейді, сізге не қалады.",
+        "Telegram-да онлайн-мектепті іске қосу: курсқа төлем, жабық арнаға кіру, кесте бойынша сабақтар, үй тапсырмалары. Бот не істейді, сізге не қалады.",
       h1: "Онлайн-мектепке арналған бот: курс сату, сабақтар және Telegram-дағы үй тапсырмалары",
       lead: "Мессенджердегі мектепке төрт нәрсе керек: төлемді қабылдау, қолжетімділік ашу, оқушыларды сабақтар бойынша жүргізу және үй тапсырмасын тексеру. Бот осы күнделікті жұмысты өз мойнына алады.",
       sections: [
@@ -570,7 +570,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
       link: "Online school bot",
       title: "Online school bot in Telegram: courses and lessons",
       description:
-        "How to run an online school in Telegram: course payment, access to a private channel, scheduled lessons, homework and review. What the bot does and what stays with you.",
+        "How to run an online school in Telegram: course payment, private channel access, scheduled lessons and homework. What the bot does and what stays with you.",
       h1: "Online school bot: selling courses, lessons and homework in Telegram",
       lead: "A school in a messenger needs four things: take payment, open access, guide students through lessons and review homework. The bot takes this routine off your hands.",
       sections: [
@@ -621,7 +621,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
       link: "Onlayn maktab uchun bot",
       title: "Telegram’da onlayn maktab boti: kurslar va darslar",
       description:
-        "Telegram’da onlayn maktabni qanday ishga tushirish mumkin: kurs uchun to‘lov, yopiq kanalga kirish, jadval bo‘yicha darslar, uy vazifalari va tekshirish. Bot nima qiladi, sizga nima qoladi.",
+        "Telegram’da onlayn maktabni ishga tushirish: kurs uchun to‘lov, yopiq kanalga kirish, jadvaldagi darslar, uy vazifalari. Bot nima qiladi, sizga nima qoladi.",
       h1: "Onlayn maktab uchun bot: Telegram’da kurs sotish, darslar va uy vazifalari",
       lead: "Messenjerdagi maktabga to‘rtta narsa kerak: to‘lovni qabul qilish, kirishni ochish, o‘quvchilarni darslar bo‘ylab olib borish va uy vazifalarini tekshirish. Bot bu kundalik ishni o‘z zimmasiga oladi.",
       sections: [

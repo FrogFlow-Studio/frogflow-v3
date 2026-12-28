@@ -16,13 +16,16 @@ import {
 } from "@/app/landing/articles";
 import { OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
 import type { NichePage } from "@/app/landing/niches";
+import { LANDING_FONT_LINKS, langSearch, signupSearch } from "@/app/landing/sections";
 import {
-  Footer,
-  Header,
-  LANDING_FONT_LINKS,
-  langSearch,
-  signupSearch,
-} from "@/app/landing/sections";
+  CONTENT_UI,
+  ContentHero,
+  ContentPage,
+  TocText,
+  dotDate,
+  readingMinutes,
+} from "@/app/landing/content-page";
+import { withLang } from "@/app/landing/legal-links";
 import { articleJsonLd } from "@/app/landing/structured-data";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
@@ -95,67 +98,74 @@ function ArticleView() {
   const { signup, locale, slug } = Route.useLoaderData();
   const t = landingT(locale);
   const a = ARTICLES[slug][locale];
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
+  const ui = CONTENT_UI[locale];
   // utm и ref рекламы запоминаются и уйдут с регистрацией (core/signup/origin).
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
+  const minutes = readingMinutes([a.lead, ...a.sections.flatMap((x) => x.p)]);
 
   return (
-    <div className="theme-night flex min-h-screen flex-col bg-bg text-fg">
-      <Header t={t} locale={locale} article={slug} />
-      <main>
-        <article className="mx-auto w-full max-w-3xl px-4 pt-10 pb-14 md:pt-16">
-          <h1 className="font-display text-3xl leading-[1.15] font-bold tracking-tight text-balance md:text-[40px]">
-            {a.h1}
-          </h1>
-          <p className="mt-5 text-lg text-muted">{a.lead}</p>
-          {a.sections.map((s) => (
-            <section key={s.h} className="mt-10">
-              <h2 className="font-display text-xl leading-tight font-bold text-balance md:text-2xl">
-                {s.h}
-              </h2>
-              {s.p.map((text) => (
-                <p key={text} className="mt-3 leading-relaxed">
-                  {text}
-                </p>
-              ))}
-            </section>
-          ))}
-          <div className="mt-10">
+    <ContentPage
+      locale={locale}
+      signup={signup}
+      final={false}
+      langHref={(l) => withLang(`/blog/${slug}`, l)}
+    >
+      <ContentHero
+        title={a.h1}
+        lead={a.lead}
+        kicker={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link
+              to="/blog"
+              search={langSearch(locale)}
+              className="text-fg underline-offset-4 hover:underline"
+            >
+              {ui.all}
+            </Link>
+            <span>{ui.minutes(minutes)}</span>
+            <span>
+              {ui.updated} {dotDate(ARTICLES_UPDATED)}
+            </span>
+          </span>
+        }
+      />
+      <TocText
+        locale={locale}
+        sections={a.sections}
+        after={
+          <>
             {signup ? (
               <Link
                 to="/signup"
                 search={signupSearch(SIGNUP_NICHE[slug])}
-                className="btn-primary px-5 py-3 text-base"
+                className="btn-primary px-7 py-4 text-base"
               >
                 {a.cta}
               </Link>
             ) : (
-              <Link to="/admin/login" className="btn-primary px-5 py-3 text-base">
+              <Link to="/admin/login" className="btn-primary px-7 py-4 text-base">
                 {t("hero.ctaLogin")}
               </Link>
             )}
-          </div>
-          <nav aria-label={t("articles.linksLabel")} className="mt-12 border-t border-line pt-6">
-            <ul className="grid gap-2 text-sm font-semibold text-accent">
-              {ARTICLE_SLUGS.filter((s) => s !== slug).map((s) => (
-                <li key={s}>
-                  <Link
-                    to="/blog/$slug"
-                    params={{ slug: s }}
-                    search={langSearch(locale)}
-                    className="underline underline-offset-4"
-                  >
-                    {ARTICLES[s][locale].link}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </article>
-      </main>
-      <Footer t={t} locale={locale} article />
-    </div>
+            <nav aria-label={t("articles.linksLabel")} className="mt-14 border-t border-line pt-8">
+              <ul className="grid gap-4">
+                {ARTICLE_SLUGS.filter((s) => s !== slug).map((s) => (
+                  <li key={s}>
+                    <Link
+                      to="/blog/$slug"
+                      params={{ slug: s }}
+                      search={langSearch(locale)}
+                      className="font-display text-xl leading-tight underline decoration-[var(--lime)] decoration-[3px] underline-offset-[6px] hover:decoration-[var(--ink)]"
+                    >
+                      {ARTICLES[s][locale].h1}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </>
+        }
+      />
+    </ContentPage>
   );
 }

@@ -125,16 +125,21 @@ export type TgWebApp = {
   };
 };
 
+const tgSdk = (): TgWebApp | undefined =>
+  (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+
 export function useTelegramWebApp(): TgWebApp | null {
   const [wa, setWa] = useState<TgWebApp | null>(null);
   useEffect(() => {
     // Параметры запуска — сразу, пока адрес не сменился и SDK мог не успеть.
     const captured = captureLaunchParams(window.location, window.sessionStorage);
     let tries = 0;
+    let interim = false;
+    // true — больше ждать нечего: настоящий SDK подключён или ждали 3 с.
     const attach = (): boolean => {
-      const w = (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+      const w = tgSdk();
       const initData = pickInitData({ sdk: w?.initData, captured });
-      if (!initData) return false;
+      if (!initData) return tries >= 30;
       if (w?.initData) {
         setWa(w);
         w.ready?.();
@@ -142,22 +147,26 @@ export function useTelegramWebApp(): TgWebApp | null {
         if (w.colorScheme === "dark") document.documentElement.classList.add("dark");
         return true;
       }
-      // SDK ещё грузится: ждём его, а initData из параметров запуска годится для сервера сразу.
-      if (w || tries >= 30) {
+      // SDK грузится async: initData из параметров запуска годится серверу сразу,
+      // а настоящий объект (кнопка «Назад», тема) подставим, когда SDK придёт.
+      if (!interim) {
+        interim = true;
         setWa({
           initData,
-          close: () => w?.close?.(),
-          openTelegramLink: (url) =>
-            w?.openTelegramLink ? w.openTelegramLink(url) : window.open(url),
+          close: () => tgSdk()?.close?.(),
+          openTelegramLink: (url) => {
+            const sdk = tgSdk();
+            if (sdk?.openTelegramLink) sdk.openTelegramLink(url);
+            else window.open(url);
+          },
         });
-        return true;
       }
-      return false;
+      return tries >= 30;
     };
     if (attach()) return;
     const timer = setInterval(() => {
       tries++;
-      if (attach() || tries >= 30) clearInterval(timer);
+      if (attach()) clearInterval(timer);
     }, 100);
     return () => clearInterval(timer);
   }, []);

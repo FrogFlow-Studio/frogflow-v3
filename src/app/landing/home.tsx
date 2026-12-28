@@ -106,24 +106,24 @@ const Check = ({ className = "text-[var(--lime-ink)]" }: { className?: string })
   </svg>
 );
 
-export function HomeHeader({ t, locale, signup }: HomeProps) {
+/**
+ * Шапка главной. На других страницах платформы (статьи, кейсы, документы)
+ * `langHref` даёт адрес той же страницы на другом языке, а якоря ведут на главную.
+ */
+export function HomeHeader({
+  t,
+  locale,
+  signup,
+  langHref,
+}: HomeProps & { langHref?: (l: Locale) => string }) {
+  const base = langHref ? `/${locale === "ru" ? "" : `?lang=${locale}`}` : "";
   const links = (
     <>
-      <a href="#how" className="text-muted hover:text-fg">
-        {t("nav.how")}
-      </a>
-      <a href="#features" className="text-muted hover:text-fg">
-        {t("nav.features")}
-      </a>
-      <a href="#pay" className="text-muted hover:text-fg">
-        {t("nav.pay")}
-      </a>
-      <a href="#pricing" className="text-muted hover:text-fg">
-        {t("nav.pricing")}
-      </a>
-      <a href="#faq" className="text-muted hover:text-fg">
-        {t("nav.faq")}
-      </a>
+      {(["how", "features", "pay", "pricing", "faq"] as const).map((a) => (
+        <a key={a} href={`${base}#${a}`} className="text-muted hover:text-fg">
+          {t(`nav.${a}`)}
+        </a>
+      ))}
     </>
   );
   return (
@@ -144,20 +144,33 @@ export function HomeHeader({ t, locale, signup }: HomeProps) {
             aria-label={t("nav.language")}
             className="flex overflow-hidden rounded-full border border-line bg-surface text-xs"
           >
-            {SUPPORTED_LOCALES.map((l) => (
-              <Link
-                key={l}
-                to="/"
-                search={langSearch(l)}
-                hrefLang={l}
-                aria-current={l === locale ? "true" : undefined}
-                className={`px-2.5 py-1.5 font-medium ${
-                  l === locale ? "bg-[var(--ink)] text-white" : "text-muted hover:text-fg"
-                }`}
-              >
-                {LANG_LABELS[l]}
-              </Link>
-            ))}
+            {SUPPORTED_LOCALES.map((l) => {
+              const cls = `px-2.5 py-1.5 font-medium ${
+                l === locale ? "bg-[var(--ink)] text-white" : "text-muted hover:text-fg"
+              }`;
+              return langHref ? (
+                <a
+                  key={l}
+                  href={langHref(l)}
+                  hrefLang={l}
+                  aria-current={l === locale ? "true" : undefined}
+                  className={cls}
+                >
+                  {LANG_LABELS[l]}
+                </a>
+              ) : (
+                <Link
+                  key={l}
+                  to="/"
+                  search={langSearch(l)}
+                  hrefLang={l}
+                  aria-current={l === locale ? "true" : undefined}
+                  className={cls}
+                >
+                  {LANG_LABELS[l]}
+                </Link>
+              );
+            })}
           </div>
           <Link to="/admin/login" className="text-sm font-semibold hover:text-[var(--lime-ink)]">
             {t("nav.login")}
