@@ -634,7 +634,9 @@ export async function runGradeSubs(tenant: Tenant) {
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: m.keyboard },
     });
-    return r.ok;
+    if (r.ok) return true;
+    const { telegramFailureCode } = await import("@/core/notify/deliver");
+    return telegramFailureCode(r.description) === "blocked" ? "blocked" : false;
   });
 }
 

@@ -1,8 +1,40 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../../tests/fake-db";
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { CONFIG_KEY, readConfig, readWeekMaterials } from "@/core/grade-subs/store.server";
-import { gradeSubsPage, saveGradeConfig, saveGradeWeek } from "./grade-subs.server";
+
+/** Telegram продавца: запись отправленного; 999 — заблокировал бота, 998 — обрыв. */
+const sentTg: Array<Record<string, unknown>> = [];
+vi.mock("@/channels/telegram/notify", () => ({
+  adminTelegramApi: (ctx: { tenant: { telegramTokenEnc?: string } }) =>
+    ctx.tenant.telegramTokenEnc
+      ? {
+          call: async (_m: string, p: Record<string, unknown>) => {
+            sentTg.push(p);
+            if (p.chat_id === 999)
+              return {
+                ok: false,
+                error_code: 403,
+                description: "Forbidden: bot was blocked by the user",
+              };
+            if (p.chat_id === 998) return { ok: false, description: "fetch failed" };
+            return { ok: true, result: {} };
+          },
+        }
+      : null,
+}));
+
+const {
+  createGradeProducts,
+  fixGradeLinks,
+  gradeBroadcast,
+  gradeSubsPage,
+  grantGradeWeeks,
+  moveGradeItem,
+  revokeGradeGrant,
+  saveGradeConfig,
+  saveGradeWeek,
+} = await import("./grade-subs.server");
 
 /** «Классы и недели» в админке: настройка, файлы недели и подписчики — по записям в базе. */
 const T = "11111111-2222-3333-4444-555555555555";
@@ -23,9 +55,10 @@ const CONFIG = {
   ],
 };
 
-function shop(on = true) {
+function shop(on = true, bot: string | null = null) {
   const db = fakeDb({ unique: { app_settings: [["bot_id", "key"]] } });
   db.tables.app_settings = [];
+  db.tables.zernio_logs = [];
   db.tables.products = [
     {
       id: P[0],
@@ -77,7 +110,15 @@ function shop(on = true) {
     },
   ];
   const ctx = {
-    tenant: { id: T, settings: on ? { grade_subs: true } : {} },
+    tenant: {
+      id: T,
+      telegramTokenEnc: bot ? "enc" : null,
+      modules: {},
+      settings: {
+        ...(on ? { grade_subs: true } : {}),
+        ...(bot ? { telegram: { username: bot } } : {}),
+      },
+    },
     db,
     timezone: "Asia/Almaty",
   } as unknown as TenantContext;
@@ -170,7 +211,194 @@ describe("админка «Классы и недели»", () => {
         username: "aigerim",
         classId: "c1",
         until: page.weeks.find((w) => w.key === "q3:7")!.startsAt,
+        paidWeeks: 4,
+        blocked: null,
+        history: [
+          {
+            kind: "order",
+            itemId: "i1",
+            orderId: 1,
+            period: "month",
+            at: Date.parse("2027-01-19T06:00:00Z"),
+            weeks: 4,
+            movedFrom: null,
+            reason: "",
+          },
+        ],
       },
     ]);
+    expect(page.stats).toEqual([{ classId: "c1", active: 1, ending: 0, ended: 0, blocked: 0 }]);
+  });
+
+  const WED2 = Date.parse("2027-01-20T08:00:00Z");
+  const withConfig = (bot: string | null = null) => {
+    const r = shop(true, bot);
+    r.db.tables.app_settings = [
+      {
+        bot_id: T,
+        key: CONFIG_KEY,
+        value: JSON.stringify({
+          ...CONFIG,
+          classes: [
+            ...CONFIG.classes,
+            { id: "c2", title: "2 класс", open: true, subjects: [], products: {} },
+          ],
+        }),
+      },
+    ];
+    return r;
+  };
+  const events = (db: ReturnType<typeof shop>["db"]) =>
+    (db.tables.zernio_logs as Array<{ event_type: string; payload: Record<string, unknown> }>).map(
+      (e) => [e.event_type, e.payload.reason, e.payload.actor],
+    );
+
+  it("выдача недель: продолжает срок, в истории подписчика и заказа с причиной; отмена убирает", async () => {
+    const { ctx, db } = withConfig();
+    await expect(
+      grantGradeWeeks(
+        ctx,
+        { telegramId: 501, classId: "c1", weeks: 2, reason: "  " },
+        "admin:a",
+        WED2,
+      ),
+    ).rejects.toThrow("причину");
+    const { grantId } = await grantGradeWeeks(
+      ctx,
+      { telegramId: 501, classId: "c1", weeks: 2, reason: "болел ребёнок" },
+      "admin:anastasia",
+      WED2,
+    );
+    let page = await gradeSubsPage(ctx, WED2);
+    const sub = page.subscribers.find((x) => x.telegramId === 501)!;
+    // Месяц дал 2–5, выдача — 7 и 8 (6 — каникулы).
+    expect(sub.paidWeeks).toBe(6);
+    expect(sub.until).toBe(page.weeks.find((w) => w.key === "q3:9")!.startsAt);
+    expect(sub.history.at(-1)).toMatchObject({
+      kind: "grant",
+      weeks: 2,
+      reason: "болел ребёнок",
+      by: "anastasia",
+    });
+    expect(events(db)).toEqual([["order.grade_weeks", "болел ребёнок", "admin:anastasia"]]);
+
+    await revokeGradeGrant(
+      ctx,
+      { telegramId: 501, grantId, reason: "ошиблась" },
+      "admin:anastasia",
+    );
+    page = await gradeSubsPage(ctx, WED2);
+    expect(page.subscribers.find((x) => x.telegramId === 501)!.paidWeeks).toBe(4);
+    await expect(
+      revokeGradeGrant(ctx, { telegramId: 501, grantId, reason: "ещё раз" }, "admin:a"),
+    ).rejects.toThrow("уже отменена");
+  });
+
+  it("подарок тому, кто ничего не покупал: подписчик появляется, события заказа нет", async () => {
+    const { ctx, db } = withConfig();
+    await grantGradeWeeks(
+      ctx,
+      { telegramId: 777, classId: "c2", weeks: 1, reason: "пробная неделя" },
+      "admin:a",
+      WED2,
+    );
+    const page = await gradeSubsPage(ctx, WED2);
+    expect(page.subscribers.find((x) => x.telegramId === 777)).toMatchObject({
+      classId: "c2",
+      paidWeeks: 1,
+    });
+    expect(events(db)).toEqual([]);
+  });
+
+  it("перенос в другой класс: недели уходят в новый класс, событие в заказе", async () => {
+    const { ctx, db } = withConfig();
+    await moveGradeItem(
+      ctx,
+      { telegramId: 501, itemId: "i1", to: "c2", reason: "купили не тот класс" },
+      "admin:a",
+      WED2,
+    );
+    const page = await gradeSubsPage(ctx, WED2);
+    const subs = page.subscribers.filter((x) => x.telegramId === 501);
+    expect(subs.map((x) => [x.classId, x.paidWeeks])).toEqual([["c2", 4]]);
+    expect(subs[0]!.history[0]).toMatchObject({ movedFrom: "c1", reason: "купили не тот класс" });
+    expect(events(db)).toEqual([["order.grade_moved", "купили не тот класс", "admin:a"]]);
+  });
+
+  it("товары класса одной кнопкой: только с подключённым ботом, ссылка ведёт в класс", async () => {
+    const off = withConfig();
+    await expect(
+      createGradeProducts(off.ctx, { classId: "c2", prices: { week: 2500 } }),
+    ).rejects.toThrow("подключите бота");
+    const { ctx, db } = withConfig("aat_subs_bot");
+    const cfg = await createGradeProducts(ctx, {
+      classId: "c2",
+      prices: { week: 2500, month: 8000, quarter: 18000 },
+    });
+    const made = (db.tables.products as Array<Record<string, unknown>>).filter((p) =>
+      String(p.name).startsWith("2 класс"),
+    );
+    expect(made.map((p) => [p.name, p.price, p.file_url, p.fulfillment_kind])).toEqual([
+      ["2 класс — неделя", 2500, "https://t.me/aat_subs_bot?start=gs_c2", "digital"],
+      ["2 класс — месяц", 8000, "https://t.me/aat_subs_bot?start=gs_c2", "digital"],
+      ["2 класс — четверть", 18000, "https://t.me/aat_subs_bot?start=gs_c2", "digital"],
+    ]);
+    expect(cfg.classes[1]!.products).toEqual({
+      week: made[0]!.id,
+      month: made[1]!.id,
+      quarter: made[2]!.id,
+    });
+  });
+
+  it("товары без ссылки на бота видны в подсказке запуска и чинятся одной кнопкой", async () => {
+    const { ctx } = withConfig("aat_subs_bot");
+    let page = await gradeSubsPage(ctx, WED2);
+    expect(page.setup).toMatchObject({ tokenOk: true, bot: "aat_subs_bot", badLinks: P });
+    expect(await fixGradeLinks(ctx)).toEqual({ fixed: 2 });
+    page = await gradeSubsPage(ctx, WED2);
+    expect(page.setup.badLinks).toEqual([]);
+    expect(page.products.find((p) => p.id === P[0])!.fileUrl).toBe(
+      "https://t.me/aat_subs_bot?start=gs_c1",
+    );
+  });
+
+  it("без способа оплаты подсказка запуска просит его добавить; выключенный не считается", async () => {
+    const { ctx, db } = withConfig("aat_subs_bot");
+    db.tables.payment_methods = [];
+    expect((await gradeSubsPage(ctx, WED2)).setup.payOk).toBe(false);
+    db.tables.payment_methods = [{ id: "pm1", bot_id: T, country_code: "KZ", is_active: false }];
+    expect((await gradeSubsPage(ctx, WED2)).setup.payOk).toBe(false);
+    db.tables.payment_methods = [{ id: "pm1", bot_id: T, country_code: "KZ", is_active: true }];
+    expect((await gradeSubsPage(ctx, WED2)).setup.payOk).toBe(true);
+  });
+
+  it("сообщение подписчикам: каждому один раз, заблокировавший отмечен и дальше пропускается", async () => {
+    const { ctx, db } = withConfig("aat_subs_bot");
+    sentTg.length = 0;
+    for (const tg of [998, 999])
+      await grantGradeWeeks(
+        ctx,
+        { telegramId: tg, classId: "c1", weeks: 1, reason: "тест" },
+        "admin:a",
+        WED2,
+      );
+    const msg = {
+      id: "bc000001",
+      classId: "c1",
+      audience: "active" as const,
+      text: "Завтра <вебинар>",
+    };
+    const first = await gradeBroadcast(ctx, msg, WED2);
+    expect(first).toEqual({ total: 3, sent: 1, failed: 1, blocked: 1, left: 0 });
+    const toBuyer = sentTg.find((p) => p.chat_id === 501)!;
+    expect(toBuyer.text).toBe("<b>1 класс</b>\n\nЗавтра &lt;вебинар&gt;");
+    // Повтор того же сообщения: никому второй раз (и обрыв не повторяем — могло дойти).
+    const again = await gradeBroadcast(ctx, msg, WED2);
+    expect(again).toEqual({ total: 2, sent: 0, failed: 0, blocked: 0, left: 0 });
+    expect(sentTg.filter((p) => p.chat_id === 501)).toHaveLength(1);
+    const page = await gradeSubsPage(ctx, WED2);
+    expect(page.subscribers.find((x) => x.telegramId === 999)!.blocked).toBeTruthy();
+    expect(page.stats[0]!.blocked).toBe(1);
+    void db;
   });
 });

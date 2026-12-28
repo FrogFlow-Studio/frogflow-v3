@@ -56,6 +56,7 @@ const ALLOWED: Record<string, string[]> = {
   ],
   "src/app/admin/grade-subs.server.ts": [
     "товары подписок из настройки: не больше 3 на класс, классов до 12 (CLASSES_MAX) — до 36",
+    "ссылки товаров подписок (fixGradeLinks): те же до 36 товаров из настройки",
   ],
   "src/core/builder/clients.server.ts": [
     `${FIXED} (таблицы денег: счета и оплаты)`,

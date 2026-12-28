@@ -5,6 +5,7 @@ import { signedFileUrl } from "@/core/orders/orders";
 import { materialDownloadName } from "@/core/orders/pure";
 import { escapeHtml, type Msg } from "./copy";
 import { readCapped } from "@/lib/read-capped";
+import { gradeStartClass } from "./grade-subs/link";
 
 const MB = 1024 * 1024;
 /** Предел загрузки файла через облачный Bot API. */
@@ -94,6 +95,20 @@ export function telegramMaterialSender(
             inline_keyboard: [
               [{ text: m.courseStartBtn, callback_data: `lsn:${mat.lessonsInBot}:1` }],
               [{ text: m.courseSiteBtn, url: mat.url }],
+            ],
+          },
+        });
+        ok = r.ok;
+      } else if (mat.url && gradeStartClass(mat.url) !== null) {
+        // Подписка по классам: «файл» товара — вход в меню класса, не загрузка.
+        const cls = gradeStartClass(mat.url);
+        const r = await api.call("sendMessage", {
+          chat_id: chatId,
+          text: `${caption ? caption.replace(/^📁 /u, "✅ ") + "\n\n" : ""}${m.gradePaid}`,
+          parse_mode: "HTML",
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: m.gradeOpenBtn, callback_data: cls ? `gs:c:${cls}` : "gs:h" }],
             ],
           },
         });

@@ -79,6 +79,10 @@ export type OrderEventKind =
   | "access_extended"
   /** Ученика курса перевели в другой поток. */
   | "cohort_moved"
+  /** Подписка по классам: продавец выдал недели вручную (с причиной). */
+  | "grade_weeks"
+  /** Подписка по классам: покупку перенесли в другой класс (с причиной). */
+  | "grade_moved"
   | "approval_sent"
   | "approval_ok"
   | "approval_changes"
@@ -411,6 +415,16 @@ export function describeOrderEvent(e: Pick<OrderEvent, "kind" | "actor" | "paylo
     case "access_extended":
       return {
         text: `Доступ к курсу продлён до ${str(p.until)}${who} — причина: ${str(p.reason)}`,
+        tone: "ok",
+      };
+    case "grade_weeks":
+      return {
+        text: `${num(p.weeks) > 0 ? `Выдано недель подписки: ${num(p.weeks)}` : "Ручная выдача недель отменена"} (${str(p.cls)})${who} — причина: ${str(p.reason)}`,
+        tone: num(p.weeks) > 0 ? "ok" : "warn",
+      };
+    case "grade_moved":
+      return {
+        text: `Подписка перенесена в другой класс: «${str(p.from)}» → «${str(p.to)}»${who} — причина: ${str(p.reason)}`,
         tone: "ok",
       };
     case "cohort_moved":

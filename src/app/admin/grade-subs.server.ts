@@ -2,7 +2,12 @@ import {
   FILES_PER_WEEK_MAX,
   LINKS_PER_WEEK_MAX,
   MATERIALS_PREFIX,
+  claimMark,
   gradeProductIds,
+  markBlocked,
+  readAllAdjustments,
+  readBlocked,
+  updateAdjustments,
   gradeSubsOn,
   materialsCount,
   readClassMaterials,
@@ -14,13 +19,21 @@ import {
   type WeekMaterials,
 } from "@/core/grade-subs/store.server";
 import {
+  ADJUSTMENTS_MAX,
+  GRANT_WEEKS_MAX,
+  PERIODS,
+  REASON_MAX,
   accessByClass,
   accessEndsAt,
   calendar,
   parseConfig,
+  weekIndexAt,
   type GradeConfig,
+  type Period,
 } from "@/core/grade-subs/model";
+import { gradeStartClass, gradeStartLink } from "@/channels/telegram/grade-subs/link";
 import { selectIn } from "@/core/courses/db.server";
+import { recordOrderEvent } from "@/core/orders/events";
 import { UserError } from "@/core/i18n/user-error";
 import { isIssuedUploadKey } from "@/core/storage/upload";
 import type { TenantContext } from "@/core/tenant/resolve.server";
@@ -37,7 +50,30 @@ function ensureOn(ctx: TenantContext) {
     throw new UserError("err.gradeSubs.off", "Подписки по классам не подключены у этого магазина.");
 }
 
-export type GradeProduct = { id: string; name: string; price: number; currency: string };
+export type GradeProduct = {
+  id: string;
+  name: string;
+  price: number;
+  currency: string;
+  /** Ссылка, которую выдаёт оплаченный заказ (для подписки — вход в бота). */
+  fileUrl: string | null;
+};
+/** Одна строка истории подписчика: покупка, ручная выдача или перенос. */
+export type GradeEntry =
+  | {
+      kind: "order";
+      itemId: string;
+      orderId: number;
+      period: Period;
+      at: number;
+      /** Сколько учебных недель дала (с учётом правил и продлений). */
+      weeks: number;
+      /** Перенесена из другого класса (id прежнего класса). */
+      movedFrom: string | null;
+      reason: string;
+    }
+  | { kind: "grant"; grantId: string; at: number; weeks: number; reason: string; by: string };
+
 export type GradeSubscriber = {
   telegramId: number;
   name: string;
@@ -45,7 +81,39 @@ export type GradeSubscriber = {
   classId: string;
   /** До какого момента открыт доступ (мс), null — оплаченных недель нет. */
   until: number | null;
+  /** Сколько учебных недель оплачено всего. */
+  paidWeeks: number;
+  /** Заблокировал бота (когда узнали, ISO). */
+  blocked: string | null;
+  history: GradeEntry[];
 };
+
+/** Цифры класса для продавца. */
+export type GradeStats = {
+  classId: string;
+  active: number;
+  /** Доступ кончается в ближайшие 7 дней. */
+  ending: number;
+  /** Был доступ, кончился и не продлён. */
+  ended: number;
+  blocked: number;
+};
+
+/** Шаги запуска: что ещё сделать, чтобы бот продавал. */
+export type GradeSetup = {
+  bot: string | null;
+  tokenOk: boolean;
+  /** Есть чем заплатить: способ оплаты с реквизитами, Kaspi Pay или Robokassa. */
+  payOk: boolean;
+  quarters: boolean;
+  classOpen: boolean;
+  /** Открытые классы без единого товара. */
+  noProducts: string[];
+  /** Товары подписки без ссылки на бота: после оплаты подписка не откроется. */
+  badLinks: string[];
+};
+
+const DAY_MS = 86_400_000;
 
 export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
   ensureOn(ctx);
@@ -53,7 +121,7 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
   const weeks = calendar(cfg, ctx.timezone);
   const { data: rows, error } = await ctx.db
     .from("products")
-    .select("id, name, price, currency, fulfillment_kind")
+    .select("id, name, price, currency, fulfillment_kind, file_url")
     .eq("fulfillment_kind", "digital")
     .order("name")
     .order("id");
@@ -63,6 +131,7 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
     name: r.name,
     price: Number(r.price),
     currency: r.currency ?? "KZT",
+    fileUrl: r.file_url ?? null,
   }));
 
   // Сколько материалов в каждой клетке «предмет × неделя»: ключ `класс:предмет:четверть:номер`.
@@ -74,29 +143,83 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
 
   // Подписчики: у кого по классу есть оплаченные недели.
   const purchases = await readPurchases(ctx, cfg);
+  const adjustments = await readAllAdjustments(ctx);
+  const blocked = await readBlocked(ctx);
   const subs: GradeSubscriber[] = [];
   for (const [telegramId, list] of purchases) {
-    for (const [classId, acc] of accessByClass(weeks, list))
-      subs.push({ telegramId, name: "", username: null, classId, until: accessEndsAt(weeks, acc) });
+    const adj = adjustments.get(telegramId);
+    for (const [classId, acc] of accessByClass(weeks, list)) {
+      const given = new Map(acc.byPurchase.map((b) => [b.itemId, b.weeks.length]));
+      const history: GradeEntry[] = list
+        .filter((p) => p.classId === classId)
+        .sort((a, b) => a.at - b.at)
+        .map((p): GradeEntry => {
+          const weeksGot = given.get(p.itemId) ?? 0;
+          if (p.itemId.startsWith("g:")) {
+            const g = adj?.grants.find((x) => `g:${x.id}` === p.itemId);
+            return {
+              kind: "grant",
+              grantId: p.itemId.slice(2),
+              at: p.at,
+              weeks: weeksGot,
+              reason: g?.reason ?? "",
+              by: g?.by ?? "",
+            };
+          }
+          const move = adj?.moves.filter((m) => m.itemId === p.itemId).at(-1);
+          return {
+            kind: "order",
+            itemId: p.itemId,
+            orderId: p.orderId,
+            period: p.period,
+            at: p.at,
+            weeks: weeksGot,
+            movedFrom: move ? move.from : null,
+            reason: move?.reason ?? "",
+          };
+        });
+      subs.push({
+        telegramId,
+        name: "",
+        username: null,
+        classId,
+        until: accessEndsAt(weeks, acc),
+        paidWeeks: acc.weeks.length,
+        blocked: blocked.get(telegramId) ?? null,
+        history,
+      });
+    }
   }
   const people = await selectIn<{
     telegram_id: number;
     first_name: string | null;
     last_name: string | null;
     username: string | null;
-  }>("подписчики", [...new Set(subs.map((s) => s.telegramId))], (chunk) =>
+  }>("подписчики", [...new Set(subs.map((x) => x.telegramId))], (chunk) =>
     ctx.db
       .from("bot_users")
       .select("telegram_id, first_name, last_name, username")
       .in("telegram_id", chunk as number[]),
   );
   const byTg = new Map(people.map((p) => [Number(p.telegram_id), p]));
-  for (const s of subs) {
-    const p = byTg.get(s.telegramId);
-    s.name = [p?.first_name, p?.last_name].filter(Boolean).join(" ") || String(s.telegramId);
-    s.username = p?.username ?? null;
+  for (const x of subs) {
+    const p = byTg.get(x.telegramId);
+    x.name = [p?.first_name, p?.last_name].filter(Boolean).join(" ") || String(x.telegramId);
+    x.username = p?.username ?? null;
   }
   subs.sort((a, b) => (b.until ?? 0) - (a.until ?? 0) || a.telegramId - b.telegramId);
+
+  const stats: GradeStats[] = cfg.classes.map((c) => {
+    const mine = subs.filter((x) => x.classId === c.id);
+    return {
+      classId: c.id,
+      active: mine.filter((x) => x.until != null && x.until > now).length,
+      ending: mine.filter((x) => x.until != null && x.until > now && x.until - now <= 7 * DAY_MS)
+        .length,
+      ended: mine.filter((x) => x.until != null && x.until <= now).length,
+      blocked: mine.filter((x) => x.blocked).length,
+    };
+  });
 
   return {
     cfg,
@@ -114,6 +237,53 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
     products,
     counts,
     subscribers: subs,
+    stats,
+    setup: gradeSetup(ctx, cfg, products, await canTakePayment(ctx)),
+  };
+}
+
+/**
+ * Может ли магазин принять оплату подписки: активный способ оплаты
+ * (реквизиты, чек) или готовая касса Kaspi Pay / Robokassa. Без этого
+ * покупатель дойдёт до «Купить» и упрётся в пустой выбор оплаты.
+ */
+async function canTakePayment(ctx: TenantContext): Promise<boolean> {
+  const { count, error } = await ctx.db
+    .from("payment_methods")
+    .select("id", { count: "exact", head: true })
+    .eq("is_active", true);
+  if (error) throw serverFailure(`Способы оплаты: ${error.message}`);
+  if ((count ?? 0) > 0) return true;
+  const { kaspiApipayFor, robokassaFor } = await import("@/core/payments/payment");
+  if ((await kaspiApipayFor(ctx)).ready) return true;
+  return (await robokassaFor(ctx)).ready;
+}
+
+function gradeSetup(
+  ctx: TenantContext,
+  cfg: GradeConfig,
+  products: GradeProduct[],
+  payOk: boolean,
+): GradeSetup {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const badLinks: string[] = [];
+  for (const c of cfg.classes)
+    for (const p of PERIODS) {
+      const pid = c.products[p];
+      const prod = pid ? byId.get(pid) : undefined;
+      if (prod && (prod.fileUrl == null || gradeStartClass(prod.fileUrl) === null))
+        badLinks.push(prod.id);
+    }
+  return {
+    bot: ctx.tenant.settings.telegram?.username ?? null,
+    tokenOk: Boolean(ctx.tenant.telegramTokenEnc),
+    payOk,
+    quarters: cfg.quarters.length > 0,
+    classOpen: cfg.classes.some((c) => c.open),
+    noProducts: cfg.classes
+      .filter((c) => c.open && PERIODS.every((p) => !c.products[p]))
+      .map((c) => c.id),
+    badLinks,
   };
 }
 
@@ -227,4 +397,353 @@ export async function saveGradeWeek(
   );
   if (!saved) throw serverFailure("Материалы недели не сохранились");
   return saved;
+}
+
+/* ───────── Ручные правки подписчика ───────── */
+
+function cleanReason(reason: string): string {
+  const r = reason.trim().slice(0, REASON_MAX);
+  if (!r) throw new UserError("err.gradeSubs.reason", "Напишите причину: она останется в истории.");
+  return r;
+}
+
+const shortId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/** Последний заказ покупателя по классу: к нему пишется событие в историю заказа. */
+async function lastOrderOf(
+  ctx: TenantContext,
+  cfg: GradeConfig,
+  telegramId: number,
+  classId: string,
+): Promise<number | null> {
+  const list = (await readPurchases(ctx, cfg, telegramId)).get(telegramId) ?? [];
+  const mine = list.filter((p) => p.classId === classId && p.orderId > 0);
+  return mine.length ? mine.sort((a, b) => a.at - b.at).at(-1)!.orderId : null;
+}
+
+/**
+ * Выдать покупателю N учебных недель класса (подарок, компенсация,
+ * продление): как покупка «N недель» сейчас — продолжает с недели после
+ * последней оплаченной. В истории подписчика и заказа — с причиной.
+ */
+export async function grantGradeWeeks(
+  ctx: TenantContext,
+  input: { telegramId: number; classId: string; weeks: number; reason: string },
+  actor: string,
+  now = Date.now(),
+): Promise<{ ok: true; grantId: string }> {
+  ensureOn(ctx);
+  const cfg = await readConfig(ctx);
+  const cls = cfg.classes.find((c) => c.id === input.classId);
+  if (!cls)
+    throw new UserError(
+      "err.gradeSubs.cell",
+      "Такой недели или предмета уже нет. Обновите страницу.",
+    );
+  if (!Number.isInteger(input.weeks) || input.weeks < 1 || input.weeks > GRANT_WEEKS_MAX)
+    throw new UserError("err.gradeSubs.weeks", "Выдать можно от 1 до {max} недель.", {
+      max: GRANT_WEEKS_MAX,
+    });
+  const reason = cleanReason(input.reason);
+  if (weekIndexAt(calendar(cfg, ctx.timezone), now) < 0)
+    throw new UserError(
+      "err.gradeSubs.noWeeks",
+      "Впереди нет учебных недель. Добавьте четверть в «Настройке».",
+    );
+  const grantId = shortId();
+  const by = actor.replace(/^admin:/, "");
+  const saved = await updateAdjustments(ctx, input.telegramId, (a) => {
+    if (a.grants.length + a.moves.length >= ADJUSTMENTS_MAX) return null;
+    return {
+      ...a,
+      grants: [
+        ...a.grants,
+        { id: grantId, classId: cls.id, weeks: input.weeks, at: now, reason, by },
+      ],
+    };
+  });
+  if (!saved)
+    throw new UserError(
+      "err.gradeSubs.tooManyEdits",
+      "У этого подписчика слишком много ручных правок. Напишите в поддержку.",
+    );
+  const orderId = await lastOrderOf(ctx, cfg, input.telegramId, cls.id);
+  if (orderId)
+    await recordOrderEvent(
+      ctx,
+      orderId,
+      "grade_weeks",
+      { weeks: input.weeks, cls: cls.title, reason },
+      actor,
+    );
+  return { ok: true, grantId };
+}
+
+/** Отменить ручную выдачу (ошиблись человеком или числом). */
+export async function revokeGradeGrant(
+  ctx: TenantContext,
+  input: { telegramId: number; grantId: string; reason: string },
+  actor: string,
+): Promise<{ ok: true }> {
+  ensureOn(ctx);
+  const reason = cleanReason(input.reason);
+  let removed: { classId: string } | null = null;
+  await updateAdjustments(ctx, input.telegramId, (a) => {
+    const g = a.grants.find((x) => x.id === input.grantId);
+    if (!g) return null;
+    removed = { classId: g.classId };
+    return { ...a, grants: a.grants.filter((x) => x.id !== input.grantId) };
+  });
+  const gone = removed as { classId: string } | null;
+  if (!gone)
+    throw new UserError("err.gradeSubs.gone", "Эта правка уже отменена. Обновите страницу.");
+  const cfg = await readConfig(ctx);
+  const orderId = await lastOrderOf(ctx, cfg, input.telegramId, gone.classId);
+  const title = cfg.classes.find((c) => c.id === gone.classId)?.title ?? gone.classId;
+  if (orderId)
+    await recordOrderEvent(ctx, orderId, "grade_weeks", { weeks: 0, cls: title, reason }, actor);
+  return { ok: true };
+}
+
+/**
+ * Перенести покупку в другой класс («ошиблись классом»): недели
+ * пересчитываются в новом классе по тем же правилам, по дате заказа.
+ */
+export async function moveGradeItem(
+  ctx: TenantContext,
+  input: { telegramId: number; itemId: string; to: string; reason: string },
+  actor: string,
+  now = Date.now(),
+): Promise<{ ok: true }> {
+  ensureOn(ctx);
+  const cfg = await readConfig(ctx);
+  const to = cfg.classes.find((c) => c.id === input.to);
+  if (!to)
+    throw new UserError(
+      "err.gradeSubs.cell",
+      "Такой недели или предмета уже нет. Обновите страницу.",
+    );
+  const reason = cleanReason(input.reason);
+  const list = (await readPurchases(ctx, cfg, input.telegramId)).get(input.telegramId) ?? [];
+  const item = list.find((p) => p.itemId === input.itemId && p.orderId > 0);
+  if (!item)
+    throw new UserError("err.gradeSubs.gone", "Эта правка уже отменена. Обновите страницу.");
+  if (item.classId === to.id) return { ok: true };
+  const by = actor.replace(/^admin:/, "");
+  const saved = await updateAdjustments(ctx, input.telegramId, (a) =>
+    a.grants.length + a.moves.length >= ADJUSTMENTS_MAX
+      ? null
+      : {
+          ...a,
+          moves: [
+            ...a.moves,
+            { itemId: item.itemId, from: item.classId, to: to.id, at: now, reason, by },
+          ],
+        },
+  );
+  if (!saved)
+    throw new UserError(
+      "err.gradeSubs.tooManyEdits",
+      "У этого подписчика слишком много ручных правок. Напишите в поддержку.",
+    );
+  const fromTitle = cfg.classes.find((c) => c.id === item.classId)?.title ?? item.classId;
+  await recordOrderEvent(
+    ctx,
+    item.orderId,
+    "grade_moved",
+    { from: fromTitle, to: to.title, reason },
+    actor,
+  );
+  return { ok: true };
+}
+
+/* ───────── Товары класса ───────── */
+
+const PERIOD_NAME: Record<Period, string> = { week: "неделя", month: "месяц", quarter: "четверть" };
+export const PRICE_MAX = 10_000_000;
+
+/**
+ * Создать товары класса (неделя, месяц, четверть) одной кнопкой: цифровые,
+ * в тенге, с выдачей «вход в бота» (ссылка `?start=gs_<класс>`), и сразу
+ * привязать их к классу. Срок, у которого товар уже есть, не трогаем.
+ */
+export async function createGradeProducts(
+  ctx: TenantContext,
+  input: { classId: string; prices: Partial<Record<Period, number>> },
+): Promise<GradeConfig> {
+  ensureOn(ctx);
+  const username = ctx.tenant.settings.telegram?.username;
+  if (!ctx.tenant.telegramTokenEnc || !username)
+    throw new UserError(
+      "err.gradeSubs.noBot",
+      "Сначала подключите бота: «Настройки» → «Каналы» → Telegram.",
+    );
+  const cfg = await readConfig(ctx);
+  const cls = cfg.classes.find((c) => c.id === input.classId);
+  if (!cls)
+    throw new UserError(
+      "err.gradeSubs.cell",
+      "Такой недели или предмета уже нет. Обновите страницу.",
+    );
+  const todo = PERIODS.filter((p) => !cls.products[p] && input.prices[p] != null);
+  if (!todo.length)
+    throw new UserError("err.gradeSubs.price", "Укажите цену хотя бы одного срока.");
+  for (const p of todo) {
+    const price = input.prices[p]!;
+    if (!Number.isInteger(price) || price < 1 || price > PRICE_MAX)
+      throw new UserError("err.gradeSubs.price", "Укажите цену хотя бы одного срока.");
+  }
+  const link = gradeStartLink(username, cls.id);
+  const created: Partial<Record<Period, string>> = {};
+  try {
+    for (const p of todo) {
+      const { data, error } = await ctx.db
+        .from("products")
+        .insert({
+          bot_id: ctx.tenant.id,
+          name: `${cls.title} — ${PERIOD_NAME[p]}`,
+          description: "",
+          price: input.prices[p]!,
+          currency: "KZT",
+          is_active: true,
+          fulfillment_kind: "digital",
+          file_url: link,
+          category_ids: [],
+          country_prices: {},
+        })
+        .select("id")
+        .single();
+      if (error || !data) throw serverFailure(`Товар подписки: ${error?.message ?? "не создан"}`);
+      created[p] = data.id;
+    }
+  } finally {
+    const { noteCatalogChanged } = await import("@/core/catalog/active-cache");
+    await noteCatalogChanged(ctx);
+  }
+  const saved = await updateConfig(ctx, (c) => ({
+    ...c,
+    classes: c.classes.map((x) =>
+      x.id === cls.id ? { ...x, products: { ...created, ...x.products } } : x,
+    ),
+  }));
+  if (!saved) throw serverFailure("Настройка подписок не сохранилась");
+  return saved;
+}
+
+/** Поставить товарам подписки ссылку «вход в бота» вместо пустой или чужой. */
+export async function fixGradeLinks(ctx: TenantContext): Promise<{ fixed: number }> {
+  ensureOn(ctx);
+  const username = ctx.tenant.settings.telegram?.username;
+  if (!ctx.tenant.telegramTokenEnc || !username)
+    throw new UserError(
+      "err.gradeSubs.noBot",
+      "Сначала подключите бота: «Настройки» → «Каналы» → Telegram.",
+    );
+  const cfg = await readConfig(ctx);
+  const want = new Map<string, string>();
+  for (const c of cfg.classes)
+    for (const p of PERIODS) {
+      const pid = c.products[p];
+      if (pid) want.set(pid, gradeStartLink(username, c.id));
+    }
+  let fixed = 0;
+  if (!want.size) return { fixed };
+  const { data: rows, error } = await ctx.db
+    .from("products")
+    .select("id, file_url")
+    .in("id", [...want.keys()]);
+  if (error) throw serverFailure(`Товары подписок: ${error.message}`);
+  try {
+    for (const r of rows ?? []) {
+      if (r.file_url && gradeStartClass(r.file_url) !== null) continue;
+      const res = await ctx.db
+        .from("products")
+        .update({ file_url: want.get(r.id)! })
+        .eq("id", r.id)
+        .select("id");
+      if (res.error) throw serverFailure(`Товар подписки: ${res.error.message}`);
+      fixed += (res.data ?? []).length;
+    }
+  } finally {
+    const { noteCatalogChanged } = await import("@/core/catalog/active-cache");
+    await noteCatalogChanged(ctx);
+  }
+  return { fixed };
+}
+
+/* ───────── Сообщение подписчикам класса ───────── */
+
+export type GradeAudience = "active" | "ended" | "all";
+export const BROADCAST_TEXT_MAX = 2000;
+const BROADCAST_BUDGET_MS = 50_000;
+
+/**
+ * Сообщение подписчикам класса из админки. Каждый получает его один раз:
+ * отметку `bc` ставит условная запись ДО отправки, повторное нажатие (или
+ * «продолжить» после нехватки времени) шлёт только тем, кому ещё не ушло.
+ * Обрыв не повторяем: сообщение могло дойти.
+ */
+export async function gradeBroadcast(
+  ctx: TenantContext,
+  input: { id: string; classId: string; audience: GradeAudience; text: string },
+  now = Date.now(),
+): Promise<{ total: number; sent: number; failed: number; blocked: number; left: number }> {
+  ensureOn(ctx);
+  const text = input.text.trim();
+  if (!text || text.length > BROADCAST_TEXT_MAX)
+    throw new UserError("err.gradeSubs.text", "Напишите текст сообщения, до {max} знаков.", {
+      max: BROADCAST_TEXT_MAX,
+    });
+  const { adminTelegramApi } = await import("@/channels/telegram/notify");
+  const { escapeHtml } = await import("@/channels/telegram/copy");
+  const { telegramFailureCode } = await import("@/core/notify/deliver");
+  const api = adminTelegramApi(ctx);
+  if (!api)
+    throw new UserError(
+      "err.gradeSubs.noBot",
+      "Сначала подключите бота: «Настройки» → «Каналы» → Telegram.",
+    );
+  const cfg = await readConfig(ctx);
+  const cls = cfg.classes.find((c) => c.id === input.classId);
+  if (!cls)
+    throw new UserError(
+      "err.gradeSubs.cell",
+      "Такой недели или предмета уже нет. Обновите страницу.",
+    );
+  const weeks = calendar(cfg, ctx.timezone);
+  const blocked = await readBlocked(ctx);
+  const targets: number[] = [];
+  for (const [tg, list] of await readPurchases(ctx, cfg)) {
+    const acc = accessByClass(weeks, list).get(cls.id);
+    const until = accessEndsAt(weeks, acc);
+    if (until == null || blocked.has(tg)) continue;
+    const on = until > now;
+    if (input.audience === "all" || (input.audience === "active") === on) targets.push(tg);
+  }
+  targets.sort((a, b) => a - b);
+  const out = { total: targets.length, sent: 0, failed: 0, blocked: 0, left: 0 };
+  const started = Date.now();
+  for (const tg of targets) {
+    if (Date.now() - started > BROADCAST_BUDGET_MS) {
+      out.left++;
+      continue;
+    }
+    if (!(await claimMark(ctx, tg, cls.id, "bc", input.id))) continue;
+    const r = await api.call("sendMessage", {
+      chat_id: tg,
+      text: `<b>${escapeHtml(cls.title)}</b>\n\n${escapeHtml(text)}`,
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: `📚 ${cls.title}`.slice(0, 60), callback_data: `gs:c:${cls.id}` }],
+        ],
+      },
+    });
+    if (r.ok) out.sent++;
+    else if (telegramFailureCode(r.description) === "blocked") {
+      out.blocked++;
+      await markBlocked(ctx, tg, new Date(now));
+    } else out.failed++;
+  }
+  return out;
 }

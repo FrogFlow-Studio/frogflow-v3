@@ -1,8 +1,11 @@
 import { accessByClass, calendar } from "@/core/grade-subs/model";
-import { readConfig, readPurchases, readWeekMaterials } from "@/core/grade-subs/store.server";
-import type { OrderItemRow } from "@/core/orders/order-model";
-import { isIssuedUploadKey } from "@/core/storage/upload";
-import { telegramMaterialSender } from "../deliver";
+import {
+  clearBlocked,
+  readConfig,
+  readPurchases,
+  readWeekMaterials,
+} from "@/core/grade-subs/store.server";
+import { sendWeekMaterials } from "./send.server";
 import type { Bot } from "../update/bot";
 import { GRADE_COPY } from "./copy";
 import { classScreen, homeScreen, subjectScreen, weekTap, type Screen, type View } from "./screens";
@@ -46,9 +49,23 @@ async function show(b: Bot, screen: Screen, messageId?: number): Promise<void> {
   await b.api.call("sendMessage", { chat_id: b.chatId, ...body });
 }
 
-/** /start и кнопка «Мои классы»: список классов. */
+/** Кнопка «Мои классы»: список классов. */
 export async function gradeHome(b: Bot, messageId?: number): Promise<void> {
   await show(b, homeScreen(await gradeView(b)), messageId);
+}
+
+/**
+ * /start: список классов, а по ссылке `?start=gs_<класс>` (её выдаёт
+ * оплаченный заказ) — сразу экран класса. Кто снова написал боту, тот его
+ * разблокировал: отметку «заблокировал» снимаем.
+ */
+export async function gradeStart(b: Bot, payload: string): Promise<void> {
+  const tg = b.customer.telegramId;
+  if (tg) await clearBlocked(b.ctx, tg).catch(() => {});
+  const v = await gradeView(b);
+  const classId = /^gs_([a-z0-9_-]{1,12})$/.exec(payload)?.[1];
+  const cls = classId ? v.cfg.classes.find((c) => c.id === classId) : undefined;
+  await show(b, cls ? classScreen(v, cls) : homeScreen(v));
 }
 
 /** Нажатие кнопки с `gs:`. */
@@ -66,7 +83,13 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
     const tap = weekTap(v, cls, subjectId, quarterId, Number(no));
     if (tap.kind === "missing") return show(b, classScreen(v, cls), messageId);
     if (tap.kind !== "open") {
-      await b.api.call("sendMessage", { chat_id: b.chatId, text: tap.text });
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: tap.text,
+        ...(tap.kind === "locked" && tap.keyboard.length
+          ? { reply_markup: { inline_keyboard: tap.keyboard } }
+          : {}),
+      });
       return;
     }
     const mats = await readWeekMaterials(b.ctx, cls.id, subjectId, tap.week.key);
@@ -77,16 +100,6 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
       });
       return;
     }
-    // Отправка — тем же путём, что выдача заказа: документ по подписанной
-    // ссылке, при отказе — файлом, иначе ссылкой; один раз, без повторов.
-    const send = telegramMaterialSender(b.api, b.chatId, b.m);
-    const item = { name_snapshot: tap.title } as OrderItemRow;
-    await send(item, [
-      // Только файлы своего магазина: чужой ключ хранилища не отдаём, даже если он записан.
-      ...mats.files
-        .filter((f) => isIssuedUploadKey(b.ctx.tenant.id, f.path))
-        .map((f) => ({ path: f.path, name: f.name, url: null })),
-      ...mats.links.map((l) => ({ path: null, name: l.title, url: l.url, note: l.title })),
-    ]);
+    await sendWeekMaterials(b.ctx, b.api, b.chatId, b.m, tap.title, mats, v.cfg.protect);
   }
 }

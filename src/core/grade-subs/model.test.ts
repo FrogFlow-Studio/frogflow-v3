@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   accessByClass,
   accessEndsAt,
+  applyAdjustments,
+  parseAdjustments,
   calendar,
   dueNotice,
   grantFor,
@@ -253,5 +255,87 @@ describe("настройка", () => {
       end: undefined,
     });
     expect(parseMarks("x")).toEqual({});
+  });
+});
+
+/** Суббота недели q3:<no>, 12:00 по Алматы (неделя начинается в понедельник). */
+const saturdayOf = (no: number) =>
+  W.find((w) => w.key === `q3:${no}`)!.startsAt + 5 * DAY + 4 * HOUR;
+
+describe("покупка в выходные (решение 27.12)", () => {
+  it("неделя в субботу: уходящая неделя сразу и следующая по сроку", () => {
+    expect(weeksOf([buy("week", saturdayOf(2))])).toEqual(["q3:2", "q3:3"]);
+  });
+
+  it("месяц в воскресенье: уходящая и 4 учебные со следующей (каникулы мимо)", () => {
+    const sunday = saturdayOf(2) + DAY;
+    expect(weeksOf([buy("month", sunday)])).toEqual(["q3:2", "q3:3", "q3:4", "q3:5", "q3:7"]);
+  });
+
+  it("пятница — ещё будни: только текущая неделя", () => {
+    expect(weeksOf([buy("week", saturdayOf(2) - DAY)])).toEqual(["q3:2"]);
+  });
+
+  it("продление в субботу при оплаченной текущей: просто следующая, без подарка", () => {
+    expect(weeksOf([buy("week", inWeek(2)), buy("week", saturdayOf(2))])).toEqual(["q3:2", "q3:3"]);
+  });
+
+  it("суббота перед каникулами: уходящая и первая учебная после каникул", () => {
+    expect(weeksOf([buy("week", saturdayOf(5))])).toEqual(["q3:5", "q3:7"]);
+  });
+
+  it("четверть в субботу — как всегда, вся четверть", () => {
+    expect(weeksOf([buy("quarter", saturdayOf(2))])).toHaveLength(9);
+  });
+
+  it("экран класса показывает то же, что откроется: grantFor с выходными", () => {
+    expect(keys(W, grantFor(W, "week", saturdayOf(3), -1))).toEqual(["q3:3", "q3:4"]);
+  });
+});
+
+describe("ручные правки продавца", () => {
+  it("выдача N недель продолжает после оплаченных", () => {
+    const paid = [buy("week", inWeek(2))];
+    const adj = parseAdjustments(
+      JSON.stringify({
+        grants: [
+          { id: "g1", classId: "c1", weeks: 2, at: inWeek(2) + HOUR, reason: "подарок", by: "a" },
+        ],
+        moves: [],
+      }),
+    );
+    expect(weeksOf(applyAdjustments(paid, adj))).toEqual(["q3:2", "q3:3", "q3:4"]);
+  });
+
+  it("перенос покупки: недели уходят в новый класс, последний перенос главный", () => {
+    const p = buy("month", inWeek(2));
+    const adj = parseAdjustments(
+      JSON.stringify({
+        grants: [],
+        moves: [
+          { itemId: p.itemId, from: "c1", to: "c2", at: 2, reason: "ошиблись", by: "a" },
+          { itemId: p.itemId, from: "c2", to: "c3", at: 3, reason: "снова", by: "a" },
+        ],
+      }),
+    );
+    const access = accessByClass(W, applyAdjustments([p], adj));
+    expect(access.has("c1")).toBe(false);
+    expect(keys(W, access.get("c3")!.weeks)).toEqual(["q3:2", "q3:3", "q3:4", "q3:5"]);
+  });
+
+  it("битые правки отбрасываются по одной", () => {
+    const adj = parseAdjustments(
+      JSON.stringify({
+        grants: [
+          { id: "g1", classId: "c1", weeks: 0, at: 1 },
+          { id: "g2", classId: "BAD!", weeks: 1, at: 1 },
+          { id: "g3", classId: "c1", weeks: 3, at: 1, reason: "ok" },
+        ],
+        moves: [{ itemId: "", from: "c1", to: "c2", at: 1 }],
+      }),
+    );
+    expect(adj.grants.map((g) => g.id)).toEqual(["g3"]);
+    expect(adj.moves).toEqual([]);
+    expect(parseAdjustments("{не json")).toEqual({ grants: [], moves: [] });
   });
 });

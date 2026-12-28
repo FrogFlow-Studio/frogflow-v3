@@ -1980,6 +1980,54 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "cell .extend({ files: z .array( z.object({ path: z.string().max(200), name: z.string().trim().min(1).max(120), size: z.number().int().nonnegative().nullable(), }), ) .max(50), links: z .array(z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500) })) .max(50), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), })"
  },
  {
+  "name": "grantGradeWeeksFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Выдать подписчику недели класса вручную (подарок, компенсация, продление).",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (grantGradeWeeks)",
+  "input": "z .object({ telegramId: tg, classId: z.string().max(12), weeks: z.number().int().min(1).max(16), reason, }); где reason = z.string().trim().min(1).max(200); tg = z.number().int().positive()"
+ },
+ {
+  "name": "revokeGradeGrantFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Отменить ручную выдачу недель.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (revokeGradeGrant)",
+  "input": "z.object({ telegramId: tg, grantId: z.string().max(20), reason }); где reason = z.string().trim().min(1).max(200); tg = z.number().int().positive()"
+ },
+ {
+  "name": "moveGradeItemFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Перенести покупку подписки в другой класс.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (moveGradeItem)",
+  "input": "z .object({ telegramId: tg, itemId: z.string().max(40), to: z.string().max(12), reason }); где reason = z.string().trim().min(1).max(200); tg = z.number().int().positive()"
+ },
+ {
+  "name": "createGradeProductsFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Создать товары класса (неделя, месяц, четверть) и привязать их.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (createGradeProducts)",
+  "input": "z .object({ classId: z.string().max(12), prices: z.object({ week: price, month: price, quarter: price }), }); где price = z.number().int().min(1).max(10_000_000).optional()"
+ },
+ {
+  "name": "fixGradeLinksFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Поставить товарам подписки ссылку «вход в бота».",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (fixGradeLinks)",
+  "input": ""
+ },
+ {
+  "name": "gradeBroadcastFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Сообщение подписчикам класса (каждому один раз).",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (gradeBroadcast)",
+  "input": "z .object({ id: z.string().regex(/^[a-z0-9]{6,24}$/), classId: z.string().max(12), audience: z.enum([\"active\", \"ended\", \"all\"]), text: z.string().trim().min(1).max(2000), })"
+ },
+ {
   "name": "ticketsFn",
   "file": "admin/helpdesk.functions",
   "method": "GET",

@@ -1,12 +1,15 @@
 import type { TenantContext } from "@/core/tenant/resolve.server";
 import { pageAll } from "@/core/db/page";
 import { readSetting, selectIn } from "@/core/courses/db.server";
-import { updateSettingAtomic, updateSettingStamped } from "@/core/settings/settings";
+import { trySetSetting, updateSettingAtomic, updateSettingStamped } from "@/core/settings/settings";
 import { serverFailure } from "@/lib/server-failure";
 import {
+  applyAdjustments,
+  parseAdjustments,
   parseConfig,
   parseMarks,
   productTarget,
+  type Adjustments,
   type GradeConfig,
   type NotifyMarks,
   type Purchase,
@@ -16,12 +19,18 @@ import {
  * Хранение модуля «Подписки по классам» без изменения схемы:
  * - `grade_subs` — настройка (четверти, классы, предметы, товары);
  * - `gsub_m:<класс>:<предмет>:<неделя>` — материалы одной недели;
- * - `gsub_n:<telegram>:<класс>` — отметки сообщений покупателю.
- * Подписки — вывод из выданных заказов (core/grade-subs/model).
+ * - `gsub_n:<telegram>:<класс>` — отметки сообщений покупателю;
+ * - `gsub_g:<telegram>` — ручные правки продавца (выданные недели, перенос класса);
+ * - `gsub_x:<telegram>` — покупатель заблокировал бота (когда узнали);
+ * - `gsub_f:<файл>` — file_id Telegram уже отправленного файла.
+ * Подписки — вывод из выданных заказов и ручных правок (core/grade-subs/model).
  */
 export const CONFIG_KEY = "grade_subs";
 export const MATERIALS_PREFIX = "gsub_m:";
 export const MARKS_PREFIX = "gsub_n:";
+export const ADJUST_PREFIX = "gsub_g:";
+export const BLOCKED_PREFIX = "gsub_x:";
+export const FILE_PREFIX = "gsub_f:";
 
 export const FILES_PER_WEEK_MAX = 20;
 export const LINKS_PER_WEEK_MAX = 10;
@@ -34,6 +43,28 @@ export const materialsKey = (classId: string, subjectId: string, weekKey: string
   `${MATERIALS_PREFIX}${classId}:${subjectId}:${weekKey}`;
 export const marksKey = (telegramId: number, classId: string) =>
   `${MARKS_PREFIX}${telegramId}:${classId}`;
+export const adjustKey = (telegramId: number) => `${ADJUST_PREFIX}${telegramId}`;
+export const blockedKey = (telegramId: number) => `${BLOCKED_PREFIX}${telegramId}`;
+export const fileKey = (path: string) => `${FILE_PREFIX}${path}`;
+
+/** Все строки настроек с префиксом: ключ без префикса → значение. Постранично. */
+async function readPrefixed(
+  ctx: TenantContext,
+  prefix: string,
+  what: string,
+): Promise<Map<string, string | null>> {
+  const rows = await pageAll<{ key: string; value: string | null }>(
+    (from, to) =>
+      ctx.db
+        .from("app_settings")
+        .select("key, value")
+        .like("key", `${prefix}%`)
+        .order("key")
+        .range(from, to),
+    what,
+  );
+  return new Map(rows.map((r) => [r.key.slice(prefix.length), r.value]));
+}
 
 /** Модуль включён у магазина (флажок ставит оператор). */
 export function gradeSubsOn(ctx: TenantContext): boolean {
@@ -175,9 +206,9 @@ export function gradeProductIds(cfg: GradeConfig): string[] {
 }
 
 /**
- * Покупки подписок из заказов: только выданные (оплата подтверждена).
- * `telegramId` — одного покупателя, без него — всех (для крона).
- * Результат: покупатель → его покупки.
+ * Покупки подписок из заказов: только выданные (оплата подтверждена), с
+ * ручными правками продавца. `telegramId` — одного покупателя, без него —
+ * всех (для крона). Результат: покупатель → его покупки.
  */
 export async function readPurchases(
   ctx: TenantContext,
@@ -186,9 +217,10 @@ export async function readPurchases(
 ): Promise<Map<number, Purchase[]>> {
   const productIds = gradeProductIds(cfg);
   const out = new Map<number, Purchase[]>();
-  if (productIds.length === 0) return out;
-  let orders: OrderRow[];
-  if (telegramId != null) {
+  let orders: OrderRow[] = [];
+  if (productIds.length === 0) {
+    // Товаров ещё нет — заказов подписок тоже, остаются ручные выдачи.
+  } else if (telegramId != null) {
     orders = await pageAll<OrderRow>(
       (from, to) =>
         ctx.db
@@ -223,7 +255,28 @@ export async function readPurchases(
     );
   }
   const byId = new Map(orders.map((o) => [o.id, o]));
-  if (byId.size === 0) return out;
+  if (byId.size > 0) await collectPurchases(ctx, cfg, byId, out);
+  // Ручные правки продавца: перенос класса и выданные недели (подарок, компенсация).
+  const adjustments =
+    telegramId != null
+      ? new Map([[telegramId, await readAdjustments(ctx, telegramId)]])
+      : await readAllAdjustments(ctx);
+  const classes = new Set(cfg.classes.map((c) => c.id));
+  for (const [tg, adj] of adjustments) {
+    if (!adj.grants.length && !adj.moves.length) continue;
+    const list = applyAdjustments(out.get(tg) ?? [], adj).filter((p) => classes.has(p.classId));
+    if (list.length) out.set(tg, list);
+    else out.delete(tg);
+  }
+  return out;
+}
+
+async function collectPurchases(
+  ctx: TenantContext,
+  cfg: GradeConfig,
+  byId: Map<number, OrderRow>,
+  out: Map<number, Purchase[]>,
+): Promise<void> {
   const items = await selectIn<ItemRow>("позиции заказов", [...byId.keys()], (chunk) =>
     ctx.db
       .from("order_items")
@@ -240,7 +293,86 @@ export async function readPurchases(
     list.push({ orderId: o.id, itemId: String(it.id), at, ...target });
     out.set(o.telegram_id, list);
   }
+}
+
+export async function readAdjustments(ctx: TenantContext, telegramId: number) {
+  return parseAdjustments(await readSetting(ctx, adjustKey(telegramId)));
+}
+
+export async function readAllAdjustments(ctx: TenantContext): Promise<Map<number, Adjustments>> {
+  const out = new Map<number, Adjustments>();
+  for (const [k, v] of await readPrefixed(ctx, ADJUST_PREFIX, "правки подписок")) {
+    const tg = Number(k);
+    if (Number.isSafeInteger(tg)) out.set(tg, parseAdjustments(v));
+  }
   return out;
+}
+
+/**
+ * Изменить правки покупателя условной записью на метку: две вкладки
+ * админки одновременно не затрут выдачу друг друга. null — отказ `change`.
+ */
+export async function updateAdjustments(
+  ctx: TenantContext,
+  telegramId: number,
+  change: (a: Adjustments) => Adjustments | null,
+): Promise<Adjustments | null> {
+  let saved: Adjustments | null = null;
+  const r = await updateSettingStamped(ctx, adjustKey(telegramId), (raw) => {
+    const next = change(parseAdjustments(raw));
+    saved = next ? parseAdjustments(JSON.stringify(next)) : null;
+    return saved ? JSON.stringify(saved) : null;
+  });
+  if (r === "failed") throw serverFailure("Правка подписки не сохранилась");
+  return r === "written" ? saved : null;
+}
+
+/** Покупатели, заблокировавшие бота: telegram → когда узнали (ISO). */
+export async function readBlocked(ctx: TenantContext): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  for (const [k, v] of await readPrefixed(ctx, BLOCKED_PREFIX, "заблокировавшие бота"))
+    if (v && Number.isSafeInteger(Number(k))) out.set(Number(k), v);
+  return out;
+}
+
+/** Отметить «заблокировал бота»: только для продавца, сбой записи не мешает крону. */
+export async function markBlocked(ctx: TenantContext, telegramId: number, now = new Date()) {
+  await trySetSetting(ctx, blockedKey(telegramId), now.toISOString());
+}
+
+/** Покупатель снова написал боту: отметку снимаем (если была). */
+export async function clearBlocked(ctx: TenantContext, telegramId: number): Promise<void> {
+  if (await readSetting(ctx, blockedKey(telegramId))) {
+    const { error } = await ctx.db.from("app_settings").delete().eq("key", blockedKey(telegramId));
+    if (error) console.warn(`[grade-subs] отметка блокировки не снята: ${error.message}`);
+  }
+}
+
+export type CachedFile = { id: string; kind: "document" | "photo" };
+
+/** file_id Telegram для файла хранилища, если он уже уходил этим ботом. */
+export async function cachedFile(ctx: TenantContext, path: string): Promise<CachedFile | null> {
+  const raw = await readSetting(ctx, fileKey(path));
+  if (!raw) return null;
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    const id = typeof o.id === "string" ? o.id : "";
+    const kind = o.kind === "photo" ? "photo" : "document";
+    return id ? { id, kind } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Запомнить file_id: следующая отправка — без трафика хранилища и загрузки. */
+export async function rememberFile(ctx: TenantContext, path: string, file: CachedFile) {
+  await trySetSetting(ctx, fileKey(path), JSON.stringify(file));
+}
+
+/** Забыть file_id (Telegram его не принял: бот сменили, файл удалён). */
+export async function forgetFile(ctx: TenantContext, path: string): Promise<void> {
+  const { error } = await ctx.db.from("app_settings").delete().eq("key", fileKey(path));
+  if (error) console.warn(`[grade-subs] file_id не забыт: ${error.message}`);
 }
 
 export async function readMarks(

@@ -12,6 +12,9 @@ import { localToInstant } from "@/core/courses/cohort";
  *
  * Правила (ТЗ Анастасии, 27.12.2026):
  * - неделя — текущая неделя; месяц — текущая и ещё три (4 учебные недели);
+ * - купили неделю или месяц в субботу или воскресенье — срок идёт со
+ *   следующей недели, а уходящая открывается сразу, сверх срока (решение
+ *   Якова 27.12: покупка в выходные не сгорает за два дня);
  *   четверть — все недели четверти, прошлые тоже;
  * - продление продолжает с недели после последней оплаченной, без пропуска;
  * - неделя покупки — по дате заказа, а не подтверждения чека;
@@ -60,9 +63,20 @@ export type GradeConfig = {
   openTime: string;
   quarters: Quarter[];
   classes: GradeClass[];
+  /**
+   * Запретить пересылку и сохранение файлов (protect_content Telegram).
+   * По умолчанию выключено: родители распечатывают задания, а защищённый
+   * файл не скачать и не отправить на печать.
+   */
+  protect: boolean;
 };
 
-export const EMPTY_CONFIG: GradeConfig = { openTime: "08:00", quarters: [], classes: [] };
+export const EMPTY_CONFIG: GradeConfig = {
+  openTime: "08:00",
+  quarters: [],
+  classes: [],
+  protect: false,
+};
 
 const str = (v: unknown, max = TITLE_MAX): string =>
   typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -133,7 +147,7 @@ export function parseConfig(raw: unknown): GradeConfig {
       return [{ id, title: str(r.title) || id, subjects, products, open: r.open === true }];
     }),
   );
-  return { openTime, quarters, classes };
+  return { openTime, quarters, classes, protect: o.protect === true };
 }
 
 export type Week = {
@@ -149,6 +163,8 @@ export type Week = {
   startsAt: number;
   /** Конец недели: начало следующей календарной (мс). */
   endsAt: number;
+  /** Начало выходных этой недели: суббота 00:00 в поясе магазина (мс). */
+  weekendAt: number;
   holiday: boolean;
 };
 
@@ -177,6 +193,7 @@ export function calendar(cfg: GradeConfig, tz: string): Week[] {
         day,
         startsAt,
         endsAt: startsAt + WEEK_MS,
+        weekendAt: localToInstant(`${addDays(day, 5)}T00:00`, tz).getTime(),
         holiday: q.holidays.includes(no),
       });
     }
@@ -201,12 +218,14 @@ export function weekIndexAt(weeks: readonly Week[], t: number): number {
 
 export type Purchase = {
   orderId: number;
-  /** Позиция заказа: одна позиция — одна покупка. */
+  /** Позиция заказа: одна позиция — одна покупка; ручная выдача — `g:<id>`. */
   itemId: string;
   /** Когда оформлен заказ (мс). */
   at: number;
   classId: string;
   period: Period;
+  /** Ручная выдача: сколько учебных недель (вместо срока товара). */
+  count?: number;
 };
 
 export type ClassAccess = {
@@ -223,17 +242,25 @@ export function grantFor(
   period: Period,
   at: number,
   last: number,
+  count?: number,
 ): number[] {
   const cur = weekIndexAt(weeks, at);
   if (cur < 0) return [];
+  const w = weeks[cur]!;
   if (period === "quarter") {
-    const q = weeks[cur]!.quarterId;
-    return weeks.filter((w) => w.quarterId === q && !w.holiday).map((w) => w.index);
+    return weeks.filter((x) => x.quarterId === w.quarterId && !x.holiday).map((x) => x.index);
   }
-  const need = PERIOD_WEEKS[period];
-  const out: number[] = [];
-  for (let i = Math.max(cur, last + 1); i < weeks.length && out.length < need; i++)
-    if (!weeks[i]!.holiday) out.push(i);
+  const need = count ?? PERIOD_WEEKS[period];
+  // Выходные идущей недели: срок — со следующей, уходящая — сразу и сверх срока.
+  const weekend = at >= w.startsAt && at >= w.weekendAt;
+  const out: number[] = weekend && last < cur ? [cur] : [];
+  const from = Math.max(weekend ? cur + 1 : cur, last + 1);
+  let paid = 0;
+  for (let i = from; i < weeks.length && paid < need; i++)
+    if (!weeks[i]!.holiday) {
+      out.push(i);
+      paid++;
+    }
   return out;
 }
 
@@ -253,7 +280,7 @@ export function accessByClass(
   const last = new Map<string, number>();
   for (const p of sorted) {
     const acc = out.get(p.classId) ?? { classId: p.classId, weeks: [], byPurchase: [] };
-    const got = grantFor(weeks, p.period, p.at, last.get(p.classId) ?? -1);
+    const got = grantFor(weeks, p.period, p.at, last.get(p.classId) ?? -1, p.count);
     acc.byPurchase.push({ itemId: p.itemId, weeks: got });
     acc.weeks = [...new Set([...acc.weeks, ...got])].sort((a, b) => a - b);
     if (got.length) last.set(p.classId, Math.max(last.get(p.classId) ?? -1, ...got));
@@ -300,6 +327,8 @@ export type NotifyMarks = {
   warn?: string;
   /** «Подписка закончилась» после этой недели. */
   end?: string;
+  /** Последняя рассылка продавца, которую этот покупатель уже получил (её id). */
+  bc?: string;
 };
 
 export function parseMarks(raw: string | null): NotifyMarks {
@@ -308,7 +337,12 @@ export function parseMarks(raw: string | null): NotifyMarks {
     const o = obj(JSON.parse(raw));
     const pick = (k: string) =>
       typeof o[k] === "string" ? (o[k] as string).slice(0, 40) : undefined;
-    return { open: pick("open"), warn: pick("warn"), end: pick("end") };
+    return {
+      open: pick("open"),
+      warn: pick("warn"),
+      end: pick("end"),
+      bc: pick("bc"),
+    };
   } catch {
     return {};
   }
@@ -369,4 +403,92 @@ export function productTarget(
   for (const c of cfg.classes)
     for (const p of PERIODS) if (c.products[p] === productId) return { classId: c.id, period: p };
   return null;
+}
+
+/**
+ * Ручные правки продавца по одному покупателю: выданные недели (подарок,
+ * компенсация, продление) и перенос покупки в другой класс («ошиблись
+ * классом»). Каждая — с причиной и кто сделал: видно в карточке подписчика.
+ */
+export type ManualGrant = {
+  id: string;
+  classId: string;
+  /** Сколько учебных недель: продолжает с недели после последней оплаченной. */
+  weeks: number;
+  at: number;
+  reason: string;
+  by: string;
+};
+
+export type ClassMove = {
+  /** Позиция заказа, которую перенесли. */
+  itemId: string;
+  from: string;
+  to: string;
+  at: number;
+  reason: string;
+  by: string;
+};
+
+export type Adjustments = { grants: ManualGrant[]; moves: ClassMove[] };
+
+export const GRANT_WEEKS_MAX = 16;
+export const REASON_MAX = 200;
+/** Правок на одного покупателя: запись остаётся маленькой. */
+export const ADJUSTMENTS_MAX = 40;
+
+export const EMPTY_ADJUSTMENTS: Adjustments = { grants: [], moves: [] };
+
+export function parseAdjustments(raw: string | null): Adjustments {
+  if (!raw) return EMPTY_ADJUSTMENTS;
+  let o: Record<string, unknown>;
+  try {
+    o = obj(JSON.parse(raw));
+  } catch {
+    return EMPTY_ADJUSTMENTS;
+  }
+  const grants = list(o.grants, ADJUSTMENTS_MAX).flatMap((g): ManualGrant[] => {
+    const r = obj(g);
+    const id = str(r.id, 20);
+    const classId = str(r.classId, 12);
+    const weeks = Number(r.weeks);
+    const at = Number(r.at);
+    if (!id || !ID_RE.test(classId) || !Number.isFinite(at)) return [];
+    if (!Number.isInteger(weeks) || weeks < 1 || weeks > GRANT_WEEKS_MAX) return [];
+    return [{ id, classId, weeks, at, reason: str(r.reason, REASON_MAX), by: str(r.by, 60) }];
+  });
+  const moves = list(o.moves, ADJUSTMENTS_MAX).flatMap((m): ClassMove[] => {
+    const r = obj(m);
+    const itemId = str(r.itemId, 40);
+    const from = str(r.from, 12);
+    const to = str(r.to, 12);
+    const at = Number(r.at);
+    if (!itemId || !ID_RE.test(from) || !ID_RE.test(to) || !Number.isFinite(at)) return [];
+    return [{ itemId, from, to, at, reason: str(r.reason, REASON_MAX), by: str(r.by, 60) }];
+  });
+  return { grants: uniqueById(grants), moves };
+}
+
+/**
+ * Покупки с учётом правок: перенесённая позиция считается в новом классе
+ * (последний перенос главный), ручная выдача — покупка «N недель» в момент
+ * выдачи. Ручная выдача не номер заказа: orderId 0.
+ */
+export function applyAdjustments(purchases: readonly Purchase[], adj: Adjustments): Purchase[] {
+  const moved = new Map<string, string>();
+  for (const m of [...adj.moves].sort((a, b) => a.at - b.at)) moved.set(m.itemId, m.to);
+  return [
+    ...purchases.map((p) => {
+      const to = moved.get(p.itemId);
+      return to ? { ...p, classId: to } : p;
+    }),
+    ...adj.grants.map((g): Purchase => ({
+      orderId: 0,
+      itemId: `g:${g.id}`,
+      at: g.at,
+      classId: g.classId,
+      period: "week",
+      count: g.weeks,
+    })),
+  ];
 }
