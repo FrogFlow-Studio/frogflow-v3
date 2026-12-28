@@ -77,10 +77,11 @@ async function handle(request: Request, botId: string): Promise<Response> {
       const r = await applyProviderRefund(ctx, orderId, "NOWPayments", payRef);
       if (r === "unmatched") {
         const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
+        const { escapeHtml } = await import("@/channels/telegram/copy");
         const shown = order.display_no ?? order.order_no ?? order.id;
         await notifyAdminsHtml(
           ctx,
-          `⚠️ NOWPayments вернул платёж ${payRef} по заказу #${shown}, он не засчитан в оплату — проверьте кабинет NOWPayments.`,
+          `⚠️ NOWPayments вернул платёж ${escapeHtml(payRef)} по заказу #${shown}, он не засчитан в оплату — проверьте кабинет NOWPayments.`,
           { orderId, kind: "delivery_failure" },
         ).catch((e) => console.error(`[nowpayments:${botId}] уведомление`, e));
       }

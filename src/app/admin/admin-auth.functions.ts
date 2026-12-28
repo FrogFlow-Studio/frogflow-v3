@@ -66,16 +66,16 @@ export const adminLogin = createServerFn({ method: "POST" })
     // Сессии продавца ещё нет — текст сразу на языке магазина.
     const { adminT } = await import("@/app/i18n/admin");
     const tr = adminT(t.settings.default_locale ?? "ru");
-    // Клиента ещё обслуживает прежняя платформа: заказы и выдача идут там,
-    // и подтверждение заказа отсюда осталось бы без бота (токен только у v1).
-    {
-      const { servedByV2 } = await import("@/core/tenant/directory");
-      if (!servedByV2(t)) throw shownError(tr("err.login.oldPlatform"));
-    }
     if (await loginLocked({ botId: t.id }, ip)) throw shownError(tr("err.login.tooMany"));
     const ok = checkAdminPassword(login, data.password);
     await recordLogin({ botId: t.id }, ip, ok, data.username);
     if (!ok) return { ok: false as const };
+    // Клиента ещё обслуживает прежняя платформа: проверяем после пароля и лимита,
+    // чтобы по ответу нельзя было перебирать логины v1.
+    {
+      const { servedByV2 } = await import("@/core/tenant/directory");
+      if (!servedByV2(t)) throw shownError(tr("err.login.oldPlatform"));
+    }
     const { adminStamp } = await import("@/app/auth/guards.server");
     const username = data.username.trim().toLowerCase();
     await (
@@ -140,8 +140,8 @@ export const adminTgLoginRequest = createServerFn({ method: "POST" })
           },
         ),
     );
-    // Предел часа виден только настоящему владельцу магазина; остальным ответ прежний.
-    if (r === "limited") return { ok: true as const, limited: true as const };
+    // Ответ всегда одинаковый (включая превышение лимита): по нему нельзя перебирать логины владельцев v2.
+    void r;
     return done;
   });
 

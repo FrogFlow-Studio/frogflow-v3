@@ -80,10 +80,11 @@ export function verifyStripeSignature(
   }
   if (!Number.isInteger(t) || v1.length === 0) return false;
   if (Math.abs(nowSec - t) > SIGNATURE_TOLERANCE_SEC) return false;
-  const expected = Buffer.from(stripeSignature(rawBody, t, secret));
-  return v1.some(
-    (sig) => sig.length === expected.length && timingSafeEqual(Buffer.from(sig), expected),
-  );
+  const expected = Buffer.from(stripeSignature(rawBody, t, secret), "utf8");
+  return v1.some((sig) => {
+    const got = Buffer.from(sig, "utf8");
+    return got.length === expected.length && timingSafeEqual(got, expected);
+  });
 }
 
 export type StripeEvent = {

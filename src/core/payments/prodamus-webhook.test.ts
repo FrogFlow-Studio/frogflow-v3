@@ -217,20 +217,36 @@ describe("уведомление Продамуса", () => {
     expect(JSON.stringify(logEvent.mock.calls)).not.toContain("key");
   });
 
-  it("сумма другая, но Продамус ответил «прошло» — заказ оплачен, без предупреждения, сумма в журнале", async () => {
+  it("явная недоплата в той же валюте — заказ не выдаётся, событие payment_mismatch и уведомление продавцу", async () => {
     const res = await call(body({ sum: "15.00" }));
     expect(res.status).toBe(200);
-    expect(markPaidOnline).toHaveBeenCalledWith(
+    expect(markPaidOnline).not.toHaveBeenCalled();
+    expect(afterPaidOnline).not.toHaveBeenCalled();
+    expect(recordUnappliedPayment).toHaveBeenCalledWith(
       expect.anything(),
       42,
-      1500,
-      "Продамус",
-      "9001, списано 15.00 RUB",
+      "payment_mismatch",
+      expect.objectContaining({
+        amount: 15,
+        currency: "RUB",
+        provider: "Продамус",
+        ref: "9001, списано 15.00 RUB",
+      }),
     );
-    expect(afterPaidOnline).toHaveBeenCalledOnce();
-    expect(recordUnappliedPayment).not.toHaveBeenCalled();
-    expect(notifyAdminsHtml).not.toHaveBeenCalled();
-    expect(traced()).toEqual(["payment:paid"]);
+    expect(traced()).toEqual(["payment:sum_mismatch"]);
+  });
+
+  it("попытка prototype pollution в теле формы — 400 до проверки подписи, Object.prototype не задет", async () => {
+    const request = new Request(`https://app.test/api/prodamus/${BOT}`, {
+      method: "POST",
+      body: "__proto__[polluted]=yes&constructor[prototype][pwn]=1",
+      headers: { "content-type": "application/x-www-form-urlencoded", sign: "deadbeef" },
+    });
+    const res = await post({ request, params: { botId: BOT } });
+    expect(res.status).toBe(400);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(({} as Record<string, unknown>).pwn).toBeUndefined();
+    expect(markPaidOnline).not.toHaveBeenCalled();
   });
 
   it("оплата по закрытому заказу — событие в журнал и одно уведомление", async () => {

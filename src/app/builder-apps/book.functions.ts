@@ -20,7 +20,9 @@ export const bookLayoutFn = createServerFn({ method: "POST" })
       if (e instanceof TenantNotFound) return { ok: false as const, reason: "off" as const };
       throw e;
     }
-    if (!ctx.tenant.telegramTokenEnc) return { ok: false as const, reason: "off" as const };
+    const { servedByV2 } = await import("@/core/tenant/directory");
+    if (!servedByV2(ctx.tenant) || ctx.tenant.archived || !ctx.tenant.telegramTokenEnc)
+      return { ok: false as const, reason: "off" as const };
     const { validateInitData } = await import("@/core/storefront/init-data");
     const v = validateInitData(data.initData, ctx.secrets.telegramToken());
     if (v.ok) {

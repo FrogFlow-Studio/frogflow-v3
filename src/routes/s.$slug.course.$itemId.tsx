@@ -35,7 +35,12 @@ export const Route = createFileRoute("/s/$slug/course/$itemId")({
     courseViewFn({ data: { slug: params.slug, itemId: params.itemId, k: deps.k } }),
   head: () => ({ meta: [{ name: "robots", content: "noindex" }] }),
   // Видео урока во встроенном плеере: во фреймах — только белый список хостов.
-  headers: () => ({ "Content-Security-Policy": COURSE_PAGE_CSP }),
+  // no-referrer защищает секретный токен ?k= в адресе от утечки во внешние ссылки/плееры.
+  headers: () => ({
+    "Content-Security-Policy": COURSE_PAGE_CSP,
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+  }),
   component: CoursePage,
   notFoundComponent: StorePageMissing,
 });
