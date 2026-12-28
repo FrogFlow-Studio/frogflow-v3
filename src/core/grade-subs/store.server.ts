@@ -40,13 +40,47 @@ export const FILE_PREFIX = "gsub_f:";
 export const FILES_PER_WEEK_MAX = 20;
 export const LINKS_PER_WEEK_MAX = 10;
 
-export type WeekFile = { path: string; name: string; size: number | null; day?: WeekDay };
-export type WeekLink = { title: string; url: string; day?: WeekDay };
+export type WeekFile = {
+  path: string;
+  name: string;
+  size: number | null;
+  day?: WeekDay;
+  /** Доступен без оплаты по кнопке «🎁 Бесплатный пример» (лид-магнит). */
+  sample?: boolean;
+};
+export type WeekLink = {
+  title: string;
+  url: string;
+  day?: WeekDay;
+  /** Доступна без оплаты по кнопке «🎁 Бесплатный пример» (лид-магнит). */
+  sample?: boolean;
+};
 export type WeekMaterials = { files: WeekFile[]; links: WeekLink[] };
 
 /** Есть ли в материалах недели разбиение по дням (хотя бы у одного файла или ссылки). */
 export function hasWeekDays(m: WeekMaterials): boolean {
   return m.files.some((f) => f.day != null) || m.links.some((l) => l.day != null);
+}
+
+/** Сколько разных учебных дней (Пн–Пт) заполнено в этой клетке. */
+export function distinctWeekDaysCount(m: WeekMaterials): number {
+  const days = new Set<WeekDay>();
+  for (const f of m.files) if (f.day != null) days.add(f.day);
+  for (const l of m.links) if (l.day != null) days.add(l.day);
+  return days.size;
+}
+
+/** Есть ли в материалах хотя бы один бесплатный пример (`sample: true`). */
+export function hasSampleMaterials(m: WeekMaterials): boolean {
+  return m.files.some((f) => f.sample === true) || m.links.some((l) => l.sample === true);
+}
+
+/** Только бесплатные примеры (`sample: true`) из материалов недели. */
+export function filterSampleMaterials(m: WeekMaterials): WeekMaterials {
+  return {
+    files: m.files.filter((f) => f.sample === true),
+    links: m.links.filter((l) => l.sample === true),
+  };
 }
 
 /** Материалы одного дня (`1..5`) или общие на всю неделю (`0` = без дня). */
@@ -135,7 +169,8 @@ export function parseMaterials(raw: string | null): WeekMaterials {
           typeof r.name === "string" && r.name.trim() ? r.name.trim().slice(0, 120) : path;
         const size = typeof r.size === "number" && r.size >= 0 ? r.size : null;
         const day = parseWeekDay(r.day);
-        return [{ path, name, size, ...(day ? { day } : {}) }];
+        const sample = r.sample === true;
+        return [{ path, name, size, ...(day ? { day } : {}), ...(sample ? { sample: true } : {}) }];
       });
     const links = (Array.isArray(o.links) ? o.links : [])
       .slice(0, LINKS_PER_WEEK_MAX)
@@ -145,7 +180,15 @@ export function parseMaterials(raw: string | null): WeekMaterials {
         if (!isHttps(url)) return [];
         const title = typeof r.title === "string" ? r.title.trim().slice(0, 120) : "";
         const day = parseWeekDay(r.day);
-        return [{ title: title || url, url, ...(day ? { day } : {}) }];
+        const sample = r.sample === true;
+        return [
+          {
+            title: title || url,
+            url,
+            ...(day ? { day } : {}),
+            ...(sample ? { sample: true } : {}),
+          },
+        ];
       });
     return { files, links };
   } catch {

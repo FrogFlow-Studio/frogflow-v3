@@ -1,8 +1,19 @@
-import { accessByClass, calendar, PERIODS, weekState, type Period } from "@/core/grade-subs/model";
+import {
+  accessByClass,
+  accessEndsAt,
+  calendar,
+  latestOpened,
+  PERIODS,
+  todaySchoolDay,
+  weekState,
+  type Period,
+} from "@/core/grade-subs/model";
 import {
   clearBlocked,
   filterMaterialsByDay,
+  filterSampleMaterials,
   gradeProductIds,
+  hasSampleMaterials,
   hasWeekDays,
   materialsCount,
   materialsKey,
@@ -40,7 +51,7 @@ import {
 export async function gradeView(
   b: Bot,
   now = Date.now(),
-  opts: { withPrices?: boolean; classIdForCounts?: string } = {},
+  opts: { withPrices?: boolean; classIdForCounts?: string; classIdForSamples?: string } = {},
 ): Promise<View> {
   const cfg = await readConfig(b.ctx);
   const weeks = calendar(cfg, b.ctx.timezone);
@@ -65,10 +76,22 @@ export async function gradeView(
   }
 
   let counts: Map<string, number> | undefined;
-  if (opts.classIdForCounts) {
-    const mats = await readClassMaterials(b.ctx, opts.classIdForCounts);
-    counts = new Map();
-    for (const [k, m] of mats) counts.set(k, materialsCount(m));
+  let samples: Set<string> | undefined;
+  const matClassId = opts.classIdForCounts ?? opts.classIdForSamples;
+  if (matClassId) {
+    const mats = await readClassMaterials(b.ctx, matClassId);
+    if (opts.classIdForCounts) {
+      counts = new Map();
+      for (const [k, m] of mats) counts.set(k, materialsCount(m));
+    }
+    if (opts.classIdForSamples) {
+      for (const m of mats.values()) {
+        if (hasSampleMaterials(m)) {
+          samples = new Set([opts.classIdForSamples]);
+          break;
+        }
+      }
+    }
   }
 
   return {
@@ -80,6 +103,7 @@ export async function gradeView(
     tz: b.ctx.timezone,
     prices,
     counts,
+    samples,
   };
 }
 
@@ -116,7 +140,10 @@ export async function gradeStart(b: Bot, payload: string): Promise<void> {
   const tg = b.customer.telegramId;
   if (tg) await clearBlocked(b.ctx, tg).catch(() => {});
   const classId = /^gs_([a-z0-9_-]{1,12})$/.exec(payload)?.[1];
-  const v = await gradeView(b, Date.now(), { withPrices: Boolean(classId) });
+  const v = await gradeView(b, Date.now(), {
+    withPrices: Boolean(classId),
+    classIdForSamples: classId,
+  });
   const cls = classId ? v.cfg.classes.find((c) => c.id === classId) : undefined;
   // Закрепляем нижнюю кнопку «📚 Мои классы», чтобы учитель всегда мог вернуться к материалам.
   const shopName = (await getSetting(b.ctx, "shop_name")) ?? b.ctx.tenant.name;
@@ -136,10 +163,94 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
   const v = await gradeView(b, Date.now(), {
     withPrices: needPrices,
     classIdForCounts: needCounts ? classId : undefined,
+    classIdForSamples: kind === "c" ? classId : undefined,
   });
   const cls = v.cfg.classes.find((x) => x.id === classId);
   if (kind === "h" || !cls) return show(b, homeScreen(v), messageId);
   if (kind === "c") return show(b, classScreen(v, cls), messageId);
+
+  // Бесплатный пример материалов класса (без оплаты): всё, что продавец отметил значком 🎁.
+  if (kind === "f") {
+    const all = await readClassMaterials(b.ctx, cls.id);
+    let sentAny = false;
+    for (const s of cls.subjects) {
+      const prefix = `gsub_m:${cls.id}:${s.id}:`;
+      const files = [];
+      const links = [];
+      for (const [k, m] of all) {
+        if (!k.startsWith(prefix)) continue;
+        const sm = filterSampleMaterials(m);
+        files.push(...sm.files);
+        links.push(...sm.links);
+      }
+      if (!files.length && !links.length) continue;
+      sentAny = true;
+      await sendWeekMaterials(
+        b.ctx,
+        b.api,
+        b.chatId,
+        b.m,
+        GRADE_COPY[b.locale].freeSampleTitle(s.title),
+        { files, links },
+        v.cfg.protect,
+      );
+    }
+    if (!sentAny) {
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: GRADE_COPY[b.locale].freeSampleEmpty,
+      });
+    }
+    return;
+  }
+
+  // Материалы на сегодня (Пн–Пт текущей открытой недели) по всем предметам класса.
+  if (kind === "t") {
+    const acc = v.access.get(cls.id);
+    const ends = accessEndsAt(v.weeks, acc);
+    const isActive = ends != null && ends > v.now;
+    const latestIdx = isActive ? latestOpened(acc, v.weeks, v.now) : -1;
+    if (latestIdx < 0) return show(b, classScreen(v, cls), messageId);
+    const week = v.weeks[latestIdx]!;
+    const today = todaySchoolDay(week.day, v.now, v.tz);
+    if (!today) return show(b, classScreen(v, cls), messageId);
+    const all = await readClassMaterials(b.ctx, cls.id);
+    const dLabel = dayLabel(week.day, today, v.locale);
+    let sentAny = false;
+    for (const s of cls.subjects) {
+      const mats = all.get(materialsKey(cls.id, s.id, week.key));
+      if (!mats || materialsCount(mats) === 0) continue;
+      const chosen = hasWeekDays(mats) ? filterMaterialsByDay(mats, today) : mats;
+      if (materialsCount(chosen) === 0) continue;
+      sentAny = true;
+      await sendWeekMaterials(
+        b.ctx,
+        b.api,
+        b.chatId,
+        b.m,
+        GRADE_COPY[b.locale].weekFileDay(s.title, week.no, dLabel),
+        chosen,
+        v.cfg.protect,
+      );
+    }
+    if (!sentAny) {
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: GRADE_COPY[b.locale].todayEmpty,
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: GRADE_COPY[b.locale].currentWeekBtn(week.no),
+                callback_data: `gs:k:${cls.id}:${week.quarterId}:${week.no}`,
+              },
+            ],
+          ],
+        },
+      });
+    }
+    return;
+  }
 
   // Покупка тарифа в 1 клик: очищаем старую корзину, кладём выбранный срок и сразу в оплату.
   if (kind === "b") {

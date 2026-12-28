@@ -20,7 +20,7 @@ const PHYSICAL = new Set(["confectionery", "flowers"]);
 
 export function createActions(
   nav: AdminNav,
-  shop: { role: string; vertical: string },
+  shop: { role: string; vertical: string; gradeSubs?: boolean },
 ): CreateAction[] {
   const role = shop.role as AdminRole;
   if (!canEdit(role)) return [];
@@ -28,7 +28,8 @@ export function createActions(
   const out: CreateAction[] = [];
   if (PHYSICAL.has(shop.vertical) && inMenu("/admin/orders"))
     out.push({ key: "order", label: "create.order", to: "/admin/orders/new" });
-  if (inMenu("/admin/products"))
+  // В подписках по классам товары создаются из «Классов и недель», чтобы не плодить «сирот».
+  if (!shop.gradeSubs && inMenu("/admin/products"))
     out.push({
       key: "product",
       label: "create.product",

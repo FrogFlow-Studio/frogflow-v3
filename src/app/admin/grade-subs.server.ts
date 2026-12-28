@@ -3,7 +3,10 @@ import {
   LINKS_PER_WEEK_MAX,
   MATERIALS_PREFIX,
   claimMark,
+  distinctWeekDaysCount,
+  filterMaterialsByDay,
   gradeProductIds,
+  hasSampleMaterials,
   markBlocked,
   readAllAdjustments,
   readBlocked,
@@ -134,11 +137,19 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
     fileUrl: r.file_url ?? null,
   }));
 
-  // Сколько материалов в каждой клетке «предмет × неделя»: ключ `класс:предмет:четверть:номер`.
+  // Сколько материалов, дней недели (Пн–Пт) и есть ли бесплатные примеры в каждой клетке.
   const counts: Record<string, number> = {};
+  const dayCounts: Record<string, number> = {};
+  const hasSample: Record<string, boolean> = {};
   for (const cls of cfg.classes) {
     const all = await readClassMaterials(ctx, cls.id);
-    for (const [key, m] of all) counts[key.slice(MATERIALS_PREFIX.length)] = materialsCount(m);
+    for (const [key, m] of all) {
+      const cellKey = key.slice(MATERIALS_PREFIX.length);
+      counts[cellKey] = materialsCount(m);
+      const dc = distinctWeekDaysCount(m);
+      if (dc > 0) dayCounts[cellKey] = dc;
+      if (hasSampleMaterials(m)) hasSample[cellKey] = true;
+    }
   }
 
   // Подписчики: у кого по классу есть оплаченные недели.
@@ -236,6 +247,8 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
     timezone: ctx.timezone,
     products,
     counts,
+    dayCounts,
+    hasSample,
     subscribers: subs,
     stats,
     setup: gradeSetup(ctx, cfg, products, await canTakePayment(ctx)),
@@ -372,8 +385,14 @@ export async function saveGradeWeek(
     classId: string;
     subjectId: string;
     weekKey: string;
-    files: Array<{ path: string; name: string; size: number | null; day?: 1 | 2 | 3 | 4 | 5 }>;
-    links: Array<{ title: string; url: string; day?: 1 | 2 | 3 | 4 | 5 }>;
+    files: Array<{
+      path: string;
+      name: string;
+      size: number | null;
+      day?: 1 | 2 | 3 | 4 | 5;
+      sample?: boolean;
+    }>;
+    links: Array<{ title: string; url: string; day?: 1 | 2 | 3 | 4 | 5; sample?: boolean }>;
   },
 ): Promise<WeekMaterials> {
   ensureOn(ctx);
@@ -397,6 +416,81 @@ export async function saveGradeWeek(
   );
   if (!saved) throw serverFailure("Материалы недели не сохранились");
   return saved;
+}
+
+/**
+ * Тестовая отправка сохранённых материалов недели (или выбранного дня) владельцу
+ * в Telegram, чтобы проверить файлы, подписи и ссылки прямо в боте до запуска.
+ */
+export async function testGradeWeek(
+  ctx: TenantContext,
+  input: { classId: string; subjectId: string; weekKey: string; day?: 0 | 1 | 2 | 3 | 4 | 5 },
+  isOwner: boolean,
+): Promise<{ ok: true; target: "you" | "chat" }> {
+  ensureOn(ctx);
+  const { adminTelegramApi } = await import("@/channels/telegram/notify");
+  const { adminRecipients } = await import("@/core/notify/recipients");
+  const { sendWeekMaterials } = await import("@/channels/telegram/grade-subs/send.server");
+  const { COPY } = await import("@/channels/telegram/copy");
+  const { GRADE_COPY, dayLabel } = await import("@/channels/telegram/grade-subs/copy");
+  const api = adminTelegramApi(ctx);
+  if (!api)
+    throw new UserError(
+      "err.gradeSubs.noBot",
+      "Сначала подключите бота: «Настройки» → «Каналы» → Telegram.",
+    );
+  const own = isOwner && ctx.tenant.ownerTelegramId ? ctx.tenant.ownerTelegramId : null;
+  let chatId: number | null = own;
+  let target: "you" | "chat" = "you";
+  if (!chatId) {
+    const rec = await adminRecipients(ctx);
+    const first = rec.map(Number).find((n) => Number.isSafeInteger(n) && n !== 0);
+    if (first) {
+      chatId = first;
+      target = "chat";
+    }
+  }
+  if (!chatId)
+    throw new UserError(
+      "err.gradeSubs.noTestChat",
+      "Некуда отправить проверку: укажите Telegram ID в «Настройках» → «Магазин».",
+    );
+  const cfg = await readConfig(ctx);
+  const cls = cfg.classes.find((c) => c.id === input.classId);
+  const subject = cls?.subjects.find((s) => s.id === input.subjectId);
+  const week = calendar(cfg, ctx.timezone).find((w) => w.key === input.weekKey);
+  if (!cls || !subject || !week)
+    throw new UserError(
+      "err.gradeSubs.cell",
+      "Такой недели или предмета уже нет. Обновите страницу.",
+    );
+  const mats = await readWeekMaterials(ctx, input.classId, input.subjectId, input.weekKey);
+  const day = input.day && input.day >= 1 && input.day <= 5 ? input.day : 0;
+  const chosen = day ? filterMaterialsByDay(mats, day) : mats;
+  if (materialsCount(chosen) === 0)
+    throw new UserError(
+      "err.gradeSubs.testEmpty",
+      "Сначала добавьте и сохраните хотя бы один файл или ссылку.",
+    );
+  const locale = ctx.tenant.settings.default_locale ?? "ru";
+  const title = day
+    ? GRADE_COPY[locale].weekFileDay(subject.title, week.no, dayLabel(week.day, day, locale))
+    : GRADE_COPY[locale].weekFile(subject.title, week.no);
+  const res = await sendWeekMaterials(
+    ctx,
+    api,
+    chatId,
+    COPY[locale],
+    `👁 ${title}`,
+    chosen,
+    cfg.protect,
+  );
+  if (res !== "sent")
+    throw new UserError(
+      "err.gradeSubs.testFailed",
+      "Не удалось отправить в Telegram. Убедитесь, что вы нажали /start в этом боте.",
+    );
+  return { ok: true, target };
 }
 
 /* ───────── Ручные правки подписчика ───────── */

@@ -198,6 +198,23 @@ export const weekKey = (quarterId: string, no: number) => `${quarterId}:${no}`;
 /** Сдвиг даты YYYY-MM-DD на `n` дней (экспортируется для подписей дней недели Пн–Пт). */
 export const shiftIsoDay = addDays;
 
+/**
+ * Какой учебный день (1 = Пн … 5 = Пт) недели `weekStartDay` идёт сегодня
+ * в поясе `tz`. Если сегодня выходные или другая неделя — `null`.
+ */
+export function todaySchoolDay(weekStartDay: string, now: number, tz: string): WeekDay | null {
+  const localToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(now));
+  const diff = Math.round(
+    (Date.parse(`${localToday}T00:00:00Z`) - Date.parse(`${weekStartDay}T00:00:00Z`)) / DAY_MS,
+  );
+  return diff >= 0 && diff <= 4 ? ((diff + 1) as WeekDay) : null;
+}
+
 /** Все недели учебного года по порядку, в поясе магазина. */
 export function calendar(cfg: GradeConfig, tz: string): Week[] {
   const out: Week[] = [];

@@ -248,14 +248,11 @@ export function Shell({
   brand,
   nav,
   user,
-  topBar,
   children,
 }: {
   brand: ReactNode;
   nav: ReactNode;
   user?: ReactNode;
-  /** Верхняя панель над контентом (например, переключатель связанных систем/ботов). */
-  topBar?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -282,13 +279,6 @@ export function Shell({
             ☰
           </button>
         </header>
-        {topBar && (
-          <div className="border-b border-line bg-surface/80 px-4 py-2 backdrop-blur-sm md:px-8">
-            <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
-              {topBar}
-            </div>
-          </div>
-        )}
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">{children}</main>
       </div>
     </div>

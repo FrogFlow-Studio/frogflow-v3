@@ -932,6 +932,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": ""
  },
  {
+  "name": "secondBotButtonFn",
+  "file": "admin/channels.functions",
+  "method": "GET",
+  "doc": "Кастомная кнопка перехода на второй бот в нижнем меню Telegram.",
+  "hint": "Страница: /admin/settings. Зовёт app/admin/bot-look.server (secondBotButton)",
+  "input": ""
+ },
+ {
+  "name": "saveSecondBotButtonFn",
+  "file": "admin/channels.functions",
+  "method": "POST",
+  "doc": "Сохранить или выключить кнопку перехода на второй бот в меню Telegram.",
+  "hint": "Страница: /admin/settings. Зовёт app/admin/bot-look.server (saveSecondBotButton)",
+  "input": "z .object({ enabled: z.boolean(), label: z.string().max(64), text: z.string().max(1000), url: z.string().max(500), })"
+ },
+ {
   "name": "chatConversationsFn",
   "file": "admin/chat.functions",
   "method": "GET",
@@ -1977,7 +1993,15 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Заменить файлы и ссылки недели предмета.",
   "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (saveGradeWeek)",
-  "input": "cell .extend({ files: z .array( z.object({ path: z.string().max(200), name: z.string().trim().min(1).max(120), size: z.number().int().nonnegative().nullable(), day: weekDay, }), ) .max(50), links: z .array( z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500), day: weekDay, }), ) .max(50), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), }); weekDay = z .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]) .optional()"
+  "input": "cell .extend({ files: z .array( z.object({ path: z.string().max(200), name: z.string().trim().min(1).max(120), size: z.number().int().nonnegative().nullable(), day: weekDay, sample: z.boolean().optional(), }), ) .max(50), links: z .array( z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500), day: weekDay, sample: z.boolean().optional(), }), ) .max(50), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), }); weekDay = z .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]) .optional()"
+ },
+ {
+  "name": "testGradeWeekFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Отправить материалы этой недели (или выбранного дня) себе в Telegram для проверки.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (testGradeWeek)",
+  "input": "cell .extend({ day: z .union([ z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), ]) .optional(), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), })"
  },
  {
   "name": "grantGradeWeeksFn",

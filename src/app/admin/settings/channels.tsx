@@ -15,6 +15,8 @@ import {
   directBotSettingsFn,
   repairBotFn,
   saveDirectBotSettingsFn,
+  saveSecondBotButtonFn,
+  secondBotButtonFn,
 } from "@/app/admin/channels.functions";
 import { type DirectBotSettings } from "@/core/instagram/direct-bot-settings";
 import type { InstallError } from "@/channels/telegram/bot-check";
@@ -94,6 +96,126 @@ function BotCheckPanel() {
         </p>
       )}
       <ErrorBox error={run.error ?? repair.error} />
+    </div>
+  );
+}
+
+/** Кастомная кнопка перехода на второй бот (или любую ссылку) прямо в нижнем меню Telegram. */
+function SecondBotButtonPanel() {
+  const { shop } = settingsRoute.useRouteContext();
+  const t = adminT(shop.locale);
+  const owner = roleAllows(shop.role, "admin");
+  const [state, setState] = useState<{
+    enabled: boolean;
+    label: string;
+    text: string;
+    url: string;
+  } | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    void secondBotButtonFn()
+      .then((r) => setState(r))
+      .catch(() => setState({ enabled: false, label: "", text: "", url: "" }));
+  }, []);
+
+  const save = useAction(async () => {
+    if (!state) return;
+    const res = await saveSecondBotButtonFn({ data: state });
+    setState(res);
+    setSaved(true);
+  });
+
+  if (!state) return null;
+
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-medium">{t("settings.tg.secondBot.title")}</h3>
+          <p className="text-xs text-muted">{t("settings.tg.secondBot.hint")}</p>
+        </div>
+        <Switch
+          checked={state.enabled}
+          disabled={!owner}
+          label={t("settings.tg.secondBot.title")}
+          onChange={(enabled) => {
+            setSaved(false);
+            setState((s) =>
+              s
+                ? {
+                    ...s,
+                    enabled,
+                    label:
+                      enabled && !s.label ? t("settings.tg.secondBot.labelPlaceholder") : s.label,
+                    text: enabled && !s.text ? t("settings.tg.secondBot.textPlaceholder") : s.text,
+                  }
+                : s,
+            );
+          }}
+        />
+      </div>
+      <form
+        className="mt-3 space-y-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSaved(false);
+          void save.run().catch(() => {});
+        }}
+      >
+        {state.enabled && (
+          <>
+            <Field label={t("settings.tg.secondBot.label")}>
+              <input
+                className="input"
+                maxLength={32}
+                disabled={!owner}
+                placeholder={t("settings.tg.secondBot.labelPlaceholder")}
+                value={state.label}
+                onChange={(e) => (
+                  setSaved(false),
+                  setState((s) => (s ? { ...s, label: e.target.value } : s))
+                )}
+              />
+            </Field>
+            <Field label={t("settings.tg.secondBot.url")} hint={t("settings.tg.secondBot.urlHint")}>
+              <input
+                className="input"
+                maxLength={500}
+                disabled={!owner}
+                placeholder="@second_bot"
+                value={state.url}
+                onChange={(e) => (
+                  setSaved(false),
+                  setState((s) => (s ? { ...s, url: e.target.value } : s))
+                )}
+              />
+            </Field>
+            <Field label={t("settings.tg.secondBot.text")}>
+              <textarea
+                className="input min-h-16"
+                maxLength={1000}
+                disabled={!owner}
+                placeholder={t("settings.tg.secondBot.textPlaceholder")}
+                value={state.text}
+                onChange={(e) => (
+                  setSaved(false),
+                  setState((s) => (s ? { ...s, text: e.target.value } : s))
+                )}
+              />
+            </Field>
+          </>
+        )}
+        {owner && (
+          <div className="flex items-center gap-3">
+            <button className="btn-secondary text-xs" disabled={save.busy}>
+              {t("common.save")}
+            </button>
+            {saved && <span className="text-xs text-ok">{t("settings.saved")}</span>}
+          </div>
+        )}
+        <ErrorBox error={save.error} />
+      </form>
     </div>
   );
 }
@@ -178,6 +300,7 @@ export function TelegramCard({ telegram }: { telegram: TelegramState }) {
       {result && <p className="mt-2 text-sm text-muted">{result}</p>}
       <ErrorBox error={connect.error} />
       {telegram.connected && <BotCheckPanel />}
+      {telegram.connected && <SecondBotButtonPanel />}
       {dead && <p className="mt-2 text-xs text-danger">{t("settings.tg.tokenDeadHint")}</p>}
       {telegram.connected && telegram.webhook && !telegram.webhook.ok && !dead && (
         <p className="mt-2 text-xs text-warn">

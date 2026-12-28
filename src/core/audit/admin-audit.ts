@@ -34,6 +34,8 @@ const NOT_AUDITED = new Set([
   // предпросмотр автосообщений: без изменений, «отправить себе» — тестовое сообщение продавцу
   "previewAutoMessageFn",
   "sendAutoPreviewFn",
+  // проверка материалов недели в боте: тестовая отправка продавцу без изменений
+  "testGradeWeekFn",
   // прайс консультанта: предпросмотр таблицы и разбор файла базы знаний — ничего не меняют
   "previewPricelistSheetFn",
   "previewKnowledgeImportFn",

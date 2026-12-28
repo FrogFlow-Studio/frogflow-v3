@@ -129,3 +129,28 @@ export const repairBotFn = createServerFn({ method: "POST" }).handler(async () =
   const { repairBot } = await import("@/channels/telegram/bot-check.server");
   return repairBot(ctx.tenant.id, "admin");
 });
+
+/** Кастомная кнопка перехода на второй бот в нижнем меню Telegram. */
+export const secondBotButtonFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await admin();
+  const { secondBotButton } = await import("./bot-look.server");
+  return secondBotButton(ctx);
+});
+
+/** Сохранить или выключить кнопку перехода на второй бот в меню Telegram. */
+export const saveSecondBotButtonFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        enabled: z.boolean(),
+        label: z.string().max(64),
+        text: z.string().max(1000),
+        url: z.string().max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { saveSecondBotButton } = await import("./bot-look.server");
+    return saveSecondBotButton(ctx, data);
+  });

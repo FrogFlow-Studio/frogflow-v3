@@ -11,6 +11,7 @@ import {
   revokeGradeGrantFn,
   saveGradeSubsFn,
   saveGradeWeekFn,
+  testGradeWeekFn,
 } from "@/app/admin/grade-subs.functions";
 import { uploadFile } from "@/app/admin/upload-client";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
@@ -139,12 +140,17 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
   );
   const [cell, setCell] = useState<{ subjectId: string; week: WeekRow } | null>(null);
   const [counts, setCounts] = useState(data.counts);
+  const [dayCounts, setDayCounts] = useState(data.dayCounts);
+  const [hasSample, setHasSample] = useState(data.hasSample);
   const dirty = useRef(false);
   if (!cfg.classes.length || !cfg.quarters.length)
     return <Empty>{t("gradeSubs.emptySetup")}</Empty>;
   const cls = cfg.classes.find((c) => c.id === classId) ?? cfg.classes[0]!;
   const qWeeks = weeks.filter((w) => w.quarterId === quarterId);
-  const countOf = (subjectId: string, w: WeekRow) => counts[`${cls.id}:${subjectId}:${w.key}`] ?? 0;
+  const cellKey = (subjectId: string, w: WeekRow) => `${cls.id}:${subjectId}:${w.key}`;
+  const countOf = (subjectId: string, w: WeekRow) => counts[cellKey(subjectId, w)] ?? 0;
+  const daysOf = (subjectId: string, w: WeekRow) => dayCounts[cellKey(subjectId, w)] ?? 0;
+  const sampleOf = (subjectId: string, w: WeekRow) => Boolean(hasSample[cellKey(subjectId, w)]);
   const weekEmpty = (w: WeekRow) => cls.subjects.every((s) => countOf(s.id, w) === 0);
   // Предупреждение: неделя уже открыта или откроется в ближайшие 3 дня, а файлов нет.
   const warn = qWeeks.find(
@@ -265,6 +271,8 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
                           </td>
                         );
                       const n = countOf(s.id, w);
+                      const dc = daysOf(s.id, w);
+                      const sm = sampleOf(s.id, w);
                       const picked = cell?.subjectId === s.id && cell.week.key === w.key;
                       return (
                         <td
@@ -275,9 +283,17 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
                             type="button"
                             onClick={() => open(s.id, w)}
                             aria-label={cellLabel(s.title, w, n)}
-                            className={`h-9 w-full ${cellClass(n, w, picked)}`}
+                            className={`flex h-9 w-full flex-col items-center justify-center leading-tight ${cellClass(n, w, picked)}`}
                           >
-                            {n || "+"}
+                            <span>
+                              {n || "+"}
+                              {sm && <span className="ml-0.5 text-[11px]">🎁</span>}
+                            </span>
+                            {dc > 0 && (
+                              <span className="text-[10px] font-normal opacity-80">
+                                {t("gradeSubs.daysShort", { n: dc })}
+                              </span>
+                            )}
                           </button>
                         </td>
                       );
@@ -309,6 +325,8 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
                     <ul className="space-y-1.5">
                       {cls.subjects.map((s) => {
                         const n = countOf(s.id, w);
+                        const dc = daysOf(s.id, w);
+                        const sm = sampleOf(s.id, w);
                         return (
                           <li key={s.id}>
                             <button
@@ -317,8 +335,17 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
                               aria-label={cellLabel(s.title, w, n)}
                               className={`flex min-h-11 w-full items-center justify-between px-3 ${cellClass(n, w, false)}`}
                             >
-                              <span className="text-fg">{s.title}</span>
-                              <span>{n ? t("gradeSubs.filesN", { n }) : t("gradeSubs.add")}</span>
+                              <span className="text-fg">
+                                {s.title}
+                                {sm && <span className="ml-1">🎁</span>}
+                              </span>
+                              <span>
+                                {n
+                                  ? dc > 0
+                                    ? `${t("gradeSubs.filesN", { n })} · ${t("gradeSubs.daysShort", { n: dc })}`
+                                    : t("gradeSubs.filesN", { n })
+                                  : t("gradeSubs.add")}
+                              </span>
                             </button>
                           </li>
                         );
@@ -348,9 +375,12 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
             classId={cls.id}
             subject={cls.subjects.find((s) => s.id === cell.subjectId)!}
             week={cell.week}
-            onSaved={(n) =>
-              setCounts((c) => ({ ...c, [`${cls.id}:${cell.subjectId}:${cell.week.key}`]: n }))
-            }
+            onSaved={({ count, days, sample }) => {
+              const k = `${cls.id}:${cell.subjectId}:${cell.week.key}`;
+              setCounts((c) => ({ ...c, [k]: count }));
+              setDayCounts((d) => ({ ...d, [k]: days }));
+              setHasSample((s) => ({ ...s, [k]: sample }));
+            }}
             onDirty={(v) => (dirty.current = v)}
             prev={at > 0 ? () => step(-1) : undefined}
             next={at >= 0 && at < teach.length - 1 ? () => step(1) : undefined}
@@ -405,8 +435,8 @@ function SidePanel({
   );
 }
 
-type FileRow = { path: string; name: string; size: number | null; day?: WeekDay };
-type LinkRow = { title: string; url: string; day?: WeekDay };
+type FileRow = { path: string; name: string; size: number | null; day?: WeekDay; sample?: boolean };
+type LinkRow = { title: string; url: string; day?: WeekDay; sample?: boolean };
 type DayTab = 0 | WeekDay;
 
 /** «11 янв.»: календарная дата дня внутри учебной недели (1 = Пн … 5 = Пт). */
@@ -435,7 +465,7 @@ function WeekEditor({
   classId: string;
   subject: { id: string; title: string };
   week: WeekRow;
-  onSaved: (count: number) => void;
+  onSaved: (meta: { count: number; days: number; sample: boolean }) => void;
   onDirty: (dirty: boolean) => void;
   prev?: () => void;
   next?: () => void;
@@ -447,6 +477,7 @@ function WeekEditor({
   const [progress, setProgress] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [dirty, setDirtyState] = useState(false);
+  const [testNote, setTestNote] = useState<string | null>(null);
   const setDirty = (v: boolean) => (setDirtyState(v), onDirty(v));
   const leave = (go?: () => void) => () => {
     if (go && (!dirty || window.confirm(t("gradeSubs.unsaved")))) go();
@@ -486,7 +517,19 @@ function WeekEditor({
     setLinks(m.links);
     setSaved(true);
     setDirty(false);
-    onSaved(m.files.length + m.links.length);
+    const days = new Set<WeekDay>();
+    for (const f of m.files) if (f.day != null) days.add(f.day);
+    for (const l of m.links) if (l.day != null) days.add(l.day);
+    const sample = m.files.some((f) => f.sample === true) || m.links.some((l) => l.sample === true);
+    onSaved({ count: m.files.length + m.links.length, days: days.size, sample });
+  });
+  const testSend = useAction(async () => {
+    setTestNote(null);
+    if (dirty) await save.run();
+    const r = await testGradeWeekFn({
+      data: { ...at, day: activeDay },
+    });
+    setTestNote(t(r.target === "you" ? "gradeSubs.testSentYou" : "gradeSubs.testSentChat"));
   });
   const dayCount = (d: DayTab) => {
     const match = (x?: WeekDay) => (d === 0 ? x == null : x === d);
@@ -509,7 +552,7 @@ function WeekEditor({
   ];
   return (
     <div className="space-y-4">
-      <ErrorBox error={load.error ?? upload.error ?? save.error} />
+      <ErrorBox error={load.error ?? upload.error ?? save.error ?? testSend.error} />
       {files === null ? (
         <div className="h-16 animate-pulse rounded-md bg-line/40" />
       ) : (
@@ -564,6 +607,36 @@ function WeekEditor({
                 >
                   <span className="min-w-0 flex-1 truncate">{f.name}</span>
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(f.sample)}
+                      title={t("gradeSubs.sampleHint")}
+                      className={`rounded border px-2 py-0.5 text-xs transition-colors ${
+                        f.sample
+                          ? "border-accent bg-accent/15 font-medium text-accent"
+                          : "border-line text-muted hover:text-fg"
+                      }`}
+                      onClick={() => {
+                        setFiles(
+                          files.map((x, j) =>
+                            j === idx
+                              ? x.sample
+                                ? {
+                                    path: x.path,
+                                    name: x.name,
+                                    size: x.size,
+                                    ...(x.day ? { day: x.day } : {}),
+                                  }
+                                : { ...x, sample: true }
+                              : x,
+                          ),
+                        );
+                        setSaved(false);
+                        setDirty(true);
+                      }}
+                    >
+                      🎁
+                    </button>
                     <select
                       className="input h-7 w-auto py-0 text-xs"
                       aria-label={t("gradeSubs.dayMove")}
@@ -576,7 +649,12 @@ function WeekEditor({
                             j === idx
                               ? nextDay
                                 ? { ...x, day: nextDay }
-                                : { path: x.path, name: x.name, size: x.size }
+                                : {
+                                    path: x.path,
+                                    name: x.name,
+                                    size: x.size,
+                                    ...(x.sample ? { sample: true } : {}),
+                                  }
                               : x,
                           ),
                         );
@@ -624,7 +702,7 @@ function WeekEditor({
             <h3 className="text-sm font-semibold">{t("gradeSubs.links")}</h3>
             <p className="text-xs text-muted">{t("gradeSubs.linksHint")}</p>
             {visibleLinks.map(({ l, idx }) => (
-              <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_1.6fr_auto_auto]">
+              <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto_auto_auto]">
                 <input
                   className="input"
                   aria-label={t("gradeSubs.linkTitle")}
@@ -651,6 +729,31 @@ function WeekEditor({
                     setDirty(true)
                   )}
                 />
+                <button
+                  type="button"
+                  aria-pressed={Boolean(l.sample)}
+                  title={t("gradeSubs.sampleHint")}
+                  className={`rounded border px-2 py-1 text-xs transition-colors ${
+                    l.sample
+                      ? "border-accent bg-accent/15 font-medium text-accent"
+                      : "border-line text-muted hover:text-fg"
+                  }`}
+                  onClick={() => {
+                    setLinks(
+                      links.map((x, j) =>
+                        j === idx
+                          ? x.sample
+                            ? { title: x.title, url: x.url, ...(x.day ? { day: x.day } : {}) }
+                            : { ...x, sample: true }
+                          : x,
+                      ),
+                    );
+                    setSaved(false);
+                    setDirty(true);
+                  }}
+                >
+                  🎁
+                </button>
                 <select
                   className="input w-auto text-xs"
                   aria-label={t("gradeSubs.dayMove")}
@@ -663,7 +766,11 @@ function WeekEditor({
                         j === idx
                           ? nextDay
                             ? { ...x, day: nextDay }
-                            : { title: x.title, url: x.url }
+                            : {
+                                title: x.title,
+                                url: x.url,
+                                ...(x.sample ? { sample: true } : {}),
+                              }
                           : x,
                       ),
                     );
@@ -704,11 +811,27 @@ function WeekEditor({
             </button>
           </section>
           <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-line bg-surface px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
-            <span className="flex items-center gap-3">
+            <span className="flex flex-wrap items-center gap-2">
               <button className="btn-primary" disabled={save.busy || upload.busy}>
                 {t("gradeSubs.save")}
               </button>
-              {saved && <span className="text-sm text-ok">{t("gradeSubs.saved")}</span>}
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                disabled={
+                  testSend.busy ||
+                  save.busy ||
+                  upload.busy ||
+                  ((files?.length ?? 0) === 0 && links.length === 0)
+                }
+                onClick={() => void testSend.run().catch(() => {})}
+              >
+                {testSend.busy ? t("gradeSubs.testSending") : t("gradeSubs.testSend")}
+              </button>
+              {saved && !testNote && (
+                <span className="text-sm text-ok">{t("gradeSubs.saved")}</span>
+              )}
+              {testNote && <span className="text-xs text-ok">{testNote}</span>}
               {dirty && !saved && (
                 <span className="text-xs text-muted">{t("gradeSubs.notSaved")}</span>
               )}

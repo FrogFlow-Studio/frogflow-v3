@@ -91,6 +91,16 @@ export const ru = {
   "settings.tg.legacy":
     "Магазин обслуживается старой платформой — вставьте токен ещё раз, чтобы перевести сюда.",
   "settings.tg.reinstall": "Вставьте токен ещё раз, чтобы переустановить.",
+  "settings.tg.secondBot.title": "Кнопка перехода на второй бот",
+  "settings.tg.secondBot.hint":
+    "Добавит кастомную кнопку в нижнее меню этого бота со ссылкой на второй бот (например, подписку) или любой сайт.",
+  "settings.tg.secondBot.label": "Название кнопки в меню",
+  "settings.tg.secondBot.labelPlaceholder": "📅 Подписка по классам",
+  "settings.tg.secondBot.url": "Второй бот или ссылка",
+  "settings.tg.secondBot.urlHint": "Например, @aa_teach_sub_bot или https://t.me/...",
+  "settings.tg.secondBot.text": "Текст перед переходом",
+  "settings.tg.secondBot.textPlaceholder":
+    "Учебные материалы по классам и неделям — переходите в нашего бота по кнопке ниже:",
   "settings.tg.checkBot": "Проверить бота",
   "settings.tg.repair": "Починить",
   "settings.tg.checkOk": "Всё в порядке: бот готов принимать сообщения.",
@@ -736,6 +746,16 @@ export const kk: SectionDict<typeof ru> = {
   "settings.tg.legacy":
     "Дүкенге ескі платформа қызмет көрсетіп тұр — осында көшіру үшін токенді қайта қойыңыз.",
   "settings.tg.reinstall": "Қайта орнату үшін токенді тағы бір рет қойыңыз.",
+  "settings.tg.secondBot.title": "Екінші ботқа өту батырмасы",
+  "settings.tg.secondBot.hint":
+    "Осы боттың төменгі мәзіріне екінші ботқа (мысалы, жазылымға) немесе сайтқа сілтемесі бар батырма қосады.",
+  "settings.tg.secondBot.label": "Мәзірдегі батырма атауы",
+  "settings.tg.secondBot.labelPlaceholder": "📅 Сынып бойынша жазылым",
+  "settings.tg.secondBot.url": "Екінші бот немесе сілтеме",
+  "settings.tg.secondBot.urlHint": "Мысалы, @aa_teach_sub_bot немесе https://t.me/...",
+  "settings.tg.secondBot.text": "Өту алдындағы мәтін",
+  "settings.tg.secondBot.textPlaceholder":
+    "Сыныптар мен апталар бойынша оқу материалдары — төмендегі батырма арқылы өтіңіз:",
   "settings.tg.checkBot": "Ботты тексеру",
   "settings.tg.repair": "Түзету",
   "settings.tg.checkOk": "Бәрі дұрыс: бот хабарламаларды қабылдауға дайын.",
@@ -1380,6 +1400,16 @@ export const en: SectionDict<typeof ru> = {
   "settings.tg.legacy":
     "The shop is served by the old platform — paste the token again to move it here.",
   "settings.tg.reinstall": "Paste the token again to reinstall it.",
+  "settings.tg.secondBot.title": "Link button to a second bot",
+  "settings.tg.secondBot.hint":
+    "Adds a custom button to this bot's bottom menu linking to another bot (e.g. subscriptions) or any URL.",
+  "settings.tg.secondBot.label": "Menu button label",
+  "settings.tg.secondBot.labelPlaceholder": "📅 Grade subscriptions",
+  "settings.tg.secondBot.url": "Second bot or link",
+  "settings.tg.secondBot.urlHint": "For example, @aa_teach_sub_bot or https://t.me/...",
+  "settings.tg.secondBot.text": "Message shown before opening",
+  "settings.tg.secondBot.textPlaceholder":
+    "Weekly learning materials by grade — open our subscription bot using the button below:",
   "settings.tg.checkBot": "Check the bot",
   "settings.tg.repair": "Fix it",
   "settings.tg.checkOk": "All good: the bot is ready to receive messages.",
@@ -2020,6 +2050,16 @@ export const uz: SectionDict<typeof ru> = {
   "settings.tg.legacy":
     "Do‘konga eski platforma xizmat ko‘rsatmoqda — bu yerga o‘tkazish uchun tokenni qayta kiriting.",
   "settings.tg.reinstall": "Qayta o‘rnatish uchun tokenni yana bir bor kiriting.",
+  "settings.tg.secondBot.title": "Ikkinchi botga o‘tish tugmasi",
+  "settings.tg.secondBot.hint":
+    "Ushbu botning pastki menyusiga ikkinchi botga (masalan, obuna botiga) yoki istalgan havolaga tugma qo‘shadi.",
+  "settings.tg.secondBot.label": "Menyudagi tugma nomi",
+  "settings.tg.secondBot.labelPlaceholder": "📅 Sinflar bo‘yicha obuna",
+  "settings.tg.secondBot.url": "Ikkinchi bot yoki havola",
+  "settings.tg.secondBot.urlHint": "Masalan, @aa_teach_sub_bot yoki https://t.me/...",
+  "settings.tg.secondBot.text": "O‘tishdan oldingi matn",
+  "settings.tg.secondBot.textPlaceholder":
+    "Sinflar va haftalar bo‘yicha o‘quv materiallari — quyidagi tugma orqali botga o‘ting:",
   "settings.tg.checkBot": "Botni tekshirish",
   "settings.tg.repair": "Tuzatish",
   "settings.tg.checkOk": "Hammasi joyida: bot xabarlarni qabul qilishga tayyor.",

@@ -57,6 +57,7 @@ export const saveGradeWeekFn = createServerFn({ method: "POST" })
               name: z.string().trim().min(1).max(120),
               size: z.number().int().nonnegative().nullable(),
               day: weekDay,
+              sample: z.boolean().optional(),
             }),
           )
           .max(50),
@@ -66,6 +67,7 @@ export const saveGradeWeekFn = createServerFn({ method: "POST" })
               title: z.string().trim().min(1).max(80),
               url: z.string().max(500),
               day: weekDay,
+              sample: z.boolean().optional(),
             }),
           )
           .max(50),
@@ -76,6 +78,33 @@ export const saveGradeWeekFn = createServerFn({ method: "POST" })
     const ctx = await manager();
     const { saveGradeWeek } = await import("./grade-subs.server");
     return saveGradeWeek(ctx, data);
+  });
+
+/** Отправить материалы этой недели (или выбранного дня) себе в Telegram для проверки. */
+export const testGradeWeekFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    cell
+      .extend({
+        day: z
+          .union([
+            z.literal(0),
+            z.literal(1),
+            z.literal(2),
+            z.literal(3),
+            z.literal(4),
+            z.literal(5),
+          ])
+          .optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await manager();
+    const { adminIdentity } = await import("@/app/auth/guards.server");
+    const me = await adminIdentity();
+    const isOwner = Boolean(me && me.username === ctx.tenant.settings.admin?.username);
+    const { testGradeWeek } = await import("./grade-subs.server");
+    return testGradeWeek(ctx, data, isOwner);
   });
 
 const actor = async () => (await import("@/app/auth/guards.server")).adminActor();

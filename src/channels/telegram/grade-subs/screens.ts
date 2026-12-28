@@ -3,6 +3,7 @@ import {
   accessEndsAt,
   latestOpened,
   newGrantFor,
+  todaySchoolDay,
   WEEK_DAYS,
   weekIndexAt,
   weekState,
@@ -54,6 +55,8 @@ export type View = {
   prices?: ReadonlyMap<string, string>;
   /** Число материалов по ключу `materialsKey(classId, subjectId, weekKey)`. */
   counts?: ReadonlyMap<string, number>;
+  /** Классы, в которых отмечены бесплатные примеры (`sample: true`). */
+  samples?: ReadonlySet<string>;
 };
 
 const m = (v: View): GradeCopy => GRADE_COPY[v.locale];
@@ -155,25 +158,37 @@ export function classScreen(v: View, cls: GradeClass): Screen {
     text: s.title,
     callback_data: `gs:s:${cls.id}:${s.id}`,
   }));
-  // Если у подписчика открыта текущая неделя — даём быструю кнопку прямо на неё.
+  // Если у подписчика открыта текущая неделя — даём быстрые кнопки на сегодня (Пн–Пт) и на неделю.
   const latestIdx = isActive ? latestOpened(acc, v.weeks, v.now) : -1;
-  const quickWeek: Button[][] =
-    latestIdx >= 0 && cls.subjects.length
-      ? [
-          [
-            {
-              text: c.currentWeekBtn(v.weeks[latestIdx]!.no),
-              callback_data: `gs:k:${cls.id}:${v.weeks[latestIdx]!.quarterId}:${v.weeks[latestIdx]!.no}`,
-            },
-          ],
-        ]
+  const quickRows: Button[][] = [];
+  if (latestIdx >= 0 && cls.subjects.length) {
+    const latestWeek = v.weeks[latestIdx]!;
+    const today = todaySchoolDay(latestWeek.day, v.now, v.tz);
+    if (today) {
+      quickRows.push([
+        {
+          text: c.todayBtn(dayLabel(latestWeek.day, today, v.locale)),
+          callback_data: `gs:t:${cls.id}`,
+        },
+      ]);
+    }
+    quickRows.push([
+      {
+        text: c.currentWeekBtn(latestWeek.no),
+        callback_data: `gs:k:${cls.id}:${latestWeek.quarterId}:${latestWeek.no}`,
+      },
+    ]);
+  }
+  const sampleRows: Button[][] =
+    !isActive && v.samples?.has(cls.id)
+      ? [[{ text: c.freeSampleBtn, callback_data: `gs:f:${cls.id}` }]]
       : [];
   // Кнопки покупки по одной в ряд: «Купить четверть» в три колонки на телефоне обрезается.
-  // Без подписки главное — купить: покупка сверху; с подпиской — предметы сверху.
+  // Без подписки главное — попробовать пример и купить; с подпиской — сегодня, неделя и предметы сверху.
   const buyRows = buy.map((b) => [b]);
   const keyboard = isActive
-    ? [...quickWeek, ...pairs(subjects), ...buyRows]
-    : [...buyRows, ...pairs(subjects)];
+    ? [...quickRows, ...pairs(subjects), ...buyRows]
+    : [...sampleRows, ...buyRows, ...pairs(subjects)];
   keyboard.push([{ text: c.toClasses, callback_data: "gs:h" }]);
   return { text: lines.join("\n"), keyboard };
 }

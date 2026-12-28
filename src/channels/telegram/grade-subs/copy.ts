@@ -22,6 +22,11 @@ export type GradeCopy = {
   buyWeek: string;
   buyMonth: string;
   buyQuarter: string;
+  freeSampleBtn: string;
+  freeSampleTitle: (subject: string) => string;
+  freeSampleEmpty: string;
+  todayBtn: (dayLabel: string) => string;
+  todayEmpty: string;
   currentWeekBtn: (no: number) => string;
   weekTitle: (cls: string, no: number, dates: string) => string;
   weekSubjectsHint: string;
@@ -80,6 +85,11 @@ const ru: GradeCopy = {
   buyWeek: "Купить неделю",
   buyMonth: "Купить месяц",
   buyQuarter: "Купить четверть",
+  freeSampleBtn: "🎁 Бесплатный пример",
+  freeSampleTitle: (s) => `🎁 ${s} · бесплатный пример`,
+  freeSampleEmpty: "Бесплатных примеров для этого класса пока нет.",
+  todayBtn: (d) => `📌 Материалы на сегодня (${d})`,
+  todayEmpty: "На сегодня отдельных материалов нет — откройте текущую неделю целиком.",
   currentWeekBtn: (n) => `📅 Текущая неделя (№${n})`,
   weekTitle: (c, n, d) => `<b>${c} · Неделя ${n}</b>\n${d}`,
   weekSubjectsHint: "Выберите предмет или скачайте все материалы недели:",
@@ -139,6 +149,11 @@ const kk: GradeCopy = {
   buyWeek: "Аптаны сатып алу",
   buyMonth: "Айды сатып алу",
   buyQuarter: "Тоқсанды сатып алу",
+  freeSampleBtn: "🎁 Тегін үлгі",
+  freeSampleTitle: (s) => `🎁 ${s} · тегін үлгі`,
+  freeSampleEmpty: "Бұл сыныпқа тегін үлгілер әзірге қосылмаған.",
+  todayBtn: (d) => `📌 Бүгінгі материалдар (${d})`,
+  todayEmpty: "Бүгінге бөлек материал жоқ — ағымдағы аптаны толық ашыңыз.",
   currentWeekBtn: (n) => `📅 Ағымдағы апта (${n}-апта)`,
   weekTitle: (c, n, d) => `<b>${c} · ${n}-апта</b>\n${d}`,
   weekSubjectsHint: "Пәнді таңдаңыз немесе аптаның барлық материалын жүктеңіз:",
@@ -198,6 +213,11 @@ const en: GradeCopy = {
   buyWeek: "Buy a week",
   buyMonth: "Buy a month",
   buyQuarter: "Buy a term",
+  freeSampleBtn: "🎁 Free sample",
+  freeSampleTitle: (s) => `🎁 ${s} · free sample`,
+  freeSampleEmpty: "No free samples for this grade yet.",
+  todayBtn: (d) => `📌 Today's materials (${d})`,
+  todayEmpty: "No materials tagged for today — open the full current week instead.",
   currentWeekBtn: (n) => `📅 Current week (#${n})`,
   weekTitle: (c, n, d) => `<b>${c} · Week ${n}</b>\n${d}`,
   weekSubjectsHint: "Choose a subject or download all materials for this week:",
@@ -257,6 +277,11 @@ const uz: GradeCopy = {
   buyWeek: "Haftani sotib olish",
   buyMonth: "Oyni sotib olish",
   buyQuarter: "Chorakni sotib olish",
+  freeSampleBtn: "🎁 Bepul namuna",
+  freeSampleTitle: (s) => `🎁 ${s} · bepul namuna`,
+  freeSampleEmpty: "Bu sinf uchun hozircha bepul namunalar yo'q.",
+  todayBtn: (d) => `📌 Bugungi materiallar (${d})`,
+  todayEmpty: "Bugun uchun alohida materiallar yo'q — joriy haftani to'liq oching.",
   currentWeekBtn: (n) => `📅 Joriy hafta (${n}-hafta)`,
   weekTitle: (c, n, d) => `<b>${c} · ${n}-hafta</b>\n${d}`,
   weekSubjectsHint: "Fanni tanlang yoki haftaning barcha materiallarini yuklab oling:",
