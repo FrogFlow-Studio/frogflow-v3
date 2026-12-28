@@ -1,4 +1,5 @@
 import { serviceDb, tenantDb, type Db } from "@/core/db/client.server";
+import { pageAll } from "@/core/db/page";
 import { env } from "@/config/env";
 import { decryptSecret, isEncryptedSecret } from "@/core/secrets/vault";
 import { availableModules } from "@/core/modules/registry";
@@ -22,16 +23,23 @@ import { serverFailure } from "@/lib/server-failure";
  * invalidateTenantDirectory().
  */
 const TTL_MS = 60_000;
+/** Защита от шторма перечитываний всей таблицы bots при случайных 404 (/s/несуществующий). */
+const MISS_REFRESH_MS = 10_000;
 let directory: { at: number; tenants: Tenant[] } | null = null;
 let inflight: Promise<Tenant[]> | null = null;
 
 async function loadDirectory(): Promise<Tenant[]> {
-  const { data, error } = await serviceDb()
-    .from("bots")
-    .select(TENANT_COLUMNS)
-    .is("archived_at", null);
-  if (error) throw serverFailure(`Не удалось прочитать справочник арендаторов: ${error.message}`);
-  return (data as TenantRow[]).map(tenantFromRow);
+  const rows = await pageAll<TenantRow>(
+    (from, to) =>
+      serviceDb()
+        .from("bots")
+        .select(TENANT_COLUMNS)
+        .is("archived_at", null)
+        .order("id")
+        .range(from, to),
+    "Не удалось прочитать справочник арендаторов",
+  );
+  return rows.map(tenantFromRow);
 }
 
 export async function tenantDirectory(fresh = false): Promise<Tenant[]> {
@@ -310,7 +318,8 @@ export async function updateZernioWizard(
 export async function resolveTenant(lookup: TenantLookup): Promise<Tenant | null> {
   const found = findTenant(await tenantDirectory(), lookup);
   if (found) return found;
-  // Промах по кешу может быть свежим клиентом — один раз перечитываем.
+  // Промах по кешу может быть свежим клиентом — перечитываем не чаще раза в MISS_REFRESH_MS.
+  if (directory && Date.now() - directory.at < MISS_REFRESH_MS) return null;
   return findTenant(await tenantDirectory(true), lookup);
 }
 
@@ -338,6 +347,7 @@ export async function resolveTenantNow(botId: string): Promise<Tenant | null> {
 export async function resolveZernioTenant(accountId: string | null, profileId: string | null) {
   const found = findZernioTenant(await tenantDirectory(), accountId, profileId);
   if (found) return found;
+  if (directory && Date.now() - directory.at < MISS_REFRESH_MS) return null;
   return findZernioTenant(await tenantDirectory(true), accountId, profileId);
 }
 

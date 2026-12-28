@@ -36,7 +36,7 @@ import { cancelCustomerOrder } from "@/core/orders/customer-cancel.server";
 import { cancellationIntentMatchesOrder, isExplicitOrderCancellation } from "./order-cancel-intent";
 import { isOrderStatusQuestion } from "./order-status-intent";
 import { consultantOn } from "@/core/verticals/registry";
-import { parseKnowledge, retrieveKnowledge, type KnowledgeDoc } from "./knowledge";
+import { formatKnowledge, parseKnowledge, retrieveKnowledge, type KnowledgeDoc } from "./knowledge";
 import { parseProfile, type ConsultantProfile } from "./profile";
 import { buildSystemPrompt, cleanReply, isResetIntent } from "./prompt";
 import { checkReplyFacts, knownNumbers } from "./price-check";
@@ -171,7 +171,7 @@ const HAIKU_55_LONG_PROMPT = 100_000;
  * `promptTokens` — вход запроса вместе с кешем (у Haiku 5.5 от него зависит ставка).
  */
 export function modelPrice(model: string, promptTokens = 0): typeof PRICE {
-  if (/opus-5-5/.test(model)) return PRICE_OPUS_55;
+  if (/opus-5-[56]/.test(model)) return PRICE_OPUS_55;
   if (/opus/.test(model)) return PRICE_OPUS;
   if (/sonnet-5/.test(model)) return PRICE_SONNET_5;
   if (/sonnet/.test(model)) return PRICE_SONNET_4;
@@ -1228,13 +1228,20 @@ async function answerConsultant(
   const catalog = loaded
     ? { text: catalogPromptSection(loaded), prices: [] as number[] }
     : await catalogSnippet(ctx);
-  const system = buildSystemPrompt(profile, retrieveKnowledge(incoming, docs, 6), catalog.text, {
+  // База знаний зависит от текущего вопроса — кладём её в некешируемый второй блок,
+  // чтобы 1h-кеш статичного system[0] не сбрасывался на каждом сообщении.
+  const knowledgeText = formatKnowledge(retrieveKnowledge(incoming, docs, 6));
+  const system = buildSystemPrompt(profile, [], catalog.text, {
     catalogTools: Boolean(loaded),
     shopInChat: opts.shopInChat,
     buyButton: opts.buyButton,
     platform: opts.platform,
     ...(ctx.tenant.settings.consultant_playbook === "v2" ? { playbook: "v2" as const } : {}),
   });
+  const dynamicSystem = (sess: string) =>
+    knowledgeText
+      ? `${knowledgeText}\n\nДАННЫЕ ТЕКУЩЕГО ДИАЛОГА:\n${sess}`
+      : `ДАННЫЕ ТЕКУЩЕГО ДИАЛОГА:\n${sess}`;
   let known = loaded ? parseMemory(state.profile) : {};
   const profile0 = known;
   const paymentMode = customer?.state.mode;
@@ -1355,7 +1362,8 @@ async function answerConsultant(
   const callModel = async (
     params: Anthropic.MessageCreateParamsNonStreaming,
   ): Promise<Anthropic.Message | "limited" | "late"> => {
-    const bounded = Boolean(loaded) || pricelist || directGemini;
+    // Ограничиваем общее время раундов для всех режимов консультанта, чтобы не упереться в 120 с Vercel.
+    const bounded = true;
     const attempt = async () => {
       if (bounded && deadline - Date.now() < MIN_CALL_MS) return "late" as const;
       if (!(await takeAiCall(ctx))) return "limited" as const;
@@ -1603,7 +1611,7 @@ async function answerConsultant(
         max_tokens: 700,
         system: [
           { type: "text", text: system, cache_control: { type: "ephemeral", ttl: CACHE_TTL } },
-          { type: "text", text: `ДАННЫЕ ТЕКУЩЕГО ДИАЛОГА:\n${session}` },
+          { type: "text", text: dynamicSystem(session) },
         ],
         tools,
         // Последний раунд — без инструментов: модель отвечает тем, что уже нашла.
@@ -1952,7 +1960,7 @@ async function answerConsultant(
         max_tokens: 700,
         system: [
           { type: "text", text: system, cache_control: { type: "ephemeral", ttl: CACHE_TTL } },
-          { type: "text", text: `ДАННЫЕ ТЕКУЩЕГО ДИАЛОГА:\n${session}` },
+          { type: "text", text: dynamicSystem(session) },
         ],
         tools,
         tool_choice: { type: "none" as const },
@@ -2010,9 +2018,13 @@ async function answerConsultant(
       } else reply = guarded;
     }
     // Цена или доставка не из каталога и условий — покупателю не уходит, вопрос менеджеру.
+    // Реплики покупателя (incoming и role=user) не попадают в доверенные числа, чтобы нельзя было навязать цену.
+    const assistantHistory = history
+      .filter((h) => h.role === "assistant")
+      .map((h) => String(h.content));
     const known0 = knownNumbers({
       prices: catalog.prices,
-      texts: [system, session, incoming, ...history.map((h) => String(h.content)), ...toolTexts],
+      texts: [system, knowledgeText, session, ...assistantHistory, ...toolTexts],
     });
     let facts = checkReplyFacts(reply, known0);
     // Число не из каталога — не повод бросать клиента: один раз просим модель
@@ -2026,7 +2038,7 @@ async function answerConsultant(
         max_tokens: 700,
         system: [
           { type: "text", text: system, cache_control: { type: "ephemeral", ttl: CACHE_TTL } },
-          { type: "text", text: `ДАННЫЕ ТЕКУЩЕГО ДИАЛОГА:\n${session}` },
+          { type: "text", text: dynamicSystem(session) },
         ],
         tools,
         tool_choice: { type: "none" as const },

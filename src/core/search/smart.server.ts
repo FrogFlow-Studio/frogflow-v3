@@ -11,7 +11,8 @@ import {
   MAX_QUERY_LEN,
   SMART_SEARCH_MODEL,
   addSpend,
-  buildPrompt,
+  buildCatalogSystem,
+  buildUserQuery,
   estimateUsd,
   formatDailyCount,
   parseDailyCount,
@@ -23,6 +24,7 @@ import {
   type Candidate,
 } from "./smart-pure";
 import { platformAiKey, aiClient } from "@/core/ai/client.server";
+import { modelParams } from "@/core/ai/pure";
 
 /**
  * Умный поиск — фолбэк, когда обычный поиск ничего не нашёл. У каждого вызова
@@ -196,23 +198,27 @@ export async function smartSearchProductIds(
   try {
     const response = await client.messages.create({
       model: SMART_SEARCH_MODEL,
+      ...modelParams(SMART_SEARCH_MODEL),
       // 600 кандидатов полными UUID — с запасом, чтобы модель не обрезала JSON.
       max_tokens: 12_000,
-      messages: [{ role: "user", content: buildPrompt(ctx.tenant.vertical, q, list) }],
+      system: [
+        {
+          type: "text",
+          text: buildCatalogSystem(ctx.tenant.vertical, list),
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      messages: [{ role: "user", content: buildUserQuery(q) }],
     });
-    await aiSettle(
-      ctx,
-      hold,
-      estimateUsd({
-        inputTokens: response.usage.input_tokens,
-        outputTokens: response.usage.output_tokens,
-      }),
-    );
-    settled = true;
-    await recordSpend(ctx, {
+    const usage = {
       inputTokens: response.usage.input_tokens,
       outputTokens: response.usage.output_tokens,
-    });
+      cacheWriteTokens: response.usage.cache_creation_input_tokens ?? 0,
+      cacheReadTokens: response.usage.cache_read_input_tokens ?? 0,
+    };
+    await aiSettle(ctx, hold, estimateUsd(usage));
+    settled = true;
+    await recordSpend(ctx, usage);
     const text = response.content.find((b) => b.type === "text")?.text ?? "";
     const ids = parseSmartSearchIds(
       text,

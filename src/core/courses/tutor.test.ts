@@ -20,11 +20,15 @@ vi.mock("@/config/env", () => ({
 const balance = vi.hoisted(() => ({
   reserve: "ok" as "ok" | "short",
   settled: [] as number[],
+  released: 0,
 }));
 vi.mock("@/core/ai/balance", () => ({
   aiReserve: async () => (balance.reserve === "ok" ? { use: "tutor", usd: 0.02 } : "short"),
   aiSettle: async (_ctx: unknown, _hold: unknown, usd: number) => {
     balance.settled.push(usd);
+  },
+  aiRelease: async () => {
+    balance.released++;
   },
 }));
 
@@ -107,6 +111,7 @@ const ask = (over: Partial<{ lessonId: string; question: string; asked: number }
 beforeEach(() => {
   balance.reserve = "ok";
   balance.settled = [];
+  balance.released = 0;
 });
 
 describe("запись и промпт наставника", () => {
@@ -214,6 +219,18 @@ describe("вопрос наставнику на покупке", () => {
     expect(r).toMatchObject({ ok: true, kind: "unavailable" });
     expect(calls).toBe(1);
     expect(balance.settled).toEqual([0.02]);
+    expect(balance.released).toBe(0);
+  });
+
+  it("отказ API 4xx (кроме 408/429) — бронь возвращается, не списывается", async () => {
+    const { ctx } = shop();
+    const r = await askTutor(ctx, await purchase(ctx), ask(), NOW, async () => {
+      const err = Object.assign(new Error("bad request"), { status: 400 });
+      throw err;
+    });
+    expect(r).toMatchObject({ ok: true, kind: "unavailable" });
+    expect(balance.settled).toEqual([]);
+    expect(balance.released).toBe(1);
   });
 
   it("выключен в курсе, закрытый урок, пустой вопрос, дневной лимит", async () => {

@@ -66,8 +66,9 @@ export function telegramMaterialSender(
   m: Msg,
   budgetMs = DELIVERY_BUDGET_MS,
 ): MaterialSender {
+  // Общий дедлайн на весь заказ (все позиции и языки), чтобы многопозиционный заказ не вылетел за 120 с Vercel.
+  const deadline = Date.now() + budgetMs;
   return async (item, materials) => {
-    const deadline = Date.now() + budgetMs;
     const left = (cap: number) => Math.min(cap, deadline - Date.now());
     let allOk = true;
     for (let i = 0; i < materials.length; i++) {

@@ -33,12 +33,20 @@ describe("счётчики и расход", () => {
     expect(parseDailyCount(null, "2026-09-21")).toBe(0);
     expect(formatDailyCount(3, "2026-09-21")).toBe("2026-09-21:3");
   });
-  it("стоимость по ценам Haiku и накопление", () => {
-    expect(estimateUsd({ inputTokens: 1_000_000, outputTokens: 0 })).toBe(1);
-    expect(estimateUsd({ inputTokens: 0, outputTokens: 200_000 })).toBe(1);
+  it("стоимость по ценам Haiku 5.5 и накопление", () => {
+    expect(estimateUsd({ inputTokens: 1_000_000, outputTokens: 0 })).toBeCloseTo(0.1, 6);
+    expect(estimateUsd({ inputTokens: 0, outputTokens: 200_000 })).toBeCloseTo(0.1, 6);
+    expect(
+      estimateUsd({
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 1_000_000,
+        cacheWriteTokens: 1_000_000,
+      }),
+    ).toBeCloseTo(0.135, 6);
     const s = addSpend(parseSpend(null), { inputTokens: 10_000, outputTokens: 100 });
     expect(s.count).toBe(1);
-    expect(s.usd).toBeCloseTo(0.0105, 6);
+    expect(s.usd).toBeCloseTo(0.00105, 6);
     expect(parseSpend(JSON.stringify(s))).toEqual(s);
     expect(parseSpend("{oops")).toEqual({ count: 0, inputTokens: 0, outputTokens: 0, usd: 0 });
   });
@@ -63,11 +71,10 @@ describe("дневной предел расходов в долларах", () 
     expect(spendExhausted(day(DAILY_USD_LIMIT * 10, "2026-09-25"), D)).toBe(false);
   });
 
-  it("200 запросов по самому большому каталогу не проходят под пределом", () => {
-    // 600 кандидатов ≈ 90 тыс. токенов ввода: без предела в долларах
-    // дневной потолок по числу запросов стоил бы десятки долларов.
+  it("крупные запросы всё равно учитываются в дневном пределе в долларах", () => {
     const worst = estimateUsd({ inputTokens: 90_000, outputTokens: 2_000 });
-    expect(worst * 200).toBeGreaterThan(DAILY_USD_LIMIT);
+    expect(worst).toBeCloseTo(0.01, 6);
+    expect(worst * 400).toBeGreaterThan(DAILY_USD_LIMIT);
   });
 });
 
