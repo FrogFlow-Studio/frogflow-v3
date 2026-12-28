@@ -13,6 +13,7 @@ export const Route = createFileRoute("/api/img/$botId/$")({
       GET: async ({ params, request }) => {
         const botId = params.botId;
         const { decodeImageKey, parseImageWidth } = await import("@/core/catalog/image-url");
+        const { THUMB_MAX_WIDTH, thumbKey } = await import("@/core/storage/upload");
         const width = parseImageWidth(new URL(request.url).searchParams.get("w"));
         const rel = decodeImageKey(params._splat ?? "");
         if (!/^[0-9a-f-]{36}$/i.test(botId) || !rel)
@@ -27,14 +28,23 @@ export const Route = createFileRoute("/api/img/$botId/$")({
         // Новый ключ с префиксом арендатора; если такого нет — старый ключ без
         // префикса, но только когда строка product_images подтверждает, что
         // он принадлежит этому арендатору.
-        // Уменьшенная копия — средствами Storage; не вышло (тариф без преобразований,
-        // не картинка) — молча отдаём оригинал, витрина не должна терять фото.
+        // Уменьшенная копия — сначала средствами Storage; если не вышло (тариф без
+        // преобразований), пробуем заранее загруженное WebP-превью `<key>.thumb.webp`,
+        // и только потом отдаём оригинал.
+        let usedThumb = false;
         let first = width
           ? await storage.download(`${botId}/${rel}`, { transform: { width, quality: 75 } })
           : null;
         if (first?.error) {
           console.warn(`[img] ${botId}/${rel}?w=${width}: ${first.error.message}`);
           first = null;
+        }
+        if (!first && width && width <= THUMB_MAX_WIDTH) {
+          const thumb = await storage.download(thumbKey(`${botId}/${rel}`));
+          if (thumb.data && !thumb.error) {
+            first = thumb;
+            usedThumb = true;
+          }
         }
         first ??= await storage.download(`${botId}/${rel}`);
         let file = first.data;
@@ -78,13 +88,25 @@ export const Route = createFileRoute("/api/img/$botId/$")({
             const small = width
               ? await storage.download(rel, { transform: { width, quality: 75 } })
               : null;
-            file = small && !small.error ? small.data : (await storage.download(rel)).data;
+            if (small && !small.error && small.data) {
+              file = small.data;
+            } else if (width && width <= THUMB_MAX_WIDTH) {
+              const thumb = await storage.download(thumbKey(rel));
+              if (thumb.data && !thumb.error) {
+                file = thumb.data;
+                usedThumb = true;
+              } else {
+                file = (await storage.download(rel)).data;
+              }
+            } else {
+              file = (await storage.download(rel)).data;
+            }
           }
         }
         if (!file) return new Response("not found", { status: 404 });
         // Фото и поддерживаемые видео нужны Instagram как inline media с верным
         // MIME; прочее (в т.ч. HTML/SVG) отдаём только скачиваемым файлом.
-        const type = publicMediaContentType(file.type, rel);
+        const type = publicMediaContentType(file.type, usedThumb ? thumbKey(rel) : rel);
         return new Response(file, {
           headers: {
             "content-type": type ?? "application/octet-stream",

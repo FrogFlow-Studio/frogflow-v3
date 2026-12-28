@@ -83,4 +83,23 @@ describe("/api/img: уменьшенные копии и кэш CDN", () => {
     const r = await call(320);
     expect(r.headers.get("cache-control")).toMatch(/s-maxage=\d+/);
   });
+
+  it("если Storage transform недоступен, отдаёт заранее загруженное .thumb.webp", async () => {
+    const k = "abcdef0123456789abcdef01.jpg";
+    files.set(`${BOT}/${k}`, new Blob(["оригинал-1МБ"], { type: "image/jpeg" }));
+    files.set(`${BOT}/${k}.thumb.webp`, new Blob(["webp-превью"], { type: "image/webp" }));
+    try {
+      const splat = encodeImageKey(BOT, `${BOT}/${k}`).split("/").pop()!;
+      const r = await get({
+        request: new Request(`https://x/api/img/${BOT}/${splat}?w=320`),
+        params: { botId: BOT, _splat: splat },
+      });
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-type")).toBe("image/webp");
+      expect(await r.text()).toBe("webp-превью");
+    } finally {
+      files.delete(`${BOT}/${k}`);
+      files.delete(`${BOT}/${k}.thumb.webp`);
+    }
+  });
 });

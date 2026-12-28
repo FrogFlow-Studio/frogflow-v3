@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { previewWebhookResponse } from "@/lib/preview";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/config/env";
+import { DEFAULT_EDUCATIONAL_BOT_ID } from "@/core/tenant/internal";
 
 export function verifyZernioSignature(
   rawBody: string,
@@ -55,9 +56,11 @@ export const Route = createFileRoute("/api/zernio/webhook")({
             found.tenant.settings.zernio?.profile_id === config.ZERNIO_EDUCATIONAL_PROFILE_ID,
           );
           if (isEducational !== educational) return null;
+          const educationalBotId =
+            config.ZERNIO_EDUCATIONAL_BOT_ID?.trim() || DEFAULT_EDUCATIONAL_BOT_ID;
           if (
             educational &&
-            (found.tenant.id !== "0bac1f86-5231-4e57-838d-2faa44d427e7" ||
+            (found.tenant.id !== educationalBotId ||
               accountId !== config.ZERNIO_EDUCATIONAL_ACCOUNT_ID)
           )
             return null;

@@ -113,7 +113,10 @@ export async function partnersOverview(appUrl: string, now = new Date()): Promis
     tenantDirectory(true),
     payments(yearAgo(now)),
   ]);
-  const live = tenants.filter((t) => !t.archived && !isInternalTenant(t.id));
+  const internalEnv = env().INTERNAL_TENANT_IDS;
+  const live = tenants.filter(
+    (t) => !t.archived && !isInternalTenant(t.id, t.settings, internalEnv),
+  );
   const rows = pays.map((p) => ({ ...p, amount: Number(p.amount) }));
   return partners.map((partner) => ({
     ...partnerReport(
@@ -142,10 +145,16 @@ export async function partnerPublicReport(
   const partner = (await loadPartners()).find((p) => p.code === code);
   if (!partner) return null;
   const [tenants, pays] = await Promise.all([tenantDirectory(true), payments(yearAgo(now))]);
+  const internalEnv = env().INTERNAL_TENANT_IDS;
   const report = partnerReport(
     partner,
     tenants
-      .filter((t) => !t.archived && !isInternalTenant(t.id) && t.settings.partner === code)
+      .filter(
+        (t) =>
+          !t.archived &&
+          !isInternalTenant(t.id, t.settings, internalEnv) &&
+          t.settings.partner === code,
+      )
       .map(clientOf),
     pays.map((p) => ({ ...p, amount: Number(p.amount) })),
   );
