@@ -3,6 +3,7 @@ import {
   accessEndsAt,
   latestOpened,
   newGrantFor,
+  PERIODS,
   todaySchoolDay,
   WEEK_DAYS,
   weekIndexAt,
@@ -71,6 +72,8 @@ const active = (v: View, acc: ClassAccess | undefined) => {
   const ends = accessEndsAt(v.weeks, acc);
   return ends != null && ends > v.now;
 };
+
+const hasProducts = (cls: GradeClass) => PERIODS.some((p) => Boolean(cls.products[p]));
 
 function pairs(buttons: Button[]): Button[][] {
   const rows: Button[][] = [];
@@ -337,7 +340,11 @@ export function subjectScreen(
     nav.push({ text: c.nextQuarter, callback_data: `gs:s:${cls.id}:${subject.id}:${next.id}` });
   if (nav.length) keyboard.push(nav);
   const back: Button[] = [{ text: c.back, callback_data: `gs:c:${cls.id}` }];
-  if (cls.open && !active(v, acc)) back.push({ text: c.renew, callback_data: `gs:c:${cls.id}` });
+  if (cls.open && hasProducts(cls) && !active(v, acc))
+    back.push({
+      text: acc?.weeks.length ? c.renew : c.buySub,
+      callback_data: `gs:c:${cls.id}`,
+    });
   keyboard.push(back);
   return { text: lines.join("\n"), keyboard };
 }
@@ -378,10 +385,14 @@ export function weekTap(
           }
         : { kind: "locked", text: c.weekPast, keyboard: [] };
     }
+    const hadSub = (v.access.get(cls.id)?.weeks.length ?? 0) > 0;
+    const canBuy = cls.open && hasProducts(cls);
     return {
       kind: "locked",
-      text: c.weekLocked,
-      keyboard: cls.open ? [[{ text: c.renew, callback_data: `gs:c:${cls.id}` }]] : [],
+      text: hadSub ? c.weekLocked : c.weekLockedNoSub,
+      keyboard: canBuy
+        ? [[{ text: hadSub ? c.renew : c.buySub, callback_data: `gs:c:${cls.id}` }]]
+        : [],
     };
   }
   if (st === "soon")

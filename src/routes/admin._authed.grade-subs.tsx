@@ -61,7 +61,7 @@ function GradeSubsPage() {
   return (
     <>
       <PageTitle title={t("gradeSubs.title")} subtitle={t("gradeSubs.subtitle")} />
-      <Launch data={data} t={t} />
+      <Launch data={data} t={t} onOpenSetup={() => setTab("setup")} />
       <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-line">
         {tabs.map(([id, label]) => (
           <button
@@ -486,6 +486,14 @@ function WeekEditor({
     const m = await gradeWeekFn({ data: at });
     setFiles(m.files);
     setLinks(m.links);
+    // Если «Вся неделя» пустая, а файлы разложены по дням (Пн–Пт), сразу открываем первый заполненный день.
+    const hasGeneral = m.files.some((f) => f.day == null) || m.links.some((l) => l.day == null);
+    if (!hasGeneral) {
+      const firstDay = WEEK_DAYS.find(
+        (d) => m.files.some((f) => f.day === d) || m.links.some((l) => l.day === d),
+      );
+      if (firstDay) setActiveDay(firstDay);
+    }
   });
   useEffect(() => {
     void load.run().catch(() => {});
@@ -822,7 +830,9 @@ function WeekEditor({
                   testSend.busy ||
                   save.busy ||
                   upload.busy ||
-                  ((files?.length ?? 0) === 0 && links.length === 0)
+                  (activeDay === 0
+                    ? (files?.length ?? 0) + links.length === 0
+                    : dayCount(activeDay) === 0)
                 }
                 onClick={() => void testSend.run().catch(() => {})}
               >
@@ -1057,11 +1067,6 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
       <Card title={t("gradeSubs.classes")}>
         <div className="space-y-4 p-4">
           <p className="text-xs text-muted">{t("gradeSubs.classesHint")}</p>
-          {data.products.length === 0 && (
-            <div className="rounded-lg border border-warn/40 bg-warn/15 px-4 py-3 text-sm">
-              {t("gradeSubs.noProducts")}
-            </div>
-          )}
           {classes.map((c, i) => (
             <details
               key={c.id}
@@ -1247,7 +1252,7 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
 }
 
 /** Что осталось до продаж: бот, четверть, открытый класс, товары, ссылки на бота. */
-function Launch({ data, t }: { data: Data; t: AdminT }) {
+function Launch({ data, t, onOpenSetup }: { data: Data; t: AdminT; onOpenSetup: () => void }) {
   const router = useRouter();
   const { setup, cfg } = data;
   const [fixed, setFixed] = useState<number | null>(null);
@@ -1257,6 +1262,11 @@ function Launch({ data, t }: { data: Data; t: AdminT }) {
     await router.invalidate();
   });
   const titleOf = (id: string) => cfg.classes.find((c) => c.id === id)?.title ?? id;
+  const goSetup = (
+    <button type="button" className="btn-secondary text-xs" onClick={onOpenSetup}>
+      {t("gradeSubs.tabSetup")}
+    </button>
+  );
   const steps: Array<{ ok: boolean; text: string; action?: React.ReactNode }> = [
     {
       ok: setup.tokenOk,
@@ -1279,11 +1289,20 @@ function Launch({ data, t }: { data: Data; t: AdminT }) {
         </Link>
       ),
     },
-    { ok: setup.quarters, text: t("gradeSubs.launch.quarters") },
-    { ok: setup.classOpen, text: t("gradeSubs.launch.open") },
+    {
+      ok: setup.quarters,
+      text: t("gradeSubs.launch.quarters"),
+      action: setup.quarters ? undefined : goSetup,
+    },
+    {
+      ok: setup.classOpen,
+      text: t("gradeSubs.launch.open"),
+      action: setup.classOpen ? undefined : goSetup,
+    },
     ...setup.noProducts.map((id) => ({
       ok: false,
       text: t("gradeSubs.launch.products", { cls: titleOf(id) }),
+      action: goSetup,
     })),
   ];
   if (setup.badLinks.length)

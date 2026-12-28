@@ -278,16 +278,26 @@ export async function handleMessage(
     (!customer.state.mode || customer.state.mode === "idle" || customer.state.mode === "search")
   )
     await offHoursReply(b);
-  if (customer.state.mode === "search" && text && b.sells) return showSearch(b, text);
+  if (customer.state.mode === "search" && text && b.sells && !ctx.tenant.settings.grade_subs)
+    return showSearch(b, text);
   // «Как в прошлый раз» словом: последний оплаченный заказ в корзину (Б11).
-  if (text && b.sells && isReorderWord(text) && (await reorderLast(b))) return;
+  if (
+    text &&
+    b.sells &&
+    !ctx.tenant.settings.grade_subs &&
+    isReorderWord(text) &&
+    (await reorderLast(b))
+  )
+    return;
   if (text && (await consultantReply(b, text, { messageId: msg.message_id, date: msg.date })))
     return;
   // Консультант без товаров не ответил: не поиск по пустому каталогу, а вопрос менеджеру.
   if (text && !b.sells) return questionToManager(b, text);
   const word = menuWordFor(text);
   if (word) return menuAction(b, word);
-  if (text && isFreeTextQuery(text)) return freeTextSearch(b, text);
+  // В боте подписок по классам свободный текст не ищет сырые товары каталога.
+  if (text && !ctx.tenant.settings.grade_subs && isFreeTextQuery(text))
+    return freeTextSearch(b, text);
   // Консультант по прайсу видит фото покупателя (не чек — чеки разобраны выше).
   if (msg.photo?.length && !text && (await pricelistPhoto(b, msg))) return;
   await sendMain(b, notUnderstoodHtml(ctx.tenant, b.locale));

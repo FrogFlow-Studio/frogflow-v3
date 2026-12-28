@@ -47,6 +47,13 @@ const DESCRIPTIONS: Record<Locale, Record<BotCommand, string>> = {
   },
 };
 
+const GRADE_CATALOG_DESC: Record<Locale, string> = {
+  ru: "Мои классы",
+  kk: "Менің сыныптарым",
+  en: "My grades",
+  uz: "Mening sinflarim",
+};
+
 /** Бот из конструктора: команд магазина он не знает, ему нужна только «начать сначала». */
 const BUILDER_START: Record<Locale, string> = {
   ru: "Начать сначала",
@@ -62,7 +69,11 @@ const BUILDER_START: Record<Locale, string> = {
  * товаров (BOVI) звать в пустой каталог незачем.
  */
 export function botCommandNames(tenant: Tenant, sells = true): BotCommand[] {
-  const out: BotCommand[] = sells ? ["catalog", "cart", "orders"] : [];
+  const out: BotCommand[] = !sells
+    ? []
+    : tenant.settings.grade_subs
+      ? ["catalog", "orders"]
+      : ["catalog", "cart", "orders"];
   if (tenant.modules.referral) out.push("invite");
   if (offeredLocales(tenant).length > 1) out.push("language");
   out.push("stop");
@@ -77,7 +88,10 @@ export function botCommandList(
   if (tenant.settings.builder) return [{ command: "start", description: BUILDER_START[locale] }];
   return botCommandNames(tenant, sells).map((c) => ({
     command: c,
-    description: DESCRIPTIONS[locale][c],
+    description:
+      c === "catalog" && tenant.settings.grade_subs
+        ? GRADE_CATALOG_DESC[locale]
+        : DESCRIPTIONS[locale][c],
   }));
 }
 
@@ -88,7 +102,8 @@ export function botCommandList(
  */
 export function botCommandsVersion(tenant: Tenant, sells = true): string {
   if (tenant.settings.builder) return `1:builder:${tenant.settings.default_locale ?? "ru"}`;
-  return `1:${botCommandNames(tenant, sells).join(",")}:${startLocale(tenant)}`;
+  const kind = tenant.settings.grade_subs ? "2:grade:" : "1:";
+  return `${kind}${botCommandNames(tenant, sells).join(",")}:${startLocale(tenant)}`;
 }
 
 /** Текст сообщения → команда меню; «/catalog@shop_bot» из групп тоже. */

@@ -129,6 +129,10 @@ export async function handleCallback(
       // Кнопка языка, который магазин убрал: показываем нынешний выбор.
       if (!offeredLocales(ctx.tenant).includes(l)) return askLanguage(b);
       await applyLocale(b, l);
+      if (ctx.tenant.settings.grade_subs) {
+        const { gradeHome } = await import("../grade-subs/menu.server");
+        return gradeHome(b);
+      }
       await courseStartScreen(b);
     }
     return;

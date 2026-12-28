@@ -287,12 +287,21 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
       return;
     }
     if (st === "locked") {
+      const hadSub = paid.size > 0;
+      const canBuy = cls.open && PERIODS.some((p) => Boolean(cls.products[p]));
       await b.api.call("sendMessage", {
         chat_id: b.chatId,
-        text: GRADE_COPY[b.locale].weekLocked,
+        text: hadSub ? GRADE_COPY[b.locale].weekLocked : GRADE_COPY[b.locale].weekLockedNoSub,
         reply_markup: {
-          inline_keyboard: cls.open
-            ? [[{ text: GRADE_COPY[b.locale].renew, callback_data: `gs:c:${cls.id}` }]]
+          inline_keyboard: canBuy
+            ? [
+                [
+                  {
+                    text: hadSub ? GRADE_COPY[b.locale].renew : GRADE_COPY[b.locale].buySub,
+                    callback_data: `gs:c:${cls.id}`,
+                  },
+                ],
+              ]
             : [],
         },
       });

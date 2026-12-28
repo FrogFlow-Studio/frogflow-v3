@@ -39,6 +39,7 @@ export type GradeCopy = {
   weekFileDay: (subject: string, no: number, day: string) => string;
   filesShort: (n: number) => string;
   renew: string;
+  buySub: string;
   back: string;
   toClasses: string;
   weekShort: (no: number) => string;
@@ -52,6 +53,7 @@ export type GradeCopy = {
   subjectTitle: (cls: string, subject: string, quarter: string) => string;
   weekEmpty: string;
   weekLocked: string;
+  weekLockedNoSub: string;
   weekPast: string;
   weekPastQuarter: string;
   weekSoon: (when: string) => string;
@@ -102,6 +104,7 @@ const ru: GradeCopy = {
   weekFileDay: (s, n, d) => `${s} · неделя ${n} · ${d}`,
   filesShort: (n) => `${n} ф.`,
   renew: "Продлить",
+  buySub: "Купить подписку",
   back: "← Назад",
   toClasses: "← Классы",
   weekShort: (n) => `неделя ${n}`,
@@ -113,6 +116,7 @@ const ru: GradeCopy = {
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "В этой неделе пока нет файлов по предмету.",
   weekLocked: "Эта неделя не входит в подписку. Продлите её, чтобы открыть.",
+  weekLockedNoSub: "Эта неделя закрыта. Оформите подписку, чтобы открыть материалы.",
   weekPast: "Эта неделя уже прошла и в вашу подписку не входит.",
   weekPastQuarter: "Эта неделя уже прошла. Прошедшие недели открывает подписка на всю четверть.",
   weekSoon: (w) => `Неделя откроется ${w}.`,
@@ -166,6 +170,7 @@ const kk: GradeCopy = {
   weekFileDay: (s, n, d) => `${s} · ${n}-апта · ${d}`,
   filesShort: (n) => `${n} ф.`,
   renew: "Ұзарту",
+  buySub: "Жазылым сатып алу",
   back: "← Артқа",
   toClasses: "← Сыныптар",
   weekShort: (n) => `${n}-апта`,
@@ -177,6 +182,7 @@ const kk: GradeCopy = {
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "Бұл аптада пән бойынша әзірге файл жоқ.",
   weekLocked: "Бұл апта жазылымға кірмейді. Ашу үшін жазылымды ұзартыңыз.",
+  weekLockedNoSub: "Бұл апта жабық. Материалдарды ашу үшін жазылым сатып алыңыз.",
   weekPast: "Бұл апта өтіп кетті және жазылымыңызға кірмейді.",
   weekPastQuarter: "Бұл апта өтіп кетті. Өткен апталарды бүкіл тоқсанға жазылым ашады.",
   weekSoon: (w) => `Апта ${w} ашылады.`,
@@ -230,6 +236,7 @@ const en: GradeCopy = {
   weekFileDay: (s, n, d) => `${s} · week ${n} · ${d}`,
   filesShort: (n) => `${n} f.`,
   renew: "Renew",
+  buySub: "Buy subscription",
   back: "← Back",
   toClasses: "← Grades",
   weekShort: (n) => `week ${n}`,
@@ -241,6 +248,7 @@ const en: GradeCopy = {
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "No files for this subject this week yet.",
   weekLocked: "This week is not in your subscription. Renew to open it.",
+  weekLockedNoSub: "This week is locked. Subscribe to open the materials.",
   weekPast: "This week has passed and is not in your subscription.",
   weekPastQuarter: "This week has passed. Past weeks open with a subscription for the whole term.",
   weekSoon: (w) => `This week opens ${w}.`,
@@ -294,6 +302,7 @@ const uz: GradeCopy = {
   weekFileDay: (s, n, d) => `${s} · ${n}-hafta · ${d}`,
   filesShort: (n) => `${n} f.`,
   renew: "Uzaytirish",
+  buySub: "Obuna sotib olish",
   back: "← Orqaga",
   toClasses: "← Sinflar",
   weekShort: (n) => `${n}-hafta`,
@@ -305,6 +314,7 @@ const uz: GradeCopy = {
   subjectTitle: (c, s, q) => `<b>${c} · ${s}</b>\n${q}`,
   weekEmpty: "Bu haftada fan bo'yicha hali fayl yo'q.",
   weekLocked: "Bu hafta obunaga kirmaydi. Ochish uchun obunani uzaytiring.",
+  weekLockedNoSub: "Bu hafta yopiq. Materiallarni ochish uchun obuna rasmiylashtiring.",
   weekPast: "Bu hafta o‘tib ketdi va obunangizga kirmaydi.",
   weekPastQuarter: "Bu hafta o‘tib ketdi. O‘tgan haftalarni butun chorakka obuna ochadi.",
   weekSoon: (w) => `Hafta ${w} ochiladi.`,

@@ -203,6 +203,11 @@ export async function applyLocale(b: Bot, locale: Locale) {
   b.locale = locale;
   b.m = COPY[locale];
   const shopName = (await getSetting(b.ctx, "shop_name")) ?? b.ctx.tenant.name;
+  if (b.ctx.tenant.settings.grade_subs) {
+    const { GRADE_COPY } = await import("../grade-subs/copy");
+    await sendMain(b, GRADE_COPY[locale].welcomeBar(shopName));
+    return;
+  }
   await sendMain(b, welcomeHtml(b.ctx.tenant, shopName, locale));
 }
 
@@ -227,6 +232,10 @@ export async function menuAction(b: Bot, action: Pressed | undefined) {
       await send(b, b.m.searchPrompt);
       return;
     case "cart":
+      if (b.ctx.tenant.settings.grade_subs) {
+        const { gradeHome } = await import("../grade-subs/menu.server");
+        return gradeHome(b);
+      }
       return showCart(b);
     case "myOrders":
       return showMyOrders(b);
