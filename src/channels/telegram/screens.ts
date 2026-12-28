@@ -21,6 +21,7 @@ import {
   type WorkHours,
 } from "@/core/bot-texts/registry";
 import { arrangeMenu, offeredLocales, type MenuCell, type MenuKey } from "@/core/bot-look/look";
+import { GRADE_COPY } from "./grade-subs/copy";
 import type { InlineButton, InlineKeyboard } from "./types";
 
 /**
@@ -46,6 +47,20 @@ export function defaultMenu(
   const cart: MenuCell = { key: "cart", text: m.cart };
   const myOrders: MenuCell = { key: "myOrders", text: m.myOrders };
   const instruction: MenuCell = { key: "instruction", text: m.instruction };
+  // Бот «Подписки по классам» (AATeach): своё простое меню без каталога/поиска/корзины,
+  // чтобы учитель всегда одним нажатием возвращался к своим классам и неделям.
+  if (tenant.settings.grade_subs === true) {
+    return [
+      [{ key: "catalog", text: GRADE_COPY[locale].myGradesBtn }],
+      [myOrders, instruction],
+      tenant.modules.helpdesk
+        ? [
+            { key: "contact", text: contact },
+            { key: "myTickets", text: m.myTicketsBtn },
+          ]
+        : [{ key: "contact", text: contact }],
+    ];
+  }
   const keyboard: MenuCell[][] = [
     ...(school ? [[myCourses]] : []),
     ...(sells

@@ -217,6 +217,10 @@ export async function menuAction(b: Bot, action: Pressed | undefined) {
     case "quiz":
       return b.ctx.tenant.modules.quiz ? quizAsk(b, 0, true) : showCategories(b, null, 0);
     case "catalog":
+      if (b.ctx.tenant.settings.grade_subs) {
+        const { gradeHome } = await import("../grade-subs/menu.server");
+        return gradeHome(b);
+      }
       return showCategories(b, null, 0);
     case "search":
       b.customer = await setState(b.ctx, b.customer, { ...b.customer.state, mode: "search" });

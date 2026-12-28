@@ -8,12 +8,17 @@ import {
   parseAdjustments,
   parseConfig,
   parseMarks,
+  parseWeekDay,
   productTarget,
+  WEEK_DAYS,
   type Adjustments,
   type GradeConfig,
   type NotifyMarks,
   type Purchase,
+  type WeekDay,
 } from "./model";
+
+export { WEEK_DAYS, parseWeekDay, type WeekDay };
 
 /**
  * Хранение модуля «Подписки по классам» без изменения схемы:
@@ -35,9 +40,23 @@ export const FILE_PREFIX = "gsub_f:";
 export const FILES_PER_WEEK_MAX = 20;
 export const LINKS_PER_WEEK_MAX = 10;
 
-export type WeekFile = { path: string; name: string; size: number | null };
-export type WeekLink = { title: string; url: string };
+export type WeekFile = { path: string; name: string; size: number | null; day?: WeekDay };
+export type WeekLink = { title: string; url: string; day?: WeekDay };
 export type WeekMaterials = { files: WeekFile[]; links: WeekLink[] };
+
+/** Есть ли в материалах недели разбиение по дням (хотя бы у одного файла или ссылки). */
+export function hasWeekDays(m: WeekMaterials): boolean {
+  return m.files.some((f) => f.day != null) || m.links.some((l) => l.day != null);
+}
+
+/** Материалы одного дня (`1..5`) или общие на всю неделю (`0` = без дня). */
+export function filterMaterialsByDay(m: WeekMaterials, day: WeekDay | 0): WeekMaterials {
+  const match = (d: WeekDay | undefined) => (day === 0 ? d == null : d === day);
+  return {
+    files: m.files.filter((f) => match(f.day)),
+    links: m.links.filter((l) => match(l.day)),
+  };
+}
 
 export const materialsKey = (classId: string, subjectId: string, weekKey: string) =>
   `${MATERIALS_PREFIX}${classId}:${subjectId}:${weekKey}`;
@@ -115,7 +134,8 @@ export function parseMaterials(raw: string | null): WeekMaterials {
         const name =
           typeof r.name === "string" && r.name.trim() ? r.name.trim().slice(0, 120) : path;
         const size = typeof r.size === "number" && r.size >= 0 ? r.size : null;
-        return [{ path, name, size }];
+        const day = parseWeekDay(r.day);
+        return [{ path, name, size, ...(day ? { day } : {}) }];
       });
     const links = (Array.isArray(o.links) ? o.links : [])
       .slice(0, LINKS_PER_WEEK_MAX)
@@ -124,7 +144,8 @@ export function parseMaterials(raw: string | null): WeekMaterials {
         const url = typeof r?.url === "string" ? r.url.trim() : "";
         if (!isHttps(url)) return [];
         const title = typeof r.title === "string" ? r.title.trim().slice(0, 120) : "";
-        return [{ title: title || url, url }];
+        const day = parseWeekDay(r.day);
+        return [{ title: title || url, url, ...(day ? { day } : {}) }];
       });
     return { files, links };
   } catch {

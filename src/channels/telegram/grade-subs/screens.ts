@@ -1,7 +1,9 @@
 import type { Locale } from "@/core/i18n/locale";
 import {
   accessEndsAt,
-  grantFor,
+  latestOpened,
+  newGrantFor,
+  WEEK_DAYS,
   weekIndexAt,
   weekState,
   type ClassAccess,
@@ -9,10 +11,23 @@ import {
   type GradeConfig,
   type Period,
   type Week,
+  type WeekDay,
   type WeekState,
 } from "@/core/grade-subs/model";
 import { escapeHtml } from "../copy";
-import { GRADE_COPY, dayMonth, weekDates, type GradeCopy } from "./copy";
+import { GRADE_COPY, dayLabel, dayMonth, weekDates, type GradeCopy } from "./copy";
+
+type WeekFile = { path: string; name: string; size: number | null; day?: WeekDay };
+type WeekLink = { title: string; url: string; day?: WeekDay };
+type WeekMaterials = { files: WeekFile[]; links: WeekLink[] };
+
+const materialsKey = (classId: string, subjectId: string, weekKey: string) =>
+  `gsub_m:${classId}:${subjectId}:${weekKey}`;
+const materialsCount = (m: WeekMaterials) => m.files.length + m.links.length;
+const filterMaterialsByDay = (m: WeekMaterials, day: WeekDay | 0): WeekMaterials => ({
+  files: m.files.filter((f) => (day === 0 ? f.day == null : f.day === day)),
+  links: m.links.filter((l) => (day === 0 ? l.day == null : l.day === day)),
+});
 
 /**
  * Экраны бота «Подписки по классам»: текст и кнопки. Чистые функции —
@@ -35,6 +50,10 @@ export type View = {
   now: number;
   locale: Locale;
   tz: string;
+  /** Форматированные цены товаров подписки для вывода прямо на кнопках покупки. */
+  prices?: ReadonlyMap<string, string>;
+  /** Число материалов по ключу `materialsKey(classId, subjectId, weekKey)`. */
+  counts?: ReadonlyMap<string, number>;
 };
 
 const m = (v: View): GradeCopy => GRADE_COPY[v.locale];
@@ -78,7 +97,12 @@ function weeksText(c: GradeCopy, weeks: readonly Week[], idx: number[]): string 
   for (const i of idx) {
     const w = weeks[i]!;
     const g = groups.at(-1);
-    if (g && g[0]!.quarterId === w.quarterId) g.push(w);
+    const prev = g?.at(-1);
+    const contiguous =
+      prev != null &&
+      prev.quarterId === w.quarterId &&
+      weeks.slice(prev.index + 1, w.index).every((x) => x.holiday);
+    if (contiguous) g!.push(w);
     else groups.push([w]);
   }
   return groups.map((g) => c.weeks(g[0]!.no, g.at(-1)!.no)).join(" + ");
@@ -93,6 +117,7 @@ const PERIOD_BTN: Record<Period, keyof GradeCopy> = {
 export function classScreen(v: View, cls: GradeClass): Screen {
   const c = m(v);
   const acc = v.access.get(cls.id);
+  const paid = new Set(acc?.weeks ?? []);
   const lines = [`<b>${escapeHtml(cls.title)}</b>`];
   const isActive = active(v, acc);
   if (isActive) lines.push(c.classUntil(untilText(v, acc)!));
@@ -100,12 +125,12 @@ export function classScreen(v: View, cls: GradeClass): Screen {
   else lines.push(c.classNone);
   const buy: Button[] = [];
   if (cls.open) {
-    const last = acc?.weeks.at(-1) ?? -1;
     const grants: string[] = [];
     for (const p of ["week", "month", "quarter"] as const) {
       const pid = cls.products[p];
       if (!pid) continue;
-      const got = grantFor(v.weeks, p, v.now, last);
+      // Вычитаем уже оплаченные недели: оплаченную целиком четверть повторно не предлагаем.
+      const got = newGrantFor(v.weeks, p, v.now, paid);
       if (got.length === 0) continue;
       const text = weeksText(c, v.weeks, got);
       grants.push(
@@ -115,22 +140,122 @@ export function classScreen(v: View, cls: GradeClass): Screen {
             ? c.grantMonth(text)
             : c.grantQuarter(text),
       );
-      buy.push({ text: c[PERIOD_BTN[p]] as string, callback_data: `prod:${pid}` });
+      const baseLabel = c[PERIOD_BTN[p]] as string;
+      const price = v.prices?.get(pid);
+      buy.push({
+        text: price ? `${baseLabel} · ${price}` : baseLabel,
+        callback_data: `gs:b:${cls.id}:${p}`,
+      });
     }
     if (grants.length) lines.push("", c.willOpen, ...grants, "", c.keepPaid);
-    else lines.push("", c.grantNothing);
+    else if (!isActive) lines.push("", c.grantNothing);
   }
   if (cls.subjects.length) lines.push("", c.pickSubject);
   const subjects = cls.subjects.map((s) => ({
     text: s.title,
     callback_data: `gs:s:${cls.id}:${s.id}`,
   }));
+  // Если у подписчика открыта текущая неделя — даём быструю кнопку прямо на неё.
+  const latestIdx = isActive ? latestOpened(acc, v.weeks, v.now) : -1;
+  const quickWeek: Button[][] =
+    latestIdx >= 0 && cls.subjects.length
+      ? [
+          [
+            {
+              text: c.currentWeekBtn(v.weeks[latestIdx]!.no),
+              callback_data: `gs:k:${cls.id}:${v.weeks[latestIdx]!.quarterId}:${v.weeks[latestIdx]!.no}`,
+            },
+          ],
+        ]
+      : [];
   // Кнопки покупки по одной в ряд: «Купить четверть» в три колонки на телефоне обрезается.
   // Без подписки главное — купить: покупка сверху; с подпиской — предметы сверху.
   const buyRows = buy.map((b) => [b]);
-  const keyboard = isActive ? [...pairs(subjects), ...buyRows] : [...buyRows, ...pairs(subjects)];
+  const keyboard = isActive
+    ? [...quickWeek, ...pairs(subjects), ...buyRows]
+    : [...buyRows, ...pairs(subjects)];
   keyboard.push([{ text: c.toClasses, callback_data: "gs:h" }]);
   return { text: lines.join("\n"), keyboard };
+}
+
+/** Экран конкретной недели класса: список предметов с числом файлов и кнопка «Скачать всё». */
+export function weekScreen(v: View, cls: GradeClass, quarterId: string, no: number): Screen | null {
+  const c = m(v);
+  const week = v.weeks.find((w) => w.quarterId === quarterId && w.no === no);
+  if (!week) return null;
+  let total = 0;
+  const rows: Button[][] = cls.subjects.map((s) => {
+    const cnt = v.counts?.get(materialsKey(cls.id, s.id, week.key));
+    if (cnt) total += cnt;
+    const tail = cnt == null ? "" : cnt > 0 ? ` · ${c.filesShort(cnt)}` : ` · ${c.soon}`;
+    return [
+      {
+        text: `${s.title}${tail}`,
+        callback_data: `gs:w:${cls.id}:${s.id}:${quarterId}:${no}`,
+      },
+    ];
+  });
+  const keyboard: Button[][] = [];
+  if (total > 0 || !v.counts) {
+    keyboard.push([
+      {
+        text: c.downloadAllWeek,
+        callback_data: `gs:ka:${cls.id}:${quarterId}:${no}`,
+      },
+    ]);
+  }
+  keyboard.push(...rows);
+  keyboard.push([{ text: c.back, callback_data: `gs:c:${cls.id}` }]);
+  return {
+    text: `${c.weekTitle(escapeHtml(cls.title), week.no, weekDates(week.day, v.locale))}\n\n${c.weekSubjectsHint}`,
+    keyboard,
+  };
+}
+
+/** Экран дней внутри недели предмета: Пн–Пт (только заполненные), общие материалы и «Скачать всё». */
+export function dayScreen(
+  v: View,
+  cls: GradeClass,
+  subjectId: string,
+  week: Week,
+  mats: WeekMaterials,
+): Screen | null {
+  const c = m(v);
+  const subject = cls.subjects.find((s) => s.id === subjectId);
+  if (!subject) return null;
+  const keyboard: Button[][] = [];
+  for (const d of WEEK_DAYS) {
+    const cnt = materialsCount(filterMaterialsByDay(mats, d));
+    if (cnt === 0) continue;
+    keyboard.push([
+      {
+        text: `📄 ${dayLabel(week.day, d, v.locale)} (${cnt})`,
+        callback_data: `gs:d:${cls.id}:${subject.id}:${week.quarterId}:${week.no}:${d}`,
+      },
+    ]);
+  }
+  const genCnt = materialsCount(filterMaterialsByDay(mats, 0));
+  if (genCnt > 0) {
+    keyboard.push([
+      {
+        text: `📄 ${c.dayGeneral} (${genCnt})`,
+        callback_data: `gs:d:${cls.id}:${subject.id}:${week.quarterId}:${week.no}:0`,
+      },
+    ]);
+  }
+  keyboard.push([
+    {
+      text: c.downloadAllSubject,
+      callback_data: `gs:d:${cls.id}:${subject.id}:${week.quarterId}:${week.no}:a`,
+    },
+  ]);
+  keyboard.push([
+    { text: c.back, callback_data: `gs:s:${cls.id}:${subject.id}:${week.quarterId}` },
+  ]);
+  return {
+    text: c.dayTitle(escapeHtml(subject.title), week.no, weekDates(week.day, v.locale)),
+    keyboard,
+  };
 }
 
 /** Значок состояния недели в начале кнопки: видно с одного взгляда, без чтения хвоста. */
@@ -171,12 +296,15 @@ export function subjectScreen(
   const keyboard: Button[][] = weeks.map((w) => {
     const st = weekState(w, paid, v.now);
     const label = c.weekLabel(w.no, weekDates(w.day, v.locale));
+    const cnt = v.counts?.get(materialsKey(cls.id, subject.id, w.key));
+    const countTail =
+      st === "open" && cnt != null ? (cnt > 0 ? ` · ${c.filesShort(cnt)}` : ` · ${c.soon}`) : "";
     const tail =
       st === "holiday"
         ? ` · ${c.stHoliday}`
         : nowWeek && nowWeek.quarterId === w.quarterId && nowWeek.no === w.no
-          ? ` · ${c.nowMark}`
-          : "";
+          ? ` · ${c.nowMark}${countTail}`
+          : countTail;
     return [
       {
         text: `${STATE_ICON[st]} ${label}${tail}`,
@@ -231,7 +359,7 @@ export function weekTap(
         ? {
             kind: "locked",
             text: c.weekPastQuarter,
-            keyboard: [[{ text: c.buyQuarter, callback_data: `prod:${qp}` }]],
+            keyboard: [[{ text: c.buyQuarter, callback_data: `gs:b:${cls.id}:quarter` }]],
           }
         : { kind: "locked", text: c.weekPast, keyboard: [] };
     }

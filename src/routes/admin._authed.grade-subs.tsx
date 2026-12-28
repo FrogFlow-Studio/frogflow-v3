@@ -18,10 +18,14 @@ import { formatMoneyUi } from "@/core/money/money";
 import { Badge, Card, Empty, ErrorBox, Field, PageTitle, Switch, useAction } from "@/app/ui";
 import {
   PERIODS,
+  shiftIsoDay,
+  WEEK_DAYS,
   type GradeClass,
   type GradeConfig,
+  type OpenDaysBefore,
   type Period,
   type Quarter,
+  type WeekDay,
 } from "@/core/grade-subs/model";
 
 /**
@@ -340,6 +344,7 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
           <WeekEditor
             key={`${cls.id}:${cell.subjectId}:${cell.week.key}`}
             t={t}
+            locale={locale}
             classId={cls.id}
             subject={cls.subjects.find((s) => s.id === cell.subjectId)!}
             week={cell.week}
@@ -400,11 +405,23 @@ function SidePanel({
   );
 }
 
-type FileRow = { path: string; name: string; size: number | null };
-type LinkRow = { title: string; url: string };
+type FileRow = { path: string; name: string; size: number | null; day?: WeekDay };
+type LinkRow = { title: string; url: string; day?: WeekDay };
+type DayTab = 0 | WeekDay;
+
+/** «11 янв.»: календарная дата дня внутри учебной недели (1 = Пн … 5 = Пт). */
+function dayShortDate(weekStartDay: string, day: WeekDay, locale: string): string {
+  const iso = shiftIsoDay(weekStartDay, day - 1);
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T12:00:00Z`));
+}
 
 function WeekEditor({
   t,
+  locale,
   classId,
   subject,
   week,
@@ -414,6 +431,7 @@ function WeekEditor({
   next,
 }: {
   t: AdminT;
+  locale: string;
   classId: string;
   subject: { id: string; title: string };
   week: WeekRow;
@@ -425,6 +443,7 @@ function WeekEditor({
   const at = { classId, subjectId: subject.id, weekKey: week.key };
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
+  const [activeDay, setActiveDay] = useState<DayTab>(0);
   const [progress, setProgress] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [dirty, setDirtyState] = useState(false);
@@ -442,12 +461,13 @@ function WeekEditor({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const upload = useAction(async (list: FileList) => {
     const added: FileRow[] = [];
+    const tagDay = activeDay === 0 ? undefined : activeDay;
     for (const file of Array.from(list)) {
       setProgress(t("gradeSubs.uploading", { name: file.name }));
       const path = await uploadFile("file", file, t, (status) =>
         t("gradeSubs.uploadFailed", { status }),
       );
-      added.push({ path, name: file.name, size: file.size });
+      added.push({ path, name: file.name, size: file.size, ...(tagDay ? { day: tagDay } : {}) });
     }
     setProgress(null);
     setFiles((f) => [...(f ?? []), ...added]);
@@ -468,6 +488,25 @@ function WeekEditor({
     setDirty(false);
     onSaved(m.files.length + m.links.length);
   });
+  const dayCount = (d: DayTab) => {
+    const match = (x?: WeekDay) => (d === 0 ? x == null : x === d);
+    return (
+      (files ?? []).filter((f) => match(f.day)).length + links.filter((l) => match(l.day)).length
+    );
+  };
+  const visibleFiles = (files ?? [])
+    .map((f, idx) => ({ f, idx }))
+    .filter(({ f }) => (activeDay === 0 ? f.day == null : f.day === activeDay));
+  const visibleLinks = links
+    .map((l, idx) => ({ l, idx }))
+    .filter(({ l }) => (activeDay === 0 ? l.day == null : l.day === activeDay));
+  const dayOptions: Array<{ value: string; label: string }> = [
+    { value: "0", label: t("gradeSubs.dayAll") },
+    ...WEEK_DAYS.map((d) => ({
+      value: String(d),
+      label: `${t(`gradeSubs.day.${d}`)} · ${dayShortDate(week.day, d, locale)}`,
+    })),
+  ];
   return (
     <div className="space-y-4">
       <ErrorBox error={load.error ?? upload.error ?? save.error} />
@@ -482,26 +521,87 @@ function WeekEditor({
           }}
         >
           <section className="space-y-2">
+            <h3 className="text-sm font-semibold">{t("gradeSubs.dayPicker")}</h3>
+            <p className="text-xs text-muted">{t("gradeSubs.dayPickerHint")}</p>
+            <div
+              role="group"
+              aria-label={t("gradeSubs.dayPicker")}
+              className="flex flex-wrap gap-1.5"
+            >
+              {([0, ...WEEK_DAYS] as DayTab[]).map((d) => {
+                const cnt = dayCount(d);
+                const label =
+                  d === 0
+                    ? t("gradeSubs.dayAll")
+                    : `${t(`gradeSubs.day.${d}`)} · ${dayShortDate(week.day, d, locale)}`;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={activeDay === d}
+                    onClick={() => setActiveDay(d)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      activeDay === d
+                        ? "border-accent bg-accent/15 text-accent"
+                        : "border-line bg-surface text-fg hover:bg-surface-2"
+                    }`}
+                  >
+                    {label}
+                    {cnt > 0 && <span className="ml-1.5 opacity-75">({cnt})</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="space-y-2">
             <h3 className="text-sm font-semibold">{t("gradeSubs.files")}</h3>
             <p className="text-xs text-muted">{t("gradeSubs.filesHint")}</p>
             <ul className="space-y-1">
-              {files.map((f, i) => (
+              {visibleFiles.map(({ f, idx }) => (
                 <li
-                  key={f.path}
-                  className="flex items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm"
+                  key={`${f.path}-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm"
                 >
-                  <span className="truncate">{f.name}</span>
-                  <button
-                    type="button"
-                    className="btn-ghost text-xs text-danger"
-                    aria-label={t("gradeSubs.removeOf", { name: f.name })}
-                    onClick={() => (
-                      setFiles(files.filter((_, j) => j !== i)),
-                      (setSaved(false), setDirty(true))
-                    )}
-                  >
-                    {t("gradeSubs.remove")}
-                  </button>
+                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      className="input h-7 w-auto py-0 text-xs"
+                      aria-label={t("gradeSubs.dayMove")}
+                      value={String(f.day ?? 0)}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        const nextDay = v >= 1 && v <= 5 ? (v as WeekDay) : undefined;
+                        setFiles(
+                          files.map((x, j) =>
+                            j === idx
+                              ? nextDay
+                                ? { ...x, day: nextDay }
+                                : { path: x.path, name: x.name, size: x.size }
+                              : x,
+                          ),
+                        );
+                        setSaved(false);
+                        setDirty(true);
+                      }}
+                    >
+                      {dayOptions.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-ghost text-xs text-danger"
+                      aria-label={t("gradeSubs.removeOf", { name: f.name })}
+                      onClick={() => (
+                        setFiles(files.filter((_, j) => j !== idx)),
+                        (setSaved(false), setDirty(true))
+                      )}
+                    >
+                      {t("gradeSubs.remove")}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -523,8 +623,8 @@ function WeekEditor({
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">{t("gradeSubs.links")}</h3>
             <p className="text-xs text-muted">{t("gradeSubs.linksHint")}</p>
-            {links.map((l, i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+            {visibleLinks.map(({ l, idx }) => (
+              <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_1.6fr_auto_auto]">
                 <input
                   className="input"
                   aria-label={t("gradeSubs.linkTitle")}
@@ -532,7 +632,9 @@ function WeekEditor({
                   maxLength={80}
                   value={l.title}
                   onChange={(e) => (
-                    setLinks(links.map((x, j) => (j === i ? { ...x, title: e.target.value } : x))),
+                    setLinks(
+                      links.map((x, j) => (j === idx ? { ...x, title: e.target.value } : x)),
+                    ),
                     setSaved(false),
                     setDirty(true)
                   )}
@@ -544,16 +646,42 @@ function WeekEditor({
                   placeholder="https://"
                   value={l.url}
                   onChange={(e) => (
-                    setLinks(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x))),
+                    setLinks(links.map((x, j) => (j === idx ? { ...x, url: e.target.value } : x))),
                     setSaved(false),
                     setDirty(true)
                   )}
                 />
+                <select
+                  className="input w-auto text-xs"
+                  aria-label={t("gradeSubs.dayMove")}
+                  value={String(l.day ?? 0)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    const nextDay = v >= 1 && v <= 5 ? (v as WeekDay) : undefined;
+                    setLinks(
+                      links.map((x, j) =>
+                        j === idx
+                          ? nextDay
+                            ? { ...x, day: nextDay }
+                            : { title: x.title, url: x.url }
+                          : x,
+                      ),
+                    );
+                    setSaved(false);
+                    setDirty(true);
+                  }}
+                >
+                  {dayOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className="btn-ghost text-xs text-danger"
                   onClick={() => (
-                    setLinks(links.filter((_, j) => j !== i)),
+                    setLinks(links.filter((_, j) => j !== idx)),
                     (setSaved(false), setDirty(true))
                   )}
                 >
@@ -564,7 +692,13 @@ function WeekEditor({
             <button
               type="button"
               className="btn-ghost text-sm"
-              onClick={() => (setLinks([...links, { title: "", url: "" }]), setDirty(true))}
+              onClick={() => (
+                setLinks([
+                  ...links,
+                  { title: "", url: "", ...(activeDay !== 0 ? { day: activeDay } : {}) },
+                ]),
+                setDirty(true)
+              )}
             >
               {t("gradeSubs.addLink")}
             </button>
@@ -625,6 +759,9 @@ type QuarterDraft = Omit<Quarter, "holidays"> & { holidays: string };
 function Setup({ data, t }: { data: Data; t: AdminT }) {
   const router = useRouter();
   const [openTime, setOpenTime] = useState(data.cfg.openTime);
+  const [openDaysBefore, setOpenDaysBefore] = useState<OpenDaysBefore>(
+    data.cfg.openDaysBefore ?? 0,
+  );
   const [protect, setProtect] = useState(data.cfg.protect);
   const [quarters, setQuarters] = useState<QuarterDraft[]>(
     data.cfg.quarters.map((q) => ({ ...q, holidays: q.holidays.join(", ") })),
@@ -644,6 +781,7 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
   const save = useAction(async () => {
     const config: GradeConfig = {
       openTime,
+      openDaysBefore,
       quarters: quarters.map((q) => ({
         ...q,
         weeks: Number(q.weeks),
@@ -670,18 +808,34 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
     >
       <Card title={t("gradeSubs.weekCard")}>
         <div className="p-4">
-          <Field
-            label={t("gradeSubs.openTime")}
-            hint={t("gradeSubs.openTimeHint", { tz: data.timezone })}
-          >
-            <input
-              className="input w-32"
-              type="time"
-              required
-              value={openTime}
-              onChange={(e) => (setOpenTime(e.target.value), touch())}
-            />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={t("gradeSubs.openTime")}
+              hint={t("gradeSubs.openTimeHint", { tz: data.timezone })}
+            >
+              <input
+                className="input w-32"
+                type="time"
+                required
+                value={openTime}
+                onChange={(e) => (setOpenTime(e.target.value), touch())}
+              />
+            </Field>
+            <Field label={t("gradeSubs.openDaysBefore")} hint={t("gradeSubs.openDaysBeforeHint")}>
+              <select
+                className="input max-w-xs"
+                value={String(openDaysBefore)}
+                onChange={(e) => (
+                  setOpenDaysBefore(Number(e.target.value) as OpenDaysBefore),
+                  touch()
+                )}
+              >
+                <option value="0">{t("gradeSubs.openDaysBefore.0")}</option>
+                <option value="1">{t("gradeSubs.openDaysBefore.1")}</option>
+                <option value="2">{t("gradeSubs.openDaysBefore.2")}</option>
+              </select>
+            </Field>
+          </div>
           <label className="mt-4 flex items-start gap-2 text-sm">
             <Switch
               checked={protect}

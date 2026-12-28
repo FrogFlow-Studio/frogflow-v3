@@ -1,25 +1,76 @@
-import { accessByClass, calendar } from "@/core/grade-subs/model";
+import { accessByClass, calendar, PERIODS, weekState, type Period } from "@/core/grade-subs/model";
 import {
   clearBlocked,
+  filterMaterialsByDay,
+  gradeProductIds,
+  hasWeekDays,
+  materialsCount,
+  materialsKey,
+  parseWeekDay,
+  readClassMaterials,
   readConfig,
   readPurchases,
   readWeekMaterials,
 } from "@/core/grade-subs/store.server";
+import { getProduct } from "@/core/catalog/catalog";
+import { addToCart, clearCart } from "@/core/cart/cart";
+import { formatMoney } from "@/core/money/money";
+import { resolvePrice } from "@/core/pricing/pricing";
+import { getSetting } from "@/core/settings/settings";
 import { sendWeekMaterials } from "./send.server";
-import type { Bot } from "../update/bot";
-import { GRADE_COPY } from "./copy";
-import { classScreen, homeScreen, subjectScreen, weekTap, type Screen, type View } from "./screens";
+import { mainMenu, type Bot } from "../update/bot";
+import { startCheckout } from "../update/checkout";
+import { GRADE_COPY, dayLabel, dayMonth } from "./copy";
+import {
+  classScreen,
+  dayScreen,
+  homeScreen,
+  subjectScreen,
+  weekScreen,
+  weekTap,
+  type Screen,
+  type View,
+} from "./screens";
 
 /**
  * Адаптер Telegram для «Подписок по классам»: собирает вид покупателя
- * (настройка, календарь, его оплаченные недели), рисует экран, выдаёт файлы
- * открытой недели. Правила — в core/grade-subs/model, тексты — в ./copy.
+ * (настройка, календарь, его оплаченные недели, цены и заполненность недель),
+ * рисует экран, запускает покупку в 1 клик и выдаёт файлы недели или дня.
  */
-export async function gradeView(b: Bot, now = Date.now()): Promise<View> {
+export async function gradeView(
+  b: Bot,
+  now = Date.now(),
+  opts: { withPrices?: boolean; classIdForCounts?: string } = {},
+): Promise<View> {
   const cfg = await readConfig(b.ctx);
   const weeks = calendar(cfg, b.ctx.timezone);
   const tg = b.customer.telegramId;
   const purchases = tg ? ((await readPurchases(b.ctx, cfg, tg)).get(tg) ?? []) : [];
+
+  let prices: Map<string, string> | undefined;
+  if (opts.withPrices) {
+    const pids = gradeProductIds(cfg);
+    if (pids.length) {
+      prices = new Map();
+      const country = b.customer.state.country_code;
+      await Promise.all(
+        pids.map(async (pid) => {
+          const p = await getProduct(b.ctx, pid).catch(() => null);
+          if (!p || !p.is_active) return;
+          const pr = await resolvePrice(b.ctx, p, country).catch(() => null);
+          if (pr) prices!.set(pid, formatMoney(pr.amount, pr.currency));
+        }),
+      );
+    }
+  }
+
+  let counts: Map<string, number> | undefined;
+  if (opts.classIdForCounts) {
+    const mats = await readClassMaterials(b.ctx, opts.classIdForCounts);
+    counts = new Map();
+    for (const [k, m] of mats) counts.set(k, materialsCount(m));
+  }
+
   return {
     cfg,
     weeks,
@@ -27,6 +78,8 @@ export async function gradeView(b: Bot, now = Date.now()): Promise<View> {
     now,
     locale: b.locale,
     tz: b.ctx.timezone,
+    prices,
+    counts,
   };
 }
 
@@ -55,32 +108,135 @@ export async function gradeHome(b: Bot, messageId?: number): Promise<void> {
 }
 
 /**
- * /start: список классов, а по ссылке `?start=gs_<класс>` (её выдаёт
- * оплаченный заказ) — сразу экран класса. Кто снова написал боту, тот его
- * разблокировал: отметку «заблокировал» снимаем.
+ * /start: закрепляет нижнее меню («📚 Мои классы») и показывает список классов,
+ * а по ссылке `?start=gs_<класс>` — сразу экран класса. Кто снова написал боту,
+ * тот его разблокировал: отметку «заблокировал» снимаем.
  */
 export async function gradeStart(b: Bot, payload: string): Promise<void> {
   const tg = b.customer.telegramId;
   if (tg) await clearBlocked(b.ctx, tg).catch(() => {});
-  const v = await gradeView(b);
   const classId = /^gs_([a-z0-9_-]{1,12})$/.exec(payload)?.[1];
+  const v = await gradeView(b, Date.now(), { withPrices: Boolean(classId) });
   const cls = classId ? v.cfg.classes.find((c) => c.id === classId) : undefined;
+  // Закрепляем нижнюю кнопку «📚 Мои классы», чтобы учитель всегда мог вернуться к материалам.
+  const shopName = (await getSetting(b.ctx, "shop_name")) ?? b.ctx.tenant.name;
+  await b.api.call("sendMessage", {
+    chat_id: b.chatId,
+    text: GRADE_COPY[b.locale].welcomeBar(shopName),
+    reply_markup: mainMenu(b),
+  });
   await show(b, cls ? classScreen(v, cls) : homeScreen(v));
 }
 
 /** Нажатие кнопки с `gs:`. */
 export async function gradeCallback(b: Bot, data: string, messageId?: number): Promise<void> {
-  const [, kind, classId = "", subjectId = "", quarterId = "", no = ""] = data.split(":");
-  const v = await gradeView(b);
-  const cls = v.cfg.classes.find((c) => c.id === classId);
+  const [, kind, classId = "", a = "", c = "", d = "", e = ""] = data.split(":");
+  const needPrices = kind === "c" || kind === "b";
+  const needCounts = kind === "k" || kind === "s";
+  const v = await gradeView(b, Date.now(), {
+    withPrices: needPrices,
+    classIdForCounts: needCounts ? classId : undefined,
+  });
+  const cls = v.cfg.classes.find((x) => x.id === classId);
   if (kind === "h" || !cls) return show(b, homeScreen(v), messageId);
   if (kind === "c") return show(b, classScreen(v, cls), messageId);
-  if (kind === "s") {
-    const screen = subjectScreen(v, cls, subjectId, quarterId || null);
+
+  // Покупка тарифа в 1 клик: очищаем старую корзину, кладём выбранный срок и сразу в оплату.
+  if (kind === "b") {
+    const period = (PERIODS as readonly string[]).includes(a) ? (a as Period) : null;
+    const pid = period && cls.open ? cls.products[period] : undefined;
+    if (!pid) return show(b, classScreen(v, cls), messageId);
+    const product = await getProduct(b.ctx, pid);
+    if (!product || !product.is_active) {
+      await b.api.call("sendMessage", { chat_id: b.chatId, text: b.m.productNotFound });
+      return;
+    }
+    await clearCart(b.ctx, b.customer);
+    await addToCart(b.ctx, b.customer, pid);
+    return startCheckout(b);
+  }
+
+  // Экран недели класса: все предметы этой недели + «Скачать все материалы недели».
+  if (kind === "k") {
+    const quarterId = a;
+    const no = Number(c);
+    const week = v.weeks.find((w) => w.quarterId === quarterId && w.no === no);
+    if (!week) return show(b, classScreen(v, cls), messageId);
+    const paid = new Set(v.access.get(cls.id)?.weeks ?? []);
+    const st = weekState(week, paid, v.now);
+    if (st === "holiday") {
+      await b.api.call("sendMessage", { chat_id: b.chatId, text: GRADE_COPY[b.locale].stHoliday });
+      return;
+    }
+    if (st === "soon") {
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: GRADE_COPY[b.locale].weekSoon(dayMonth(week.startsAt, v.locale, v.tz)),
+      });
+      return;
+    }
+    if (st === "locked") {
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: GRADE_COPY[b.locale].weekLocked,
+        reply_markup: {
+          inline_keyboard: cls.open
+            ? [[{ text: GRADE_COPY[b.locale].renew, callback_data: `gs:c:${cls.id}` }]]
+            : [],
+        },
+      });
+      return;
+    }
+    const screen = weekScreen(v, cls, quarterId, no);
     return show(b, screen ?? classScreen(v, cls), messageId);
   }
+
+  // Скачать все материалы недели по всем предметам разом.
+  if (kind === "ka") {
+    const quarterId = a;
+    const no = Number(c);
+    const week = v.weeks.find((w) => w.quarterId === quarterId && w.no === no);
+    if (!week) return show(b, classScreen(v, cls), messageId);
+    const paid = new Set(v.access.get(cls.id)?.weeks ?? []);
+    if (weekState(week, paid, v.now) !== "open") return show(b, classScreen(v, cls), messageId);
+    const all = await readClassMaterials(b.ctx, cls.id);
+    let sentAny = false;
+    for (const s of cls.subjects) {
+      const mats = all.get(materialsKey(cls.id, s.id, week.key));
+      if (!mats || materialsCount(mats) === 0) continue;
+      sentAny = true;
+      await sendWeekMaterials(
+        b.ctx,
+        b.api,
+        b.chatId,
+        b.m,
+        GRADE_COPY[b.locale].weekFile(s.title, week.no),
+        mats,
+        v.cfg.protect,
+      );
+    }
+    if (!sentAny) {
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: GRADE_COPY[b.locale].weekAllEmpty,
+      });
+    }
+    return;
+  }
+
+  // Список недель предмета.
+  if (kind === "s") {
+    const screen = subjectScreen(v, cls, a, c || null);
+    return show(b, screen ?? classScreen(v, cls), messageId);
+  }
+
+  // Нажатие на неделю предмета: если материалы разложены по дням (Пн–Пт), открываем выбор дня;
+  // иначе сразу шлём файлы недели одним нажатием.
   if (kind === "w") {
-    const tap = weekTap(v, cls, subjectId, quarterId, Number(no));
+    const subjectId = a;
+    const quarterId = c;
+    const no = Number(d);
+    const tap = weekTap(v, cls, subjectId, quarterId, no);
     if (tap.kind === "missing") return show(b, classScreen(v, cls), messageId);
     if (tap.kind !== "open") {
       await b.api.call("sendMessage", {
@@ -93,13 +249,56 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
       return;
     }
     const mats = await readWeekMaterials(b.ctx, cls.id, subjectId, tap.week.key);
-    if (mats.files.length + mats.links.length === 0) {
+    if (materialsCount(mats) === 0) {
       await b.api.call("sendMessage", {
         chat_id: b.chatId,
         text: GRADE_COPY[b.locale].weekEmpty,
       });
       return;
     }
+    if (hasWeekDays(mats)) {
+      const ds = dayScreen(v, cls, subjectId, tap.week, mats);
+      if (ds) return show(b, ds, messageId);
+    }
     await sendWeekMaterials(b.ctx, b.api, b.chatId, b.m, tap.title, mats, v.cfg.protect);
+    return;
+  }
+
+  // Выдача одного дня (`1..5`), общих материалов (`0`) или всей недели предмета (`a`).
+  if (kind === "d") {
+    const subjectId = a;
+    const quarterId = c;
+    const no = Number(d);
+    const dayParam = e;
+    const tap = weekTap(v, cls, subjectId, quarterId, no);
+    if (tap.kind !== "open") return show(b, classScreen(v, cls), messageId);
+    const mats = await readWeekMaterials(b.ctx, cls.id, subjectId, tap.week.key);
+    const subject = cls.subjects.find((s) => s.id === subjectId);
+    if (!subject) return show(b, classScreen(v, cls), messageId);
+    const chosen =
+      dayParam === "a"
+        ? mats
+        : dayParam === "0"
+          ? filterMaterialsByDay(mats, 0)
+          : (() => {
+              const wd = parseWeekDay(Number(dayParam));
+              return wd ? filterMaterialsByDay(mats, wd) : { files: [], links: [] };
+            })();
+    if (materialsCount(chosen) === 0) {
+      await b.api.call("sendMessage", {
+        chat_id: b.chatId,
+        text: GRADE_COPY[b.locale].weekEmpty,
+      });
+      return;
+    }
+    const wd = dayParam !== "a" && dayParam !== "0" ? parseWeekDay(Number(dayParam)) : undefined;
+    const title = wd
+      ? GRADE_COPY[b.locale].weekFileDay(
+          subject.title,
+          tap.week.no,
+          dayLabel(tap.week.day, wd, v.locale),
+        )
+      : tap.title;
+    await sendWeekMaterials(b.ctx, b.api, b.chatId, b.m, title, chosen, v.cfg.protect);
   }
 }

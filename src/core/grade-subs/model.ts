@@ -24,6 +24,12 @@ import { localToInstant } from "@/core/courses/cohort";
 
 export const PERIODS = ["week", "month", "quarter"] as const;
 export type Period = (typeof PERIODS)[number];
+/** Учебный день внутри недели: 1 = Пн, 2 = Вт, 3 = Ср, 4 = Чт, 5 = Пт; без day — вся неделя. */
+export const WEEK_DAYS = [1, 2, 3, 4, 5] as const;
+export type WeekDay = (typeof WEEK_DAYS)[number];
+export function parseWeekDay(v: unknown): WeekDay | undefined {
+  return v === 1 || v === 2 || v === 3 || v === 4 || v === 5 ? v : undefined;
+}
 /** Сколько учебных недель даёт срок; четверть считается целиком. */
 export const PERIOD_WEEKS: Record<Exclude<Period, "quarter">, number> = { week: 1, month: 4 };
 
@@ -58,9 +64,17 @@ export type GradeClass = {
   open: boolean;
 };
 
+export type OpenDaysBefore = 0 | 1 | 2;
+
 export type GradeConfig = {
   /** Час открытия недели в поясе магазина, HH:MM. */
   openTime: string;
+  /**
+   * За сколько дней до старта недели открывать доступ и слать уведомление:
+   * 0 — в день старта (понедельник), 1 — накануне (воскресенье), 2 — за 2 дня (суббота).
+   * Учебные даты недели (пн–пт) при этом не сдвигаются.
+   */
+  openDaysBefore?: OpenDaysBefore;
   quarters: Quarter[];
   classes: GradeClass[];
   /**
@@ -73,6 +87,7 @@ export type GradeConfig = {
 
 export const EMPTY_CONFIG: GradeConfig = {
   openTime: "08:00",
+  openDaysBefore: 0,
   quarters: [],
   classes: [],
   protect: false,
@@ -107,6 +122,8 @@ export function parseConfig(raw: unknown): GradeConfig {
   const o = obj(v);
   const openTime =
     typeof o.openTime === "string" && TIME_RE.test(o.openTime) ? o.openTime : "08:00";
+  const openDaysBefore: OpenDaysBefore =
+    o.openDaysBefore === 1 || o.openDaysBefore === 2 ? o.openDaysBefore : 0;
   const quarters = uniqueById(
     list(o.quarters, QUARTERS_MAX).flatMap((q): Quarter[] => {
       const r = obj(q);
@@ -147,7 +164,7 @@ export function parseConfig(raw: unknown): GradeConfig {
       return [{ id, title: str(r.title) || id, subjects, products, open: r.open === true }];
     }),
   );
-  return { openTime, quarters, classes, protect: o.protect === true };
+  return { openTime, openDaysBefore, quarters, classes, protect: o.protect === true };
 }
 
 export type Week = {
@@ -178,13 +195,20 @@ function addDays(day: string, n: number): string {
 
 export const weekKey = (quarterId: string, no: number) => `${quarterId}:${no}`;
 
+/** Сдвиг даты YYYY-MM-DD на `n` дней (экспортируется для подписей дней недели Пн–Пт). */
+export const shiftIsoDay = addDays;
+
 /** Все недели учебного года по порядку, в поясе магазина. */
 export function calendar(cfg: GradeConfig, tz: string): Week[] {
   const out: Week[] = [];
+  const lead = cfg.openDaysBefore === 1 || cfg.openDaysBefore === 2 ? cfg.openDaysBefore : 0;
   for (const q of cfg.quarters) {
     for (let no = 1; no <= q.weeks; no++) {
       const day = addDays(q.start, (no - 1) * 7);
-      const startsAt = localToInstant(`${day}T${cfg.openTime}`, tz).getTime();
+      const openDay = lead ? addDays(day, -lead) : day;
+      const startsAt = localToInstant(`${openDay}T${cfg.openTime}`, tz).getTime();
+      const endsAt = startsAt + WEEK_MS;
+      const satAt = localToInstant(`${addDays(day, 5)}T00:00`, tz).getTime();
       out.push({
         key: weekKey(q.id, no),
         quarterId: q.id,
@@ -192,8 +216,10 @@ export function calendar(cfg: GradeConfig, tz: string): Week[] {
         index: 0,
         day,
         startsAt,
-        endsAt: startsAt + WEEK_MS,
-        weekendAt: localToInstant(`${addDays(day, 5)}T00:00`, tz).getTime(),
+        endsAt,
+        // Если неделя открывается заранее (Сб/Вс), суббота относится к концу текущей
+        // календарной недели не позже её endsAt.
+        weekendAt: Math.min(endsAt, satAt),
         holiday: q.holidays.includes(no),
       });
     }
@@ -262,6 +288,22 @@ export function grantFor(
       paid++;
     }
   return out;
+}
+
+/**
+ * Какие НОВЫЕ (ещё не оплаченные) недели добавит покупка срока `period`.
+ * Защищает от повторной покупки уже полностью оплаченной четверти.
+ */
+export function newGrantFor(
+  weeks: readonly Week[],
+  period: Period,
+  at: number,
+  paid: ReadonlySet<number>,
+  count?: number,
+): number[] {
+  let last = -1;
+  for (const idx of paid) if (idx > last) last = idx;
+  return grantFor(weeks, period, at, last, count).filter((i) => !paid.has(i));
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   calendar,
   dueNotice,
   grantFor,
+  newGrantFor,
   parseConfig,
   parseMarks,
   productTarget,
@@ -290,6 +291,23 @@ describe("покупка в выходные (решение 27.12)", () => {
 
   it("экран класса показывает то же, что откроется: grantFor с выходными", () => {
     expect(keys(W, grantFor(W, "week", saturdayOf(3), -1))).toEqual(["q3:3", "q3:4"]);
+  });
+
+  it("openDaysBefore=1 открывает неделю накануне в воскресенье, не сдвигая календарную дату недели", () => {
+    const earlyCfg = parseConfig({ ...CFG, openDaysBefore: 1 });
+    const earlyWeeks = calendar(earlyCfg, TZ);
+    expect(earlyWeeks[0]!.day).toBe("2027-01-11");
+    expect(earlyWeeks[0]!.startsAt).toBe(W[0]!.startsAt - DAY);
+  });
+
+  it("newGrantFor не предлагает повторно уже оплаченную четверть", () => {
+    const fullQuarter = new Set(grantFor(W, "quarter", inWeek(2), -1));
+    expect(newGrantFor(W, "quarter", inWeek(2), fullQuarter)).toEqual([]);
+    const onlyWeek2 = new Set([1]);
+    const rest = keys(W, newGrantFor(W, "quarter", inWeek(2), onlyWeek2));
+    expect(rest).toContain("q3:1");
+    expect(rest).not.toContain("q3:2");
+    expect(rest).toContain("q3:10");
   });
 });
 

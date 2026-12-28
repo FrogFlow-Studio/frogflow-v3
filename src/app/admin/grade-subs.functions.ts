@@ -41,6 +41,10 @@ export const gradeWeekFn = createServerFn({ method: "GET" })
     return gradeWeekMaterials(ctx, data);
   });
 
+const weekDay = z
+  .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
+  .optional();
+
 /** Заменить файлы и ссылки недели предмета. */
 export const saveGradeWeekFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
@@ -52,11 +56,18 @@ export const saveGradeWeekFn = createServerFn({ method: "POST" })
               path: z.string().max(200),
               name: z.string().trim().min(1).max(120),
               size: z.number().int().nonnegative().nullable(),
+              day: weekDay,
             }),
           )
           .max(50),
         links: z
-          .array(z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500) }))
+          .array(
+            z.object({
+              title: z.string().trim().min(1).max(80),
+              url: z.string().max(500),
+              day: weekDay,
+            }),
+          )
           .max(50),
       })
       .parse(d),

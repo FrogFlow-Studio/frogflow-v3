@@ -372,8 +372,8 @@ export async function saveGradeWeek(
     classId: string;
     subjectId: string;
     weekKey: string;
-    files: Array<{ path: string; name: string; size: number | null }>;
-    links: Array<{ title: string; url: string }>;
+    files: Array<{ path: string; name: string; size: number | null; day?: 1 | 2 | 3 | 4 | 5 }>;
+    links: Array<{ title: string; url: string; day?: 1 | 2 | 3 | 4 | 5 }>;
   },
 ): Promise<WeekMaterials> {
   ensureOn(ctx);
@@ -560,6 +560,13 @@ export async function moveGradeItem(
 /* ───────── Товары класса ───────── */
 
 const PERIOD_NAME: Record<Period, string> = { week: "неделя", month: "месяц", quarter: "четверть" };
+const PERIOD_DESC: Record<Period, string> = {
+  week: "Доступ на 1 учебную неделю. Оплаченная неделя остаётся у вас навсегда.",
+  month:
+    "Доступ на 4 учебные недели (каникулы срок не съедают). Оплаченные недели остаются у вас навсегда.",
+  quarter:
+    "Доступ на все учебные недели четверти, включая прошедшие. Оплаченное остаётся у вас навсегда.",
+};
 export const PRICE_MAX = 10_000_000;
 
 /**
@@ -602,7 +609,7 @@ export async function createGradeProducts(
         .insert({
           bot_id: ctx.tenant.id,
           name: `${cls.title} — ${PERIOD_NAME[p]}`,
-          description: "",
+          description: `Подписка «${cls.title}» (${PERIOD_NAME[p]}). ${PERIOD_DESC[p]}`,
           price: input.prices[p]!,
           currency: "KZT",
           is_active: true,

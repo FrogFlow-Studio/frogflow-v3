@@ -4,6 +4,7 @@ import type { TelegramApi } from "../api";
 import { mainMenu as screenMainMenu } from "../screens";
 import { menuActionFor, type MenuAction, type Msg } from "../copy";
 import { lookAction, startLocale, type ButtonKey } from "@/core/bot-look/look";
+import { GRADE_COPY } from "../grade-subs/copy";
 import { isLocale, type Locale, SUPPORTED_LOCALES } from "@/core/i18n/locale";
 import { verticalDef } from "@/core/verticals/registry";
 import type { Customer } from "@/core/customers/customers";
@@ -53,6 +54,13 @@ export function contactLabels(ctx: TenantContext): string[] {
 /** Какую кнопку меню нажал покупатель: названную продавцом (core/bot-look) или стандартную. */
 export type Pressed = MenuAction | ButtonKey;
 export function pressedButton(ctx: TenantContext, text: string | undefined): Pressed | undefined {
+  if (
+    ctx.tenant.settings.grade_subs &&
+    text &&
+    Object.values(GRADE_COPY).some((c) => c.myGradesBtn === text.trim())
+  ) {
+    return "catalog";
+  }
   return (
     lookAction(ctx.tenant.settings.bot_look?.menu, text) ?? menuActionFor(text, contactLabels(ctx))
   );

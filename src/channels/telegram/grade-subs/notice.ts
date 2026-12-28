@@ -8,7 +8,10 @@ import type { Screen } from "./screens";
 export function gradeNoticeMessage(n: GradeNotice, locale: Locale, tz: string): Screen {
   const c = GRADE_COPY[locale];
   const title = escapeHtml(n.cls.title);
-  const open = { text: c.openWeekBtn(n.notice.week.no), callback_data: `gs:c:${n.cls.id}` };
+  const open = {
+    text: c.openWeekBtn(n.notice.week.no),
+    callback_data: `gs:k:${n.cls.id}:${n.notice.week.quarterId}:${n.notice.week.no}`,
+  };
   const renew = { text: c.renew, callback_data: `gs:c:${n.cls.id}` };
   switch (n.notice.kind) {
     case "open":

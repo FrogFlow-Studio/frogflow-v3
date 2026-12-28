@@ -68,6 +68,35 @@ function Layout() {
   };
   return (
     <Shell
+      topBar={
+        group && group.shops.length > 1 ? (
+          <div
+            role="group"
+            aria-label={t("nav.shop")}
+            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-line bg-surface-2 p-1"
+          >
+            {group.shops.map((s) => {
+              const current = s.id === group.current;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={current}
+                  disabled={current}
+                  onClick={() => void switchShop(s.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    current
+                      ? "bg-accent text-accent-fg shadow-xs"
+                      : "text-muted hover:bg-surface hover:text-fg"
+                  }`}
+                >
+                  {s.name}
+                </button>
+              );
+            })}
+          </div>
+        ) : undefined
+      }
       brand={
         <span className="flex items-center gap-2 truncate">
           {shop.name}

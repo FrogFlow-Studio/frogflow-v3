@@ -1977,7 +1977,7 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "method": "POST",
   "doc": "Заменить файлы и ссылки недели предмета.",
   "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (saveGradeWeek)",
-  "input": "cell .extend({ files: z .array( z.object({ path: z.string().max(200), name: z.string().trim().min(1).max(120), size: z.number().int().nonnegative().nullable(), }), ) .max(50), links: z .array(z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500) })) .max(50), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), })"
+  "input": "cell .extend({ files: z .array( z.object({ path: z.string().max(200), name: z.string().trim().min(1).max(120), size: z.number().int().nonnegative().nullable(), day: weekDay, }), ) .max(50), links: z .array( z.object({ title: z.string().trim().min(1).max(80), url: z.string().max(500), day: weekDay, }), ) .max(50), }); где cell = z.object({ classId: z.string().max(12), subjectId: z.string().max(12), weekKey: z.string().max(30), }); weekDay = z .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]) .optional()"
  },
  {
   "name": "grantGradeWeeksFn",

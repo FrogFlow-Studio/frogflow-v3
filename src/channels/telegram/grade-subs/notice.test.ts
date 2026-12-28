@@ -24,12 +24,14 @@ const cases: GradeNotice[] = [
 ];
 
 describe("напоминания подписчикам", () => {
-  it("на каждом языке: текст, название класса экранировано, кнопка ведёт в класс", () => {
+  it("на каждом языке: текст, название класса экранировано, «открыта» ведёт в неделю, остальные — в класс", () => {
     for (const locale of SUPPORTED_LOCALES)
       for (const n of cases) {
         const m = gradeNoticeMessage(n, locale, "Asia/Almaty");
         expect(m.text).toContain("1 &lt;класс&gt;");
-        expect(m.keyboard.flat().map((b) => b.callback_data)).toEqual(["gs:c:c1"]);
+        expect(m.keyboard.flat().map((b) => b.callback_data)).toEqual([
+          n.notice.kind === "open" ? "gs:k:c1:q3:2" : "gs:c:c1",
+        ]);
       }
   });
 

@@ -1,7 +1,10 @@
 import type { Locale } from "@/core/i18n/locale";
+import { shiftIsoDay, type WeekDay } from "@/core/grade-subs/model";
 
 /** Тексты бота «Подписки по классам» на четырёх языках (core/grade-subs). */
 export type GradeCopy = {
+  myGradesBtn: string;
+  welcomeBar: (shop: string) => string;
   home: string;
   homeEmpty: string;
   soon: string;
@@ -19,6 +22,17 @@ export type GradeCopy = {
   buyWeek: string;
   buyMonth: string;
   buyQuarter: string;
+  currentWeekBtn: (no: number) => string;
+  weekTitle: (cls: string, no: number, dates: string) => string;
+  weekSubjectsHint: string;
+  downloadAllWeek: string;
+  weekAllEmpty: string;
+  dayTitle: (subject: string, no: number, dates: string) => string;
+  dayNames: readonly [string, string, string, string, string];
+  dayGeneral: string;
+  downloadAllSubject: string;
+  weekFileDay: (subject: string, no: number, day: string) => string;
+  filesShort: (n: number) => string;
   renew: string;
   back: string;
   toClasses: string;
@@ -47,6 +61,8 @@ export type GradeCopy = {
 };
 
 const ru: GradeCopy = {
+  myGradesBtn: "📚 Мои классы",
+  welcomeBar: (s) => `👋 Добро пожаловать в «${s}»!`,
   home: "Материалы по неделям. Выберите класс:",
   homeEmpty: "Скоро здесь появятся материалы. Загляните чуть позже.",
   soon: "скоро",
@@ -64,6 +80,17 @@ const ru: GradeCopy = {
   buyWeek: "Купить неделю",
   buyMonth: "Купить месяц",
   buyQuarter: "Купить четверть",
+  currentWeekBtn: (n) => `📅 Текущая неделя (№${n})`,
+  weekTitle: (c, n, d) => `<b>${c} · Неделя ${n}</b>\n${d}`,
+  weekSubjectsHint: "Выберите предмет или скачайте все материалы недели:",
+  downloadAllWeek: "📥 Скачать все материалы недели",
+  weekAllEmpty: "В этой неделе пока нет загруженных файлов.",
+  dayTitle: (s, n, d) => `<b>${s} · Неделя ${n}</b>\n${d}\n\nВыберите день:`,
+  dayNames: ["Пн", "Вт", "Ср", "Чт", "Пт"],
+  dayGeneral: "Общие материалы недели",
+  downloadAllSubject: "📥 Скачать всё за неделю",
+  weekFileDay: (s, n, d) => `${s} · неделя ${n} · ${d}`,
+  filesShort: (n) => `${n} ф.`,
   renew: "Продлить",
   back: "← Назад",
   toClasses: "← Классы",
@@ -93,6 +120,8 @@ const ru: GradeCopy = {
 };
 
 const kk: GradeCopy = {
+  myGradesBtn: "📚 Менің сыныптарым",
+  welcomeBar: (s) => `👋 «${s}» ботына қош келдіңіз!`,
   home: "Апталық материалдар. Сыныпты таңдаңыз:",
   homeEmpty: "Материалдар жақында қосылады. Кейінірек кіріңіз.",
   soon: "жақында",
@@ -110,6 +139,17 @@ const kk: GradeCopy = {
   buyWeek: "Аптаны сатып алу",
   buyMonth: "Айды сатып алу",
   buyQuarter: "Тоқсанды сатып алу",
+  currentWeekBtn: (n) => `📅 Ағымдағы апта (${n}-апта)`,
+  weekTitle: (c, n, d) => `<b>${c} · ${n}-апта</b>\n${d}`,
+  weekSubjectsHint: "Пәнді таңдаңыз немесе аптаның барлық материалын жүктеңіз:",
+  downloadAllWeek: "📥 Аптаның барлық материалын жүктеу",
+  weekAllEmpty: "Бұл аптада әзірге файлдар жүктелмеген.",
+  dayTitle: (s, n, d) => `<b>${s} · ${n}-апта</b>\n${d}\n\nКүнді таңдаңыз:`,
+  dayNames: ["Дс", "Сс", "Ср", "Бс", "Жм"],
+  dayGeneral: "Аптаның жалпы материалдары",
+  downloadAllSubject: "📥 Апта бойынша барлығын жүктеу",
+  weekFileDay: (s, n, d) => `${s} · ${n}-апта · ${d}`,
+  filesShort: (n) => `${n} ф.`,
   renew: "Ұзарту",
   back: "← Артқа",
   toClasses: "← Сыныптар",
@@ -139,6 +179,8 @@ const kk: GradeCopy = {
 };
 
 const en: GradeCopy = {
+  myGradesBtn: "📚 My grades",
+  welcomeBar: (s) => `👋 Welcome to ${s}!`,
   home: "Weekly materials. Choose a grade:",
   homeEmpty: "Materials are coming soon. Please check back later.",
   soon: "soon",
@@ -156,6 +198,17 @@ const en: GradeCopy = {
   buyWeek: "Buy a week",
   buyMonth: "Buy a month",
   buyQuarter: "Buy a term",
+  currentWeekBtn: (n) => `📅 Current week (#${n})`,
+  weekTitle: (c, n, d) => `<b>${c} · Week ${n}</b>\n${d}`,
+  weekSubjectsHint: "Choose a subject or download all materials for this week:",
+  downloadAllWeek: "📥 Download all materials for this week",
+  weekAllEmpty: "No files uploaded for this week yet.",
+  dayTitle: (s, n, d) => `<b>${s} · Week ${n}</b>\n${d}\n\nChoose a day:`,
+  dayNames: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  dayGeneral: "General weekly materials",
+  downloadAllSubject: "📥 Download all for the week",
+  weekFileDay: (s, n, d) => `${s} · week ${n} · ${d}`,
+  filesShort: (n) => `${n} f.`,
   renew: "Renew",
   back: "← Back",
   toClasses: "← Grades",
@@ -185,6 +238,8 @@ const en: GradeCopy = {
 };
 
 const uz: GradeCopy = {
+  myGradesBtn: "📚 Mening sinflarim",
+  welcomeBar: (s) => `👋 «${s}» botiga xush kelibsiz!`,
   home: "Haftalik materiallar. Sinfni tanlang:",
   homeEmpty: "Materiallar tez orada qo'shiladi. Keyinroq kiring.",
   soon: "tez orada",
@@ -202,6 +257,17 @@ const uz: GradeCopy = {
   buyWeek: "Haftani sotib olish",
   buyMonth: "Oyni sotib olish",
   buyQuarter: "Chorakni sotib olish",
+  currentWeekBtn: (n) => `📅 Joriy hafta (${n}-hafta)`,
+  weekTitle: (c, n, d) => `<b>${c} · ${n}-hafta</b>\n${d}`,
+  weekSubjectsHint: "Fanni tanlang yoki haftaning barcha materiallarini yuklab oling:",
+  downloadAllWeek: "📥 Haftaning barcha materiallarini yuklab olish",
+  weekAllEmpty: "Bu haftada hali fayllar yuklanmagan.",
+  dayTitle: (s, n, d) => `<b>${s} · ${n}-hafta</b>\n${d}\n\nKunni tanlang:`,
+  dayNames: ["Du", "Se", "Ch", "Pa", "Ju"],
+  dayGeneral: "Haftaning umumiy materiallari",
+  downloadAllSubject: "📥 Hafta bo‘yicha hammasini yuklab olish",
+  weekFileDay: (s, n, d) => `${s} · ${n}-hafta · ${d}`,
+  filesShort: (n) => `${n} f.`,
   renew: "Uzaytirish",
   back: "← Orqaga",
   toClasses: "← Sinflar",
@@ -253,4 +319,16 @@ export function weekDates(day: string, locale: Locale): string {
   return sameMonth
     ? `${f(start, { day: "numeric" })}–${f(end, { day: "numeric", month: "short" })}`
     : `${f(start, { day: "numeric", month: "short" })} – ${f(end, { day: "numeric", month: "short" })}`;
+}
+
+/** «Пн · 11 янв.»: день недели и его календарная дата внутри учебной недели. */
+export function dayLabel(weekStartDay: string, day: WeekDay, locale: Locale): string {
+  const iso = shiftIsoDay(weekStartDay, day - 1);
+  const d = new Date(`${iso}T12:00:00Z`);
+  const dateStr = new Intl.DateTimeFormat(INTL[locale], {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(d);
+  return `${GRADE_COPY[locale].dayNames[day - 1]} · ${dateStr}`;
 }

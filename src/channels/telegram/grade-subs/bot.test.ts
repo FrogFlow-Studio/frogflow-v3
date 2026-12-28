@@ -176,7 +176,7 @@ describe("бот подписок по классам", () => {
     expect(buttons(home)).toEqual(["1 класс · до 24 января", "2 класс · скоро"]);
   });
 
-  it("класс: срок, что откроется при продлении, предметы и покупка через карточку товара", async () => {
+  it("класс: срок, что откроется при продлении, быстрая неделя, предметы и покупка в 1 клик", async () => {
     at(WEEK2_WED);
     const s = shop();
     await handleTelegramUpdate(s.ctx, s.api, press("gs:c:c1"));
@@ -186,13 +186,15 @@ describe("бот подписок по классам", () => {
     expect(screen.text).toContain("• Неделя: неделя 3");
     // Месяц = 4 учебные недели: 3, 4, 5 и 7 (6 — каникулы).
     expect(screen.text).toContain("• Месяц: недели 3–7");
-    expect(screen.text).toContain("• Четверть: недели 1–10");
+    // Четверть показывает только ещё не оплаченные недели (неделя 2 уже куплена).
+    expect(screen.text).toContain("• Четверть: неделя 1 + недели 3–10");
     expect(callbacks(screen)).toEqual([
+      "gs:k:c1:q3:2",
       "gs:s:c1:math",
       "gs:s:c1:rus",
-      `prod:${P_WEEK}`,
-      `prod:${P_MONTH}`,
-      `prod:${P_Q}`,
+      "gs:b:c1:week",
+      "gs:b:c1:month",
+      "gs:b:c1:quarter",
       "gs:h",
     ]);
   });
@@ -211,14 +213,14 @@ describe("бот подписок по классам", () => {
     expect(callbacks(screen).slice(3)).toEqual(["gs:s:c1:math", "gs:s:c1:rus", "gs:h"]);
   });
 
-  it("предмет: недели четверти с состоянием", async () => {
+  it("предмет: недели четверти с состоянием и числом файлов", async () => {
     at(WEEK2_WED);
     const s = shop();
     await handleTelegramUpdate(s.ctx, s.api, press("gs:s:c1:math"));
     const labels = buttons(s.sent().at(-1));
     expect(labels[0]).toBe("🔒 Неделя 1 · 11–15 янв.");
-    // Идущая неделя отмечена «сейчас».
-    expect(labels[1]).toBe("✅ Неделя 2 · 18–22 янв. · сейчас");
+    // Идущая неделя отмечена «сейчас» и показывает число материалов.
+    expect(labels[1]).toBe("✅ Неделя 2 · 18–22 янв. · сейчас · 3 ф.");
     expect(labels[2]).toBe("🔒 Неделя 3 · 25–29 янв.");
     expect(labels[5]).toMatch(/^🌴 Неделя 6 .* · каникулы$/);
   });
@@ -316,7 +318,7 @@ describe("бот подписок по классам", () => {
     const s = shop({ orderAt: "2027-01-23T07:00:00Z" });
     await handleTelegramUpdate(s.ctx, s.api, press("gs:s:c1:math"));
     const labels = buttons(s.sent().at(-1));
-    expect(labels[1]).toBe("✅ Неделя 2 · 18–22 янв.");
+    expect(labels[1]).toBe("✅ Неделя 2 · 18–22 янв. · 3 ф.");
     // В субботу «сейчас» уже следующая неделя: на неё и готовятся.
     expect(labels[2]).toBe("✅ Неделя 3 · 25–29 янв. · сейчас");
     expect(labels[3]).toMatch(/^🔒 /);
@@ -388,7 +390,125 @@ describe("бот подписок по классам", () => {
       "Эта неделя уже прошла. Прошедшие недели открывает подписка на всю четверть.",
     );
     expect(buttons(last)).toEqual(["Купить четверть"]);
-    expect(callbacks(last)).toEqual([`prod:${P_Q}`]);
+    expect(callbacks(last)).toEqual(["gs:b:c1:quarter"]);
+  });
+
+  it("купленная четверть не предлагается повторно (защита от двойной оплаты)", async () => {
+    at(WEEK2_WED);
+    const s = shop();
+    s.db.tables.order_items = [{ id: "it-q", bot_id: T, order_id: 7, product_id: P_Q }];
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:c:c1"));
+    const screen = s.sent().at(-1)!;
+    expect(callbacks(screen)).not.toContain("gs:b:c1:quarter");
+    expect(buttons(screen)).not.toContain("Купить четверть");
+  });
+
+  it("экран недели gs:k показывает предметы с числом файлов и «Скачать все материалы недели»", async () => {
+    at(WEEK2_WED);
+    const s = shop();
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:k:c1:q3:2"));
+    const screen = s.sent().at(-1)!;
+    expect(screen.text).toContain("1 класс · Неделя 2");
+    expect(callbacks(screen)).toEqual([
+      "gs:ka:c1:q3:2",
+      "gs:w:c1:math:q3:2",
+      "gs:w:c1:rus:q3:2",
+      "gs:c:c1",
+    ]);
+  });
+
+  it("раскладка по дням внутри недели: открывает выбор дня и выдаёт только выбранный день", async () => {
+    at(WEEK2_WED);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 200, headers: { "content-length": "1000" } })),
+    );
+    const s = shop();
+    const FILE_TUE = `${T}/fedcba9876543210fedcba98.pdf`;
+    s.db.tables.app_settings = [
+      ...(s.db.tables.app_settings as Array<{ bot_id: string; key: string; value: string }>).filter(
+        (r) => r.key !== materialsKey("c1", "math", "q3:2"),
+      ),
+      {
+        bot_id: T,
+        key: materialsKey("c1", "math", "q3:2"),
+        value: JSON.stringify({
+          files: [
+            { path: FILE, name: "Понедельник.pdf", size: 1000, day: 1 },
+            { path: FILE_TUE, name: "Вторник.pdf", size: 1000, day: 2 },
+          ],
+          links: [{ title: "Общая ссылка", url: "https://youtu.be/all" }],
+        }),
+      },
+    ];
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:2", 60));
+    const picker = s.sent().at(-1)!;
+    expect(picker.text).toContain("Выберите день:");
+    expect(callbacks(picker)).toEqual([
+      "gs:d:c1:math:q3:2:1",
+      "gs:d:c1:math:q3:2:2",
+      "gs:d:c1:math:q3:2:0",
+      "gs:d:c1:math:q3:2:a",
+      "gs:s:c1:math:q3",
+    ]);
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:d:c1:math:q3:2:2", 61));
+    const docs = s.sent("sendDocument");
+    expect(docs).toHaveLength(1);
+    expect(String(docs[0]!.document)).toContain(FILE_TUE);
+    expect(String(docs[0]!.caption)).toContain("Вт");
+  });
+
+  it("кнопка нижнего меню «📚 Мои классы» открывает список классов", async () => {
+    at(WEEK2_WED);
+    const s = shop();
+    const tap = {
+      update_id: 99,
+      message: {
+        message_id: 99,
+        date: 0,
+        chat: { id: BUYER, type: "private" },
+        from: { id: BUYER, is_bot: false, first_name: "Мама" },
+        text: "📚 Мои классы",
+      },
+    } as never;
+    await handleTelegramUpdate(s.ctx, s.api, tap);
+    expect(s.sent().at(-1)?.text).toBe("Материалы по неделям. Выберите класс:");
+  });
+
+  it("цены товаров отображаются прямо на кнопках покупки", async () => {
+    at(WEEK2_WED);
+    const s = shop({ orderStatus: "awaiting_confirmation" });
+    s.db.tables.products = [
+      {
+        id: P_WEEK,
+        bot_id: T,
+        name: "1 класс — неделя",
+        price: 1500,
+        currency: "KZT",
+        is_active: true,
+      },
+      {
+        id: P_MONTH,
+        bot_id: T,
+        name: "1 класс — месяц",
+        price: 5000,
+        currency: "KZT",
+        is_active: true,
+      },
+      {
+        id: P_Q,
+        bot_id: T,
+        name: "1 класс — четверть",
+        price: 12000,
+        currency: "KZT",
+        is_active: true,
+      },
+    ];
+    await handleTelegramUpdate(s.ctx, s.api, press("gs:c:c1"));
+    const btns = buttons(s.sent().at(-1)!).slice(0, 3);
+    expect(btns[0]).toMatch(/^Купить неделю · 1[\s\u00a0]?500 ₸$/);
+    expect(btns[1]).toMatch(/^Купить месяц · 5[\s\u00a0]?000 ₸$/);
+    expect(btns[2]).toMatch(/^Купить четверть · 12[\s\u00a0]?000 ₸$/);
   });
 
   it("чек ещё не подтверждён — неделя закрыта", async () => {
