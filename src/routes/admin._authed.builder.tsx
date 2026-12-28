@@ -4,7 +4,8 @@ import { z } from "zod";
 import { builderStateFn } from "@/app/admin/builder.functions";
 import { QuestionsScreen, StartScreen, WorkingScreen } from "@/app/admin/builder/start";
 import type { Screen } from "@/app/admin/builder/shared";
-import { RunningBot, TABS, Workspace, type Tab } from "@/app/admin/builder/workspace";
+import { TABS, type Tab } from "@/app/admin/builder/tabs";
+import { RunningBot, Workspace } from "@/app/admin/builder/workspace";
 import { adminT } from "@/app/i18n/admin";
 import { PageTitle } from "@/app/ui";
 

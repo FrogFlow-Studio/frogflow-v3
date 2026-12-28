@@ -55,7 +55,9 @@ describe("SEO-статьи платформы", () => {
 
   it("в карту сайта входит каждая статья на каждом языке, без повторов", () => {
     const locs = articleSitemapLocs();
-    expect(locs).toHaveLength(ARTICLE_SLUGS.length * SUPPORTED_LOCALES.length);
+    // Плюс список статей /blog на каждом языке.
+    expect(locs).toHaveLength((ARTICLE_SLUGS.length + 1) * SUPPORTED_LOCALES.length);
+    expect(locs).toContain("https://www.frogflow.tech/blog?lang=kk");
     expect(new Set(locs).size).toBe(locs.length);
   });
 });

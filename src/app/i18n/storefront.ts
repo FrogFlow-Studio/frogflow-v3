@@ -613,6 +613,7 @@ const ru = {
   "viewer.prev": "Предыдущее фото",
   "viewer.next": "Следующее фото",
   "viewer.open": "Открыть фото целиком",
+  "viewer.photoN": "Фото {n}",
   "viewer.openPreview": "Открыть пример {n} целиком",
   "viewer.hint": "Двойной тап — увеличить, свайп вниз — закрыть",
 } as const;
@@ -1225,6 +1226,7 @@ const kk: Dict = {
   "viewer.prev": "Алдыңғы фото",
   "viewer.next": "Келесі фото",
   "viewer.open": "Фотоны толық ашу",
+  "viewer.photoN": "{n}-фото",
   "viewer.openPreview": "{n}-үлгіні толық ашу",
   "viewer.hint": "Екі рет түрту — үлкейту, төмен сырғыту — жабу",
 };
@@ -1833,6 +1835,7 @@ const en: Dict = {
   "viewer.prev": "Previous photo",
   "viewer.next": "Next photo",
   "viewer.open": "Open the full photo",
+  "viewer.photoN": "Photo {n}",
   "viewer.openPreview": "Open sample {n} in full",
   "viewer.hint": "Double-tap to zoom, swipe down to close",
 };
@@ -2445,6 +2448,7 @@ const uz: Dict = {
   "viewer.prev": "Oldingi surat",
   "viewer.next": "Keyingi surat",
   "viewer.open": "Suratni to‘liq ochish",
+  "viewer.photoN": "{n}-surat",
   "viewer.openPreview": "{n}-namunani to‘liq ochish",
   "viewer.hint": "Ikki marta bosish — kattalashtirish, pastga surish — yopish",
 };

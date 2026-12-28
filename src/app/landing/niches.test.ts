@@ -1,3 +1,5 @@
+import { CASE_SLUGS } from "./cases-links";
+import { LEGAL_DOCS } from "./legal-links";
 import { describe, expect, it } from "vitest";
 import { LANDING_KEYS, landingT } from "@/app/i18n/landing";
 import {
@@ -96,7 +98,16 @@ describe("страницы ниш", () => {
     expect(locs).toContain("https://www.frogflow.tech/?lang=kk");
     expect(locs).toContain("https://www.frogflow.tech/for/cakes?lang=uz");
     expect(locs).toContain("https://www.frogflow.tech/blog/online-school-bot?lang=uz");
-    expect(locs).toHaveLength(4 + openNichePages().length * 4 + ARTICLE_SLUGS.length * 4);
+    // Плюс список статей, кейсы и правовые документы (аудит 28.12).
+    expect(locs).toContain("https://www.frogflow.tech/legal/privacy?lang=en");
+    expect(locs).toContain("https://www.frogflow.tech/cases/bovi");
+    expect(locs).toHaveLength(
+      4 +
+        openNichePages().length * 4 +
+        (ARTICLE_SLUGS.length + 1) * 4 +
+        CASE_SLUGS.length * 4 +
+        LEGAL_DOCS.length * 4,
+    );
     expect(new Set(locs).size).toBe(locs.length);
   });
 });

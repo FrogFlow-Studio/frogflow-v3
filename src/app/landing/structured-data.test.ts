@@ -27,3 +27,29 @@ describe("landingJsonLd", () => {
     expect(offers.highPrice).toBe(MONTHLY_PRICE.business);
   });
 });
+
+describe("разметка: логотип и автор (аудит 28.12)", () => {
+  it("у Organization есть logo и ссылка на студию", async () => {
+    const { landingJsonLd } = await import("./structured-data");
+    const g = landingJsonLd({ url: "u", name: "n", description: "d", locale: "ru" })[
+      "@graph"
+    ] as Record<string, unknown>[];
+    const org = g.find((n) => n["@type"] === "Organization")!;
+    expect((org.logo as { url: string }).url).toMatch(/icon-512\.png$/);
+    expect(org.sameAs).toContain("https://frogflow-studio.tech");
+  });
+
+  it("у статьи есть автор, картинка и дата изменения", async () => {
+    const { articleJsonLd } = await import("./structured-data");
+    const a = articleJsonLd({
+      url: "u",
+      headline: "h",
+      description: "d",
+      locale: "ru",
+      published: "2026-10-03",
+    });
+    expect(a.author).toMatchObject({ "@type": "Organization" });
+    expect(a.image).toMatch(/og\.png$/);
+    expect(a.dateModified).toBe("2026-10-03");
+  });
+});

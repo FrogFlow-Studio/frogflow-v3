@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MarketRouteImport } from './routes/market'
 import { Route as OperatorRouteImport } from './routes/operator'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -27,8 +28,11 @@ import { Route as AdminTgLoginRouteImport } from './routes/admin.tg-login'
 import { Route as ApiClientErrorRouteImport } from './routes/api/client-error'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as AuthorSlugRouteImport } from './routes/author.$slug'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as CasesSlugRouteImport } from './routes/cases.$slug'
 import { Route as ForNicheRouteImport } from './routes/for.$niche'
+import { Route as LegalDocRouteImport } from './routes/legal.$doc'
 import { Route as MarketIndexRouteImport } from './routes/market.index'
 import { Route as MarketAccountRouteImport } from './routes/market.account'
 import { Route as MarketOpenRouteImport } from './routes/market.open'
@@ -190,6 +194,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketRoute = MarketRouteImport.update({
   id: '/market',
   path: '/market',
@@ -269,14 +278,29 @@ const AuthorSlugRoute = AuthorSlugRouteImport.update({
   path: '/author/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/blog/$slug',
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CasesSlugRoute = CasesSlugRouteImport.update({
+  id: '/cases/$slug',
+  path: '/cases/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForNicheRoute = ForNicheRouteImport.update({
   id: '/for/$niche',
   path: '/for/$niche',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalDocRoute = LegalDocRouteImport.update({
+  id: '/legal/$doc',
+  path: '/legal/$doc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MarketIndexRoute = MarketIndexRouteImport.update({
@@ -1050,6 +1074,7 @@ const ApiCourseFileSlugProductIdNoIdxRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/llms.txt': typeof LlmsDottxtRoute
   '/market': typeof MarketRouteWithChildren
   '/operator': typeof OperatorRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
@@ -1066,7 +1091,9 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/cases/$slug': typeof CasesSlugRoute
   '/for/$niche': typeof ForNicheRoute
+  '/legal/$doc': typeof LegalDocRoute
   '/market/account': typeof MarketAccountRoute
   '/market/open': typeof MarketOpenRoute
   '/market/report': typeof MarketReportRoute
@@ -1076,6 +1103,7 @@ export interface FileRoutesByFullPath {
   '/partner/$code': typeof PartnerCodeRoute
   '/s/$slug': typeof SSlugRouteWithChildren
   '/scan/$bot': typeof ScanBotRoute
+  '/blog/': typeof BlogIndexRoute
   '/market/': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1220,6 +1248,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminAuthedIndexRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/operator': typeof OperatorAuthedIndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/signup': typeof SignupRoute
@@ -1235,7 +1264,9 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/cases/$slug': typeof CasesSlugRoute
   '/for/$niche': typeof ForNicheRoute
+  '/legal/$doc': typeof LegalDocRoute
   '/market/account': typeof MarketAccountRoute
   '/market/open': typeof MarketOpenRoute
   '/market/report': typeof MarketReportRoute
@@ -1244,6 +1275,7 @@ export interface FileRoutesByTo {
   '/operator/login': typeof OperatorLoginRoute
   '/partner/$code': typeof PartnerCodeRoute
   '/scan/$bot': typeof ScanBotRoute
+  '/blog': typeof BlogIndexRoute
   '/market': typeof MarketIndexRoute
   '/admin/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1387,6 +1419,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/llms.txt': typeof LlmsDottxtRoute
   '/market': typeof MarketRouteWithChildren
   '/operator': typeof OperatorRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
@@ -1404,7 +1437,9 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/cases/$slug': typeof CasesSlugRoute
   '/for/$niche': typeof ForNicheRoute
+  '/legal/$doc': typeof LegalDocRoute
   '/market/account': typeof MarketAccountRoute
   '/market/open': typeof MarketOpenRoute
   '/market/report': typeof MarketReportRoute
@@ -1415,6 +1450,7 @@ export interface FileRoutesById {
   '/partner/$code': typeof PartnerCodeRoute
   '/s/$slug': typeof SSlugRouteWithChildren
   '/scan/$bot': typeof ScanBotRoute
+  '/blog/': typeof BlogIndexRoute
   '/market/': typeof MarketIndexRoute
   '/admin/_authed/ai-balance': typeof AdminAuthedAiBalanceRoute
   '/admin/_authed/analytics': typeof AdminAuthedAnalyticsRoute
@@ -1561,6 +1597,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/llms.txt'
     | '/market'
     | '/operator'
     | '/robots.txt'
@@ -1577,7 +1614,9 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/author/$slug'
     | '/blog/$slug'
+    | '/cases/$slug'
     | '/for/$niche'
+    | '/legal/$doc'
     | '/market/account'
     | '/market/open'
     | '/market/report'
@@ -1587,6 +1626,7 @@ export interface FileRouteTypes {
     | '/partner/$code'
     | '/s/$slug'
     | '/scan/$bot'
+    | '/blog/'
     | '/market/'
     | '/admin/ai-balance'
     | '/admin/analytics'
@@ -1731,6 +1771,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/llms.txt'
     | '/operator'
     | '/robots.txt'
     | '/signup'
@@ -1746,7 +1787,9 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/author/$slug'
     | '/blog/$slug'
+    | '/cases/$slug'
     | '/for/$niche'
+    | '/legal/$doc'
     | '/market/account'
     | '/market/open'
     | '/market/report'
@@ -1755,6 +1798,7 @@ export interface FileRouteTypes {
     | '/operator/login'
     | '/partner/$code'
     | '/scan/$bot'
+    | '/blog'
     | '/market'
     | '/admin/ai-balance'
     | '/admin/analytics'
@@ -1897,6 +1941,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/llms.txt'
     | '/market'
     | '/operator'
     | '/robots.txt'
@@ -1914,7 +1959,9 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/author/$slug'
     | '/blog/$slug'
+    | '/cases/$slug'
     | '/for/$niche'
+    | '/legal/$doc'
     | '/market/account'
     | '/market/open'
     | '/market/report'
@@ -1925,6 +1972,7 @@ export interface FileRouteTypes {
     | '/partner/$code'
     | '/s/$slug'
     | '/scan/$bot'
+    | '/blog/'
     | '/market/'
     | '/admin/_authed/ai-balance'
     | '/admin/_authed/analytics'
@@ -2070,6 +2118,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   MarketRoute: typeof MarketRouteWithChildren
   OperatorRoute: typeof OperatorRouteWithChildren
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -2082,10 +2131,13 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   AuthorSlugRoute: typeof AuthorSlugRoute
   BlogSlugRoute: typeof BlogSlugRoute
+  CasesSlugRoute: typeof CasesSlugRoute
   ForNicheRoute: typeof ForNicheRoute
+  LegalDocRoute: typeof LegalDocRoute
   PartnerCodeRoute: typeof PartnerCodeRoute
   SSlugRoute: typeof SSlugRouteWithChildren
   ScanBotRoute: typeof ScanBotRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   ApiAdminBotFileRoute: typeof ApiAdminBotFileRoute
   ApiAdminIconRoute: typeof ApiAdminIconRoute
   ApiAdminManifestRoute: typeof ApiAdminManifestRoute
@@ -2135,6 +2187,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/market': {
@@ -2249,6 +2308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthorSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/$slug': {
       id: '/blog/$slug'
       path: '/blog/$slug'
@@ -2256,11 +2322,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cases/$slug': {
+      id: '/cases/$slug'
+      path: '/cases/$slug'
+      fullPath: '/cases/$slug'
+      preLoaderRoute: typeof CasesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/for/$niche': {
       id: '/for/$niche'
       path: '/for/$niche'
       fullPath: '/for/$niche'
       preLoaderRoute: typeof ForNicheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal/$doc': {
+      id: '/legal/$doc'
+      path: '/legal/$doc'
+      fullPath: '/legal/$doc'
+      preLoaderRoute: typeof LegalDocRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/market/': {
@@ -3640,6 +3720,7 @@ const ApiTelegramBotIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   MarketRoute: MarketRouteWithChildren,
   OperatorRoute: OperatorRouteWithChildren,
   RobotsDottxtRoute: RobotsDottxtRoute,
@@ -3652,10 +3733,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   AuthorSlugRoute: AuthorSlugRoute,
   BlogSlugRoute: BlogSlugRoute,
+  CasesSlugRoute: CasesSlugRoute,
   ForNicheRoute: ForNicheRoute,
+  LegalDocRoute: LegalDocRoute,
   PartnerCodeRoute: PartnerCodeRoute,
   SSlugRoute: SSlugRouteWithChildren,
   ScanBotRoute: ScanBotRoute,
+  BlogIndexRoute: BlogIndexRoute,
   ApiAdminBotFileRoute: ApiAdminBotFileRoute,
   ApiAdminIconRoute: ApiAdminIconRoute,
   ApiAdminManifestRoute: ApiAdminManifestRoute,

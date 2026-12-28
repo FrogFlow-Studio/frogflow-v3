@@ -92,6 +92,15 @@ export async function pagesSitemapResponse(request: Request): Promise<Response> 
   return new Response(sitemapXml(locs.map((loc) => ({ loc }))), { headers: XML });
 }
 
+/** /llms.txt: только на общем адресе платформы, на домене магазина — 404. */
+export async function llmsResponse(request: Request): Promise<Response> {
+  if (!isPlatformHost(new URL(request.url).host, env().APP_URL)) return notFound();
+  const { llmsTxt } = await import("@/app/landing/llms");
+  return new Response(llmsTxt(), {
+    headers: { ...TEXT, "content-type": "text/markdown; charset=utf-8" },
+  });
+}
+
 /** /robots.txt */
 export function robotsResponse(request: Request): Response {
   return new Response(robotsTxt(`${new URL(request.url).origin}/sitemap.xml`), { headers: TEXT });

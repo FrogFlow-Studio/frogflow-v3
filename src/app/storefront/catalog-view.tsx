@@ -312,20 +312,25 @@ export function CatalogView({
   const digitalOnly = products.length > 0 && products.every((p) => p.kind === "digital");
 
   const home = !current && !s.q && !filtered && firstPage === 1;
+  // Главный заголовок главной витрины — имя магазина (поиск и превью видят его, а не «Каталог»):
+  // с обложкой это надпись на обложке, без неё — заголовок над товарами.
+  const cover = home && shop.design.cover ? shop.share.cover : null;
+  const coverShown = cover !== null && cover !== undefined && cover !== "";
+  const ListHeading = coverShown ? "h2" : "h1";
   return (
     <>
-      {home && shop.design.cover && shop.share.cover && (
+      {coverShown && (
         <div className="relative mb-6 overflow-hidden rounded-xl" data-testid="shop-cover">
           <img
-            src={shop.share.cover}
-            srcSet={imageSrcSet(shop.share.cover)}
+            src={cover}
+            srcSet={imageSrcSet(cover)}
             sizes="(min-width: 1152px) 1152px, 100vw"
             alt=""
             className="aspect-[3/1] w-full object-cover"
           />
           <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent p-4">
             <div className="text-white">
-              <div className="text-xl font-semibold">{shop.name}</div>
+              <h1 className="text-xl font-semibold">{shop.name}</h1>
               {shop.tagline && <div className="text-sm opacity-90">{shop.tagline}</div>}
             </div>
           </div>
@@ -341,7 +346,9 @@ export function CatalogView({
       )}
       <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">{current ? current.name : t("catalog.title")}</h1>
+          <ListHeading className="text-2xl font-semibold">
+            {current ? current.name : home && !coverShown ? shop.name : t("catalog.title")}
+          </ListHeading>
           <p className="mt-1 text-sm text-muted">
             {s.q
               ? t("catalog.searchFor", { q: s.q })

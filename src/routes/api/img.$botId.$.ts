@@ -72,7 +72,14 @@ export const Route = createFileRoute("/api/img/$botId/$")({
             if (paymentError) throw serverFailure(`Картинки: ${paymentError.message}`);
             isOwned = Boolean(ownedPayment);
           }
-          if (isOwned) file = (await storage.download(rel)).data;
+          if (isOwned) {
+            // Старый ключ без префикса (так лежат фото AATeach): уменьшенная копия тоже
+            // по нему, иначе витрина отдавала оригиналы по ~220 КБ и весила 9,7 МБ (аудит 28.12).
+            const small = width
+              ? await storage.download(rel, { transform: { width, quality: 75 } })
+              : null;
+            file = small && !small.error ? small.data : (await storage.download(rel)).data;
+          }
         }
         if (!file) return new Response("not found", { status: 404 });
         // Фото и поддерживаемые видео нужны Instagram как inline media с верным
@@ -82,7 +89,8 @@ export const Route = createFileRoute("/api/img/$botId/$")({
           headers: {
             "content-type": type ?? "application/octet-stream",
             ...(type ? {} : { "content-disposition": "attachment" }),
-            "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+            // s-maxage: CDN Vercel держит копию сутки, функция и Storage не зовутся на каждый показ.
+            "cache-control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
             "x-content-type-options": "nosniff",
           },
         });

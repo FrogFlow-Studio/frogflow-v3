@@ -3,6 +3,8 @@
  * тарифы, вопросы, призыв и подвал. Тексты — `src/app/i18n/landing.ts`,
  * цены — `./config` (реестр планов).
  */
+import { CASES_NAV_LABEL, CASE_SLUGS, CASE_META, type CaseSlug } from "./cases-links";
+import { LEGAL_DOCS, LEGAL_META, LEGAL_NAV_LABEL, type LegalDoc } from "./legal-links";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import type { LandingKey, LandingT } from "@/app/i18n/landing";
@@ -30,7 +32,7 @@ import {
   type PlanKey,
   type PricingNiche,
 } from "./config";
-import { ARTICLES, ARTICLE_SLUGS, type ArticleSlug } from "./articles";
+import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX, type ArticleSlug } from "./articles";
 import { NICHE_VERTICAL, openNichePages, type NichePage } from "./niches";
 
 /** Параметры ссылки на регистрацию: со страницы ниши — её ниша и откуда пришли. */
@@ -89,14 +91,20 @@ export function Header({
   locale,
   niche,
   article,
+  legal,
+  caseSlug,
+  blog,
 }: {
   t: LandingT;
   locale: Locale;
   niche?: NichePage;
   article?: ArticleSlug;
+  legal?: LegalDoc;
+  caseSlug?: CaseSlug;
+  blog?: boolean;
 }) {
-  // На статье якорей главной нет: ссылки ведут на главную.
-  const anchorBase = article ? "/" : "";
+  // На статье, кейсе, списке статей и правовой странице якорей главной нет: ссылки ведут на главную.
+  const anchorBase = article || legal || caseSlug || blog ? "/" : "";
   const links = (
     <>
       <a href={`${anchorBase}#how`} className="text-muted hover:text-fg">
@@ -132,7 +140,42 @@ export function Header({
             className="flex overflow-hidden rounded-md border border-line text-xs"
           >
             {SUPPORTED_LOCALES.map((l) =>
-              article ? (
+              blog ? (
+                <Link
+                  key={l}
+                  to="/blog"
+                  search={langSearch(l)}
+                  hrefLang={l}
+                  aria-current={l === locale ? "true" : undefined}
+                  className={langClass(l)}
+                >
+                  {LANG_LABELS[l]}
+                </Link>
+              ) : caseSlug ? (
+                <Link
+                  key={l}
+                  to="/cases/$slug"
+                  params={{ slug: caseSlug }}
+                  search={langSearch(l)}
+                  hrefLang={l}
+                  aria-current={l === locale ? "true" : undefined}
+                  className={langClass(l)}
+                >
+                  {LANG_LABELS[l]}
+                </Link>
+              ) : legal ? (
+                <Link
+                  key={l}
+                  to="/legal/$doc"
+                  params={{ doc: legal }}
+                  search={langSearch(l)}
+                  hrefLang={l}
+                  aria-current={l === locale ? "true" : undefined}
+                  className={langClass(l)}
+                >
+                  {LANG_LABELS[l]}
+                </Link>
+              ) : article ? (
                 <Link
                   key={l}
                   to="/blog/$slug"
@@ -579,6 +622,44 @@ export function FinalCta({ t, signup, page }: { t: LandingT; signup: boolean; pa
   );
 }
 
+/** Ссылки на кейсы клиентов (/cases/*). */
+export function CaseLinks({ locale, className }: { locale: Locale; className?: string }) {
+  return (
+    <nav aria-label={CASES_NAV_LABEL[locale]} className={className}>
+      {CASE_SLUGS.map((slug) => (
+        <Link
+          key={slug}
+          to="/cases/$slug"
+          params={{ slug }}
+          search={langSearch(locale)}
+          className="hover:text-fg"
+        >
+          {CASE_META[slug][locale].link}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Ссылки на правовые документы платформы (/legal/*). */
+export function LegalLinks({ locale, className }: { locale: Locale; className?: string }) {
+  return (
+    <nav aria-label={LEGAL_NAV_LABEL[locale]} className={className}>
+      {LEGAL_DOCS.map((doc) => (
+        <Link
+          key={doc}
+          to="/legal/$doc"
+          params={{ doc }}
+          search={langSearch(locale)}
+          className="hover:text-fg"
+        >
+          {LEGAL_META[doc][locale].link}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /** Ссылки на страницы ниш; текущая (`except`) не повторяется. */
 export function NicheLinks({
   t,
@@ -623,6 +704,9 @@ export function Footer({ t, locale, article }: { t: LandingT; locale: Locale; ar
         </span>
         <NicheLinks t={t} locale={locale} className="flex flex-wrap gap-x-5 gap-y-2" />
         <nav aria-label={t("articles.linksLabel")} className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link to="/blog" search={langSearch(locale)} className="hover:text-fg">
+            {BLOG_INDEX[locale].h1}
+          </Link>
           {ARTICLE_SLUGS.map((slug) => (
             <Link
               key={slug}
@@ -646,6 +730,8 @@ export function Footer({ t, locale, article }: { t: LandingT; locale: Locale; ar
             {t("footer.login")}
           </Link>
         </span>
+        <CaseLinks locale={locale} className="flex flex-wrap gap-x-5 gap-y-2" />
+        <LegalLinks locale={locale} className="flex flex-wrap gap-x-5 gap-y-2" />
       </div>
     </footer>
   );

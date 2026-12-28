@@ -7,7 +7,7 @@
 import type { Locale } from "@/core/i18n/locale";
 
 const ru = {
-  "meta.title": "Бот для продаж в Instagram, Telegram и WhatsApp с оплатой Kaspi — FrogFlow",
+  "meta.title": "Бот для продаж в Instagram, Telegram, WhatsApp и Kaspi — FrogFlow",
   "meta.description":
     "Бот сам принимает заказы, сверяет чеки и выдаёт товар, а вы подтверждаете оплату одной кнопкой. Запуск за вечер, без программиста. {days} дней бесплатно.",
   "nav.how": "Как работает",
@@ -244,10 +244,19 @@ const ru = {
   "niche.cakes.a1": "Покупатель сам выбирает торт, дату и доставку в боте",
   "niche.cakes.a2": "Задаток и остаток считаются сами, у зон доставки своя цена",
   "niche.cakes.a3": "Бот напоминает вам и покупателю за сутки",
+  "niche.cakes.faq1.q": "Можно взять задаток, а остаток при получении?",
+  "niche.cakes.faq1.a":
+    "Да. Вы задаёте задаток, бот сам считает задаток и остаток и показывает оба платежа в заказе.",
+  "niche.cakes.faq2.q": "Как бот понимает, к какому дню успеть торт?",
+  "niche.cakes.faq2.a":
+    "У торта на заказ указан срок изготовления: бот предлагает даты не раньше него и пропускает ваши выходные дни.",
+  "niche.cakes.faq3.q": "Сколько стоит доставка?",
+  "niche.cakes.faq3.a":
+    "Вы задаёте зоны доставки и цену каждой. Покупатель выбирает зону или самовывоз, и сумма заказа считается сразу.",
   "niche.materials.link": "Для учебных материалов",
   "niche.materials.title": "Бот для продажи учебных материалов и PDF в Telegram — FrogFlow",
   "niche.materials.description":
-    "Бот продаёт методички, прописи и дидактику: даёт реквизиты, сверяет чек и отправляет файл, как только вы подтвердите оплату, а с Робокассой или Продамусом сам, даже ночью. Материалы на русском и казахском. {days} дней бесплатно.",
+    "Бот продаёт методички и дидактику: сверяет чек и отправляет файл после оплаты, с Робокассой или Продамусом сам, даже ночью. {days} дней бесплатно.",
   "niche.materials.h1": "Бот, который продаёт учебные материалы и сам отправляет файлы",
   "niche.materials.lead":
     "Педагоги и родители выбирают материал в каталоге бота и оплачивают. Бот сверяет чек, вы нажимаете «Деньги пришли», и файл уходит сразу. С договором Робокассы или Продамуса оплату подтверждает касса, и нажимать ничего не нужно даже ночью.",
@@ -269,6 +278,15 @@ const ru = {
   "niche.materials.a1": "Покупатель сам выбирает материал в каталоге бота",
   "niche.materials.a2": "Бот читает чек и сверяет сумму, получателя и дату",
   "niche.materials.a3": "Вы нажимаете «Деньги пришли», и файл уходит сразу, а с кассой и без вас",
+  "niche.materials.faq1.q": "Что получает покупатель после оплаты?",
+  "niche.materials.faq1.a":
+    "Файл приходит прямо в бот: PDF, архив или другой формат, который вы загрузили к товару. Повторно скачать его можно из заказа.",
+  "niche.materials.faq2.q": "Можно продавать один материал на русском и казахском?",
+  "niche.materials.faq2.a":
+    "Да. У товара могут быть отдельные файлы на каждом языке, покупатель выбирает нужный перед оплатой.",
+  "niche.materials.faq3.q": "Нужно ли подтверждать каждую оплату?",
+  "niche.materials.faq3.a":
+    "При переводе на Kaspi бот сверяет чек, а поступление подтверждаете вы одной кнопкой. С Робокассой или Продамусом оплату подтверждает касса, и файл уходит без вас.",
   "niche.courses.link": "Для онлайн-курсов",
   "niche.courses.title": "Продажа онлайн-курсов через Telegram-бота — FrogFlow",
   "niche.courses.description":
@@ -293,10 +311,19 @@ const ru = {
   "niche.courses.a1": "Доступ к курсу приходит сразу после оплаты",
   "niche.courses.a2": "Уроки открываются по расписанию без вас",
   "niche.courses.a3": "Бот сам напоминает ученику о новом уроке",
+  "niche.courses.faq1.q": "Когда ученик получает доступ к курсу?",
+  "niche.courses.faq1.a":
+    "Сразу после подтверждения оплаты бот присылает ссылку на страницу курса с уроками и материалами.",
+  "niche.courses.faq2.q": "Можно открывать уроки не все сразу?",
+  "niche.courses.faq2.a":
+    "Да. Вы выбираете: все уроки сразу или по одному через заданное число дней. Отсчёт идёт от начала прохождения, а не от даты заказа.",
+  "niche.courses.faq3.q": "Как ученик узнаёт о новом уроке?",
+  "niche.courses.faq3.a":
+    "Когда открывается урок, бот пишет ученику в Telegram со ссылкой на него.",
   "niche.instagram.link": "Для Instagram Direct",
-  "niche.instagram.title": "Автоответ в Instagram Direct на комментарии с оплатой Kaspi — FrogFlow",
+  "niche.instagram.title": "Автоответ в Direct на комментарии в Instagram — FrogFlow",
   "niche.instagram.description":
-    "Человек пишет комментарий под постом или рилсом, и бот сразу отвечает ему в Direct: материал, ссылка или кнопка «Купить». Оплата переводом на Kaspi, бот сверяет чек. {days} дней бесплатно.",
+    "Комментарий под постом или рилсом, и бот сразу пишет в Direct: материал, ссылка или «Купить». Оплата на Kaspi, бот сверяет чек. {days} дней бесплатно.",
   "niche.instagram.h1": "Комментарий под постом, и покупатель уже в Direct с кнопкой «Купить»",
   "niche.instagram.lead":
     "Бот отвечает в Direct на каждый комментарий по вашему правилу, даёт реквизиты Kaspi и принимает чек. Вы нажимаете «Деньги пришли», остальное делает бот.",
@@ -318,10 +345,19 @@ const ru = {
   "niche.instagram.a1": "Бот отвечает в Direct на каждый комментарий сразу",
   "niche.instagram.a2": "Кнопка «Купить», реквизиты Kaspi и приём чека в переписке",
   "niche.instagram.a3": "Все заказы из Instagram в одном списке",
+  "niche.instagram.faq1.q": "На какие комментарии отвечает бот?",
+  "niche.instagram.faq1.a":
+    "На те, что подходят под ваше правило: «+», кодовое слово или любой комментарий под выбранным постом или рилсом.",
+  "niche.instagram.faq2.q": "Что приходит человеку в Direct?",
+  "niche.instagram.faq2.a":
+    "Сообщение, которое вы задали: материал, ссылка или кнопка «Купить». По кнопке бот создаёт заказ и присылает реквизиты Kaspi.",
+  "niche.instagram.faq3.q": "Как понять, что сообщение дошло?",
+  "niche.instagram.faq3.a":
+    "У каждого правила есть счётчик и история: кто написал комментарий, ушло ли сообщение в Direct, а если нет, то почему.",
   "niche.kaspi.link": "Для оплаты через Kaspi",
-  "niche.kaspi.title": "Приём оплаты Kaspi в Instagram и Telegram: бот сверяет чек — FrogFlow",
+  "niche.kaspi.title": "Оплата Kaspi в Instagram и Telegram, бот сверяет чек — FrogFlow",
   "niche.kaspi.description":
-    "Бот даёт покупателю реквизиты Kaspi, принимает чек перевода и сверяет сумму, получателя и дату. Вы подтверждаете поступление одной кнопкой, и товар уходит сразу. {days} дней бесплатно.",
+    "Бот даёт реквизиты Kaspi, принимает чек и сверяет сумму, получателя и дату. Вы подтверждаете одной кнопкой, товар уходит сразу. {days} дней бесплатно.",
   "niche.kaspi.h1": "Принимайте переводы на Kaspi и не проверяйте каждый чек глазами",
   "niche.kaspi.lead":
     "Покупатель переводит на ваш Kaspi и присылает чек в переписку. Бот сверяет его с заказом, вы нажимаете «Деньги пришли», и покупатель получает товар.",
@@ -343,6 +379,15 @@ const ru = {
   "niche.kaspi.a1": "Бот сам присылает реквизиты и сумму",
   "niche.kaspi.a2": "Бот сверяет чек с заказом и отсеивает повторный",
   "niche.kaspi.a3": "У каждого заказа видно, ждёт он оплаты или оплачен",
+  "niche.kaspi.faq1.q": "Что именно бот проверяет в чеке?",
+  "niche.kaspi.faq1.a":
+    "Сумму, получателя, дату и номер квитанции. Если что-то не совпадает с заказом, вы видите это в заказе до подтверждения.",
+  "niche.kaspi.faq2.q": "Кто решает, что деньги пришли?",
+  "niche.kaspi.faq2.a":
+    "Вы. Бот готовит заказ и сверяет чек, а поступление на Kaspi вы подтверждаете одной кнопкой, после этого товар уходит покупателю.",
+  "niche.kaspi.faq3.q": "Где покупатель берёт реквизиты?",
+  "niche.kaspi.faq3.a":
+    "Номер Kaspi или QR бот присылает вместе с суммой заказа, вручную писать их каждому не нужно.",
   "niche.builder.link": "Свой бот под любое дело",
   "niche.builder.title": "Конструктор Telegram-ботов без программиста — FrogFlow",
   "niche.builder.description":
@@ -414,9 +459,9 @@ type Dict = Record<LandingKey, string>;
 export const LANDING_KEYS = Object.keys(ru) as LandingKey[];
 
 const kk: Dict = {
-  "meta.title": "Instagram, Telegram және WhatsApp-қа сату боты, Kaspi арқылы төлем — FrogFlow",
+  "meta.title": "Instagram, Telegram және WhatsApp-қа сату боты — FrogFlow",
   "meta.description":
-    "Бот тапсырыстарды қабылдайды, чектерді салыстырады және тауарды береді, ал сіз төлемді бір батырмамен растайсыз. Бір кеште іске қосу, бағдарламашысыз. {days} күн тегін.",
+    "Бот тапсырыс қабылдайды, чекті салыстырады және тауарды береді, сіз төлемді бір батырмамен растайсыз. Бағдарламашысыз. {days} күн тегін.",
   "nav.how": "Қалай жұмыс істейді",
   "nav.pricing": "Бағалар",
   "nav.faq": "Сұрақтар",
@@ -629,9 +674,9 @@ const kk: Dict = {
   "niche.allPlatform": "FrogFlow-дың барлық мүмкіндіктері →",
   "niche.courses.fromTier": "Курстар {tier} тарифінен бастап қосымша төлемсіз кіреді",
   "niche.cakes.link": "Кондитерлерге",
-  "niche.cakes.title": "Кондитерлікке арналған бот: Telegram-да торт тапсырыстары — FrogFlow",
+  "niche.cakes.title": "Кондитерлікке бот: Telegram-да торт тапсырыстары — FrogFlow",
   "niche.cakes.description":
-    "Бот торт пен десерт тапсырыстарын қабылдайды: алу күні, аймақ бойынша жеткізу немесе өзі алып кету, чек бойынша алдын ала төлем, бір күн бұрын еске салу. {days} күн тегін.",
+    "Бот торт тапсырысын қабылдайды: алу күні, жеткізу немесе алып кету, чек бойынша алдын ала төлем, бір күн бұрын еске салу. {days} күн тегін.",
   "niche.cakes.h1": "Торт тапсырыстарын өзі қабылдайтын кондитерлік боты",
   "niche.cakes.lead":
     "Сатып алушы тортты, күнді және алу тәсілін таңдап, алдын ала төлем жасайды. Сіз дайын тапсырысты көресіз, ол хат алмасуда жоғалмайды.",
@@ -653,10 +698,19 @@ const kk: Dict = {
   "niche.cakes.a1": "Сатып алушы тортты, күнді және жеткізуді боттан өзі таңдайды",
   "niche.cakes.a2": "Алдын ала төлем мен қалдық өзі есептеледі, жеткізу аймағының өз бағасы бар",
   "niche.cakes.a3": "Бот сізге және сатып алушыға бір күн бұрын еске салады",
+  "niche.cakes.faq1.q": "Алдын ала төлем алып, қалғанын алғанда алуға бола ма?",
+  "niche.cakes.faq1.a":
+    "Иә. Сіз алдын ала төлемді белгілейсіз, бот алдын ала төлем мен қалдықты өзі есептеп, екеуін де тапсырыста көрсетеді.",
+  "niche.cakes.faq2.q": "Бот тортты қай күнге үлгеру керегін қалай біледі?",
+  "niche.cakes.faq2.a":
+    "Тапсырыспен жасалатын тортта дайындау мерзімі көрсетіледі: бот одан ерте емес күндерді ұсынады және демалыс күндеріңізді өткізіп жібереді.",
+  "niche.cakes.faq3.q": "Жеткізу қанша тұрады?",
+  "niche.cakes.faq3.a":
+    "Сіз жеткізу аймақтарын және әрқайсысының бағасын белгілейсіз. Сатып алушы аймақты не алып кетуді таңдайды, тапсырыс сомасы бірден есептеледі.",
   "niche.materials.link": "Оқу материалдарына",
   "niche.materials.title": "Telegram-да оқу материалдары мен PDF сататын бот — FrogFlow",
   "niche.materials.description":
-    "Бот әдістемелерді, жазу дәптерлерін және дидактиканы сатады: деректемелерді береді, чекті салыстырады және сіз төлемді растағанда файлды жібереді, ал Robokassa немесе Prodamus-пен өзі, түнде де. Материалдар орыс және қазақ тілдерінде. {days} күн тегін.",
+    "Бот әдістеме мен дидактиканы сатады: чекті салыстырып, төлемнен кейін файлды жібереді, Robokassa не Prodamus-пен өзі, түнде де. {days} күн тегін.",
   "niche.materials.h1": "Оқу материалдарын сатып, файлдарды өзі жіберетін бот",
   "niche.materials.lead":
     "Педагогтер мен ата-аналар бот каталогынан материал таңдап, төлейді. Бот чекті салыстырады, сіз «Ақша түсті» батырмасын басасыз, файл бірден кетеді. Robokassa немесе Prodamus келісімшартымен төлемді касса растайды, түнде де ештеңе басудың қажеті жоқ.",
@@ -680,6 +734,15 @@ const kk: Dict = {
   "niche.materials.a2": "Бот чекті оқып, соманы, алушыны және күнді салыстырады",
   "niche.materials.a3":
     "Сіз «Ақша түсті» батырмасын басасыз, файл бірден кетеді, ал кассамен сізсіз де",
+  "niche.materials.faq1.q": "Төлемнен кейін сатып алушы не алады?",
+  "niche.materials.faq1.a":
+    "Файл тікелей ботқа келеді: тауарға жүктеген PDF, архив немесе басқа формат. Оны тапсырыстан қайта жүктеуге болады.",
+  "niche.materials.faq2.q": "Бір материалды орыс және қазақ тілінде сатуға бола ма?",
+  "niche.materials.faq2.a":
+    "Иә. Тауардың әр тілге бөлек файлы болуы мүмкін, сатып алушы төлемге дейін керегін таңдайды.",
+  "niche.materials.faq3.q": "Әр төлемді растау керек пе?",
+  "niche.materials.faq3.a":
+    "Kaspi-ге аударғанда бот чекті салыстырады, ал түскен ақшаны сіз бір батырмамен растайсыз. Robokassa немесе Prodamus-пен төлемді касса растайды, файл сізсіз кетеді.",
   "niche.courses.link": "Онлайн-курстарға",
   "niche.courses.title": "Telegram-бот арқылы онлайн-курстар сату — FrogFlow",
   "niche.courses.description":
@@ -704,11 +767,18 @@ const kk: Dict = {
   "niche.courses.a1": "Курсқа кіру төлемнен кейін бірден келеді",
   "niche.courses.a2": "Сабақтар сізсіз кесте бойынша ашылады",
   "niche.courses.a3": "Бот оқушыға жаңа сабақ туралы өзі еске салады",
+  "niche.courses.faq1.q": "Оқушы курсқа қашан қол жеткізеді?",
+  "niche.courses.faq1.a":
+    "Төлем расталған соң бот бірден сабақтар мен материалдары бар курс бетінің сілтемесін жібереді.",
+  "niche.courses.faq2.q": "Сабақтарды бірден емес ашуға бола ма?",
+  "niche.courses.faq2.a":
+    "Иә. Барлық сабақты бірден немесе белгіленген күн сайын біреуден ашуды таңдайсыз. Есеп тапсырыс күнінен емес, оқу басталғаннан жүреді.",
+  "niche.courses.faq3.q": "Оқушы жаңа сабақ туралы қалай біледі?",
+  "niche.courses.faq3.a": "Сабақ ашылғанда бот оқушыға Telegram-да оның сілтемесін жазады.",
   "niche.instagram.link": "Instagram Direct үшін",
-  "niche.instagram.title":
-    "Instagram Direct-те пікірлерге автожауап, Kaspi арқылы төлем — FrogFlow",
+  "niche.instagram.title": "Instagram пікірлеріне Direct-те автожауап — FrogFlow",
   "niche.instagram.description":
-    "Адам пост немесе рилс астына пікір жазады, ал бот оған бірден Direct-ке жауап береді: материал, сілтеме немесе «Сатып алу» батырмасы. Kaspi-ге аударым, бот чекті тексереді. {days} күн тегін.",
+    "Пост не рилс астындағы пікірге бот бірден Direct-ке жазады: материал, сілтеме не «Сатып алу». Kaspi-ге аударым, бот чекті тексереді. {days} күн тегін.",
   "niche.instagram.h1": "Пост астындағы пікір, және сатып алушы Direct-те «Сатып алу» батырмасымен",
   "niche.instagram.lead":
     "Бот сіздің ережеңіз бойынша әр пікірге Direct-те жауап береді, Kaspi деректемелерін жібереді және чекті қабылдайды. Сіз «Ақша түсті» батырмасын басасыз, қалғанын бот жасайды.",
@@ -730,11 +800,19 @@ const kk: Dict = {
   "niche.instagram.a1": "Бот әр пікірге Direct-те бірден жауап береді",
   "niche.instagram.a2": "«Сатып алу» батырмасы, Kaspi деректемелері және чек хат алмасуда",
   "niche.instagram.a3": "Instagram-дағы барлық тапсырыс бір тізімде",
+  "niche.instagram.faq1.q": "Бот қандай пікірлерге жауап береді?",
+  "niche.instagram.faq1.a":
+    "Сіздің ережеңізге сәйкес келетіндерге: «+», кодтық сөз немесе таңдалған пост не рилс астындағы кез келген пікір.",
+  "niche.instagram.faq2.q": "Адамға Direct-ке не келеді?",
+  "niche.instagram.faq2.a":
+    "Сіз белгілеген хабар: материал, сілтеме немесе «Сатып алу» батырмасы. Батырма бойынша бот тапсырыс жасап, Kaspi деректемелерін жібереді.",
+  "niche.instagram.faq3.q": "Хабардың жеткенін қалай білуге болады?",
+  "niche.instagram.faq3.a":
+    "Әр ереженің есептегіші мен тарихы бар: кім пікір жазды, хабар Direct-ке кетті ме, кетпесе неліктен.",
   "niche.kaspi.link": "Kaspi арқылы төлем үшін",
-  "niche.kaspi.title":
-    "Instagram мен Telegram-да Kaspi төлемін қабылдау: бот чекті тексереді — FrogFlow",
+  "niche.kaspi.title": "Instagram мен Telegram-да Kaspi төлемі, чекті бот тексереді",
   "niche.kaspi.description":
-    "Бот сатып алушыға Kaspi деректемелерін береді, аударым чегін қабылдайды және соманы, алушыны, күнді тексереді. Сіз түскен ақшаны бір батырмамен растайсыз, тауар бірден кетеді. {days} күн тегін.",
+    "Бот Kaspi деректемелерін береді, чекті қабылдап, соманы, алушыны, күнді тексереді. Сіз бір батырмамен растайсыз, тауар бірден кетеді. {days} күн тегін.",
   "niche.kaspi.h1": "Kaspi-ге аударымдарды қабылдаңыз, әр чекті көзбен тексермеңіз",
   "niche.kaspi.lead":
     "Сатып алушы сіздің Kaspi-ге аударып, чекті хат алмасуға жібереді. Бот оны тапсырыспен салыстырады, сіз «Ақша түсті» батырмасын басасыз, сатып алушы тауарды алады.",
@@ -756,6 +834,15 @@ const kk: Dict = {
   "niche.kaspi.a1": "Бот деректемелер мен соманы өзі жібереді",
   "niche.kaspi.a2": "Бот чекті тапсырыспен салыстырып, қайталанғанын өткізбейді",
   "niche.kaspi.a3": "Әр тапсырыстың төлем күтіп тұрғаны не төленгені көрінеді",
+  "niche.kaspi.faq1.q": "Бот чектен нақты нені тексереді?",
+  "niche.kaspi.faq1.a":
+    "Соманы, алушыны, күнді және түбіртек нөмірін. Бірдеңе тапсырыспен сәйкес келмесе, оны растауға дейін тапсырыстан көресіз.",
+  "niche.kaspi.faq2.q": "Ақшаның түскенін кім шешеді?",
+  "niche.kaspi.faq2.a":
+    "Сіз. Бот тапсырысты дайындап, чекті салыстырады, ал Kaspi-ге түскен ақшаны сіз бір батырмамен растайсыз, содан кейін тауар сатып алушыға кетеді.",
+  "niche.kaspi.faq3.q": "Сатып алушы деректемелерді қайдан алады?",
+  "niche.kaspi.faq3.a":
+    "Kaspi нөмірін немесе QR-ды бот тапсырыс сомасымен бірге жібереді, әрқайсысына қолмен жазудың қажеті жоқ.",
   "niche.builder.link": "Кез келген іске өз ботыңыз",
   "niche.builder.title": "Бағдарламашысыз Telegram-бот конструкторы — FrogFlow",
   "niche.builder.description":
@@ -821,7 +908,7 @@ const kk: Dict = {
 };
 
 const en: Dict = {
-  "meta.title": "Sales bot for Instagram, Telegram and WhatsApp with Kaspi payments — FrogFlow",
+  "meta.title": "Sales bot for Instagram, Telegram and WhatsApp — FrogFlow",
   "meta.description":
     "The bot takes orders, checks receipts and delivers, and you confirm payment with one button. Launch in an evening, no developer needed. {days} days free.",
   "nav.how": "How it works",
@@ -1061,10 +1148,19 @@ const en: Dict = {
   "niche.cakes.a2":
     "Deposit and balance are calculated automatically, each delivery zone has its price",
   "niche.cakes.a3": "The bot reminds you and the customer a day ahead",
+  "niche.cakes.faq1.q": "Can I take a deposit and the rest on pickup?",
+  "niche.cakes.faq1.a":
+    "Yes. You set the deposit, the bot works out the deposit and the balance and shows both payments in the order.",
+  "niche.cakes.faq2.q": "How does the bot know when a cake can be ready?",
+  "niche.cakes.faq2.a":
+    "A made-to-order cake has a lead time: the bot offers dates no earlier than that and skips your days off.",
+  "niche.cakes.faq3.q": "How much is delivery?",
+  "niche.cakes.faq3.a":
+    "You set delivery zones and a price for each. The buyer picks a zone or pickup, and the order total updates at once.",
   "niche.materials.link": "For learning materials",
   "niche.materials.title": "A Telegram bot for selling learning materials and PDFs — FrogFlow",
   "niche.materials.description":
-    "The bot sells guides, workbooks and teaching materials: it sends your details, checks the receipt and delivers the file once you confirm payment, or on its own with Robokassa or Prodamus, even at night. Materials in Russian and Kazakh. {days} days free.",
+    "The bot sells guides and teaching materials: checks the receipt and sends the file, with Robokassa or Prodamus on its own, even at night. {days} days free.",
   "niche.materials.h1": "A bot that sells learning materials and sends the files itself",
   "niche.materials.lead":
     "Teachers and parents pick a material in the bot's catalogue and pay. The bot checks the receipt, you press “Money received”, and the file goes out at once. With a Robokassa or Prodamus contract the provider confirms payment, so there is nothing to press, even at night.",
@@ -1087,6 +1183,15 @@ const en: Dict = {
   "niche.materials.a2": "The bot reads the receipt and checks the amount, recipient and date",
   "niche.materials.a3":
     "You press “Money received” and the file goes out at once, or without you if you use a payment provider",
+  "niche.materials.faq1.q": "What does the buyer get after paying?",
+  "niche.materials.faq1.a":
+    "The file arrives right in the bot: a PDF, an archive or whatever format you uploaded for the product. It can be downloaded again from the order.",
+  "niche.materials.faq2.q": "Can I sell one material in Russian and Kazakh?",
+  "niche.materials.faq2.a":
+    "Yes. A product can have a separate file for each language, and the buyer picks one before paying.",
+  "niche.materials.faq3.q": "Do I have to confirm every payment?",
+  "niche.materials.faq3.a":
+    "For a Kaspi transfer the bot checks the receipt and you confirm the money with one button. With Robokassa or Prodamus the payment is confirmed by the checkout and the file goes out without you.",
   "niche.courses.link": "For online courses",
   "niche.courses.title": "Sell online courses with a Telegram bot — FrogFlow",
   "niche.courses.description":
@@ -1111,10 +1216,19 @@ const en: Dict = {
   "niche.courses.a1": "Course access arrives right after payment",
   "niche.courses.a2": "Lessons open on schedule without you",
   "niche.courses.a3": "The bot reminds the student about each new lesson",
+  "niche.courses.faq1.q": "When does a student get access?",
+  "niche.courses.faq1.a":
+    "As soon as payment is confirmed, the bot sends a link to the course page with lessons and materials.",
+  "niche.courses.faq2.q": "Can lessons open gradually?",
+  "niche.courses.faq2.a":
+    "Yes. Open all lessons at once or one every few days. The count starts when the student begins, not on the order date.",
+  "niche.courses.faq3.q": "How does a student learn about a new lesson?",
+  "niche.courses.faq3.a":
+    "When a lesson opens, the bot messages the student in Telegram with a link to it.",
   "niche.instagram.link": "For Instagram Direct",
-  "niche.instagram.title": "Instagram Direct auto-reply to comments with Kaspi payments — FrogFlow",
+  "niche.instagram.title": "Instagram Direct auto-reply to comments — FrogFlow",
   "niche.instagram.description":
-    "Someone comments under a post or reel, and the bot replies in Direct right away: a material, a link or a “Buy” button. Payment by Kaspi transfer, the bot checks the receipt. {days} days free.",
+    "A comment under a post or reel, and the bot replies in Direct at once: a material, a link or a “Buy” button. Kaspi transfer, receipt checked. {days} days free.",
   "niche.instagram.h1":
     "A comment under your post, and the buyer is already in Direct with a “Buy” button",
   "niche.instagram.lead":
@@ -1137,11 +1251,19 @@ const en: Dict = {
   "niche.instagram.a1": "The bot replies in Direct to every comment at once",
   "niche.instagram.a2": "“Buy” button, Kaspi details and receipts in the chat",
   "niche.instagram.a3": "All Instagram orders in one list",
+  "niche.instagram.faq1.q": "Which comments does the bot reply to?",
+  "niche.instagram.faq1.a":
+    "Those that match your rule: “+”, a code word, or any comment under a chosen post or reel.",
+  "niche.instagram.faq2.q": "What does the person get in Direct?",
+  "niche.instagram.faq2.a":
+    "The message you set: a material, a link or a “Buy” button. On “Buy” the bot creates an order and sends your Kaspi details.",
+  "niche.instagram.faq3.q": "How do I know the message got through?",
+  "niche.instagram.faq3.a":
+    "Each rule has a counter and a history: who commented, whether the Direct message went out, and if not, why.",
   "niche.kaspi.link": "For Kaspi payments",
-  "niche.kaspi.title":
-    "Accept Kaspi payments in Instagram and Telegram: the bot checks receipts — FrogFlow",
+  "niche.kaspi.title": "Kaspi payments in Instagram and Telegram — FrogFlow",
   "niche.kaspi.description":
-    "The bot gives the buyer your Kaspi details, takes the transfer receipt and checks the amount, recipient and date. You confirm with one button and the product goes out at once. {days} days free.",
+    "The bot sends your Kaspi details and checks the receipt: amount, recipient, date. You confirm with one button, the product goes out. {days} days free.",
   "niche.kaspi.h1": "Accept Kaspi transfers without checking every receipt by eye",
   "niche.kaspi.lead":
     "The buyer transfers to your Kaspi and sends the receipt in the chat. The bot matches it to the order, you press “Money received”, and the buyer gets the product.",
@@ -1163,6 +1285,15 @@ const en: Dict = {
   "niche.kaspi.a1": "The bot sends payment details and the total itself",
   "niche.kaspi.a2": "The bot matches the receipt to the order and rejects a reused one",
   "niche.kaspi.a3": "Every order shows whether it awaits payment or is paid",
+  "niche.kaspi.faq1.q": "What exactly does the bot check on a receipt?",
+  "niche.kaspi.faq1.a":
+    "Amount, recipient, date and receipt number. If something does not match the order, you see it in the order before confirming.",
+  "niche.kaspi.faq2.q": "Who decides the money has arrived?",
+  "niche.kaspi.faq2.a":
+    "You do. The bot prepares the order and checks the receipt; you confirm the Kaspi payment with one button and the product goes to the buyer.",
+  "niche.kaspi.faq3.q": "Where does the buyer get the payment details?",
+  "niche.kaspi.faq3.a":
+    "The bot sends your Kaspi number or QR together with the order total, so you do not type them for everyone.",
   "niche.builder.link": "Your own bot for any business",
   "niche.builder.title": "Telegram bot builder, no developer needed — FrogFlow",
   "niche.builder.description":
@@ -1230,7 +1361,7 @@ const en: Dict = {
 const uz: Dict = {
   "meta.title": "Instagram, Telegram va WhatsApp uchun savdo boti — FrogFlow",
   "meta.description":
-    "Bot buyurtmalarni qabul qiladi, cheklarni solishtiradi va mahsulotni beradi, siz esa to‘lovni bitta tugma bilan tasdiqlaysiz. Bir kechada ishga tushirish, dasturchisiz. {days} kun bepul.",
+    "Bot buyurtma qabul qiladi, chekni solishtiradi va mahsulotni beradi, siz to‘lovni bitta tugma bilan tasdiqlaysiz. Dasturchisiz. {days} kun bepul.",
   "nav.how": "Qanday ishlaydi",
   "nav.pricing": "Narxlar",
   "nav.faq": "Savollar",
@@ -1442,9 +1573,9 @@ const uz: Dict = {
   "niche.allPlatform": "FrogFlow’ning barcha imkoniyatlari →",
   "niche.courses.fromTier": "Kurslar {tier} tarifidan boshlab qo‘shimcha to‘lovsiz kiradi",
   "niche.cakes.link": "Qandolatchilar uchun",
-  "niche.cakes.title": "Qandolatchilik uchun bot: Telegram’da tort buyurtmalari — FrogFlow",
+  "niche.cakes.title": "Qandolatchilik boti: Telegram’da tort buyurtmalari — FrogFlow",
   "niche.cakes.description":
-    "Bot tort va desert buyurtmalarini qabul qiladi: olish sanasi, hududlar bo‘yicha yetkazish yoki olib ketish, chek bo‘yicha oldindan to‘lov, bir kun oldin eslatma. {days} kun bepul.",
+    "Bot tort buyurtmasini qabul qiladi: olish sanasi, yetkazish yoki olib ketish, chek bo‘yicha oldindan to‘lov, bir kun oldin eslatma. {days} kun bepul.",
   "niche.cakes.h1": "Tort buyurtmalarini o‘zi qabul qiladigan qandolatchilik boti",
   "niche.cakes.lead":
     "Xaridor tort, sana va olish usulini tanlab, oldindan to‘lov qiladi. Siz tayyor buyurtmani ko‘rasiz, u yozishmalarda yo‘qolmaydi.",
@@ -1467,10 +1598,19 @@ const uz: Dict = {
   "niche.cakes.a2":
     "Oldindan to‘lov va qoldiq o‘zi hisoblanadi, yetkazish hududining o‘z narxi bor",
   "niche.cakes.a3": "Bot sizga va xaridorga bir kun oldin eslatadi",
+  "niche.cakes.faq1.q": "Oldindan to‘lov olib, qolganini olishda olsa bo‘ladimi?",
+  "niche.cakes.faq1.a":
+    "Ha. Siz oldindan to‘lovni belgilaysiz, bot oldindan to‘lov va qoldiqni o‘zi hisoblaydi va ikkalasini buyurtmada ko‘rsatadi.",
+  "niche.cakes.faq2.q": "Bot tortni qaysi kunga tayyorlash kerakligini qanday biladi?",
+  "niche.cakes.faq2.a":
+    "Buyurtma tortida tayyorlash muddati ko‘rsatiladi: bot undan oldingi sanalarni taklif qilmaydi va dam olish kunlaringizni o‘tkazib yuboradi.",
+  "niche.cakes.faq3.q": "Yetkazish qancha turadi?",
+  "niche.cakes.faq3.a":
+    "Siz yetkazish hududlari va har birining narxini belgilaysiz. Xaridor hududni yoki olib ketishni tanlaydi, buyurtma summasi darhol hisoblanadi.",
   "niche.materials.link": "O‘quv materiallari uchun",
   "niche.materials.title": "Telegram’da o‘quv materiallari va PDF sotadigan bot — FrogFlow",
   "niche.materials.description":
-    "Bot metodik qo‘llanmalar, yozuv daftarlari va didaktikani sotadi: rekvizitlarni beradi, chekni solishtiradi va siz to‘lovni tasdiqlaganingizda faylni yuboradi, Robokassa yoki Prodamus bilan esa o‘zi, hatto tunda ham. Materiallar rus va qozoq tillarida. {days} kun bepul.",
+    "Bot qo‘llanma va didaktikani sotadi: chekni solishtiradi va to‘lovdan keyin faylni yuboradi, Robokassa yoki Prodamus bilan o‘zi, tunda ham. {days} kun bepul.",
   "niche.materials.h1": "O‘quv materiallarini sotib, fayllarni o‘zi yuboradigan bot",
   "niche.materials.lead":
     "O‘qituvchilar va ota-onalar bot katalogidan material tanlab, to‘laydi. Bot chekni solishtiradi, siz «Pul tushdi»ni bosasiz va fayl darhol ketadi. Robokassa yoki Prodamus shartnomasi bilan to‘lovni kassa tasdiqlaydi, tunda ham hech narsa bosish shart emas.",
@@ -1494,6 +1634,15 @@ const uz: Dict = {
   "niche.materials.a2": "Bot chekni o‘qiydi va summa, oluvchi hamda sanani solishtiradi",
   "niche.materials.a3":
     "Siz «Pul tushdi»ni bosasiz va fayl darhol ketadi, kassa bilan esa sizsiz ham",
+  "niche.materials.faq1.q": "To‘lovdan keyin xaridor nima oladi?",
+  "niche.materials.faq1.a":
+    "Fayl to‘g‘ridan-to‘g‘ri botga keladi: tovarga yuklagan PDF, arxiv yoki boshqa format. Uni buyurtmadan qayta yuklab olish mumkin.",
+  "niche.materials.faq2.q": "Bitta materialni rus va qozoq tilida sotsa bo‘ladimi?",
+  "niche.materials.faq2.a":
+    "Ha. Tovarning har bir til uchun alohida fayli bo‘lishi mumkin, xaridor to‘lovdan oldin keraklisini tanlaydi.",
+  "niche.materials.faq3.q": "Har bir to‘lovni tasdiqlash kerakmi?",
+  "niche.materials.faq3.a":
+    "Kaspi’ga o‘tkazmada bot chekni solishtiradi, tushumni esa siz bitta tugma bilan tasdiqlaysiz. Robokassa yoki Prodamus bilan to‘lovni kassa tasdiqlaydi va fayl sizsiz ketadi.",
   "niche.courses.link": "Onlayn kurslar uchun",
   "niche.courses.title": "Telegram-bot orqali onlayn kurslar sotish — FrogFlow",
   "niche.courses.description":
@@ -1518,11 +1667,18 @@ const uz: Dict = {
   "niche.courses.a1": "Kursga kirish to‘lovdan keyin darhol keladi",
   "niche.courses.a2": "Darslar sizsiz jadval bo‘yicha ochiladi",
   "niche.courses.a3": "Bot o‘quvchiga yangi dars haqida o‘zi eslatadi",
+  "niche.courses.faq1.q": "O‘quvchi kursga qachon kiradi?",
+  "niche.courses.faq1.a":
+    "To‘lov tasdiqlangach, bot darhol darslar va materiallar bilan kurs sahifasi havolasini yuboradi.",
+  "niche.courses.faq2.q": "Darslarni birdaniga emas ochsa bo‘ladimi?",
+  "niche.courses.faq2.a":
+    "Ha. Barcha darslarni birdaniga yoki belgilangan kunda bittadan ochishni tanlaysiz. Hisob buyurtma sanasidan emas, o‘qish boshlanganidan boshlanadi.",
+  "niche.courses.faq3.q": "O‘quvchi yangi dars haqida qanday biladi?",
+  "niche.courses.faq3.a": "Dars ochilganda bot o‘quvchiga Telegram’da uning havolasini yozadi.",
   "niche.instagram.link": "Instagram Direct uchun",
-  "niche.instagram.title":
-    "Instagram Direct’da izohlarga avtojavob va Kaspi orqali to‘lov — FrogFlow",
+  "niche.instagram.title": "Instagram izohlariga Direct’da avtojavob — FrogFlow",
   "niche.instagram.description":
-    "Odam post yoki rils ostiga izoh yozadi, bot esa unga darhol Direct’da javob beradi: material, havola yoki «Sotib olish» tugmasi. Kaspi’ga o‘tkazma, bot chekni tekshiradi. {days} kun bepul.",
+    "Post yoki rils ostidagi izohga bot darhol Direct’da javob beradi: material, havola yoki «Sotib olish». Kaspi’ga o‘tkazma, chek tekshiriladi. {days} kun bepul.",
   "niche.instagram.h1":
     "Post ostidagi izoh, va xaridor allaqachon Direct’da «Sotib olish» tugmasi bilan",
   "niche.instagram.lead":
@@ -1545,11 +1701,19 @@ const uz: Dict = {
   "niche.instagram.a1": "Bot har bir izohga Direct’da darhol javob beradi",
   "niche.instagram.a2": "«Sotib olish» tugmasi, Kaspi rekvizitlari va chek yozishmada",
   "niche.instagram.a3": "Instagram’dagi barcha buyurtmalar bitta ro‘yxatda",
+  "niche.instagram.faq1.q": "Bot qaysi izohlarga javob beradi?",
+  "niche.instagram.faq1.a":
+    "Qoidangizga mos kelganlariga: «+», kod so‘z yoki tanlangan post yoki rils ostidagi istalgan izoh.",
+  "niche.instagram.faq2.q": "Odamga Direct’da nima keladi?",
+  "niche.instagram.faq2.a":
+    "Siz belgilagan xabar: material, havola yoki «Sotib olish» tugmasi. Tugma bosilganda bot buyurtma yaratadi va Kaspi rekvizitlarini yuboradi.",
+  "niche.instagram.faq3.q": "Xabar yetib borganini qanday bilsa bo‘ladi?",
+  "niche.instagram.faq3.a":
+    "Har bir qoidaning hisoblagichi va tarixi bor: kim izoh yozdi, xabar Direct’ga ketdimi, ketmagan bo‘lsa nima uchun.",
   "niche.kaspi.link": "Kaspi orqali to‘lov uchun",
-  "niche.kaspi.title":
-    "Instagram va Telegram’da Kaspi to‘lovini qabul qilish: bot chekni tekshiradi — FrogFlow",
+  "niche.kaspi.title": "Instagram va Telegram’da Kaspi to‘lovi, chekni bot tekshiradi",
   "niche.kaspi.description":
-    "Bot xaridorga Kaspi rekvizitlarini beradi, o‘tkazma chekini qabul qiladi va summa, oluvchi va sanani tekshiradi. Siz tushumni bitta tugma bilan tasdiqlaysiz, mahsulot darhol ketadi. {days} kun bepul.",
+    "Bot Kaspi rekvizitlarini beradi va chekda summa, oluvchi, sanani tekshiradi. Siz bitta tugma bilan tasdiqlaysiz, mahsulot darhol ketadi. {days} kun bepul.",
   "niche.kaspi.h1": "Kaspi’ga o‘tkazmalarni qabul qiling va har bir chekni ko‘z bilan tekshirmang",
   "niche.kaspi.lead":
     "Xaridor sizning Kaspi’ga o‘tkazadi va chekni yozishmaga yuboradi. Bot uni buyurtma bilan solishtiradi, siz «Pul tushdi» tugmasini bosasiz, xaridor mahsulotni oladi.",
@@ -1571,6 +1735,15 @@ const uz: Dict = {
   "niche.kaspi.a1": "Bot rekvizitlar va summani o‘zi yuboradi",
   "niche.kaspi.a2": "Bot chekni buyurtma bilan solishtiradi va takrorlanganini o‘tkazmaydi",
   "niche.kaspi.a3": "Har bir buyurtmada to‘lov kutilyaptimi yoki to‘langanmi, ko‘rinadi",
+  "niche.kaspi.faq1.q": "Bot chekda aynan nimani tekshiradi?",
+  "niche.kaspi.faq1.a":
+    "Summa, oluvchi, sana va kvitansiya raqamini. Biror narsa buyurtmaga mos kelmasa, buni tasdiqlashdan oldin buyurtmada ko‘rasiz.",
+  "niche.kaspi.faq2.q": "Pul tushganini kim hal qiladi?",
+  "niche.kaspi.faq2.a":
+    "Siz. Bot buyurtmani tayyorlaydi va chekni solishtiradi, Kaspi’ga tushumni esa siz bitta tugma bilan tasdiqlaysiz, so‘ng tovar xaridorga ketadi.",
+  "niche.kaspi.faq3.q": "Xaridor rekvizitlarni qayerdan oladi?",
+  "niche.kaspi.faq3.a":
+    "Kaspi raqami yoki QR’ni bot buyurtma summasi bilan birga yuboradi, har biriga qo‘lda yozish shart emas.",
   "niche.builder.link": "Har qanday ish uchun o‘z botingiz",
   "niche.builder.title": "Dasturchisiz Telegram bot konstruktori — FrogFlow",
   "niche.builder.description":

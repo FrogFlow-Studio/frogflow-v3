@@ -18,7 +18,9 @@ const Route = getRouteApi("/admin/_authed/consultant");
 /** Настройки рабочего места консультанта. */
 
 /** Разделы страницы; открытый — в адресе (`?tab=`), чтобы на него можно было сослаться. */
-export const SETTINGS_TABS = ["work", "shop", "voice", "instagram"] as const;
+import { SETTINGS_TABS } from "./settings-tabs";
+
+export { SETTINGS_TABS };
 
 /**
  * «Настройки бота» рабочего места консультанта без продаж (BOVI): работа

@@ -30,8 +30,9 @@ import type { BuilderView, DraftView, Screen } from "./shared";
 import { AiLocked, OutcomeNote } from "./start";
 import { useDraft } from "./use-draft";
 
-export const TABS = ["scheme", "data", "clients", "mail", "report", "launch"] as const;
-export type Tab = (typeof TABS)[number];
+import { TABS, type Tab } from "./tabs";
+
+export { TABS, type Tab };
 /** Вкладки, на которых правят самого бота: над ними стоит полоса сохранения. */
 const EDITS: readonly Tab[] = ["scheme", "data"];
 const PEOPLE: readonly Tab[] = ["clients", "mail", "report"];

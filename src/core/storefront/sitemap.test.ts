@@ -104,6 +104,12 @@ describe("карта сайта витрины", () => {
       expect(txt).toContain(line);
     expect(txt).toContain("Sitemap: https://www.frogflow.tech/sitemap.xml");
   });
+
+  it("фото товаров (/api/img/) открыты для поиска, остальной /api/ закрыт", () => {
+    const lines = robotsTxt("https://www.frogflow.tech/sitemap.xml").split("\n");
+    expect(lines).toContain("Allow: /api/img/");
+    expect(lines).toContain("Disallow: /api/");
+  });
 });
 
 describe("индекс карт на общем адресе", () => {

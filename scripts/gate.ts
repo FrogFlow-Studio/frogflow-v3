@@ -62,6 +62,13 @@ async function main(): Promise<number> {
       "build",
     ]));
   if (!okBuild) failed.push("сборка");
+  // Вес общего файла страниц: утечка тяжёлого модуля в него бьёт по скорости всех страниц.
+  if (
+    okBuild &&
+    sel.mode !== "none" &&
+    !(await run("вес общего файла", ["node", "scripts/check-entry-size.mjs"]))
+  )
+    failed.push("вес общего файла");
   if (okChecks && okBuild && sel.mode !== "none") {
     const specs = sel.mode === "some" ? sel.specs : [];
     const ok = await run("e2e", [

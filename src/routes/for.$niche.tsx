@@ -1,4 +1,4 @@
-import { publicHeaders } from "@/app/cache-policy";
+import { landingHeaders } from "@/app/landing/page-headers";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { rememberWebSource } from "@/app/storefront/source";
@@ -39,7 +39,7 @@ import { TIER_TITLES } from "@/core/plans/registry";
  * описание для поиска и рекламы, тарифы ниши из реестра планов.
  */
 export const Route = createFileRoute("/for/$niche")({
-  headers: publicHeaders,
+  headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
   loaderDeps: ({ search }) => ({ lang: search.lang }),
   loader: async ({ params, deps }) => {
@@ -244,7 +244,19 @@ function NichePageView() {
         )}
         <Faq
           t={t}
-          {...(own && { own: [1, 2, 3, 4].map((n) => ({ q: k(`q${n}.q`), a: k(`q${n}.a`) })) })}
+          own={
+            own
+              ? [1, 2, 3, 4].map((n) => ({ q: k(`q${n}.q`), a: k(`q${n}.a`) }))
+              : // Свои вопросы ниши первыми, из общих — только про программиста и пробный период:
+                // так страница ниши не повторяет главную (аудит 28.12, совпадение 48–60 %).
+                [
+                  ...[1, 2, 3].map((n) => ({ q: k(`faq${n}.q`), a: k(`faq${n}.a`) })),
+                  ...([1, 5] as const).map((n) => ({
+                    q: t(`faq.${n}.q` as LandingKey),
+                    a: t(`faq.${n}.a` as LandingKey),
+                  })),
+                ]
+          }
         />
 
         <section className="mx-auto w-full max-w-[1440px] px-4 xl:px-8 pb-16">

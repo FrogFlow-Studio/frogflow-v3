@@ -3,7 +3,8 @@ import { z } from "zod";
 import { consultantFn } from "@/app/admin/consultant-settings.functions";
 import { consultantWorkspace } from "@/app/admin/nav-model";
 import { pricelistFn } from "@/app/admin/pricelist.functions";
-import { SETTINGS_TABS, WorkspaceSettings } from "@/app/admin/consultant/workspace-settings";
+import { SETTINGS_TABS } from "@/app/admin/consultant/settings-tabs";
+import { WorkspaceSettings } from "@/app/admin/consultant/workspace-settings";
 import { ConsultantClassic } from "@/app/admin/consultant/classic";
 
 export const Route = createFileRoute("/admin/_authed/consultant")({

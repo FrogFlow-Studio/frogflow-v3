@@ -139,13 +139,16 @@ export function sitemapIndexXml(locs: readonly string[]): string {
 
 /**
  * robots.txt: панели, API и корзина/заказы покупателя — не для поиска;
- * карта — индекс платформы или карта магазина на его домене.
+ * карта — индекс платформы или карта магазина на его домене. Фото товаров
+ * (/api/img/) открыты: без них товары не попадают в Google Картинки, а у
+ * разметки Product картинка «не сканируется» (аудит 28.12).
  */
 export function robotsTxt(sitemapUrl: string): string {
   return [
     "User-agent: *",
     "Disallow: /admin",
     "Disallow: /operator",
+    "Allow: /api/img/",
     "Disallow: /api/",
     "Disallow: /signup",
     "Disallow: /market/search",

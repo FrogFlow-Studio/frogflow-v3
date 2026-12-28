@@ -29,6 +29,9 @@ export type ArticleText = {
 /** Дата выхода статей (ISO) для разметки Article. */
 export const ARTICLES_PUBLISHED = "2026-10-03";
 
+/** Дата последней правки статей (ISO): dateModified в разметке Article. */
+export const ARTICLES_UPDATED = "2026-12-28";
+
 export function isArticleSlug(v: unknown): v is ArticleSlug {
   return typeof v === "string" && (ARTICLE_SLUGS as readonly string[]).includes(v);
 }
@@ -41,14 +44,17 @@ export function articleUrl(slug: ArticleSlug, locale: Locale): string {
 
 /** Статьи для карты сайта: каждая на всех языках. */
 export function articleSitemapLocs(): string[] {
-  return ARTICLE_SLUGS.flatMap((s) => SUPPORTED_LOCALES.map((l) => articleUrl(s, l)));
+  return [
+    ...SUPPORTED_LOCALES.map(blogIndexUrl),
+    ...ARTICLE_SLUGS.flatMap((s) => SUPPORTED_LOCALES.map((l) => articleUrl(s, l))),
+  ];
 }
 
 export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
   "telegram-sales-bot": {
     ru: {
       link: "Бот для продаж в Telegram",
-      title: "Бот для продаж в Telegram: как он работает и что даёт магазину — FrogFlow",
+      title: "Бот для продаж в Telegram: как работает — FrogFlow",
       description:
         "Как устроен бот для продаж в Telegram: каталог, корзина, оплата по реквизитам с проверкой чека, выдача файла после оплаты. Что настроить за вечер.",
       h1: "Бот для продаж в Telegram: как он работает и что даёт магазину",
@@ -81,12 +87,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Платформа бесплатно пробуется несколько дней: можно собрать магазин, оформить тестовый заказ и посмотреть, как всё выглядит глазами покупателя.",
           ],
         },
+        {
+          h: "Рассылки и повторные покупки",
+          p: [
+            "Бот помнит каждого, кто ему писал. О новинке, скидке или поступлении можно сообщить рассылкой всем покупателям или их части, а сообщения уходят от имени вашего бота.",
+            "Если покупатель положил товар в корзину и не оплатил, бот сам напомнит ему о заказе. Часть таких заказов возвращается без вашего участия.",
+          ],
+        },
+        {
+          h: "Если вы продаёте ещё и в Instagram",
+          p: [
+            "Тот же каталог работает в Instagram Direct и WhatsApp, а заказы из всех каналов попадают в один список. Не нужно вести товары и цены в нескольких местах.",
+            "Начать удобно с Telegram: он подключается за минуту по токену от @BotFather, а остальные каналы можно добавить позже.",
+          ],
+        },
       ],
       cta: "Попробовать бесплатно",
     },
     kk: {
       link: "Telegram-дағы сатылым боты",
-      title: "Telegram-дағы сатылым боты: қалай жұмыс істейді және дүкенге не береді — FrogFlow",
+      title: "Telegram-дағы сатылым боты қалай жұмыс істейді",
       description:
         "Telegram-дағы сатылым боты қалай жұмыс істейді: каталог, себет, реквизит бойынша төлем және чекті тексеру, төлемнен кейін файл беру. Бір кеште не баптауға болады.",
       h1: "Telegram-дағы сатылым боты: қалай жұмыс істейді және дүкенге не береді",
@@ -119,12 +139,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Платформаны бірнеше күн тегін байқап көруге болады: дүкен жасап, сынақ тапсырыс беріп, сатып алушының көзімен қалай көрінетінін қарай аласыз.",
           ],
         },
+        {
+          h: "Таратылымдар және қайта сатып алу",
+          p: [
+            "Бот өзіне жазған әр адамды есте сақтайды. Жаңа тауар, жеңілдік немесе түсім туралы барлық сатып алушыларға не олардың бір бөлігіне таратылыммен хабарлауға болады, хабарлар сіздің ботыңыздың атынан кетеді.",
+            "Сатып алушы тауарды себетке салып, төлемесе, бот оған тапсырысты өзі еске салады. Мұндай тапсырыстардың бір бөлігі сіздің қатысуыңызсыз қайтады.",
+          ],
+        },
+        {
+          h: "Егер Instagram-да да сатсаңыз",
+          p: [
+            "Сол каталог Instagram Direct пен WhatsApp-та жұмыс істейді, ал барлық арналардағы тапсырыстар бір тізімге түседі. Тауарлар мен бағаларды бірнеше жерде жүргізудің қажеті жоқ.",
+            "Telegram-нан бастаған ыңғайлы: ол @BotFather токені арқылы бір минутта қосылады, ал басқа арналарды кейін қосуға болады.",
+          ],
+        },
       ],
       cta: "Тегін байқап көру",
     },
     en: {
       link: "Telegram sales bot",
-      title: "Telegram sales bot: how it works and what it gives your shop — FrogFlow",
+      title: "Telegram sales bot: how it works — FrogFlow",
       description:
         "How a Telegram sales bot works: catalog, cart, payment by bank details with receipt checking, file delivery after payment. What you can set up in an evening.",
       h1: "Telegram sales bot: how it works and what it gives your shop",
@@ -157,12 +191,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "You can try the platform free for a few days: build a shop, place a test order and see how it looks to a buyer.",
           ],
         },
+        {
+          h: "Broadcasts and repeat purchases",
+          p: [
+            "The bot remembers everyone who has written to it. You can announce a new product, a discount or a restock to all customers or a segment, and messages go out from your bot.",
+            "If a buyer put something in the cart and did not pay, the bot reminds them about the order. Some of these orders come back without you doing anything.",
+          ],
+        },
+        {
+          h: "If you also sell in Instagram",
+          p: [
+            "The same catalog works in Instagram Direct and WhatsApp, and orders from every channel land in one list. You do not keep products and prices in several places.",
+            "Telegram is the easiest start: it connects in a minute with a token from @BotFather, and the other channels can be added later.",
+          ],
+        },
       ],
       cta: "Try it free",
     },
     uz: {
       link: "Telegram’dagi savdo boti",
-      title: "Telegram’dagi savdo boti: u qanday ishlaydi va do‘konga nima beradi — FrogFlow",
+      title: "Telegram savdo boti qanday ishlaydi — FrogFlow",
       description:
         "Telegram’dagi savdo boti qanday ishlaydi: katalog, savat, rekvizit bo‘yicha to‘lov va chekni tekshirish, to‘lovdan keyin fayl yuborish. Bir kechada nimalarni sozlash mumkin.",
       h1: "Telegram’dagi savdo boti: u qanday ishlaydi va do‘konga nima beradi",
@@ -195,6 +243,20 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Platformani bir necha kun bepul sinab ko‘rish mumkin: do‘kon yarating, sinov buyurtmasini bering va xaridor ko‘zi bilan qanday ko‘rinishini ko‘ring.",
           ],
         },
+        {
+          h: "Xabar tarqatish va qayta xaridlar",
+          p: [
+            "Bot o‘ziga yozgan har bir odamni eslab qoladi. Yangi tovar, chegirma yoki kelgan mahsulot haqida barcha xaridorlarga yoki ularning bir qismiga xabar tarqatish mumkin, xabarlar sizning botingiz nomidan ketadi.",
+            "Xaridor tovarni savatga solib, to‘lamasa, bot unga buyurtmani o‘zi eslatadi. Bunday buyurtmalarning bir qismi sizning ishtirokingizsiz qaytadi.",
+          ],
+        },
+        {
+          h: "Agar Instagram’da ham sotsangiz",
+          p: [
+            "Xuddi shu katalog Instagram Direct va WhatsApp’da ishlaydi, barcha kanallardagi buyurtmalar bitta ro‘yxatga tushadi. Tovar va narxlarni bir necha joyda yuritish shart emas.",
+            "Telegram’dan boshlash qulay: u @BotFather tokeni bilan bir daqiqada ulanadi, boshqa kanallarni keyinroq qo‘shish mumkin.",
+          ],
+        },
       ],
       cta: "Bepul sinab ko‘rish",
     },
@@ -202,7 +264,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
   "instagram-direct-sales": {
     ru: {
       link: "Продажи в Instagram Direct",
-      title: "Продажи в Instagram Direct: как не терять заказы в личных сообщениях — FrogFlow",
+      title: "Продажи в Instagram Direct без потерянных заказов",
       description:
         "Как продавать через Instagram Direct без хаоса: автоответ на комментарий с ключевым словом, каталог и оплата в переписке, один покупатель во всех каналах.",
       h1: "Продажи в Instagram Direct: как не терять заказы в личных сообщениях",
@@ -233,13 +295,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Если один человек пишет вам в Instagram, WhatsApp и Telegram, платформа видит в нём одного покупателя: история заказов, баллы и заметки не раздваиваются. Все каналы подключаются в одной панели, а магазин работает на одной базе товаров.",
           ],
         },
+        {
+          h: "Правило на комментарий",
+          p: [
+            "Вы выбираете пост или рилс и слово, на которое отвечает бот: «+», кодовое слово или любой комментарий. Под каждым правилом виден счётчик и история: кто написал, ушло ли сообщение в Direct, а если нет, то почему.",
+            "Так понятно, какой пост приводит покупателей, а какой только собирает лайки.",
+          ],
+        },
+        {
+          h: "Почему первое сообщение без кнопок",
+          p: [
+            "Первым написать человеку в Direct можно только одним сообщением — ответом на его комментарий. Поэтому бот сначала отправляет короткое сообщение без кнопок и просит ответить «+».",
+            "Когда покупатель ответил, переписка открыта: следующее сообщение приходит уже с карточкой товара, фото и кнопкой «Купить», и дальше заказ идёт как обычно.",
+          ],
+        },
       ],
       cta: "Подключить Instagram",
     },
     kk: {
       link: "Instagram Direct-тегі сатылым",
-      title:
-        "Instagram Direct-тегі сатылым: жеке хабарламалардағы тапсырыстарды жоғалтпау жолы — FrogFlow",
+      title: "Instagram Direct-те тапсырыс жоғалтпай сату",
       description:
         "Instagram Direct арқылы бей-берекетсіз сатудың жолы: кілт сөзі бар пікірге автожауап, жазбадағы каталог пен төлем, барлық арнада бір сатып алушы.",
       h1: "Instagram Direct-тегі сатылым: жеке хабарламалардағы тапсырыстарды жоғалтпау жолы",
@@ -270,12 +345,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Бір адам сізге Instagram, WhatsApp және Telegram-да жазса, платформа оны бір сатып алушы деп көреді: тапсырыс тарихы, баллдар мен жазбалар екіге бөлінбейді. Барлық арналар бір панельде қосылады, ал дүкен бір тауар базасымен жұмыс істейді.",
           ],
         },
+        {
+          h: "Пікірге арналған ереже",
+          p: [
+            "Сіз пост немесе рилс және бот жауап беретін сөзді таңдайсыз: «+», кодтық сөз немесе кез келген пікір. Әр ереженің есептегіші мен тарихы көрінеді: кім жазды, хабар Direct-ке кетті ме, кетпесе неліктен.",
+            "Осылайша қай пост сатып алушы әкелетіні, ал қайсысы тек лайк жинайтыны түсінікті болады.",
+          ],
+        },
+        {
+          h: "Неге бірінші хабар батырмасыз",
+          p: [
+            "Instagram адамға Direct-те бірінші болып тек бір хабармен жазуға рұқсат береді. Сондықтан бот алдымен батырмасыз қысқа хабар жіберіп, «+» деп жауап беруді сұрайды.",
+            "Сатып алушы жауап бергенде хат алмасу ашық: келесі хабар тауар карточкасымен, суретпен және «Сатып алу» батырмасымен келеді, одан әрі тапсырыс әдеттегідей жүреді.",
+          ],
+        },
       ],
       cta: "Instagram қосу",
     },
     en: {
       link: "Instagram Direct sales",
-      title: "Selling in Instagram Direct: how not to lose orders in private messages — FrogFlow",
+      title: "Selling in Instagram Direct without lost orders",
       description:
         "How to sell through Instagram Direct without chaos: auto-reply to a keyword comment, catalog and payment in the chat, one buyer across all channels.",
       h1: "Selling in Instagram Direct: how not to lose orders in private messages",
@@ -306,13 +395,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "If one person writes to you on Instagram, WhatsApp and Telegram, the platform sees a single buyer: order history, points and notes are not split. All channels connect in one panel and the shop runs on one product base.",
           ],
         },
+        {
+          h: "A rule per comment",
+          p: [
+            "You choose a post or reel and the word the bot reacts to: “+”, a code word or any comment. Each rule shows a counter and a history: who commented, whether the Direct message went out, and if not, why.",
+            "This shows which post brings buyers and which one only collects likes.",
+          ],
+        },
+        {
+          h: "Why the first message has no buttons",
+          p: [
+            "Instagram lets you write to a person in Direct first with a single message only. So the bot first sends a short message without buttons and asks them to reply “+”.",
+            "Once the buyer replies, the chat is open: the next message comes with a product card, photo and a “Buy” button, and the order goes on as usual.",
+          ],
+        },
       ],
       cta: "Connect Instagram",
     },
     uz: {
       link: "Instagram Direct’dagi savdo",
-      title:
-        "Instagram Direct’dagi savdo: shaxsiy xabarlarda buyurtmalarni yo‘qotmaslik yo‘li — FrogFlow",
+      title: "Instagram Direct’da buyurtmalarni yo‘qotmay sotish",
       description:
         "Instagram Direct orqali tartibsizliksiz sotish: kalit so‘zli izohga avtojavob, yozishmadagi katalog va to‘lov, barcha kanallarda bitta xaridor.",
       h1: "Instagram Direct’dagi savdo: shaxsiy xabarlarda buyurtmalarni yo‘qotmaslik yo‘li",
@@ -343,6 +445,20 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Bir odam sizga Instagram, WhatsApp va Telegram’da yozsa, platforma uni bitta xaridor deb ko‘radi: buyurtmalar tarixi, ballar va qaydlar ikkiga bo‘linmaydi. Barcha kanallar bitta panelda ulanadi, do‘kon esa yagona mahsulot bazasida ishlaydi.",
           ],
         },
+        {
+          h: "Izoh uchun qoida",
+          p: [
+            "Siz post yoki rilsni va bot javob beradigan so‘zni tanlaysiz: «+», kod so‘z yoki istalgan izoh. Har bir qoidaning hisoblagichi va tarixi ko‘rinadi: kim yozdi, xabar Direct’ga ketdimi, ketmagan bo‘lsa nima uchun.",
+            "Shunday qilib qaysi post xaridor olib kelishi, qaysi biri faqat layk yig‘ishi aniq bo‘ladi.",
+          ],
+        },
+        {
+          h: "Nima uchun birinchi xabar tugmasiz",
+          p: [
+            "Instagram odamga Direct’da birinchi bo‘lib faqat bitta xabar bilan yozishga ruxsat beradi. Shuning uchun bot avval tugmasiz qisqa xabar yuboradi va «+» deb javob berishni so‘raydi.",
+            "Xaridor javob berganda yozishma ochiq: keyingi xabar tovar kartochkasi, rasm va «Sotib olish» tugmasi bilan keladi, so‘ng buyurtma odatdagidek davom etadi.",
+          ],
+        },
       ],
       cta: "Instagram’ni ulash",
     },
@@ -350,7 +466,7 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
   "online-school-bot": {
     ru: {
       link: "Бот для онлайн-школы",
-      title: "Бот для онлайн-школы: продажа курсов, уроки и домашние задания в Telegram — FrogFlow",
+      title: "Бот для онлайн-школы в Telegram: курсы и уроки",
       description:
         "Как запустить онлайн-школу в Telegram: оплата курса, доступ в закрытый канал, уроки по расписанию, домашние задания и проверка. Что делает бот, а что остаётся вам.",
       h1: "Бот для онлайн-школы: продажа курсов, уроки и домашние задания в Telegram",
@@ -382,13 +498,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Создайте магазин с нишей «Онлайн-школа», добавьте курс с уроками и тарифами, подключите закрытый канал и способ оплаты. Платформа подсказывает шаги запуска на обзоре панели. Попробуйте на пробном периоде, пока первые ученики не пришли.",
           ],
         },
+        {
+          h: "Расписание уроков",
+          p: [
+            "Уроки можно открыть все сразу или по одному через заданное число дней. Отсчёт идёт от начала прохождения, а не от даты оплаты: ученик, купивший курс заранее, ничего не пропустит.",
+            "В уроке может быть текст, видео ссылкой или файлом и дополнительные материалы.",
+          ],
+        },
+        {
+          h: "Напоминания и прогресс",
+          p: [
+            "Когда открывается новый урок, бот пишет ученику в Telegram со ссылкой на него. Ученик отмечает пройденные уроки, и вы видите, кто где остановился.",
+            "Это помогает довести учеников до конца курса без ручных сообщений каждому.",
+          ],
+        },
       ],
       cta: "Открыть школу",
     },
     kk: {
       link: "Онлайн-мектепке арналған бот",
-      title:
-        "Онлайн-мектепке арналған бот: курс сату, сабақтар және Telegram-дағы үй тапсырмалары — FrogFlow",
+      title: "Telegram-дағы онлайн-мектеп боты: курстар мен сабақтар",
       description:
         "Telegram-да онлайн-мектепті қалай іске қосуға болады: курсқа төлем, жабық арнаға қолжетімділік, кесте бойынша сабақтар, үй тапсырмалары және тексеру. Бот не істейді, сізге не қалады.",
       h1: "Онлайн-мектепке арналған бот: курс сату, сабақтар және Telegram-дағы үй тапсырмалары",
@@ -420,12 +549,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "«Онлайн-мектеп» нишасымен дүкен жасаңыз, сабақтары мен тарифтері бар курсты қосыңыз, жабық арна мен төлем тәсілін қосыңыз. Платформа іске қосу қадамдарын панельдің шолу бетінде ұсынады. Алғашқы оқушылар келгенге дейін сынақ мерзімінде байқап көріңіз.",
           ],
         },
+        {
+          h: "Сабақ кестесі",
+          p: [
+            "Сабақтарды бірден барлығын немесе белгіленген күн сайын біреуден ашуға болады. Есеп төлем күнінен емес, оқу басталғаннан жүреді: курсты алдын ала сатып алған оқушы ештеңені өткізіп алмайды.",
+            "Сабақта мәтін, сілтеме не файл түріндегі бейне және қосымша материалдар болуы мүмкін.",
+          ],
+        },
+        {
+          h: "Еске салулар және үлгерім",
+          p: [
+            "Жаңа сабақ ашылғанда бот оқушыға Telegram-да оның сілтемесін жазады. Оқушы өткен сабақтарды белгілейді, ал сіз кімнің қай жерде тоқтағанын көресіз.",
+            "Бұл әрқайсысына қолмен хабар жазбай-ақ оқушыларды курстың соңына дейін жеткізуге көмектеседі.",
+          ],
+        },
       ],
       cta: "Мектеп ашу",
     },
     en: {
       link: "Online school bot",
-      title: "Online school bot: selling courses, lessons and homework in Telegram — FrogFlow",
+      title: "Online school bot in Telegram: courses and lessons",
       description:
         "How to run an online school in Telegram: course payment, access to a private channel, scheduled lessons, homework and review. What the bot does and what stays with you.",
       h1: "Online school bot: selling courses, lessons and homework in Telegram",
@@ -457,13 +600,26 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "Create a shop with the “Online school” niche, add a course with lessons and tiers, connect a private channel and a payment method. The platform suggests launch steps on the panel overview. Try it during the trial before your first students arrive.",
           ],
         },
+        {
+          h: "Lesson schedule",
+          p: [
+            "Lessons can open all at once or one every few days. The count starts when the student begins, not on the payment date, so someone who bought in advance misses nothing.",
+            "A lesson can hold text, a video as a link or a file, and extra materials.",
+          ],
+        },
+        {
+          h: "Reminders and progress",
+          p: [
+            "When a new lesson opens, the bot messages the student in Telegram with a link to it. Students mark lessons as done, and you see where each one stopped.",
+            "This helps students finish the course without you writing to each of them by hand.",
+          ],
+        },
       ],
       cta: "Open your school",
     },
     uz: {
       link: "Onlayn maktab uchun bot",
-      title:
-        "Onlayn maktab uchun bot: Telegram’da kurs sotish, darslar va uy vazifalari — FrogFlow",
+      title: "Telegram’da onlayn maktab boti: kurslar va darslar",
       description:
         "Telegram’da onlayn maktabni qanday ishga tushirish mumkin: kurs uchun to‘lov, yopiq kanalga kirish, jadval bo‘yicha darslar, uy vazifalari va tekshirish. Bot nima qiladi, sizga nima qoladi.",
       h1: "Onlayn maktab uchun bot: Telegram’da kurs sotish, darslar va uy vazifalari",
@@ -495,8 +651,56 @@ export const ARTICLES: Record<ArticleSlug, Record<Locale, ArticleText>> = {
             "«Onlayn maktab» nishasi bilan do‘kon yarating, darslar va tariflar bilan kurs qo‘shing, yopiq kanal va to‘lov usulini ulang. Platforma ishga tushirish qadamlarini panelning umumiy ko‘rinishida taklif qiladi. Birinchi o‘quvchilar kelguncha sinov muddatida sinab ko‘ring.",
           ],
         },
+        {
+          h: "Darslar jadvali",
+          p: [
+            "Darslarni birdaniga yoki belgilangan kunda bittadan ochish mumkin. Hisob to‘lov sanasidan emas, o‘qish boshlanganidan boshlanadi: kursni oldindan sotib olgan o‘quvchi hech narsani o‘tkazib yubormaydi.",
+            "Darsda matn, havola yoki fayl ko‘rinishidagi video va qo‘shimcha materiallar bo‘lishi mumkin.",
+          ],
+        },
+        {
+          h: "Eslatmalar va o‘zlashtirish",
+          p: [
+            "Yangi dars ochilganda bot o‘quvchiga Telegram’da uning havolasini yozadi. O‘quvchi o‘tilgan darslarni belgilaydi, siz esa kim qayerda to‘xtaganini ko‘rasiz.",
+            "Bu har biriga qo‘lda xabar yozmasdan o‘quvchilarni kurs oxirigacha yetkazishga yordam beradi.",
+          ],
+        },
       ],
       cta: "Maktab ochish",
     },
+  },
+};
+
+/** Адрес списка статей на языке. */
+export function blogIndexUrl(locale: Locale): string {
+  const base = `${SITE_URL}/blog`;
+  return locale === "ru" ? base : `${base}?lang=${locale}`;
+}
+
+/** Заголовок и описание списка статей /blog. */
+export const BLOG_INDEX: Record<Locale, { title: string; description: string; h1: string }> = {
+  ru: {
+    title: "Статьи о продажах в Telegram и Instagram — FrogFlow",
+    description:
+      "Как продавать через Telegram-бота, Instagram Direct и онлайн-школу: оплата, выдача товаров, уроки и рассылки.",
+    h1: "Статьи",
+  },
+  kk: {
+    title: "Telegram мен Instagram-дағы сату туралы мақалалар — FrogFlow",
+    description:
+      "Telegram-бот, Instagram Direct және онлайн-мектеп арқылы қалай сатуға болады: төлем, тауар беру, сабақтар және таратылымдар.",
+    h1: "Мақалалар",
+  },
+  en: {
+    title: "Articles on selling in Telegram and Instagram — FrogFlow",
+    description:
+      "How to sell through a Telegram bot, Instagram Direct and an online school: payments, delivery, lessons and broadcasts.",
+    h1: "Articles",
+  },
+  uz: {
+    title: "Telegram va Instagram’da sotish haqida maqolalar — FrogFlow",
+    description:
+      "Telegram-bot, Instagram Direct va onlayn maktab orqali qanday sotish mumkin: to‘lov, tovar berish, darslar va xabar tarqatish.",
+    h1: "Maqolalar",
   },
 };
