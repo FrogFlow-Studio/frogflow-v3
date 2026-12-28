@@ -111,10 +111,10 @@ export function verifyResultSignature(p: {
   let check = `${p.outSum}:${p.invId}:${p.pass2}`;
   const custom = [...p.shp].sort((a, b) => a[0].localeCompare(b[0]));
   if (custom.length) check += `:${custom.map(([k, v]) => `${k}=${v}`).join(":")}`;
-  const expected = md5Hex(check).toUpperCase();
-  const provided = p.signature.toUpperCase();
+  const expected = Buffer.from(md5Hex(check).toUpperCase(), "utf8");
+  const provided = Buffer.from(p.signature.toUpperCase(), "utf8");
   if (provided.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+  return timingSafeEqual(provided, expected);
 }
 
 /** Настройки из app_settings; тестовые пароли — при robokassa_test_mode. */

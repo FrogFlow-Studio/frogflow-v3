@@ -233,16 +233,21 @@ export async function readPurchases(
       "заказы покупателя",
     );
   } else {
-    const items = await pageAll<ItemRow>(
-      (from, to) =>
-        ctx.db
-          .from("order_items")
-          .select("id, order_id, product_id")
-          .in("product_id", productIds)
-          .order("id")
-          .range(from, to),
-      "позиции подписок",
-    );
+    const items: ItemRow[] = [];
+    for (let i = 0; i < productIds.length; i += 200) {
+      const chunk = productIds.slice(i, i + 200);
+      const part = await pageAll<ItemRow>(
+        (from, to) =>
+          ctx.db
+            .from("order_items")
+            .select("id, order_id, product_id")
+            .in("product_id", chunk)
+            .order("id")
+            .range(from, to),
+        "позиции подписок",
+      );
+      items.push(...part);
+    }
     orders = await selectIn<OrderRow>(
       "заказы подписок",
       items.map((i) => i.order_id),

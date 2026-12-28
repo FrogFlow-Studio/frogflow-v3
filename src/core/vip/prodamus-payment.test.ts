@@ -146,6 +146,16 @@ describe("VIP через Продамус", () => {
     expect(group.send.mock.calls.map((c) => c[0])).toEqual([42]);
   });
 
+  it("недоплата в той же валюте — подписка не открывается, продавцу сообщение", async () => {
+    const { db, ctx, group } = setup();
+    const raw = vipChargeRef(cfg, SUB, { amount: 5000, currency: "KZT" });
+    const ref = parseVipChargeRef(cfg, raw)!;
+    const underpaid = { ...success(raw, "1.00"), currency: "kzt" };
+    expect(await applyVipProdamusPayment(ctx, cfg, group, ref, underpaid)).toBe("vip_sum_mismatch");
+    expect(db.tables.vip_subscriptions![0]!.status).toBe("pending_payment");
+    expect(group.send.mock.calls.map((c) => c[0])).toEqual([42]);
+  });
+
   it("оплата по отклонённой заявке — деньги видны продавцу, подписка не открывается", async () => {
     const { db, ctx, group } = setup("cancelled");
     const raw = vipChargeRef(cfg, SUB, { amount: 5000, currency: "KZT" });

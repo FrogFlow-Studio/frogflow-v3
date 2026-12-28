@@ -76,6 +76,8 @@ async function handle(request: Request, botId: string): Promise<Response> {
 
   if (ev.kind === "refunded") {
     const { notifyAdminsHtml } = await import("@/channels/telegram/notify");
+    const { escapeHtml } = await import("@/channels/telegram/copy");
+    const safeRef = escapeHtml(ev.apipayId);
     const warn = (text: string) =>
       notifyAdminsHtml(ctx, text, { orderId: order.id, kind: "delivery_failure" }).catch((e) =>
         console.error(`[kaspi:${botId}] уведомление о возврате`, e),
@@ -83,7 +85,7 @@ async function handle(request: Request, botId: string): Promise<Response> {
     if (!ev.full) {
       // Частичный возврат: сколько вернули, вебхук не говорит — решает продавец.
       await warn(
-        `⚠️ Kaspi (ApiPay): частичный возврат по заказу #${shown} (платёж ${ev.apipayId}). Проверьте сумму в кабинете ApiPay и поправьте оплату заказа.`,
+        `⚠️ Kaspi (ApiPay): частичный возврат по заказу #${shown} (платёж ${safeRef}). Проверьте сумму в кабинете ApiPay и поправьте оплату заказа.`,
       );
       return new Response("ok");
     }
@@ -92,7 +94,7 @@ async function handle(request: Request, botId: string): Promise<Response> {
       const r = await applyProviderRefund(ctx, order.id, PROVIDER, ev.apipayId);
       if (r === "unmatched")
         await warn(
-          `⚠️ Kaspi (ApiPay) вернул платёж ${ev.apipayId} по заказу #${shown}, он не засчитан в оплату — проверьте кабинет ApiPay.`,
+          `⚠️ Kaspi (ApiPay) вернул платёж ${safeRef} по заказу #${shown}, он не засчитан в оплату — проверьте кабинет ApiPay.`,
         );
     } catch (e) {
       console.error(`[kaspi:${botId}] возврат по заказу #${order.id}`, e);

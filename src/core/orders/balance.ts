@@ -179,16 +179,24 @@ export async function attachBalanceProof(
     return { ok: false, reason: "duplicate" };
   const hashes = proofHashes(file.bytes);
   // Тот же файл уже был чеком — задатка этого или другого заказа, или остатка.
-  const [{ data: dupOrder }, { data: dupBalance }] = await Promise.all([
-    ctx.db.from("orders").select("id").in("payment_proof_hash", hashes.all).limit(1).maybeSingle(),
-    ctx.db
-      .from("zernio_logs")
-      .select("id")
-      .eq("event_type", "order.balance_proof")
-      .in("payload->>hash", hashes.all)
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const [{ data: dupOrder, error: dupOrderErr }, { data: dupBalance, error: dupBalanceErr }] =
+    await Promise.all([
+      ctx.db
+        .from("orders")
+        .select("id")
+        .in("payment_proof_hash", hashes.all)
+        .limit(1)
+        .maybeSingle(),
+      ctx.db
+        .from("zernio_logs")
+        .select("id")
+        .eq("event_type", "order.balance_proof")
+        .in("payload->>hash", hashes.all)
+        .limit(1)
+        .maybeSingle(),
+    ]);
+  if (dupOrderErr) throw serverFailure(`Чек остатка: проверка дубля: ${dupOrderErr.message}`);
+  if (dupBalanceErr) throw serverFailure(`Чек остатка: проверка дубля: ${dupBalanceErr.message}`);
   if (dupOrder || dupBalance) return { ok: false, reason: "duplicate" };
 
   const path = `${ctx.tenant.id}/order-${order.id}/balance-${Date.now()}.${checked.ext}`;

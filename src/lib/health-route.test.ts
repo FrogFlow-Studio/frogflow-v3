@@ -7,22 +7,47 @@ vi.mock("@/core/tenant/resolve.server", () => ({
     { id: "b", settings: {} },
   ],
 }));
+vi.mock("@/app/auth/guards.server", () => ({
+  requireOperator: async () => {
+    throw new Error("Unauthorized");
+  },
+}));
 
 const { Route } = await import("@/routes/api/health");
+type Handler = (a: { request: Request }) => Promise<Response>;
+const GET = (Route.options as unknown as { server: { handlers: { GET: Handler } } }).server.handlers
+  .GET;
+
+const req = (token?: string) =>
+  new Request("https://app.test/api/health", {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
 
 afterEach(() => setEnvForTests(undefined));
 
 describe("/api/health", () => {
-  it("говорит, какая сборка сейчас живая: коммит и ветка", async () => {
+  it("без авторизации отдаёт только { ok } и не светит коммит, окружение и число клиентов", async () => {
     setEnvForTests({
+      CRON_SECRET: "cron-secret-1234",
       VERCEL_GIT_COMMIT_SHA: "9b4045f0123",
       VERCEL_GIT_COMMIT_REF: "master",
       VERCEL_ENV: "production",
     });
-    const { GET } = (
-      Route.options as unknown as { server: { handlers: { GET: () => Promise<Response> } } }
-    ).server.handlers;
-    const body = (await (await GET()).json()) as Record<string, unknown>;
+    const body = (await (await GET({ request: req() })).json()) as Record<string, unknown>;
+    expect(body).toEqual({ ok: true });
+  });
+
+  it("с ключом крона говорит, какая сборка сейчас живая: коммит и ветка", async () => {
+    setEnvForTests({
+      CRON_SECRET: "cron-secret-1234",
+      VERCEL_GIT_COMMIT_SHA: "9b4045f0123",
+      VERCEL_GIT_COMMIT_REF: "master",
+      VERCEL_ENV: "production",
+    });
+    const body = (await (await GET({ request: req("cron-secret-1234") })).json()) as Record<
+      string,
+      unknown
+    >;
     expect(body).toMatchObject({
       ok: true,
       commit: "9b4045f0123",
@@ -33,20 +58,17 @@ describe("/api/health", () => {
   });
 
   it("без переменных сборки коммит и ветка — null, а не ошибка", async () => {
-    setEnvForTests({});
-    const { GET } = (
-      Route.options as unknown as { server: { handlers: { GET: () => Promise<Response> } } }
-    ).server.handlers;
-    const body = (await (await GET()).json()) as Record<string, unknown>;
+    setEnvForTests({ CRON_SECRET: "cron-secret-1234" });
+    const body = (await (await GET({ request: req("cron-secret-1234") })).json()) as Record<
+      string,
+      unknown
+    >;
     expect(body).toMatchObject({ ok: true, commit: null, branch: null });
   });
 
   it("version: 3 и отчёт об окружении: только имена, без значений", async () => {
-    setEnvForTests({ ZERNIO_API_KEY: "zk-very-secret" });
-    const { GET } = (
-      Route.options as unknown as { server: { handlers: { GET: () => Promise<Response> } } }
-    ).server.handlers;
-    const text = await (await GET()).text();
+    setEnvForTests({ CRON_SECRET: "cron-secret-1234", ZERNIO_API_KEY: "zk-very-secret" });
+    const text = await (await GET({ request: req("cron-secret-1234") })).text();
     expect(text).not.toContain("zk-very-secret");
     const body = JSON.parse(text) as {
       version: number;
@@ -65,21 +87,11 @@ describe("/api/health", () => {
     });
   });
 
-  it("нет обязательной переменной: ok: false, отчёт всё равно отдан", async () => {
+  it("нет обязательной переменной: ok: false без утечки деталей публично", async () => {
     setEnvForTests(undefined);
     vi.stubEnv("APP_URL", "");
-    const { GET } = (
-      Route.options as unknown as { server: { handlers: { GET: () => Promise<Response> } } }
-    ).server.handlers;
-    const body = (await (await GET()).json()) as {
-      ok: boolean;
-      commit: null;
-      envReport: { ok: boolean; missingRequired: string[] };
-    };
+    const body = (await (await GET({ request: req() })).json()) as Record<string, unknown>;
     vi.unstubAllEnvs();
-    expect(body.ok).toBe(false);
-    expect(body.envReport.ok).toBe(false);
-    expect(body.envReport.missingRequired).toContain("APP_URL");
-    expect(body.commit).toBeNull();
+    expect(body).toEqual({ ok: false });
   });
 });

@@ -109,10 +109,10 @@ export async function applyVipProdamusPayment(
     );
     return "vip_not_pending";
   }
-  const { prodamusCharge } = await import("@/core/payments/prodamus");
+  const { prodamusCharge, prodamusUnderpaid } = await import("@/core/payments/prodamus");
   const due = tariff ? prodamusCharge(cfg, Number(tariff.price), tariff.currency) : null;
-  // Покупатель сменил тариф после ссылки: оплачена прежняя сумма — решает продавец.
-  if (!due || Math.abs(due.amount - ref.amount) > 0.005) {
+  // Покупатель сменил тариф после ссылки или оплатил меньше выставленного — решает продавец.
+  if (!due || Math.abs(due.amount - ref.amount) > 0.005 || prodamusUnderpaid(n, due)) {
     await tellSellers(
       ctx,
       group,

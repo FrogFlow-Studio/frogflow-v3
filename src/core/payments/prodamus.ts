@@ -306,22 +306,31 @@ export function verifyProdamusSign(data: unknown, sign: string | null, secret: s
   return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
+const FORBIDDEN_FORM_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_PHP_FORM_KEYS = 500;
+const MAX_PHP_FORM_DEPTH = 10;
+
 /**
  * Тело уведомления (form-urlencoded в стиле PHP: `products[0][name]=…`) —
  * в объект, как его видит $_POST: вложенные ключи — объекты, подряд идущие
- * номера 0..n-1 — массив.
+ * номера 0..n-1 — массив. Запрещает ключи прототипа (__proto__, constructor,
+ * prototype) и ограничивает глубину/размер, т.к. вызывается до проверки подписи.
  */
 export function parsePhpForm(body: string): Record<string, unknown> {
-  const root: Record<string, unknown> = {};
+  const root: Record<string, unknown> = Object.create(null);
+  let count = 0;
   for (const [key, value] of new URLSearchParams(body)) {
+    if (++count > MAX_PHP_FORM_KEYS) throw new Error("too many form fields");
     const m = /^([^[\]]+)((?:\[[^[\]]*\])*)$/.exec(key);
     const path = m ? [m[1]!, ...[...m[2]!.matchAll(/\[([^[\]]*)\]/g)].map((x) => x[1]!)] : [key];
+    if (path.length > MAX_PHP_FORM_DEPTH) throw new Error("form nesting too deep");
+    if (path.some((seg) => FORBIDDEN_FORM_KEYS.has(seg))) throw new Error("forbidden form key");
     let node = root;
     for (let i = 0; i < path.length - 1; i++) {
       let seg = path[i]!;
       if (seg === "") seg = String(Object.keys(node).length);
-      const next = node[seg];
-      if (next === null || typeof next !== "object") node[seg] = {};
+      const next = Object.prototype.hasOwnProperty.call(node, seg) ? node[seg] : undefined;
+      if (next === null || typeof next !== "object") node[seg] = Object.create(null);
       node = node[seg] as Record<string, unknown>;
     }
     let last = path[path.length - 1]!;
@@ -335,9 +344,10 @@ function listsToArrays(v: unknown): unknown {
   if (v === null || typeof v !== "object") return v;
   const o = v as Record<string, unknown>;
   const keys = Object.keys(o);
-  for (const k of keys) o[k] = listsToArrays(o[k]);
-  if (keys.length > 0 && keys.every((k, i) => k === String(i))) return keys.map((k) => o[k]);
-  return o;
+  const clean: Record<string, unknown> = Object.create(null);
+  for (const k of keys) clean[k] = listsToArrays(o[k]);
+  if (keys.length > 0 && keys.every((k, i) => k === String(i))) return keys.map((k) => clean[k]);
+  return clean;
 }
 
 /** Строка запроса в стиле PHP http_build_query: products[0][name]=…. */
@@ -436,14 +446,38 @@ export function prodamusOutcome(n: Record<string, unknown>): ProdamusOutcome {
   return String(n.payment_status ?? "") === "success" ? "paid" : "ignore";
 }
 
+/** Число из `n.sum` уведомления Продамуса; null — пусто или не число. */
+export function prodamusPaidSum(n: Record<string, unknown>): number | null {
+  const raw = String(n.sum ?? "").trim();
+  if (!raw) return null;
+  const sum = Number(raw.replace(",", "."));
+  return Number.isFinite(sum) ? sum : null;
+}
+
+/**
+ * Явная недоплата: в той же валюте, что и форма (не кросс-валютная карта РФ
+ * на форме в тенге), `n.sum` обязан покрывать выставленную `charge.amount`
+ * (допуск 0.01 на округление). В кросс-валютном случае требуем хотя бы sum > 0,
+ * т.к. Продамус может прислать сумму в валюте карты.
+ */
+export function prodamusUnderpaid(
+  n: Record<string, unknown>,
+  charge: { amount: number; currency: string },
+): boolean {
+  const sum = prodamusPaidSum(n);
+  if (sum === null || sum <= 0) return true;
+  if (prodamusCardCurrency(n, charge.currency) !== null) return false;
+  return sum < charge.amount - 0.01;
+}
+
 /** Пометка для журнала, если Продамус списал не ту сумму, что выставили: «списано 1.00 KZT»; иначе null. */
 export function prodamusSumNote(
   n: Record<string, unknown>,
   charge: { amount: number; currency: string },
 ): string | null {
   const raw = String(n.sum ?? "").trim();
-  const sum = Number(raw.replace(",", "."));
-  if (raw && Number.isFinite(sum) && Math.abs(sum - charge.amount) <= 0.005) return null;
+  const sum = prodamusPaidSum(n);
+  if (sum !== null && Math.abs(sum - charge.amount) <= 0.005) return null;
   return `списано ${raw || "?"} ${charge.currency}`;
 }
 

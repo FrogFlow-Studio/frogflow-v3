@@ -54,9 +54,9 @@ export function verifyIpn(rawBody: string, signature: string | null, secret: str
   } catch {
     return false;
   }
-  const expected = ipnSignature(body, secret);
-  const got = signature.trim().toLowerCase();
-  return got.length === expected.length && timingSafeEqual(Buffer.from(got), Buffer.from(expected));
+  const expected = Buffer.from(ipnSignature(body, secret), "utf8");
+  const got = Buffer.from(signature.trim().toLowerCase(), "utf8");
+  return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
 export type Ipn = {

@@ -42,7 +42,9 @@ async function handle(request: Request, rawBotId: string): Promise<Response> {
     prodamusOutcome,
     parseChargeRef,
     prodamusCardCurrency,
+    prodamusPaidSum,
     prodamusSumNote,
+    prodamusUnderpaid,
   } = await import("@/core/payments/prodamus");
   let n: Record<string, unknown>;
   try {
@@ -94,6 +96,10 @@ async function handle(request: Request, rawBotId: string): Promise<Response> {
   if (bill) {
     if (prodamusOutcome(n) === "ignore") {
       await trace("not_success", { invoice: bill });
+      return new Response("success");
+    }
+    if (prodamusUnderpaid(n, charge)) {
+      await trace("sum_mismatch", { invoice: bill, expected: charge.amount });
       return new Response("success");
     }
     const { acquirerNews } = await import("@/channels/telegram/builder/acquirer.server");
@@ -151,6 +157,19 @@ async function handle(request: Request, rawBotId: string): Promise<Response> {
     .join(", ");
 
   const unapplied = { currency: order.currency, provider: "Продамус", ref };
+
+  // Защита от подмены цены в форме: в той же валюте сумма не может быть ниже выставленной.
+  if (prodamusUnderpaid(n, charge)) {
+    const paidSum = prodamusPaidSum(n) ?? 0;
+    await trace("sum_mismatch", { order: orderId, expected: charge.amount });
+    const { reportUnappliedPayment } = await import("@/app/payments/unapplied-payment.server");
+    await reportUnappliedPayment(ctx, order, "payment_mismatch", {
+      ...unapplied,
+      amount: paidSum,
+      currency: charge.currency,
+    });
+    return new Response("success");
+  }
 
   const { markPaidOnline } = await import("@/core/payments/payment");
   const r = await markPaidOnline(ctx, orderId, expected, "Продамус", ref);

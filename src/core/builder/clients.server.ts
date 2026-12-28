@@ -405,8 +405,20 @@ export async function eraseClient(ctx: Ctx, spec: BotSpec | null, chat: string):
         .eq(`data->>${side}`, chat),
     );
   // Отметки об оплате не дают провести один платёж дважды: их обезличиваем, а не удаляем.
-  for (const key of ["payment:%", "invoice:%"])
-    for (const own of [chat, `${chat}:%`, `${chat}|%`])
+  // Экранируем спецсимволы LIKE (\, %, _): у ig_*/wa_* ID всегда есть «_».
+  const escLike = (s: string) => s.replace(/[\\%_]/g, "\\$&");
+  const chatLike = escLike(chat);
+  for (const key of ["payment:%", "invoice:%"]) {
+    await check(
+      "отметки оплаты",
+      db
+        .from("claims")
+        .update({ owner: "erased" })
+        .eq("bot_id", bot)
+        .like("key", key)
+        .eq("owner", chat),
+    );
+    for (const own of [`${chatLike}:%`, `${chatLike}|%`])
       await check(
         "отметки оплаты",
         db
@@ -416,9 +428,11 @@ export async function eraseClient(ctx: Ctx, spec: BotSpec | null, chat: string):
           .like("key", key)
           .like("owner", own),
       );
-  for (const own of [chat, `${chat}:%`, `${chat}|%`])
+  }
+  await check("отметки", db.from("claims").delete().eq("bot_id", bot).eq("owner", chat));
+  for (const own of [`${chatLike}:%`, `${chatLike}|%`])
     await check("отметки", db.from("claims").delete().eq("bot_id", bot).like("owner", own));
-  await check("отметки", db.from("claims").delete().eq("bot_id", bot).like("key", `%:${chat}`));
+  await check("отметки", db.from("claims").delete().eq("bot_id", bot).like("key", `%:${chatLike}`));
   // Разговор последним: сорвалось раньше — клиент ещё в списке, и удаление можно повторить.
   await check("разговор", db.from("conversations").delete().eq("bot_id", bot).eq("chat_id", chat));
 }

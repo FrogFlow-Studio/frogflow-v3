@@ -20,8 +20,6 @@ function problem(p: UploadProblem, max: number, message?: string) {
   );
 }
 
-let productFilesLimitEnsured = false;
-
 /**
  * Загрузка в общие бакеты в два шага, файл мимо функции Vercel:
  * `sign` — проверяет заявленные размер и тип и выдаёт подписанную ссылку на
@@ -33,6 +31,19 @@ export const Route = createFileRoute("/api/admin/upload")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // API-маршрут не покрыт serverFn CSRF-прослойкой: проверяем same-origin.
+        const secFetch = request.headers.get("sec-fetch-site");
+        if (secFetch && secFetch !== "same-origin" && secFetch !== "none")
+          return new Response("forbidden", { status: 403 });
+        const origin = request.headers.get("origin");
+        if (origin) {
+          try {
+            if (new URL(origin).origin !== new URL(request.url).origin)
+              return new Response("forbidden", { status: 403 });
+          } catch {
+            return new Response("forbidden", { status: 403 });
+          }
+        }
         const { requireAdminRole } = await import("@/app/auth/guards.server");
         let ctx;
         try {
@@ -57,45 +68,16 @@ export const Route = createFileRoute("/api/admin/upload")({
               uploadLimitBytes(kind, String(body.type ?? ""), String(body.name ?? "")),
             );
 
-          if (kind === "file" && !productFilesLimitEnsured) {
-            try {
-              const { data: bInfo } = await serviceDb().storage.getBucket("product-files");
-              if (
-                bInfo &&
-                typeof bInfo.file_size_limit === "number" &&
-                bInfo.file_size_limit < spec.max
-              ) {
-                const up = await serviceDb().storage.updateBucket("product-files", {
-                  public: false,
-                  fileSizeLimit: spec.max,
-                });
-                if (up.error) {
-                  console.warn("[upload] product-files limit sync error:", up.error);
-                  if (fileSize > bInfo.file_size_limit) {
-                    return problem(
-                      "too_big",
-                      spec.max,
-                      `Лимит хранилища Supabase (${Math.round(bInfo.file_size_limit / 1048576)} МБ) меньше размера файла. Увеличьте Global file size limit в панели Supabase (Storage -> Settings).`,
-                    );
-                  }
-                } else {
-                  productFilesLimitEnsured = true;
-                }
-              } else {
-                productFilesLimitEnsured = true;
-              }
-            } catch (err) {
-              console.warn("[upload] product-files limit check error:", err);
-            }
-          }
-
           const key = newUploadKey(
             ctx.tenant.id,
             randomBytes(12).toString("hex"),
             String(body.name ?? ""),
           );
           const { data, error } = await bucket.createSignedUploadUrl(key);
-          if (error || !data) return Response.json({ error: error?.message }, { status: 500 });
+          if (error || !data) {
+            console.error(`[upload:${ctx.tenant.id}] sign:`, error);
+            return Response.json({ error: "upload_sign_failed" }, { status: 500 });
+          }
           return Response.json({ key, url: data.signedUrl });
         }
 
