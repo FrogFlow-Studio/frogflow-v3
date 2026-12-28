@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/storefront/catalog.functions", () => ({ storeCatalogPageFn: vi.fn() }));
 
-const { catalogHead } = await import("./catalog-view");
+const { catalogHead } = await import("./catalog-route");
 
 const CAT = "11111111-1111-4111-8111-111111111111";
 const matches = [
@@ -37,9 +37,14 @@ describe("заголовки страницы категории", () => {
     const h = catalogHead(matches, { category: CAT, stock: 1, min: 100 }, 2);
     expect(h.links).toEqual([{ rel: "canonical", href: `https://shop.kz/s/demo/c/${CAT}` }]);
   });
-  it("главная каталога — canonical магазина", () => {
-    expect(catalogHead(matches, {}, 4).links).toEqual([
-      { rel: "canonical", href: "https://shop.kz/s/demo" },
-    ]);
+  it("главная каталога — canonical магазина и Store JSON-LD", () => {
+    const h = catalogHead(matches, {}, 4);
+    expect(h.links).toEqual([{ rel: "canonical", href: "https://shop.kz/s/demo" }]);
+    expect(h.scripts).toHaveLength(1);
+    expect(JSON.parse(h.scripts![0]!.children)).toMatchObject({
+      "@type": "Store",
+      name: "Лавка",
+      url: "https://shop.kz/s/demo",
+    });
   });
 });

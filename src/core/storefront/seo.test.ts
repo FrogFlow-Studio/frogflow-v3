@@ -6,6 +6,7 @@ import {
   productCanonical,
   productJsonLd,
   shopCanonical,
+  storeJsonLd,
   type SeoProduct,
 } from "./seo";
 
@@ -122,5 +123,30 @@ describe("категория для поиска", () => {
     expect(categoryIndexable(0)).toBe(false);
     expect(categoryIndexable(5)).toBe(true);
     expect(categoryIndexable(null)).toBe(true);
+  });
+});
+
+describe("JSON-LD витрины (Store)", () => {
+  it("отдаёт Store с каноническим url, описанием без тегов и абсолютной картинкой", () => {
+    expect(
+      storeJsonLd({
+        ...shop,
+        description: "Материалы <b>для школы</b>",
+        image: "/api/img/bot/logo",
+      }),
+    ).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Store",
+      name: "Лавка",
+      url: "https://shop.kz/s/lavka",
+      description: "Материалы для школы",
+      image: "https://shop.kz/api/img/bot/logo",
+    });
+    expect(storeJsonLd({ ...shop, description: null, image: null })).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Store",
+      name: "Лавка",
+      url: "https://shop.kz/s/lavka",
+    });
   });
 });

@@ -5,14 +5,21 @@ import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { CASES, CASES_UI } from "@/app/landing/cases";
 import { CASE_META, CASE_SLUGS, caseClient, caseUrl, isCaseSlug } from "@/app/landing/cases-links";
-import { CLIENTS_AS_OF, OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
+import { CLIENTS_AS_OF, OG_IMAGE_META, OG_LOCALE, SITE_URL } from "@/app/landing/config";
 import { landingFontLinks, langSearch } from "@/app/landing/sections";
 import { ContentHero, ContentPage, TocText } from "@/app/landing/content-page";
 import { WRAP } from "@/app/landing/home";
 import { withLang } from "@/app/landing/legal-links";
+import { articleJsonLd } from "@/app/landing/structured-data";
 import { rememberWebSource } from "@/app/storefront/source";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
+import { breadcrumbJsonLd, jsonLdScript } from "@/core/storefront/seo";
+
+const CLIENTS_AS_OF_ISO = (() => {
+  const [dd, mm, yyyy] = CLIENTS_AS_OF.split(".");
+  return yyyy && mm && dd ? `${yyyy}-${mm}-${dd}` : CLIENTS_AS_OF;
+})();
 
 /**
  * Кейс клиента: /cases/<клиент>, язык — `?lang=`. Тексты — app/landing/cases,
@@ -45,6 +52,23 @@ export const Route = createFileRoute("/cases/$slug")({
         { property: "og:locale", content: OG_LOCALE[locale] },
         { property: "og:site_name", content: "FrogFlow" },
         ...OG_IMAGE_META,
+      ],
+      scripts: [
+        jsonLdScript(
+          articleJsonLd({
+            url,
+            headline: CASES[slug][locale].h1,
+            description: m.description,
+            locale,
+            published: CLIENTS_AS_OF_ISO,
+          }),
+        ),
+        jsonLdScript(
+          breadcrumbJsonLd([
+            { name: "FrogFlow", url: `${SITE_URL}${withLang("/", locale)}`, categoryId: null },
+            { name: CASES[slug][locale].h1, url, categoryId: null },
+          ]),
+        ),
       ],
       links: [
         { rel: "canonical", href: url },

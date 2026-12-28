@@ -1,13 +1,13 @@
 import { publicHeaders } from "@/app/cache-policy";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { z } from "zod";
+import { CatalogView } from "@/app/storefront/catalog-view";
 import {
-  CatalogView,
   catalogDeps,
   catalogHead,
   catalogSearch,
   loadCatalog,
-} from "@/app/storefront/catalog-view";
+} from "@/app/storefront/catalog-route";
 import { StorePageMissing } from "@/app/storefront/missing";
 
 /** Страница категории: основной адрес категории витрины, фильтры — в строке адреса. */

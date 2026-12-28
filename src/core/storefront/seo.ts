@@ -180,6 +180,27 @@ export function storefrontCrumbs(
   ];
 }
 
+/** https://schema.org/Store: карточка витрины для поисковиков на главной `/s/<slug>`. */
+export function storeJsonLd(shop: {
+  name: string;
+  slug: string;
+  origin: string;
+  description?: string | null;
+  image?: string | null;
+}): Record<string, unknown> {
+  const url = shopCanonical(shop.origin, shop.slug);
+  const description = shareText(shop.description, 500);
+  const image = absoluteUrl(shop.origin, shop.image);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Store",
+    name: shop.name,
+    url,
+    ...(description ? { description } : {}),
+    ...(image ? { image } : {}),
+  };
+}
+
 /** https://schema.org/BreadcrumbList: позиции с 1, у последнего звена адрес тоже есть. */
 export function breadcrumbJsonLd(crumbs: readonly Crumb[]): Record<string, unknown> {
   return {

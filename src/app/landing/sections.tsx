@@ -419,7 +419,7 @@ export function Pricing({
       </p>
       {!fixed && (
         <div
-          role="tablist"
+          role="group"
           aria-label={t("pricing.nicheLabel")}
           className="mt-6 flex flex-wrap gap-2"
         >
@@ -427,8 +427,7 @@ export function Pricing({
             <button
               key={n}
               type="button"
-              role="tab"
-              aria-selected={n === niche}
+              aria-pressed={n === niche}
               onClick={() => setNiche(n)}
               className={`rounded-full border px-4 py-2 text-sm font-medium ${
                 n === niche
