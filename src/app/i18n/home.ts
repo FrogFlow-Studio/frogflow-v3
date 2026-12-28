@@ -8,7 +8,7 @@
 import type { Locale } from "@/core/i18n/locale";
 
 const ru = {
-  "meta.title": "Бот для продаж в Instagram, Telegram и WhatsApp с оплатой Kaspi — {brand}",
+  "meta.title": "Бот для продаж в Instagram, Telegram, WhatsApp и Kaspi — {brand}",
   "meta.description":
     "{brand} отвечает покупателям, принимает заказы и оплату Kaspi или картой и сам выдаёт товар. Запуск за вечер, без программиста. {days} дней бесплатно.",
   "nav.features": "Возможности",
@@ -140,9 +140,9 @@ type Dict = Record<HomeKey, string>;
 export const HOME_KEYS = Object.keys(ru) as HomeKey[];
 
 const kk: Dict = {
-  "meta.title": "Instagram, Telegram және WhatsApp-қа сату боты, Kaspi арқылы төлем — {brand}",
+  "meta.title": "Instagram, Telegram және WhatsApp-қа сату боты — {brand}",
   "meta.description":
-    "{brand} сатып алушыларға жауап береді, тапсырыс пен Kaspi немесе карта арқылы төлем қабылдайды және тауарды өзі береді. Бір кеште іске қосу, бағдарламашысыз. {days} күн тегін.",
+    "{brand} сатып алушыға жауап береді, тапсырыс пен Kaspi не карта төлемін қабылдап, тауарды өзі береді. Бағдарламашысыз. {days} күн тегін.",
   "nav.features": "Мүмкіндіктер",
   "nav.pay": "Төлем",
   "nav.how": "Қалай бастау",
@@ -267,7 +267,7 @@ const kk: Dict = {
 };
 
 const en: Dict = {
-  "meta.title": "Sales bot for Instagram, Telegram and WhatsApp with Kaspi payments — {brand}",
+  "meta.title": "Sales bot for Instagram, Telegram and WhatsApp — {brand}",
   "meta.description":
     "{brand} answers customers, takes orders and Kaspi or card payments, and delivers the product by itself. Launch in an evening, no developer needed. {days} days free.",
   "nav.features": "Features",
@@ -398,7 +398,7 @@ const en: Dict = {
 const uz: Dict = {
   "meta.title": "Instagram, Telegram va WhatsApp uchun savdo boti — {brand}",
   "meta.description":
-    "{brand} xaridorlarga javob beradi, buyurtma va karta orqali to‘lov qabul qiladi hamda mahsulotni o‘zi beradi. Bir kechada ishga tushadi, dasturchisiz. {days} kun bepul.",
+    "{brand} xaridorga javob beradi, buyurtma va karta to‘lovini qabul qiladi, mahsulotni o‘zi beradi. Dasturchisiz. {days} kun bepul.",
   "nav.features": "Imkoniyatlar",
   "nav.pay": "To‘lov",
   "nav.how": "Qanday boshlash",
