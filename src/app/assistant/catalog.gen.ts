@@ -3668,6 +3668,14 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z.object({ id: z.string().regex(TODO_ID) })"
  },
  {
+  "name": "signImageThumbFn",
+  "file": "admin/upload-thumb.functions",
+  "method": "POST",
+  "doc": "Подписанная ссылка на WebP-превью рядом с загруженным фото товара (`<key>.thumb.webp`). Нужна, чтобы витрина `/api/img?w=320|640` отдавала лёгкое превью даже на тарифе Supabase без Image Transformations.",
+  "hint": "Зовёт core/db/client.server (serviceDb)",
+  "input": "z .object({ key: z.string().min(1).max(200), size: z.number().int().min(1).max(THUMB_MAX_BYTES), })"
+ },
+ {
   "name": "upsellForProductFn",
   "file": "admin/upsell.functions",
   "method": "GET",
@@ -5420,6 +5428,7 @@ export const LOADERS: Record<string, () => Promise<Record<string, unknown>>> = {
   "admin/team-invite.functions": () => import("@/app/admin/team-invite.functions"),
   "admin/team.functions": () => import("@/app/admin/team.functions"),
   "admin/todos.functions": () => import("@/app/admin/todos.functions"),
+  "admin/upload-thumb.functions": () => import("@/app/admin/upload-thumb.functions"),
   "admin/upsell.functions": () => import("@/app/admin/upsell.functions"),
   "admin/vip.functions": () => import("@/app/admin/vip.functions"),
   "admin/warehouse.functions": () => import("@/app/admin/warehouse.functions"),

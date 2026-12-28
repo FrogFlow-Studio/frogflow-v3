@@ -33,7 +33,7 @@ describe("счётчики и расход", () => {
     expect(parseDailyCount(null, "2026-09-21")).toBe(0);
     expect(formatDailyCount(3, "2026-09-21")).toBe("2026-09-21:3");
   });
-  it("стоимость по ценам Haiku 5.5 и накопление", () => {
+  it("стоимость по ценам Haiku и накопление", () => {
     expect(estimateUsd({ inputTokens: 1_000_000, outputTokens: 0 })).toBeCloseTo(0.1, 6);
     expect(estimateUsd({ inputTokens: 0, outputTokens: 200_000 })).toBeCloseTo(0.1, 6);
     expect(

@@ -34,6 +34,8 @@ vi.mock("@/core/db/client.server", () => ({
       const q = {
         select: () => q,
         is: () => q,
+        order: () => q,
+        range: () => q,
         eq: (_c: string, v: string) => ((id = v), q),
         maybeSingle: async () =>
           rowReadFails

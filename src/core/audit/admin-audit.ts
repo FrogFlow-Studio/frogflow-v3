@@ -65,6 +65,7 @@ const NOT_AUDITED = new Set([
   "adminTgLoginRequest",
   "adminTgLoginConsume",
   // ничего не меняют
+  "signImageThumbFn",
   "previewQuizFn",
   "consultantTestFn",
   "testCrmFn",

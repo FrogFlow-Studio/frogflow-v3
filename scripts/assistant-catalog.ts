@@ -83,7 +83,7 @@ const DECL = /export const (\w+)\s*=\s*createServerFn\(\s*(\{[^}]*\})?\s*\)/g;
 /** Схемы файла вида `const name = z...;` — чтобы вход «z.object({ a: name })» был понятен. */
 function localSchemas(src: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const m of src.matchAll(/^(?:export )?const (\w+)(?:: [^=]+)? = (z[.\s][\s\S]*?);\n/gm))
+  for (const m of src.matchAll(/^(?:export )?const (\w+)(?:: [^=]+)? = (z[.\s][\s\S]*?);\r?\n/gm))
     out.set(m[1]!, m[2]!.replace(/\s+/g, " ").trim());
   return out;
 }
@@ -191,7 +191,9 @@ function walk(dir: string): string[] {
 /** Русские строки интерфейса: ключ → первое значение (в файлах i18n первым идёт ru). */
 function ruStrings(root: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of walk(join(root, "src/app/i18n")).filter((f) => f.endsWith(".ts")))
+  for (const f of walk(join(root, "src/app/i18n")).filter(
+    (f) => f.endsWith(".ts") && !/admin-dict-(?:kk|en|uz)\.ts$/.test(f),
+  ))
     for (const m of readFileSync(f, "utf8").matchAll(/^\s*"([\w.-]+)":\s*"((?:[^"\\]|\\.)*)"/gm))
       if (!out.has(m[1]!)) out.set(m[1]!, m[2]!);
   return out;
@@ -223,7 +225,10 @@ export function pagesIndex(root: string): Pages {
     .filter((f) => f.endsWith(".tsx"))
     .map((f) => ({
       src: readFileSync(f, "utf8"),
-      mod: `@/${f.slice(join(root, "src").length + 1).replace(/\.tsx$/, "")}`,
+      mod: `@/${f
+        .slice(join(root, "src").length + 1)
+        .replace(/\\/g, "/")
+        .replace(/\.tsx$/, "")}`,
     }));
   const uses = (src: string, name: string) => new RegExp(`\\b${name}\\b`).test(src);
   return (name) => {
