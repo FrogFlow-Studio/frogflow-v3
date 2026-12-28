@@ -4,7 +4,7 @@ import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX, blogIndexUrl } from "@/app/landing/articles";
 import { OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
-import { LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { landingFontLinks, langSearch } from "@/app/landing/sections";
 import { CONTENT_UI, ContentHero, ContentPage, readingMinutes } from "@/app/landing/content-page";
 import { WRAP } from "@/app/landing/home";
 import { withLang } from "@/app/landing/legal-links";
@@ -14,15 +14,14 @@ import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 export const Route = createFileRoute("/blog/")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: async ({ deps }) => {
+  staleTime: 5 * 60_000,
+  loader: async () => {
     const res = await signupEnabledFn().catch(() => null);
-    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { signup: res?.enabled === true, locale };
+    return { signup: res?.enabled === true };
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {};
-    const { locale } = loaderData;
+  head: ({ match }) => {
+    const raw = match.search.lang;
+    const locale: Locale = isLocale(raw) ? raw : "ru";
     const b = BLOG_INDEX[locale];
     const url = blogIndexUrl(locale);
     return {
@@ -41,7 +40,7 @@ export const Route = createFileRoute("/blog/")({
         { rel: "canonical", href: url },
         ...SUPPORTED_LOCALES.map((l) => ({ rel: "alternate", hrefLang: l, href: blogIndexUrl(l) })),
         { rel: "alternate", hrefLang: "x-default", href: blogIndexUrl("ru") },
-        ...LANDING_FONT_LINKS,
+        ...landingFontLinks(locale),
       ],
     };
   },
@@ -49,7 +48,9 @@ export const Route = createFileRoute("/blog/")({
 });
 
 function BlogIndex() {
-  const { signup, locale } = Route.useLoaderData();
+  const { signup } = Route.useLoaderData();
+  const { lang } = Route.useSearch();
+  const locale: Locale = isLocale(lang) ? lang : "ru";
   const ui = CONTENT_UI[locale];
   return (
     <ContentPage locale={locale} signup={signup} langHref={(l) => withLang("/blog", l)}>

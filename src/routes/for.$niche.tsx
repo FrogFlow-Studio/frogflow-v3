@@ -7,7 +7,11 @@ import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { landingT, type LandingKey, type LandingT } from "@/app/i18n/landing";
+import { homeT } from "@/app/i18n/home";
+import { BRAND } from "@/app/landing/brand";
 import { DEMO_URL, TRIAL_DAYS } from "@/app/landing/config";
+import { HomeFooter, HomeHeader, type HomeProps } from "@/app/landing/home";
+import { withLang } from "@/app/landing/legal-links";
 import {
   NICHE_PRICING,
   coursesFromTier,
@@ -19,9 +23,7 @@ import {
 import {
   Faq,
   FinalCta,
-  Footer,
-  Header,
-  LANDING_FONT_LINKS,
+  landingFontLinks,
   NicheLinks,
   Pricing,
   SectionTitle,
@@ -41,20 +43,21 @@ import { TIER_TITLES } from "@/core/plans/registry";
 export const Route = createFileRoute("/for/$niche")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: async ({ params, deps }) => {
+  staleTime: 5 * 60_000,
+  loader: async ({ params }) => {
     const niche = params.niche;
     if (!isNichePage(niche) || !nichePageOpen(niche)) throw notFound();
     // Как на главной: сбой запроса не роняет страницу.
     const res = await signupEnabledFn().catch(() => null);
     // «Свой бот» в регистрации закрыт — обещать конструктор нечестно.
     if (niche === "builder" && res && !res.builder) throw notFound();
-    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { signup: res?.enabled === true, locale, niche };
+    return { signup: res?.enabled === true, niche };
   },
-  head: ({ loaderData }) => {
+  head: ({ match, loaderData }) => {
     if (!loaderData) return {};
-    const { locale, niche } = loaderData;
+    const raw = match.search.lang;
+    const locale: Locale = isLocale(raw) ? raw : "ru";
+    const { niche } = loaderData;
     const t = landingT(locale);
     const title = t(`niche.${niche}.title` as LandingKey);
     const description = t(`niche.${niche}.description` as LandingKey, { days: TRIAL_DAYS });
@@ -80,7 +83,7 @@ export const Route = createFileRoute("/for/$niche")({
           href: nichePageUrl(niche, l),
         })),
         { rel: "alternate", hrefLang: "x-default", href: nichePageUrl(niche, "ru") },
-        ...LANDING_FONT_LINKS,
+        ...landingFontLinks(locale),
       ],
     };
   },
@@ -104,7 +107,9 @@ function Demo({ t, locale }: { t: LandingT; locale: Locale }) {
 }
 
 function NichePageView() {
-  const { signup, locale, niche } = Route.useLoaderData();
+  const { signup, niche } = Route.useLoaderData();
+  const { lang } = Route.useSearch();
+  const locale: Locale = isLocale(lang) ? lang : "ru";
   const t = landingT(locale);
   const k = (s: string, vars?: Record<string, string | number>) =>
     t(`niche.${niche}.${s}` as LandingKey, vars);
@@ -116,12 +121,19 @@ function NichePageView() {
   useEffect(() => loadGoogleAds(), []);
   const tier = niche === "courses" ? coursesFromTier() : null;
   const own = niche === "builder";
+  const homeProps: HomeProps = {
+    t: homeT(locale, BRAND.name),
+    lt: t,
+    locale,
+    signup,
+  };
+  const langHref = (l: Locale) => withLang(`/for/${niche}`, l);
 
   return (
-    <div className="theme-night flex min-h-screen flex-col bg-bg text-fg">
-      <Header t={t} locale={locale} niche={niche} />
+    <div className="theme-enveriq flex min-h-screen flex-col bg-bg text-fg">
+      <HomeHeader {...homeProps} langHref={langHref} />
 
-      <main>
+      <main className="flex-1 overflow-x-clip">
         <section
           className={`mx-auto w-full max-w-[1440px] px-4 xl:px-8 pt-10 pb-14 md:pt-16 md:pb-20 ${
             own ? "grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]" : ""
@@ -279,7 +291,7 @@ function NichePageView() {
         <FinalCta t={t} signup={signup} page={niche} />
       </main>
 
-      <Footer t={t} locale={locale} />
+      <HomeFooter {...homeProps} langHref={langHref} />
     </div>
   );
 }

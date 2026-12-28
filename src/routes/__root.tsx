@@ -59,10 +59,19 @@ export const Route = createRootRoute({
 function useServerLang(): string {
   return useRouterState({
     select: (s) => {
-      const { pathname, search } = s.location;
+      const loc = s.resolvedLocation ?? s.location;
+      const { pathname, search } = loc;
       const lang = (search as { lang?: unknown }).lang;
-      const landing = pathname === "/" || pathname.startsWith("/for/");
-      return landing && isLocale(lang) ? lang : "ru";
+      const localized =
+        pathname === "/" ||
+        pathname.startsWith("/for/") ||
+        pathname === "/blog" ||
+        pathname.startsWith("/blog/") ||
+        pathname.startsWith("/cases/") ||
+        pathname.startsWith("/legal/") ||
+        pathname === "/market" ||
+        pathname.startsWith("/market/");
+      return localized && isLocale(lang) ? lang : "ru";
     },
   });
 }

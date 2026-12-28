@@ -80,7 +80,7 @@ export function ContentPage({
           <HomeFinal {...p} />
         </div>
       )}
-      <HomeFooter {...p} />
+      <HomeFooter {...p} langHref={langHref} />
     </div>
   );
 }

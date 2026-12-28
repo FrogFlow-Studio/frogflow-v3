@@ -45,18 +45,20 @@ const PLANS: PlanKey[] = ["basic", "pro", "business"];
 /** Параметр языка в адресе: русский — без него. */
 export const langSearch = (l: Locale) => ({ lang: l === "ru" ? undefined : l });
 
-/** Шрифты публичных страниц: Exo 2 (как в логотипе) для заголовков, Onest для текста. */
-export const LANDING_FONT_LINKS = [
-  // Шрифты лежат на своём домене (@font-face в styles.css): без похода в Google и без
-  // блокирующей таблицы стилей. Заранее тянем кириллицу заголовка и текста — их видно первыми.
-  ...["exo2-cyrillic", "onest-cyrillic"].map((f) => ({
+/** Шрифты публичных страниц по языку: латиница для en/uz, кириллица для ru/kk. */
+export function landingFontLinks(locale: Locale) {
+  const subset = locale === "en" || locale === "uz" ? "latin" : "cyrillic";
+  return [`exo2-${subset}`, `onest-${subset}`].map((f) => ({
     rel: "preload",
     href: `/fonts/${f}.woff2`,
     as: "font",
     type: "font/woff2",
     crossOrigin: "anonymous" as const,
-  })),
-];
+  }));
+}
+
+/** Шрифты публичных страниц: Exo 2 (как в логотипе) для заголовков, Onest для текста. */
+export const LANDING_FONT_LINKS = landingFontLinks("ru");
 
 /** Знак FrogFlow: лягушка с иконки студии. */
 export function FrogMark({ className = "" }: { className?: string }) {
@@ -357,7 +359,7 @@ function TariffCalculator({
         <ul className="mt-1 grid gap-1 text-sm text-muted tabular-nums">
           {quotes.map((q) => (
             <li key={q.tier}>
-              {TIER_TITLES[q.tier]}: {t("calc.perMonth", { price: formatTenge(q.perMonth) })}
+              {`${TIER_TITLES[q.tier]}: ${t("calc.perMonth", { price: formatTenge(q.perMonth) })}`}
             </li>
           ))}
         </ul>
@@ -417,7 +419,7 @@ export function Pricing({
       </p>
       {!fixed && (
         <div
-          role="tablist"
+          role="group"
           aria-label={t("pricing.nicheLabel")}
           className="mt-6 flex flex-wrap gap-2"
         >
@@ -425,8 +427,7 @@ export function Pricing({
             <button
               key={n}
               type="button"
-              role="tab"
-              aria-selected={n === niche}
+              aria-pressed={n === niche}
               onClick={() => setNiche(n)}
               className={`rounded-full border px-4 py-2 text-sm font-medium ${
                 n === niche
@@ -539,7 +540,10 @@ export function Faq({ t, own }: { t: LandingT; own?: Array<{ q: string; a: strin
           <details key={x.q} className="group border-t border-line" open={i === 0}>
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold [&::-webkit-details-marker]:hidden">
               {x.q}
-              <span className="text-xl text-muted group-open:rotate-45 motion-safe:transition-transform">
+              <span
+                aria-hidden
+                className="text-xl text-muted group-open:rotate-45 motion-safe:transition-transform"
+              >
                 +
               </span>
             </summary>

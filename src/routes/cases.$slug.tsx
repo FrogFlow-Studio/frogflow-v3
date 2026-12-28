@@ -5,14 +5,21 @@ import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { CASES, CASES_UI } from "@/app/landing/cases";
 import { CASE_META, CASE_SLUGS, caseClient, caseUrl, isCaseSlug } from "@/app/landing/cases-links";
-import { CLIENTS_AS_OF, OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
-import { LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { CLIENTS_AS_OF, OG_IMAGE_META, OG_LOCALE, SITE_URL } from "@/app/landing/config";
+import { landingFontLinks, langSearch } from "@/app/landing/sections";
 import { ContentHero, ContentPage, TocText } from "@/app/landing/content-page";
 import { WRAP } from "@/app/landing/home";
 import { withLang } from "@/app/landing/legal-links";
+import { articleJsonLd } from "@/app/landing/structured-data";
 import { rememberWebSource } from "@/app/storefront/source";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
+import { breadcrumbJsonLd, jsonLdScript } from "@/core/storefront/seo";
+
+const CLIENTS_AS_OF_ISO = (() => {
+  const [dd, mm, yyyy] = CLIENTS_AS_OF.split(".");
+  return yyyy && mm && dd ? `${yyyy}-${mm}-${dd}` : CLIENTS_AS_OF;
+})();
 
 /**
  * Кейс клиента: /cases/<клиент>, язык — `?lang=`. Тексты — app/landing/cases,
@@ -21,16 +28,17 @@ import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 export const Route = createFileRoute("/cases/$slug")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
-  loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: async ({ params, deps }) => {
+  staleTime: 5 * 60_000,
+  loader: async ({ params }) => {
     if (!isCaseSlug(params.slug)) throw notFound();
     const res = await signupEnabledFn().catch(() => null);
-    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { signup: res?.enabled === true, locale, slug: params.slug };
+    return { signup: res?.enabled === true, slug: params.slug };
   },
-  head: ({ loaderData }) => {
+  head: ({ match, loaderData }) => {
     if (!loaderData) return {};
-    const { locale, slug } = loaderData;
+    const raw = match.search.lang;
+    const locale: Locale = isLocale(raw) ? raw : "ru";
+    const { slug } = loaderData;
     const m = CASE_META[slug][locale];
     const url = caseUrl(slug, locale);
     return {
@@ -45,6 +53,23 @@ export const Route = createFileRoute("/cases/$slug")({
         { property: "og:site_name", content: "FrogFlow" },
         ...OG_IMAGE_META,
       ],
+      scripts: [
+        jsonLdScript(
+          articleJsonLd({
+            url,
+            headline: CASES[slug][locale].h1,
+            description: m.description,
+            locale,
+            published: CLIENTS_AS_OF_ISO,
+          }),
+        ),
+        jsonLdScript(
+          breadcrumbJsonLd([
+            { name: "FrogFlow", url: `${SITE_URL}${withLang("/", locale)}`, categoryId: null },
+            { name: CASES[slug][locale].h1, url, categoryId: null },
+          ]),
+        ),
+      ],
       links: [
         { rel: "canonical", href: url },
         ...SUPPORTED_LOCALES.map((l) => ({
@@ -53,7 +78,7 @@ export const Route = createFileRoute("/cases/$slug")({
           href: caseUrl(slug, l),
         })),
         { rel: "alternate", hrefLang: "x-default", href: caseUrl(slug, "ru") },
-        ...LANDING_FONT_LINKS,
+        ...landingFontLinks(locale),
       ],
     };
   },
@@ -61,7 +86,9 @@ export const Route = createFileRoute("/cases/$slug")({
 });
 
 function CaseView() {
-  const { signup, locale, slug } = Route.useLoaderData();
+  const { signup, slug } = Route.useLoaderData();
+  const { lang } = Route.useSearch();
+  const locale: Locale = isLocale(lang) ? lang : "ru";
   const c = CASES[slug][locale];
   const ui = CASES_UI[locale];
   const client = caseClient(slug);

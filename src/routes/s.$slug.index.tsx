@@ -1,12 +1,12 @@
 import { publicHeaders } from "@/app/cache-policy";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { CatalogView } from "@/app/storefront/catalog-view";
 import {
-  CatalogView,
   catalogDeps,
   catalogHead,
   catalogSearch,
   loadCatalog,
-} from "@/app/storefront/catalog-view";
+} from "@/app/storefront/catalog-route";
 
 export const Route = createFileRoute("/s/$slug/")({
   headers: publicHeaders,

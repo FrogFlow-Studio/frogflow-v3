@@ -29,7 +29,7 @@ import {
   formatTenge,
 } from "./config";
 import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX } from "./articles";
-import { openNichePages } from "./niches";
+import { openNichePages, type NichePage } from "./niches";
 import { CaseLinks, LegalLinks, NicheLinks, langSearch } from "./sections";
 import { delay } from "./motion";
 
@@ -218,18 +218,15 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
         className={`${WRAP} relative grid items-center gap-12 pt-10 pb-12 md:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pt-20 lg:pb-20`}
       >
         <div className="min-w-0">
-          <p className="ev-rise inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1.5 pr-3.5 pl-2 text-[13px] font-medium text-muted shadow-sm">
+          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1.5 pr-3.5 pl-2 text-[13px] font-medium text-muted shadow-sm">
             <span className="grid h-5 w-5 place-items-center rounded-full bg-[var(--lime)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink)]" />
             </span>
             {t("hero.eyebrow")}
           </p>
-          <h1
-            style={delay(90)}
-            className="ev-rise mt-6 font-display text-[42px] leading-[1] text-balance sm:text-[54px] md:text-[64px] xl:text-[76px]"
-          >
+          <h1 className="mt-6 font-display text-[42px] leading-[1] text-balance sm:text-[54px] md:text-[64px] xl:text-[76px]">
             {t("hero.titleHead")}{" "}
-            <span className="relative whitespace-nowrap">
+            <span className="relative inline-block">
               <span className="relative z-10">{t("hero.titleTail")}</span>
               <span
                 aria-hidden
@@ -237,17 +234,10 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
               />
             </span>
           </h1>
-          <p
-            style={delay(220)}
-            className="ev-rise mt-6 max-w-xl text-[17px] leading-relaxed text-muted md:text-lg"
-          >
+          <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-muted md:text-lg">
             {t("hero.lead")}
           </p>
-          <div
-            ref={ctaRef}
-            style={delay(320)}
-            className="ev-rise mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap"
-          >
+          <div ref={ctaRef} className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <SignupLink locale={locale} signup={signup} className="btn-primary px-7 py-4 text-base">
               {signup ? t("hero.ctaSignup", { days: TRIAL_DAYS }) : t("hero.ctaLogin")}
               <Arrow />
@@ -430,19 +420,19 @@ const LAUNCH_LABEL: Record<Locale, string> = {
 
 /** Цифры платформы и клиенты с цифрами из базы; на телефоне клиенты — лента вбок. */
 export function Proof({ t, locale }: HomeProps) {
-  const stats: Array<[string, string]> = [
-    [PLATFORM_ORDERS, t("proof.total")],
-    ["4", t("stats.langs")],
-    ["3", t("stats.channels")],
-    [String(TRIAL_DAYS), t("stats.trial")],
+  const stats: Array<[string, string, string]> = [
+    ["total", PLATFORM_ORDERS, t("proof.total")],
+    ["langs", "4", t("stats.langs")],
+    ["channels", "3", t("stats.channels")],
+    ["trial", String(TRIAL_DAYS), t("stats.trial")],
   ];
   return (
     <section aria-labelledby="proof-title" className="border-y border-line bg-surface">
       <div className={`${WRAP} py-12 md:py-16`}>
         <ul className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-          {stats.map(([n, label], i) => (
+          {stats.map(([id, n, label], i) => (
             <li
-              key={label}
+              key={id}
               data-reveal
               style={delay(i * 90)}
               className="border-l-2 border-[var(--lime)] pl-4"
@@ -914,7 +904,7 @@ export function Compare({ t, locale, signup }: HomeProps) {
           <div aria-hidden className="hidden place-items-center lg:grid">
             <span
               data-reveal="scale"
-              style={delay(1500)}
+              style={delay(150)}
               className="ev-pulse grid h-14 w-14 place-items-center rounded-full bg-[var(--lime)] text-[var(--ink)]"
             >
               <Arrow />
@@ -922,7 +912,7 @@ export function Compare({ t, locale, signup }: HomeProps) {
           </div>
           <div
             data-reveal="right"
-            style={delay(1700)}
+            style={delay(220)}
             className="relative isolate flex flex-col overflow-hidden rounded-3xl bg-[var(--lime)] p-6 text-[var(--ink)] md:p-8"
           >
             <span
@@ -958,6 +948,15 @@ export function Compare({ t, locale, signup }: HomeProps) {
   );
 }
 
+const SEG_DESC: Record<NichePage, HomeKey> = {
+  cakes: "seg.cakes",
+  materials: "seg.materials",
+  courses: "seg.courses",
+  instagram: "seg.instagram",
+  kaspi: "seg.kaspi",
+  builder: "seg.builder",
+};
+
 /** Для кого: карточки ниш со ссылками на их страницы. */
 export function Segments({ t, lt, locale }: HomeProps) {
   const pages = openNichePages();
@@ -985,9 +984,7 @@ export function Segments({ t, lt, locale }: HomeProps) {
                 <Arrow />
               </span>
             </span>
-            <span className="mt-1.5 text-[15px] leading-relaxed text-muted">
-              {t(`seg.${p}` as HomeKey)}
-            </span>
+            <span className="mt-1.5 text-[15px] leading-relaxed text-muted">{t(SEG_DESC[p])}</span>
           </Link>
         ))}
       </nav>
@@ -996,12 +993,12 @@ export function Segments({ t, lt, locale }: HomeProps) {
 }
 
 export function HomeFaq({ t, lt }: HomeProps) {
-  const items: Array<[string, string]> = [
-    [lt("faq.1.q"), lt("faq.1.a")],
-    [lt("faq.2.q"), lt("faq.2.a")],
-    [t("faq.confirm.q"), t("faq.confirm.a")],
-    [t("faq.countries.q"), t("faq.countries.a")],
-    [lt("faq.5.q"), lt("faq.5.a")],
+  const items: Array<[string, string, string]> = [
+    ["1", lt("faq.1.q"), lt("faq.1.a")],
+    ["2", lt("faq.2.q"), lt("faq.2.a")],
+    ["confirm", t("faq.confirm.q"), t("faq.confirm.a")],
+    ["countries", t("faq.countries.q"), t("faq.countries.a")],
+    ["5", lt("faq.5.q"), lt("faq.5.a")],
   ];
   return (
     <section id="faq" className={`${WRAP} scroll-mt-28 py-16 md:py-24`}>
@@ -1010,9 +1007,9 @@ export function HomeFaq({ t, lt }: HomeProps) {
           {t("faq.title")}
         </h2>
         <div className="grid gap-3">
-          {items.map(([q, a], i) => (
+          {items.map(([id, q, a], i) => (
             <details
-              key={q}
+              key={id}
               data-reveal
               style={delay(i * 70)}
               className="ev-faq group rounded-2xl border border-line bg-surface px-5 open:shadow-sm"
@@ -1132,9 +1129,15 @@ export function HomeFinal({ t, locale, signup }: HomeProps) {
   );
 }
 
-export function HomeFooter({ t, lt, locale }: HomeProps) {
+export function HomeFooter({
+  t,
+  lt,
+  locale,
+  langHref,
+}: HomeProps & { langHref?: (l: Locale) => string }) {
+  const base = langHref ? `/${locale === "ru" ? "" : `?lang=${locale}`}` : "";
   return (
-    <footer className="enveriq-ink mt-16 pb-24 md:pb-0">
+    <footer className={`enveriq-ink mt-16 ${langHref ? "" : "pb-24 md:pb-0"}`}>
       <div className={`${WRAP} grid gap-10 py-12 md:grid-cols-[1.3fr_1fr_1fr]`}>
         <div className="grid content-start gap-3">
           <BrandLogo on="dark" />
@@ -1173,7 +1176,7 @@ export function HomeFooter({ t, lt, locale }: HomeProps) {
               </Link>
             ))}
           </nav>
-          <a href="#pricing" className="w-fit hover:text-fg">
+          <a href={`${base}#pricing`} className="w-fit hover:text-fg">
             {t("nav.pricing")}
           </a>
           <Link to="/admin/login" className="w-fit hover:text-fg">
