@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminLogin, adminTgLoginRequest } from "@/app/admin/admin-auth.functions";
-import { ADMIN_LOCALE_LABELS, adminT } from "@/app/i18n/admin";
+import { ADMIN_LOCALE_LABELS, adminT, loadAdminLocale } from "@/app/i18n/admin";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { ErrorBox, Field, ThemeToggle, useAction } from "@/app/ui";
 import { isLocale, SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
@@ -17,7 +17,7 @@ function useLoginLocale(): [Locale, (l: Locale) => void] {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("ff-admin-locale");
-      if (isLocale(saved)) setLocale(saved);
+      if (isLocale(saved)) void loadAdminLocale(saved).then(() => setLocale(saved));
     } catch {
       /* без localStorage — русский */
     }
@@ -25,7 +25,7 @@ function useLoginLocale(): [Locale, (l: Locale) => void] {
   return [
     locale,
     (l) => {
-      setLocale(l);
+      void loadAdminLocale(l).then(() => setLocale(l));
       try {
         localStorage.setItem("ff-admin-locale", l);
       } catch {

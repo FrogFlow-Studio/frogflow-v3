@@ -18,6 +18,9 @@ export const Route = createFileRoute("/admin/print/$id")({
       adminShopFn(),
       orderFn({ data: { id: Number(params.id) } }).catch(() => null),
     ]);
+    if (shop && shop.locale !== "ru") {
+      await import("@/app/i18n/admin").then((m) => m.loadAdminLocale(shop.locale));
+    }
     return { shop, data };
   },
   component: PrintPage,

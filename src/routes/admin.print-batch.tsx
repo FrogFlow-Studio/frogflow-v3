@@ -26,6 +26,9 @@ export const Route = createFileRoute("/admin/print-batch")({
   loader: async ({ deps }) => {
     const shop = await adminShopFn();
     if (!shop) return { shop, slips: null, labels: null, error: null };
+    if (shop.locale !== "ru") {
+      await import("@/app/i18n/admin").then((m) => m.loadAdminLocale(shop.locale));
+    }
     const { kind, ids, ...filter } = deps;
     const data = ids ? { ids: ids.split(",").map(Number).filter(Number.isInteger) } : { filter };
     try {
