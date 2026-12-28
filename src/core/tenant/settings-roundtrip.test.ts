@@ -297,6 +297,7 @@ const ALL = {
   builder_on: true,
   builder_only: true,
   grade_subs: true,
+  internal: true,
 } satisfies Record<keyof TenantSettings, unknown>;
 
 describe("каждый верхний ключ TenantSettings переживает чтение", () => {

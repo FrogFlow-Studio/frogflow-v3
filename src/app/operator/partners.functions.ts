@@ -22,8 +22,9 @@ export const partnersFn = createServerFn({ method: "GET" }).handler(async () => 
   const { tenantDirectory } = await import("@/core/tenant/resolve.server");
   const { isInternalTenant } = await import("@/core/tenant/internal");
   const partners = await (await import("./partners.server")).partnersOverview(env().APP_URL);
+  const internalEnv = env().INTERNAL_TENANT_IDS;
   const clients = (await tenantDirectory(true))
-    .filter((t) => !t.archived && !isInternalTenant(t.id))
+    .filter((t) => !t.archived && !isInternalTenant(t.id, t.settings, internalEnv))
     .map((t) => ({ botId: t.id, name: t.name, partner: t.settings.partner ?? null }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return { partners, clients, signupUrl: `${env().APP_URL}/signup?partner=` };

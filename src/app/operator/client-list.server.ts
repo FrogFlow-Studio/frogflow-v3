@@ -16,9 +16,8 @@ import { requireTenant, tenantDirectory } from "@/core/tenant/resolve.server";
 import type { Tenant } from "@/core/tenant/types";
 import type { Pulse } from "./pulse";
 import { serverFailure } from "@/lib/server-failure";
+import { DEFAULT_EDUCATIONAL_BOT_ID } from "@/core/tenant/internal";
 import { zernioLastEvents } from "./client-events.server";
-
-const SEPARATE_ZERNIO_BOT = "0bac1f86-5231-4e57-838d-2faa44d427e7";
 
 /** Профиль или аккаунт магазина — на отдельном подключении Zernio. */
 function onSeparateZernio(t: Tenant): boolean {
@@ -26,18 +25,19 @@ function onSeparateZernio(t: Tenant): boolean {
   const present = envPresence();
   if (
     !present.has("ZERNIO_EDUCATIONAL_PROFILE_ID") &&
-    !present.has("ZERNIO_EDUCATIONAL_ACCOUNT_ID")
+    !present.has("ZERNIO_EDUCATIONAL_ACCOUNT_ID") &&
+    !present.has("ZERNIO_EDUCATIONAL_BOT_ID")
   )
     return false;
   const e = env();
   const profile = e.ZERNIO_EDUCATIONAL_PROFILE_ID?.trim();
   const account = e.ZERNIO_EDUCATIONAL_ACCOUNT_ID?.trim();
+  const separateBot = e.ZERNIO_EDUCATIONAL_BOT_ID?.trim() || DEFAULT_EDUCATIONAL_BOT_ID;
   const z = t.settings.zernio;
   return Boolean(
-    // Educational Bot (AATeach) — единственный магазин отдельного подключения
-    // (тот же id в api/zernio/webhook.ts): блок переноса виден и после
-    // переподключения Instagram в общий профиль, пока правила не перенесены.
-    t.id === SEPARATE_ZERNIO_BOT ||
+    // Магазин отдельного подключения (тот же id в api/zernio/webhook.ts): блок
+    // переноса виден и после переподключения Instagram в общий профиль, пока правила не перенесены.
+    t.id === separateBot ||
     (profile && z?.profile_id === profile) ||
     (account && z?.account_ids?.includes(account)),
   );

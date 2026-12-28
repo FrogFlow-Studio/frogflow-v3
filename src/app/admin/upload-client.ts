@@ -4,7 +4,8 @@
  * (4,5 МБ). Возвращает ключ в бакете; ошибку бросает уже переведённой.
  */
 import type { AdminKey, AdminT } from "@/app/i18n/admin";
-import type { UploadKind } from "@/core/storage/upload";
+import { THUMB_MAX_BYTES, THUMB_MAX_WIDTH, type UploadKind } from "@/core/storage/upload";
+import { signImageThumbFn } from "@/app/admin/upload-thumb.functions";
 import { shownError } from "@/lib/shown-error";
 
 /** Ответ сервера на подпись и подтверждение: мс; сам файл идёт отдельно. */
@@ -126,5 +127,54 @@ export async function uploadFile(
 
   const done = await call({ action: "confirm", kind, key: sign.j.key });
   if (done.status !== 200 || !done.j.key) throw fail(t, done.j, fallback(done.status));
+  // Для фото товара пробуем положить рядом WebP-превью (≤ 640 px) — витрина отдаст его
+  // по `/api/img?w=320|640` без зависимости от Supabase Image Transformations. Сбой не ломает загрузку.
+  if (kind === "image") void uploadWebpThumb(file, done.j.key).catch(() => {});
   return done.j.key;
+}
+
+async function makeWebpThumb(file: File): Promise<Blob | null> {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return null;
+  if (file.size <= 35 * 1024) return null;
+  let bmp: ImageBitmap | null = null;
+  try {
+    bmp = await createImageBitmap(file);
+    const scale = bmp.width > THUMB_MAX_WIDTH ? THUMB_MAX_WIDTH / bmp.width : 1;
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/webp", 0.8),
+    );
+    if (!blob || blob.type !== "image/webp") return null;
+    if (blob.size <= 0 || blob.size > THUMB_MAX_BYTES || blob.size >= file.size) return null;
+    return blob;
+  } catch {
+    return null;
+  } finally {
+    bmp?.close();
+  }
+}
+
+async function uploadWebpThumb(file: File, key: string): Promise<void> {
+  const thumb = await makeWebpThumb(file);
+  if (!thumb) return;
+  const signed = await signImageThumbFn({ data: { key, size: thumb.size } });
+  if (!signed?.url) return;
+  await fetch(signed.url, {
+    method: "PUT",
+    body: thumb,
+    headers: {
+      "content-type": "image/webp",
+      "cache-control": "max-age=2592000",
+      "x-upsert": "true",
+    },
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+  });
 }

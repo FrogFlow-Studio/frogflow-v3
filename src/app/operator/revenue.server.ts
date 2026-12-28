@@ -1,5 +1,6 @@
 import { serviceDb } from "@/core/db/client.server";
 import { pageAll } from "@/core/db/page";
+import { envPresence, env } from "@/config/env";
 import { isInternalTenant } from "@/core/tenant/internal";
 import { tenantDirectory } from "@/core/tenant/resolve.server";
 import { TIER_TITLES, parsePlan, type PlanTier } from "@/core/plans/registry";
@@ -50,8 +51,14 @@ const ORDER: Record<RevenueState, number> = { overdue: 0, trial: 1, paying: 2, n
 export async function revenueReport(now = new Date()): Promise<RevenueReport> {
   const today = now.toISOString().slice(0, 10);
   // «Демо-тестер» и другие стенды — не выручка.
+  const internalEnv = envPresence().has("INTERNAL_TENANT_IDS")
+    ? env().INTERNAL_TENANT_IDS
+    : undefined;
   const all = await tenantDirectory(true);
-  const tenants = all.filter((t) => !t.archived && !isInternalTenant(t.id));
+  const internalIds = new Set(
+    all.filter((t) => isInternalTenant(t.id, t.settings, internalEnv)).map((t) => t.id),
+  );
+  const tenants = all.filter((t) => !t.archived && !internalIds.has(t.id));
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)).toISOString();
   const [bots, payments] = await Promise.all([
     pageAll<{ id: string; subscription_expires_at: string | null }>(
@@ -97,7 +104,7 @@ export async function revenueReport(now = new Date()): Promise<RevenueReport> {
     .filter((r) => r.state !== "no_plan")
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.monthly - a.monthly);
   const paid = payments
-    .filter((p) => !isInternalTenant(p.bot_id))
+    .filter((p) => !internalIds.has(p.bot_id) && !isInternalTenant(p.bot_id, null, internalEnv))
     .map((p) => ({ ...p, amount: Number(p.amount) }));
   // Тариф платежа — текущий тариф клиента; архивные клиенты тоже учитываются в поступлениях.
   const tierByBot = new Map<string, PlanTier>();

@@ -133,3 +133,13 @@ export function isIssuedUploadKey(tenantId: string, key: string): boolean {
 export function mb(bytes: number): number {
   return Math.round(bytes / 1024 / 1024);
 }
+
+/** Максимальная ширина и вес WebP-превью, создаваемого браузером рядом с фото товара. */
+export const THUMB_MAX_WIDTH = 640;
+export const THUMB_MAX_BYTES = 512 * 1024;
+export const THUMB_SUFFIX = ".thumb.webp";
+
+/** Ключ WebP-превью в бакете `product-images` рядом с оригиналом. */
+export function thumbKey(key: string): string {
+  return `${key}${THUMB_SUFFIX}`;
+}

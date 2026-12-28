@@ -70,6 +70,10 @@ const schema = z.object({
   ZERNIO_EDUCATIONAL_WEBHOOK_SECRET: z.string().optional(),
   ZERNIO_EDUCATIONAL_PROFILE_ID: z.string().optional(),
   ZERNIO_EDUCATIONAL_ACCOUNT_ID: z.string().optional(),
+  /** UUID бота на отдельном подключении Zernio (если не задан — прежний AATeach). */
+  ZERNIO_EDUCATIONAL_BOT_ID: z.string().optional(),
+  /** Служебные/тестовые боты через запятую (исключаются из выручки и партнёрки). */
+  INTERNAL_TENANT_IDS: z.string().optional(),
   ZERNIO_BASE_URL: z.string().url().optional(),
 
   /**
