@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { acceptStaffInviteFn, staffInviteInfoFn } from "@/app/admin/team-invite.functions";
-import { ADMIN_LOCALE_LABELS, adminT } from "@/app/i18n/admin";
+import { ADMIN_LOCALE_LABELS, adminT, loadAdminLocale } from "@/app/i18n/admin";
 import { ErrorBox, Field, ThemeToggle, useAction } from "@/app/ui";
 import { isLocale, SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
 
@@ -24,7 +24,7 @@ function InvitePage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("ff-admin-locale");
-      if (isLocale(saved)) setLocale(saved);
+      if (isLocale(saved)) void loadAdminLocale(saved).then(() => setLocale(saved));
     } catch {
       /* без localStorage — русский */
     }
@@ -65,7 +65,7 @@ function InvitePage() {
             aria-label={t("nav.language")}
             onChange={(e) => {
               const l = e.target.value as Locale;
-              setLocale(l);
+              void loadAdminLocale(l).then(() => setLocale(l));
               try {
                 localStorage.setItem("ff-admin-locale", l);
               } catch {

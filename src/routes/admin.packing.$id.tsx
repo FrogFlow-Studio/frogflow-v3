@@ -14,6 +14,9 @@ export const Route = createFileRoute("/admin/packing/$id")({
       adminShopFn(),
       packingSlipFn({ data: { id: Number(params.id) } }).catch(() => null),
     ]);
+    if (shop && shop.locale !== "ru") {
+      await import("@/app/i18n/admin").then((m) => m.loadAdminLocale(shop.locale));
+    }
     return { shop, data };
   },
   component: PackingPage,

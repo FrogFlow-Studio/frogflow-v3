@@ -7,7 +7,7 @@ import {
   setAdminLocaleFn,
   switchShopFn,
 } from "@/app/admin/shop.functions";
-import { ADMIN_LOCALE_LABELS, adminT } from "@/app/i18n/admin";
+import { ADMIN_LOCALE_LABELS, adminT, loadAdminLocale } from "@/app/i18n/admin";
 import { Badge, PageTitleAddon, Shell, ThemeToggle } from "@/app/ui";
 import { HelpPanelProvider, PageHelp } from "@/app/admin/help-panel";
 import { AdminBottomBar, AdminNavLinks } from "@/app/admin/admin-nav";
@@ -27,8 +27,14 @@ export const Route = createFileRoute("/admin/_authed")({
     const shop = await adminShopFn();
     if (!shop) throw redirect({ to: "/admin/login" });
     if (!adminPageAvailable(shop, location.pathname)) throw redirect({ to: "/admin" });
-    // «Несколько ботов»: связанные магазины владельца; сбой — просто без переключателя.
-    const group = await adminShopsFn().catch(() => null);
+    // Динамический импорт в beforeLoad, чтобы словарь админки не тянулся в общий бандл сайта.
+    const [, group] = await Promise.all([
+      shop.locale === "ru"
+        ? Promise.resolve()
+        : import("@/app/i18n/admin").then((m) => m.loadAdminLocale(shop.locale)),
+      // «Несколько ботов»: связанные магазины владельца; сбой — просто без переключателя.
+      adminShopsFn().catch(() => null),
+    ]);
     return { shop, group };
   },
   component: Layout,
@@ -51,7 +57,7 @@ function Layout() {
   const nav = buildAdminNav(live ? { ...shop, ...live } : shop);
   const create = createActions(nav, shop);
   const switchLocale = async (locale: Locale) => {
-    await setAdminLocaleFn({ data: { locale } });
+    await Promise.all([loadAdminLocale(locale), setAdminLocaleFn({ data: { locale } })]);
     await router.invalidate();
   };
   const switchShop = async (botId: string) => {
