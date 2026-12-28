@@ -44,6 +44,7 @@ describe("меню админки", () => {
     const nav = buildAdminNav(subs);
     const all = labels(subs);
     expect(nav.overview.to).toBe("/admin/grade-subs");
+    expect(nav.pinned).not.toContain("/admin/grade-subs");
     expect(all[0]).toBe("/admin/grade-subs");
     for (const p of ["/admin/orders", "/admin/products", "/admin/broadcasts", "/admin/analytics"])
       expect(all).toContain(p);

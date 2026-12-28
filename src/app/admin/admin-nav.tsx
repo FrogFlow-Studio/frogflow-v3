@@ -75,13 +75,16 @@ export function AdminNavLinks({
 }) {
   const isActive = useActive();
   const order = nav.pinned ?? PINNED;
-  const isPinned = (i: NavItem) => !i.hash && order.includes(navKey(i));
+  const overviewKey = navKey(nav.overview);
+  // Пункт `overview` уже показан сверху — не дублируем его ни в закреплённых, ни в группах.
+  const isOverview = (i: NavItem) => !i.hash && navKey(i) === overviewKey;
+  const isPinned = (i: NavItem) => !i.hash && !isOverview(i) && order.includes(navKey(i));
   const pinned = nav.groups
     .flatMap((g) => g.items)
     .filter(isPinned)
     .sort((a, b) => order.indexOf(navKey(a)) - order.indexOf(navKey(b)));
   const groups = nav.groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => !isPinned(i)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => !isPinned(i) && !isOverview(i)) }))
     .filter((g) => g.items.length > 0);
   const activeGroup = groups.find((g) => g.items.some(isActive))?.id ?? null;
   const [open, setOpen] = useState<string | null>(activeGroup);

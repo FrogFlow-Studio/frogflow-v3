@@ -437,7 +437,7 @@ function buildNav(shop: NavShop): AdminNav {
       overview: grade,
       groups: short,
       primary: compact<NavItem>([grade, orders, analytics.items[0], products]),
-      pinned: ["/admin/grade-subs", "/admin/orders", "/admin/chat"],
+      pinned: ["/admin/orders", "/admin/chat"],
     };
   }
   return { overview, groups, primary: [overview, orders, products, fourth] };
