@@ -110,6 +110,12 @@ describe("карта сайта витрины", () => {
     expect(lines).toContain("Allow: /api/img/");
     expect(lines).toContain("Disallow: /api/");
   });
+
+  it("каталог в другом порядке (?sort=) не обходится, сам каталог открыт", () => {
+    const lines = robotsTxt("https://www.frogflow.tech/sitemap.xml").split("\n");
+    expect(lines).toContain("Disallow: /*?*sort=");
+    expect(lines).not.toContain("Disallow: /s/");
+  });
 });
 
 describe("индекс карт на общем адресе", () => {

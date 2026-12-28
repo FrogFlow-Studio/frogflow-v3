@@ -1,11 +1,13 @@
 import { landingHeaders } from "@/app/landing/page-headers";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { z } from "zod";
-import { landingT } from "@/app/i18n/landing";
+import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX, blogIndexUrl } from "@/app/landing/articles";
 import { OG_IMAGE_META, OG_LOCALE } from "@/app/landing/config";
-import { Footer, Header, LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { CONTENT_UI, ContentHero, ContentPage, readingMinutes } from "@/app/landing/content-page";
+import { WRAP } from "@/app/landing/home";
+import { withLang } from "@/app/landing/legal-links";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 
 /** Список статей платформы: /blog, язык — `?lang=`. Статьи — app/landing/articles. */
@@ -13,7 +15,11 @@ export const Route = createFileRoute("/blog/")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
   loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: ({ deps }) => ({ locale: (isLocale(deps.lang) ? deps.lang : "ru") as Locale }),
+  loader: async ({ deps }) => {
+    const res = await signupEnabledFn().catch(() => null);
+    const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
+    return { signup: res?.enabled === true, locale };
+  },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { locale } = loaderData;
@@ -43,41 +49,37 @@ export const Route = createFileRoute("/blog/")({
 });
 
 function BlogIndex() {
-  const { locale } = Route.useLoaderData();
-  const t = landingT(locale);
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
+  const { signup, locale } = Route.useLoaderData();
+  const ui = CONTENT_UI[locale];
   return (
-    <div className="theme-night flex min-h-screen flex-col bg-bg text-fg">
-      <Header t={t} locale={locale} blog />
-      <main className="mx-auto w-full max-w-3xl px-4 pt-10 pb-14 md:pt-16">
-        <h1 className="font-display text-3xl font-bold tracking-tight md:text-[40px]">
-          {BLOG_INDEX[locale].h1}
-        </h1>
-        <p className="mt-4 text-lg text-muted">{BLOG_INDEX[locale].description}</p>
-        <ul className="mt-10 grid gap-6">
-          {ARTICLE_SLUGS.map((slug) => {
-            const a = ARTICLES[slug][locale];
-            return (
-              <li key={slug} className="rounded-xl border border-line p-6">
-                <h2 className="font-display text-xl font-bold">
-                  <Link
-                    to="/blog/$slug"
-                    params={{ slug }}
-                    search={langSearch(locale)}
-                    className="hover:text-accent"
-                  >
+    <ContentPage locale={locale} signup={signup} langHref={(l) => withLang("/blog", l)}>
+      <ContentHero title={BLOG_INDEX[locale].h1} lead={BLOG_INDEX[locale].description} />
+      <ol className={`${WRAP} mt-6 grid`}>
+        {ARTICLE_SLUGS.map((slug) => {
+          const a = ARTICLES[slug][locale];
+          const minutes = readingMinutes([a.lead, ...a.sections.flatMap((x) => x.p)]);
+          return (
+            <li key={slug} className="border-b border-line">
+              <Link
+                to="/blog/$slug"
+                params={{ slug }}
+                search={langSearch(locale)}
+                className="group grid gap-3 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:py-10"
+              >
+                <h2 className="font-display text-[26px] leading-[1.08] text-balance md:text-[34px]">
+                  <span className="bg-[linear-gradient(var(--lime),var(--lime))] bg-[length:0%_0.3em] bg-[position:0_88%] bg-no-repeat transition-[background-size] duration-500 group-hover:bg-[length:100%_0.3em] group-focus-visible:bg-[length:100%_0.3em]">
                     {a.h1}
-                  </Link>
+                  </span>
                 </h2>
-                <p className="mt-2 text-muted">{a.description}</p>
-              </li>
-            );
-          })}
-        </ul>
-      </main>
-      <Footer t={t} locale={locale} article />
-    </div>
+                <div className="grid content-start gap-3">
+                  <p className="text-[17px] leading-relaxed text-muted">{a.description}</p>
+                  <p className="text-sm font-semibold">{ui.minutes(minutes)}</p>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </ContentPage>
   );
 }

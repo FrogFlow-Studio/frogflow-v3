@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAPTURE_KEY,
+  SAVE_LAUNCH_PARAMS_SCRIPT,
   SDK_PARAMS_KEY,
   captureLaunchParams,
   initDataFromLaunchParams,
@@ -98,5 +99,34 @@ describe("initData Telegram Mini App без SDK", () => {
     };
     expect(captureLaunchParams({ hash: `#tgWebAppData=${enc}`, search: "" }, broken)).toBe(INIT);
     expect(captureLaunchParams({ hash: "", search: "" }, broken)).toBe("");
+  });
+});
+
+describe("SAVE_LAUNCH_PARAMS_SCRIPT", () => {
+  const run = (hash: string, store: Map<string, string>) => {
+    const sessionStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    new Function("location", "sessionStorage", SAVE_LAUNCH_PARAMS_SCRIPT)({ hash }, sessionStorage);
+  };
+
+  it("кладёт параметры запуска туда, где их ищет SDK, и мы их потом находим", () => {
+    const store = new Map<string, string>();
+    const data = "query_id=1&user=%7B%22id%22%3A5%7D&auth_date=1&hash=ab";
+    run(
+      `#tgWebAppData=${encodeURIComponent(data)}&tgWebAppVersion=7.10&tgWebAppPlatform=ios`,
+      store,
+    );
+    const saved = JSON.parse(store.get(SDK_PARAMS_KEY) ?? "{}");
+    expect(saved.tgWebAppVersion).toBe("7.10");
+    expect(saved.tgWebAppPlatform).toBe("ios");
+    expect(initDataFromSdkJson(store.get(SDK_PARAMS_KEY))).toBe(data);
+  });
+
+  it("вне Telegram ничего не пишет", () => {
+    const store = new Map<string, string>();
+    run("#catalog", store);
+    expect(store.size).toBe(0);
   });
 });

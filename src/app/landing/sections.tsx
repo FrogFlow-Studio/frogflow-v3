@@ -47,12 +47,15 @@ export const langSearch = (l: Locale) => ({ lang: l === "ru" ? undefined : l });
 
 /** Шрифты публичных страниц: Exo 2 (как в логотипе) для заголовков, Onest для текста. */
 export const LANDING_FONT_LINKS = [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
-  {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,800;1,900&family=Onest:wght@400;500;600;700&display=swap",
-  },
+  // Шрифты лежат на своём домене (@font-face в styles.css): без похода в Google и без
+  // блокирующей таблицы стилей. Заранее тянем кириллицу заголовка и текста — их видно первыми.
+  ...["exo2-cyrillic", "onest-cyrillic"].map((f) => ({
+    rel: "preload",
+    href: `/fonts/${f}.woff2`,
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous" as const,
+  })),
 ];
 
 /** Знак FrogFlow: лягушка с иконки студии. */
@@ -554,13 +557,13 @@ export function FinalCta({ t, signup, page }: { t: LandingT; signup: boolean; pa
       label: "Telegram",
       value: `@${CONTACTS.telegram}`,
       href: `https://t.me/${CONTACTS.telegram}`,
-      color: "#2a9bd8",
+      color: "#1f7ab0",
     },
     CONTACTS.whatsapp && {
       label: "WhatsApp",
       value: `+${CONTACTS.whatsapp}`,
       href: `https://wa.me/${CONTACTS.whatsapp}`,
-      color: "#25a55a",
+      color: "#1e8449",
     },
   ].filter((c): c is { label: string; value: string; href: string; color: string } => !!c);
   return (

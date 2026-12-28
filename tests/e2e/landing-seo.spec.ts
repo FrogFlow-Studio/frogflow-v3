@@ -37,7 +37,13 @@ test("список статей /blog ведёт на статью, статья
   const errors = await watch(page);
   await page.goto("/blog");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Статьи");
-  await page.getByRole("heading", { level: 2 }).first().getByRole("link").click();
+  // Строка списка — ссылка целиком, заголовок статьи внутри неё.
+  await page
+    .getByRole("main")
+    .getByRole("link")
+    .filter({ has: page.getByRole("heading", { level: 2 }) })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/blog\/[a-z-]+$/);
   const ld = await page.locator('script[type="application/ld+json"]').first().textContent();
   expect(ld).toContain('"dateModified"');

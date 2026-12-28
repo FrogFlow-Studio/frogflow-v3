@@ -1,12 +1,13 @@
 import { landingHeaders } from "@/app/landing/page-headers";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { z } from "zod";
-import { landingT } from "@/app/i18n/landing";
 import { OG_IMAGE_META, OG_LOCALE, CONTACTS } from "@/app/landing/config";
 import { LEGAL, LEGAL_UI, LEGAL_UPDATED } from "@/app/landing/legal";
 import { LEGAL_META, isLegalDoc, legalUrl } from "@/app/landing/legal-links";
-import { Footer, Header, LANDING_FONT_LINKS, langSearch } from "@/app/landing/sections";
+import { LANDING_FONT_LINKS } from "@/app/landing/sections";
+import { ContentHero, ContentPage, TocText, dotDate } from "@/app/landing/content-page";
+import { withLang } from "@/app/landing/legal-links";
+import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { SUPPORTED_LOCALES, isLocale, type Locale } from "@/core/i18n/locale";
 
 /**
@@ -18,10 +19,11 @@ export const Route = createFileRoute("/legal/$doc")({
   headers: landingHeaders,
   validateSearch: z.object({ lang: z.string().optional() }),
   loaderDeps: ({ search }) => ({ lang: search.lang }),
-  loader: ({ params, deps }) => {
+  loader: async ({ params, deps }) => {
     if (!isLegalDoc(params.doc)) throw notFound();
+    const res = await signupEnabledFn().catch(() => null);
     const locale: Locale = isLocale(deps.lang) ? deps.lang : "ru";
-    return { locale, doc: params.doc };
+    return { signup: res?.enabled === true, locale, doc: params.doc };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
@@ -56,50 +58,29 @@ export const Route = createFileRoute("/legal/$doc")({
 });
 
 function LegalView() {
-  const { locale, doc } = Route.useLoaderData();
-  const t = landingT(locale);
+  const { signup, locale, doc } = Route.useLoaderData();
   const d = LEGAL[doc][locale];
   const ui = LEGAL_UI[locale];
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
-  const [y, m, day] = LEGAL_UPDATED.split("-");
-
   return (
-    <div className="theme-night flex min-h-screen flex-col bg-bg text-fg">
-      <Header t={t} locale={locale} legal={doc} />
-      <main>
-        <article className="mx-auto w-full max-w-3xl px-4 pt-10 pb-14 md:pt-16">
-          <Link to="/" search={langSearch(locale)} className="text-sm text-muted hover:text-fg">
-            ← {ui.back}
-          </Link>
-          <h1 className="mt-4 font-display text-3xl leading-[1.15] font-bold tracking-tight text-balance md:text-[40px]">
-            {d.h1}
-          </h1>
-          <p className="mt-3 text-sm text-muted">
-            {ui.updated} {`${day}.${m}.${y}`}
-          </p>
-          <p className="mt-5 text-lg text-muted">{d.lead}</p>
-          {d.sections.map((s) => (
-            <section key={s.h} className="mt-10">
-              <h2 className="font-display text-xl leading-tight font-bold text-balance md:text-2xl">
-                {s.h}
-              </h2>
-              {s.p.map((text) => (
-                <p key={text} className="mt-3 leading-relaxed">
-                  {text}
-                </p>
-              ))}
-            </section>
-          ))}
-          {(CONTACTS.telegram || CONTACTS.whatsapp) && (
-            <section className="mt-10 border-t border-line pt-6">
-              <h2 className="font-display text-lg font-bold">{ui.contact}</h2>
-              <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 font-semibold text-accent">
+    <ContentPage
+      locale={locale}
+      signup={signup}
+      final={false}
+      langHref={(l) => withLang(`/legal/${doc}`, l)}
+    >
+      <ContentHero title={d.h1} lead={d.lead} kicker={`${ui.updated} ${dotDate(LEGAL_UPDATED)}`} />
+      <TocText
+        locale={locale}
+        sections={d.sections}
+        after={
+          (CONTACTS.telegram || CONTACTS.whatsapp) && (
+            <div className="rounded-3xl border border-line bg-surface p-6 md:p-8">
+              <h2 className="font-display text-2xl">{ui.contact}</h2>
+              <p className="mt-4 flex flex-wrap gap-3">
                 {CONTACTS.telegram && (
                   <a
                     href={`https://t.me/${CONTACTS.telegram}`}
-                    className="underline underline-offset-4"
+                    className="btn-secondary px-5 py-2.5 text-sm"
                   >
                     Telegram
                   </a>
@@ -107,17 +88,16 @@ function LegalView() {
                 {CONTACTS.whatsapp && (
                   <a
                     href={`https://wa.me/${CONTACTS.whatsapp}`}
-                    className="underline underline-offset-4"
+                    className="btn-secondary px-5 py-2.5 text-sm"
                   >
                     WhatsApp
                   </a>
                 )}
               </p>
-            </section>
-          )}
-        </article>
-      </main>
-      <Footer t={t} locale={locale} article />
-    </div>
+            </div>
+          )
+        }
+      />
+    </ContentPage>
   );
 }

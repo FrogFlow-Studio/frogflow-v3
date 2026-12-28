@@ -7,6 +7,7 @@ import { storeInfoFn } from "@/app/storefront/storefront.functions";
 import { storeShareFn } from "@/app/storefront/share.functions";
 import { shopLinks, shopMeta } from "@/core/storefront/share";
 import { CartProvider, useCart, useTelegramWebApp } from "@/app/storefront/cart";
+import { SAVE_LAUNCH_PARAMS_SCRIPT } from "@/app/storefront/tg-init-data";
 import { FavoritesProvider, useFavorites } from "@/app/storefront/favorites";
 import { MarketBand } from "@/app/storefront/market-band";
 import { TelegramBackButton } from "@/app/storefront/telegram-back";
@@ -46,7 +47,12 @@ export const Route = createFileRoute("/s/$slug")({
           })
         : [{ title: fallback }],
       links: loaderData ? shopLinks(loaderData.slug, loaderData.share.installable) : [],
-      scripts: [{ src: "https://telegram.org/js/telegram-web-app.js" }],
+      // SDK Telegram — async: в обычном браузере витрина не ждёт telegram.org (аудит 28.12).
+      // Параметры запуска до SDK сохраняет встроенный скрипт, хук ждёт SDK (useTelegramWebApp).
+      scripts: [
+        { children: SAVE_LAUNCH_PARAMS_SCRIPT },
+        { src: "https://telegram.org/js/telegram-web-app.js", async: true },
+      ],
     };
   },
   component: StoreLayout,
@@ -192,7 +198,8 @@ function StoreFrame() {
       </main>
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-6 text-xs text-muted">
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {/* Ссылки не ниже 24 px — палец попадает (WCAG 2.5.8, аудит 28.12). */}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 [&>a]:inline-flex [&>a]:min-h-6 [&>a]:items-center">
             {shop.hasAbout && (
               <Link to="/s/$slug/about" params={{ slug: shop.slug }}>
                 {t("footer.aboutShop")}

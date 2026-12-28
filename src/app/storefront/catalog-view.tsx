@@ -393,7 +393,7 @@ export function CatalogView({
               min: s.min,
               max: s.max,
             }}
-            className={`badge shrink-0 px-3 py-1.5 ${!s.category ? "border-accent bg-accent/10 text-accent" : ""}`}
+            className={`badge shrink-0 px-3 py-1.5 ${!s.category ? "border-accent bg-accent/10 font-semibold" : ""}`}
           >
             {t("catalog.all")}
           </CatalogLink>
@@ -412,7 +412,7 @@ export function CatalogView({
                 min: s.min,
                 max: s.max,
               }}
-              className={`badge shrink-0 px-3 py-1.5 ${active === c.id ? "border-accent bg-accent/10 text-accent" : ""}`}
+              className={`badge shrink-0 px-3 py-1.5 ${active === c.id ? "border-accent bg-accent/10 font-semibold" : ""}`}
             >
               {c.name}
             </CatalogLink>
@@ -435,7 +435,7 @@ export function CatalogView({
               min: s.min,
               max: s.max,
             }}
-            className={`badge shrink-0 px-3 py-1 ${s.category === subParent ? "border-accent bg-accent/10 text-accent" : ""}`}
+            className={`badge shrink-0 px-3 py-1 ${s.category === subParent ? "border-accent bg-accent/10 font-semibold" : ""}`}
           >
             {t("catalog.all")}
           </CatalogLink>
@@ -454,7 +454,7 @@ export function CatalogView({
                 min: s.min,
                 max: s.max,
               }}
-              className={`badge shrink-0 px-3 py-1 ${path.includes(c.id) ? "border-accent bg-accent/10 text-accent" : ""}`}
+              className={`badge shrink-0 px-3 py-1 ${path.includes(c.id) ? "border-accent bg-accent/10 font-semibold" : ""}`}
             >
               {c.name}
             </CatalogLink>
@@ -467,7 +467,7 @@ export function CatalogView({
           <CatalogLink
             slug={slug}
             search={{ ...s, lang: undefined, page: undefined }}
-            className={`badge shrink-0 px-3 py-1 ${!lang ? "border-accent bg-accent/10 text-accent" : ""}`}
+            className={`badge shrink-0 px-3 py-1 ${!lang ? "border-accent bg-accent/10 font-semibold" : ""}`}
           >
             {t("catalog.allLanguages")}
           </CatalogLink>
@@ -476,7 +476,7 @@ export function CatalogView({
               key={l}
               slug={slug}
               search={{ ...s, lang: l, page: undefined }}
-              className={`badge shrink-0 px-3 py-1 ${lang === l ? "border-accent bg-accent/10 text-accent" : ""}`}
+              className={`badge shrink-0 px-3 py-1 ${lang === l ? "border-accent bg-accent/10 font-semibold" : ""}`}
             >
               {localeFlags[l]} {l === "kk" ? "KZ" : l.toUpperCase()}
             </CatalogLink>
@@ -617,7 +617,7 @@ export function CatalogView({
               slug={slug}
               search={{ ...s, sort: k === "catalog" ? undefined : k, page: undefined }}
               aria-current={sort === k ? "page" : undefined}
-              className={`badge shrink-0 px-3 py-1 ${sort === k ? "border-accent bg-accent/10 text-accent" : ""}`}
+              className={`badge shrink-0 px-3 py-1 ${sort === k ? "border-accent bg-accent/10 font-semibold" : ""}`}
             >
               {t(`catalog.sort.${k}`)}
             </CatalogLink>
