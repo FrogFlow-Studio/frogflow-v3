@@ -141,7 +141,7 @@ function Landing() {
         <Payments {...p} />
         <Compare {...p} />
         <Segments {...p} />
-        <Pricing t={p.lt} signup={signup} wrap={WRAP} Title={HomeTitle} />
+        <Pricing t={p.lt} signup={signup} locale={locale} wrap={WRAP} Title={HomeTitle} />
         <HomeFaq {...p} />
         <div ref={finalRef}>
           <HomeFinal {...p} />

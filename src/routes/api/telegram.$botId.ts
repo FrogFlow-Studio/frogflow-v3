@@ -85,7 +85,7 @@ export const Route = createFileRoute("/api/telegram/$botId")({
           message?: { photo?: unknown; document?: unknown };
         };
         const slow =
-          /^(confirm|reject|resend):/.test(u.callback_query?.data ?? "") ||
+          /^(confirm|reject|resend):|^gs:(f|t|ka|w|d):/.test(u.callback_query?.data ?? "") ||
           Boolean(u.message?.photo || u.message?.document);
         if (slow) {
           await runInBackground(run, "telegram.update");

@@ -5,9 +5,12 @@ import {
   Scripts,
   useRouterState,
 } from "@tanstack/react-router";
+import { useEffect, type ReactNode } from "react";
 import { privateHeaders } from "@/app/cache-policy";
+import { loadGoogleAds } from "@/app/landing/google-ads";
+import { rememberWebSource } from "@/app/storefront/source";
+import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { isLocale } from "@/core/i18n/locale";
-import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
 
 /**
@@ -64,6 +67,7 @@ function useServerLang(): string {
       const lang = (search as { lang?: unknown }).lang;
       const localized =
         pathname === "/" ||
+        pathname === "/signup" ||
         pathname.startsWith("/for/") ||
         pathname === "/blog" ||
         pathname.startsWith("/blog/") ||
@@ -76,8 +80,27 @@ function useServerLang(): string {
   });
 }
 
+function isPlatformPublicPath(pathname: string): boolean {
+  return (
+    !pathname.startsWith("/admin") &&
+    !pathname.startsWith("/operator") &&
+    !pathname.startsWith("/s/") &&
+    !pathname.startsWith("/api/")
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const lang = useServerLang();
+  const pathname = useRouterState({
+    select: (s) => (s.resolvedLocation ?? s.location).pathname,
+  });
+  // На всех публичных страницах платформы (включая /cases/* и /blog/*) сразу
+  // сохраняем gclid/utm и подключаем gtag + GA4 (если задан VITE_GA4_ID).
+  useEffect(() => {
+    if (!isPlatformPublicPath(pathname)) return;
+    rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search);
+    loadGoogleAds();
+  }, [pathname]);
   return (
     <html lang={lang}>
       <head>

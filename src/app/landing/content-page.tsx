@@ -111,18 +111,12 @@ export function ContentHero({
         className={`${WRAP} relative grid gap-10 pt-12 pb-14 md:pt-20 md:pb-20 ${aside ? "lg:grid-cols-[1.4fr_1fr] lg:items-end" : ""}`}
       >
         <div className="min-w-0 max-w-3xl">
-          {kicker && <p className="ev-rise text-sm font-medium text-muted">{kicker}</p>}
-          <h1
-            style={delay(90)}
-            className="ev-rise mt-4 font-display text-[36px] leading-[1.02] text-balance sm:text-[46px] md:text-[58px]"
-          >
+          {kicker && <p className="text-sm font-medium text-muted">{kicker}</p>}
+          <h1 className="mt-4 font-display text-[36px] leading-[1.02] text-fg text-balance sm:text-[46px] md:text-[58px]">
             {title}
           </h1>
           {lead && (
-            <p
-              style={delay(220)}
-              className="ev-rise mt-6 max-w-2xl text-[17px] leading-relaxed text-muted md:text-lg"
-            >
+            <p className="mt-6 max-w-2xl text-[17px] leading-relaxed text-muted md:text-lg">
               {lead}
             </p>
           )}

@@ -28,6 +28,7 @@ import { addToCart, clearCart } from "@/core/cart/cart";
 import { formatMoney } from "@/core/money/money";
 import { resolvePrice } from "@/core/pricing/pricing";
 import { getSetting } from "@/core/settings/settings";
+import { DELIVERY_BUDGET_MS } from "../deliver";
 import { sendWeekMaterials, type GradeWatermark } from "./send.server";
 import { mainMenu, type Bot } from "../update/bot";
 import { startCheckout } from "../update/checkout";
@@ -190,11 +191,14 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
   if (kind === "c") return show(b, classScreen(v, cls), messageId);
 
   // Бесплатный пример материалов класса (без оплаты): всё, что продавец отметил значком 🎁.
+  // Водяной знак на бесплатные примеры не ставим: они отдаются по file_id без нагрузки PDF.
   if (kind === "f") {
     const all = await readClassMaterials(b.ctx, cls.id);
-    const wm = await watermarkFor(b, v, cls.id);
+    const deadline = Date.now() + DELIVERY_BUDGET_MS;
     let sentAny = false;
     for (const s of cls.subjects) {
+      const left = deadline - Date.now();
+      if (left <= 0) break;
       const prefix = `gsub_m:${cls.id}:${s.id}:`;
       const files = [];
       const links = [];
@@ -214,8 +218,8 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
         GRADE_COPY[b.locale].freeSampleTitle(s.title),
         { files, links },
         v.cfg.protect,
-        undefined,
-        wm,
+        left,
+        null,
       );
     }
     if (!sentAny) {
@@ -240,8 +244,11 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
     const all = await readClassMaterials(b.ctx, cls.id);
     const wm = await watermarkFor(b, v, cls.id);
     const dLabel = dayLabel(week.day, today, v.locale);
+    const deadline = Date.now() + DELIVERY_BUDGET_MS;
     let sentAny = false;
     for (const s of cls.subjects) {
+      const left = deadline - Date.now();
+      if (left <= 0) break;
       const mats = all.get(materialsKey(cls.id, s.id, week.key));
       if (!mats || materialsCount(mats) === 0) continue;
       const chosen = hasWeekDays(mats) ? filterMaterialsByDay(mats, today) : mats;
@@ -255,7 +262,7 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
         GRADE_COPY[b.locale].weekFileDay(s.title, week.no, dLabel),
         chosen,
         v.cfg.protect,
-        undefined,
+        left,
         wm,
       );
     }
@@ -347,8 +354,11 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
     if (weekState(week, paid, v.now) !== "open") return show(b, classScreen(v, cls), messageId);
     const all = await readClassMaterials(b.ctx, cls.id);
     const wm = await watermarkFor(b, v, cls.id);
+    const deadline = Date.now() + DELIVERY_BUDGET_MS;
     let sentAny = false;
     for (const s of cls.subjects) {
+      const left = deadline - Date.now();
+      if (left <= 0) break;
       const mats = all.get(materialsKey(cls.id, s.id, week.key));
       if (!mats || materialsCount(mats) === 0) continue;
       sentAny = true;
@@ -360,7 +370,7 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
         GRADE_COPY[b.locale].weekFile(s.title, week.no),
         mats,
         v.cfg.protect,
-        undefined,
+        left,
         wm,
       );
     }

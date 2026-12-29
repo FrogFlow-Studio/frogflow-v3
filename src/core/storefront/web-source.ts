@@ -9,12 +9,12 @@
  * как у бота.
  */
 export const WEB_SOURCE_PREFIX = "site:";
-const PART = /^[A-Za-z0-9_.-]{1,40}$/;
-const MAX = 64;
+const PART = /^[\p{L}\p{N}_.-]{1,60}$/u;
+const MAX = 96;
 
 const clean = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
-  const s = v.trim();
+  const s = v.trim().replace(/\s+/g, "-").slice(0, 60);
   return PART.test(s) ? s : null;
 };
 
@@ -36,7 +36,7 @@ export function webSource(params: {
 
 /** Строка из браузера перед записью в базу: только то, что мог собрать webSource. */
 export function isWebSource(v: unknown): v is string {
-  return typeof v === "string" && v.length <= MAX && /^site:[A-Za-z0-9_.\-/ ]{1,59}$/.test(v);
+  return typeof v === "string" && v.length <= MAX && /^site:[\p{L}\p{N}_.\-/ ]{1,91}$/u.test(v);
 }
 
 /** Ключ в браузере; первая ссылка не перезаписывается следующими. */

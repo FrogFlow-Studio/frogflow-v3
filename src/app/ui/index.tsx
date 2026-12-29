@@ -259,10 +259,16 @@ export function Shell({
   return (
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
       <aside
-        className={`border-b border-line bg-surface md:min-h-screen md:border-r md:border-b-0 ${open ? "" : "max-md:hidden"} max-md:fixed max-md:inset-x-0 max-md:top-12 max-md:z-20`}
+        className={`border-b border-line bg-surface md:min-h-screen md:border-r md:border-b-0 ${open ? "" : "max-md:hidden"} max-md:fixed max-md:inset-x-0 max-md:top-12 max-md:bottom-14 max-md:z-30 max-md:overflow-y-auto`}
       >
         <div className="hidden h-12 items-center px-4 text-sm font-semibold md:flex">{brand}</div>
-        <nav className="space-y-0.5 p-2" onClick={() => setOpen(false)}>
+        <nav
+          className="space-y-0.5 p-2"
+          onClick={(e) => {
+            // Закрываем мобильное меню только по переходу по ссылке — не по кнопкам аккордеонов.
+            if ((e.target as HTMLElement).closest("a")) setOpen(false);
+          }}
+        >
           {nav}
         </nav>
         <div className="mt-auto border-t border-line p-2 text-xs text-muted">{user}</div>

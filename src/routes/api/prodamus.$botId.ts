@@ -59,7 +59,8 @@ async function handle(request: Request, rawBotId: string): Promise<Response> {
   const trace = (outcome: string, extra: Record<string, unknown> = {}) =>
     traceProdamus(botId, n, outcome, extra);
   if (!verifyProdamusSign(n, request.headers.get("sign"), cfg.secretKey)) {
-    await trace("bad_sign", { has_sign: Boolean(request.headers.get("sign")) });
+    // Без подписи в bot_events не пишем, чтобы спам по URL не забивал журнал клиента.
+    console.warn(`[prodamus:${botId}] bad_sign (has_sign=${Boolean(request.headers.get("sign"))})`);
     return new Response("bad sign", { status: 400 });
   }
   // Оплата VIP-подписки (кнопка «Картой РФ» в VIP-боте): order_num — vipChargeRef.

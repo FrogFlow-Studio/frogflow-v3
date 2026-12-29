@@ -23,7 +23,8 @@ export async function webCheckoutSettings(ctx: TenantContext): Promise<WebChecko
   return parseWebCheckout(await getSetting(ctx, WEB_CHECKOUT_KEY));
 }
 
-const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
+const EMAIL =
+  /^[^\s@"(),:;<>[\]\\]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 export function normalizeEmail(raw: string): string | null {
   const e = raw.trim().toLowerCase();

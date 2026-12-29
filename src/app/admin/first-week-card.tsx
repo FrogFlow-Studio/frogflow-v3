@@ -9,7 +9,15 @@ import type { FirstWeekState, FirstWeekStep } from "@/core/launch/first-week";
  * сервера и считается по данным (core/launch/first-week): кнопок «отметить
  * сделанным» здесь нет.
  */
-export function FirstWeekCard({ state, t }: { state: FirstWeekState; t: AdminT }) {
+export function FirstWeekCard({
+  state,
+  telegramConnected = true,
+  t,
+}: {
+  state: FirstWeekState;
+  telegramConnected?: boolean;
+  t: AdminT;
+}) {
   const action = (step: FirstWeekStep) => {
     switch (step) {
       case "product":
@@ -20,7 +28,7 @@ export function FirstWeekCard({ state, t }: { state: FirstWeekState; t: AdminT }
         );
       case "payment":
         return (
-          <Link to="/admin/settings" className="btn-secondary text-sm">
+          <Link to="/admin/settings" hash="payment-methods" className="btn-secondary text-sm">
             {t("week.paymentAction")}
           </Link>
         );
@@ -42,6 +50,19 @@ export function FirstWeekCard({ state, t }: { state: FirstWeekState; t: AdminT }
       <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-line" data-testid="week-progress">
         <div className="h-full bg-accent transition-all" style={{ width: `${state.percent}%` }} />
       </div>
+      {!telegramConnected && (
+        <div className="mb-4 rounded-lg border border-accent/30 bg-accent/10 p-3 text-sm">
+          <div className="font-medium">{t("week.telegram")}</div>
+          <p className="mt-1 text-xs text-muted">{t("week.telegramHint")}</p>
+          <Link
+            to="/admin/settings"
+            hash="telegram"
+            className="btn-primary mt-2.5 inline-flex text-xs"
+          >
+            {t("week.telegramAction")}
+          </Link>
+        </div>
+      )}
       <p className="mb-3 text-sm text-muted">{t("week.intro")}</p>
       <ol className="space-y-3 text-sm" data-testid="first-week">
         {state.rows.map((r) => {

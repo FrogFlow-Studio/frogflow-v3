@@ -300,8 +300,10 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
             />
           )}
         </div>
-        {/* Узкая колонка (Ж2): на телефоне идёт сразу после «Сегодня». */}
-        <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {/* Узкая колонка (Ж2): при первом запуске на телефоне поднимаем онбординг наверх. */}
+        <aside
+          className={`lg:col-start-2 lg:row-span-2 lg:row-start-1 ${firstWeek ? "max-lg:order-first" : ""}`}
+        >
           {ws && (
             <WorkspaceAside
               data={ws}
@@ -340,7 +342,9 @@ function ShopDashboard({ d }: { d: ShopDashboardData }) {
           )}
           {shop.vertical === "courses" && shop.modules.courses && <LaunchCard t={t} />}
           {shop.vertical === "courses" && shop.modules.courses && <SchoolCard t={t} loc={loc} />}
-          {firstWeek && <FirstWeekCard state={firstWeek} t={t} />}
+          {firstWeek && (
+            <FirstWeekCard state={firstWeek} telegramConnected={d.setup.telegram} t={t} />
+          )}
           {shop.role !== "accountant" &&
             !d.setup.hidden &&
             progress.percent < 100 &&

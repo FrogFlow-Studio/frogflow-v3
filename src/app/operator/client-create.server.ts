@@ -1,4 +1,5 @@
 import { type SignupOrigin } from "@/core/signup/origin";
+import type { Locale } from "@/core/i18n/locale";
 import { serviceDb } from "@/core/db/client.server";
 import type { Json } from "@/core/db-types";
 import { MODULE_KEYS, moduleDef, type ModuleKey } from "@/core/modules/registry";
@@ -28,6 +29,8 @@ export async function createClient(input: {
   challenge?: string;
   /** Откуда пришёл продавец (core/signup/origin); уже проверено. */
   signup?: SignupOrigin | null;
+  /** Язык, на котором продавец регистрировался: ставится основным для бота и панели. */
+  locale?: Locale;
 }) {
   const { data: dup, error: dupErr } = await serviceDb()
     .from("bots")
@@ -52,7 +55,11 @@ export async function createClient(input: {
       free(k) && (moduleDef(k).requires ?? []).every((r) => free(r as ModuleKey)),
     ]),
   );
-  const settings: Record<string, unknown> = { served_by: "v2", slug: input.ownerId };
+  const settings: Record<string, unknown> = {
+    served_by: "v2",
+    slug: input.ownerId,
+    ...(input.locale ? { default_locale: input.locale } : {}),
+  };
   const pricelist = pricelistDefaultFor(input.vertical, undefined);
   if (pricelist) settings.consultant_pricelist = pricelist;
   if (input.signup) settings.signup = input.signup;

@@ -18,6 +18,7 @@ import {
 import type { HomeKey, HomeT } from "@/app/i18n/home";
 import type { LandingKey, LandingT } from "@/app/i18n/landing";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
+import { trackEvent } from "./google-ads";
 import { BRAND } from "./brand";
 import {
   CLIENTS,
@@ -30,7 +31,7 @@ import {
 } from "./config";
 import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX } from "./articles";
 import { openNichePages, type NichePage } from "./niches";
-import { CaseLinks, LegalLinks, NicheLinks, langSearch } from "./sections";
+import { CaseLinks, LegalLinks, NicheLinks, langSearch, signupSearch } from "./sections";
 import { delay } from "./motion";
 
 export type HomeProps = { t: HomeT; lt: LandingT; locale: Locale; signup: boolean };
@@ -61,16 +62,18 @@ export function BrandLogo({ on = "light" }: { on?: "light" | "dark" }) {
 function SignupLink({
   locale,
   signup,
+  niche,
   className,
   children,
 }: {
   locale: Locale;
   signup: boolean;
+  niche?: NichePage;
   className: string;
   children: ReactNode;
 }) {
   return signup ? (
-    <Link to="/signup" search={{ ...langSearch(locale) }} className={className}>
+    <Link to="/signup" search={signupSearch(niche, locale)} className={className}>
       {children}
     </Link>
   ) : (
@@ -187,8 +190,8 @@ export function HomeHeader({
         </div>
       </div>
       <nav
-        aria-label={t("nav.features")}
-        className="flex gap-5 overflow-x-auto px-4 pb-2.5 text-sm font-medium whitespace-nowrap lg:hidden"
+        aria-label="Mobile navigation"
+        className="flex gap-5 overflow-x-auto px-4 pb-2.5 text-sm font-medium whitespace-nowrap [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
       >
         {links}
       </nav>
@@ -196,14 +199,17 @@ export function HomeHeader({
   );
 }
 
-const WORKS_WITH: Array<{ name: string; color: string }> = [
-  { name: "Instagram", color: "#e1306c" },
-  { name: "Telegram", color: "#2a9bd8" },
-  { name: "WhatsApp", color: "#25a55a" },
-  { name: "Kaspi", color: "#f14635" },
-  { name: "Робокасса", color: "#7b61ff" },
-  { name: "Продамус", color: "#0d0f0e" },
-];
+function worksWith(locale: Locale): Array<{ name: string; color: string }> {
+  const latin = locale === "en" || locale === "uz";
+  return [
+    { name: "Instagram", color: "#e1306c" },
+    { name: "Telegram", color: "#2a9bd8" },
+    { name: "WhatsApp", color: "#25a55a" },
+    { name: "Kaspi", color: "#f14635" },
+    { name: latin ? "Robokassa" : "Робокасса", color: "#7b61ff" },
+    { name: latin ? "Prodamus" : "Продамус", color: "#0d0f0e" },
+  ];
+}
 
 /** Первый экран: обещание, кнопки и картинка продукта. `ctaRef` — для нижней кнопки на телефоне. */
 export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HTMLDivElement> }) {
@@ -247,6 +253,7 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
                 href={DEMO_URL}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => trackEvent("demo_bot_click", { place: "hero" })}
                 className="btn-secondary px-7 py-4 text-base"
               >
                 {t("hero.ctaDemo")}
@@ -276,7 +283,7 @@ export function Hero({ t, locale, signup, ctaRef }: HomeProps & { ctaRef: Ref<HT
             {t("works.label")}
           </span>
           <ul className="flex flex-wrap gap-2">
-            {WORKS_WITH.map((w, i) => (
+            {worksWith(locale).map((w, i) => (
               <li
                 key={w.name}
                 style={delay(700 + i * 70)}
@@ -1033,7 +1040,7 @@ export function HomeFaq({ t, lt }: HomeProps) {
   );
 }
 
-export function HomeFinal({ t, locale, signup }: HomeProps) {
+export function HomeFinal({ t, locale, signup, niche }: HomeProps & { niche?: NichePage }) {
   const contacts = [
     CONTACTS.telegram && {
       label: "Telegram",
@@ -1081,6 +1088,7 @@ export function HomeFinal({ t, locale, signup }: HomeProps) {
                 <SignupLink
                   locale={locale}
                   signup={signup}
+                  niche={niche}
                   className={`${INK_BTN} px-7 py-4 text-base`}
                 >
                   {t("final.cta")}
@@ -1106,6 +1114,7 @@ export function HomeFinal({ t, locale, signup }: HomeProps) {
                   href={c.href}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => trackEvent("contact_click", { channel: c.label, place: "final" })}
                   className="ev-card flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm"
                 >
                   <span
@@ -1134,10 +1143,11 @@ export function HomeFooter({
   lt,
   locale,
   langHref,
-}: HomeProps & { langHref?: (l: Locale) => string }) {
+  hasSticky,
+}: HomeProps & { langHref?: (l: Locale) => string; hasSticky?: boolean }) {
   const base = langHref ? `/${locale === "ru" ? "" : `?lang=${locale}`}` : "";
   return (
-    <footer className={`enveriq-ink mt-16 ${langHref ? "" : "pb-24 md:pb-0"}`}>
+    <footer className={`enveriq-ink mt-16 ${!langHref || hasSticky ? "pb-24 md:pb-0" : ""}`}>
       <div className={`${WRAP} grid gap-10 py-12 md:grid-cols-[1.3fr_1fr_1fr]`}>
         <div className="grid content-start gap-3">
           <BrandLogo on="dark" />
@@ -1194,7 +1204,13 @@ export function HomeFooter({
  * Кнопка внизу экрана на телефоне: появляется, когда кнопки первого экрана
  * ушли из вида, и прячется у последнего призыва и подвала.
  */
-export function StickyCta({ t, locale, signup, visible }: HomeProps & { visible: boolean }) {
+export function StickyCta({
+  t,
+  locale,
+  signup,
+  niche,
+  visible,
+}: HomeProps & { niche?: NichePage; visible: boolean }) {
   return (
     <div
       inert={!visible}
@@ -1203,7 +1219,12 @@ export function StickyCta({ t, locale, signup, visible }: HomeProps & { visible:
         visible ? "translate-y-0" : "pointer-events-none translate-y-full"
       }`}
     >
-      <SignupLink locale={locale} signup={signup} className="btn-primary w-full py-3.5 text-base">
+      <SignupLink
+        locale={locale}
+        signup={signup}
+        niche={niche}
+        className="btn-primary w-full py-3.5 text-base"
+      >
         {signup ? t("hero.ctaSignup", { days: TRIAL_DAYS }) : t("hero.ctaLogin")}
       </SignupLink>
     </div>

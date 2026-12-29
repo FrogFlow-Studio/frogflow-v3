@@ -24,7 +24,7 @@ export const signImageThumbFn = createServerFn({ method: "POST" })
     if (!isIssuedUploadKey(ctx.tenant.id, data.key)) return null;
     const { serviceDb } = await import("@/core/db/client.server");
     const bucket = serviceDb().storage.from("product-images");
-    const signed = await bucket.createSignedUploadUrl(thumbKey(data.key), { upsert: true });
+    const signed = await bucket.createSignedUploadUrl(thumbKey(data.key));
     if (signed.error || !signed.data) return null;
     return { url: signed.data.signedUrl };
   });

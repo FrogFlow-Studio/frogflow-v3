@@ -10,7 +10,7 @@ import { sha256Hex } from "@/lib/hash";
  * в payload. Вместе с задачей для браузера (challenge.ts) и полем-приманкой
  * это защита открытой формы от ботов.
  */
-export const SIGNUP_LIMITS = { perIpPerDay: 2, totalPerDay: 20 } as const;
+export const SIGNUP_LIMITS = { perIpPerDay: 8, totalPerDay: 150 } as const;
 
 /** Адрес в журнал — не как есть, а 16 байт sha256. */
 export function ipHash(ip: string | null): string {
@@ -64,4 +64,51 @@ export async function claimChallenge(nonce: string, now = Date.now()): Promise<s
   if (error) return SIGNUP_UNAVAILABLE;
   await pruneSignupChallenges(now).catch(() => undefined);
   return null;
+}
+
+/** Вернуть задачу, если создание не дошло до вставки (например, занятый логин). */
+export async function releaseChallenge(nonce: string): Promise<void> {
+  await serviceDb()
+    .from("operator_settings")
+    .delete()
+    .eq("key", `${CHALLENGE_PREFIX}${nonce}`)
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
+/**
+ * Атомарная бронь дневного слота по IP (закрывает TOCTOU-гонку при параллельных
+ * запросах с одного адреса). Возвращает ключ брони для отката при ошибке валидации
+ * или `{ error }` при исчерпании дневного лимита.
+ */
+export async function claimIpSlot(
+  hash: string,
+  now = Date.now(),
+): Promise<{ slotKey: string } | { error: string }> {
+  const db = serviceDb();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const exp = new Date(now + 24 * 3600_000).toISOString();
+  for (let i = 0; i < SIGNUP_LIMITS.perIpPerDay; i++) {
+    const slotKey = `${CHALLENGE_PREFIX}ip:${day}:${hash.slice(0, 16)}:${i}`;
+    const { error } = await db.from("operator_settings").insert({ key: slotKey, value: exp });
+    if (!error) return { slotKey };
+    if (error.code !== "23505") return { error: SIGNUP_UNAVAILABLE };
+  }
+  return {
+    error: "С этого адреса уже зарегистрированы магазины. Попробуйте завтра или напишите нам.",
+  };
+}
+
+/** Освободить слот IP, если регистрация не прошла проверку (например, логин занят). */
+export async function releaseIpSlot(slotKey: string): Promise<void> {
+  await serviceDb()
+    .from("operator_settings")
+    .delete()
+    .eq("key", slotKey)
+    .then(
+      () => undefined,
+      () => undefined,
+    );
 }

@@ -140,7 +140,7 @@ function ArticleView() {
             {signup ? (
               <Link
                 to="/signup"
-                search={signupSearch(SIGNUP_NICHE[slug])}
+                search={signupSearch(SIGNUP_NICHE[slug], locale)}
                 className="btn-primary px-7 py-4 text-base"
               >
                 {a.cta}

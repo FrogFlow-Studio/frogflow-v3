@@ -219,6 +219,7 @@ export async function listOrderEvents(ctx: TenantContext, orderId: number): Prom
         .from("zernio_logs")
         .select("id, created_at, event_type, payload")
         .eq("status", ORDER_EVENT_STATUS)
+        .like("event_id", `order:${orderId}:%`)
         .like("event_type", "order.%")
         .eq("payload->>order_id", String(orderId))
         .order("created_at", { ascending: true })

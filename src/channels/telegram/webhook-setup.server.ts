@@ -44,6 +44,11 @@ export async function ensureTelegramWebhook(tenant: Tenant, force = false): Prom
   if (tenant.settings.served_by !== "v2" || !tenant.telegramTokenEnc) {
     return { ok: false, url: null, pending: 0, error: "клиент не на v2 или без токена" };
   }
+  // Отозванный/мёртвый токен уже отмечен (webhook_ok: false) — крон не долбит Telegram 401 каждый час;
+  // при замене токена или кнопке «Починить» передаётся force = true.
+  if (!force && tenant.settings.telegram?.webhook_ok === false) {
+    return { ok: false, url: null, pending: 0, error: "токен отключён (401), переподключите" };
+  }
   const { APP_URL, WEBHOOK_SECRET, TELEGRAM_API_BASE } = env();
   const ctx = tenantContext(tenant);
   const api = telegramApi(ctx.secrets.telegramToken(), TELEGRAM_API_BASE);
@@ -56,6 +61,10 @@ export async function ensureTelegramWebhook(tenant: Tenant, force = false): Prom
     pending_update_count?: number;
     allowed_updates?: string[];
   }>("getWebhookInfo");
+  if (!info.ok && info.error_code === 401) {
+    await patchTenantSettings(tenant.id, { telegram: { webhook_ok: false } }).catch(() => {});
+    return { ok: false, url: null, pending: 0, error: info.description ?? "401 Unauthorized" };
+  }
   const current = info.result?.url ?? null;
   const pending = info.result?.pending_update_count ?? 0;
   // Новый тип обновлений (pre_checkout_query для Stars) — повод переставить вебхук.

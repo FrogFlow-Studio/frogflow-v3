@@ -1,8 +1,8 @@
 import { landingHeaders } from "@/app/landing/page-headers";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { rememberWebSource } from "@/app/storefront/source";
-import { loadGoogleAds } from "@/app/landing/google-ads";
+import { loadGoogleAds, trackEvent } from "@/app/landing/google-ads";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { z } from "zod";
 import { signupEnabledFn } from "@/app/signup/signup.functions";
@@ -10,7 +10,14 @@ import { landingT, type LandingKey, type LandingT } from "@/app/i18n/landing";
 import { homeT } from "@/app/i18n/home";
 import { BRAND } from "@/app/landing/brand";
 import { DEMO_URL, TRIAL_DAYS } from "@/app/landing/config";
-import { HomeFooter, HomeHeader, type HomeProps } from "@/app/landing/home";
+import {
+  HomeFinal,
+  HomeFooter,
+  HomeHeader,
+  StickyCta,
+  useStickyCta,
+  type HomeProps,
+} from "@/app/landing/home";
 import { withLang } from "@/app/landing/legal-links";
 import {
   NICHE_PRICING,
@@ -22,7 +29,6 @@ import {
 } from "@/app/landing/niches";
 import {
   Faq,
-  FinalCta,
   landingFontLinks,
   NicheLinks,
   Pricing,
@@ -119,6 +125,9 @@ function NichePageView() {
   // utm и ref рекламы запоминаются и уйдут с регистрацией (core/signup/origin).
   useEffect(() => rememberWebSource(PLATFORM_SOURCE_SLUG, window.location.search), []);
   useEffect(() => loadGoogleAds(), []);
+  const heroCta = useRef<HTMLDivElement>(null);
+  const finalRef = useRef<HTMLDivElement>(null);
+  const sticky = useStickyCta(heroCta, finalRef);
   const tier = niche === "courses" ? coursesFromTier() : null;
   const own = niche === "builder";
   const homeProps: HomeProps = {
@@ -149,11 +158,11 @@ function NichePageView() {
                 {t("niche.courses.fromTier", { tier: TIER_TITLES[tier] })}
               </p>
             )}
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div ref={heroCta} className="mt-7 flex flex-wrap gap-3">
               {signup ? (
                 <Link
                   to="/signup"
-                  search={signupSearch(niche)}
+                  search={signupSearch(niche, locale)}
                   className="btn-primary px-5 py-3 text-base"
                 >
                   {own
@@ -172,6 +181,7 @@ function NichePageView() {
                   href={DEMO_URL}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => trackEvent("demo_bot_click", { place: `niche_${niche}` })}
                   className="btn-secondary px-5 py-3 text-base"
                 >
                   {t("hero.ctaDemo")}
@@ -252,7 +262,13 @@ function NichePageView() {
             </Link>
           </section>
         ) : (
-          <Pricing t={t} signup={signup} niche={NICHE_PRICING[niche]} page={niche} />
+          <Pricing
+            t={t}
+            locale={locale}
+            signup={signup}
+            niche={NICHE_PRICING[niche]}
+            page={niche}
+          />
         )}
         <Faq
           t={t}
@@ -288,10 +304,13 @@ function NichePageView() {
           </Link>
         </section>
 
-        <FinalCta t={t} signup={signup} page={niche} />
+        <div ref={finalRef}>
+          <HomeFinal {...homeProps} niche={niche} />
+        </div>
       </main>
 
-      <HomeFooter {...homeProps} langHref={langHref} />
+      <HomeFooter {...homeProps} langHref={langHref} hasSticky />
+      <StickyCta {...homeProps} niche={niche} visible={sticky} />
     </div>
   );
 }

@@ -34,10 +34,24 @@ import {
 } from "./config";
 import { ARTICLES, ARTICLE_SLUGS, BLOG_INDEX, type ArticleSlug } from "./articles";
 import { NICHE_VERTICAL, openNichePages, type NichePage } from "./niches";
+import { trackEvent } from "./google-ads";
+import type { VerticalKey } from "@/core/verticals/registry";
 
-/** Параметры ссылки на регистрацию: со страницы ниши — её ниша и откуда пришли. */
-export const signupSearch = (niche?: NichePage) =>
-  niche ? { vertical: NICHE_VERTICAL[niche], from: niche } : {};
+const PRICING_TO_VERTICAL: Partial<Record<PricingNiche, VerticalKey>> = {
+  dig: "digital",
+  cake: "confectionery",
+  flow: "flowers",
+};
+
+/** Параметры ссылки на регистрацию: со страницы ниши — её ниша, откуда пришли и язык. */
+export const signupSearch = (niche?: NichePage, locale?: Locale, pricingNiche?: PricingNiche) => ({
+  ...(niche
+    ? { vertical: NICHE_VERTICAL[niche], from: niche }
+    : pricingNiche && PRICING_TO_VERTICAL[pricingNiche]
+      ? { vertical: PRICING_TO_VERTICAL[pricingNiche] }
+      : {}),
+  ...(locale && locale !== "ru" ? { lang: locale } : {}),
+});
 
 const LANG_LABELS: Record<Locale, string> = { ru: "RU", kk: "KZ", en: "EN", uz: "UZ" };
 const PLANS: PlanKey[] = ["basic", "pro", "business"];
@@ -282,11 +296,13 @@ function TariffCalculator({
   signup,
   niche,
   page,
+  locale,
 }: {
   t: LandingT;
   signup: boolean;
   niche: PricingNiche;
   page?: NichePage;
+  locale?: Locale;
 }) {
   const [channels, setChannels] = useState<CalcChannel[]>(["telegram"]);
   const [annual, setAnnual] = useState(false);
@@ -366,7 +382,11 @@ function TariffCalculator({
       </div>
       <div className="mt-5">
         {signup ? (
-          <Link to="/signup" search={signupSearch(page)} className="btn-primary px-5 py-2.5">
+          <Link
+            to="/signup"
+            search={signupSearch(page, locale, niche)}
+            className="btn-primary px-5 py-2.5"
+          >
             {t("calc.cta")}
           </Link>
         ) : (
@@ -400,6 +420,7 @@ export function Pricing({
   signup,
   niche: fixed,
   page,
+  locale,
   wrap = DEFAULT_WRAP,
   Title = SectionTitle,
 }: {
@@ -408,6 +429,7 @@ export function Pricing({
   niche?: PricingNiche;
   /** Страница ниши: регистрация откроется с её нишей. */
   page?: NichePage;
+  locale?: Locale;
 } & BlockLook) {
   const [picked, setNiche] = useState<PricingNiche>("dig");
   const niche = fixed ?? picked;
@@ -483,7 +505,7 @@ export function Pricing({
               {signup ? (
                 <Link
                   to="/signup"
-                  search={signupSearch(page)}
+                  search={signupSearch(page, locale, niche)}
                   className={`mt-auto ${featured ? "btn-primary" : "btn-secondary"} py-2.5`}
                 >
                   {t("pricing.cta")}
@@ -512,14 +534,19 @@ export function Pricing({
         )}
       </p>
       {/* Один вид цен на первом экране тарифов: калькулятор — по нажатию. */}
-      <details className="group mt-8">
+      <details
+        className="group mt-8"
+        onToggle={(e) => {
+          if (e.currentTarget.open) trackEvent("calculator_use", { niche, page });
+        }}
+      >
         <summary className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-line px-4 py-2 text-sm font-semibold hover:border-accent">
           {t("calc.open")}
           <span aria-hidden className="transition-transform group-open:rotate-180">
             ▾
           </span>
         </summary>
-        <TariffCalculator t={t} signup={signup} niche={niche} page={page} />
+        <TariffCalculator t={t} signup={signup} niche={niche} page={page} locale={locale} />
       </details>
     </section>
   );
