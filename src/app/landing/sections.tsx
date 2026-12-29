@@ -533,8 +533,9 @@ export function Pricing({
           </>
         )}
       </p>
-      {/* Один вид цен на первом экране тарифов: калькулятор — по нажатию. */}
+      {/* Калькулятор тарифа открыт сразу: помогает оценить стоимость каналов и года до клика. */}
       <details
+        open
         className="group mt-8"
         onToggle={(e) => {
           if (e.currentTarget.open) trackEvent("calculator_use", { niche, page });

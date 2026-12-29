@@ -10,9 +10,12 @@ import { isWebSource, webSource } from "@/core/storefront/web-source";
  */
 export const SIGNUP_PAGES = [
   "cakes",
+  "flowers",
   "materials",
   "courses",
   "instagram",
+  "whatsapp",
+  "ai-consultant",
   "kaspi",
   "builder",
 ] as const;
@@ -116,9 +119,12 @@ export function signupOrigin(input: {
 
 const PAGE_TITLES: Record<SignupPage, string> = {
   cakes: "для кондитерских",
+  flowers: "для цветочных магазинов",
   materials: "для учебных материалов",
   courses: "для курсов",
   instagram: "для Instagram Direct",
+  whatsapp: "для продаж в WhatsApp",
+  "ai-consultant": "для ИИ-консультанта",
   kaspi: "для оплаты через Kaspi",
   builder: "конструктор ботов",
 };

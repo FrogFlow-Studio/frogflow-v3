@@ -957,9 +957,12 @@ export function Compare({ t, locale, signup }: HomeProps) {
 
 const SEG_DESC: Record<NichePage, HomeKey> = {
   cakes: "seg.cakes",
+  flowers: "seg.flowers",
   materials: "seg.materials",
   courses: "seg.courses",
   instagram: "seg.instagram",
+  whatsapp: "seg.whatsapp",
+  "ai-consultant": "seg.ai-consultant",
   kaspi: "seg.kaspi",
   builder: "seg.builder",
 };

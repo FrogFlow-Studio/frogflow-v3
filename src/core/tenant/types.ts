@@ -1,4 +1,5 @@
 import type { BotLook } from "@/core/bot-look/look";
+import type { SignupOrigin } from "@/core/signup/origin";
 import type { ModuleKey } from "@/core/modules/registry";
 import type { VerticalKey } from "@/core/verticals/registry";
 import type { Locale } from "@/core/i18n/locale";
@@ -164,10 +165,7 @@ export type TenantSettings = {
     reward?: { at: string; by: string; payment_id: string | null };
   };
   /** Откуда пришёл продавец, зарегистрировавшийся сам (core/signup/origin). */
-  signup?: {
-    source?: string;
-    page?: "cakes" | "materials" | "courses" | "instagram" | "kaspi" | "builder";
-  };
+  signup?: SignupOrigin;
   /**
    * Свой дневной предел ИИ-консультанта (core/consultant/budget). Нет или
    * null — общий предел платформы. Меняет оператор в карточке клиента.

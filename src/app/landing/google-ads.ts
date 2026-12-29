@@ -44,6 +44,15 @@ function allowedHost(w: AdsWindow): boolean {
   return true;
 }
 
+/** Встроенный сниппет для <head> публичных страниц: грузит gtag до гидрации, пропуская dev/preview. */
+export function googleAdsHeadScript(): string {
+  const ga4Cfg =
+    GA4_ID && /^G-[A-Z0-9]+$/i.test(GA4_ID)
+      ? `gtag("config",${JSON.stringify(GA4_ID)},{send_page_view:true});`
+      : "";
+  return `(function(){var h=(location.hostname||"").toLowerCase();if(!h||h==="localhost"||h==="127.0.0.1"||h.endsWith(".vercel.app")||window.__ffAdsLoaded)return;window.__ffAdsLoaded=true;window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};gtag("js",new Date());gtag("config",${JSON.stringify(GOOGLE_ADS_ID)},{allow_enhanced_conversions:true});${ga4Cfg}var s=document.createElement("script");s.async=true;s.src=${JSON.stringify(GTAG_SRC)};document.head.appendChild(s);})();`;
+}
+
 /** Ставит gtag.js и `config` (Google Ads + GA4 при наличии VITE_GA4_ID) один раз за визит. */
 export function loadGoogleAds(w: AdsWindow | null = browserWindow()): void {
   if (!w || w.__ffAdsLoaded || !allowedHost(w)) return;
@@ -57,7 +66,7 @@ export function loadGoogleAds(w: AdsWindow | null = browserWindow()): void {
       layer.push(arguments);
     };
   w.gtag("js", new Date());
-  w.gtag("config", GOOGLE_ADS_ID);
+  w.gtag("config", GOOGLE_ADS_ID, { allow_enhanced_conversions: true });
   if (GA4_ID && /^G-[A-Z0-9]+$/i.test(GA4_ID)) {
     w.gtag("config", GA4_ID, { send_page_view: true });
   }
@@ -86,10 +95,28 @@ export type SignupConversionMeta = {
   transactionId?: string;
   value?: number;
   currency?: string;
+  /** Контакт из формы (email или телефон) для Enhanced Conversions — gtag хеширует его сам. */
+  contact?: string;
 };
 
+/** Извлекает email или телефон E.164 из поля «Контакт» для Enhanced Conversions. */
+function enhancedUserData(raw?: string): Record<string, string> | null {
+  const s = raw?.trim();
+  if (!s) return null;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) return { email: s.toLowerCase() };
+  const digits = s.replace(/\D/g, "");
+  if (digits.length >= 10 && digits.length <= 15) {
+    // Номера КЗ/РФ часто вводят через 87... — приводим к +77...
+    const e164 =
+      digits.length === 11 && digits.startsWith("8") ? `+7${digits.slice(1)}` : `+${digits}`;
+    return { phone_number: e164 };
+  }
+  return null;
+}
+
 /**
- * Конверсия «регистрация»: один раз за визит, с `transaction_id` для дедупликации.
+ * Конверсия «регистрация»: один раз за визит, с `transaction_id` для дедупликации
+ * и Enhanced Conversions (email / телефон, если указан).
  * Ждёт подтверждения от тега, но не дольше CONVERSION_WAIT_MS и никогда не бросает ошибку.
  */
 export function reportSignupConversion(
@@ -107,6 +134,8 @@ export function reportSignupConversion(
     };
     try {
       loadGoogleAds(w);
+      const userData = enhancedUserData(meta?.contact);
+      if (userData) w.gtag?.("set", "user_data", userData);
       if (GA4_ID) {
         w.gtag?.("event", "sign_up", {
           method: "web",

@@ -7,8 +7,9 @@ import { reportError } from "@/lib/errors";
 import { isUserError } from "@/core/i18n/user-error";
 import { cronBudget, eachWithin, inTurn, mapWithin, resumeOf } from "@/lib/cron-budget";
 
-/** Опрос ящика Zernio идёт раз в минуту — укладываемся в 45 с, с запасом до следующего. */
+/** Опрос ящика Zernio и ежеминутная рассылка: укладываемся в 45 с, чтобы запуски не накладывались. */
 const INBOX_POLL_BUDGET_MS = 45_000;
+const BROADCAST_BUDGET_MS = 45_000;
 /** Прогрев кеша после опроса — только если до срока остаётся больше тайм-аута вызова. */
 const CACHE_WARM_RESERVE_MS = 22_000;
 
@@ -30,9 +31,12 @@ export const Route = createFileRoute("/api/cron/$job")({
         const startedAt = Date.now();
         const { recordCronRun, summarizeResults, readCronResume } =
           await import("@/app/operator/cron-status.server");
-        // Общий бюджет времени: работа по клиентам останавливается до предела
-        // функции, следующий запуск продолжает с первого пропущенного (lib/cron-budget).
-        const budget = cronBudget(startedAt);
+        // Общий бюджет времени: для ежеминутной рассылки — 45 с (без накладок),
+        // для остальных задач — 100 с (lib/cron-budget).
+        const budget = cronBudget(
+          startedAt,
+          params.job === "broadcast" ? BROADCAST_BUDGET_MS : undefined,
+        );
         const resumeFrom = await readCronResume(params.job).catch(() => null);
         const ordered = inTurn(tenants, resumeFrom);
         const skipped = new Set<string>();
@@ -385,7 +389,7 @@ export const Route = createFileRoute("/api/cron/$job")({
                   id: "health",
                   run: async () => {
                     const { recordHealthSnapshots } = await import("@/app/operator/health.server");
-                    results.health = await recordHealthSnapshots();
+                    results.health = await recordHealthSnapshots(undefined, tenants);
                   },
                 },
                 {
@@ -403,7 +407,8 @@ export const Route = createFileRoute("/api/cron/$job")({
                   id: "channelGuard",
                   run: async () => {
                     const { tenantDirectory } = await import("@/core/tenant/resolve.server");
-                    const fresh = (await tenantDirectory(true)).filter(
+                    // Если этап zernio выше что-то обновил, он сбросил кеш сам; иначе лишний раз базу не читаем.
+                    const fresh = (await tenantDirectory()).filter(
                       (t) => t.settings.served_by === "v2",
                     );
                     const inUse = fresh.some((t) => t.settings.zernio?.accounts?.length);

@@ -19,12 +19,14 @@ export type NichePage = SignupPage;
 /** Тарифы какой ниши показывает страница. */
 export const NICHE_PRICING: Record<NichePage, PricingNiche> = {
   cakes: "cake",
+  flowers: "flow",
   materials: "dig",
   // Своя тарифная ниша школы (core/plans: PLAN_NICHES `courses`): курсы входят в любой уровень.
   courses: "school",
-  // Страницы под поисковые запросы про Instagram и Kaspi: их читают в основном
-  // авторы материалов — тарифы и «Что продаёте» те же, что у материалов.
+  // Страницы под поисковые запросы про Instagram, WhatsApp и Kaspi.
   instagram: "dig",
+  whatsapp: "dig",
+  "ai-consultant": "ai",
   kaspi: "dig",
   // У конструктора таблицы тарифов на странице нет (routes/for.$niche).
   builder: "dig",
@@ -33,11 +35,14 @@ export const NICHE_PRICING: Record<NichePage, PricingNiche> = {
 /** Что выбрано в «Что продаёте» при регистрации со страницы ниши. */
 export const NICHE_VERTICAL: Record<NichePage, VerticalKey | "builder"> = {
   cakes: "confectionery",
+  flowers: "flowers",
   materials: "digital",
   // Своя ниша «Онлайн-школа»: тексты бота под школу и свои тарифы
   // (core/plans nicheForVertical → `courses`).
   courses: "courses",
   instagram: "digital",
+  whatsapp: "digital",
+  "ai-consultant": "digital",
   kaspi: "digital",
   // Пункт «Свой бот» в регистрации (routes/signup).
   builder: "builder",
@@ -62,6 +67,7 @@ export function coursesFromTier(): PlanKey | null {
  * пробный период не обещаем.
  */
 export function trialCoversNiche(page: NichePage): boolean {
+  if (page === "ai-consultant") return false;
   if (page !== "courses") return true;
   const from = coursesFromTier();
   return from !== null && PLAN_TIERS.indexOf(from) <= PLAN_TIERS.indexOf(TRIAL_TIER);

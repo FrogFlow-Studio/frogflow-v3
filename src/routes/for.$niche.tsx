@@ -9,7 +9,7 @@ import { signupEnabledFn } from "@/app/signup/signup.functions";
 import { landingT, type LandingKey, type LandingT } from "@/app/i18n/landing";
 import { homeT } from "@/app/i18n/home";
 import { BRAND } from "@/app/landing/brand";
-import { DEMO_URL, TRIAL_DAYS } from "@/app/landing/config";
+import { CLIENTS, CONTACTS, DEMO_URL, TRIAL_DAYS } from "@/app/landing/config";
 import {
   HomeFinal,
   HomeFooter,
@@ -112,6 +112,95 @@ function Demo({ t, locale }: { t: LandingT; locale: Locale }) {
   );
 }
 
+const AI_CONSULT_CTA: Record<Locale, string> = {
+  ru: "Обсудить запуск в WhatsApp",
+  kk: "WhatsApp-та іске қосуды талқылау",
+  en: "Discuss launch on WhatsApp",
+  uz: "WhatsApp’da ishga tushirishni muhokama qilish",
+};
+
+const PROOF_TITLE: Record<Locale, string> = {
+  ru: "Уже продают на FrogFlow",
+  kk: "FrogFlow-да сатып жатыр",
+  en: "Already selling on FrogFlow",
+  uz: "FrogFlow’da sotuvda",
+};
+
+const CHANNEL_BADGE: Record<string, Record<Locale, string>> = {
+  instagram: {
+    ru: "Instagram Direct + чек Kaspi",
+    kk: "Instagram Direct + Kaspi чегі",
+    en: "Instagram Direct + Kaspi receipt",
+    uz: "Instagram Direct + Kaspi cheki",
+  },
+  whatsapp: {
+    ru: "WhatsApp + автовыдача",
+    kk: "WhatsApp + автоберу",
+    en: "WhatsApp + instant orders",
+    uz: "WhatsApp + tezkor buyurtma",
+  },
+  "ai-consultant": {
+    ru: "ИИ-консультант 24/7",
+    kk: "ЖИ-кеңесші 24/7",
+    en: "AI consultant 24/7",
+    uz: "AI-maslahatchi 24/7",
+  },
+  default: {
+    ru: "Как это работает у клиента",
+    kk: "Клиентте қалай жұмыс істейді",
+    en: "How it works for buyers",
+    uz: "Mijozda qanday ishlaydi",
+  },
+};
+
+function NicheHeroCard({
+  niche,
+  locale,
+  k,
+}: {
+  niche: string;
+  locale: Locale;
+  k: (s: string) => string;
+}) {
+  const badge = (CHANNEL_BADGE[niche] ?? CHANNEL_BADGE.default!)[locale];
+  return (
+    <div className="rounded-3xl border border-line bg-surface p-6 shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+        <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-accent uppercase">
+          <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
+          {badge}
+        </span>
+        <span className="rounded-full bg-[var(--lime-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--lime-ink)]">
+          24/7
+        </span>
+      </div>
+      <ol className="mt-4 grid gap-3">
+        {(["a1", "a2", "a3"] as const).map((key, idx) => (
+          <li
+            key={key}
+            className="flex items-start gap-3 rounded-2xl border border-line/70 bg-bg px-4 py-3 text-sm"
+          >
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--ink)]">
+              {idx + 1}
+            </span>
+            <span className="leading-snug">{k(key)}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4">
+        {CLIENTS.slice(0, 2).map((c) => (
+          <div key={c.name} className="rounded-xl bg-bg px-3 py-2">
+            <div className="font-display text-lg font-bold tabular-nums">{c.stat?.value}</div>
+            <div className="text-xs text-muted">
+              {c.name} · {c.stat?.label[locale]}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NichePageView() {
   const { signup, niche } = Route.useLoaderData();
   const { lang } = Route.useSearch();
@@ -143,11 +232,7 @@ function NichePageView() {
       <HomeHeader {...homeProps} langHref={langHref} />
 
       <main className="flex-1 overflow-x-clip">
-        <section
-          className={`mx-auto w-full max-w-[1440px] px-4 xl:px-8 pt-10 pb-14 md:pt-16 md:pb-20 ${
-            own ? "grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]" : ""
-          }`}
-        >
+        <section className="mx-auto grid w-full max-w-[1440px] items-center gap-10 px-4 pt-10 pb-14 md:pt-16 md:pb-20 xl:px-8 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <h1 className="max-w-3xl font-display text-3xl leading-[1.15] font-bold tracking-tight text-balance md:text-[42px]">
               {k("h1")}
@@ -159,7 +244,22 @@ function NichePageView() {
               </p>
             )}
             <div ref={heroCta} className="mt-7 flex flex-wrap gap-3">
-              {signup ? (
+              {niche === "ai-consultant" && CONTACTS.whatsapp ? (
+                <a
+                  href={`https://wa.me/${CONTACTS.whatsapp}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() =>
+                    trackEvent("contact_click", {
+                      channel: "whatsapp",
+                      place: "niche_ai_consultant",
+                    })
+                  }
+                  className="btn-primary px-5 py-3 text-base"
+                >
+                  {AI_CONSULT_CTA[locale]}
+                </a>
+              ) : signup ? (
                 <Link
                   to="/signup"
                   search={signupSearch(niche, locale)}
@@ -176,20 +276,54 @@ function NichePageView() {
                   {t("hero.ctaLogin")}
                 </Link>
               )}
-              {DEMO_URL && !own && (
-                <a
-                  href={DEMO_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => trackEvent("demo_bot_click", { place: `niche_${niche}` })}
-                  className="btn-secondary px-5 py-3 text-base"
-                >
-                  {t("hero.ctaDemo")}
-                </a>
-              )}
+              {!own &&
+                (niche === "instagram" || niche === "whatsapp" || niche === "ai-consultant" ? (
+                  <a href="#pricing" className="btn-secondary px-5 py-3 text-base">
+                    {homeProps.t("nav.pricing")}
+                  </a>
+                ) : (
+                  DEMO_URL && (
+                    <a
+                      href={DEMO_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => trackEvent("demo_bot_click", { place: `niche_${niche}` })}
+                      className="btn-secondary px-5 py-3 text-base"
+                    >
+                      {t("hero.ctaDemo")}
+                    </a>
+                  )
+                ))}
             </div>
           </div>
-          {own && <Demo t={t} locale={locale} />}
+          {own ? (
+            <Demo t={t} locale={locale} />
+          ) : (
+            <NicheHeroCard niche={niche} locale={locale} k={k} />
+          )}
+        </section>
+
+        <section className="mx-auto w-full max-w-[1440px] px-4 pb-10 xl:px-8">
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <p className="text-xs font-semibold tracking-wider text-muted uppercase">
+              {PROOF_TITLE[locale]}
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {CLIENTS.map((c) => (
+                <div key={c.name} className="rounded-xl border border-line/70 bg-bg p-3.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{c.name}</span>
+                    {c.stat && (
+                      <span className="font-display text-sm font-bold text-accent tabular-nums">
+                        {c.stat.value} {c.stat.label[locale]}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{c.note[locale]}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section className="border-y border-line bg-surface">

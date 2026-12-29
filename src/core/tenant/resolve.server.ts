@@ -316,6 +316,11 @@ export async function updateZernioWizard(
 }
 
 export async function resolveTenant(lookup: TenantLookup): Promise<Tenant | null> {
+  // На холодном старте точечный lookup по id быстрее полного чтения таблицы bots.
+  if (!directory && lookup.by === "id") {
+    const single = await resolveTenantNow(lookup.value);
+    if (single) return single;
+  }
   const found = findTenant(await tenantDirectory(), lookup);
   if (found) return found;
   // Промах по кешу может быть свежим клиентом — перечитываем не чаще раза в MISS_REFRESH_MS.

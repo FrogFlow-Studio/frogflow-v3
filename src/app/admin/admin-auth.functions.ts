@@ -26,8 +26,10 @@ export const adminLogin = createServerFn({ method: "POST" })
       const { isOperatorUsername, verifyOperator, operatorStamp } =
         await import("@/app/operator/credentials.server");
       if (await isOperatorUsername(data.username)) {
-        if (await loginLocked("operator", ip))
-          throw new Error("Слишком много неудачных попыток. Попробуйте через 15 минут.");
+        if (await loginLocked("operator", ip)) {
+          const { adminT } = await import("@/app/i18n/admin");
+          throw shownError(adminT("ru")("err.login.tooMany"));
+        }
         // Магазин с тем же логином входит своим паролем (auth/login-route).
         const { routeOperatorName } = await import("@/app/auth/login-route");
         const route = await routeOperatorName({

@@ -388,6 +388,113 @@ const ru = {
   "niche.kaspi.faq3.q": "Где покупатель берёт реквизиты?",
   "niche.kaspi.faq3.a":
     "Номер Kaspi или QR бот присылает вместе с суммой заказа, вручную писать их каждому не нужно.",
+  "niche.flowers.link": "Для цветочных магазинов",
+  "niche.flowers.title": "Бот для цветочного магазина: заказы букетов с доставкой — FrogFlow",
+  "niche.flowers.description":
+    "Приём заказов на букеты в Telegram, WhatsApp и Instagram: выбор размера, открытка, время и зона доставки, оплата через Kaspi. Первые {days} дней бесплатно.",
+  "niche.flowers.h1": "Бот для цветочного магазина: заказы букетов и доставка без путаницы",
+  "niche.flowers.lead":
+    "Клиент выбирает букет, текст открытки, время и адрес доставки, оплачивает по Kaspi — а флорист получает готовую карточку заказа без десяти переписок.",
+  "niche.flowers.f1.title": "Открытка и подарочная упаковка",
+  "niche.flowers.f1.text":
+    "Имя получателя, текст записки и доплата за упаковку собираются прямо при оформлении.",
+  "niche.flowers.f2.title": "Зоны доставки и временные слоты",
+  "niche.flowers.f2.text":
+    "Цена доставки по районам, бесплатная доставка от порога и лимит заказов на праздничный день.",
+  "niche.flowers.f3.title": "Готовые букеты на витрине",
+  "niche.flowers.f3.text":
+    "Показывайте актуальное наличие на сегодня с фото, ценой и быстрой кнопкой заказа.",
+  "niche.flowers.f4.title": "Telegram, Instagram и WhatsApp в одной панели",
+  "niche.flowers.f4.text":
+    "Все заявки с мессенджеров и сайта-витрины падают в один список заказов с оплатой через Kaspi.",
+  "niche.flowers.b1": "8 марта и праздники превращаются в хаос из звонков и чатов",
+  "niche.flowers.b2": "Теряются тексты открыток, адреса получателей и точное время доставки",
+  "niche.flowers.b3": "Приходится вручную скидывать реквизиты и проверять каждый чек Kaspi",
+  "niche.flowers.a1": "Покупатель сам выбирает букет, слот доставки, адрес и текст открытки",
+  "niche.flowers.a2": "Стоимость доставки по зоне и подарочная упаковка считаются автоматически",
+  "niche.flowers.a3": "Бот проверяет чек Kaspi, а флорист видит чистый лист сборки по времени",
+  "niche.flowers.faq1.q": "Можно ли ограничить количество заказов на 8 марта или 14 февраля?",
+  "niche.flowers.faq1.a":
+    "Да. Задаётся дневной лимит заказов и закрытые интервалы — бот перестаёт принимать заказы на перегруженное время.",
+  "niche.flowers.faq2.q": "Как клиент указывает данные получателя и текст открытки?",
+  "niche.flowers.faq2.a":
+    "При оформлении заказа есть отдельные поля для получателя, текста открытки и галочка подарочной упаковки.",
+  "niche.flowers.faq3.q": "Работает ли доставка по разным районам с разной ценой?",
+  "niche.flowers.faq3.a":
+    "Да. Вы задаёте зоны доставки со своей стоимостью и порогом бесплатной доставки — итог пересчитывается сам.",
+  "niche.whatsapp.link": "Для продаж в WhatsApp",
+  "niche.whatsapp.title": "Автоматизация продаж и бот для WhatsApp — FrogFlow",
+  "niche.whatsapp.description":
+    "Приём заказов в WhatsApp с каталогом, проверкой чеков Kaspi, напоминаниями и общей панелью с Instagram и Telegram. Первые {days} дней бесплатно.",
+  "niche.whatsapp.h1": "Принимайте заказы и оплату прямо в WhatsApp — без ручной рутины",
+  "niche.whatsapp.lead":
+    "Покупатель пишет в ваш привычный WhatsApp, получает каталог, оформляет заказ и присылает чек Kaspi. Все чаты и статусы заказов — в одной панели.",
+  "niche.whatsapp.f1.title": "Каталог и заказ в переписке WhatsApp",
+  "niche.whatsapp.f1.text":
+    "Бот отвечает за секунды, показывает актуальные цены и ведёт клиента до оформленного заказа.",
+  "niche.whatsapp.f2.title": "Оплата по Kaspi с проверкой чека",
+  "niche.whatsapp.f2.text":
+    "Автоматическая отправка реквизитов, сверка суммы в чеке и подтверждение одной кнопкой.",
+  "niche.whatsapp.f3.title": "Единый чат для команды",
+  "niche.whatsapp.f3.text":
+    "Менеджеры отвечают из панели по ролям, без передачи одного телефона из рук в руки.",
+  "niche.whatsapp.f4.title": "Рассылки и напоминания по базе",
+  "niche.whatsapp.f4.text":
+    "Возвращайте покупателей через шаблоны WhatsApp, напоминания о корзине и статусах доставки.",
+  "niche.whatsapp.b1": "Клиенты ждут ответа по 30–60 минут и уходят к тем, кто ответил быстрее",
+  "niche.whatsapp.b2": "Один рабочий телефон у менеджеров — чаты путаются и заявки теряются",
+  "niche.whatsapp.b3": "Приходится вручную копировать прайс, реквизиты и собирать адреса",
+  "niche.whatsapp.a1": "Бот отвечает в WhatsApp сразу, показывает товары и принимает заказ 24/7",
+  "niche.whatsapp.a2": "Чек Kaspi проверяется автоматически, а вы подтверждаете оплату в один клик",
+  "niche.whatsapp.a3":
+    "WhatsApp, Instagram и Telegram работают в одной панели с общей базой клиентов",
+  "niche.whatsapp.faq1.q": "Нужен ли отдельный номер для WhatsApp?",
+  "niche.whatsapp.faq1.a":
+    "Подключается через официальный канал WhatsApp Business — поможем с подключением по шагам из панели.",
+  "niche.whatsapp.faq2.q": "Можно ли подключить менеджера, чтобы отвечать на сложные вопросы?",
+  "niche.whatsapp.faq2.a":
+    "Да. В панели есть единый чат и роли команды: бот закрывает типовые вопросы, а менеджер подключается в любой момент.",
+  "niche.whatsapp.faq3.q": "Синхронизируются ли остатки с Telegram и Instagram?",
+  "niche.whatsapp.faq3.a":
+    "Да. Один каталог, одни цены и единые остатки на WhatsApp, Instagram Direct, Telegram и веб-витрину.",
+  "niche.ai-consultant.link": "ИИ-консультант 24/7",
+  "niche.ai-consultant.title": "ИИ-консультант в Instagram Direct и WhatsApp по прайсу — FrogFlow",
+  "niche.ai-consultant.description":
+    "ИИ-консультант отвечает клиентам в Instagram и WhatsApp 24/7 по вашему прайсу, отрабатывает комментарии и передаёт готовые заявки менеджеру.",
+  "niche.ai-consultant.h1":
+    "ИИ-консультант отвечает клиентам в Instagram и WhatsApp за 5 секунд — 24/7",
+  "niche.ai-consultant.lead":
+    "Для бизнесов, которые продают через менеджеров (текстиль, мебель, опт, услуги). ИИ знает ваш прайс, размеры и наличие, сам пишет по комментариям и передаёт менеджеру тёплую заявку. Работает на примере BOVI (850+ покупателей в Direct).",
+  "niche.ai-consultant.f1.title": "Ответы строго по вашему прайсу",
+  "niche.ai-consultant.f1.text":
+    "ИИ загружает актуальные цены, размеры, цвета и условия доставки — не придумывает лишнего.",
+  "niche.ai-consultant.f2.title": "Реакция на комментарии под Reels и постами",
+  "niche.ai-consultant.f2.text":
+    "Кто написал «цена?» или «+» — сразу получает личный ответ в Direct с подбором товара.",
+  "niche.ai-consultant.f3.title": "Передача менеджеру с готовой сводкой",
+  "niche.ai-consultant.f3.text":
+    "Сложный вопрос, торг или крупный заказ — ИИ зовёт менеджера и прикладывает суть диалога.",
+  "niche.ai-consultant.f4.title": "Контроль расходов на токены",
+  "niche.ai-consultant.f4.text":
+    "Прозрачный баланс ИИ в панели, дневные лимиты и статистика по каждому обращению.",
+  "niche.ai-consultant.b1": "Ночные и вечерние заявки в Direct и WhatsApp остывают до утра",
+  "niche.ai-consultant.b2":
+    "Менеджеры тратят 80% времени на одинаковые вопросы «сколько стоит?» и «есть размер?»",
+  "niche.ai-consultant.b3":
+    "Невозможно успевать отвечать под вирусными Reels с сотнями комментариев",
+  "niche.ai-consultant.a1":
+    "ИИ-консультант отвечает в Direct и WhatsApp за секунды днём и ночью по прайсу",
+  "niche.ai-consultant.a2": "Уточняет размер, город и предпочтения и доводит клиента до оформления",
+  "niche.ai-consultant.a3": "Передаёт менеджеру уже прогретую заявку или ссылку на оплату",
+  "niche.ai-consultant.faq1.q": "Не будет ли ИИ выдумывать цены или несуществующие товары?",
+  "niche.ai-consultant.faq1.a":
+    "Нет. Консультант отвечает строго по загруженному прайсу и правилам магазина; если данных нет — вежливо передаёт диалог менеджеру.",
+  "niche.ai-consultant.faq2.q": "Как быстро запускается ИИ-консультант?",
+  "niche.ai-consultant.faq2.a":
+    "Мы помогаем подключить Instagram/WhatsApp и загрузить прайс — обычно запуск занимает 1–2 дня.",
+  "niche.ai-consultant.faq3.q": "На каких языках отвечает ИИ-консультант?",
+  "niche.ai-consultant.faq3.a":
+    "На русском, казахском, английском и узбекском — автоматически подстраивается под язык клиента.",
   "niche.builder.link": "Свой бот под любое дело",
   "niche.builder.title": "Конструктор Telegram-ботов без программиста — FrogFlow",
   "niche.builder.description":
@@ -843,6 +950,116 @@ const kk: Dict = {
   "niche.kaspi.faq3.q": "Сатып алушы деректемелерді қайдан алады?",
   "niche.kaspi.faq3.a":
     "Kaspi нөмірін немесе QR-ды бот тапсырыс сомасымен бірге жібереді, әрқайсысына қолмен жазудың қажеті жоқ.",
+  "niche.flowers.link": "Гүл дүкендеріне",
+  "niche.flowers.title":
+    "Гүл дүкеніне арналған бот: гүл шоқтарына тапсырыс және жеткізу — FrogFlow",
+  "niche.flowers.description":
+    "Telegram, WhatsApp және Instagram-да гүл шоқтарына тапсырыс қабылдау: ашықхат, жеткізу уақыты мен аймағы, Kaspi төлемі. Алғашқы {days} күн тегін.",
+  "niche.flowers.h1": "Гүл дүкеніне арналған бот: гүл шоқтары мен жеткізуді шатастырмай қабылдаңыз",
+  "niche.flowers.lead":
+    "Сатып алушы гүл шоғын, ашықхат мәтінін, жеткізу уақыты мен мекенжайын өзі таңдап, Kaspi арқылы төлейді — флорист дайын тапсырыс картасын алады.",
+  "niche.flowers.f1.title": "Ашықхат және сыйлық қаптамасы",
+  "niche.flowers.f1.text":
+    "Алушының аты, ашықхат мәтіні және қаптама бағасы тапсырыс кезінде бірден жиналады.",
+  "niche.flowers.f2.title": "Жеткізу аймақтары мен уақыт слоттары",
+  "niche.flowers.f2.text":
+    "Аудан бойынша жеткізу бағасы, шектен асқанда тегін жеткізу және мереке күндеріне лимит.",
+  "niche.flowers.f3.title": "Витринадағы дайын гүл шоқтары",
+  "niche.flowers.f3.text":
+    "Бүгін бар гүлдерді суретімен, бағасымен және жылдам тапсырыс батырмасымен көрсетіңіз.",
+  "niche.flowers.f4.title": "Telegram, Instagram және WhatsApp бір панельде",
+  "niche.flowers.f4.text":
+    "Барлық мессенджерден және витринадан келген тапсырыстар Kaspi төлемімен бір тізімде.",
+  "niche.flowers.b1": "8 наурыз бен мереке күндері чаттар мен қоңыраулардан шатасу",
+  "niche.flowers.b2": "Ашықхат мәтіні, алушы мекенжайы және жеткізу уақыты жоғалады",
+  "niche.flowers.b3": "Әр клиентке реквизит жіберіп, Kaspi чегін қолмен тексеруге тура келеді",
+  "niche.flowers.a1":
+    "Сатып алушы гүл шоғын, жеткізу уақытын, мекенжайын және ашықхатты өзі таңдайды",
+  "niche.flowers.a2": "Аймақ бойынша жеткізу бағасы мен сыйлық қаптамасы автоматты есептеледі",
+  "niche.flowers.a3": "Бот Kaspi чегін тексереді, флорист уақыты бойынша таза тізімді көреді",
+  "niche.flowers.faq1.q": "8 наурыз немесе 14 ақпанға тапсырыс санын шектеуге бола ма?",
+  "niche.flowers.faq1.a":
+    "Иә. Күндік лимит пен жабық уақыт слоттарын қоясыз — толып қалған уақытқа бот тапсырыс алмайды.",
+  "niche.flowers.faq2.q": "Клиент алушы деректері мен ашықхат мәтінін қайда жазады?",
+  "niche.flowers.faq2.a":
+    "Тапсырыс рәсімдеу кезінде алушы, ашықхат мәтіні және сыйлық қаптамасына арналған жеке өрістер бар.",
+  "niche.flowers.faq3.q": "Әр ауданға жеткізу бағасын бөлек қоюға бола ма?",
+  "niche.flowers.faq3.a":
+    "Иә. Жеткізу аймақтары мен тегін жеткізу шегін баптайсыз — сома өзі қосылады.",
+  "niche.whatsapp.link": "WhatsApp-та сату үшін",
+  "niche.whatsapp.title": "WhatsApp-та сатуды автоматтандыру және бот — FrogFlow",
+  "niche.whatsapp.description":
+    "WhatsApp-та каталогпен тапсырыс қабылдау, Kaspi чегін тексеру, еске салулар және Instagram мен Telegram-мен ортақ панель. Алғашқы {days} күн тегін.",
+  "niche.whatsapp.h1": "WhatsApp-та тапсырыс пен төлемді қолмен жазбай-ақ қабылдаңыз",
+  "niche.whatsapp.lead":
+    "Сатып алушы үйреншікті WhatsApp-қа жазады, каталог алады, тапсырыс беріп Kaspi чегін жібереді. Барлық чаттар мен тапсырыстар бір панельде.",
+  "niche.whatsapp.f1.title": "WhatsApp чатында каталог және тапсырыс",
+  "niche.whatsapp.f1.text":
+    "Бот бірнеше секундта жауап беріп, бағаларды көрсетеді және тапсырысқа дейін жеткізеді.",
+  "niche.whatsapp.f2.title": "Чегі тексерілетін Kaspi төлемі",
+  "niche.whatsapp.f2.text":
+    "Реквизит автоматты жіберіледі, чек сомасы салыстырылады, сіз бір батырмамен растайсыз.",
+  "niche.whatsapp.f3.title": "Командаға арналған бірыңғай чат",
+  "niche.whatsapp.f3.text":
+    "Менеджерлер бір телефонды қолдан қолға бермей, панельден өз рөлімен жауап береді.",
+  "niche.whatsapp.f4.title": "База бойынша таратылымдар мен еске салулар",
+  "niche.whatsapp.f4.text":
+    "WhatsApp үлгілері, себет туралы еске салу және жеткізу мәртебесі арқылы клиенттерді қайтарыңыз.",
+  "niche.whatsapp.b1": "Клиенттер 30–60 минут жауап күтіп, жылдам жауап берген бәсекелеске кетеді",
+  "niche.whatsapp.b2": "Менеджерлерде бір ғана жұмыс телефоны — чаттар шатасып, өтінімдер жоғалады",
+  "niche.whatsapp.b3": "Прайсты, реквизиттерді және мекенжайларды қолмен көшіруге тура келеді",
+  "niche.whatsapp.a1":
+    "Бот WhatsApp-та бірден жауап беріп, тауар көрсетеді және 24/7 тапсырыс алады",
+  "niche.whatsapp.a2": "Kaspi чегі автоматты тексеріледі, сіз төлемді бір басумен растайсыз",
+  "niche.whatsapp.a3":
+    "WhatsApp, Instagram және Telegram бір панельде және ортақ клиент базасымен жұмыс істейді",
+  "niche.whatsapp.faq1.q": "WhatsApp үшін бөлек нөмір керек пе?",
+  "niche.whatsapp.faq1.a":
+    "Ресми WhatsApp Business арнасы арқылы қосылады — панельдегі қадамдармен қосуға көмектесеміз.",
+  "niche.whatsapp.faq2.q": "Күрделі сұрақтарға менеджер қосыла ала ма?",
+  "niche.whatsapp.faq2.a":
+    "Иә. Панельде ортақ чат пен команда рөлдері бар: бот типтік сұрақтарды жабады, менеджер кез келген сәтте қосылады.",
+  "niche.whatsapp.faq3.q": "Қалдықтар Telegram және Instagram-мен сәйкес келе ме?",
+  "niche.whatsapp.faq3.a":
+    "Иә. WhatsApp, Instagram Direct, Telegram және веб-витрина үшін бір каталог, бір баға және ортақ қалдықтар.",
+  "niche.ai-consultant.link": "ЖИ-кеңесші 24/7",
+  "niche.ai-consultant.title":
+    "Instagram Direct пен WhatsApp-та прайс бойынша ЖИ-кеңесші — FrogFlow",
+  "niche.ai-consultant.description":
+    "ЖИ-кеңесші Instagram мен WhatsApp-та 24/7 прайс бойынша жауап береді, пікірлерді өңдейді және дайын өтінімді менеджерге береді.",
+  "niche.ai-consultant.h1":
+    "ЖИ-кеңесші Instagram мен WhatsApp-та клиентке 5 секундта жауап береді — 24/7",
+  "niche.ai-consultant.lead":
+    "Менеджерлер арқылы сататын бизнеске арналған (тоқыма, жиһаз, көтерме, қызметтер). ЖИ прайсыңызды, өлшемдер мен қалдықты біледі, пікірлерге өзі жазады және менеджерге дайын өтінім береді. BOVI мысалында жұмыс істейді (Direct-те 850+ сатып алушы).",
+  "niche.ai-consultant.f1.title": "Тек прайсыңыз бойынша нақты жауаптар",
+  "niche.ai-consultant.f1.text":
+    "ЖИ өзекті бағаларды, өлшемдерді, түстер мен жеткізу шарттарын біледі — артық нәрсе ойдан шығармайды.",
+  "niche.ai-consultant.f2.title": "Reels пен пост астындағы пікірлерге жауап",
+  "niche.ai-consultant.f2.text":
+    "«Бағасы?» немесе «+» деп жазған адамға Direct-ке бірден жеке жауап пен таңдау жібереді.",
+  "niche.ai-consultant.f3.title": "Дайын қысқаша мәліметпен менеджерге беру",
+  "niche.ai-consultant.f3.text":
+    "Күрделі сұрақ немесе ірі тапсырыс болса, ЖИ менеджерді шақырып, диалогтың мәнін қоса береді.",
+  "niche.ai-consultant.f4.title": "Токен шығындарын бақылау",
+  "niche.ai-consultant.f4.text":
+    "Панельде ашық ЖИ балансы, күндік лимиттер және әр өтініш бойынша статистика.",
+  "niche.ai-consultant.b1": "Түнгі және кешкі өтінімдер таңға дейін суып қалады",
+  "niche.ai-consultant.b2":
+    "Менеджерлер уақытының 80%-ын «қанша тұрады?» және «өлшемі бар ма?» деген сұрақтарға жұмсайды",
+  "niche.ai-consultant.b3": "Жүздеген пікір жинаған Reels астында бәріне үлгеру мүмкін емес",
+  "niche.ai-consultant.a1":
+    "ЖИ-кеңесші Direct пен WhatsApp-та күні-түні прайс бойынша бірнеше секундта жауап береді",
+  "niche.ai-consultant.a2": "Өлшемді, қаланы және қалауын нақтылап, тапсырысқа жеткізеді",
+  "niche.ai-consultant.a3": "Менеджерге дайын өтінімді немесе төлем сілтемесін береді",
+  "niche.ai-consultant.faq1.q": "ЖИ бағаны немесе жоқ тауарды ойдан шығарып жібермей ме?",
+  "niche.ai-consultant.faq1.a":
+    "Жоқ. Кеңесші тек жүктелген прайс пен дүкен ережелері бойынша жауап береді; дерек болмаса, диалогты менеджерге береді.",
+  "niche.ai-consultant.faq2.q": "ЖИ-кеңесші қанша уақытта іске қосылады?",
+  "niche.ai-consultant.faq2.a":
+    "Instagram/WhatsApp-ты қосып, прайсты жүктеуге көмектесеміз — әдетте іске қосу 1–2 күн алады.",
+  "niche.ai-consultant.faq3.q": "ЖИ-кеңесші қай тілдерде жауап береді?",
+  "niche.ai-consultant.faq3.a":
+    "Орыс, қазақ, ағылшын және өзбек тілдерінде — клиенттің тіліне өзі бейімделеді.",
   "niche.builder.link": "Кез келген іске өз ботыңыз",
   "niche.builder.title": "Бағдарламашысыз Telegram-бот конструкторы — FrogFlow",
   "niche.builder.description":
@@ -1294,6 +1511,117 @@ const en: Dict = {
   "niche.kaspi.faq3.q": "Where does the buyer get the payment details?",
   "niche.kaspi.faq3.a":
     "The bot sends your Kaspi number or QR together with the order total, so you do not type them for everyone.",
+  "niche.flowers.link": "For flower shops",
+  "niche.flowers.title": "Flower shop bot: bouquet orders & zoned delivery — FrogFlow",
+  "niche.flowers.description":
+    "Take bouquet orders in Telegram, WhatsApp and Instagram: gift card text, delivery zones and time slots, Kaspi payment. First {days} days free.",
+  "niche.flowers.h1": "Flower shop bot that takes bouquet orders and delivery slots without chaos",
+  "niche.flowers.lead":
+    "Buyers pick a bouquet, gift card message, delivery window and address, then pay via Kaspi — your florists receive a clean order sheet without endless DMs.",
+  "niche.flowers.f1.title": "Gift card & gift wrapping",
+  "niche.flowers.f1.text":
+    "Recipient name, card note and optional gift wrap fee are collected automatically at checkout.",
+  "niche.flowers.f2.title": "Delivery zones & time slots",
+  "niche.flowers.f2.text":
+    "Per-district delivery fees, free delivery thresholds, and daily order caps for peak holidays.",
+  "niche.flowers.f3.title": "Ready-to-go bouquets",
+  "niche.flowers.f3.text": "Showcase live same-day stock with photos, prices and one-tap ordering.",
+  "niche.flowers.f4.title": "Telegram, Instagram & WhatsApp in one panel",
+  "niche.flowers.f4.text":
+    "Orders from every messenger and your link storefront land in one list with Kaspi receipt checks.",
+  "niche.flowers.b1": "Holidays like March 8 turn into chaos of missed calls and DMs",
+  "niche.flowers.b2": "Card messages, recipient addresses and exact delivery times get mixed up",
+  "niche.flowers.b3":
+    "Manually texting payment details and checking every Kaspi transfer takes hours",
+  "niche.flowers.a1":
+    "Buyers choose the bouquet, delivery window, address and card note themselves",
+  "niche.flowers.a2": "Delivery zone fees and gift wrapping calculate automatically before payment",
+  "niche.flowers.a3":
+    "The bot verifies Kaspi receipts and gives florists a clear schedule by time slot",
+  "niche.flowers.faq1.q": "Can we cap orders on busy holidays like March 8 or Valentine's Day?",
+  "niche.flowers.faq1.a":
+    "Yes. Set daily order limits and close full time slots so the bot never overbooks your florists.",
+  "niche.flowers.faq2.q": "Where does the customer write the gift card message?",
+  "niche.flowers.faq2.a":
+    "Checkout includes dedicated fields for recipient name, card text and optional gift wrapping.",
+  "niche.flowers.faq3.q": "Can different city districts have different delivery fees?",
+  "niche.flowers.faq3.a":
+    "Yes. Configure delivery zones with their own prices and free-delivery thresholds.",
+  "niche.whatsapp.link": "For WhatsApp sales",
+  "niche.whatsapp.title": "WhatsApp sales bot & order automation — FrogFlow",
+  "niche.whatsapp.description":
+    "Accept orders directly in WhatsApp with catalog, Kaspi receipt checks, team inbox and shared stock with Instagram and Telegram. First {days} days free.",
+  "niche.whatsapp.h1": "Take orders and payments right inside WhatsApp — without manual routine",
+  "niche.whatsapp.lead":
+    "Customers message your WhatsApp, browse the catalog, place an order and send their Kaspi receipt. Every chat and order status stays in one panel.",
+  "niche.whatsapp.f1.title": "Catalog & checkout inside WhatsApp",
+  "niche.whatsapp.f1.text":
+    "The bot replies in seconds with live prices and guides customers to a completed order.",
+  "niche.whatsapp.f2.title": "Kaspi payments with receipt checks",
+  "niche.whatsapp.f2.text":
+    "Sends payment details automatically, checks the receipt amount and lets you confirm in one tap.",
+  "niche.whatsapp.f3.title": "Shared team inbox",
+  "niche.whatsapp.f3.text":
+    "Managers reply from the panel with role permissions instead of passing one phone around.",
+  "niche.whatsapp.f4.title": "Broadcasts & order reminders",
+  "niche.whatsapp.f4.text":
+    "Bring buyers back via approved WhatsApp templates, cart reminders and delivery updates.",
+  "niche.whatsapp.b1": "Customers wait 30–60 minutes for a reply and buy from someone faster",
+  "niche.whatsapp.b2": "One work phone shared by managers leads to lost chats and missed orders",
+  "niche.whatsapp.b3": "Copy-pasting prices, payment details and delivery addresses all day",
+  "niche.whatsapp.a1":
+    "The bot replies instantly in WhatsApp, shows products and takes orders 24/7",
+  "niche.whatsapp.a2": "Kaspi receipts are verified automatically and confirmed in one click",
+  "niche.whatsapp.a3":
+    "WhatsApp, Instagram and Telegram share one catalog, stock and customer base",
+  "niche.whatsapp.faq1.q": "Do we need a separate WhatsApp number?",
+  "niche.whatsapp.faq1.a":
+    "It connects via the official WhatsApp Business channel — the panel guides you step by step.",
+  "niche.whatsapp.faq2.q": "Can a human manager jump in for complex questions?",
+  "niche.whatsapp.faq2.a":
+    "Yes. The shared inbox supports team roles: the bot handles routine inquiries and managers step in anytime.",
+  "niche.whatsapp.faq3.q": "Does inventory stay in sync with Telegram and Instagram?",
+  "niche.whatsapp.faq3.a":
+    "Yes. One catalog, one price list and shared inventory across WhatsApp, Instagram, Telegram and your web storefront.",
+  "niche.ai-consultant.link": "AI consultant 24/7",
+  "niche.ai-consultant.title":
+    "24/7 AI sales consultant for Instagram Direct & WhatsApp — FrogFlow",
+  "niche.ai-consultant.description":
+    "AI consultant replies in Instagram Direct and WhatsApp 24/7 using your price list, handles post comments and hands warm leads to your managers.",
+  "niche.ai-consultant.h1":
+    "AI consultant replies to Instagram & WhatsApp leads in 5 seconds — 24/7",
+  "niche.ai-consultant.lead":
+    "Built for businesses selling through managers (home textiles, furniture, wholesale, services). The AI knows your price list, sizes and stock, messages commenters and hands warm leads to your team. Proven on BOVI (850+ Direct customers).",
+  "niche.ai-consultant.f1.title": "Grounded strictly in your price list",
+  "niche.ai-consultant.f1.text":
+    "Answers using your real prices, sizes, colors and delivery terms — never invents fake offers.",
+  "niche.ai-consultant.f2.title": "Instant DMs on Reels & post comments",
+  "niche.ai-consultant.f2.text":
+    "Anyone commenting “price?” or “+” immediately gets a tailored Direct message.",
+  "niche.ai-consultant.f3.title": "Clean handoff to your managers",
+  "niche.ai-consultant.f3.text":
+    "For custom requests or bulk orders, the AI alerts a manager with a concise conversation summary.",
+  "niche.ai-consultant.f4.title": "Transparent AI spend control",
+  "niche.ai-consultant.f4.text":
+    "Track your AI balance, daily spend limits and usage breakdown directly in the panel.",
+  "niche.ai-consultant.b1": "Evening and night inquiries in Direct & WhatsApp go cold by morning",
+  "niche.ai-consultant.b2":
+    "Managers spend 80% of their day answering “how much?” and “is this size in stock?”",
+  "niche.ai-consultant.b3": "Impossible to keep up manually when a Reel gets hundreds of comments",
+  "niche.ai-consultant.a1":
+    "AI consultant answers in Direct & WhatsApp in seconds, day and night, from your price list",
+  "niche.ai-consultant.a2":
+    "Clarifies size, city and preferences and guides buyers toward checkout",
+  "niche.ai-consultant.a3": "Hands managers a qualified lead or payment link ready to close",
+  "niche.ai-consultant.faq1.q": "Will the AI hallucinate prices or unavailable products?",
+  "niche.ai-consultant.faq1.a":
+    "No. It answers strictly from your uploaded price list and shop rules, and escalates to a manager when information is missing.",
+  "niche.ai-consultant.faq2.q": "How fast can we launch the AI consultant?",
+  "niche.ai-consultant.faq2.a":
+    "We help connect Instagram/WhatsApp and load your price list — typical launch takes 1–2 days.",
+  "niche.ai-consultant.faq3.q": "Which languages does the AI consultant speak?",
+  "niche.ai-consultant.faq3.a":
+    "Russian, Kazakh, English and Uzbek — automatically matching the customer's language.",
   "niche.builder.link": "Your own bot for any business",
   "niche.builder.title": "Telegram bot builder, no developer needed — FrogFlow",
   "niche.builder.description":
@@ -1744,6 +2072,120 @@ const uz: Dict = {
   "niche.kaspi.faq3.q": "Xaridor rekvizitlarni qayerdan oladi?",
   "niche.kaspi.faq3.a":
     "Kaspi raqami yoki QR’ni bot buyurtma summasi bilan birga yuboradi, har biriga qo‘lda yozish shart emas.",
+  "niche.flowers.link": "Gul do‘konlari uchun",
+  "niche.flowers.title":
+    "Gul do‘koni uchun bot: guldasta buyurtmalari va yetkazib berish — FrogFlow",
+  "niche.flowers.description":
+    "Telegram, WhatsApp va Instagram’da guldasta buyurtmalarini qabul qilish: otkritka, yetkazib berish hududi va vaqti, Kaspi to‘lovi. Dastlabki {days} kun bepul.",
+  "niche.flowers.h1":
+    "Gul do‘koni uchun bot: guldasta buyurtmalari va yetkazib berish tartibsizliksiz",
+  "niche.flowers.lead":
+    "Xaridor guldasta, otkritka matni, yetkazib berish vaqti va manzilini o‘zi tanlab to‘laydi — florist esa o‘nta yozishmasiz tayyor buyurtma kartasini oladi.",
+  "niche.flowers.f1.title": "Otkritka va sovg‘a o‘rami",
+  "niche.flowers.f1.text":
+    "Qabul qiluvchi ismi, otkritka matni va sovg‘a o‘rami to‘lovi buyurtmada avtomatik yig‘iladi.",
+  "niche.flowers.f2.title": "Yetkazib berish hududlari va vaqt oynalari",
+  "niche.flowers.f2.text":
+    "Tumanlar bo‘yicha yetkazish narxi, bepul yetkazish chegarasi va bayram kunlariga kunlik limit.",
+  "niche.flowers.f3.title": "Vitrinadagi tayyor guldastalar",
+  "niche.flowers.f3.text":
+    "Bugun mavjud guldastalarni rasm, narx va tezkor buyurtma tugmasi bilan ko‘rsating.",
+  "niche.flowers.f4.title": "Telegram, Instagram va WhatsApp bitta panelda",
+  "niche.flowers.f4.text":
+    "Barcha messenjerlar va vitrinadan kelgan buyurtmalar Kaspi tekshiruvi bilan bitta ro‘yxatda.",
+  "niche.flowers.b1": "8-mart va bayram kunlari qo‘ng‘iroqlar va chatlar tartibsizlikka aylanadi",
+  "niche.flowers.b2": "Otkritka matnlari, qabul qiluvchi manzillari va yetkazish vaqti yo‘qoladi",
+  "niche.flowers.b3": "Har bir mijozga rekvizit yuborib, chekni qo‘lda tekshirish ko‘p vaqt oladi",
+  "niche.flowers.a1": "Xaridor guldasta, yetkazish vaqti, manzil va otkritka matnini o‘zi tanlaydi",
+  "niche.flowers.a2": "Hudud bo‘yicha yetkazish narxi va sovg‘a o‘rami avtomatik hisoblanadi",
+  "niche.flowers.a3":
+    "Bot chekni tekshiradi, florist esa vaqt bo‘yicha toza yig‘ish ro‘yxatini ko‘radi",
+  "niche.flowers.faq1.q": "8-mart yoki 14-fevralga buyurtmalar sonini cheklash mumkinmi?",
+  "niche.flowers.faq1.a":
+    "Ha. Kunlik limit va yopiq vaqt oynalarini belgilaysiz — to‘lgan vaqtga bot buyurtma olmaydi.",
+  "niche.flowers.faq2.q": "Mijoz qabul qiluvchi ma’lumotlari va otkritka matnini qayerga yozadi?",
+  "niche.flowers.faq2.a":
+    "Buyurtma rasmiylashtirishda qabul qiluvchi, otkritka matni va sovg‘a o‘rami uchun alohida maydonlar mavjud.",
+  "niche.flowers.faq3.q": "Turli tumanlarga har xil yetkazib berish narxi qo‘yish mumkinmi?",
+  "niche.flowers.faq3.a":
+    "Ha. O‘z narxi va bepul yetkazish chegarasiga ega hududlarni sozlaysiz — jami summa o‘zi hisoblanadi.",
+  "niche.whatsapp.link": "WhatsApp’da sotish uchun",
+  "niche.whatsapp.title": "WhatsApp’da savdoni avtomatlashtirish va bot — FrogFlow",
+  "niche.whatsapp.description":
+    "WhatsApp’da katalog bilan buyurtma qabul qilish, Kaspi chekini tekshirish, eslatmalar va Instagram hamda Telegram bilan umumiy panel. Dastlabki {days} kun bepul.",
+  "niche.whatsapp.h1": "WhatsApp’da buyurtma va to‘lovlarni qo‘lda yozmasdan qabul qiling",
+  "niche.whatsapp.lead":
+    "Xaridor odatdagi WhatsApp’ingizga yozadi, katalogni oladi, buyurtma beradi va chek yuboradi. Barcha chatlar va buyurtmalar bitta panelda.",
+  "niche.whatsapp.f1.title": "WhatsApp chatida katalog va buyurtma",
+  "niche.whatsapp.f1.text":
+    "Bot soniyalarda javob beradi, dolzarb narxlarni ko‘rsatadi va xaridorni buyurtmagacha olib boradi.",
+  "niche.whatsapp.f2.title": "Cheki tekshiriladigan Kaspi to‘lovi",
+  "niche.whatsapp.f2.text":
+    "Rekvizitlar avtomatik yuboriladi, chek summasi tekshiriladi va siz bitta tugma bilan tasdiqlaysiz.",
+  "niche.whatsapp.f3.title": "Jamoa uchun yagona chat",
+  "niche.whatsapp.f3.text":
+    "Menejerlar bitta telefonni qo‘ldan-qo‘lga bermasdan, paneldan o‘z rollari bilan javob beradi.",
+  "niche.whatsapp.f4.title": "Baza bo‘yicha tarqatmalar va eslatmalar",
+  "niche.whatsapp.f4.text":
+    "WhatsApp shablonlari, savat eslatmalari va yetkazish holatlari orqali mijozlarni qaytaring.",
+  "niche.whatsapp.b1": "Mijozlar 30–60 daqiqa javob kutib, tezroq javob bergan raqobatchiga ketadi",
+  "niche.whatsapp.b2": "Menejerlarda bitta ish telefoni — chatlar aralashib, arizalar yo‘qoladi",
+  "niche.whatsapp.b3": "Prays, rekvizit va manzillarni har kuni qo‘lda nusxalashga to‘g‘ri keladi",
+  "niche.whatsapp.a1":
+    "Bot WhatsApp’da darhol javob beradi, tovarlarni ko‘rsatadi va 24/7 buyurtma oladi",
+  "niche.whatsapp.a2":
+    "Chek avtomatik tekshiriladi, siz esa to‘lovni bitta bosish bilan tasdiqlaysiz",
+  "niche.whatsapp.a3":
+    "WhatsApp, Instagram va Telegram bitta panelda va umumiy mijozlar bazasi bilan ishlaydi",
+  "niche.whatsapp.faq1.q": "WhatsApp uchun alohida raqam kerakmi?",
+  "niche.whatsapp.faq1.a":
+    "Rasmiy WhatsApp Business kanali orqali ulanadi — paneldagi qadamlar bilan ulashga yordam beramiz.",
+  "niche.whatsapp.faq2.q": "Murakkab savollarga menejer ulana oladimi?",
+  "niche.whatsapp.faq2.a":
+    "Ha. Panelda yagona chat va jamoa rollari bor: bot odatiy savollarni yopadi, menejer istalgan paytda qo‘shiladi.",
+  "niche.whatsapp.faq3.q": "Qoldiqlar Telegram va Instagram bilan sinxronlanadimi?",
+  "niche.whatsapp.faq3.a":
+    "Ha. WhatsApp, Instagram Direct, Telegram va veb-vitrina uchun yagona katalog, narxlar va qoldiqlar.",
+  "niche.ai-consultant.link": "AI-maslahatchi 24/7",
+  "niche.ai-consultant.title":
+    "Instagram Direct va WhatsApp’da prays bo‘yicha AI-maslahatchi — FrogFlow",
+  "niche.ai-consultant.description":
+    "AI-maslahatchi Instagram va WhatsApp’da 24/7 praysingiz bo‘yicha javob beradi, izohlarga yozadi va tayyor arizani menejerga uzatadi.",
+  "niche.ai-consultant.h1":
+    "AI-maslahatchi Instagram va WhatsApp’dagi mijozlarga 5 soniyada javob beradi — 24/7",
+  "niche.ai-consultant.lead":
+    "Menejerlar orqali sotadigan bizneslar uchun (to‘qimachilik, mebel, ulgurji, xizmatlar). AI prays, o‘lcham va qoldiqni biladi, izohlarga o‘zi yozadi va menejerga tayyor arizani beradi. BOVI misolida ishlaydi (Direct’da 850+ xaridor).",
+  "niche.ai-consultant.f1.title": "Faqat praysingiz bo‘yicha aniq javoblar",
+  "niche.ai-consultant.f1.text":
+    "AI dolzarb narxlar, o‘lchamlar, ranglar va yetkazish shartlarini biladi — ortiqcha narsa to‘qimaydi.",
+  "niche.ai-consultant.f2.title": "Reels va post ostidagi izohlarga javob",
+  "niche.ai-consultant.f2.text":
+    "«Narxi?» yoki «+» deb yozgan foydalanuvchiga darhol Direct’ga shaxsiy javob yuboradi.",
+  "niche.ai-consultant.f3.title": "Tayyor xulosa bilan menejerga uzatish",
+  "niche.ai-consultant.f3.text":
+    "Murakkab savol yoki yirik buyurtma bo‘lsa, AI menejerni chaqirib suhbat mazmunini ilova qiladi.",
+  "niche.ai-consultant.f4.title": "Token xarajatlarini nazorat qilish",
+  "niche.ai-consultant.f4.text":
+    "Panelda shaffof AI balansi, kunlik limitlar va har bir murojaat bo‘yicha statistika.",
+  "niche.ai-consultant.b1": "Kechki va tungi arizalar ertalabgacha sovub qoladi",
+  "niche.ai-consultant.b2":
+    "Menejerlar vaqtining 80% ini «qancha turadi?» va «o‘lcham bormi?» savollariga sarflaydi",
+  "niche.ai-consultant.b3":
+    "Yuzlab izoh yig‘gan Reels ostida hammaga qo‘lda javob berib ulgurib bo‘lmaydi",
+  "niche.ai-consultant.a1":
+    "AI-maslahatchi Direct va WhatsApp’da kecha-yu kunduz prays bo‘yicha soniyalarda javob beradi",
+  "niche.ai-consultant.a2":
+    "O‘lcham, shahar va istaklarni aniqlab, xaridorni buyurtmagacha olib boradi",
+  "niche.ai-consultant.a3": "Menejerga tayyor ariza yoki to‘lov havolasini uzatadi",
+  "niche.ai-consultant.faq1.q": "AI narxlarni yoki yo‘q tovarni o‘ylab topib yubormaydimi?",
+  "niche.ai-consultant.faq1.a":
+    "Yo‘q. Maslahatchi faqat yuklangan prays va do‘kon qoidalari asosida javob beradi; ma’lumot bo‘lmasa, muloqotni menejerga uzatadi.",
+  "niche.ai-consultant.faq2.q": "AI-maslahatchi qancha vaqtda ishga tushadi?",
+  "niche.ai-consultant.faq2.a":
+    "Instagram/WhatsApp’ni ulash va praysni yuklashda yordam beramiz — odatda ishga tushirish 1–2 kun oladi.",
+  "niche.ai-consultant.faq3.q": "AI-maslahatchi qaysi tillarda javob beradi?",
+  "niche.ai-consultant.faq3.a":
+    "Rus, qozoq, ingliz va o‘zbek tillarida — mijozning tiliga avtomatik moslashadi.",
   "niche.builder.link": "Har qanday ish uchun o‘z botingiz",
   "niche.builder.title": "Dasturchisiz Telegram bot konstruktori — FrogFlow",
   "niche.builder.description":

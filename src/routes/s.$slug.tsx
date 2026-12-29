@@ -111,7 +111,7 @@ function StoreLayout() {
     }
   }, [shop.slug]);
   return (
-    <StorefrontLocaleProvider slug={shop.slug} initial={shop.locale}>
+    <StorefrontLocaleProvider slug={shop.slug} initial={shop.locale} langFilter={shop.langFilter}>
       <CartProvider slug={shop.slug}>
         <FavoritesProvider slug={shop.slug}>
           <StoreFrame />
@@ -193,8 +193,8 @@ function StoreFrame() {
       <main
         className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6${wa ? " pb-24" : " max-sm:pb-20"}`}
       >
-        <InstallPrompt slug={shop.slug} enabled={shop.share.installable && !wa} />
         <Outlet />
+        <InstallPrompt slug={shop.slug} enabled={shop.share.installable && !wa} />
       </main>
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-6 text-xs text-muted">

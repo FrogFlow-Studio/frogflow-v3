@@ -18,6 +18,10 @@ import { VERTICALS } from "@/core/verticals/registry";
  * оператору лидом; магазин он создаёт одной кнопкой. Деньги не списываются.
  */
 export const Route = createFileRoute("/market/open")({
+  headers: () => ({
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+  }),
   validateSearch: z.object({
     lang: z.enum(SUPPORTED_LOCALES).optional().catch(undefined),
     vertical: z

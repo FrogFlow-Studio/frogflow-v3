@@ -70,12 +70,28 @@ export function serviceDb(): Db {
 type TenantEntry = { db: Db; expiresAt: number };
 const tenantClients = new Map<string, TenantEntry>();
 const REFRESH_MARGIN_SEC = 5 * 60;
+const MAX_TENANT_CLIENTS = 250;
 
 /** Подключение под ролью tenant_bot с bot_id в claim'ах — видит только своё. */
 export function tenantDb(botId: string): Db {
   const now = Math.floor(Date.now() / 1000);
   const cached = tenantClients.get(botId);
-  if (cached && cached.expiresAt - REFRESH_MARGIN_SEC > now) return cached.db;
+  if (cached && cached.expiresAt - REFRESH_MARGIN_SEC > now) {
+    // LRU: свежий запрос переносим в хвост Map.
+    tenantClients.delete(botId);
+    tenantClients.set(botId, cached);
+    return cached.db;
+  }
+  if (tenantClients.size >= MAX_TENANT_CLIENTS) {
+    for (const [k, v] of tenantClients) {
+      if (v.expiresAt - REFRESH_MARGIN_SEC <= now) tenantClients.delete(k);
+    }
+    while (tenantClients.size >= MAX_TENANT_CLIENTS) {
+      const oldest = tenantClients.keys().next().value;
+      if (!oldest) break;
+      tenantClients.delete(oldest);
+    }
+  }
   const jwt = mintTenantJwt(botId, env().SUPABASE_JWT_SECRET, now);
   const entry = { db: build(jwt), expiresAt: now + TENANT_JWT_TTL_SEC };
   tenantClients.set(botId, entry);

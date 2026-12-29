@@ -131,11 +131,12 @@ function SignupPage() {
           invite: search.invite,
         },
       });
-      // Только после успешного ответа: передаём transaction_id для дедупликации конверсий.
+      // Только после успешного ответа: передаём transaction_id и контакт (Enhanced Conversions).
       await reportSignupConversion(undefined, undefined, {
         transactionId: done.botId,
         value: 19900,
         currency: "KZT",
+        contact: String(f.get("contact") || "") || undefined,
       });
       await navigate({ to: done.builder ? "/admin/builder" : "/admin" });
     } catch (err) {

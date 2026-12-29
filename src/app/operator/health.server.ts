@@ -73,12 +73,16 @@ type HealthTenants = Awaited<ReturnType<typeof tenantDirectory>>;
  * оператору о сбоях (health-alerts). Проверка одного бота из панели в счёт
  * «проверок подряд» не идёт.
  */
-export async function recordHealthSnapshots(onlyBotId?: string): Promise<{
+export async function recordHealthSnapshots(
+  onlyBotId?: string,
+  preloadedTenants?: HealthTenants,
+): Promise<{
   inserted: number;
   failing: string[];
   alerts?: Awaited<ReturnType<typeof processHealthAlertsSafe>>;
 }> {
-  const tenants = (await tenantDirectory(true)).filter((t) =>
+  const source = preloadedTenants ?? (await tenantDirectory(true));
+  const tenants = source.filter((t) =>
     onlyBotId ? t.id === onlyBotId : t.settings.served_by === "v2" && !t.archived,
   );
   const rows = await probeAndInsert(tenants);
@@ -107,10 +111,17 @@ export async function recordHealthSnapshotsFor(
   return { inserted: rows.length, failing: rows.filter((r) => !r.ok).map((r) => r.bot_id) };
 }
 
+/** Сколько ботов опрашиваем у Telegram одновременно (при 500+ ботах не создаём шторм). */
+const PROBE_PARALLEL = 15;
+
 async function probeAndInsert(tenants: HealthTenants): Promise<HealthSnapshot[]> {
-  const rows = (await Promise.all(tenants.map((t) => probeTenantHealth(t)))).filter(
-    (r): r is HealthSnapshot => r !== null,
-  );
+  const rows: HealthSnapshot[] = [];
+  for (let i = 0; i < tenants.length; i += PROBE_PARALLEL) {
+    const batch = await Promise.all(
+      tenants.slice(i, i + PROBE_PARALLEL).map((t) => probeTenantHealth(t)),
+    );
+    for (const r of batch) if (r !== null) rows.push(r);
+  }
   if (rows.length) {
     const { error } = await serviceDb().from("bot_health_snapshots").insert(rows);
     if (error) throw serverFailure(`Не удалось записать снимки: ${error.message}`);
@@ -129,17 +140,33 @@ export type LatestHealth = {
 const LATEST_PARALLEL = 20;
 
 /**
- * Последний снимок по каждому клиенту — для списка. Отдельный запрос на
- * клиента с limit(1): общий «последние N строк» терял клиентов, чей
- * последний снимок старше чужих N (бот без токена, v1, архив), а при
- * сотне ботов на v2 1500 строк — это меньше четырёх часов снимков.
+ * Последний снимок по каждому клиенту — для списка. Сначала берём свежие
+ * снимки за последние 2 часа одним запросом (закрывает всех активных v2-ботов),
+ * и только для оставшихся (без токена, v1, архив) делаем точечный limit(1).
  */
 export async function latestHealth(ids?: string[]): Promise<Map<string, LatestHealth>> {
-  const botIds = ids ?? (await tenantDirectory(true)).map((t) => t.id);
+  const botIds = ids ?? (await tenantDirectory()).map((t) => t.id);
   const out = new Map<string, LatestHealth>();
-  for (let i = 0; i < botIds.length; i += LATEST_PARALLEL)
+  if (botIds.length === 0) return out;
+  const wanted = new Set(botIds);
+  const since = new Date(Date.now() - 2 * 3_600_000).toISOString();
+  const { data: recent, error: recentErr } = await serviceDb()
+    .from("bot_health_snapshots")
+    .select("bot_id, ok, at, error, pending_updates")
+    .gte("at", since)
+    .order("at", { ascending: false })
+    .limit(Math.min(2000, Math.max(200, botIds.length * 4)));
+  if (!recentErr && recent) {
+    for (const r of recent) {
+      if (wanted.has(r.bot_id) && !out.has(r.bot_id)) {
+        out.set(r.bot_id, { ok: r.ok, at: r.at, error: r.error, pending: r.pending_updates });
+      }
+    }
+  }
+  const missing = botIds.filter((id) => !out.has(id));
+  for (let i = 0; i < missing.length; i += LATEST_PARALLEL)
     await Promise.all(
-      botIds.slice(i, i + LATEST_PARALLEL).map(async (id) => {
+      missing.slice(i, i + LATEST_PARALLEL).map(async (id) => {
         const { data, error } = await serviceDb()
           .from("bot_health_snapshots")
           .select("bot_id, ok, at, error, pending_updates")

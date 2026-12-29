@@ -126,9 +126,13 @@ const ru = {
   "seg.title": "Для кого {brand}",
   "seg.sub": "Готовые сценарии для частых ниш. Не нашли свою — напишите, подскажем, как настроить.",
   "seg.cakes": "Дата получения, задаток, доставка по зонам и остатки витрины.",
+  "seg.flowers": "Букеты с открыткой, адрес доставки по зонам, слоты и оплата через Kaspi.",
   "seg.materials": "PDF и рабочие листы: оплата, проверка чека и выдача файла без вас.",
   "seg.courses": "Доступ в закрытый канал и уроки по расписанию после оплаты.",
   "seg.instagram": "Комментарий под постом открывает Direct: каталог, заказ и оплата там же.",
+  "seg.whatsapp": "Каталог, заказы, Kaspi-оплата и рассылки прямо в чате WhatsApp.",
+  "seg.ai-consultant":
+    "Отвечает по прайсу 24/7 в Instagram и WhatsApp, передаёт сложные заявки менеджеру.",
   "seg.kaspi": "Реквизиты Kaspi, проверка чека и подтверждение одной кнопкой.",
   "seg.builder": "Запись, билеты, заявки и опросы: соберите своего бота по шагам без программиста.",
   "chat.avatar": "А",
@@ -260,9 +264,14 @@ const kk: Dict = {
   "seg.sub":
     "Жиі кездесетін салаларға дайын сценарийлер. Өзіңіздікін таппасаңыз — жазыңыз, қалай баптауды айтамыз.",
   "seg.cakes": "Алу күні, кепілақы, аймақтар бойынша жеткізу және витрина қалдықтары.",
+  "seg.flowers":
+    "Ашықхатпен гүл шоқтары, аймақтар бойынша жеткізу, уақыт аралығы және Kaspi төлемі.",
   "seg.materials": "PDF және жұмыс парақтары: төлем, чекті тексеру және файлды сізсіз беру.",
   "seg.courses": "Төлемнен кейін жабық арнаға кіру және кесте бойынша сабақтар.",
   "seg.instagram": "Пост астындағы пікір Direct-ті ашады: каталог, тапсырыс және төлем сол жерде.",
+  "seg.whatsapp": "WhatsApp чатында каталог, тапсырыстар, Kaspi төлемі және таратылымдар.",
+  "seg.ai-consultant":
+    "Instagram мен WhatsApp-та прайс бойынша 24/7 жауап береді, күрделі өтінімді менеджерге жібереді.",
   "seg.kaspi": "Kaspi деректемелері, чекті тексеру және бір батырмамен растау.",
   "seg.builder":
     "Жазылу, билеттер, өтінімдер мен сауалнамалар: өз ботыңызды бағдарламашысыз қадамдап жинаңыз.",
@@ -391,9 +400,13 @@ const en: Dict = {
   "seg.sub":
     "Ready-made setups for common niches. Don't see yours? Message us and we'll suggest a setup.",
   "seg.cakes": "Pickup date, deposit, delivery zones and display stock.",
+  "seg.flowers": "Bouquets with gift cards, zoned delivery slots, and Kaspi payment in one flow.",
   "seg.materials": "PDFs and worksheets: payment, receipt check and file delivery without you.",
   "seg.courses": "Private channel access and scheduled lessons after payment.",
   "seg.instagram": "A comment under a post opens Direct: catalog, order and payment right there.",
+  "seg.whatsapp": "Catalog, orders, Kaspi checkout and follow-ups directly inside WhatsApp.",
+  "seg.ai-consultant":
+    "Replies 24/7 from your price list in Instagram & WhatsApp and hands off complex leads.",
   "seg.kaspi": "Kaspi details, receipt checks and one-button confirmation.",
   "seg.builder":
     "Bookings, tickets, requests and surveys: build your own bot step by step with no code.",
@@ -521,9 +534,14 @@ const uz: Dict = {
   "seg.sub":
     "Ko‘p uchraydigan sohalar uchun tayyor ssenariylar. O‘zingiznikini topmasangiz — yozing, qanday sozlashni aytamiz.",
   "seg.cakes": "Olish sanasi, oldindan to‘lov, hududlar bo‘yicha yetkazish va vitrina qoldiqlari.",
+  "seg.flowers":
+    "Otkritkali guldastalar, hududlar bo‘yicha yetkazib berish, vaqt oynalari va Kaspi to‘lovi.",
   "seg.materials": "PDF va ish varaqlari: to‘lov, chekni tekshirish va faylni sizsiz berish.",
   "seg.courses": "To‘lovdan keyin yopiq kanalga kirish va jadval bo‘yicha darslar.",
   "seg.instagram": "Post ostidagi izoh Direct’ni ochadi: katalog, buyurtma va to‘lov o‘sha yerda.",
+  "seg.whatsapp": "WhatsApp chatining o‘zida katalog, buyurtmalar, to‘lov va tarqatmalar.",
+  "seg.ai-consultant":
+    "Instagram va WhatsApp’da prays bo‘yicha 24/7 javob beradi, murakkab arizani menejerga uzatadi.",
   "seg.kaspi": "Kaspi rekvizitlari, chekni tekshirish va bitta tugma bilan tasdiqlash.",
   "seg.builder":
     "Yozilish, chiptalar, arizalar va so‘rovnomalar: dasturchisiz o‘z botingizni bosqichma-bosqich yig‘ing.",

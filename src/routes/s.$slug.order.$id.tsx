@@ -429,6 +429,7 @@ function PayBox(props: {
 }) {
   const { t } = useStorefrontLocale();
   const { payment, card, abroad, russia, proof } = props;
+  const [pickedName, setPickedName] = useState<string | null>(null);
   return (
     <section className="card space-y-3 p-5">
       <h2 className="font-semibold">{props.title}</h2>
@@ -498,10 +499,31 @@ function PayBox(props: {
             disabled={proof.busy}
             onChange={(e: ChangeEvent<HTMLInputElement>) => {
               const f = e.currentTarget.files?.[0];
-              if (f) void proof.run(f).catch(() => {});
+              if (f) {
+                setPickedName(f.name);
+                void proof.run(f).catch(() => {});
+              }
               e.currentTarget.value = "";
             }}
           />
+          {(proof.busy || pickedName) && (
+            <p
+              className="mt-2 flex items-center gap-2 text-xs text-muted"
+              role="status"
+              aria-live="polite"
+            >
+              {proof.busy && (
+                <span
+                  className="inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent"
+                  aria-hidden
+                />
+              )}
+              <span className="truncate">
+                {pickedName ? pickedName : "…"}
+                {proof.busy ? ` · ${t("checkout.checking")}` : ""}
+              </span>
+            </p>
+          )}
           <ErrorBox error={proof.error} />
         </div>
       )}

@@ -30,6 +30,7 @@ function CartPage() {
   // Оформление на сайте — вне Mini App: из Telegram заказ уходит в бота.
   const webCheckout = web && !wa;
   const [done, setDone] = useState<string | null>(null);
+  const [handoffUrl, setHandoffUrl] = useState<string | null>(null);
   const upsell = useUpsell(
     slug,
     cart.lines.map((l) => l.productId),
@@ -48,7 +49,8 @@ function CartPage() {
       return;
     }
     const { url } = await createHandoffFn({ data: { slug, items } });
-    cart.clear();
+    // Корзину до открытия Telegram не стираем: если покупатель отменит переход, товары останутся.
+    setHandoffUrl(url);
     setDone(t("cart.openingTelegram"));
     window.location.href = url;
   });
@@ -65,7 +67,19 @@ function CartPage() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mb-4 text-xl font-semibold">{t("cart.title")}</h1>
-      {done && <p className="mb-4 rounded-md bg-ok/10 px-3 py-2 text-sm text-ok">{done}</p>}
+      {done && (
+        <p className="mb-4 rounded-md bg-ok/10 px-3 py-2 text-sm text-ok">
+          {done}
+          {handoffUrl && (
+            <>
+              {" · "}
+              <a href={handoffUrl} className="underline">
+                Telegram ↗
+              </a>
+            </>
+          )}
+        </p>
+      )}
       <ul className="divide-y divide-line">
         {cart.lines.map((l) => (
           <li key={`${l.productId}:${l.variantId}`} className="flex items-center gap-3 py-3">

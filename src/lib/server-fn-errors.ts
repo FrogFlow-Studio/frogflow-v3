@@ -12,6 +12,10 @@ import { isShownError, SHOWN_ERROR, shownError } from "./shown-error";
  *   • обычный Error с русским текстом — так панели пишут отказы человеку.
  * Всё остальное (TypeError, «Zernio API 500», «duplicate key…») — сбой.
  */
+/** Технические признаки сбоя, которые должны идти в Sentry даже при русском префиксе в Error. */
+const TECHNICAL_FAILURE =
+  /\b(timeout|timed out|econn|etimedout|enotfound|postgrest|postgres|supabase|sqlstate|duplicate key|violates|relation .* does not exist|syntax error|status\s*5\d\d|http\s*5\d\d|fetch failed|unexpected token|cannot read propert)\b/i;
+
 export function isPlatformFailure(e: unknown): boolean {
   if (e === null || typeof e !== "object") return true;
   if (e instanceof Response) return false;
@@ -20,6 +24,7 @@ export function isPlatformFailure(e: unknown): boolean {
   if (x.name === "UserError" || x.name === "ZodError" || x.name === SHOWN_ERROR) return false;
   const message = typeof x.message === "string" ? x.message : "";
   if (message === "Unauthorized") return false;
+  if (TECHNICAL_FAILURE.test(message)) return true;
   if (e instanceof Error && e.constructor === Error && /[А-Яа-яЁё]/.test(message)) return false;
   return true;
 }

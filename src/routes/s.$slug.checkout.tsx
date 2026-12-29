@@ -61,6 +61,7 @@ function CheckoutPage() {
   // Пока введён промокод, «бесплатно» не обещаем: сумму после скидки знает только сервер.
   const [promoTyped, setPromoTyped] = useState(false);
   const [giftOn, setGiftOn] = useState(false);
+  const [giftWrap, setGiftWrap] = useState(false);
   const reached = (z: { freeFrom: { amount: number; currency: string } | null }) =>
     Boolean(
       z.freeFrom &&
@@ -75,6 +76,25 @@ function CheckoutPage() {
     )
     .sort((a, b) => a.amount - b.amount)[0];
   const [fdate, setFdate] = useState("");
+  // Живой расчёт итога с доставкой и подарочной упаковкой до отправки формы.
+  const deliveryFee =
+    physical &&
+    ftype === "delivery" &&
+    hintZone &&
+    hintZone.fee.currency === cart.currency &&
+    !reached(hintZone)
+      ? hintZone.fee.amount
+      : 0;
+  const wrapFee =
+    info.enabled &&
+    info.giftMark &&
+    giftOn &&
+    giftWrap &&
+    info.giftWrap &&
+    info.giftWrap.currency === cart.currency
+      ? info.giftWrap.amount
+      : 0;
+  const grandTotal = cart.total + deliveryFee + wrapFee;
   const { run, busy, error } = useAction(async (f: FormData) => {
     if (!info.enabled) return;
     // Задача против ботов решается в браузере, пока кнопка «занята».
@@ -170,9 +190,27 @@ function CheckoutPage() {
           </li>
         ))}
       </ul>
-      <div className="mb-4 flex items-center justify-between text-lg font-semibold">
-        <span>{t("cart.total")}</span>
-        <span className="tabular-nums">{formatMoneyUi(cart.total, cart.currency)}</span>
+      <div className="mb-4 space-y-1">
+        {deliveryFee > 0 && (
+          <div className="flex items-center justify-between text-sm text-muted">
+            <span>{t("checkout.fulfillment.delivery")}</span>
+            <span className="tabular-nums">+{formatMoneyUi(deliveryFee, cart.currency)}</span>
+          </div>
+        )}
+        {wrapFee > 0 && (
+          <div className="flex items-center justify-between text-sm text-muted">
+            <span>
+              {t("checkout.giftWrap", {
+                price: formatMoneyUi(wrapFee, cart.currency),
+              })}
+            </span>
+            <span className="tabular-nums">+{formatMoneyUi(wrapFee, cart.currency)}</span>
+          </div>
+        )}
+        <div className="flex items-center justify-between text-lg font-semibold">
+          <span>{t("cart.total")}</span>
+          <span className="tabular-nums">{formatMoneyUi(grandTotal, cart.currency)}</span>
+        </div>
       </div>
       <form
         className="card space-y-4 p-5"
@@ -430,7 +468,12 @@ function CheckoutPage() {
                 </Field>
                 {info.giftWrap && (
                   <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="giftWrap" />
+                    <input
+                      type="checkbox"
+                      name="giftWrap"
+                      checked={giftWrap}
+                      onChange={(e) => setGiftWrap(e.target.checked)}
+                    />
                     {t("checkout.giftWrap", {
                       price: formatMoneyUi(info.giftWrap.amount, info.giftWrap.currency),
                     })}
@@ -487,7 +530,9 @@ function CheckoutPage() {
           </p>
         )}
         <button className="btn-primary w-full" disabled={busy || shortfall > 0}>
-          {busy ? t("checkout.checking") : t("checkout.submit")}
+          {busy
+            ? t("checkout.checking")
+            : `${t("checkout.submit")} · ${formatMoneyUi(grandTotal, cart.currency)}`}
         </button>
         <ErrorBox error={error} />
       </form>

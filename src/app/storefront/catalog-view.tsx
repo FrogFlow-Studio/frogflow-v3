@@ -182,6 +182,10 @@ export function CatalogView({
             src={cover}
             srcSet={imageSrcSet(cover)}
             sizes="(min-width: 1152px) 1152px, 100vw"
+            width={1152}
+            height={384}
+            fetchPriority="high"
+            decoding="async"
             alt=""
             className="aspect-[3/1] w-full object-cover"
           />
@@ -193,8 +197,6 @@ export function CatalogView({
           </div>
         </div>
       )}
-      <PartnerPromos slug={slug} />
-      {home && <RecommendedShops slug={slug} />}
       {home && <ShowcaseBlocks slug={slug} sections={first.sections} />}
       {current && (
         <div className="mb-3">
@@ -669,6 +671,8 @@ export function CatalogView({
           )}
         </div>
       )}
+      <PartnerPromos slug={slug} />
+      {home && <RecommendedShops slug={slug} />}
       <RecentlyViewed slug={slug} />
       {added === "mixed" && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-md bg-fg px-4 py-2 text-sm text-bg shadow">

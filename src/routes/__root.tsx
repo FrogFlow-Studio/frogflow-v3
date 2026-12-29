@@ -7,10 +7,11 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { privateHeaders } from "@/app/cache-policy";
-import { loadGoogleAds } from "@/app/landing/google-ads";
+import { googleAdsHeadScript, loadGoogleAds } from "@/app/landing/google-ads";
 import { rememberWebSource } from "@/app/storefront/source";
 import { PLATFORM_SOURCE_SLUG } from "@/core/signup/origin";
 import { isLocale } from "@/core/i18n/locale";
+import { clientErrorReport, isBrowserFailure, isStaleChunkError } from "@/lib/shown-error";
 import appCss from "../styles.css?url";
 
 /**
@@ -26,21 +27,27 @@ const PLATFORM_ICON_LINKS = [
   { rel: "manifest", href: "/site.webmanifest" },
 ];
 const OWN_ICONS = /^\/(s\/\$slug|admin)(\/|$)/;
+const PRIVATE_ROUTES = /^\/(admin|operator|s\/|api\/)/;
 
 export const Route = createRootRoute({
   // Без явной политики страница не кешируется (app/cache-policy); общие страницы её переопределяют.
   headers: privateHeaders,
-  head: ({ matches }) => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "FrogFlow" },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      ...(matches.some((m) => OWN_ICONS.test(m.routeId)) ? [] : PLATFORM_ICON_LINKS),
-    ],
-  }),
+  head: ({ matches }) => {
+    const isPublic = matches.every((m) => !PRIVATE_ROUTES.test(m.routeId));
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: "FrogFlow" },
+      ],
+      links: [
+        { rel: "stylesheet", href: appCss },
+        ...(matches.some((m) => OWN_ICONS.test(m.routeId)) ? [] : PLATFORM_ICON_LINKS),
+      ],
+      // Загружаем gtag в <head> до гидрации, чтобы не терять gclid при быстром клике на мобильных.
+      scripts: isPublic ? [{ children: googleAdsHeadScript() }] : [],
+    };
+  },
   shellComponent: Shell,
   component: () => <Outlet />,
   notFoundComponent: () => (
@@ -94,6 +101,32 @@ function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({
     select: (s) => (s.resolvedLocation ?? s.location).pathname,
   });
+  // Глобальный перехватчик необработанных сбоев браузера -> /api/client-error -> Sentry.
+  useEffect(() => {
+    const seen = new Set<string>();
+    const send = (err: unknown) => {
+      if (!isBrowserFailure(err) || isStaleChunkError(err)) return;
+      const report = clientErrorReport(err, window.location.pathname);
+      if (!report.message || /ResizeObserver loop/i.test(report.message)) return;
+      const key = `${report.name}:${report.message}`;
+      if (seen.has(key) || seen.size >= 5) return;
+      seen.add(key);
+      void fetch("/api/client-error", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(report),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const onError = (e: ErrorEvent) => send(e.error ?? new Error(e.message));
+    const onRejection = (e: PromiseRejectionEvent) => send(e.reason);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
   // На всех публичных страницах платформы (включая /cases/* и /blog/*) сразу
   // сохраняем gclid/utm и подключаем gtag + GA4 (если задан VITE_GA4_ID).
   useEffect(() => {
