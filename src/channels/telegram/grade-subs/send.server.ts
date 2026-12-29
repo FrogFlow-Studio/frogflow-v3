@@ -11,7 +11,11 @@ import {
   type WeekMaterials,
 } from "@/core/grade-subs/store.server";
 import { isIssuedUploadKey } from "@/core/storage/upload";
+import { isPdfMaterial, type WatermarkBuyer } from "@/core/delivery/watermark";
+import { stampGradePdf } from "@/core/delivery/watermark.server";
 import type { TenantContext } from "@/core/tenant/resolve.server";
+
+export type GradeWatermark = { buyer: WatermarkBuyer; orderNo: number | null };
 
 type Sent = {
   message_id?: number;
@@ -75,6 +79,7 @@ export async function sendWeekMaterials(
   mats: WeekMaterials,
   protect: boolean,
   budgetMs = DELIVERY_BUDGET_MS,
+  watermark: GradeWatermark | null = null,
 ): Promise<"sent" | "failed"> {
   const deadline = Date.now() + budgetMs;
   const item = { name_snapshot: title } as OrderItemRow;
@@ -84,20 +89,27 @@ export async function sendWeekMaterials(
   const files = mats.files.filter((f) => isIssuedUploadKey(ctx.tenant.id, f.path));
   for (let i = 0; i < files.length; i++) {
     const f = files[i]!;
-    const known = await cachedFile(ctx, f.path);
-    if (known) {
-      const r = await api.call(known.kind === "photo" ? "sendPhoto" : "sendDocument", {
-        chat_id: chatId,
-        [known.kind]: known.id,
-        caption: title,
-        ...extra,
-      });
-      if (r.ok) continue;
-      if (!rejectedForSure(r)) {
-        ok = false;
-        continue;
+    const stampThis = Boolean(watermark && isPdfMaterial({ path: f.path, name: f.name }));
+    let sendPath = f.path;
+    if (stampThis && watermark) {
+      const stamped = await stampGradePdf(ctx, watermark.buyer, watermark.orderNo, f.path);
+      if (stamped) sendPath = stamped;
+    } else {
+      const known = await cachedFile(ctx, f.path);
+      if (known) {
+        const r = await api.call(known.kind === "photo" ? "sendPhoto" : "sendDocument", {
+          chat_id: chatId,
+          [known.kind]: known.id,
+          caption: title,
+          ...extra,
+        });
+        if (r.ok) continue;
+        if (!rejectedForSure(r)) {
+          ok = false;
+          continue;
+        }
+        await forgetFile(ctx, f.path);
       }
-      await forgetFile(ctx, f.path);
     }
     let got: CachedFile | null = null;
     const send = telegramMaterialSender(
@@ -106,9 +118,10 @@ export async function sendWeekMaterials(
       m,
       Math.max(0, deadline - Date.now()),
     );
-    const r = await send(item, [{ path: f.path, name: f.name, url: null }]);
+    const r = await send(item, [{ path: sendPath, name: f.name, url: null }]);
     if (r !== "sent") ok = false;
-    if (got) await rememberFile(ctx, f.path, got);
+    // Персональные копии с водяным знаком не кэшируем в общий file_id.
+    if (got && !stampThis) await rememberFile(ctx, f.path, got);
   }
   if (mats.links.length) {
     // Ссылки (видео, тесты) — одним сообщением, по кнопке на ссылку: «скачать файл» тут неправда.

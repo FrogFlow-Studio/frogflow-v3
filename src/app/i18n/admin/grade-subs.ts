@@ -145,6 +145,17 @@ export const ru = {
   "gradeSubs.protect": "Запретить пересылку и сохранение файлов",
   "gradeSubs.protectHint":
     "Файлы нельзя будет переслать, скачать и распечатать. Если задания печатают, оставьте выключенным.",
+  "gradeSubs.watermark": "Водяной знак на PDF (имя и номер заказа покупателя)",
+  "gradeSubs.watermarkHint":
+    "На каждой странице PDF прописывается имя, @логин и номер заказа. Файлы можно скачивать и печатать, но при сливе сразу видно, чей это экземпляр.",
+  "gradeSubs.openNow": "🔓 Открыть неделю сейчас",
+  "gradeSubs.openBySchedule": "Вернуть по расписанию",
+  "gradeSubs.openedEarlyBadge": "🔓 открыта",
+  "gradeSubs.openNowHint":
+    "По расписанию неделя ещё закрыта — можно открыть её подписчикам досрочно прямо сейчас.",
+  "gradeSubs.openedEarlyHint": "Неделя открыта досрочно: оплатившие уже видят её материалы в боте.",
+  "gradeSubs.updatePrices": "Обновить цены",
+  "gradeSubs.pricesUpdated": "Цены обновлены.",
   "gradeSubs.createProducts": "Создать товары",
   "gradeSubs.createProductsHint":
     "Цены в тенге. Товары появятся в каталоге и сразу привяжутся к классу; название можно поменять в «Товарах».",
@@ -343,6 +354,17 @@ export const kk: SectionDict<typeof ru> = {
   "gradeSubs.protect": "Файлдарды бөлісуге және сақтауға тыйым салу",
   "gradeSubs.protectHint":
     "Файлдарды бөлісу, жүктеп алу және басып шығару мүмкін болмайды. Тапсырмаларды басып шығарса, өшірулі қалдырыңыз.",
+  "gradeSubs.watermark": "PDF-ке су таңбасы (сатып алушының аты және тапсырыс нөмірі)",
+  "gradeSubs.watermarkHint":
+    "PDF-тің әр бетіне аты, @логин және тапсырыс нөмірі жазылады. Файлдарды жүктеп алып, басып шығаруға болады, бірақ таратып жіберсе кімнің файлы екені көрінеді.",
+  "gradeSubs.openNow": "🔓 Аптаны қазір ашу",
+  "gradeSubs.openBySchedule": "Кестеге қайтару",
+  "gradeSubs.openedEarlyBadge": "🔓 ашық",
+  "gradeSubs.openNowHint":
+    "Кесте бойынша апта әлі жабық — оны жазылушыларға мерзімінен бұрын ашуға болады.",
+  "gradeSubs.openedEarlyHint": "Апта мерзімінен бұрын ашық: төлегендер материалдарды ботта көреді.",
+  "gradeSubs.updatePrices": "Бағаларды жаңарту",
+  "gradeSubs.pricesUpdated": "Бағалар жаңартылды.",
   "gradeSubs.createProducts": "Тауарлар жасау",
   "gradeSubs.createProductsHint":
     "Бағалар теңгемен. Тауарлар каталогта пайда болып, сыныпқа бірден байланады; атауын «Тауарларда» өзгертуге болады.",
@@ -541,6 +563,17 @@ export const en: SectionDict<typeof ru> = {
   "gradeSubs.protect": "Block forwarding and saving files",
   "gradeSubs.protectHint":
     "Files can't be forwarded, downloaded or printed. If families print the tasks, leave this off.",
+  "gradeSubs.watermark": "PDF watermark (buyer name & order number)",
+  "gradeSubs.watermarkHint":
+    "Stamps each PDF page with the subscriber's name, @handle, and order number. Files can still be downloaded and printed, while leaks stay traceable.",
+  "gradeSubs.openNow": "🔓 Open week now",
+  "gradeSubs.openBySchedule": "Restore schedule",
+  "gradeSubs.openedEarlyBadge": "🔓 open",
+  "gradeSubs.openNowHint":
+    "This week hasn't started yet — you can unlock it early for paid subscribers right now.",
+  "gradeSubs.openedEarlyHint": "Opened early: paid subscribers can already view its materials.",
+  "gradeSubs.updatePrices": "Update prices",
+  "gradeSubs.pricesUpdated": "Prices updated.",
   "gradeSubs.createProducts": "Create products",
   "gradeSubs.createProductsHint":
     "Prices in tenge. The products appear in the catalog and are linked to the grade right away; rename them under Products.",
@@ -740,6 +773,18 @@ export const uz: SectionDict<typeof ru> = {
   "gradeSubs.protect": "Fayllarni ulashish va saqlashni taqiqlash",
   "gradeSubs.protectHint":
     "Fayllarni ulashib, yuklab olib va chop etib bo‘lmaydi. Vazifalar chop etilsa, o‘chiq qoldiring.",
+  "gradeSubs.watermark": "PDF ga suv belgisi (xaridor ismi va buyurtma raqami)",
+  "gradeSubs.watermarkHint":
+    "Har bir PDF sahifasiga obunachining ismi, @logini va buyurtma raqami yoziladi. Fayllarni yuklab olish va chop etish mumkin, tarqalib ketsa egasi ko‘rinadi.",
+  "gradeSubs.openNow": "🔓 Haftani hozir ochish",
+  "gradeSubs.openBySchedule": "Jadvalga qaytarish",
+  "gradeSubs.openedEarlyBadge": "🔓 ochiq",
+  "gradeSubs.openNowHint":
+    "Jadval bo‘yicha hafta hali yopiq — uni obunachilar uchun muddatidan oldin ochishingiz mumkin.",
+  "gradeSubs.openedEarlyHint":
+    "Muddatidan oldin ochiq: to‘laganlar materiallarni botda darhol ko‘radi.",
+  "gradeSubs.updatePrices": "Narxlarni yangilash",
+  "gradeSubs.pricesUpdated": "Narxlar yangilandi.",
   "gradeSubs.createProducts": "Mahsulotlar yaratish",
   "gradeSubs.createProductsHint":
     "Narxlar tengeda. Mahsulotlar katalogda paydo bo‘ladi va sinfga darhol bog‘lanadi; nomini «Mahsulotlar»da o‘zgartirish mumkin.",

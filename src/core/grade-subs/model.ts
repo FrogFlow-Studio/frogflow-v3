@@ -77,12 +77,19 @@ export type GradeConfig = {
   openDaysBefore?: OpenDaysBefore;
   quarters: Quarter[];
   classes: GradeClass[];
+  /** Ключи недель (`<четверть>:<номер>`), открытых продавцом досрочно («Открыть сейчас»). */
+  openedNow?: string[];
   /**
    * Запретить пересылку и сохранение файлов (protect_content Telegram).
    * По умолчанию выключено: родители распечатывают задания, а защищённый
    * файл не скачать и не отправить на печать.
    */
   protect: boolean;
+  /**
+   * Водяной знак на PDF (имя, @логин/ID и номер заказа подписчика на каждой странице):
+   * файлы можно скачивать и печатать, но при сливе видно, чей экземпляр.
+   */
+  watermark?: boolean;
 };
 
 export const EMPTY_CONFIG: GradeConfig = {
@@ -90,7 +97,9 @@ export const EMPTY_CONFIG: GradeConfig = {
   openDaysBefore: 0,
   quarters: [],
   classes: [],
+  openedNow: [],
   protect: false,
+  watermark: false,
 };
 
 const str = (v: unknown, max = TITLE_MAX): string =>
@@ -164,7 +173,25 @@ export function parseConfig(raw: unknown): GradeConfig {
       return [{ id, title: str(r.title) || id, subjects, products, open: r.open === true }];
     }),
   );
-  return { openTime, openDaysBefore, quarters, classes, protect: o.protect === true };
+  const validWeekKeys = new Set<string>();
+  for (const q of quarters)
+    for (let no = 1; no <= q.weeks; no++) validWeekKeys.add(weekKey(q.id, no));
+  const openedNow = [
+    ...new Set(
+      list(o.openedNow, QUARTERS_MAX * QUARTER_WEEKS_MAX)
+        .map((x) => str(x, 30))
+        .filter((k) => validWeekKeys.has(k)),
+    ),
+  ];
+  return {
+    openTime,
+    openDaysBefore,
+    quarters,
+    classes,
+    ...(openedNow.length ? { openedNow } : {}),
+    protect: o.protect === true,
+    watermark: o.watermark === true,
+  };
 }
 
 export type Week = {
@@ -183,6 +210,8 @@ export type Week = {
   /** Начало выходных этой недели: суббота 00:00 в поясе магазина (мс). */
   weekendAt: number;
   holiday: boolean;
+  /** Неделя открыта продавцом досрочно (доступна оплатившим до startsAt). */
+  openedNow?: boolean;
 };
 
 const DAY_MS = 86_400_000;
@@ -219,6 +248,7 @@ export function todaySchoolDay(weekStartDay: string, now: number, tz: string): W
 export function calendar(cfg: GradeConfig, tz: string): Week[] {
   const out: Week[] = [];
   const lead = cfg.openDaysBefore === 1 || cfg.openDaysBefore === 2 ? cfg.openDaysBefore : 0;
+  const early = new Set(cfg.openedNow ?? []);
   for (const q of cfg.quarters) {
     for (let no = 1; no <= q.weeks; no++) {
       const day = addDays(q.start, (no - 1) * 7);
@@ -226,8 +256,9 @@ export function calendar(cfg: GradeConfig, tz: string): Week[] {
       const startsAt = localToInstant(`${openDay}T${cfg.openTime}`, tz).getTime();
       const endsAt = startsAt + WEEK_MS;
       const satAt = localToInstant(`${addDays(day, 5)}T00:00`, tz).getTime();
+      const key = weekKey(q.id, no);
       out.push({
-        key: weekKey(q.id, no),
+        key,
         quarterId: q.id,
         no,
         index: 0,
@@ -238,6 +269,7 @@ export function calendar(cfg: GradeConfig, tz: string): Week[] {
         // календарной недели не позже её endsAt.
         weekendAt: Math.min(endsAt, satAt),
         holiday: q.holidays.includes(no),
+        ...(early.has(key) ? { openedNow: true } : {}),
       });
     }
   }
@@ -357,7 +389,7 @@ export type WeekState = "open" | "soon" | "locked" | "holiday";
 export function weekState(week: Week, paid: ReadonlySet<number>, now: number): WeekState {
   if (week.holiday) return "holiday";
   if (!paid.has(week.index)) return "locked";
-  return week.startsAt <= now ? "open" : "soon";
+  return week.openedNow || week.startsAt <= now ? "open" : "soon";
 }
 
 /**
@@ -374,7 +406,7 @@ export function accessEndsAt(weeks: readonly Week[], acc: ClassAccess | undefine
 
 /** Последняя оплаченная неделя, которая уже открылась; -1 — нет такой. */
 export function latestOpened(acc: ClassAccess | undefined, weeks: readonly Week[], now: number) {
-  const open = (acc?.weeks ?? []).filter((i) => weeks[i]!.startsAt <= now);
+  const open = (acc?.weeks ?? []).filter((i) => weeks[i]!.openedNow || weeks[i]!.startsAt <= now);
   return open.length ? open[open.length - 1]! : -1;
 }
 

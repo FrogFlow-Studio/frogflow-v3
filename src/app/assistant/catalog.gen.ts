@@ -2036,6 +2036,22 @@ export const ADMIN_CATALOG: CatalogEntry[] = [
   "input": "z .object({ classId: z.string().max(12), prices: z.object({ week: price, month: price, quarter: price }), }); где price = z.number().int().min(1).max(10_000_000).optional()"
  },
  {
+  "name": "updateGradePricesFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Обновить цены привязанных товаров класса (неделя, месяц, четверть).",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (updateGradePrices)",
+  "input": "z .object({ classId: z.string().max(12), prices: z.object({ week: price, month: price, quarter: price }), }); где price = z.number().int().min(1).max(10_000_000).optional()"
+ },
+ {
+  "name": "toggleGradeWeekOpenFn",
+  "file": "admin/grade-subs.functions",
+  "method": "POST",
+  "doc": "Открыть неделю досрочно или вернуть открытие по расписанию.",
+  "hint": "Страница: /admin/grade-subs «Классы и недели». Зовёт app/admin/grade-subs.server (toggleGradeWeekOpen)",
+  "input": "z.object({ weekKey: z.string().max(30), open: z.boolean() })"
+ },
+ {
   "name": "fixGradeLinksFn",
   "file": "admin/grade-subs.functions",
   "method": "POST",

@@ -171,6 +171,31 @@ export const createGradeProductsFn = createServerFn({ method: "POST" })
     return { ok: true, config: await createGradeProducts(ctx, data) };
   });
 
+/** Обновить цены привязанных товаров класса (неделя, месяц, четверть). */
+export const updateGradePricesFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        classId: z.string().max(12),
+        prices: z.object({ week: price, month: price, quarter: price }),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { updateGradePrices } = await import("./grade-subs.server");
+    return updateGradePrices(ctx, data);
+  });
+
+/** Открыть неделю досрочно или вернуть открытие по расписанию. */
+export const toggleGradeWeekOpenFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ weekKey: z.string().max(30), open: z.boolean() }).parse(d))
+  .handler(async ({ data }) => {
+    const ctx = await adminLevel();
+    const { toggleGradeWeekOpen } = await import("./grade-subs.server");
+    return toggleGradeWeekOpen(ctx, data);
+  });
+
 /** Поставить товарам подписки ссылку «вход в бота». */
 export const fixGradeLinksFn = createServerFn({ method: "POST" }).handler(async () => {
   const ctx = await adminLevel();

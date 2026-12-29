@@ -242,6 +242,7 @@ export async function gradeSubsPage(ctx: TenantContext, now = Date.now()) {
       holiday: w.holiday,
       startsAt: w.startsAt,
       endsAt: w.endsAt,
+      openedNow: Boolean(w.openedNow),
     })),
     now,
     timezone: ctx.timezone,
@@ -476,6 +477,13 @@ export async function testGradeWeek(
   const title = day
     ? GRADE_COPY[locale].weekFileDay(subject.title, week.no, dayLabel(week.day, day, locale))
     : GRADE_COPY[locale].weekFile(subject.title, week.no);
+  const testWm =
+    cfg.watermark || ctx.tenant.settings.delivery?.pdf_watermark === true
+      ? {
+          buyer: { display_name: ctx.tenant.name, telegram_id: chatId },
+          orderNo: null,
+        }
+      : null;
   const res = await sendWeekMaterials(
     ctx,
     api,
@@ -484,6 +492,8 @@ export async function testGradeWeek(
     `👁 ${title}`,
     chosen,
     cfg.protect,
+    undefined,
+    testWm,
   );
   if (res !== "sent")
     throw new UserError(
@@ -491,6 +501,68 @@ export async function testGradeWeek(
       "Не удалось отправить в Telegram. Убедитесь, что вы нажали /start в этом боте.",
     );
   return { ok: true, target };
+}
+
+/** Открыть неделю досрочно (или вернуть открытие по расписанию). */
+export async function toggleGradeWeekOpen(
+  ctx: TenantContext,
+  input: { weekKey: string; open: boolean },
+): Promise<{ ok: true; openedNow: string[] }> {
+  ensureOn(ctx);
+  const saved = await updateConfig(ctx, (cfg) => {
+    const exists = calendar(cfg, ctx.timezone).some((w) => w.key === input.weekKey && !w.holiday);
+    if (!exists)
+      throw new UserError(
+        "err.gradeSubs.cell",
+        "Такой недели или предмета уже нет. Обновите страницу.",
+      );
+    const set = new Set(cfg.openedNow ?? []);
+    if (input.open) set.add(input.weekKey);
+    else set.delete(input.weekKey);
+    return { ...cfg, openedNow: [...set] };
+  });
+  if (!saved) throw serverFailure("Настройка подписок не сохранилась");
+  return { ok: true, openedNow: saved.openedNow ?? [] };
+}
+
+/** Обновить цены привязанных товаров класса прямо из «Классов и недель». */
+export async function updateGradePrices(
+  ctx: TenantContext,
+  input: { classId: string; prices: Partial<Record<Period, number>> },
+): Promise<{ ok: true; updated: number }> {
+  ensureOn(ctx);
+  const cfg = await readConfig(ctx);
+  const cls = cfg.classes.find((c) => c.id === input.classId);
+  if (!cls)
+    throw new UserError(
+      "err.gradeSubs.cell",
+      "Такой недели или предмета уже нет. Обновите страницу.",
+    );
+  const todo = PERIODS.filter((p) => cls.products[p] && input.prices[p] != null);
+  if (!todo.length)
+    throw new UserError("err.gradeSubs.price", "Укажите цену хотя бы одного срока.");
+  for (const p of todo) {
+    const val = input.prices[p]!;
+    if (!Number.isInteger(val) || val < 1 || val > PRICE_MAX)
+      throw new UserError("err.gradeSubs.price", "Укажите цену хотя бы одного срока.");
+  }
+  let updated = 0;
+  try {
+    for (const p of todo) {
+      const pid = cls.products[p]!;
+      const { data, error } = await ctx.db
+        .from("products")
+        .update({ price: input.prices[p]! })
+        .eq("id", pid)
+        .select("id");
+      if (error) throw serverFailure(`Цена товара подписки: ${error.message}`);
+      updated += (data ?? []).length;
+    }
+  } finally {
+    const { noteCatalogChanged } = await import("@/core/catalog/active-cache");
+    await noteCatalogChanged(ctx);
+  }
+  return { ok: true, updated };
 }
 
 /* ───────── Ручные правки подписчика ───────── */

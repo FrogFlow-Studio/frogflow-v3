@@ -28,7 +28,7 @@ import { addToCart, clearCart } from "@/core/cart/cart";
 import { formatMoney } from "@/core/money/money";
 import { resolvePrice } from "@/core/pricing/pricing";
 import { getSetting } from "@/core/settings/settings";
-import { sendWeekMaterials } from "./send.server";
+import { sendWeekMaterials, type GradeWatermark } from "./send.server";
 import { mainMenu, type Bot } from "../update/bot";
 import { startCheckout } from "../update/checkout";
 import { GRADE_COPY, dayLabel, dayMonth } from "./copy";
@@ -107,6 +107,26 @@ export async function gradeView(
   };
 }
 
+/** Данные для водяного знака PDF: включён в модуле или в настройках магазина. */
+async function watermarkFor(b: Bot, v: View, classId: string): Promise<GradeWatermark | null> {
+  if (!v.cfg.watermark && b.ctx.tenant.settings.delivery?.pdf_watermark !== true) return null;
+  const tg = b.customer.telegramId;
+  let orderNo: number | null = null;
+  if (tg) {
+    const list = (await readPurchases(b.ctx, v.cfg, tg)).get(tg) ?? [];
+    const mine = list.filter((p) => p.classId === classId && p.orderId > 0);
+    if (mine.length) orderNo = mine.sort((a, b) => a.at - b.at).at(-1)!.orderId;
+  }
+  return {
+    buyer: {
+      display_name: [b.customer.firstName, b.customer.lastName].filter(Boolean).join(" ") || null,
+      username: b.customer.username,
+      telegram_id: tg ?? null,
+    },
+    orderNo,
+  };
+}
+
 async function show(b: Bot, screen: Screen, messageId?: number): Promise<void> {
   const body = {
     text: screen.text,
@@ -172,6 +192,7 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
   // Бесплатный пример материалов класса (без оплаты): всё, что продавец отметил значком 🎁.
   if (kind === "f") {
     const all = await readClassMaterials(b.ctx, cls.id);
+    const wm = await watermarkFor(b, v, cls.id);
     let sentAny = false;
     for (const s of cls.subjects) {
       const prefix = `gsub_m:${cls.id}:${s.id}:`;
@@ -193,6 +214,8 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
         GRADE_COPY[b.locale].freeSampleTitle(s.title),
         { files, links },
         v.cfg.protect,
+        undefined,
+        wm,
       );
     }
     if (!sentAny) {
@@ -215,6 +238,7 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
     const today = todaySchoolDay(week.day, v.now, v.tz);
     if (!today) return show(b, classScreen(v, cls), messageId);
     const all = await readClassMaterials(b.ctx, cls.id);
+    const wm = await watermarkFor(b, v, cls.id);
     const dLabel = dayLabel(week.day, today, v.locale);
     let sentAny = false;
     for (const s of cls.subjects) {
@@ -231,6 +255,8 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
         GRADE_COPY[b.locale].weekFileDay(s.title, week.no, dLabel),
         chosen,
         v.cfg.protect,
+        undefined,
+        wm,
       );
     }
     if (!sentAny) {
@@ -320,6 +346,7 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
     const paid = new Set(v.access.get(cls.id)?.weeks ?? []);
     if (weekState(week, paid, v.now) !== "open") return show(b, classScreen(v, cls), messageId);
     const all = await readClassMaterials(b.ctx, cls.id);
+    const wm = await watermarkFor(b, v, cls.id);
     let sentAny = false;
     for (const s of cls.subjects) {
       const mats = all.get(materialsKey(cls.id, s.id, week.key));
@@ -333,6 +360,8 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
         GRADE_COPY[b.locale].weekFile(s.title, week.no),
         mats,
         v.cfg.protect,
+        undefined,
+        wm,
       );
     }
     if (!sentAny) {
@@ -380,7 +409,18 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
       const ds = dayScreen(v, cls, subjectId, tap.week, mats);
       if (ds) return show(b, ds, messageId);
     }
-    await sendWeekMaterials(b.ctx, b.api, b.chatId, b.m, tap.title, mats, v.cfg.protect);
+    const wm = await watermarkFor(b, v, cls.id);
+    await sendWeekMaterials(
+      b.ctx,
+      b.api,
+      b.chatId,
+      b.m,
+      tap.title,
+      mats,
+      v.cfg.protect,
+      undefined,
+      wm,
+    );
     return;
   }
 
@@ -419,6 +459,17 @@ export async function gradeCallback(b: Bot, data: string, messageId?: number): P
           dayLabel(tap.week.day, wd, v.locale),
         )
       : tap.title;
-    await sendWeekMaterials(b.ctx, b.api, b.chatId, b.m, title, chosen, v.cfg.protect);
+    const wm = await watermarkFor(b, v, cls.id);
+    await sendWeekMaterials(
+      b.ctx,
+      b.api,
+      b.chatId,
+      b.m,
+      title,
+      chosen,
+      v.cfg.protect,
+      undefined,
+      wm,
+    );
   }
 }

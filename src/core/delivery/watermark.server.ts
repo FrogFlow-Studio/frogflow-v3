@@ -142,6 +142,34 @@ async function stampedCopy(ctx: TenantContext, order: Order, path: string): Prom
   return key;
 }
 
+/**
+ * Персональная копия PDF со знаком для модуля «Подписки по классам»:
+ * пишется в ту же папку `<tenant>/wm/<id>-<hash>.pdf`, поэтому чистится
+ * стандартным кроном `pruneStampedCopies`. Сбой — null (отдадим оригинал).
+ */
+export async function stampGradePdf(
+  ctx: TenantContext,
+  buyer: WatermarkBuyer,
+  orderNo: number | null,
+  path: string,
+): Promise<string | null> {
+  if (!isTenantStorageKey(ctx.tenant.id, path)) return null;
+  const keyId =
+    orderNo && orderNo > 0 ? orderNo : Math.max(1, Math.abs(Math.trunc(buyer.telegram_id ?? 1)));
+  return stampedCopy(
+    ctx,
+    {
+      ...buyer,
+      id: keyId,
+      display_no: orderNo && orderNo > 0 ? orderNo : 0,
+    },
+    path,
+  ).catch(async (e: unknown) => {
+    await reportError(e, { where: "gradeSubs.watermark", botId: ctx.tenant.id });
+    return null;
+  });
+}
+
 type Storage = Pick<ReturnType<typeof serviceDb>["storage"], "from">;
 type Db = Pick<ReturnType<typeof serviceDb>, "from">;
 

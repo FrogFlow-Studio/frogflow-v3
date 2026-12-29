@@ -83,7 +83,7 @@ export function watermarkLine(buyer: WatermarkBuyer, orderNo: number): string {
     ? `@${toPdfLatin(buyer.username).replace(/^@+/, "").slice(0, 40)}`
     : toPdfLatin(buyer.customer_email ?? "").slice(0, 60);
   const id = !handle && buyer.telegram_id && buyer.telegram_id > 0 ? `ID ${buyer.telegram_id}` : "";
-  return [name, handle || id, `#${orderNo}`].filter(Boolean).join(" · ");
+  return [name, handle || id, orderNo > 0 ? `#${orderNo}` : ""].filter(Boolean).join(" · ");
 }
 
 /** Файл, который метим: только PDF (по имени или ключу). */

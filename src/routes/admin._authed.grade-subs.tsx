@@ -12,6 +12,8 @@ import {
   saveGradeSubsFn,
   saveGradeWeekFn,
   testGradeWeekFn,
+  toggleGradeWeekOpenFn,
+  updateGradePricesFn,
 } from "@/app/admin/grade-subs.functions";
 import { uploadFile } from "@/app/admin/upload-client";
 import { adminT, intlLocale, type AdminT } from "@/app/i18n/admin";
@@ -142,6 +144,8 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
   const [counts, setCounts] = useState(data.counts);
   const [dayCounts, setDayCounts] = useState(data.dayCounts);
   const [hasSample, setHasSample] = useState(data.hasSample);
+  const [openedKeys, setOpenedKeys] = useState<string[]>(data.cfg.openedNow ?? []);
+  const openedSet = new Set(openedKeys);
   const dirty = useRef(false);
   if (!cfg.classes.length || !cfg.quarters.length)
     return <Empty>{t("gradeSubs.emptySetup")}</Empty>;
@@ -248,6 +252,9 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
                           {w.holiday ? t("gradeSubs.holiday") : weekDates(w, locale)}
                         </div>
                         {isNow && <Badge tone="accent">{t("gradeSubs.now")}</Badge>}
+                        {!isNow && !w.holiday && w.startsAt > now && openedSet.has(w.key) && (
+                          <Badge tone="ok">{t("gradeSubs.openedEarlyBadge")}</Badge>
+                        )}
                       </th>
                     );
                   })}
@@ -320,6 +327,9 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
                       {w.holiday ? t("gradeSubs.holiday") : weekDates(w, locale)}
                     </span>
                     {isNow && <Badge tone="accent">{t("gradeSubs.now")}</Badge>}
+                    {!isNow && !w.holiday && w.startsAt > now && openedSet.has(w.key) && (
+                      <Badge tone="ok">{t("gradeSubs.openedEarlyBadge")}</Badge>
+                    )}
                   </div>
                   {!w.holiday && (
                     <ul className="space-y-1.5">
@@ -375,6 +385,9 @@ function Materials({ data, t, locale }: { data: Data; t: AdminT; locale: string 
             classId={cls.id}
             subject={cls.subjects.find((s) => s.id === cell.subjectId)!}
             week={cell.week}
+            now={now}
+            openedNow={openedSet.has(cell.week.key)}
+            onOpenedChange={setOpenedKeys}
             onSaved={({ count, days, sample }) => {
               const k = `${cls.id}:${cell.subjectId}:${cell.week.key}`;
               setCounts((c) => ({ ...c, [k]: count }));
@@ -455,6 +468,9 @@ function WeekEditor({
   classId,
   subject,
   week,
+  now,
+  openedNow,
+  onOpenedChange,
   onSaved,
   onDirty,
   prev,
@@ -465,11 +481,15 @@ function WeekEditor({
   classId: string;
   subject: { id: string; title: string };
   week: WeekRow;
+  now: number;
+  openedNow: boolean;
+  onOpenedChange: (keys: string[]) => void;
   onSaved: (meta: { count: number; days: number; sample: boolean }) => void;
   onDirty: (dirty: boolean) => void;
   prev?: () => void;
   next?: () => void;
 }) {
+  const router = useRouter();
   const at = { classId, subjectId: subject.id, weekKey: week.key };
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
@@ -478,6 +498,11 @@ function WeekEditor({
   const [saved, setSaved] = useState(false);
   const [dirty, setDirtyState] = useState(false);
   const [testNote, setTestNote] = useState<string | null>(null);
+  const toggleOpen = useAction(async (open: boolean) => {
+    const r = await toggleGradeWeekOpenFn({ data: { weekKey: week.key, open } });
+    onOpenedChange(r.openedNow);
+    await router.invalidate();
+  });
   const setDirty = (v: boolean) => (setDirtyState(v), onDirty(v));
   const leave = (go?: () => void) => () => {
     if (go && (!dirty || window.confirm(t("gradeSubs.unsaved")))) go();
@@ -560,7 +585,24 @@ function WeekEditor({
   ];
   return (
     <div className="space-y-4">
-      <ErrorBox error={load.error ?? upload.error ?? save.error ?? testSend.error} />
+      <ErrorBox
+        error={load.error ?? upload.error ?? save.error ?? testSend.error ?? toggleOpen.error}
+      />
+      {week.startsAt > now && !week.holiday && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-xs">
+          <span className="text-muted">
+            {openedNow ? t("gradeSubs.openedEarlyHint") : t("gradeSubs.openNowHint")}
+          </span>
+          <button
+            type="button"
+            className={openedNow ? "btn-ghost text-xs" : "btn-secondary text-xs"}
+            disabled={toggleOpen.busy}
+            onClick={() => void toggleOpen.run(!openedNow).catch(() => {})}
+          >
+            {openedNow ? t("gradeSubs.openBySchedule") : t("gradeSubs.openNow")}
+          </button>
+        </div>
+      )}
       {files === null ? (
         <div className="h-16 animate-pulse rounded-md bg-line/40" />
       ) : (
@@ -896,6 +938,7 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
     data.cfg.openDaysBefore ?? 0,
   );
   const [protect, setProtect] = useState(data.cfg.protect);
+  const [watermark, setWatermark] = useState(Boolean(data.cfg.watermark));
   const [quarters, setQuarters] = useState<QuarterDraft[]>(
     data.cfg.quarters.map((q) => ({ ...q, holidays: q.holidays.join(", ") })),
   );
@@ -924,7 +967,9 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
           .filter((n) => Number.isInteger(n) && n > 0),
       })),
       classes,
+      openedNow: data.cfg.openedNow,
       protect,
+      watermark,
     };
     await saveGradeSubsFn({ data: { config } });
     setSaved(true);
@@ -978,6 +1023,17 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
             <span>
               {t("gradeSubs.protect")}
               <span className="block text-xs text-muted">{t("gradeSubs.protectHint")}</span>
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-2 text-sm">
+            <Switch
+              checked={watermark}
+              onChange={(v) => (setWatermark(v), touch())}
+              label={t("gradeSubs.watermark")}
+            />
+            <span>
+              {t("gradeSubs.watermark")}
+              <span className="block text-xs text-muted">{t("gradeSubs.watermarkHint")}</span>
             </span>
           </label>
         </div>
@@ -1188,6 +1244,9 @@ function Setup({ data, t }: { data: Data; t: AdminT }) {
                       </Field>
                     ))}
                   </div>
+                  {PERIODS.some((p) => c.products[p]) && (
+                    <EditPrices cls={c} products={data.products} t={t} />
+                  )}
                   {PERIODS.some((p) => !c.products[p]) && (
                     <CreateProducts
                       cls={c}
@@ -1368,6 +1427,68 @@ function Launch({ data, t, onOpenSetup }: { data: Data; t: AdminT; onOpenSetup: 
       </ul>
       <ErrorBox error={fix.error} />
     </section>
+  );
+}
+
+/** Правка цен привязанных товаров класса прямо в «Настройке», без перехода в «Товары». */
+function EditPrices({
+  cls,
+  products,
+  t,
+}: {
+  cls: GradeClass;
+  products: Data["products"];
+  t: AdminT;
+}) {
+  const router = useRouter();
+  const linked = PERIODS.filter((p) => Boolean(cls.products[p]));
+  const [prices, setPrices] = useState<Partial<Record<Period, string>>>(() => {
+    const init: Partial<Record<Period, string>> = {};
+    for (const p of linked) {
+      const pr = products.find((x) => x.id === cls.products[p]);
+      if (pr) init[p] = String(Math.round(pr.price));
+    }
+    return init;
+  });
+  const [saved, setSaved] = useState(false);
+  const save = useAction(async () => {
+    setSaved(false);
+    const out: Partial<Record<Period, number>> = {};
+    for (const p of linked) if (prices[p]) out[p] = Number(prices[p]);
+    await updateGradePricesFn({ data: { classId: cls.id, prices: out } });
+    setSaved(true);
+    await router.invalidate();
+  });
+  return (
+    <div className="mt-3 rounded-lg bg-surface-2 p-3">
+      <div className="flex flex-wrap items-end gap-2">
+        {linked.map((p) => (
+          <label key={p} className="text-xs">
+            <span className="mb-1 block text-muted">
+              {t("gradeSubs.price", { period: t(`gradeSubs.period.${p}`) })}
+            </span>
+            <input
+              className="input w-28"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={prices[p] ?? ""}
+              onChange={(e) => (setSaved(false), setPrices({ ...prices, [p]: e.target.value }))}
+            />
+          </label>
+        ))}
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={save.busy || linked.every((p) => !prices[p])}
+          onClick={() => void save.run().catch(() => {})}
+        >
+          {t("gradeSubs.updatePrices")}
+        </button>
+        {saved && <span className="text-xs text-ok">{t("gradeSubs.pricesUpdated")}</span>}
+      </div>
+      <ErrorBox error={save.error} />
+    </div>
   );
 }
 

@@ -350,7 +350,22 @@ export const saveProductFn = createServerFn({ method: "POST" })
           variant: v.name,
           note: null,
         });
-    if (fields.fulfillmentKind === "digital" && materials.length === 0 && !course)
+    // Товар подписки по классам или с внешней ссылкой уже имеет file_url — файлы ему не нужны.
+    let hasExternalLink = false;
+    if (data.id && fields.fulfillmentKind === "digital" && materials.length === 0 && !course) {
+      const { data: existing } = await ctx.db
+        .from("products")
+        .select("file_url")
+        .eq("id", data.id)
+        .maybeSingle();
+      hasExternalLink = Boolean(existing?.file_url?.trim());
+    }
+    if (
+      fields.fulfillmentKind === "digital" &&
+      materials.length === 0 &&
+      !course &&
+      !hasExternalLink
+    )
       throw new UserError(
         "err.admin.digitalNeedsFile",
         "Цифровому товару нужен хотя бы один файл — иначе покупатель заплатит и ничего не получит.",

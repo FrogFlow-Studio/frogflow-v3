@@ -949,7 +949,8 @@ const ru: Msg = {
   yourId: (id) => `Ваш Telegram ID: <code>${id}</code>`,
   fileLink: "📥 Нажмите здесь, чтобы скачать файл",
   fileLinkTtl: "Ссылка действует 7 дней",
-  gradePaid: "Подписка оформлена. Недели и срок — на экране класса.",
+  gradePaid:
+    "🎉 Ваша подписка успешно активирована!\n\nЧтобы воспользоваться материалами, нажмите кнопку ниже или перейдите в «Меню» и выберите «📚 Мои классы».",
   gradeOpenBtn: "📚 Открыть материалы",
   chooseDeliveryLanguage: "🌐 На каком языке нужны материалы?",
   allLanguagesBtn: (n) => `Все языки ×${n}`,
@@ -1331,7 +1332,8 @@ const kk: Msg = {
   deliveryFilesAbove: "Файлдар жоғарыда, олар WhatsApp-та бірден ашылады.",
   downloadBtn: "📥 Жүктеп алу",
   deliveryOrderPage: "Тапсырыстың барлық файлдары — бетте:",
-  gradePaid: "Жазылым рәсімделді. Апталар мен мерзім — сынып экранында.",
+  gradePaid:
+    "🎉 Жазылымыңыз сәтті белсендірілді!\n\nМатериалдарды ашу үшін төмендегі батырманы басыңыз немесе «Мәзірден» «📚 Менің сыныптарым» тармағын таңдаңыз.",
   gradeOpenBtn: "📚 Материалдарды ашу",
 };
 
@@ -1736,7 +1738,8 @@ const en: Msg = {
   deliveryFilesAbove: "The files are above and open right in WhatsApp.",
   downloadBtn: "📥 Download",
   deliveryOrderPage: "All order files are on the page:",
-  gradePaid: "Your subscription is active. Weeks and dates are on the class screen.",
+  gradePaid:
+    "🎉 Your subscription is now active!\n\nTo access the materials, tap the button below or open the Menu and select “📚 My grades”.",
   gradeOpenBtn: "📚 Open materials",
 };
 
@@ -2105,7 +2108,8 @@ const uz: Msg = {
   deliveryFilesAbove: "Fayllar yuqorida, ular WhatsApp’da darhol ochiladi.",
   downloadBtn: "📥 Yuklab olish",
   deliveryOrderPage: "Buyurtmaning barcha fayllari — sahifada:",
-  gradePaid: "Obuna rasmiylashtirildi. Haftalar va muddat — sinf ekranida.",
+  gradePaid:
+    "🎉 Obunangiz muvaffaqiyatli faollashtirildi!\n\nMateriallardan foydalanish uchun quyidagi tugmani bosing yoki «Menyu»dan «📚 Mening sinflarim»ni tanlang.",
   gradeOpenBtn: "📚 Materiallarni ochish",
 };
 
