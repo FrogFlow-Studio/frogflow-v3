@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Tenant } from "@/core/tenant/types";
 
 /**
- * Умный поиск на витрине: платный вызов модели — только у клиента v2 с включённым
- * переключателем, только когда обычный поиск пуст, и только после предохранителей.
+ * Умный поиск на витрине: платный вызов модели — у клиента v2 с включённым
+ * переключателем, на каждый текстовый запрос, после предохранителей.
+ * Срыв и отказ квоты не подменяют обычный поиск страницы.
  */
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -75,11 +76,16 @@ describe("умный поиск на витрине", () => {
     expect(model).not.toHaveBeenCalled();
   });
 
-  it("обычный поиск нашёл — платного вызова нет, счёт не тратится (клиенту не верим)", async () => {
+  it("поиск по словам уже что-то нашёл — всё равно зовём модель и отдаём её товары", async () => {
     regular.mockResolvedValue({ items: [{ id: "x" }] });
+    expect(await call()).toEqual({ state: "ok", items: [{ id: "p1" }, { id: "p2" }] });
+    expect(quota).toHaveBeenCalled();
+    expect(model).toHaveBeenCalledWith(expect.anything(), "что-то к чаю");
+  });
+
+  it("сорвавшийся вызов — «нет», обычный поиск остаётся у страницы", async () => {
+    model.mockResolvedValue(null);
     expect(await call()).toEqual({ state: "none", items: [] });
-    expect(quota).not.toHaveBeenCalled();
-    expect(model).not.toHaveBeenCalled();
   });
 
   it("кулдаун или лимит — «занято», модель не вызывается", async () => {

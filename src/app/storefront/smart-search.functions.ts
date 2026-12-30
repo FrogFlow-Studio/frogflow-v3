@@ -4,10 +4,12 @@ import { z } from "zod";
 import { SHOP_SLUG_RE } from "@/core/tenant/slug";
 
 /**
- * Умный поиск на витрине (core/search/smart.server): фолбэк, когда обычный поиск
- * ничего не нашёл. Тот же переключатель продавца, тариф, дневной предел запросов и
+ * Умный поиск на витрине (core/search/smart.server): текстовый запрос сначала
+ * идёт в модель. Тот же переключатель продавца, тариф, дневной предел запросов и
  * расходов в долларах, что и у бота; личный кулдаун — по сессии браузера, сверху
- * потолок на адрес. Клиент прежней платформы, архив и витрина без каталога — «не найден».
+ * потолок на адрес. Выключено, квота, пустой баланс или сбой — «нет»/«занято»,
+ * и страница оставляет поиск по словам. Клиент прежней платформы, архив и
+ * витрина без каталога — «не найден».
  */
 export const SMART_SEARCH_WEB_MAX = 12;
 
@@ -29,19 +31,19 @@ export const storeSmartSearchFn = createServerFn({ method: "POST" })
     if (!t || !servedByV2(t) || !storefrontOpen(t, "catalog")) throw notFound();
     const ctx = tenantContext(t);
     const none = { state: "none" as const, items: [] };
-    const { smartSearchEnabled, consumeWebQuota, smartSearchProductIds } =
-      await import("@/core/search/smart.server");
-    if (!(await smartSearchEnabled(ctx))) return { state: "off" as const, items: [] };
-    // Платный вызов — только когда обычный поиск пуст (проверяем здесь, а не верим клиенту).
-    const { storeCatalogPage, storeProductsByIds } = await import("@/core/storefront/catalog");
-    if ((await storeCatalogPage(ctx, { q: data.q, limit: 1 })).items.length > 0) return none;
+    const { consumeWebQuota } = await import("@/core/search/smart.server");
+    const { smartSearchFirst } = await import("@/core/search/smart-first");
     const { clientIp } = await import("@/app/auth/login-guard.server");
-    if (!(await consumeWebQuota(ctx, data.session, clientIp())))
-      return { state: "busy" as const, items: [] };
-    const ids = await smartSearchProductIds(ctx, data.q);
-    if (!ids?.length) return none;
-    return {
-      state: "ok" as const,
-      items: await storeProductsByIds(ctx, ids.slice(0, SMART_SEARCH_WEB_MAX)),
-    };
+    const found = await smartSearchFirst(ctx, data.q, () =>
+      consumeWebQuota(ctx, data.session, clientIp()),
+    );
+    if (!found.ok) {
+      if (found.reason === "off") return { state: "off" as const, items: [] };
+      if (found.reason === "busy") return { state: "busy" as const, items: [] };
+      return none;
+    }
+    const { storeProductsByIds } = await import("@/core/storefront/catalog");
+    const items = await storeProductsByIds(ctx, found.ids.slice(0, SMART_SEARCH_WEB_MAX));
+    if (!items.length) return none;
+    return { state: "ok" as const, items };
   });

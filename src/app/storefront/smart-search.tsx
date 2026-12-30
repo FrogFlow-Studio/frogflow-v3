@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { usePhotoFrame } from "@/app/storefront/photo-frame";
 import { Link } from "@tanstack/react-router";
 import { storeSmartSearchFn } from "./smart-search.functions";
+import { catalogSearchView, type SmartViewState } from "./smart-search-view";
 import { useStorefrontLocale } from "./locale";
 import { OfferPrice } from "./offer";
 import { formatRatingSummary } from "@/core/reviews/pure";
 import type { StoreProduct } from "@/core/storefront/catalog";
+
+export { catalogSearchView };
 
 /** Сессия браузера для кулдауна умного поиска: живёт, пока открыта вкладка. */
 function searchSession(slug: string): string {
@@ -27,36 +30,56 @@ function searchSession(slug: string): string {
 }
 
 /**
- * «Ничего не нашлось» на витрине → умный поиск по смыслу (тот же, что в боте), если
- * продавец его включил. Выключен — блок ничего не рисует и обычная пустая страница остаётся.
+ * Текстовый запрос витрины: один вызов модели. Пустой q — не звать.
+ * «off» с сервера для страницы то же, что «нет»: остаётся поиск по словам.
  */
-export function SmartSearchResults({ slug, q }: { slug: string; q: string }) {
-  const { t } = useStorefrontLocale();
-  const frame = usePhotoFrame();
-  const [state, setState] = useState<"loading" | "ok" | "busy" | "none">("loading");
+export function useSmartCatalogSearch(slug: string, q: string) {
+  const [state, setState] = useState<SmartViewState>(q.trim().length >= 2 ? "loading" : "idle");
   const [items, setItems] = useState<StoreProduct[]>([]);
   useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2) {
+      setState("idle");
+      setItems([]);
+      return;
+    }
     let live = true;
     setState("loading");
-    storeSmartSearchFn({ data: { slug, q, session: searchSession(slug) } })
+    setItems([]);
+    storeSmartSearchFn({ data: { slug, q: query, session: searchSession(slug) } })
       .then((r) => {
         if (!live) return;
         setItems(r.items);
         setState(r.state === "off" ? "none" : r.state);
       })
-      .catch(() => live && setState("none"));
+      .catch(() => {
+        if (live) setState("none");
+      });
     return () => {
       live = false;
     };
   }, [slug, q]);
-  if (state === "none") return null;
-  if (state === "loading")
-    return <p className="mt-4 text-center text-sm text-muted">{t("catalog.smartSearching")}</p>;
-  if (state === "busy")
-    return <p className="mt-4 text-center text-sm text-muted">{t("catalog.smartBusy")}</p>;
+  return { state, items };
+}
+
+/** Карточки, которые подобрала модель. «found» — поиск по словам был пуст. */
+export function SmartMeaningResults({
+  slug,
+  q,
+  items,
+  heading,
+}: {
+  slug: string;
+  q: string;
+  items: StoreProduct[];
+  heading: "found" | "picked";
+}) {
+  const { t } = useStorefrontLocale();
+  const frame = usePhotoFrame();
+  const title = t(heading === "found" ? "catalog.smartFound" : "catalog.smartPicked");
   return (
-    <section className="mt-6" aria-label={t("catalog.smartFound")}>
-      <h2 className="mb-3 text-sm font-semibold text-muted">{t("catalog.smartFound")}</h2>
+    <section className="mt-6" aria-label={title}>
+      <h2 className="mb-3 text-sm font-semibold text-muted">{title}</h2>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((p) => (
           <article key={p.id} className="card flex flex-col overflow-hidden">

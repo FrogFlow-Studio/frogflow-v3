@@ -5,6 +5,7 @@ import type { TenantContext } from "@/core/tenant/resolve.server";
 import type { Json } from "@/core/db-types";
 import { type Locale } from "@/core/i18n/locale";
 import {
+  activeProductsInOrder,
   getProduct,
   listChildCategories,
   listProductsInCategory,
@@ -318,8 +319,22 @@ export function stepList(
   });
 }
 
-/** Номер: из показанного списка, иначе — номер товара из названия/ключевых слов, иначе поиск. */
-/** true — бот ответил; false — номер ни к чему не подошёл, а строгий режим промолчал. */
+/**
+ * Поиск каталога по номеру: при включённом умном поиске сначала модель.
+ * Пусто — поиск по словам (номер в названии и ключевых словах), как раньше.
+ */
+async function smartCatalogProducts(s: Shop, query: string): Promise<Product[]> {
+  const { smartSearchFirst } = await import("@/core/search/smart-first");
+  const { consumeQuota } = await import("@/core/search/smart.server");
+  const found = await smartSearchFirst(s.ctx, query, () => consumeQuota(s.ctx, s.customer));
+  if (!found.ok) return [];
+  return activeProductsInOrder(s.ctx, found.ids.slice(0, pageSize(s)));
+}
+
+/**
+ * Номер: из показанного списка, иначе модель, иначе номер в названии и ключевых словах.
+ * true — бот ответил; false — номер ни к чему не подошёл, а строгий режим промолчал.
+ */
 export async function pickByNumber(s: Shop, number: string): Promise<boolean> {
   const mem = memory(s.customer);
   const list = mem.list;
@@ -330,6 +345,16 @@ export async function pickByNumber(s: Shop, number: string): Promise<boolean> {
     if (list.kind === "categories") return openEntry(s, id).then(() => true);
     const p = await getProduct(s.ctx, id);
     if (p) return sendProductCard(s, p, true).then(() => true);
+  }
+  const smart = await smartCatalogProducts(s, number);
+  if (smart.length === 1) {
+    const p = smart[0]!;
+    if (!(await askCountryFirst(s, `product:${p.id}`))) await sendProductCard(s, p, true);
+    return true;
+  }
+  if (smart.length > 1) {
+    await showProductList(s, smart, 0, null, true);
+    return true;
   }
   // Номер из поста: «018. Набор …» — ищем по началу названия и по ключевым словам.
   const padded = Array.from(new Set([number, number.padStart(2, "0"), number.padStart(3, "0")]));
