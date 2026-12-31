@@ -34,7 +34,7 @@ describe("тег Google Рекламы", () => {
     expect(GTAG_SRC).toContain(GOOGLE_ADS_ID);
     const cmds = commands(w);
     expect(cmds.map((c) => c[0])).toEqual(["js", "config"]);
-    expect(cmds[1]).toEqual(["config", GOOGLE_ADS_ID]);
+    expect(cmds[1]).toEqual(["config", GOOGLE_ADS_ID, { allow_enhanced_conversions: true }]);
     // gtag.js разбирает только объекты arguments, массив он бы пропустил.
     expect(Array.isArray(w.dataLayer?.[0])).toBe(false);
   });
@@ -95,7 +95,7 @@ describe("тег Google Рекламы", () => {
     expect(users).toEqual(["signup.tsx"]);
     const src = readFileSync(join(routes, "signup.tsx"), "utf8");
     const call = src.indexOf("await signupFn(");
-    const report = src.indexOf("await reportSignupConversion()");
+    const report = src.indexOf("await reportSignupConversion(");
     const go = src.indexOf("await navigate({ to: ");
     expect(call).toBeGreaterThan(-1);
     expect(report).toBeGreaterThan(call);

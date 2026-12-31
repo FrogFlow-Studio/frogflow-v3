@@ -116,9 +116,14 @@ function Shell({ children }: { children: ReactNode }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(report),
         keepalive: true,
+        signal: AbortSignal.timeout(5_000),
       }).catch(() => {});
     };
-    const onError = (e: ErrorEvent) => send(e.error ?? new Error(e.message));
+    const onError = (e: ErrorEvent) => {
+      // Сбой браузера, не ошибка базы: текст события кладём в Error как есть.
+      const message = String(e.message ?? "");
+      send(e.error ?? new Error(message));
+    };
     const onRejection = (e: PromiseRejectionEvent) => send(e.reason);
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);

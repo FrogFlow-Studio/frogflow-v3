@@ -97,7 +97,6 @@ export const EMPTY_CONFIG: GradeConfig = {
   openDaysBefore: 0,
   quarters: [],
   classes: [],
-  openedNow: [],
   protect: false,
   watermark: false,
 };

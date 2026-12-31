@@ -16,18 +16,22 @@ describe("источник покупателя с сайта", () => {
     expect(webSource({})).toBeNull();
   });
 
-  it("чужие символы и длинные значения отбрасываются", () => {
+  it("чужие символы отбрасываются, длинные значения обрезаются", () => {
     expect(webSource({ utm_source: "<script>" })).toBeNull();
-    expect(webSource({ utm_source: "a".repeat(41) })).toBeNull();
-    expect(webSource({ utm_source: "vk", utm_campaign: "лето" })).toBe("site:vk");
-    expect(webSource({ utm_source: "a".repeat(40), ref: "b".repeat(40) })!.length).toBe(64);
+    // Кампании Google Рекламы бывают кириллицей и с пробелами.
+    expect(webSource({ utm_source: "vk", utm_campaign: "лето скидки" })).toBe(
+      "site:vk/лето-скидки",
+    );
+    expect(webSource({ utm_source: "a".repeat(80) })).toBe("site:" + "a".repeat(60));
+    expect(webSource({ utm_source: "a".repeat(60), ref: "b".repeat(60) })!.length).toBe(96);
   });
 
   it("с сервера принимается только строка вида site:…", () => {
     expect(isWebSource("site:google/spring")).toBe(true);
     expect(isWebSource("p_123")).toBe(false);
     expect(isWebSource("site:<b>")).toBe(false);
-    expect(isWebSource("site:" + "a".repeat(60))).toBe(false);
+    expect(isWebSource("site:" + "a".repeat(91))).toBe(true);
+    expect(isWebSource("site:" + "a".repeat(92))).toBe(false);
     expect(isWebSource(42)).toBe(false);
   });
 });

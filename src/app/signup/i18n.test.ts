@@ -10,7 +10,7 @@ import {
 } from "./refusals";
 import { CHALLENGE_TOO_FAST, REFRESH } from "./challenge";
 import { SIGNUP_DICTS, signupErrorText, signupT } from "./i18n";
-import { signupVerdict } from "./signup.server";
+import { SIGNUP_LIMITS, signupVerdict } from "./signup.server";
 
 describe("регистрация на 4 языках", () => {
   it("каждый ключ есть на всех языках", () => {
@@ -27,8 +27,8 @@ describe("регистрация на 4 языках", () => {
     const refusals = [
       REFRESH,
       CHALLENGE_TOO_FAST,
-      signupVerdict({ ip: 99, total: 0 })!,
-      signupVerdict({ ip: 0, total: 99 })!,
+      signupVerdict({ ip: SIGNUP_LIMITS.perIpPerDay, total: 0 })!,
+      signupVerdict({ ip: 0, total: SIGNUP_LIMITS.totalPerDay })!,
       SIGNUP_CLOSED,
       SIGNUP_UNAVAILABLE,
       SIGNUP_USERNAME_RULE,
