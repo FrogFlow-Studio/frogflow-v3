@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { SIGNUP_CLOSED, SIGNUP_USERNAME_RULE } from "./refusals";
+import { SIGNUP_CLOSED, SIGNUP_CONTACT_RULE, SIGNUP_USERNAME_RULE } from "./refusals";
+import { signupContact } from "@/core/signup/contact";
 import { SIGNUP_VERTICALS } from "./builder-choice";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 
@@ -61,6 +62,9 @@ export const signupFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { env } = await import("@/config/env");
     if (env().SIGNUP_ENABLED !== "1") throw new Error(SIGNUP_CLOSED);
+    // Без телефона или Telegram новичку некому предложить помощь — до любых броней.
+    const contact = signupContact(data.contact);
+    if (!contact) throw new Error(SIGNUP_CONTACT_RULE);
     const { createClient } = await import("@/app/operator/operator.server");
     const { appSession } = await import("@/app/auth/session.server");
     const { clientIp, loginDelay } = await import("@/app/auth/login-guard.server");
@@ -104,7 +108,7 @@ export const signupFn = createServerFn({ method: "POST" })
         name: data.name.trim(),
         ownerId: username,
         vertical: choice.vertical,
-        ownerContact: data.contact,
+        ownerContact: contact,
         admin: { username, password: data.password },
         actor: "signup",
         ipHash: hash,
@@ -180,10 +184,16 @@ export const signupFn = createServerFn({ method: "POST" })
       botId: id,
       name: data.name.trim(),
       vertical: choice.vertical,
-      contact: data.contact,
+      contact,
       origin,
       trial,
     });
+    // Приветствие в «Поддержке» админки: новичку есть куда написать за помощью. Сбой не ломает регистрацию.
+    try {
+      await (await import("@/app/operator/support.server")).welcomeNewSeller(id, data.locale);
+    } catch (e) {
+      console.error(`[signup] welcome for ${id}: ${e instanceof Error ? e.message : e}`);
+    }
     // Магазин не пустой: 2–3 категории и скрытые примеры товаров ниши. Сбой
     // набора не ломает регистрацию — «Добавить примеры» остаётся на «Обзоре».
     try {

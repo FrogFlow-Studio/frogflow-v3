@@ -3,6 +3,7 @@ import { fill, type UserErrorVars } from "@/core/i18n/user-error";
 import { CHALLENGE_TOO_FAST, REFRESH } from "./challenge";
 import {
   SIGNUP_CLOSED,
+  SIGNUP_CONTACT_RULE,
   SIGNUP_UNAVAILABLE,
   SIGNUP_USERNAME_RULE,
   addressTakenText,
@@ -32,7 +33,8 @@ const ru = {
   "form.password": "Пароль",
   "form.passwordHint": "Не короче 8 символов.",
   "form.contact": "Как с вами связаться",
-  "form.contactHint": "Телефон или @username, необязательно.",
+  "form.contactHint":
+    "Телефон или @username в Telegram. Напишем, если понадобится помощь с запуском.",
   "form.submit": "Попробовать 7 дней бесплатно",
   "form.busy": "Создаём магазин…",
   "form.trialBadge": "7 дней бесплатно на Pro · Без привязки карты",
@@ -58,6 +60,7 @@ const ru = {
   "err.closed": SIGNUP_CLOSED,
   "err.unavailable": SIGNUP_UNAVAILABLE,
   "err.username": SIGNUP_USERNAME_RULE,
+  "err.contact": SIGNUP_CONTACT_RULE,
   "err.idTaken": idTakenText("{v}"),
   "err.loginTaken": loginTakenText("{v}"),
   "err.addressTaken": addressTakenText("{v}"),
@@ -81,7 +84,8 @@ const kk: Record<Key, string> = {
   "form.password": "Құпиясөз",
   "form.passwordHint": "Кемінде 8 таңба.",
   "form.contact": "Сізбен қалай байланысамыз",
-  "form.contactHint": "Телефон немесе @username, міндетті емес.",
+  "form.contactHint":
+    "Телефон немесе Telegram-дағы @username. Іске қосуға көмек керек болса, жазамыз.",
   "form.submit": "7 күн тегін бастау",
   "form.busy": "Дүкен жасалып жатыр…",
   "form.trialBadge": "Pro тарифінде 7 күн тегін · Картасыз",
@@ -107,6 +111,8 @@ const kk: Record<Key, string> = {
   "err.closed": "Тіркелу жабық — операторға хабарласыңыз.",
   "err.unavailable": "Тіркелу уақытша қолжетімсіз. Кейінірек көріңіз.",
   "err.username": "Логин: латын әріптері, сандар, нүкте, дефис",
+  "err.contact":
+    "Телефонды немесе Telegram (@username) көрсетіңіз: осылай іске қосуға көмектесе аламыз.",
   "err.idTaken": "«{v}» идентификаторы бос емес.",
   "err.loginTaken": "«{v}» логині қолданылып жатыр.",
   "err.addressTaken": "«{v}» мекенжайы бос емес — басқа логин таңдаңыз.",
@@ -128,7 +134,8 @@ const en: Record<Key, string> = {
   "form.password": "Password",
   "form.passwordHint": "At least 8 characters.",
   "form.contact": "How to reach you",
-  "form.contactHint": "Phone or @username, optional.",
+  "form.contactHint":
+    "Phone or Telegram @username. We'll reach out if you need help getting started.",
   "form.submit": "Start 7-day free trial",
   "form.busy": "Creating your shop…",
   "form.trialBadge": "7 days free on Pro · No credit card required",
@@ -155,6 +162,7 @@ const en: Record<Key, string> = {
   "err.closed": "Sign-up is closed — please contact the operator.",
   "err.unavailable": "Sign-up is temporarily unavailable. Please try again later.",
   "err.username": "Login: Latin letters, digits, dot, hyphen",
+  "err.contact": "Enter a phone number or Telegram (@username) so we can help you get started.",
   "err.idTaken": "The identifier “{v}” is already taken.",
   "err.loginTaken": "The login “{v}” is already in use.",
   "err.addressTaken": "The address “{v}” is already taken — choose another login.",
@@ -176,7 +184,8 @@ const uz: Record<Key, string> = {
   "form.password": "Parol",
   "form.passwordHint": "Kamida 8 ta belgi.",
   "form.contact": "Siz bilan qanday bog‘lanamiz",
-  "form.contactHint": "Telefon yoki @username, majburiy emas.",
+  "form.contactHint":
+    "Telefon yoki Telegramdagi @username. Ishga tushirishda yordam kerak bo‘lsa, yozamiz.",
   "form.submit": "7 kun bepul boshlash",
   "form.busy": "Do‘kon yaratilmoqda…",
   "form.trialBadge": "Pro tarifida 7 kun bepul · Kartasiz",
@@ -202,6 +211,8 @@ const uz: Record<Key, string> = {
   "err.closed": "Ro‘yxatdan o‘tish yopiq — operatorga murojaat qiling.",
   "err.unavailable": "Ro‘yxatdan o‘tish vaqtincha mavjud emas. Keyinroq urinib ko‘ring.",
   "err.username": "Login: lotin harflari, raqamlar, nuqta, defis",
+  "err.contact":
+    "Telefon yoki Telegram (@username) kiriting: shunda ishga tushirishda yordam bera olamiz.",
   "err.idTaken": "«{v}» identifikatori band.",
   "err.loginTaken": "«{v}» logini allaqachon ishlatilmoqda.",
   "err.addressTaken": "«{v}» manzili band — boshqa login tanlang.",

@@ -290,6 +290,42 @@ export async function operatorReply(
   return { message: toSupportMessage(data as MessageRow), thread: updated ?? thread };
 }
 
+/**
+ * Первое сообщение новичку после самостоятельной регистрации: продавец видит
+ * его в «Поддержке» админки и может ответить, не ища наш контакт. Это не ответ
+ * на обращение, поэтому first_response_at не ставим — скорость ответа
+ * поддержки («обычно отвечаем за…») приветствиями не искажается.
+ */
+export const WELCOME_TEXT: Record<Locale, string> = {
+  ru: "Здравствуйте! Это команда FrogFlow. Если что-то непонятно с запуском (подключить бота в Telegram, добавить товары, настроить оплату), напишите здесь: поможем. Отвечаем в рабочее время.",
+  kk: "Сәлеметсіз бе! Бұл FrogFlow командасы. Іске қосуда бірдеңе түсініксіз болса (Telegram-да ботты қосу, тауар қосу, төлемді баптау), осында жазыңыз: көмектесеміз. Жұмыс уақытында жауап береміз.",
+  en: "Hi! This is the FrogFlow team. If anything about getting started is unclear (connecting your Telegram bot, adding products, setting up payments), write to us here and we'll help. We reply during working hours.",
+  uz: "Assalomu alaykum! Bu FrogFlow jamoasi. Ishga tushirishda nimadir tushunarsiz bo‘lsa (Telegramda botni ulash, mahsulot qo‘shish, to‘lovni sozlash), shu yerga yozing: yordam beramiz. Ish vaqtida javob beramiz.",
+};
+
+export async function welcomeNewSeller(botId: string, locale: Locale = "ru"): Promise<void> {
+  const db = serviceDb();
+  const thread = await ensureOpenThread(db, botId);
+  const now = new Date().toISOString();
+  const { error } = await db.from("platform_messages").insert({
+    bot_id: botId,
+    thread_id: thread.id,
+    author: "operator",
+    author_name: "FrogFlow",
+    body: WELCOME_TEXT[locale] ?? WELCOME_TEXT.ru,
+    created_at: now,
+    read_at: null,
+    notified_at: null,
+  });
+  if (error) throw serverFailure(`[support] приветствие не записано: ${error.message}`);
+  await writeThread(db, thread.id, (t) => ({
+    status: "waiting_seller",
+    last_message_at: now,
+    last_operator_message_at: now,
+    seller_unread: t.seller_unread + 1,
+  }));
+}
+
 /** Последнее обращение клиента для правки статуса, меток и заметки; нет — отказ человеку. */
 async function threadToEdit(botId: string): Promise<ThreadRow> {
   const thread = await latestThread(serviceDb(), botId).catch((e: unknown) => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 import {
   SIGNUP_CLOSED,
+  SIGNUP_CONTACT_RULE,
   SIGNUP_UNAVAILABLE,
   SIGNUP_USERNAME_RULE,
   addressTakenText,
@@ -28,10 +29,11 @@ describe("регистрация на 4 языках", () => {
       REFRESH,
       CHALLENGE_TOO_FAST,
       signupVerdict({ ip: 99, total: 0 })!,
-      signupVerdict({ ip: 0, total: 99 })!,
+      signupVerdict({ ip: 0, total: 9999 })!,
       SIGNUP_CLOSED,
       SIGNUP_UNAVAILABLE,
       SIGNUP_USERNAME_RULE,
+      SIGNUP_CONTACT_RULE,
       idTakenText("myshop"),
       loginTakenText("myshop"),
       addressTakenText("myshop"),

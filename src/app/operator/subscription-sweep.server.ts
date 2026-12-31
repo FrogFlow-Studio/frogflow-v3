@@ -208,7 +208,16 @@ export async function sweepSubscriptions(
     // Счёт на следующий период — один раз на срок, до напоминания: владелец
     // получает сумму и реквизиты Kaspi и отвечает чеком.
     const invoiceMarker = `invoice:${sub.expiresAt}`;
-    if (!(await alreadyDone(t.id, invoiceMarker)) && (await claimSweep(t.id, invoiceMarker))) {
+    // В пробный период счёт — не раньше его последнего дня: счёт на второй день
+    // пробной недели отпугивал новичков (31.12). Так и обещают напоминания:
+    // «после него платформа присылает счёт».
+    const trial = trialState(t.settings.billing, expires.get(t.id) ?? null, dayKey);
+    const invoiceDue = !trial || trial.daysLeft <= 0;
+    if (
+      invoiceDue &&
+      !(await alreadyDone(t.id, invoiceMarker)) &&
+      (await claimSweep(t.id, invoiceMarker))
+    ) {
       try {
         const inv = await invoicer(t);
         if (inv)
@@ -229,13 +238,13 @@ export async function sweepSubscriptions(
     }
     // До конца срока обход молчит: пробному периоду напоминает trial-remind.server.ts,
     // платящему — воронка продлений (renewals.server.ts: 7, 3, 1 день и день окончания,
-    // с ценой и способом оплаты). Счёт выше выставлен как обычно. Просрочку ведёт
+    // с ценой и способом оплаты). Счёт выше выставлен (в пробный — с последнего дня). Просрочку ведёт
     // этот обход: ниже предупреждение раз в день.
     if (sub.state === "expiring") {
       results.push({
         ...base,
         action: "skipped",
-        detail: trialState(t.settings.billing, expires.get(t.id) ?? null, dayKey)
+        detail: trial
           ? "пробный период: напоминает отдельный обход"
           : "срок не вышел: напоминает воронка продлений",
       });

@@ -198,3 +198,22 @@ describe("данные клиента для быстрых ответов (Ч4)
     });
   });
 });
+
+describe("приветствие новичку после регистрации", () => {
+  it("продавец видит сообщение платформы на своём языке, скорость ответа не искажается", async () => {
+    const { welcomeNewSeller } = await import("./support.server");
+    const { loadSupport } = await import("@/core/support/support");
+    await welcomeNewSeller("b1", "kk");
+    const thread = db.tables.platform_threads!.find((t) => t.bot_id === "b1")!;
+    expect(thread).toMatchObject({ status: "waiting_seller", seller_unread: 1 });
+    expect(thread.first_response_at ?? null).toBeNull();
+    const view = await loadSupport(seller("b1"));
+    if (!view.available) throw new Error("поддержка недоступна");
+    expect(view.unread).toBe(1);
+    expect(view.messages).toHaveLength(1);
+    expect(view.messages[0]).toMatchObject({ author: "operator" });
+    expect(view.messages[0]!.body).toContain("Telegram");
+    expect(view.messages[0]!.body).not.toContain("Здравствуйте");
+    expect(await typicalResponseHours()).toBeNull();
+  });
+});

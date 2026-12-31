@@ -300,7 +300,14 @@ function SignupPage() {
             </div>
           </Field>
           <Field label={t("form.contact")} hint={t("form.contactHint")}>
-            <input className="input" name="contact" maxLength={200} />
+            <input
+              className="input"
+              name="contact"
+              required
+              maxLength={200}
+              autoComplete="tel"
+              placeholder="+7 700 000 00 00 · @username"
+            />
           </Field>
           <input name="website" className="hidden" tabIndex={-1} autoComplete="off" />
           <ErrorBox error={error} />
