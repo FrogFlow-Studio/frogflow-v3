@@ -215,13 +215,16 @@ describe("консультант по прайсу", () => {
     expect(PRICELIST_MODELS).toContain("claude-sonnet-5-5");
   });
 
-  it("свои рабочие часы продавца: 11:00 при часах 12–20 — нерабочее время, при 10–21 — нет", async () => {
+  it("часы менеджеров: 11:00 при часах 12–20 — менеджер ответит утром, а магазин закрытым не назван", async () => {
     responses.push(reply([{ type: "text", text: "Здравствуйте." }]));
     await decide("Здравствуйте", {}, { hours: { open: 12, close: 20 } });
-    expect(lastMessage(0)).toContain("Сейчас нерабочее время магазина (с 20:00 до 12:00)");
+    // BOVI 26.12, 20:59: «магазин не работает» при бутике до 22:00 — это часы менеджеров.
+    expect(lastMessage(0)).toContain("Менеджеры сейчас не на связи: отвечают с 12:00 до 20:00");
+    expect(lastMessage(0)).toContain("не пишите, что магазин закрыт");
+    expect(lastMessage(0)).not.toContain("нерабочее время магазина");
     responses.push(reply([{ type: "text", text: "Здравствуйте." }]));
     await decide("Здравствуйте");
-    expect(lastMessage(1)).not.toContain("нерабочее время");
+    expect(lastMessage(1)).not.toContain("не на связи");
   });
 
   it("обычный ответ: короткий промпт, прайс в нём, свои инструменты вместо ask_manager", async () => {
@@ -542,10 +545,10 @@ describe("консультант по прайсу", () => {
   it("ночью — пометка: менеджер ответит утром; днём её нет", async () => {
     responses.push(reply([{ type: "text", text: "Здравствуйте. Что подсказать?" }]));
     await decide("Здравствуйте", {}, { now: new Date("2026-09-25T18:30:00Z") });
-    expect(lastMessage(0)).toContain("Менеджер ответит утром");
+    expect(lastMessage(0)).toContain("менеджер ответит утром");
     responses.push(reply([{ type: "text", text: "Здравствуйте. Что подсказать?" }]));
     await decide("Здравствуйте");
-    expect(lastMessage(1)).not.toContain("Менеджер ответит утром");
+    expect(lastMessage(1)).not.toContain("менеджер ответит утром");
   });
 
   it("телефон в тексте: номер, а не размер или цена", () => {

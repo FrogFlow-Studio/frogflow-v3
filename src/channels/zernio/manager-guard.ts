@@ -41,6 +41,12 @@ export type GuardState = {
    * «120/200 есть?» бот промолчал.
    */
   scenarioTexts?: string[];
+  /**
+   * Бот сам позвал менеджера и ждёт его (consultant openHandoff) — с этого
+   * момента ответом считается и фото, голосовое или цифра без слов: просили
+   * фото, менеджер прислал только его.
+   */
+  waitingSince?: string | null;
 };
 
 export type ManagerMessage = { text: string; at: number };
@@ -84,6 +90,7 @@ export function findManagerMessage(
   if (Number.isFinite(resumed)) since = Math.max(since, resumed);
   const ourVoice = new Set(state.ourReplies.map(foldReply).filter(Boolean));
   const scenario = new Set((state.scenarioTexts ?? []).map(foldReply).filter(Boolean));
+  const waitingSince = Date.parse(state.waitingSince ?? "");
   const tail = messages.slice(-TAIL);
   for (let i = tail.length - 1; i >= 0; i--) {
     const m = tail[i];
@@ -91,8 +98,12 @@ export function findManagerMessage(
     if (sentByZernioScenario(m)) continue;
     if (m.sentVia !== null && m.sentVia !== undefined && m.sentVia !== "human") continue;
     const text = (m.message ?? "").trim();
-    if (!text || /^\d{1,3}$/.test(text)) continue;
     const at = Date.parse(m.createdAt ?? "");
+    // Без слов — менеджер, только если Zernio прямо говорит, что писал человек.
+    if (!text || /^\d{1,3}$/.test(text)) {
+      if (!(at > waitingSince) || !isPersonMessage(m)) continue;
+      return { text, at };
+    }
     if (!Number.isFinite(at) || at <= since) continue;
     const folded = foldReply(text);
     if (ourVoice.has(folded) || scenario.has(folded)) continue;

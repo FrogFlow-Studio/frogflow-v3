@@ -246,4 +246,12 @@ describe("BOVI 28.10: ориентир доставки из базы знани
       }).map((p) => p.kind),
     ).toContain("price");
   });
+
+  it("менеджер уже вызван: обещание по той же причине переписывать не велим", () => {
+    const text = "Вопрос у менеджера, он ответит здесь.";
+    const note = (waiting?: boolean) => draftFixNote(draftProblems(text, [], { waiting }));
+    expect(note()).toContain("не вызвали handoff_to_manager");
+    expect(note(true)).toContain("уже вызван");
+    expect(note(true)).not.toContain("не вызвали");
+  });
 });

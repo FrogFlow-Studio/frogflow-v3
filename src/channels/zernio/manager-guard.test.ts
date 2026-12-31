@@ -37,6 +37,24 @@ describe("менеджер в чате", () => {
     ).toBeNull();
   });
 
+  it("ждём менеджера, а он прислал только фото или цифру — это его ответ", () => {
+    const state = { lastBotReplyAt: ago(min(20)), ourReplies: ["Фото пришлёт менеджер."] };
+    const waitingSince = ago(min(20));
+    const photo = { direction: "outgoing", sentVia: null, createdAt: ago(min(5)) };
+    expect(findManagerMessage([photo], { ...state, waitingSince }, NOW)).not.toBeNull();
+    expect(
+      findManagerMessage([{ ...photo, message: "3" }], { ...state, waitingSince }, NOW),
+    ).not.toBeNull();
+    // Без ожидания — как раньше; фото самого бота или до передачи — не менеджер.
+    expect(findManagerMessage([photo], state, NOW)).toBeNull();
+    for (const own of [
+      { ...photo, sentVia: "api" },
+      { ...photo, sentVia: undefined },
+      { ...photo, createdAt: ago(min(25)) },
+    ])
+      expect(findManagerMessage([own], { ...state, waitingSince }, NOW)).toBeNull();
+  });
+
   it("старое сообщение менеджера бота не глушит", () => {
     expect(
       findManagerMessage(

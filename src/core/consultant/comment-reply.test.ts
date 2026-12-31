@@ -74,6 +74,15 @@ describe("ответ на комментарий: что уходит покуп
     expect(commentNote()).toMatch(/BOVI/);
   });
 
+  // BOVI 24.12: на «…за полотенца по такой цене пусть в Германии их покупают😂» ушёл прайс Feiler.
+  it("насмешка над ценой — не вопрос о цене, а «Почему так дорого?» — вопрос", () => {
+    const note = commentNote();
+    const skipRule = note.slice(note.indexOf("Если в комментарии нет ни вопроса"));
+    expect(skipRule).toMatch(/насмешка/);
+    expect(skipRule).toMatch(/пусть сами покупают за такие деньги/);
+    expect(skipRule).toMatch(/«Почему так дорого\?».*отвечайте/);
+  });
+
   it("включено у BOVI по умолчанию, у остальных — по выбору продавца", () => {
     expect(commentReplyOn(undefined, BOVI)).toBe(true);
     expect(commentReplyOn("false", BOVI)).toBe(false);

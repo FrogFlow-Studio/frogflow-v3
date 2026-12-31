@@ -94,7 +94,8 @@ function memoryOf(c: Customer | undefined, now: number) {
   const str = (v: unknown) => (typeof v === "string" ? v : null);
   const until = Date.parse(str(m.paused_until) ?? "");
   return {
-    paused: Number.isFinite(until) && until > now,
+    // Ждём менеджера после передачи бота: пропущенное сообщение добираем (openHandoff).
+    paused: Number.isFinite(until) && until > now && !m.handoff_open,
     resumedAt: str(m.resumed_at),
     lastReplyAt: str(m.last_reply_at),
   };
