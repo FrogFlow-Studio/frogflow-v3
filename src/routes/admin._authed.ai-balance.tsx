@@ -4,6 +4,7 @@ import { aiBalanceFn, aiTopupFn } from "@/app/admin/ai-balance.functions";
 import { adminT, intlLocale, type AdminKey, type AdminT } from "@/app/i18n/admin";
 import { Badge, Card, ErrorBox, Field, PageTitle, useAction } from "@/app/ui";
 import { HelpTip } from "@/app/admin/help-panel";
+import { aiTopupChargeUsd } from "@/core/ai/pure";
 
 export const Route = createFileRoute("/admin/_authed/ai-balance")({
   loader: () => aiBalanceFn(),
@@ -20,7 +21,11 @@ function PayBox({ inv, t, n }: { inv: Invoice; t: AdminT; n: (x: number) => stri
   const amount = n(inv.amount);
   return (
     <div className="mt-4 rounded border border-line p-3 text-sm" data-testid="ai-topup-invoice">
-      <div className="font-medium">{t("aiBalance.pay.title", { amount, usd: n(inv.usd) })}</div>
+      <div className="font-medium">
+        {inv.feePercent > 0
+          ? t("aiBalance.pay.titleFee", { amount, usd: n(inv.usd), fee: inv.feePercent })
+          : t("aiBalance.pay.title", { amount, usd: n(inv.usd) })}
+      </div>
       {inv.payUrl ? (
         <div className="mt-2 flex flex-wrap items-center gap-4">
           {inv.qr && (
@@ -58,7 +63,10 @@ function TopupCard({ s, t, n }: { s: State; t: AdminT; n: (x: number) => string 
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const topup = useAction(async (v: number) => setInvoice(await aiTopupFn({ data: { usd: v } })));
   const value = Number(usd.replace(",", "."));
-  const kzt = s.kztPerUsd && Number.isFinite(value) ? Math.round(value * s.kztPerUsd) : null;
+  const kzt =
+    s.kztPerUsd && Number.isFinite(value)
+      ? Math.round(aiTopupChargeUsd(value, s.feePercent) * s.kztPerUsd)
+      : null;
   if (shop.role !== "owner")
     return (
       <Card title={t("aiBalance.topup.title")}>
@@ -97,8 +105,8 @@ function TopupCard({ s, t, n }: { s: State; t: AdminT; n: (x: number) => string 
       </form>
       <p className="mt-2 text-xs text-muted">
         {kzt && s.kztPerUsd
-          ? t("aiBalance.topup.rate", { kzt: n(kzt), rate: n(s.kztPerUsd) })
-          : t("aiBalance.topup.noRate")}
+          ? t("aiBalance.topup.rate", { kzt: n(kzt), rate: n(s.kztPerUsd), fee: s.feePercent })
+          : t("aiBalance.topup.noRate", { fee: s.feePercent })}
       </p>
       <ErrorBox error={topup.error} />
       {invoice && <PayBox inv={invoice} t={t} n={n} />}

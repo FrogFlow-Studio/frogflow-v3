@@ -17,7 +17,7 @@ A new shop is credited a starting $5 on its first AI request.
 
 Only the owner can top up.
 
-1. In "Amount, $", enter an amount from 5 to 500 dollars. Under the field is the approximate amount in tenge at the current rate.
+1. In "Amount, $", enter an amount from 5 to 500 dollars. Under the field is the amount to pay in tenge at the current rate: a 10 % fee is added to the amount you enter (the AI provider charges it on top-ups). The balance is credited with the amount you enter.
 2. Press "Issue invoice".
 3. Pay with the "Pay in Kaspi" button or by bank transfer using the payment details.
 4. Send the receipt to your bot. The balance is topped up as soon as the receipt passes the check.

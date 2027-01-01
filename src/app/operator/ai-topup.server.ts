@@ -1,5 +1,10 @@
 import { serviceDb } from "@/core/db/client.server";
-import { AI_TOPUP_MAX_USD, AI_TOPUP_MIN_USD } from "@/core/ai/pure";
+import {
+  AI_TOPUP_FEE_PERCENT,
+  AI_TOPUP_MAX_USD,
+  AI_TOPUP_MIN_USD,
+  aiTopupChargeUsd,
+} from "@/core/ai/pure";
 import { serverFailure } from "@/lib/server-failure";
 import { shownError } from "@/lib/shown-error";
 import { pageAll } from "@/core/db/page";
@@ -12,17 +17,28 @@ import { pageAll } from "@/core/db/page";
  * меняется, а сумма зачисления не зависит от курса в день оплаты.
  * Подтверждение такого счёта зачисляет доллары на баланс вместо платежа за
  * подписку (billing.server confirmInvoice).
+ *
+ * С 30.11 к счёту добавляется комиссия AI_TOPUP_FEE_PERCENT: в тенге
+ * выставляется сумма с комиссией, а в метке `usd` — введённая сумма, её и
+ * зачисляем. `fee` в метке — процент комиссии этого счёта (у старых нет).
  */
 export const AI_TOPUP_PREFIX = "ai_topup:";
 
-export type AiTopupMark = { usd: number; kzt: number };
+export type AiTopupMark = { usd: number; kzt: number; fee?: number };
 
 export function parseTopupMark(raw: string | null | undefined): AiTopupMark | null {
   try {
     const v = JSON.parse(raw ?? "") as Partial<AiTopupMark>;
     const usd = Number(v.usd);
     const kzt = Number(v.kzt);
-    return Number.isFinite(usd) && usd > 0 ? { usd, kzt: Number.isFinite(kzt) ? kzt : 0 } : null;
+    const fee = Number(v.fee);
+    return Number.isFinite(usd) && usd > 0
+      ? {
+          usd,
+          kzt: Number.isFinite(kzt) ? kzt : 0,
+          ...(Number.isFinite(fee) && fee > 0 ? { fee } : {}),
+        }
+      : null;
   } catch {
     return null;
   }
@@ -65,7 +81,10 @@ export async function openSubscriptionInvoices<T extends { id: string }>(
 
 export type AiTopupInvoice = {
   invoiceId: string;
+  /** Сколько зачислится на баланс. */
   usd: number;
+  /** Комиссия в счёте, %; 0 — счёт выставлен до комиссии. */
+  feePercent: number;
   amount: number;
   currency: string;
   note: string | null;
@@ -75,7 +94,8 @@ export type AiTopupInvoice = {
 };
 
 /**
- * «Пополнить» у владельца: счёт в тенге по курсу на сумму в долларах. Уже
+ * «Пополнить» у владельца: счёт в тенге по курсу на сумму в долларах плюс
+ * комиссия (зачисляется сумма без комиссии). Уже
  * открытый счёт пополнения на ту же сумму отдаётся снова (двойное нажатие);
  * на другую — прежний отменяется, пока по нему не прислали чек.
  */
@@ -110,6 +130,7 @@ export async function createAiTopup(
       return {
         invoiceId: inv.id,
         usd,
+        feePercent: mark.fee ?? 0,
         amount: Number(inv.amount),
         currency: inv.currency,
         note: inv.note,
@@ -122,11 +143,16 @@ export async function createAiTopup(
     await billing.cancelInvoice(inv.id, actor).catch(() => {});
   }
   const { convertForTenant } = await import("@/core/pricing/pricing");
-  const kzt = await convertForTenant(usd, "USD", "KZT");
+  const fee = AI_TOPUP_FEE_PERCENT;
+  const kzt = await convertForTenant(aiTopupChargeUsd(usd, fee), "USD", "KZT");
   if (!kzt || kzt <= 0) throw shownError("Курс доллара сейчас недоступен — попробуйте позже.");
   const r = await billing.createInvoice(
     botId,
-    { amount: kzt, currency: "KZT", note: `Пополнение ИИ-баланса на ${usd} $` },
+    {
+      amount: kzt,
+      currency: "KZT",
+      note: `Пополнение ИИ-баланса на ${usd} $ + комиссия ${fee} %`,
+    },
     actor,
     {
       // Метка — до того, как счёт уйдёт владельцу: оплаченный счёт без неё
@@ -137,7 +163,7 @@ export async function createAiTopup(
           .insert({
             bot_id: botId,
             key: `${AI_TOPUP_PREFIX}${invoiceId}`,
-            value: JSON.stringify({ usd, kzt }),
+            value: JSON.stringify({ usd, kzt, fee }),
           });
         if (markError)
           throw serverFailure(`Не удалось отметить счёт пополнения: ${markError.message}`);
@@ -147,6 +173,7 @@ export async function createAiTopup(
   return {
     invoiceId: r.invoice.id,
     usd,
+    feePercent: fee,
     amount: r.invoice.amount,
     currency: r.invoice.currency,
     note: r.invoice.note,
