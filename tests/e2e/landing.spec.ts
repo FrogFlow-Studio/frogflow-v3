@@ -190,7 +190,7 @@ test("регистрация со страницы ниши: ниша выбра
   // Защита от ботов не принимает форму быстрее 3 секунд (CHALLENGE_MIN_FILL_MS).
   await page.waitForTimeout(3_100);
   await page.getByRole("button", { name: "Попробовать 7 дней бесплатно", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/admin\/assistant$/, { timeout: 20_000 });
 
   await page.goto("/operator/login");
   await page.locator('input[name="username"]').fill(F.OPERATOR_LOGIN);
