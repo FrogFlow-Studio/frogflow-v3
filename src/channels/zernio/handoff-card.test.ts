@@ -78,6 +78,7 @@ vi.mock("@/channels/telegram/notify", () => ({
 vi.mock("@/core/consultant/engine.server", () => ({
   consultantEnabled: async () => true,
   isPaused: () => false,
+  openHandoff: () => null,
   pauseConsultant: async () => {},
   runConsultant: vi.fn(async (ctx: TenantContext, c: { userKey: string }) => {
     // Как finish в движке: товары последнего ответа — в состояние диалога.

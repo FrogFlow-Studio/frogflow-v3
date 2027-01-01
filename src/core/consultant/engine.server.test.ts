@@ -63,6 +63,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 const {
   runConsultant,
   isPaused,
+  openHandoff,
   buildConsultantMessages,
   guardShopOrderReply,
   KEYS,
@@ -395,6 +396,16 @@ describe("консультант: ответ и состояние", () => {
     expect(isPaused(customer({}), now)).toBe(false);
     // Мусор вместо объекта не ставит паузу.
     expect(isPaused(customer({ consultant: "x" } as never), now)).toBe(false);
+  });
+
+  it("openHandoff: только пока идёт пауза от передачи самого бота", () => {
+    const now = Date.parse("2026-12-18T12:00:00Z");
+    const at = (ms: number) => new Date(now + ms).toISOString();
+    const handoff_open = { reason: "wholesale", at: at(-HOUR) };
+    const of = (c: object) => openHandoff(customer({ consultant: c } as never), now);
+    expect(of({ paused_until: at(HOUR), handoff_open })).toBe("wholesale");
+    expect(of({ paused_until: at(-HOUR), handoff_open })).toBeNull();
+    expect(of({ paused_until: at(HOUR) })).toBeNull();
   });
 
   it("состояние живёт в state.consultant и не ломает шаг магазина", async () => {

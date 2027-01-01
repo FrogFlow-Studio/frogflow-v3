@@ -189,6 +189,7 @@ describe("бот подписок по классам", () => {
     // Четверть показывает только ещё не оплаченные недели (неделя 2 уже куплена).
     expect(screen.text).toContain("• Четверть: неделя 1 + недели 3–10");
     expect(callbacks(screen)).toEqual([
+      "gs:t:c1",
       "gs:k:c1:q3:2",
       "gs:s:c1:math",
       "gs:s:c1:rus",
@@ -516,7 +517,8 @@ describe("бот подписок по классам", () => {
     const s = shop({ orderStatus: "awaiting_confirmation" });
     await handleTelegramUpdate(s.ctx, s.api, press("gs:w:c1:math:q3:2"));
     expect(s.sent("sendDocument")).toHaveLength(0);
-    expect(s.sent().at(-1)?.text).toContain("не входит в подписку");
+    // Подписки ещё нет (чек не подтверждён) — текст «оформите подписку», не «продлите».
+    expect(s.sent().at(-1)?.text).toContain("Эта неделя закрыта");
   });
 
   it("без флажка модуля магазин не отвечает меню классов", async () => {

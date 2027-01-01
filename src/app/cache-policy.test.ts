@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NO_STORE, PUBLIC_PAGE, privateHeaders, publicHeaders, withNoStore } from "./cache-policy";
+import { landingHeaders } from "./landing/page-headers";
 
 /**
  * Заголовки кеширования по списку маршрутов (С4). Страница либо в списке общих (короткий общий кеш),
@@ -15,7 +16,10 @@ const read = (f: string) => readFileSync(join(ROUTES, f), "utf8");
 const PUBLIC = [
   "index.tsx",
   "for.$niche.tsx",
+  "blog.index.tsx",
   "blog.$slug.tsx",
+  "cases.$slug.tsx",
+  "legal.$doc.tsx",
   "author.$slug.tsx",
   "market.index.tsx",
   "market.search.tsx",
@@ -68,7 +72,10 @@ describe("страницы: общий кеш только у названных
   it("общие страницы отдают короткий общий кеш", () => {
     expect(publicHeaders()).toEqual({ "Cache-Control": PUBLIC_PAGE });
     expect(PUBLIC_PAGE).toMatch(/^public, .*s-maxage=60/);
-    for (const f of PUBLIC) expect(read(f), f).toMatch(/headers:\s*publicHeaders/);
+    // Страницы платформы берут тот же общий кеш плюс заголовки защиты (landingHeaders).
+    expect(landingHeaders()["Cache-Control"]).toBe(PUBLIC_PAGE);
+    for (const f of PUBLIC)
+      expect(read(f), f).toMatch(/headers:\s*(?:publicHeaders|landingHeaders)\b/);
   });
 
   it("корень закрывает всё остальное: private, no-store", () => {

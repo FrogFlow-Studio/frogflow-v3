@@ -28,15 +28,15 @@ const INPUT: V2PromptInput = {
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /**
- * Отпечаток подсказки v2.26 (v2.25 + срез BOVI 28.10: другие страны, поставщики,
+ * Отпечаток подсказки v2.28 (v2.27 + BOVI 18.12: сумма за набор; раньше — другие страны, поставщики,
  * обещания без передачи, каталог, ориентир доставки из базы знаний; тот же INPUT).
  */
-const BOVI_PROMPT_SHA = "6e3b03f7be1bc3f62034af7433c38ab33b74f3eefa7a8fa07b7dfa1acdd18209";
+const BOVI_PROMPT_SHA = "24f6ace05f1d762a6e65c6cb365cbe5bd619a83005cd561c96c20c48d82fe5a7";
 
 describe("образ консультанта по прайсу", () => {
   it("без настройки — подсказка BOVI слово в слово прежняя", () => {
     const prompt = buildV2SystemPrompt(INPUT);
-    expect(prompt.length).toBe(17693);
+    expect(prompt.length).toBe(17961);
     expect(sha(prompt)).toBe(BOVI_PROMPT_SHA);
     expect(prompt).not.toContain(SELLER_TEXT_OPEN);
     // BOVI 10.10 23:49, indirenokars: на «в каком цвете?» — цвета без цены.

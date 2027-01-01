@@ -318,9 +318,14 @@ export async function updateZernioWizard(
 export async function resolveTenant(lookup: TenantLookup): Promise<Tenant | null> {
   // На холодном старте точечный lookup по id быстрее полного чтения таблицы bots.
   if (!directory && lookup.by === "id") {
-    const single = await resolveTenantNow(lookup.value);
+    const single = await readTenantById(lookup.value);
     if (single) return single;
   }
+  return resolveFromDirectory(lookup);
+}
+
+/** Поиск по справочнику в памяти; промах — одно перечитывание не чаще MISS_REFRESH_MS. */
+async function resolveFromDirectory(lookup: TenantLookup): Promise<Tenant | null> {
   const found = findTenant(await tenantDirectory(), lookup);
   if (found) return found;
   // Промах по кешу может быть свежим клиентом — перечитываем не чаще раза в MISS_REFRESH_MS.
@@ -335,17 +340,31 @@ export async function resolveTenant(lookup: TenantLookup): Promise<Tenant | null
  * База не ответила — отвечаем по памяти: старое меню лучше молчания.
  */
 export async function resolveTenantNow(botId: string): Promise<Tenant | null> {
+  const r = await readTenantRow(botId);
+  if (r.ok) return r.tenant;
+  console.warn(`[tenant] ${botId}: свежие настройки не прочитаны (${r.message})`);
+  // Только справочник: через resolveTenant холодный старт снова читал бы строку и
+  // при лежащей базе крутился бы по кругу, пока не кончится память.
+  return resolveFromDirectory({ by: "id", value: botId });
+}
+
+/** Точечное чтение для холодного старта: сбой базы — null, дальше решает справочник. */
+async function readTenantById(botId: string): Promise<Tenant | null> {
+  const r = await readTenantRow(botId);
+  return r.ok ? r.tenant : null;
+}
+
+async function readTenantRow(
+  botId: string,
+): Promise<{ ok: true; tenant: Tenant | null } | { ok: false; message: string }> {
   const { data, error } = await serviceDb()
     .from("bots")
     .select(TENANT_COLUMNS)
     .eq("id", botId.toLowerCase())
     .is("archived_at", null)
     .maybeSingle();
-  if (error) {
-    console.warn(`[tenant] ${botId}: свежие настройки не прочитаны (${error.message})`);
-    return resolveTenant({ by: "id", value: botId });
-  }
-  return data ? tenantFromRow(data as TenantRow) : null;
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, tenant: data ? tenantFromRow(data as TenantRow) : null };
 }
 
 /** Арендатор события Zernio: по аккаунту, иначе по профилю (directory.ts findZernioTenant). */

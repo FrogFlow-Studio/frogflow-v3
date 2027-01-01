@@ -353,11 +353,12 @@ export const saveProductFn = createServerFn({ method: "POST" })
     // Товар подписки по классам или с внешней ссылкой уже имеет file_url — файлы ему не нужны.
     let hasExternalLink = false;
     if (data.id && fields.fulfillmentKind === "digital" && materials.length === 0 && !course) {
-      const { data: existing } = await ctx.db
+      const { data: existing, error: existingError } = await ctx.db
         .from("products")
         .select("file_url")
         .eq("id", data.id)
         .maybeSingle();
+      if (existingError) throw serverFailure(`Админка, товар: ${existingError.message}`);
       hasExternalLink = Boolean(existing?.file_url?.trim());
     }
     if (

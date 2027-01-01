@@ -20,6 +20,9 @@ const ALLOWED: Record<string, string[]> = {
   "src/channels/telegram/update/start.ts": [
     "курсы на первом экране /start: нужно «не больше трёх» — берём на один больше, чтобы узнать, что их больше",
   ],
+  "src/app/operator/health.server.ts": [
+    "свежие снимки здоровья одним запросом — только ускорение: кого не хватило, добирает точечный запрос по каждому боту",
+  ],
   "src/app/operator/platform-alerts.server.ts": [
     "проба тишины: нужно только «набралось ли INBOUND_ACTIVE_MIN входящих за неделю», не число",
   ],

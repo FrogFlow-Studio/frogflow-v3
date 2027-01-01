@@ -69,7 +69,7 @@ export type ConsultantTask = {
   remindedAt?: string;
 };
 
-const MAX = { text: 600, contact: 300, name: 120, product: 200, products: 5, link: 300 };
+const MAX = { text: 1200, contact: 300, name: 120, product: 200, products: 5, link: 300 };
 
 const str = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -387,6 +387,51 @@ export async function addContactToOpenTask(
     return "failed" as const;
   });
   return res !== "failed" && added;
+}
+
+/** С этого начинается каждая приписка покупателя в тексте задачи. */
+const ADDED = "\n✏️ ";
+const ADDED_MAX = 250;
+
+/** Дописать слова покупателя; не влезает — уходят старые приписки, суть остаётся. */
+export function withAddition(text: string, said: string): string {
+  const [head = "", ...added] = text.split(ADDED);
+  const line = `«${said.replace(/\s+/g, " ").trim().slice(0, ADDED_MAX)}»`;
+  if (line === "«»" || added.includes(line)) return text;
+  const all = [...added, line];
+  const join = () => [head, ...all].join(ADDED);
+  while (all.length > 1 && join().length > MAX.text) all.shift();
+  const room = MAX.text - ADDED.length - line.length;
+  return join().length > MAX.text ? [head.slice(0, room), line].join(ADDED) : join();
+}
+
+/**
+ * Покупатель пишет после передачи, а менеджер ещё не ответил: его слова — в
+ * последнюю открытую задачу. BOVI 18.12: бот спросил, сколько наборов нужно,
+ * ответ покупательницы остался только в переписке. `none` — открытой задачи
+ * нет, `failed` — не записалось; ответа покупателю сбой не отменяет.
+ */
+export async function addWordsToOpenTask(
+  ctx: TenantContext,
+  userKey: string,
+  said: string,
+): Promise<"added" | "same" | "none" | "failed"> {
+  if (!pricelistMode(ctx.tenant)) return "none";
+  let out: "added" | "same" | "none" = "none";
+  const res = await updateSettingStamped(ctx, TASKS_KEY, (raw) => {
+    const list = parseTasks(raw);
+    const open = sortTasks(list.filter((t) => t.userKey === userKey && !t.done))[0];
+    out = "none";
+    if (!open) return null;
+    const text = withAddition(open.text, said);
+    out = text === open.text ? "same" : "added";
+    if (out === "same") return null;
+    return JSON.stringify(list.map((t) => (t.id === open.id ? { ...t, text } : t)));
+  }).catch((e: unknown) => {
+    console.warn(`[consultant] слова покупателя не дописаны ${ctx.tenant.id}: ${String(e)}`);
+    return "failed" as const;
+  });
+  return res === "failed" ? "failed" : out;
 }
 
 /** Передача менеджеру, как её отдаёт консультант (core/consultant/engine.server Handoff). */

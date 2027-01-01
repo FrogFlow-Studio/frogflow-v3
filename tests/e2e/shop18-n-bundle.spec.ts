@@ -63,7 +63,7 @@ test("витрина: набор — состав, выгода, фильтр «
     .locator('input[name="email"]')
     .fill(`bundle-${info.project.name}-${Date.now()}@example.test`);
   await page.locator('input[name="phone"]').fill("+77001234567");
-  await page.getByRole("button", { name: "Перейти к оплате", exact: true }).click();
+  await page.getByRole("button", { name: /^Перейти к оплате( · .+)?$/ }).click();
   await expect(page).toHaveURL(
     new RegExp(`/s/${F.BUNDLE_SHOP_SLUG}/order/\\d+\\?t=[0-9a-f]{32}$`),
     {

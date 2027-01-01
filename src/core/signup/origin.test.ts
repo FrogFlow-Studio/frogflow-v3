@@ -8,7 +8,7 @@ describe("откуда пришёл продавец", () => {
       page: "cakes",
     });
     expect(signupOrigin({ source: "<script>", page: "admin" })).toBeNull();
-    expect(signupOrigin({ source: "site:" + "a".repeat(80) })).toBeNull();
+    expect(signupOrigin({ source: "site:" + "a".repeat(92) })).toBeNull();
     expect(signupOrigin({ page: "courses" })).toEqual({ page: "courses" });
     expect(signupOrigin({})).toBeNull();
   });

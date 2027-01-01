@@ -948,7 +948,12 @@ function anthropic(db: StubDb, body: Buffer, res: ServerResponse) {
   }
   // Умный поиск витрины (core/search/smart-pure buildPrompt): «подходящими» считаем товары с
   // меткой e2e-smart в ключевых словах — ответ JSON {"ids": [...]}, как просит промпт.
-  const catalog = /Список товаров \(JSON\):\n(\[[\s\S]*?\])\n\n/.exec(text)?.[1];
+  // Каталог лежит в кешируемом system-блоке (d81c2c6), запрос — в сообщении покупателя.
+  const system =
+    typeof req.system === "string"
+      ? req.system
+      : ((req.system ?? []) as { text?: string }[]).map((b) => b.text ?? "").join("\n");
+  const catalog = /Список товаров \(JSON\):\n(\[[\s\S]*?\])\n\n/.exec(`${system}\n${text}`)?.[1];
   if (catalog) {
     const list = JSON.parse(catalog) as { id: string; keywords?: string }[];
     const ids = list.filter((c) => (c.keywords ?? "").includes("e2e-smart")).map((c) => c.id);
