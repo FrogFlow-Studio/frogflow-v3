@@ -39,7 +39,7 @@ describe("страницы ниш", () => {
 
   it("неизвестная ниша не страница", () => {
     expect(isNichePage("cakes")).toBe(true);
-    expect(isNichePage("flowers")).toBe(false);
+    expect(isNichePage("florists-unknown")).toBe(false);
     expect(isNichePage("__proto__")).toBe(false);
   });
 
@@ -74,8 +74,27 @@ describe("страницы ниш", () => {
       expect(planFeatureKeys(NICHE_PRICING.courses, "basic")).toContain("pricing.courses");
     expect(openNichePages()).toEqual(
       inPlan
-        ? ["cakes", "materials", "courses", "instagram", "kaspi", "builder"]
-        : ["cakes", "materials", "instagram", "kaspi", "builder"],
+        ? [
+            "cakes",
+            "flowers",
+            "materials",
+            "courses",
+            "instagram",
+            "whatsapp",
+            "ai-consultant",
+            "kaspi",
+            "builder",
+          ]
+        : [
+            "cakes",
+            "flowers",
+            "materials",
+            "instagram",
+            "whatsapp",
+            "ai-consultant",
+            "kaspi",
+            "builder",
+          ],
     );
   });
 

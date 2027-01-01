@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { shareFn } from "@/app/admin/share.functions";
 import { CopyRow, Qr } from "@/app/admin/share-ui";
-import { adminT, type AdminKey } from "@/app/i18n/admin";
+import { adminT, loadAdminLocale, type AdminKey } from "@/app/i18n/admin";
 import { Card, Field, PageTitle } from "@/app/ui";
 import { SOURCE_TAG_MAX, sourceTag } from "@/core/analytics/source-links";
 import { SUPPORTED_LOCALES, type Locale } from "@/core/i18n/locale";
@@ -28,7 +28,16 @@ function SharePage() {
   const t = adminT(shop.locale);
   const [lang, setLang] = useState<Locale>(shop.locale);
   const [custom, setCustom] = useState("");
-  const tt = adminT(lang);
+  // Словари kk/en/uz в браузере ленивые: без загрузки текст оставался бы русским.
+  const [loadedLang, setLoadedLang] = useState<Locale | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadAdminLocale(lang).then(() => live && setLoadedLang(lang));
+    return () => {
+      live = false;
+    };
+  }, [lang]);
+  const tt = adminT(loadedLang === lang ? lang : shop.locale);
   const targets = { bot: d.bot, store: d.store };
   const plain = plainLinks(targets);
   const customTag = sourceTag(custom);

@@ -118,7 +118,8 @@ export function HomeHeader({
   locale,
   signup,
   langHref,
-}: HomeProps & { langHref?: (l: Locale) => string }) {
+  niche,
+}: HomeProps & { langHref?: (l: Locale) => string; niche?: NichePage }) {
   const base = langHref ? `/${locale === "ru" ? "" : `?lang=${locale}`}` : "";
   const links = (
     <>
@@ -182,6 +183,7 @@ export function HomeHeader({
             <SignupLink
               locale={locale}
               signup={signup}
+              niche={niche}
               className={`${INK_BTN} px-4 py-2 text-sm whitespace-nowrap`}
             >
               {t("nav.cta")}

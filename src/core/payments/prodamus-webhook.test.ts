@@ -194,17 +194,13 @@ describe("уведомление Продамуса", () => {
     expect(markPaidOnline).not.toHaveBeenCalled();
   });
 
-  it("каждое уведомление — в журнал клиента с исходом, без подписи и ключа", async () => {
+  it("каждое подписанное уведомление — в журнал клиента с исходом, без подписи и ключа", async () => {
+    // Неподписанное в журнал клиента не пишется: спам по адресу вебхука не забивает журнал.
     await call(body(), "other");
     await call(body({ order_num: "123" }));
     await call(body({ payment_status: "order_canceled" }));
     await call(body());
-    expect(traced()).toEqual([
-      "payment:bad_sign",
-      "payment:not_our_order",
-      "payment:not_success",
-      "payment:paid",
-    ]);
+    expect(traced()).toEqual(["payment:not_our_order", "payment:not_success", "payment:paid"]);
     const payload = (
       logEvent.mock.calls.at(-1) as unknown as [string, string, Record<string, unknown>]
     )[2];
