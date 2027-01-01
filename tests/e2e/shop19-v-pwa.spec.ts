@@ -76,6 +76,12 @@ test("подсказка установки: на втором визите, «�
     });
   });
   await page.goto(`/s/${F.SHOP_SLUG}`);
+  // Визит засчитывается после гидрации (install.tsx, useEffect): без ожидания под нагрузкой
+  // перезагрузка успевала раньше, и второй визит становился первым — подсказки не было.
+  await page.waitForFunction(
+    (slug) => sessionStorage.getItem(`ff-install-${slug}`) === "1",
+    F.SHOP_SLUG,
+  );
   await expect(page.getByText("Добавить магазин на главный экран", { exact: true })).toHaveCount(0);
   // Второй визит — новое открытие сайта.
   await page.evaluate((slug) => sessionStorage.removeItem(`ff-install-${slug}`), F.SHOP_SLUG);

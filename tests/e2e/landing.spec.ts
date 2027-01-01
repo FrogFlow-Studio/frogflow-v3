@@ -187,6 +187,8 @@ test("регистрация со страницы ниши: ниша выбра
   await page.locator('input[name="name"]').fill(name);
   await page.locator('input[name="username"]').fill(login);
   await page.locator('input[name="password"]').fill("e2e-password-123");
+  // Контакт обязателен с #451.
+  await page.locator('input[name="contact"]').fill("@e2e_cakes");
   // Защита от ботов не принимает форму быстрее 3 секунд (CHALLENGE_MIN_FILL_MS).
   await page.waitForTimeout(3_100);
   await page.getByRole("button", { name: "Попробовать 7 дней бесплатно", exact: true }).click();
