@@ -98,10 +98,9 @@ test("калькулятор тарифа: каналы и годовая опл
 }) => {
   const errors = await watch(page);
   await page.goto("/for/cakes");
-  // Калькулятор свёрнут под карточками тарифов (один вид цен), раскрывается кнопкой.
+  // Калькулятор открыт сразу под карточками тарифов (96f8e24): оценка до клика.
   const calc = page.getByTestId("tariff-calc");
-  await expect(calc).toBeHidden();
-  await page.locator("summary", { hasText: "Рассчитать тариф для своего магазина" }).click();
+  await expect(calc).toBeVisible();
   await expect(calc.getByText("Рекомендуем Basic")).toBeVisible();
   await expect(calc.getByText(/^9\s900\s₸ в месяц$/)).toBeVisible();
   // Instagram у кондитерской — с Pro, на Basic это доплата 5 000.
@@ -190,7 +189,7 @@ test("регистрация со страницы ниши: ниша выбра
   await page.locator('input[name="password"]').fill("e2e-password-123");
   // Защита от ботов не принимает форму быстрее 3 секунд (CHALLENGE_MIN_FILL_MS).
   await page.waitForTimeout(3_100);
-  await page.getByRole("button", { name: "Создать магазин" }).click();
+  await page.getByRole("button", { name: "Попробовать 7 дней бесплатно", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 20_000 });
 
   await page.goto("/operator/login");

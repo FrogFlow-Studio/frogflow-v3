@@ -229,7 +229,7 @@ function NichePageView() {
 
   return (
     <div className="theme-enveriq flex min-h-screen flex-col bg-bg text-fg">
-      <HomeHeader {...homeProps} langHref={langHref} />
+      <HomeHeader {...homeProps} langHref={langHref} niche={niche} />
 
       <main className="flex-1 overflow-x-clip">
         <section className="mx-auto grid w-full max-w-[1440px] items-center gap-10 px-4 pt-10 pb-14 md:pt-16 md:pb-20 xl:px-8 lg:grid-cols-[1.2fr_1fr]">
